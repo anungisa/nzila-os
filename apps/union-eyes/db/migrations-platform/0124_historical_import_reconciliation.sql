@@ -166,7 +166,7 @@ CREATE TABLE IF NOT EXISTS public.ue_ingestion_reconciliation_items (
     (state = 'open' AND decision IS NULL AND decision_mapping IS NULL AND decision_reason IS NULL AND decided_by IS NULL
       AND decided_at IS NULL AND operation_id IS NULL AND receipt_digest IS NULL AND replay_batch_id IS NULL AND resolved_at IS NULL)
     OR (state IN ('decided', 'resolved') AND decision IN ('replay', 'keep_platform', 'reject')
-      AND length(btrim(decision_reason)) BETWEEN 3 AND 2000 AND decided_by IS NOT NULL AND decided_at IS NOT NULL
+      AND length(btrim(decision_reason)) >= 3 AND length(btrim(decision_reason)) <= 2000 AND decided_by IS NOT NULL AND decided_at IS NOT NULL
       AND operation_id IS NOT NULL AND receipt_digest ~ '^[0-9a-f]{64}$'
       AND (decision <> 'keep_platform' OR reason_code = 'REIMPORT_CONFLICT')
       AND (decision_mapping IS NULL OR jsonb_typeof(decision_mapping) = 'object')

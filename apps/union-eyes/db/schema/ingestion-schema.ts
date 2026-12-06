@@ -403,7 +403,7 @@ export const ueIngestionReconciliationItems = pgTable('ue_ingestion_reconciliati
   check('ue_ingestion_reconciliation_items_state_check', sql`(${table.state} = 'open' AND ${table.decision} IS NULL AND ${table.decisionMapping} IS NULL AND ${table.decisionReason} IS NULL AND ${table.decidedBy} IS NULL
       AND ${table.decidedAt} IS NULL AND ${table.operationId} IS NULL AND ${table.receiptDigest} IS NULL AND ${table.replayBatchId} IS NULL AND ${table.resolvedAt} IS NULL)
     OR (${table.state} IN ('decided', 'resolved') AND ${table.decision} IN ('replay', 'keep_platform', 'reject')
-      AND length(btrim(${table.decisionReason})) BETWEEN 3 AND 2000 AND ${table.decidedBy} IS NOT NULL AND ${table.decidedAt} IS NOT NULL
+      AND length(btrim(${table.decisionReason})) >= 3 AND length(btrim(${table.decisionReason})) <= 2000 AND ${table.decidedBy} IS NOT NULL AND ${table.decidedAt} IS NOT NULL
       AND ${table.operationId} IS NOT NULL AND ${table.receiptDigest} ~ '^[0-9a-f]{64}$'
       AND (${table.decision} <> 'keep_platform' OR ${table.reasonCode} = 'REIMPORT_CONFLICT')
       AND (${table.decisionMapping} IS NULL OR jsonb_typeof(${table.decisionMapping}) = 'object')

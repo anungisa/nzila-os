@@ -146,7 +146,7 @@
     "public.user_signatures",
     "public.workplace_incidents"
   ],
-  "sourceSha256": "24a161c2865adae97d5e5ddb8002876d07c47cddc3910c411201dad8abe3b58d",
+  "sourceSha256": "654c44032911e062bec18e98982e0cacf87cf891dc6afb4aa1f04fb8803dd7ff",
   "tables": [
     {
       "databaseCollation": {
@@ -84098,7 +84098,7 @@
           "noInherit": false,
           "validated": true,
           "deferrable": false,
-          "expression": "((((state)::text = 'open'::text) AND (decision IS NULL) AND (decision_mapping IS NULL) AND (decision_reason IS NULL) AND (decided_by IS NULL) AND (decided_at IS NULL) AND (operation_id IS NULL) AND (receipt_digest IS NULL) AND (replay_batch_id IS NULL) AND (resolved_at IS NULL)) OR (((state)::text = ANY ((ARRAY['decided'::character varying, 'resolved'::character varying])::text[])) AND ((decision)::text = ANY ((ARRAY['replay'::character varying, 'keep_platform'::character varying, 'reject'::character varying])::text[])) AND ((length(btrim(decision_reason)) >= 3) AND (length(btrim(decision_reason)) <= 2000)) AND (decided_by IS NOT NULL) AND (decided_at IS NOT NULL) AND (operation_id IS NOT NULL) AND ((receipt_digest)::text ~ '^[0-9a-f]{64}$'::text) AND (((decision)::text <> 'keep_platform'::text) OR ((reason_code)::text = 'REIMPORT_CONFLICT'::text)) AND ((decision_mapping IS NULL) OR (jsonb_typeof(decision_mapping) = 'object'::text)) AND (((state)::text = 'resolved'::text) = (resolved_at IS NOT NULL)) AND (((state)::text = 'decided'::text) = (((decision)::text = 'replay'::text) AND (replay_batch_id IS NULL))) AND ((replay_batch_id IS NULL) OR ((decision)::text = 'replay'::text))))",
+          "expression": "((((state)::text = 'open'::text) AND (decision IS NULL) AND (decision_mapping IS NULL) AND (decision_reason IS NULL) AND (decided_by IS NULL) AND (decided_at IS NULL) AND (operation_id IS NULL) AND (receipt_digest IS NULL) AND (replay_batch_id IS NULL) AND (resolved_at IS NULL)) OR (((state)::text = ANY ((ARRAY['decided'::character varying, 'resolved'::character varying])::text[])) AND ((decision)::text = ANY ((ARRAY['replay'::character varying, 'keep_platform'::character varying, 'reject'::character varying])::text[])) AND (length(btrim(decision_reason)) >= 3) AND (length(btrim(decision_reason)) <= 2000) AND (decided_by IS NOT NULL) AND (decided_at IS NOT NULL) AND (operation_id IS NOT NULL) AND ((receipt_digest)::text ~ '^[0-9a-f]{64}$'::text) AND (((decision)::text <> 'keep_platform'::text) OR ((reason_code)::text = 'REIMPORT_CONFLICT'::text)) AND ((decision_mapping IS NULL) OR (jsonb_typeof(decision_mapping) = 'object'::text)) AND (((state)::text = 'resolved'::text) = (resolved_at IS NOT NULL)) AND (((state)::text = 'decided'::text) = (((decision)::text = 'replay'::text) AND (replay_batch_id IS NULL))) AND ((replay_batch_id IS NULL) OR ((decision)::text = 'replay'::text))))",
           "parentColumns": [],
           "inheritanceCount": 0,
           "nullsNotDistinct": false,
