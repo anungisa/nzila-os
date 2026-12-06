@@ -1,4 +1,5 @@
-import { check, index, integer, smallint, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+import { check, foreignKey, index, integer, smallint, pgTable, text, timestamp, unique, uuid, varchar } from 'drizzle-orm/pg-core';
+import { ueOperationalIncidents } from './operational-controls';
 import { sql } from 'drizzle-orm';
 
 /**
@@ -44,3 +45,36 @@ export const ueSupportAccessGrants = pgTable('ue_support_access_grants', {
 }));
 
 export type UeSupportAccessGrant = typeof ueSupportAccessGrants.$inferSelect;
+
+/**
+ * Emergency break-glass declarations (OPS-02, platform 0125, row security scoped 0088). Each marks one ordinary support grant,
+ * still pending, of the operational-diagnostics purpose and at most 60 minutes, with the organization's live high or critical
+ * operational incident and a justification. Its post-event review is due seven days later, made once after the access has ended
+ * by an administrator who neither requested, received nor approved it. The storage guard enforces all of it; rows are retained.
+ */
+export const ueSupportEmergencyAccess = pgTable('ue_support_emergency_access', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  organizationId: uuid('organization_id').notNull(),
+  grantId: uuid('grant_id').notNull(),
+  incidentId: uuid('incident_id').notNull(),
+  justification: varchar('justification', { length: 2000 }).notNull(),
+  declaredBy: text('declared_by').notNull(),
+  declaredAt: timestamp('declared_at', { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+  reviewDueAt: timestamp('review_due_at', { withTimezone: true }).notNull(),
+  reviewedBy: text('reviewed_by'),
+  reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+  reviewOutcome: varchar('review_outcome', { length: 20 }),
+  reviewNote: varchar('review_note', { length: 2000 }),
+}, (table) => [
+  unique('ue_support_emergency_access_grant_key').on(table.grantId),
+  index('ue_support_emergency_access_review_idx').on(table.organizationId, table.reviewDueAt).where(sql`reviewed_at IS NULL`),
+  check('ue_support_emergency_access_justification_check', sql`length(btrim(${table.justification})) >= 20`),
+  check('ue_support_emergency_access_review_check', sql`(${table.reviewedBy} IS NULL AND ${table.reviewedAt} IS NULL AND ${table.reviewOutcome} IS NULL AND ${table.reviewNote} IS NULL)
+    OR (${table.reviewedBy} IS NOT NULL AND ${table.reviewedAt} IS NOT NULL AND ${table.reviewOutcome} IN ('appropriate', 'inappropriate', 'inconclusive')
+      AND length(btrim(${table.reviewNote})) >= 10)`),
+  check('ue_support_emergency_access_due_check', sql`${table.reviewDueAt} > ${table.declaredAt}`),
+  foreignKey({ name: 'ue_support_emergency_access_grant_fk', columns: [table.grantId], foreignColumns: [ueSupportAccessGrants.id] }),
+  foreignKey({ name: 'ue_support_emergency_access_incident_fk', columns: [table.incidentId], foreignColumns: [ueOperationalIncidents.id] }),
+]);
+
+export type UeSupportEmergencyAccess = typeof ueSupportEmergencyAccess.$inferSelect;

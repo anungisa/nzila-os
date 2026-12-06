@@ -518,6 +518,17 @@ export const organizationsMembershipEntries: StorageAuthorityEntry[] = [
     reviewPriority: "NONE",
   },
   {
+    table: "ue_support_emergency_access",
+    classification: "TENANT_RLS_REQUIRED",
+    reason: "Emergency break-glass declarations (OPS-02): direct organization_id uuid NOT NULL, created by platform migration 0125 and protected by scoped 0088 (FORCE RLS, ue_create_direct_org_rls_policy). Each marks one pending operational-diagnostics support grant of at most 60 minutes with the organization's live high or critical operational incident; the post-event review is made once, after the access ended, by an administrator who neither requested, received nor approved it. Written only by the organization's administrators in their own tenant context (storage guard); never deleted.",
+    supportingCapability: ["app/api/admin/support-access/route.ts","app/api/admin/support-access/[id]/review/route.ts","lib/support-access/support-access-service.ts","lib/support-access/emergency-access.ts"],
+    requiredRuntimePrivileges: ["SELECT","INSERT","UPDATE"],
+    requiredSystemPrivileges: [],
+    invocationAuthority: "TENANT_USER",
+    dbExecutionPrincipal: "TENANT_RUNTIME",
+    reviewPriority: "NONE",
+  },
+  {
     table: "ue_member_lifecycle_events", classification: "TENANT_RLS_REQUIRED",
     reason: "Prospective documentary membership lifecycle source. Exact current actor/tenant and own/admin/import-purpose read/append policies; source-owned immutable transition and mandatory audit guards. No account, case, office, voting, bargaining or SYSTEM authority. Transfer sides require actual current administration/onboarding/source review; no general cross-organization access. Native and serving qualification pending.",
     supportingCapability: ["app/api/members/[id]/lifecycle/route.ts", "apps/union-eyes/scripts/bootstrap-v2/member-lifecycle-storage-contract.ts", "apps/union-eyes/db/auth/member-lifecycle-guards.ts"],

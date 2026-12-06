@@ -143,15 +143,16 @@
       "public.ue_member_transfer_events",
       "public.ue_operational_incidents",
       "public.ue_support_access_grants",
+      "public.ue_support_emergency_access",
       "public.ue_tenant_exit_artifacts",
       "public.ue_tenant_exit_requests",
       "public.user_signatures",
       "public.workplace_incidents"
     ],
-    "programmesSha256": "18fc883c3654b5f5f5c01dad2aa5440b76428bcd6e381d77c27fe89327d5d6e2",
-    "sourceSha256": "c919a3f02711ec6652e689aad986f8cccdf5a4cbbb41a5f38279cc09406ec2ab",
-    "schemaTypesSha256": "ee82e32930f6248becf628e3b6deeda2173fe321ab14d96ac00c272de8adc915",
-    "physicalSourceSha256": "654c44032911e062bec18e98982e0cacf87cf891dc6afb4aa1f04fb8803dd7ff"
+    "programmesSha256": "df1446a61e7689aac9ea84fde3aa3ffc21ca3a753354667fd7d75c495c1391d0",
+    "sourceSha256": "9cca53129618746246a8bda78cc47015bc93ff338f6564dc5396ee3fdba009b8",
+    "schemaTypesSha256": "37d04638b032de6caa41cce43878495f715fd0edb0802f47c5d4cbc568aaf42d",
+    "physicalSourceSha256": "d4d8b076409643052955081340276f32a598d2cec47d00aa3d4bb59d01ba3f2e"
   },
   "scope": {
     "tables": [
@@ -294,6 +295,7 @@
       "public.ue_member_transfer_events",
       "public.ue_operational_incidents",
       "public.ue_support_access_grants",
+      "public.ue_support_emergency_access",
       "public.ue_tenant_exit_artifacts",
       "public.ue_tenant_exit_requests",
       "public.user_signatures",
@@ -552,6 +554,7 @@
       "public.ue_satisfaction_anonymize_response()",
       "public.ue_signature_documents_ack_guard()",
       "public.ue_support_diagnostic_snapshot(uuid,uuid)",
+      "public.ue_support_emergency_guard()",
       "public.ue_support_grant_audit_guard()",
       "public.ue_support_grant_audit_immutable()",
       "public.ue_support_grant_write_lock()",
@@ -893,6 +896,7 @@
       "public.ue_support_access_grants:ue_support_grant_atomic_audit",
       "public.ue_support_access_grants:ue_support_grant_no_delete",
       "public.ue_support_access_grants:ue_support_grant_write_lock",
+      "public.ue_support_emergency_access:ue_support_emergency_guard",
       "public.ue_tenant_exit_artifacts:ue_tenant_exit_artifacts_audit_guard",
       "public.ue_tenant_exit_artifacts:ue_tenant_exit_artifacts_write_guard",
       "public.ue_tenant_exit_requests:ue_tenant_exit_requests_audit_guard",
@@ -32506,6 +32510,22 @@
       "definition": {
         "generated": "",
         "expression": "now()"
+      }
+    },
+    {
+      "kind": "column_default",
+      "id": "public.ue_support_emergency_access.declared_at",
+      "definition": {
+        "generated": "",
+        "expression": "clock_timestamp()"
+      }
+    },
+    {
+      "kind": "column_default",
+      "id": "public.ue_support_emergency_access.id",
+      "definition": {
+        "generated": "",
+        "expression": "gen_random_uuid()"
       }
     },
     {
@@ -188667,6 +188687,162 @@
     },
     {
       "kind": "column",
+      "id": "public.ue_support_emergency_access.declared_at",
+      "definition": {
+        "acl": null,
+        "type": "timestamp with time zone",
+        "default": "clock_timestamp()",
+        "notnull": true,
+        "identity": "",
+        "collation": null,
+        "generated": ""
+      }
+    },
+    {
+      "kind": "column",
+      "id": "public.ue_support_emergency_access.declared_by",
+      "definition": {
+        "acl": null,
+        "type": "text",
+        "default": null,
+        "notnull": true,
+        "identity": "",
+        "collation": "\"default\"",
+        "generated": ""
+      }
+    },
+    {
+      "kind": "column",
+      "id": "public.ue_support_emergency_access.grant_id",
+      "definition": {
+        "acl": null,
+        "type": "uuid",
+        "default": null,
+        "notnull": true,
+        "identity": "",
+        "collation": null,
+        "generated": ""
+      }
+    },
+    {
+      "kind": "column",
+      "id": "public.ue_support_emergency_access.id",
+      "definition": {
+        "acl": null,
+        "type": "uuid",
+        "default": "gen_random_uuid()",
+        "notnull": true,
+        "identity": "",
+        "collation": null,
+        "generated": ""
+      }
+    },
+    {
+      "kind": "column",
+      "id": "public.ue_support_emergency_access.incident_id",
+      "definition": {
+        "acl": null,
+        "type": "uuid",
+        "default": null,
+        "notnull": true,
+        "identity": "",
+        "collation": null,
+        "generated": ""
+      }
+    },
+    {
+      "kind": "column",
+      "id": "public.ue_support_emergency_access.justification",
+      "definition": {
+        "acl": null,
+        "type": "character varying(2000)",
+        "default": null,
+        "notnull": true,
+        "identity": "",
+        "collation": "\"default\"",
+        "generated": ""
+      }
+    },
+    {
+      "kind": "column",
+      "id": "public.ue_support_emergency_access.organization_id",
+      "definition": {
+        "acl": null,
+        "type": "uuid",
+        "default": null,
+        "notnull": true,
+        "identity": "",
+        "collation": null,
+        "generated": ""
+      }
+    },
+    {
+      "kind": "column",
+      "id": "public.ue_support_emergency_access.review_due_at",
+      "definition": {
+        "acl": null,
+        "type": "timestamp with time zone",
+        "default": null,
+        "notnull": true,
+        "identity": "",
+        "collation": null,
+        "generated": ""
+      }
+    },
+    {
+      "kind": "column",
+      "id": "public.ue_support_emergency_access.review_note",
+      "definition": {
+        "acl": null,
+        "type": "character varying(2000)",
+        "default": null,
+        "notnull": false,
+        "identity": "",
+        "collation": "\"default\"",
+        "generated": ""
+      }
+    },
+    {
+      "kind": "column",
+      "id": "public.ue_support_emergency_access.review_outcome",
+      "definition": {
+        "acl": null,
+        "type": "character varying(20)",
+        "default": null,
+        "notnull": false,
+        "identity": "",
+        "collation": "\"default\"",
+        "generated": ""
+      }
+    },
+    {
+      "kind": "column",
+      "id": "public.ue_support_emergency_access.reviewed_at",
+      "definition": {
+        "acl": null,
+        "type": "timestamp with time zone",
+        "default": null,
+        "notnull": false,
+        "identity": "",
+        "collation": null,
+        "generated": ""
+      }
+    },
+    {
+      "kind": "column",
+      "id": "public.ue_support_emergency_access.reviewed_by",
+      "definition": {
+        "acl": null,
+        "type": "text",
+        "default": null,
+        "notnull": false,
+        "identity": "",
+        "collation": "\"default\"",
+        "generated": ""
+      }
+    },
+    {
+      "kind": "column",
       "id": "public.ue_tenant_exit_artifacts.ciphertext",
       "definition": {
         "acl": null,
@@ -222871,6 +223047,83 @@
     },
     {
       "kind": "constraint",
+      "id": "ue_support_emergency_access.ue_support_emergency_access_due_check",
+      "definition": {
+        "type": "c",
+        "deferred": false,
+        "validated": true,
+        "deferrable": false,
+        "definition": "CHECK ((review_due_at > declared_at))"
+      }
+    },
+    {
+      "kind": "constraint",
+      "id": "ue_support_emergency_access.ue_support_emergency_access_grant_fk",
+      "definition": {
+        "type": "f",
+        "deferred": false,
+        "validated": true,
+        "deferrable": false,
+        "definition": "FOREIGN KEY (grant_id) REFERENCES ue_support_access_grants(id)"
+      }
+    },
+    {
+      "kind": "constraint",
+      "id": "ue_support_emergency_access.ue_support_emergency_access_grant_key",
+      "definition": {
+        "type": "u",
+        "deferred": false,
+        "validated": true,
+        "deferrable": false,
+        "definition": "UNIQUE (grant_id)"
+      }
+    },
+    {
+      "kind": "constraint",
+      "id": "ue_support_emergency_access.ue_support_emergency_access_incident_fk",
+      "definition": {
+        "type": "f",
+        "deferred": false,
+        "validated": true,
+        "deferrable": false,
+        "definition": "FOREIGN KEY (incident_id) REFERENCES ue_operational_incidents(id)"
+      }
+    },
+    {
+      "kind": "constraint",
+      "id": "ue_support_emergency_access.ue_support_emergency_access_justification_check",
+      "definition": {
+        "type": "c",
+        "deferred": false,
+        "validated": true,
+        "deferrable": false,
+        "definition": "CHECK ((length(btrim((justification)::text)) >= 20))"
+      }
+    },
+    {
+      "kind": "constraint",
+      "id": "ue_support_emergency_access.ue_support_emergency_access_pkey",
+      "definition": {
+        "type": "p",
+        "deferred": false,
+        "validated": true,
+        "deferrable": false,
+        "definition": "PRIMARY KEY (id)"
+      }
+    },
+    {
+      "kind": "constraint",
+      "id": "ue_support_emergency_access.ue_support_emergency_access_review_check",
+      "definition": {
+        "type": "c",
+        "deferred": false,
+        "validated": true,
+        "deferrable": false,
+        "definition": "CHECK ((((reviewed_by IS NULL) AND (reviewed_at IS NULL) AND (review_outcome IS NULL) AND (review_note IS NULL)) OR ((reviewed_by IS NOT NULL) AND (reviewed_at IS NOT NULL) AND ((review_outcome)::text = ANY ((ARRAY['appropriate'::character varying, 'inappropriate'::character varying, 'inconclusive'::character varying])::text[])) AND (length(btrim((review_note)::text)) >= 10))))"
+      }
+    },
+    {
+      "kind": "constraint",
       "id": "ue_tenant_exit_artifacts.ue_exit_artifact_bytes",
       "definition": {
         "type": "c",
@@ -231918,6 +232171,19 @@
         ],
         "definer": true,
         "definition": "CREATE OR REPLACE FUNCTION public.ue_support_diagnostic_snapshot(target_org uuid, grant_id uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE actor text:=NULLIF(current_setting('app.current_user_id',true),''); g record;\n  platform_org uuid:='00000000-0000-0000-0000-000000000000'; role_name text; snapshot jsonb;\n  prior_case_org text:=current_setting('ue.case_domain_org',true); prior_people text:=current_setting('ue.case_domain_people',true);\n  prior_support_org text:=current_setting('ue.support_target_org',true); prior_grant text:=current_setting('ue.support_grant',true);\nBEGIN\n -- Principal ordering is shared with membership/mandate revocation. The real session must be bound to the platform organization.\n PERFORM pg_advisory_xact_lock(hashtextextended('ue.case-mail.principal:'||COALESCE(actor,''),0));\n IF actor IS NULL OR user_management.auth_business_org_authorized(platform_org,NULL::text[]) IS NOT TRUE THEN\n  RAISE EXCEPTION 'Verified platform organization session required' USING ERRCODE='42501'; END IF;\n SELECT role INTO role_name FROM user_management.ue_authority_membership_rows(platform_org,ARRAY[actor])\n   WHERE user_id=actor AND member_active AND user_active AND lifecycle_state='active';\n -- These settings narrow the existing protected reader's rows; the real verified platform session and mandate below remain authority.\n PERFORM set_config('ue.case_domain_org',platform_org::text,true);\n PERFORM set_config('ue.case_domain_people',ARRAY[actor]::text,true);\n IF role_name IS DISTINCT FROM 'executive' AND NOT EXISTS (\n  SELECT FROM public.ue_authority_mandates m WHERE m.organization_id=platform_org AND m.principal_user_id=actor\n    AND m.kind='platform_staff' AND m.status='active' AND m.revoked_at IS NULL\n    AND isfinite(m.effective_at) AND isfinite(m.expires_at) AND m.expires_at>m.effective_at\n    AND m.effective_at<=clock_timestamp() AND m.expires_at>clock_timestamp()\n    AND 'platform.organization.manage'=ANY(m.powers)\n    AND (NOT m.requires_acceptance OR EXISTS (SELECT FROM public.ue_authority_acceptances a\n      WHERE a.organization_id=m.organization_id AND a.instrument_type='mandate' AND a.instrument_id=m.id AND a.accepted_by=actor AND isfinite(a.accepted_at) AND a.accepted_at<=clock_timestamp()))\n ) THEN RAISE EXCEPTION 'Live scoped platform mandate required' USING ERRCODE='42501'; END IF;\n PERFORM pg_advisory_xact_lock(hashtextextended('ue.support.grant:'||grant_id::text,0));\n PERFORM set_config('ue.support_target_org',target_org::text,true);\n PERFORM set_config('ue.support_grant',grant_id::text,true);\n SELECT id,scope,purpose,status,revoked_at,expires_at,created_at,decided_at,duration_minutes,authority_protocol_version INTO g FROM public.ue_support_access_grants WHERE id=grant_id AND organization_id=target_org AND grantee_user_id=actor;\n IF NOT FOUND OR g.authority_protocol_version IS DISTINCT FROM 1 OR g.purpose<>'operational_diagnostics' OR g.scope<>'read' OR g.status<>'approved'\n    OR g.revoked_at IS NOT NULL OR g.expires_at IS NULL OR g.decided_at IS NULL\n    OR NOT isfinite(g.created_at) OR NOT isfinite(g.decided_at) OR NOT isfinite(g.expires_at)\n    OR g.decided_at<g.created_at OR g.expires_at<=g.decided_at OR g.duration_minutes NOT BETWEEN 1 AND 240\n    OR g.expires_at>g.decided_at+make_interval(mins=>g.duration_minutes) OR g.expires_at<=clock_timestamp() THEN\n  RAISE EXCEPTION 'Live purpose-specific support grant required' USING ERRCODE='42501'; END IF;\n -- Only aggregate transport states. No arbitrary SQL, identifiers, member/case content, error payloads, or healthy inference.\n SELECT COALESCE(jsonb_object_agg(status,n),'{}'::jsonb) INTO snapshot FROM (\n   SELECT CASE WHEN status::text IN ('pending','processing','completed','failed','partial','cancelled','queued','running','success')\n      THEN status::text ELSE 'unrecognized' END AS status,count(*) AS n\n    FROM public.ingestion_batches WHERE organization_id=target_org GROUP BY 1\n ) counts;\n IF g.expires_at<=clock_timestamp() THEN RAISE EXCEPTION 'Support grant expired during observation' USING ERRCODE='42501'; END IF;\n snapshot:=jsonb_build_object('organizationId',target_org,'grantId',grant_id,'purpose','operational_diagnostics',\n   'expiresAt',g.expires_at,'observedAt',clock_timestamp(),'ingestionBatchStates',snapshot,'serviceHealth','not_assessed');\n PERFORM set_config('ue.case_domain_org',COALESCE(prior_case_org,''),true);\n PERFORM set_config('ue.case_domain_people',COALESCE(prior_people,''),true);\n PERFORM set_config('ue.support_target_org',COALESCE(prior_support_org,''),true);\n PERFORM set_config('ue.support_grant',COALESCE(prior_grant,''),true);\n RETURN snapshot;\nEXCEPTION WHEN OTHERS THEN\n PERFORM set_config('ue.case_domain_org',COALESCE(prior_case_org,''),true);\n PERFORM set_config('ue.case_domain_people',COALESCE(prior_people,''),true);\n PERFORM set_config('ue.support_target_org',COALESCE(prior_support_org,''),true);\n PERFORM set_config('ue.support_grant',COALESCE(prior_grant,''),true);\n RAISE;\nEND $function$\n"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "ue_support_emergency_guard()",
+      "definition": {
+        "acl": "{ue_v2_owner=X/ue_v2_owner}",
+        "owner": "ue_v2_owner",
+        "config": [
+          "search_path=pg_catalog, public"
+        ],
+        "definer": false,
+        "definition": "CREATE OR REPLACE FUNCTION public.ue_support_emergency_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog', 'public'\nAS $function$\nDECLARE actor text := NULLIF(current_setting('app.current_user_id', true), ''); g record; at timestamptz := clock_timestamp();\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_RETAINED' USING ERRCODE = '42501';\n  END IF;\n  SELECT organization_id, requested_by, grantee_user_id, decided_by, status, duration_minutes, purpose, expires_at, revoked_at INTO g\n    FROM public.ue_support_access_grants WHERE id = NEW.grant_id;\n  IF NOT FOUND OR g.organization_id IS DISTINCT FROM NEW.organization_id THEN\n    RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_GRANT_REQUIRED' USING ERRCODE = '23503';\n  END IF;\n  IF TG_OP = 'INSERT' THEN\n    IF actor IS NULL OR NEW.declared_by IS DISTINCT FROM actor OR g.requested_by IS DISTINCT FROM actor OR g.status <> 'requested'\n       OR g.purpose <> 'operational_diagnostics' OR g.duration_minutes > 60 THEN\n      RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_PENDING_REQUEST_REQUIRED' USING ERRCODE = '42501';\n    END IF;\n    IF NOT EXISTS (SELECT FROM public.ue_operational_incidents i WHERE i.id = NEW.incident_id AND i.organization_id = NEW.organization_id\n        AND i.kind = 'operational' AND i.severity IN ('high', 'critical') AND i.status IN ('open', 'contained')) THEN\n      RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_LIVE_INCIDENT_REQUIRED' USING ERRCODE = '42501';\n    END IF;\n    PERFORM pg_advisory_xact_lock(hashtextextended('ue.support.emergency:' || NEW.organization_id::text, 0));\n    IF EXISTS (SELECT FROM public.ue_support_emergency_access e WHERE e.organization_id = NEW.organization_id\n        AND e.reviewed_at IS NULL AND e.review_due_at <= at) THEN\n      RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_REVIEW_OVERDUE' USING ERRCODE = '42501';\n    END IF;\n    IF (SELECT count(*) FROM public.ue_support_emergency_access e WHERE e.organization_id = NEW.organization_id AND e.reviewed_at IS NULL) >= 3 THEN\n      RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_UNREVIEWED_LIMIT' USING ERRCODE = '42501';\n    END IF;\n    IF NEW.reviewed_by IS NOT NULL OR NEW.reviewed_at IS NOT NULL OR NEW.review_outcome IS NOT NULL OR NEW.review_note IS NOT NULL THEN\n      RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_OPENS_UNREVIEWED' USING ERRCODE = '42501';\n    END IF;\n    NEW.declared_at := at;\n    NEW.review_due_at := at + interval '7 days';\n    RETURN NEW;\n  END IF;\n  IF to_jsonb(NEW) = to_jsonb(OLD) THEN RETURN NEW; END IF;\n  IF (to_jsonb(NEW) - ARRAY['reviewed_by','reviewed_at','review_outcome','review_note'])\n     IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['reviewed_by','reviewed_at','review_outcome','review_note'])\n     OR OLD.reviewed_at IS NOT NULL THEN\n    RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_REVIEWED_ONCE' USING ERRCODE = '42501';\n  END IF;\n  IF actor IS NULL OR NEW.reviewed_by IS DISTINCT FROM actor OR actor IN (g.requested_by, g.grantee_user_id)\n     OR actor IS NOT DISTINCT FROM g.decided_by THEN\n    RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_INDEPENDENT_REVIEWER_REQUIRED' USING ERRCODE = '42501';\n  END IF;\n  IF g.status = 'requested' OR (g.status = 'approved' AND g.revoked_at IS NULL AND g.expires_at > at) THEN\n    RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_ACCESS_STILL_LIVE' USING ERRCODE = '42501';\n  END IF;\n  NEW.reviewed_at := at;\n  RETURN NEW;\nEND $function$\n"
       }
     },
     {
@@ -246820,6 +247086,30 @@
     },
     {
       "kind": "index",
+      "id": "public.ue_support_emergency_access_grant_key",
+      "definition": {
+        "live": true,
+        "ready": true,
+        "valid": true,
+        "unique": true,
+        "definition": "CREATE UNIQUE INDEX ue_support_emergency_access_grant_key ON public.ue_support_emergency_access USING btree (grant_id)",
+        "nulls_not_distinct": false
+      }
+    },
+    {
+      "kind": "index",
+      "id": "public.ue_support_emergency_access_pkey",
+      "definition": {
+        "live": true,
+        "ready": true,
+        "valid": true,
+        "unique": true,
+        "definition": "CREATE UNIQUE INDEX ue_support_emergency_access_pkey ON public.ue_support_emergency_access USING btree (id)",
+        "nulls_not_distinct": false
+      }
+    },
+    {
+      "kind": "index",
       "id": "public.ue_tenant_exit_artifacts_pkey",
       "definition": {
         "live": true,
@@ -260783,6 +261073,18 @@
         "valid": true,
         "unique": false,
         "definition": "CREATE INDEX ue_v2_ue_support_access_gr_ue_support_acce_353da048c551 ON public.ue_support_access_grants USING btree (organization_id, status)",
+        "nulls_not_distinct": false
+      }
+    },
+    {
+      "kind": "index",
+      "id": "public.ue_v2_ue_support_emergency_ue_support_emer_5e8d4c725f95",
+      "definition": {
+        "live": true,
+        "ready": true,
+        "valid": true,
+        "unique": false,
+        "definition": "CREATE INDEX ue_v2_ue_support_emergency_ue_support_emer_5e8d4c725f95 ON public.ue_support_emergency_access USING btree (organization_id, review_due_at) WHERE (reviewed_at IS NULL)",
         "nulls_not_distinct": false
       }
     },
@@ -287785,6 +288087,58 @@
     },
     {
       "kind": "policy",
+      "id": "public.ue_support_emergency_access.ue_v2_insert",
+      "definition": {
+        "check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((grant_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_support_access_grants v2_fk\n  WHERE (v2_fk.id = ue_support_emergency_access.grant_id)))) AND ((incident_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_operational_incidents v2_fk\n  WHERE (v2_fk.id = ue_support_emergency_access.incident_id))))))",
+        "roles": [
+          "union_eyes_runtime"
+        ],
+        "using": null,
+        "command": "INSERT",
+        "permissive": "PERMISSIVE"
+      }
+    },
+    {
+      "kind": "policy",
+      "id": "public.ue_support_emergency_access.ue_v2_select",
+      "definition": {
+        "check": null,
+        "roles": [
+          "union_eyes_runtime"
+        ],
+        "using": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+        "command": "SELECT",
+        "permissive": "PERMISSIVE"
+      }
+    },
+    {
+      "kind": "policy",
+      "id": "public.ue_support_emergency_access.ue_v2_update",
+      "definition": {
+        "check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((grant_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_support_access_grants v2_fk\n  WHERE (v2_fk.id = ue_support_emergency_access.grant_id)))) AND ((incident_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_operational_incidents v2_fk\n  WHERE (v2_fk.id = ue_support_emergency_access.incident_id))))))",
+        "roles": [
+          "union_eyes_runtime"
+        ],
+        "using": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+        "command": "UPDATE",
+        "permissive": "PERMISSIVE"
+      }
+    },
+    {
+      "kind": "policy",
+      "id": "public.ue_support_emergency_access.ue_v2_verified_business_session",
+      "definition": {
+        "check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+        "roles": [
+          "union_eyes_runtime"
+        ],
+        "using": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+        "command": "ALL",
+        "permissive": "RESTRICTIVE"
+      }
+    },
+    {
+      "kind": "policy",
       "id": "public.ue_tenant_exit_artifacts.ue_tenant_exit_artifacts_insert",
       "definition": {
         "check": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND (user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))",
@@ -299351,6 +299705,17 @@
     },
     {
       "kind": "relation",
+      "id": "public.ue_support_emergency_access",
+      "definition": {
+        "acl": "{ue_v2_owner=arwdDxt/ue_v2_owner,union_eyes_runtime=arw/ue_v2_owner}",
+        "rls": true,
+        "kind": "r",
+        "force": true,
+        "owner": "ue_v2_owner"
+      }
+    },
+    {
+      "kind": "relation",
       "id": "public.ue_tenant_exit_artifacts",
       "definition": {
         "acl": "{ue_v2_owner=arwdDxt/ue_v2_owner,union_eyes_runtime=ar/ue_v2_owner}",
@@ -303360,6 +303725,14 @@
       "definition": {
         "enabled": "O",
         "definition": "CREATE TRIGGER ue_support_grant_write_lock BEFORE INSERT OR UPDATE ON public.ue_support_access_grants FOR EACH ROW EXECUTE FUNCTION ue_support_grant_write_lock()"
+      }
+    },
+    {
+      "kind": "trigger",
+      "id": "ue_support_emergency_access.ue_support_emergency_guard",
+      "definition": {
+        "enabled": "O",
+        "definition": "CREATE TRIGGER ue_support_emergency_guard BEFORE INSERT OR DELETE OR UPDATE ON public.ue_support_emergency_access FOR EACH ROW EXECUTE FUNCTION ue_support_emergency_guard()"
       }
     },
     {
@@ -317456,6 +317829,24 @@
         "output": "array_out",
         "default": null,
         "element": "ue_support_access_grants",
+        "notnull": false,
+        "category": "A",
+        "relation": null,
+        "collation": null
+      }
+    },
+    {
+      "kind": "type",
+      "id": "public._ue_support_emergency_access",
+      "definition": {
+        "acl": null,
+        "base": null,
+        "kind": "b",
+        "input": "array_in",
+        "owner": "ue_v2_owner",
+        "output": "array_out",
+        "default": null,
+        "element": "ue_support_emergency_access",
         "notnull": false,
         "category": "A",
         "relation": null,
@@ -336724,6 +337115,24 @@
     },
     {
       "kind": "type",
+      "id": "public.ue_support_emergency_access",
+      "definition": {
+        "acl": null,
+        "base": null,
+        "kind": "c",
+        "input": "record_in",
+        "owner": "ue_v2_owner",
+        "output": "record_out",
+        "default": null,
+        "element": null,
+        "notnull": false,
+        "category": "C",
+        "relation": "ue_support_emergency_access",
+        "collation": null
+      }
+    },
+    {
+      "kind": "type",
       "id": "public.ue_tenant_exit_artifacts",
       "definition": {
         "acl": null,
@@ -351574,6 +351983,19 @@
         {
           "schema_name": "public",
           "table_name": "ue_support_access_grants",
+          "relkind": "r",
+          "relrowsecurity": true,
+          "relforcerowsecurity": true,
+          "runtime": [
+            "SELECT",
+            "INSERT",
+            "UPDATE"
+          ],
+          "system": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
           "relkind": "r",
           "relrowsecurity": true,
           "relforcerowsecurity": true,
@@ -372390,42 +372812,6 @@
           ]
         },
         {
-          "table_name": "union_density",
-          "polname": "ue_v2_system_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "true",
-          "with_check": null,
-          "roles": [
-            "union_eyes_system"
-          ]
-        },
-        {
-          "table_name": "union_density",
-          "polname": "ue_v2_system_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": null,
-          "with_check": "true",
-          "roles": [
-            "union_eyes_system"
-          ]
-        },
-        {
-          "table_name": "union_density",
-          "polname": "ue_v2_system_update",
-          "polcmd": "w",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "true",
-          "with_check": "true",
-          "roles": [
-            "union_eyes_system"
-          ]
-        },
-        {
           "table_name": "ue_integration_identity_links",
           "polname": "ue_v2_select",
           "polcmd": "r",
@@ -373038,7 +373424,7 @@
           ]
         },
         {
-          "table_name": "user_consents",
+          "table_name": "ue_verified_dependency_evidence",
           "polname": "ue_v2_select",
           "polcmd": "r",
           "polpermissive": true,
@@ -373110,7 +373496,7 @@
           ]
         },
         {
-          "table_name": "voice_usage_reservations",
+          "table_name": "user_consents",
           "polname": "ue_v2_verified_business_session",
           "polcmd": "*",
           "polpermissive": false,
@@ -373147,6 +373533,54 @@
         },
         {
           "table_name": "ue_support_access_grants",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "public_role": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_support_emergency_access",
+          "polname": "ue_v2_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_support_emergency_access",
+          "polname": "ue_v2_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": null,
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((grant_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_support_access_grants v2_fk\n  WHERE (v2_fk.id = ue_support_emergency_access.grant_id)))) AND ((incident_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_operational_incidents v2_fk\n  WHERE (v2_fk.id = ue_support_emergency_access.incident_id))))))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_support_emergency_access",
+          "polname": "ue_v2_update",
+          "polcmd": "w",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((grant_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_support_access_grants v2_fk\n  WHERE (v2_fk.id = ue_support_emergency_access.grant_id)))) AND ((incident_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_operational_incidents v2_fk\n  WHERE (v2_fk.id = ue_support_emergency_access.incident_id))))))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_support_emergency_access",
           "polname": "ue_v2_verified_business_session",
           "polcmd": "*",
           "polpermissive": false,
@@ -373243,18 +373677,6 @@
         },
         {
           "table_name": "ue_verified_dependency_evidence",
-          "polname": "ue_v2_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_verified_dependency_evidence",
           "polname": "ue_v2_insert",
           "polcmd": "a",
           "polpermissive": true,
@@ -373290,6 +373712,54 @@
           ]
         },
         {
+          "table_name": "union_density",
+          "polname": "ue_v2_system_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "true",
+          "with_check": null,
+          "roles": [
+            "union_eyes_system"
+          ]
+        },
+        {
+          "table_name": "union_density",
+          "polname": "ue_v2_system_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": null,
+          "with_check": "true",
+          "roles": [
+            "union_eyes_system"
+          ]
+        },
+        {
+          "table_name": "union_density",
+          "polname": "ue_v2_system_update",
+          "polcmd": "w",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "true",
+          "with_check": "true",
+          "roles": [
+            "union_eyes_system"
+          ]
+        },
+        {
+          "table_name": "user_consents",
+          "polname": "ue_v2_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
           "table_name": "user_consents",
           "polname": "ue_v2_update",
           "polcmd": "w",
@@ -373297,18 +373767,6 @@
           "public_role": false,
           "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
           "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((organization_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM organizations v2_fk\n  WHERE (v2_fk.id = user_consents.organization_id))))))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "user_consents",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "public_role": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
           "roles": [
             "union_eyes_runtime"
           ]
@@ -373525,6 +373983,18 @@
           "public_role": false,
           "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
           "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((organization_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM organizations v2_fk\n  WHERE (v2_fk.id = voice_usage_reservations.organization_id))))))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "voice_usage_reservations",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "public_role": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
           "roles": [
             "union_eyes_runtime"
           ]
@@ -373602,30 +374072,6 @@
           ]
         },
         {
-          "table_name": "voting_sessions",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "public_role": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "wage_benchmarks",
-          "polname": "ue_v2_system_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "true",
-          "with_check": null,
-          "roles": [
-            "union_eyes_system"
-          ]
-        },
-        {
           "table_name": "voting_options",
           "polname": "ue_v2_select",
           "polcmd": "r",
@@ -373698,6 +374144,30 @@
           ]
         },
         {
+          "table_name": "voting_sessions",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "public_role": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "wage_benchmarks",
+          "polname": "ue_v2_system_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "true",
+          "with_check": null,
+          "roles": [
+            "union_eyes_system"
+          ]
+        },
+        {
           "table_name": "wage_benchmarks",
           "polname": "ue_v2_system_insert",
           "polcmd": "a",
@@ -373782,18 +374252,6 @@
           ]
         },
         {
-          "table_name": "ue_tenant_exit_requests",
-          "polname": "ue_tenant_exit_requests_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND (user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))",
-          "with_check": null,
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
           "table_name": "wcb_employer_assessments",
           "polname": "ue_v2_select",
           "polcmd": "r",
@@ -373801,6 +374259,18 @@
           "public_role": false,
           "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
           "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "worksites",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "public_role": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
           "roles": [
             "union_eyes_runtime"
           ]
@@ -373887,6 +374357,30 @@
           "with_check": "true",
           "roles": [
             "union_eyes_system"
+          ]
+        },
+        {
+          "table_name": "workbooks",
+          "polname": "ue_v2_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": null,
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (claimed_by_user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_authority_reviews",
+          "polname": "ue_authority_reviews_visibility",
+          "polcmd": "r",
+          "polpermissive": false,
+          "public_role": false,
+          "qual": "(((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND (user_management.auth_business_org_authorized(organization_id, NULL::text[]) IS TRUE) AND (NULLIF(current_setting('app.current_user_id'::text, true), ''::text) IS NOT NULL) AND (NOT (NULLIF(current_setting('app.current_user_id'::text, true), ''::text) = ANY ((adverse_user_ids)::text[]))) AND (((opened_by)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) OR ((complainant_user_id)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) OR (EXISTS ( SELECT 1\n   FROM ue_authority_mandates m\n  WHERE ((m.organization_id = ue_authority_reviews.organization_id) AND ((m.principal_user_id)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND (m.kind = 'governance_review'::text) AND (m.status = 'active'::text) AND (m.revoked_at IS NULL) AND isfinite(m.effective_at) AND isfinite(m.expires_at) AND (m.effective_at <= clock_timestamp()) AND (m.expires_at > clock_timestamp()) AND (m.expires_at > m.effective_at) AND (m.granted_by IS NOT NULL) AND ((m.granted_by)::text <> (m.principal_user_id)::text) AND (m.source_instrument IS NOT NULL) AND (length(btrim(m.source_instrument)) > 0) AND (cardinality(m.powers) > 0) AND (NOT (EXISTS ( SELECT\n           FROM unnest(m.powers) power(power)\n          WHERE ((power.power IS NULL) OR (power.power = ''::text) OR (power.power <> btrim(power.power)))))) AND (( SELECT scope_check.valid\n           FROM (( SELECT m.scope) current_scope\n             CROSS JOIN LATERAL ( SELECT\n                        CASE\n                            WHEN ((current_scope.scope IS NULL) OR (jsonb_typeof(current_scope.scope) <> 'object'::text)) THEN false\n                            ELSE (((current_scope.scope - ARRAY['unitIds'::text, 'territoryIds'::text, 'resourceIds'::text, 'accountIds'::text, 'classificationCeiling'::text]) = '{}'::jsonb) AND ((NOT (current_scope.scope ? 'classificationCeiling'::text)) OR ((current_scope.scope -> 'classificationCeiling'::text) = ANY (ARRAY['\"standard\"'::jsonb, '\"confidential\"'::jsonb]))) AND (NOT (EXISTS ( SELECT\n                               FROM jsonb_each(current_scope.scope) field(key, value)\n                              WHERE ((field.key = ANY (ARRAY['unitIds'::text, 'territoryIds'::text, 'resourceIds'::text, 'accountIds'::text])) AND ((jsonb_typeof(field.value) <> 'array'::text) OR (EXISTS ( SELECT\n                                       FROM jsonb_array_elements(\n CASE\n  WHEN (jsonb_typeof(field.value) = 'array'::text) THEN field.value\n  ELSE '[]'::jsonb\n END) item(value)\n                                      WHERE ((jsonb_typeof(item.value) <> 'string'::text) OR ((item.value #>> '{}'::text[]) !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text))))))))))\n                        END AS \"case\") scope_check(valid))) IS TRUE) AND (jsonb_typeof((m.scope -> 'resourceIds'::text)) = 'array'::text) AND ((m.scope -> 'resourceIds'::text) @> jsonb_build_array((ue_authority_reviews.id)::text)) AND (NOT (EXISTS ( SELECT\n           FROM ue_authority_acceptances a\n          WHERE ((a.organization_id = m.organization_id) AND (a.instrument_type = 'mandate'::text) AND (a.instrument_id = m.id) AND (((a.accepted_by)::text IS DISTINCT FROM (m.principal_user_id)::text) OR (NOT isfinite(a.accepted_at)) OR (a.accepted_at > clock_timestamp())))))) AND ((NOT m.requires_acceptance) OR (EXISTS ( SELECT\n           FROM ue_authority_acceptances a\n          WHERE ((a.organization_id = m.organization_id) AND (a.instrument_type = 'mandate'::text) AND (a.instrument_id = m.id) AND ((a.accepted_by)::text = (m.principal_user_id)::text) AND isfinite(a.accepted_at) AND (a.accepted_at <= clock_timestamp()))))) AND (NOT (EXISTS ( SELECT\n           FROM ue_authority_recusals rc\n          WHERE ((rc.organization_id = ue_authority_reviews.organization_id) AND ((rc.principal_user_id)::text = (m.principal_user_id)::text) AND (rc.resource_type = 'governance_review'::text) AND (rc.resource_id = ue_authority_reviews.id) AND (((rc.lifted_at IS NOT NULL) AND isfinite(rc.declared_at) AND isfinite(rc.lifted_at) AND (rc.lifted_at >= rc.declared_at) AND (rc.lifted_at <= clock_timestamp()) AND (rc.lifted_by IS NOT NULL) AND ((rc.lifted_by)::text <> (rc.principal_user_id)::text) AND ((length((rc.lifted_by)::text) >= 1) AND (length((rc.lifted_by)::text) <= 255)) AND ((rc.lifted_by)::text = btrim((rc.lifted_by)::text)) AND ((rc.lifted_by)::text !~ '[[:cntrl:]]'::text)) IS NOT TRUE))))))))))",
+          "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
           ]
         },
         {
@@ -374107,18 +374601,6 @@
         },
         {
           "table_name": "workbooks",
-          "polname": "ue_v2_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": null,
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (claimed_by_user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "workbooks",
           "polname": "ue_v2_update",
           "polcmd": "w",
           "polpermissive": true,
@@ -374274,48 +374756,12 @@
           ]
         },
         {
-          "table_name": "ue_tenant_exit_requests",
-          "polname": "ue_tenant_exit_requests_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": null,
-          "with_check": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND (user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
           "table_name": "worksites",
           "polname": "ue_v2_delete",
           "polcmd": "d",
           "polpermissive": true,
           "public_role": false,
           "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "worksites",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "public_role": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_authority_reviews",
-          "polname": "ue_authority_reviews_visibility",
-          "polcmd": "r",
-          "polpermissive": false,
-          "public_role": false,
-          "qual": "(((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND (user_management.auth_business_org_authorized(organization_id, NULL::text[]) IS TRUE) AND (NULLIF(current_setting('app.current_user_id'::text, true), ''::text) IS NOT NULL) AND (NOT (NULLIF(current_setting('app.current_user_id'::text, true), ''::text) = ANY ((adverse_user_ids)::text[]))) AND (((opened_by)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) OR ((complainant_user_id)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) OR (EXISTS ( SELECT 1\n   FROM ue_authority_mandates m\n  WHERE ((m.organization_id = ue_authority_reviews.organization_id) AND ((m.principal_user_id)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND (m.kind = 'governance_review'::text) AND (m.status = 'active'::text) AND (m.revoked_at IS NULL) AND isfinite(m.effective_at) AND isfinite(m.expires_at) AND (m.effective_at <= clock_timestamp()) AND (m.expires_at > clock_timestamp()) AND (m.expires_at > m.effective_at) AND (m.granted_by IS NOT NULL) AND ((m.granted_by)::text <> (m.principal_user_id)::text) AND (m.source_instrument IS NOT NULL) AND (length(btrim(m.source_instrument)) > 0) AND (cardinality(m.powers) > 0) AND (NOT (EXISTS ( SELECT\n           FROM unnest(m.powers) power(power)\n          WHERE ((power.power IS NULL) OR (power.power = ''::text) OR (power.power <> btrim(power.power)))))) AND (( SELECT scope_check.valid\n           FROM (( SELECT m.scope) current_scope\n             CROSS JOIN LATERAL ( SELECT\n                        CASE\n                            WHEN ((current_scope.scope IS NULL) OR (jsonb_typeof(current_scope.scope) <> 'object'::text)) THEN false\n                            ELSE (((current_scope.scope - ARRAY['unitIds'::text, 'territoryIds'::text, 'resourceIds'::text, 'accountIds'::text, 'classificationCeiling'::text]) = '{}'::jsonb) AND ((NOT (current_scope.scope ? 'classificationCeiling'::text)) OR ((current_scope.scope -> 'classificationCeiling'::text) = ANY (ARRAY['\"standard\"'::jsonb, '\"confidential\"'::jsonb]))) AND (NOT (EXISTS ( SELECT\n                               FROM jsonb_each(current_scope.scope) field(key, value)\n                              WHERE ((field.key = ANY (ARRAY['unitIds'::text, 'territoryIds'::text, 'resourceIds'::text, 'accountIds'::text])) AND ((jsonb_typeof(field.value) <> 'array'::text) OR (EXISTS ( SELECT\n                                       FROM jsonb_array_elements(\n CASE\n  WHEN (jsonb_typeof(field.value) = 'array'::text) THEN field.value\n  ELSE '[]'::jsonb\n END) item(value)\n                                      WHERE ((jsonb_typeof(item.value) <> 'string'::text) OR ((item.value #>> '{}'::text[]) !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text))))))))))\n                        END AS \"case\") scope_check(valid))) IS TRUE) AND (jsonb_typeof((m.scope -> 'resourceIds'::text)) = 'array'::text) AND ((m.scope -> 'resourceIds'::text) @> jsonb_build_array((ue_authority_reviews.id)::text)) AND (NOT (EXISTS ( SELECT\n           FROM ue_authority_acceptances a\n          WHERE ((a.organization_id = m.organization_id) AND (a.instrument_type = 'mandate'::text) AND (a.instrument_id = m.id) AND (((a.accepted_by)::text IS DISTINCT FROM (m.principal_user_id)::text) OR (NOT isfinite(a.accepted_at)) OR (a.accepted_at > clock_timestamp())))))) AND ((NOT m.requires_acceptance) OR (EXISTS ( SELECT\n           FROM ue_authority_acceptances a\n          WHERE ((a.organization_id = m.organization_id) AND (a.instrument_type = 'mandate'::text) AND (a.instrument_id = m.id) AND ((a.accepted_by)::text = (m.principal_user_id)::text) AND isfinite(a.accepted_at) AND (a.accepted_at <= clock_timestamp()))))) AND (NOT (EXISTS ( SELECT\n           FROM ue_authority_recusals rc\n          WHERE ((rc.organization_id = ue_authority_reviews.organization_id) AND ((rc.principal_user_id)::text = (m.principal_user_id)::text) AND (rc.resource_type = 'governance_review'::text) AND (rc.resource_id = ue_authority_reviews.id) AND (((rc.lifted_at IS NOT NULL) AND isfinite(rc.declared_at) AND isfinite(rc.lifted_at) AND (rc.lifted_at >= rc.declared_at) AND (rc.lifted_at <= clock_timestamp()) AND (rc.lifted_by IS NOT NULL) AND ((rc.lifted_by)::text <> (rc.principal_user_id)::text) AND ((length((rc.lifted_by)::text) >= 1) AND (length((rc.lifted_by)::text) <= 255)) AND ((rc.lifted_by)::text = btrim((rc.lifted_by)::text)) AND ((rc.lifted_by)::text !~ '[[:cntrl:]]'::text)) IS NOT TRUE))))))))))",
           "with_check": null,
           "roles": [
             "union_eyes_runtime"
@@ -374355,6 +374801,42 @@
           "with_check": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND (user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))",
           "roles": [
             "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_tenant_exit_requests",
+          "polname": "ue_tenant_exit_requests_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND (user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))",
+          "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_tenant_exit_requests",
+          "polname": "ue_tenant_exit_requests_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": null,
+          "with_check": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND (user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "notification_queue",
+          "polname": "ue_mail_reader_queue",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((id)::text = NULLIF(current_setting('ue.mail_queue'::text, true), ''::text))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_org_authority_reader"
           ]
         },
         {
@@ -374466,18 +374948,6 @@
           ]
         },
         {
-          "table_name": "ue_authority_acceptances",
-          "polname": "ue_mail_reader_scope",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "(((organization_id)::text = NULLIF(current_setting('ue.mail_org'::text, true), ''::text)) AND ((accepted_by)::text = NULLIF(current_setting('ue.mail_actor'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_org_authority_reader"
-          ]
-        },
-        {
           "table_name": "ue_institution_exit_receipts",
           "polname": "ue_institution_exit_receipts_select",
           "polcmd": "r",
@@ -374523,18 +374993,6 @@
           "with_check": "((user_id = NULLIF(current_setting('nzila.auth_user_id'::text, true), ''::text)) AND ((organization_id)::text = NULLIF(current_setting('nzila.auth_org_id'::text, true), ''::text)) AND (NULLIF(current_setting('nzila.auth_phase'::text, true), ''::text) = 'system'::text) AND (NULLIF(current_setting('nzila.auth_operation'::text, true), ''::text) = 'membership-state'::text) AND (NULLIF(current_setting('nzila.auth_actor_id'::text, true), ''::text) IS NOT NULL) AND (NULLIF(current_setting('nzila.auth_reason'::text, true), ''::text) IS NOT NULL) AND (status = 'active'::text))",
           "roles": [
             "nzila_auth_system_mutation"
-          ]
-        },
-        {
-          "table_name": "notification_queue",
-          "polname": "ue_mail_reader_queue",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "((id)::text = NULLIF(current_setting('ue.mail_queue'::text, true), ''::text))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_org_authority_reader"
           ]
         },
         {
@@ -374616,6 +375074,18 @@
           "polpermissive": true,
           "public_role": false,
           "qual": "(((organization_id)::text = NULLIF(current_setting('ue.mail_org'::text, true), ''::text)) AND ((principal_user_id)::text = NULLIF(current_setting('ue.mail_actor'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_org_authority_reader"
+          ]
+        },
+        {
+          "table_name": "ue_authority_acceptances",
+          "polname": "ue_mail_reader_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "(((organization_id)::text = NULLIF(current_setting('ue.mail_org'::text, true), ''::text)) AND ((accepted_by)::text = NULLIF(current_setting('ue.mail_actor'::text, true), ''::text)))",
           "with_check": null,
           "roles": [
             "nzila_auth_org_authority_reader"
@@ -376547,28 +377017,6 @@
       "sql": "SELECT n.nspname, p.proname, owner.rolname AS owner, p.proconfig,\n                 pg_catalog.has_function_privilege('union_eyes_runtime',p.oid,'EXECUTE') AS runtime_execute,\n                 pg_catalog.has_function_privilege('union_eyes_system',p.oid,'EXECUTE') AS system_execute,\n                 pg_catalog.has_function_privilege('public',p.oid,'EXECUTE') AS public_execute\n          FROM pg_catalog.pg_proc p\n          JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace\n          JOIN pg_catalog.pg_roles owner ON owner.oid = p.proowner\n          WHERE p.prosecdef\n            AND n.nspname NOT IN ('pg_catalog', 'information_schema')\n            AND EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'union_eyes_runtime')\n            AND EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'union_eyes_system')\n            AND (\n              pg_catalog.has_function_privilege('union_eyes_runtime', p.oid, 'EXECUTE')\n              OR pg_catalog.has_function_privilege('union_eyes_system', p.oid, 'EXECUTE')\n              OR pg_catalog.has_function_privilege('public', p.oid, 'EXECUTE')\n            )",
       "rows": [
         {
-          "nspname": "public",
-          "proname": "ue_case_primary_mirror_authorized_v1",
-          "owner": "nzila_auth_org_authority_reader",
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "runtime_execute": true,
-          "system_execute": false,
-          "public_execute": false
-        },
-        {
-          "nspname": "public",
-          "proname": "ue_handoff_packet_runtime_read_v1",
-          "owner": "nzila_auth_org_authority_reader",
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "runtime_execute": true,
-          "system_execute": false,
-          "public_execute": false
-        },
-        {
           "nspname": "user_management",
           "proname": "auth_business_user_parent_authorized",
           "owner": "nzila_auth_org_authority_reader",
@@ -376592,29 +377040,18 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_handoff_packet_metadata_v1",
+          "proname": "ue_deadline_recipient_candidates",
           "owner": "nzila_auth_org_authority_reader",
           "proconfig": [
             "search_path=pg_catalog"
           ],
-          "runtime_execute": true,
-          "system_execute": false,
+          "runtime_execute": false,
+          "system_execute": true,
           "public_execute": false
         },
         {
           "nspname": "public",
-          "proname": "ue_handoff_packet_lifecycle_integrity_v1",
-          "owner": "nzila_auth_org_authority_reader",
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "runtime_execute": true,
-          "system_execute": false,
-          "public_execute": false
-        },
-        {
-          "nspname": "public",
-          "proname": "ue_case_assignee_authorized",
+          "proname": "ue_case_primary_mirror_authorized_v1",
           "owner": "nzila_auth_org_authority_reader",
           "proconfig": [
             "search_path=pg_catalog"
@@ -376626,6 +377063,17 @@
         {
           "nspname": "public",
           "proname": "ue_conversation_assignee_authorized",
+          "owner": "nzila_auth_org_authority_reader",
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "runtime_execute": true,
+          "system_execute": false,
+          "public_execute": false
+        },
+        {
+          "nspname": "public",
+          "proname": "ue_case_assignee_authorized",
           "owner": "nzila_auth_org_authority_reader",
           "proconfig": [
             "search_path=pg_catalog"
@@ -376680,7 +377128,18 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_case_person_review_context_v1",
+          "proname": "ue_issue_deadline_reminder",
+          "owner": "nzila_auth_org_authority_reader",
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "runtime_execute": true,
+          "system_execute": true,
+          "public_execute": false
+        },
+        {
+          "nspname": "public",
+          "proname": "ue_handoff_packet_runtime_read_v1",
           "owner": "nzila_auth_org_authority_reader",
           "proconfig": [
             "search_path=pg_catalog"
@@ -376691,24 +377150,13 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_deadline_recipient_candidates",
-          "owner": "nzila_auth_org_authority_reader",
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "runtime_execute": false,
-          "system_execute": true,
-          "public_execute": false
-        },
-        {
-          "nspname": "public",
-          "proname": "ue_issue_deadline_reminder",
+          "proname": "ue_case_person_review_context_v1",
           "owner": "nzila_auth_org_authority_reader",
           "proconfig": [
             "search_path=pg_catalog"
           ],
           "runtime_execute": true,
-          "system_execute": true,
+          "system_execute": false,
           "public_execute": false
         },
         {
@@ -376735,6 +377183,17 @@
         },
         {
           "nspname": "public",
+          "proname": "ue_handoff_packet_metadata_v1",
+          "owner": "nzila_auth_org_authority_reader",
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "runtime_execute": true,
+          "system_execute": false,
+          "public_execute": false
+        },
+        {
+          "nspname": "public",
           "proname": "ue_packet_receipt_authorized",
           "owner": "nzila_auth_org_authority_reader",
           "proconfig": [
@@ -376747,6 +377206,17 @@
         {
           "nspname": "public",
           "proname": "ue_handoff_packet_runtime_insert_v1",
+          "owner": "nzila_auth_org_authority_reader",
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "runtime_execute": true,
+          "system_execute": false,
+          "public_execute": false
+        },
+        {
+          "nspname": "public",
+          "proname": "ue_handoff_packet_lifecycle_integrity_v1",
           "owner": "nzila_auth_org_authority_reader",
           "proconfig": [
             "search_path=pg_catalog"
@@ -386924,6 +387394,40 @@
             },
             {
               "role": "nzila_auth_org_authority_reader",
+              "grantable": false
+            }
+          ]
+        },
+        {
+          "schema": "public",
+          "name": "ue_support_emergency_guard",
+          "signature": "public.ue_support_emergency_guard()",
+          "owner": "ue_v2_owner",
+          "body": "\nDECLARE actor text := NULLIF(current_setting('app.current_user_id', true), ''); g record; at timestamptz := clock_timestamp();\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_RETAINED' USING ERRCODE = '42501';\n  END IF;\n  SELECT organization_id, requested_by, grantee_user_id, decided_by, status, duration_minutes, purpose, expires_at, revoked_at INTO g\n    FROM public.ue_support_access_grants WHERE id = NEW.grant_id;\n  IF NOT FOUND OR g.organization_id IS DISTINCT FROM NEW.organization_id THEN\n    RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_GRANT_REQUIRED' USING ERRCODE = '23503';\n  END IF;\n  IF TG_OP = 'INSERT' THEN\n    IF actor IS NULL OR NEW.declared_by IS DISTINCT FROM actor OR g.requested_by IS DISTINCT FROM actor OR g.status <> 'requested'\n       OR g.purpose <> 'operational_diagnostics' OR g.duration_minutes > 60 THEN\n      RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_PENDING_REQUEST_REQUIRED' USING ERRCODE = '42501';\n    END IF;\n    IF NOT EXISTS (SELECT FROM public.ue_operational_incidents i WHERE i.id = NEW.incident_id AND i.organization_id = NEW.organization_id\n        AND i.kind = 'operational' AND i.severity IN ('high', 'critical') AND i.status IN ('open', 'contained')) THEN\n      RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_LIVE_INCIDENT_REQUIRED' USING ERRCODE = '42501';\n    END IF;\n    PERFORM pg_advisory_xact_lock(hashtextextended('ue.support.emergency:' || NEW.organization_id::text, 0));\n    IF EXISTS (SELECT FROM public.ue_support_emergency_access e WHERE e.organization_id = NEW.organization_id\n        AND e.reviewed_at IS NULL AND e.review_due_at <= at) THEN\n      RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_REVIEW_OVERDUE' USING ERRCODE = '42501';\n    END IF;\n    IF (SELECT count(*) FROM public.ue_support_emergency_access e WHERE e.organization_id = NEW.organization_id AND e.reviewed_at IS NULL) >= 3 THEN\n      RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_UNREVIEWED_LIMIT' USING ERRCODE = '42501';\n    END IF;\n    IF NEW.reviewed_by IS NOT NULL OR NEW.reviewed_at IS NOT NULL OR NEW.review_outcome IS NOT NULL OR NEW.review_note IS NOT NULL THEN\n      RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_OPENS_UNREVIEWED' USING ERRCODE = '42501';\n    END IF;\n    NEW.declared_at := at;\n    NEW.review_due_at := at + interval '7 days';\n    RETURN NEW;\n  END IF;\n  IF to_jsonb(NEW) = to_jsonb(OLD) THEN RETURN NEW; END IF;\n  IF (to_jsonb(NEW) - ARRAY['reviewed_by','reviewed_at','review_outcome','review_note'])\n     IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['reviewed_by','reviewed_at','review_outcome','review_note'])\n     OR OLD.reviewed_at IS NOT NULL THEN\n    RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_REVIEWED_ONCE' USING ERRCODE = '42501';\n  END IF;\n  IF actor IS NULL OR NEW.reviewed_by IS DISTINCT FROM actor OR actor IN (g.requested_by, g.grantee_user_id)\n     OR actor IS NOT DISTINCT FROM g.decided_by THEN\n    RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_INDEPENDENT_REVIEWER_REQUIRED' USING ERRCODE = '42501';\n  END IF;\n  IF g.status = 'requested' OR (g.status = 'approved' AND g.revoked_at IS NULL AND g.expires_at > at) THEN\n    RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_ACCESS_STILL_LIVE' USING ERRCODE = '42501';\n  END IF;\n  NEW.reviewed_at := at;\n  RETURN NEW;\nEND ",
+          "language": "plpgsql",
+          "volatility": "v",
+          "definer": false,
+          "strict": false,
+          "leakproof": false,
+          "functionKind": "f",
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "variadic": null,
+          "support": null,
+          "returns": "trigger",
+          "returnsSet": false,
+          "argumentNames": null,
+          "argumentModes": null,
+          "allArgumentTypes": [],
+          "defaultCount": 0,
+          "defaults": null,
+          "config": [
+            "search_path=pg_catalog, public"
+          ],
+          "executeAcl": [
+            {
+              "role": "ue_v2_owner",
               "grantable": false
             }
           ]
@@ -450540,150 +451044,6 @@
         },
         {
           "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "nzila_auth_gateway",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "nzila_auth_lookup",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "nzila_auth_identity",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "nzila_auth_system_gateway",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "nzila_auth_system_mutation",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "nzila_auth_risk_aggregate",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "nzila_auth_issuance",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "nzila_auth_redemption",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "nzila_auth_tenant_admin",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "nzila_auth_provider",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "nzila_auth_provider_reader",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "nzila_auth_lifecycle",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "nzila_auth_cleanup",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "nzila_auth_mfa_admin",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "nzila_auth_audit_writer",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "nzila_auth_org_authority_reader",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "ue_framework_gateway",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "ue_framework_identity",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "ue_framework_admin",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "ue_framework_worker_gateway",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "ue_framework_worker",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "ue_framework_authority_reader",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "ue_external_read_reader",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
-          "table_name": "member_dues_ledger",
-          "role_name": "ue_external_packet_reader",
-          "privileges": []
-        },
-        {
-          "schema_name": "public",
           "table_name": "meeting_rooms",
           "role_name": "nzila_auth_gateway",
           "privileges": []
@@ -451975,6 +452335,150 @@
         {
           "schema_name": "public",
           "table_name": "member_dues_issues",
+          "role_name": "ue_external_packet_reader",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "nzila_auth_gateway",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "nzila_auth_lookup",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "nzila_auth_identity",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "nzila_auth_system_gateway",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "nzila_auth_system_mutation",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "nzila_auth_risk_aggregate",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "nzila_auth_issuance",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "nzila_auth_redemption",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "nzila_auth_tenant_admin",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "nzila_auth_provider",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "nzila_auth_provider_reader",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "nzila_auth_lifecycle",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "nzila_auth_cleanup",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "nzila_auth_mfa_admin",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "nzila_auth_audit_writer",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "nzila_auth_org_authority_reader",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "ue_framework_gateway",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "ue_framework_identity",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "ue_framework_admin",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "ue_framework_worker_gateway",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "ue_framework_worker",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "ue_framework_authority_reader",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
+          "role_name": "ue_external_read_reader",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "member_dues_ledger",
           "role_name": "ue_external_packet_reader",
           "privileges": []
         },
@@ -495041,6 +495545,150 @@
         },
         {
           "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "nzila_auth_gateway",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "nzila_auth_lookup",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "nzila_auth_identity",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "nzila_auth_system_gateway",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "nzila_auth_system_mutation",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "nzila_auth_risk_aggregate",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "nzila_auth_issuance",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "nzila_auth_redemption",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "nzila_auth_tenant_admin",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "nzila_auth_provider",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "nzila_auth_provider_reader",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "nzila_auth_lifecycle",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "nzila_auth_cleanup",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "nzila_auth_mfa_admin",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "nzila_auth_audit_writer",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "nzila_auth_org_authority_reader",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "ue_framework_gateway",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "ue_framework_identity",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "ue_framework_admin",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "ue_framework_worker_gateway",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "ue_framework_worker",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "ue_framework_authority_reader",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "ue_external_read_reader",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "role_name": "ue_external_packet_reader",
+          "privileges": []
+        },
+        {
+          "schema_name": "public",
           "table_name": "ue_verified_dependency_evidence",
           "role_name": "nzila_auth_gateway",
           "privileges": []
@@ -532921,6 +533569,31 @@
           "old_table": null,
           "new_table": null,
           "definition": "CREATE TRIGGER ue_support_grant_write_lock BEFORE INSERT OR UPDATE ON public.ue_support_access_grants FOR EACH ROW EXECUTE FUNCTION ue_support_grant_write_lock()"
+        },
+        {
+          "table_schema": "public",
+          "table_name": "ue_support_emergency_access",
+          "owner_name": "ue_v2_owner",
+          "relrowsecurity": true,
+          "relforcerowsecurity": true,
+          "name": "ue_support_emergency_guard",
+          "function_name": "ue_support_emergency_guard",
+          "function_schema": "public",
+          "function_args": "",
+          "function_owner": "ue_v2_owner",
+          "prosecdef": false,
+          "tgtype": 31,
+          "tgenabled": "O",
+          "tgdeferrable": false,
+          "tginitdeferred": false,
+          "is_constraint": false,
+          "has_condition": false,
+          "columns": "",
+          "column_names": [],
+          "args_hex": "",
+          "old_table": null,
+          "new_table": null,
+          "definition": "CREATE TRIGGER ue_support_emergency_guard BEFORE INSERT OR DELETE OR UPDATE ON public.ue_support_emergency_access FOR EACH ROW EXECUTE FUNCTION ue_support_emergency_guard()"
         },
         {
           "table_schema": "public",
@@ -600049,42 +600722,6 @@
         },
         {
           "schema_name": "public",
-          "table_name": "union_density",
-          "polname": "ue_v2_system_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "true",
-          "with_check": null,
-          "roles": [
-            "union_eyes_system"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "union_density",
-          "polname": "ue_v2_system_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "qual": null,
-          "with_check": "true",
-          "roles": [
-            "union_eyes_system"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "union_density",
-          "polname": "ue_v2_system_update",
-          "polcmd": "w",
-          "polpermissive": true,
-          "qual": "true",
-          "with_check": "true",
-          "roles": [
-            "union_eyes_system"
-          ]
-        },
-        {
-          "schema_name": "public",
           "table_name": "ue_integration_identity_links",
           "polname": "ue_v2_select",
           "polcmd": "r",
@@ -600697,7 +601334,7 @@
         },
         {
           "schema_name": "public",
-          "table_name": "user_consents",
+          "table_name": "ue_verified_dependency_evidence",
           "polname": "ue_v2_select",
           "polcmd": "r",
           "polpermissive": true,
@@ -600769,7 +601406,7 @@
         },
         {
           "schema_name": "public",
-          "table_name": "voice_usage_reservations",
+          "table_name": "user_consents",
           "polname": "ue_v2_verified_business_session",
           "polcmd": "*",
           "polpermissive": false,
@@ -600806,6 +601443,54 @@
         {
           "schema_name": "public",
           "table_name": "ue_support_access_grants",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "polname": "ue_v2_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "polname": "ue_v2_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "qual": null,
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((grant_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_support_access_grants v2_fk\n  WHERE (v2_fk.id = ue_support_emergency_access.grant_id)))) AND ((incident_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_operational_incidents v2_fk\n  WHERE (v2_fk.id = ue_support_emergency_access.incident_id))))))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "polname": "ue_v2_update",
+          "polcmd": "w",
+          "polpermissive": true,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((grant_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_support_access_grants v2_fk\n  WHERE (v2_fk.id = ue_support_emergency_access.grant_id)))) AND ((incident_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_operational_incidents v2_fk\n  WHERE (v2_fk.id = ue_support_emergency_access.incident_id))))))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
           "polname": "ue_v2_verified_business_session",
           "polcmd": "*",
           "polpermissive": false,
@@ -600902,18 +601587,6 @@
         {
           "schema_name": "public",
           "table_name": "ue_verified_dependency_evidence",
-          "polname": "ue_v2_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_verified_dependency_evidence",
           "polname": "ue_v2_insert",
           "polcmd": "a",
           "polpermissive": true,
@@ -600949,12 +601622,48 @@
         },
         {
           "schema_name": "public",
-          "table_name": "user_consents",
-          "polname": "ue_v2_update",
+          "table_name": "union_density",
+          "polname": "ue_v2_system_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "true",
+          "with_check": null,
+          "roles": [
+            "union_eyes_system"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "union_density",
+          "polname": "ue_v2_system_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "qual": null,
+          "with_check": "true",
+          "roles": [
+            "union_eyes_system"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "union_density",
+          "polname": "ue_v2_system_update",
           "polcmd": "w",
           "polpermissive": true,
+          "qual": "true",
+          "with_check": "true",
+          "roles": [
+            "union_eyes_system"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "user_consents",
+          "polname": "ue_v2_select",
+          "polcmd": "r",
+          "polpermissive": true,
           "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((organization_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM organizations v2_fk\n  WHERE (v2_fk.id = user_consents.organization_id))))))",
+          "with_check": null,
           "roles": [
             "union_eyes_runtime"
           ]
@@ -600962,11 +601671,11 @@
         {
           "schema_name": "public",
           "table_name": "user_consents",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "polname": "ue_v2_update",
+          "polcmd": "w",
+          "polpermissive": true,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((organization_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM organizations v2_fk\n  WHERE (v2_fk.id = user_consents.organization_id))))))",
           "roles": [
             "union_eyes_runtime"
           ]
@@ -601183,6 +601892,18 @@
           "polpermissive": true,
           "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
           "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((organization_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM organizations v2_fk\n  WHERE (v2_fk.id = voice_usage_reservations.organization_id))))))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "voice_usage_reservations",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
           "roles": [
             "union_eyes_runtime"
           ]
@@ -601261,30 +601982,6 @@
         },
         {
           "schema_name": "public",
-          "table_name": "voting_sessions",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "wage_benchmarks",
-          "polname": "ue_v2_system_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "true",
-          "with_check": null,
-          "roles": [
-            "union_eyes_system"
-          ]
-        },
-        {
-          "schema_name": "public",
           "table_name": "voting_options",
           "polname": "ue_v2_select",
           "polcmd": "r",
@@ -601357,6 +602054,30 @@
         },
         {
           "schema_name": "public",
+          "table_name": "voting_sessions",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "wage_benchmarks",
+          "polname": "ue_v2_system_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "true",
+          "with_check": null,
+          "roles": [
+            "union_eyes_system"
+          ]
+        },
+        {
+          "schema_name": "public",
           "table_name": "wage_benchmarks",
           "polname": "ue_v2_system_insert",
           "polcmd": "a",
@@ -601441,11 +602162,11 @@
         },
         {
           "schema_name": "public",
-          "table_name": "ue_tenant_exit_requests",
-          "polname": "ue_tenant_exit_requests_select",
+          "table_name": "wcb_employer_assessments",
+          "polname": "ue_v2_select",
           "polcmd": "r",
           "polpermissive": true,
-          "qual": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND (user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))",
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
           "with_check": null,
           "roles": [
             "union_eyes_runtime"
@@ -601453,12 +602174,12 @@
         },
         {
           "schema_name": "public",
-          "table_name": "wcb_employer_assessments",
-          "polname": "ue_v2_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": null,
+          "table_name": "worksites",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
           "roles": [
             "union_eyes_runtime"
           ]
@@ -601545,6 +602266,30 @@
           "with_check": "true",
           "roles": [
             "union_eyes_system"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "workbooks",
+          "polname": "ue_v2_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "qual": null,
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (claimed_by_user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_authority_reviews",
+          "polname": "ue_authority_reviews_visibility",
+          "polcmd": "r",
+          "polpermissive": false,
+          "qual": "(((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND (user_management.auth_business_org_authorized(organization_id, NULL::text[]) IS TRUE) AND (NULLIF(current_setting('app.current_user_id'::text, true), ''::text) IS NOT NULL) AND (NOT (NULLIF(current_setting('app.current_user_id'::text, true), ''::text) = ANY ((adverse_user_ids)::text[]))) AND (((opened_by)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) OR ((complainant_user_id)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) OR (EXISTS ( SELECT 1\n   FROM ue_authority_mandates m\n  WHERE ((m.organization_id = ue_authority_reviews.organization_id) AND ((m.principal_user_id)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND (m.kind = 'governance_review'::text) AND (m.status = 'active'::text) AND (m.revoked_at IS NULL) AND isfinite(m.effective_at) AND isfinite(m.expires_at) AND (m.effective_at <= clock_timestamp()) AND (m.expires_at > clock_timestamp()) AND (m.expires_at > m.effective_at) AND (m.granted_by IS NOT NULL) AND ((m.granted_by)::text <> (m.principal_user_id)::text) AND (m.source_instrument IS NOT NULL) AND (length(btrim(m.source_instrument)) > 0) AND (cardinality(m.powers) > 0) AND (NOT (EXISTS ( SELECT\n           FROM unnest(m.powers) power(power)\n          WHERE ((power.power IS NULL) OR (power.power = ''::text) OR (power.power <> btrim(power.power)))))) AND (( SELECT scope_check.valid\n           FROM (( SELECT m.scope) current_scope\n             CROSS JOIN LATERAL ( SELECT\n                        CASE\n                            WHEN ((current_scope.scope IS NULL) OR (jsonb_typeof(current_scope.scope) <> 'object'::text)) THEN false\n                            ELSE (((current_scope.scope - ARRAY['unitIds'::text, 'territoryIds'::text, 'resourceIds'::text, 'accountIds'::text, 'classificationCeiling'::text]) = '{}'::jsonb) AND ((NOT (current_scope.scope ? 'classificationCeiling'::text)) OR ((current_scope.scope -> 'classificationCeiling'::text) = ANY (ARRAY['\"standard\"'::jsonb, '\"confidential\"'::jsonb]))) AND (NOT (EXISTS ( SELECT\n                               FROM jsonb_each(current_scope.scope) field(key, value)\n                              WHERE ((field.key = ANY (ARRAY['unitIds'::text, 'territoryIds'::text, 'resourceIds'::text, 'accountIds'::text])) AND ((jsonb_typeof(field.value) <> 'array'::text) OR (EXISTS ( SELECT\n                                       FROM jsonb_array_elements(\n CASE\n  WHEN (jsonb_typeof(field.value) = 'array'::text) THEN field.value\n  ELSE '[]'::jsonb\n END) item(value)\n                                      WHERE ((jsonb_typeof(item.value) <> 'string'::text) OR ((item.value #>> '{}'::text[]) !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text))))))))))\n                        END AS \"case\") scope_check(valid))) IS TRUE) AND (jsonb_typeof((m.scope -> 'resourceIds'::text)) = 'array'::text) AND ((m.scope -> 'resourceIds'::text) @> jsonb_build_array((ue_authority_reviews.id)::text)) AND (NOT (EXISTS ( SELECT\n           FROM ue_authority_acceptances a\n          WHERE ((a.organization_id = m.organization_id) AND (a.instrument_type = 'mandate'::text) AND (a.instrument_id = m.id) AND (((a.accepted_by)::text IS DISTINCT FROM (m.principal_user_id)::text) OR (NOT isfinite(a.accepted_at)) OR (a.accepted_at > clock_timestamp())))))) AND ((NOT m.requires_acceptance) OR (EXISTS ( SELECT\n           FROM ue_authority_acceptances a\n          WHERE ((a.organization_id = m.organization_id) AND (a.instrument_type = 'mandate'::text) AND (a.instrument_id = m.id) AND ((a.accepted_by)::text = (m.principal_user_id)::text) AND isfinite(a.accepted_at) AND (a.accepted_at <= clock_timestamp()))))) AND (NOT (EXISTS ( SELECT\n           FROM ue_authority_recusals rc\n          WHERE ((rc.organization_id = ue_authority_reviews.organization_id) AND ((rc.principal_user_id)::text = (m.principal_user_id)::text) AND (rc.resource_type = 'governance_review'::text) AND (rc.resource_id = ue_authority_reviews.id) AND (((rc.lifted_at IS NOT NULL) AND isfinite(rc.declared_at) AND isfinite(rc.lifted_at) AND (rc.lifted_at >= rc.declared_at) AND (rc.lifted_at <= clock_timestamp()) AND (rc.lifted_by IS NOT NULL) AND ((rc.lifted_by)::text <> (rc.principal_user_id)::text) AND ((length((rc.lifted_by)::text) >= 1) AND (length((rc.lifted_by)::text) <= 255)) AND ((rc.lifted_by)::text = btrim((rc.lifted_by)::text)) AND ((rc.lifted_by)::text !~ '[[:cntrl:]]'::text)) IS NOT TRUE))))))))))",
+          "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
           ]
         },
         {
@@ -601766,18 +602511,6 @@
         {
           "schema_name": "public",
           "table_name": "workbooks",
-          "polname": "ue_v2_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "qual": null,
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (claimed_by_user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "workbooks",
           "polname": "ue_v2_update",
           "polcmd": "w",
           "polpermissive": true,
@@ -601933,47 +602666,11 @@
         },
         {
           "schema_name": "public",
-          "table_name": "ue_tenant_exit_requests",
-          "polname": "ue_tenant_exit_requests_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "qual": null,
-          "with_check": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND (user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
           "table_name": "worksites",
           "polname": "ue_v2_delete",
           "polcmd": "d",
           "polpermissive": true,
           "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "worksites",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_authority_reviews",
-          "polname": "ue_authority_reviews_visibility",
-          "polcmd": "r",
-          "polpermissive": false,
-          "qual": "(((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND (user_management.auth_business_org_authorized(organization_id, NULL::text[]) IS TRUE) AND (NULLIF(current_setting('app.current_user_id'::text, true), ''::text) IS NOT NULL) AND (NOT (NULLIF(current_setting('app.current_user_id'::text, true), ''::text) = ANY ((adverse_user_ids)::text[]))) AND (((opened_by)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) OR ((complainant_user_id)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) OR (EXISTS ( SELECT 1\n   FROM ue_authority_mandates m\n  WHERE ((m.organization_id = ue_authority_reviews.organization_id) AND ((m.principal_user_id)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND (m.kind = 'governance_review'::text) AND (m.status = 'active'::text) AND (m.revoked_at IS NULL) AND isfinite(m.effective_at) AND isfinite(m.expires_at) AND (m.effective_at <= clock_timestamp()) AND (m.expires_at > clock_timestamp()) AND (m.expires_at > m.effective_at) AND (m.granted_by IS NOT NULL) AND ((m.granted_by)::text <> (m.principal_user_id)::text) AND (m.source_instrument IS NOT NULL) AND (length(btrim(m.source_instrument)) > 0) AND (cardinality(m.powers) > 0) AND (NOT (EXISTS ( SELECT\n           FROM unnest(m.powers) power(power)\n          WHERE ((power.power IS NULL) OR (power.power = ''::text) OR (power.power <> btrim(power.power)))))) AND (( SELECT scope_check.valid\n           FROM (( SELECT m.scope) current_scope\n             CROSS JOIN LATERAL ( SELECT\n                        CASE\n                            WHEN ((current_scope.scope IS NULL) OR (jsonb_typeof(current_scope.scope) <> 'object'::text)) THEN false\n                            ELSE (((current_scope.scope - ARRAY['unitIds'::text, 'territoryIds'::text, 'resourceIds'::text, 'accountIds'::text, 'classificationCeiling'::text]) = '{}'::jsonb) AND ((NOT (current_scope.scope ? 'classificationCeiling'::text)) OR ((current_scope.scope -> 'classificationCeiling'::text) = ANY (ARRAY['\"standard\"'::jsonb, '\"confidential\"'::jsonb]))) AND (NOT (EXISTS ( SELECT\n                               FROM jsonb_each(current_scope.scope) field(key, value)\n                              WHERE ((field.key = ANY (ARRAY['unitIds'::text, 'territoryIds'::text, 'resourceIds'::text, 'accountIds'::text])) AND ((jsonb_typeof(field.value) <> 'array'::text) OR (EXISTS ( SELECT\n                                       FROM jsonb_array_elements(\n CASE\n  WHEN (jsonb_typeof(field.value) = 'array'::text) THEN field.value\n  ELSE '[]'::jsonb\n END) item(value)\n                                      WHERE ((jsonb_typeof(item.value) <> 'string'::text) OR ((item.value #>> '{}'::text[]) !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text))))))))))\n                        END AS \"case\") scope_check(valid))) IS TRUE) AND (jsonb_typeof((m.scope -> 'resourceIds'::text)) = 'array'::text) AND ((m.scope -> 'resourceIds'::text) @> jsonb_build_array((ue_authority_reviews.id)::text)) AND (NOT (EXISTS ( SELECT\n           FROM ue_authority_acceptances a\n          WHERE ((a.organization_id = m.organization_id) AND (a.instrument_type = 'mandate'::text) AND (a.instrument_id = m.id) AND (((a.accepted_by)::text IS DISTINCT FROM (m.principal_user_id)::text) OR (NOT isfinite(a.accepted_at)) OR (a.accepted_at > clock_timestamp())))))) AND ((NOT m.requires_acceptance) OR (EXISTS ( SELECT\n           FROM ue_authority_acceptances a\n          WHERE ((a.organization_id = m.organization_id) AND (a.instrument_type = 'mandate'::text) AND (a.instrument_id = m.id) AND ((a.accepted_by)::text = (m.principal_user_id)::text) AND isfinite(a.accepted_at) AND (a.accepted_at <= clock_timestamp()))))) AND (NOT (EXISTS ( SELECT\n           FROM ue_authority_recusals rc\n          WHERE ((rc.organization_id = ue_authority_reviews.organization_id) AND ((rc.principal_user_id)::text = (m.principal_user_id)::text) AND (rc.resource_type = 'governance_review'::text) AND (rc.resource_id = ue_authority_reviews.id) AND (((rc.lifted_at IS NOT NULL) AND isfinite(rc.declared_at) AND isfinite(rc.lifted_at) AND (rc.lifted_at >= rc.declared_at) AND (rc.lifted_at <= clock_timestamp()) AND (rc.lifted_by IS NOT NULL) AND ((rc.lifted_by)::text <> (rc.principal_user_id)::text) AND ((length((rc.lifted_by)::text) >= 1) AND (length((rc.lifted_by)::text) <= 255)) AND ((rc.lifted_by)::text = btrim((rc.lifted_by)::text)) AND ((rc.lifted_by)::text !~ '[[:cntrl:]]'::text)) IS NOT TRUE))))))))))",
           "with_check": null,
           "roles": [
             "union_eyes_runtime"
@@ -602013,6 +602710,42 @@
           "with_check": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND (user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))",
           "roles": [
             "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_tenant_exit_requests",
+          "polname": "ue_tenant_exit_requests_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND (user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))",
+          "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_tenant_exit_requests",
+          "polname": "ue_tenant_exit_requests_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "qual": null,
+          "with_check": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND (user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "notification_queue",
+          "polname": "ue_mail_reader_queue",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "((id)::text = NULLIF(current_setting('ue.mail_queue'::text, true), ''::text))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_org_authority_reader"
           ]
         },
         {
@@ -602125,18 +602858,6 @@
         },
         {
           "schema_name": "public",
-          "table_name": "ue_authority_acceptances",
-          "polname": "ue_mail_reader_scope",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "(((organization_id)::text = NULLIF(current_setting('ue.mail_org'::text, true), ''::text)) AND ((accepted_by)::text = NULLIF(current_setting('ue.mail_actor'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_org_authority_reader"
-          ]
-        },
-        {
-          "schema_name": "public",
           "table_name": "ue_institution_exit_receipts",
           "polname": "ue_institution_exit_receipts_select",
           "polcmd": "r",
@@ -602181,18 +602902,6 @@
           "with_check": "((user_id = NULLIF(current_setting('nzila.auth_user_id'::text, true), ''::text)) AND ((organization_id)::text = NULLIF(current_setting('nzila.auth_org_id'::text, true), ''::text)) AND (NULLIF(current_setting('nzila.auth_phase'::text, true), ''::text) = 'system'::text) AND (NULLIF(current_setting('nzila.auth_operation'::text, true), ''::text) = 'membership-state'::text) AND (NULLIF(current_setting('nzila.auth_actor_id'::text, true), ''::text) IS NOT NULL) AND (NULLIF(current_setting('nzila.auth_reason'::text, true), ''::text) IS NOT NULL) AND (status = 'active'::text))",
           "roles": [
             "nzila_auth_system_mutation"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "notification_queue",
-          "polname": "ue_mail_reader_queue",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "((id)::text = NULLIF(current_setting('ue.mail_queue'::text, true), ''::text))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_org_authority_reader"
           ]
         },
         {
@@ -602274,6 +602983,18 @@
           "polcmd": "r",
           "polpermissive": true,
           "qual": "(((organization_id)::text = NULLIF(current_setting('ue.mail_org'::text, true), ''::text)) AND ((principal_user_id)::text = NULLIF(current_setting('ue.mail_actor'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_org_authority_reader"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_authority_acceptances",
+          "polname": "ue_mail_reader_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "(((organization_id)::text = NULLIF(current_setting('ue.mail_org'::text, true), ''::text)) AND ((accepted_by)::text = NULLIF(current_setting('ue.mail_actor'::text, true), ''::text)))",
           "with_check": null,
           "roles": [
             "nzila_auth_org_authority_reader"
@@ -604192,7 +604913,7 @@
     },
     {
       "name": "complete:geometry",
-      "sql": "SELECT (SELECT jsonb_build_object('encoding',pg_encoding_to_char(db.encoding),'provider',db.datlocprovider::text,'collate',db.datcollate,'ctype',db.datctype,'icuLocale',db.daticulocale,'version',db.datcollversion) FROM pg_database db WHERE db.datname=current_database()) AS \"databaseCollation\",n.nspname AS schema,c.relname AS table,c.relkind::text AS kind,c.relpersistence::text AS persistence,c.relispartition AS partition,\n pg_get_expr(c.relpartbound,c.oid) AS \"partitionBound\",\n ARRAY(SELECT pn.nspname||'.'||pc.relname FROM pg_inherits h JOIN pg_class pc ON pc.oid=h.inhparent JOIN pg_namespace pn ON pn.oid=pc.relnamespace WHERE h.inhrelid=c.oid ORDER BY h.inhseqno) AS parents,\n COALESCE((SELECT jsonb_agg(jsonb_build_object(\n  'name',a.attname,'ordinal',a.attnum,'dropped',a.attisdropped,'notNull',a.attnotnull,'identity',a.attidentity::text,'generated',a.attgenerated::text,\n  'type',jsonb_build_object('schema',tn.nspname,'name',t.typname,'kind',t.typtype::text,'modifier',a.atttypmod,'dimensions',a.attndims,\n    'element',CASE WHEN et.oid IS NULL THEN NULL ELSE en.nspname||'.'||et.typname END,\n    'domainBase',CASE WHEN bt.oid IS NULL THEN NULL ELSE bn.nspname||'.'||bt.typname END,'domainModifier',t.typtypmod,'domainNotNull',t.typnotnull,\n    'enumLabels',ARRAY(SELECT e.enumlabel::text FROM pg_enum e WHERE e.enumtypid=t.oid ORDER BY e.enumsortorder),\n    'domainChecks',COALESCE((SELECT jsonb_agg(jsonb_build_object('name',dc.conname,'validated',dc.convalidated,'expression',pg_get_constraintdef(dc.oid,false)) ORDER BY dc.conname) FROM pg_constraint dc WHERE dc.contypid=t.oid),'[]'::jsonb)),\n  'collation',CASE WHEN co.oid IS NULL THEN NULL ELSE jsonb_build_object('name',cn.nspname||'.'||co.collname,'provider',co.collprovider::text,'deterministic',co.collisdeterministic,'encoding',co.collencoding,'collate',co.collcollate,'ctype',co.collctype,'icuLocale',co.colliculocale,'version',co.collversion) END,'default',pg_get_expr(d.adbin,d.adrelid,false),\n  'sequence',(SELECT jsonb_build_object('schema',sn.nspname,'name',sc.relname,'type',format_type(s.seqtypid,NULL),'start',s.seqstart::text,'increment',s.seqincrement::text,'maximum',s.seqmax::text,'minimum',s.seqmin::text,'cache',s.seqcache::text,'cycle',s.seqcycle) FROM pg_depend dep JOIN pg_class sc ON sc.oid=dep.objid AND sc.relkind='S' JOIN pg_namespace sn ON sn.oid=sc.relnamespace JOIN pg_sequence s ON s.seqrelid=sc.oid WHERE dep.classid='pg_class'::regclass AND dep.refclassid='pg_class'::regclass AND dep.refobjid=c.oid AND dep.refobjsubid=a.attnum AND dep.deptype IN('a','i'))) ORDER BY a.attnum)\n FROM pg_attribute a LEFT JOIN pg_type t ON t.oid=a.atttypid LEFT JOIN pg_namespace tn ON tn.oid=t.typnamespace\n LEFT JOIN pg_type et ON et.oid=t.typelem LEFT JOIN pg_namespace en ON en.oid=et.typnamespace\n LEFT JOIN pg_type bt ON bt.oid=t.typbasetype LEFT JOIN pg_namespace bn ON bn.oid=bt.typnamespace\n LEFT JOIN pg_collation co ON co.oid=a.attcollation LEFT JOIN pg_namespace cn ON cn.oid=co.collnamespace\n LEFT JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum WHERE a.attrelid=c.oid AND a.attnum>0),'[]'::jsonb) AS columns,\n COALESCE((SELECT jsonb_agg(jsonb_build_object('name',k.conname,'kind',k.contype::text,\n  'columns',ARRAY(SELECT a.attname::text FROM unnest(k.conkey) WITH ORDINALITY x(attnum,ord) JOIN pg_attribute a ON a.attrelid=k.conrelid AND a.attnum=x.attnum ORDER BY x.ord),\n  'parent',CASE WHEN pc.oid IS NULL THEN NULL ELSE pn.nspname||'.'||pc.relname END,\n  'parentColumns',ARRAY(SELECT a.attname::text FROM unnest(k.confkey) WITH ORDINALITY x(attnum,ord) JOIN pg_attribute a ON a.attrelid=k.confrelid AND a.attnum=x.attnum ORDER BY x.ord),\n  'match',k.confmatchtype::text,'update',k.confupdtype::text,'delete',k.confdeltype::text,'validated',k.convalidated,\n  'deferrable',k.condeferrable,'deferred',k.condeferred,'noInherit',k.connoinherit,'local',k.conislocal,'inheritanceCount',k.coninhcount,\n  'nullsNotDistinct',COALESCE(ki.indnullsnotdistinct,false),'expression',pg_get_expr(k.conbin,k.conrelid,false),\n  'exclusionOperators',ARRAY(SELECT onsp.nspname||'.'||op.oprname FROM unnest(k.conexclop) WITH ORDINALITY x(opid,ord) JOIN pg_operator op ON op.oid=x.opid JOIN pg_namespace onsp ON onsp.oid=op.oprnamespace ORDER BY x.ord)) ORDER BY k.conname)\n FROM pg_constraint k LEFT JOIN pg_class pc ON pc.oid=k.confrelid LEFT JOIN pg_namespace pn ON pn.oid=pc.relnamespace LEFT JOIN pg_index ki ON ki.indexrelid=k.conindid WHERE k.conrelid=c.oid),'[]'::jsonb) AS constraints,\n COALESCE((SELECT jsonb_agg(jsonb_build_object('name',ixn.nspname||'.'||ic.relname,'method',am.amname,'unique',i.indisunique,'primary',i.indisprimary,'exclusion',i.indisexclusion,\n  'valid',i.indisvalid,'ready',i.indisready,'live',i.indislive,'immediate',i.indimmediate,'nullsNotDistinct',i.indnullsnotdistinct,'replicaIdentity',i.indisreplident,\n  'keys',COALESCE((SELECT jsonb_agg(jsonb_build_object('position',x.ord,'include',x.ord>i.indnkeyatts,'column',a.attname,\n    'expression',CASE WHEN x.attnum=0 THEN pg_get_indexdef(i.indexrelid,x.ord::int,false) ELSE NULL END,\n    'opclass',CASE WHEN oc.oid IS NULL THEN NULL ELSE ocn.nspname||'.'||oc.opcname END,\n    'collation',CASE WHEN co.oid IS NULL THEN NULL ELSE jsonb_build_object('name',cn.nspname||'.'||co.collname,'provider',co.collprovider::text,'deterministic',co.collisdeterministic,'encoding',co.collencoding,'collate',co.collcollate,'ctype',co.collctype,'icuLocale',co.colliculocale,'version',co.collversion) END,\n    'descending',CASE WHEN x.ord<=i.indnkeyatts THEN (i.indoption[x.ord::int-1]&1)<>0 ELSE NULL END,\n    'nullsFirst',CASE WHEN x.ord<=i.indnkeyatts THEN (i.indoption[x.ord::int-1]&2)<>0 ELSE NULL END) ORDER BY x.ord)\n   FROM unnest(i.indkey::smallint[]) WITH ORDINALITY x(attnum,ord) LEFT JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=x.attnum\n   LEFT JOIN pg_opclass oc ON oc.oid=i.indclass[x.ord::int-1] LEFT JOIN pg_namespace ocn ON ocn.oid=oc.opcnamespace\n   LEFT JOIN pg_collation co ON co.oid=i.indcollation[x.ord::int-1] LEFT JOIN pg_namespace cn ON cn.oid=co.collnamespace),'[]'::jsonb),\n  'predicate',pg_get_expr(i.indpred,i.indrelid,false),'options',ARRAY(SELECT value FROM unnest(ic.reloptions)value ORDER BY value),\n  'tablespace',spc.spcname) ORDER BY ixn.nspname,ic.relname)\n FROM pg_index i JOIN pg_class ic ON ic.oid=i.indexrelid JOIN pg_namespace ixn ON ixn.oid=ic.relnamespace JOIN pg_am am ON am.oid=ic.relam LEFT JOIN pg_tablespace spc ON spc.oid=ic.reltablespace WHERE i.indrelid=c.oid),'[]'::jsonb) AS indexes\n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname IN('alert_executions','alert_rules','arbitrations','audit_logs','auth_group','auth_group_permissions','auth_permission','auth_user','auth_user_groups','auth_user_user_permissions','bargaining_units','case_authority_scopes','case_respondents','case_scope_proposals','case_territories','claim_deadlines','claim_status_transitions','claim_updates','claims','collective_agreements','correspondence','correspondence_recipients','deadline_reassignment_convergence','deadline_reminders','django_admin_log','django_celery_beat_clockedschedule','django_celery_beat_crontabschedule','django_celery_beat_intervalschedule','django_celery_beat_periodictask','django_celery_beat_periodictasks','django_celery_beat_solarschedule','django_celery_results_chordcounter','django_celery_results_groupresult','django_celery_results_taskresult','django_content_type','django_session','document_access_grants','document_intakes','document_links','document_transcript_publications','document_transcript_revisions','document_versions','documents','employers','external_document_access_grants','external_matter_access_grants','failed_login_attempts','grievance_deadlines','grievance_events','grievance_group_participants','grievance_handoff_packets','grievance_procedural_exceptions','grievance_procedural_facts','grievance_procedure_bindings','grievance_representation_records','grievances','ingestion_batches','joint_hs_committees','member_history_events','message_retention_policies','message_thread_assignments','message_thread_lifecycle','message_thread_reads','message_threads','notification_delivery_log','notification_queue','organization_members','platform_identity_bindings','procedural_holiday_calendars','procedural_rule_lifecycle_events','procedural_rule_sets','procedural_rule_sources','rate_limit_events','rbac_audit_log','recognition_awards','representation_authorities','satisfaction_survey_responded','satisfaction_surveys','signature_documents','triage_designations','ue_authority_acceptances','ue_authority_approval_decisions','ue_authority_approval_requests','ue_authority_counsel_engagements','ue_authority_counsel_nonces','ue_authority_delegations','ue_authority_disclosure_consents','ue_authority_events','ue_authority_financial_steps','ue_authority_issuance_rules','ue_authority_mandates','ue_authority_recusals','ue_authority_requests','ue_authority_resource_relationships','ue_authority_reviews','ue_authority_workaid_consent_grants','ue_authority_workaid_consent_text_proposals','ue_authority_workaid_consent_texts','ue_authority_workaid_counsel_access','ue_authority_workaid_document_auths','ue_authority_workaid_matters','ue_authority_workaid_shares','ue_external_packet_events','ue_external_packet_requests','ue_external_read_consents','ue_external_read_qualifications','ue_governance_instrument_versions','ue_governance_trusteeships','ue_governed_matter_acts','ue_governed_matter_parties','ue_governed_matters','ue_health_safety_incident_bindings','ue_hs_committee_case_contexts','ue_hs_intake_followups','ue_imported_document_evidence','ue_ingestion_batch_manifests','ue_ingestion_historical_artefacts','ue_ingestion_person_crosswalk','ue_ingestion_person_resolutions','ue_ingestion_quarantined_records','ue_ingestion_reconciliation_items','ue_ingestion_record_provenance','ue_ingestion_source_manifests','ue_institution_exit_receipts','ue_institution_exit_requests','ue_integration_identity_links','ue_integration_inbound_deliveries','ue_integration_inbound_receipts','ue_integration_mapping_adoptions','ue_integration_mapping_versions','ue_integration_outbox','ue_integration_quarantine_resolutions','ue_integration_source_credentials','ue_integration_sources','ue_member_identity_review_events','ue_member_lifecycle_events','ue_member_transfer_events','ue_operational_incidents','ue_support_access_grants','ue_tenant_exit_artifacts','ue_tenant_exit_requests','user_signatures','workplace_incidents') ORDER BY n.nspname,c.relname",
+      "sql": "SELECT (SELECT jsonb_build_object('encoding',pg_encoding_to_char(db.encoding),'provider',db.datlocprovider::text,'collate',db.datcollate,'ctype',db.datctype,'icuLocale',db.daticulocale,'version',db.datcollversion) FROM pg_database db WHERE db.datname=current_database()) AS \"databaseCollation\",n.nspname AS schema,c.relname AS table,c.relkind::text AS kind,c.relpersistence::text AS persistence,c.relispartition AS partition,\n pg_get_expr(c.relpartbound,c.oid) AS \"partitionBound\",\n ARRAY(SELECT pn.nspname||'.'||pc.relname FROM pg_inherits h JOIN pg_class pc ON pc.oid=h.inhparent JOIN pg_namespace pn ON pn.oid=pc.relnamespace WHERE h.inhrelid=c.oid ORDER BY h.inhseqno) AS parents,\n COALESCE((SELECT jsonb_agg(jsonb_build_object(\n  'name',a.attname,'ordinal',a.attnum,'dropped',a.attisdropped,'notNull',a.attnotnull,'identity',a.attidentity::text,'generated',a.attgenerated::text,\n  'type',jsonb_build_object('schema',tn.nspname,'name',t.typname,'kind',t.typtype::text,'modifier',a.atttypmod,'dimensions',a.attndims,\n    'element',CASE WHEN et.oid IS NULL THEN NULL ELSE en.nspname||'.'||et.typname END,\n    'domainBase',CASE WHEN bt.oid IS NULL THEN NULL ELSE bn.nspname||'.'||bt.typname END,'domainModifier',t.typtypmod,'domainNotNull',t.typnotnull,\n    'enumLabels',ARRAY(SELECT e.enumlabel::text FROM pg_enum e WHERE e.enumtypid=t.oid ORDER BY e.enumsortorder),\n    'domainChecks',COALESCE((SELECT jsonb_agg(jsonb_build_object('name',dc.conname,'validated',dc.convalidated,'expression',pg_get_constraintdef(dc.oid,false)) ORDER BY dc.conname) FROM pg_constraint dc WHERE dc.contypid=t.oid),'[]'::jsonb)),\n  'collation',CASE WHEN co.oid IS NULL THEN NULL ELSE jsonb_build_object('name',cn.nspname||'.'||co.collname,'provider',co.collprovider::text,'deterministic',co.collisdeterministic,'encoding',co.collencoding,'collate',co.collcollate,'ctype',co.collctype,'icuLocale',co.colliculocale,'version',co.collversion) END,'default',pg_get_expr(d.adbin,d.adrelid,false),\n  'sequence',(SELECT jsonb_build_object('schema',sn.nspname,'name',sc.relname,'type',format_type(s.seqtypid,NULL),'start',s.seqstart::text,'increment',s.seqincrement::text,'maximum',s.seqmax::text,'minimum',s.seqmin::text,'cache',s.seqcache::text,'cycle',s.seqcycle) FROM pg_depend dep JOIN pg_class sc ON sc.oid=dep.objid AND sc.relkind='S' JOIN pg_namespace sn ON sn.oid=sc.relnamespace JOIN pg_sequence s ON s.seqrelid=sc.oid WHERE dep.classid='pg_class'::regclass AND dep.refclassid='pg_class'::regclass AND dep.refobjid=c.oid AND dep.refobjsubid=a.attnum AND dep.deptype IN('a','i'))) ORDER BY a.attnum)\n FROM pg_attribute a LEFT JOIN pg_type t ON t.oid=a.atttypid LEFT JOIN pg_namespace tn ON tn.oid=t.typnamespace\n LEFT JOIN pg_type et ON et.oid=t.typelem LEFT JOIN pg_namespace en ON en.oid=et.typnamespace\n LEFT JOIN pg_type bt ON bt.oid=t.typbasetype LEFT JOIN pg_namespace bn ON bn.oid=bt.typnamespace\n LEFT JOIN pg_collation co ON co.oid=a.attcollation LEFT JOIN pg_namespace cn ON cn.oid=co.collnamespace\n LEFT JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum WHERE a.attrelid=c.oid AND a.attnum>0),'[]'::jsonb) AS columns,\n COALESCE((SELECT jsonb_agg(jsonb_build_object('name',k.conname,'kind',k.contype::text,\n  'columns',ARRAY(SELECT a.attname::text FROM unnest(k.conkey) WITH ORDINALITY x(attnum,ord) JOIN pg_attribute a ON a.attrelid=k.conrelid AND a.attnum=x.attnum ORDER BY x.ord),\n  'parent',CASE WHEN pc.oid IS NULL THEN NULL ELSE pn.nspname||'.'||pc.relname END,\n  'parentColumns',ARRAY(SELECT a.attname::text FROM unnest(k.confkey) WITH ORDINALITY x(attnum,ord) JOIN pg_attribute a ON a.attrelid=k.confrelid AND a.attnum=x.attnum ORDER BY x.ord),\n  'match',k.confmatchtype::text,'update',k.confupdtype::text,'delete',k.confdeltype::text,'validated',k.convalidated,\n  'deferrable',k.condeferrable,'deferred',k.condeferred,'noInherit',k.connoinherit,'local',k.conislocal,'inheritanceCount',k.coninhcount,\n  'nullsNotDistinct',COALESCE(ki.indnullsnotdistinct,false),'expression',pg_get_expr(k.conbin,k.conrelid,false),\n  'exclusionOperators',ARRAY(SELECT onsp.nspname||'.'||op.oprname FROM unnest(k.conexclop) WITH ORDINALITY x(opid,ord) JOIN pg_operator op ON op.oid=x.opid JOIN pg_namespace onsp ON onsp.oid=op.oprnamespace ORDER BY x.ord)) ORDER BY k.conname)\n FROM pg_constraint k LEFT JOIN pg_class pc ON pc.oid=k.confrelid LEFT JOIN pg_namespace pn ON pn.oid=pc.relnamespace LEFT JOIN pg_index ki ON ki.indexrelid=k.conindid WHERE k.conrelid=c.oid),'[]'::jsonb) AS constraints,\n COALESCE((SELECT jsonb_agg(jsonb_build_object('name',ixn.nspname||'.'||ic.relname,'method',am.amname,'unique',i.indisunique,'primary',i.indisprimary,'exclusion',i.indisexclusion,\n  'valid',i.indisvalid,'ready',i.indisready,'live',i.indislive,'immediate',i.indimmediate,'nullsNotDistinct',i.indnullsnotdistinct,'replicaIdentity',i.indisreplident,\n  'keys',COALESCE((SELECT jsonb_agg(jsonb_build_object('position',x.ord,'include',x.ord>i.indnkeyatts,'column',a.attname,\n    'expression',CASE WHEN x.attnum=0 THEN pg_get_indexdef(i.indexrelid,x.ord::int,false) ELSE NULL END,\n    'opclass',CASE WHEN oc.oid IS NULL THEN NULL ELSE ocn.nspname||'.'||oc.opcname END,\n    'collation',CASE WHEN co.oid IS NULL THEN NULL ELSE jsonb_build_object('name',cn.nspname||'.'||co.collname,'provider',co.collprovider::text,'deterministic',co.collisdeterministic,'encoding',co.collencoding,'collate',co.collcollate,'ctype',co.collctype,'icuLocale',co.colliculocale,'version',co.collversion) END,\n    'descending',CASE WHEN x.ord<=i.indnkeyatts THEN (i.indoption[x.ord::int-1]&1)<>0 ELSE NULL END,\n    'nullsFirst',CASE WHEN x.ord<=i.indnkeyatts THEN (i.indoption[x.ord::int-1]&2)<>0 ELSE NULL END) ORDER BY x.ord)\n   FROM unnest(i.indkey::smallint[]) WITH ORDINALITY x(attnum,ord) LEFT JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=x.attnum\n   LEFT JOIN pg_opclass oc ON oc.oid=i.indclass[x.ord::int-1] LEFT JOIN pg_namespace ocn ON ocn.oid=oc.opcnamespace\n   LEFT JOIN pg_collation co ON co.oid=i.indcollation[x.ord::int-1] LEFT JOIN pg_namespace cn ON cn.oid=co.collnamespace),'[]'::jsonb),\n  'predicate',pg_get_expr(i.indpred,i.indrelid,false),'options',ARRAY(SELECT value FROM unnest(ic.reloptions)value ORDER BY value),\n  'tablespace',spc.spcname) ORDER BY ixn.nspname,ic.relname)\n FROM pg_index i JOIN pg_class ic ON ic.oid=i.indexrelid JOIN pg_namespace ixn ON ixn.oid=ic.relnamespace JOIN pg_am am ON am.oid=ic.relam LEFT JOIN pg_tablespace spc ON spc.oid=ic.reltablespace WHERE i.indrelid=c.oid),'[]'::jsonb) AS indexes\n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname IN('alert_executions','alert_rules','arbitrations','audit_logs','auth_group','auth_group_permissions','auth_permission','auth_user','auth_user_groups','auth_user_user_permissions','bargaining_units','case_authority_scopes','case_respondents','case_scope_proposals','case_territories','claim_deadlines','claim_status_transitions','claim_updates','claims','collective_agreements','correspondence','correspondence_recipients','deadline_reassignment_convergence','deadline_reminders','django_admin_log','django_celery_beat_clockedschedule','django_celery_beat_crontabschedule','django_celery_beat_intervalschedule','django_celery_beat_periodictask','django_celery_beat_periodictasks','django_celery_beat_solarschedule','django_celery_results_chordcounter','django_celery_results_groupresult','django_celery_results_taskresult','django_content_type','django_session','document_access_grants','document_intakes','document_links','document_transcript_publications','document_transcript_revisions','document_versions','documents','employers','external_document_access_grants','external_matter_access_grants','failed_login_attempts','grievance_deadlines','grievance_events','grievance_group_participants','grievance_handoff_packets','grievance_procedural_exceptions','grievance_procedural_facts','grievance_procedure_bindings','grievance_representation_records','grievances','ingestion_batches','joint_hs_committees','member_history_events','message_retention_policies','message_thread_assignments','message_thread_lifecycle','message_thread_reads','message_threads','notification_delivery_log','notification_queue','organization_members','platform_identity_bindings','procedural_holiday_calendars','procedural_rule_lifecycle_events','procedural_rule_sets','procedural_rule_sources','rate_limit_events','rbac_audit_log','recognition_awards','representation_authorities','satisfaction_survey_responded','satisfaction_surveys','signature_documents','triage_designations','ue_authority_acceptances','ue_authority_approval_decisions','ue_authority_approval_requests','ue_authority_counsel_engagements','ue_authority_counsel_nonces','ue_authority_delegations','ue_authority_disclosure_consents','ue_authority_events','ue_authority_financial_steps','ue_authority_issuance_rules','ue_authority_mandates','ue_authority_recusals','ue_authority_requests','ue_authority_resource_relationships','ue_authority_reviews','ue_authority_workaid_consent_grants','ue_authority_workaid_consent_text_proposals','ue_authority_workaid_consent_texts','ue_authority_workaid_counsel_access','ue_authority_workaid_document_auths','ue_authority_workaid_matters','ue_authority_workaid_shares','ue_external_packet_events','ue_external_packet_requests','ue_external_read_consents','ue_external_read_qualifications','ue_governance_instrument_versions','ue_governance_trusteeships','ue_governed_matter_acts','ue_governed_matter_parties','ue_governed_matters','ue_health_safety_incident_bindings','ue_hs_committee_case_contexts','ue_hs_intake_followups','ue_imported_document_evidence','ue_ingestion_batch_manifests','ue_ingestion_historical_artefacts','ue_ingestion_person_crosswalk','ue_ingestion_person_resolutions','ue_ingestion_quarantined_records','ue_ingestion_reconciliation_items','ue_ingestion_record_provenance','ue_ingestion_source_manifests','ue_institution_exit_receipts','ue_institution_exit_requests','ue_integration_identity_links','ue_integration_inbound_deliveries','ue_integration_inbound_receipts','ue_integration_mapping_adoptions','ue_integration_mapping_versions','ue_integration_outbox','ue_integration_quarantine_resolutions','ue_integration_source_credentials','ue_integration_sources','ue_member_identity_review_events','ue_member_lifecycle_events','ue_member_transfer_events','ue_operational_incidents','ue_support_access_grants','ue_support_emergency_access','ue_tenant_exit_artifacts','ue_tenant_exit_requests','user_signatures','workplace_incidents') ORDER BY n.nspname,c.relname",
       "rows": [
         {
           "databaseCollation": {
@@ -700079,6 +700800,611 @@
               "exclusion": false,
               "immediate": true,
               "predicate": null,
+              "tablespace": null,
+              "replicaIdentity": false,
+              "nullsNotDistinct": false
+            }
+          ]
+        },
+        {
+          "databaseCollation": {
+            "ctype": "en_US.utf8",
+            "collate": "en_US.utf8",
+            "version": "2.36",
+            "encoding": "UTF8",
+            "provider": "c",
+            "icuLocale": null
+          },
+          "schema": "public",
+          "table": "ue_support_emergency_access",
+          "kind": "r",
+          "persistence": "p",
+          "partition": false,
+          "partitionBound": null,
+          "parents": [],
+          "columns": [
+            {
+              "name": "id",
+              "type": {
+                "kind": "b",
+                "name": "uuid",
+                "schema": "pg_catalog",
+                "element": null,
+                "modifier": -1,
+                "dimensions": 0,
+                "domainBase": null,
+                "enumLabels": [],
+                "domainChecks": [],
+                "domainNotNull": false,
+                "domainModifier": -1
+              },
+              "default": "gen_random_uuid()",
+              "dropped": false,
+              "notNull": true,
+              "ordinal": 1,
+              "identity": "",
+              "sequence": null,
+              "collation": null,
+              "generated": ""
+            },
+            {
+              "name": "organization_id",
+              "type": {
+                "kind": "b",
+                "name": "uuid",
+                "schema": "pg_catalog",
+                "element": null,
+                "modifier": -1,
+                "dimensions": 0,
+                "domainBase": null,
+                "enumLabels": [],
+                "domainChecks": [],
+                "domainNotNull": false,
+                "domainModifier": -1
+              },
+              "default": null,
+              "dropped": false,
+              "notNull": true,
+              "ordinal": 2,
+              "identity": "",
+              "sequence": null,
+              "collation": null,
+              "generated": ""
+            },
+            {
+              "name": "grant_id",
+              "type": {
+                "kind": "b",
+                "name": "uuid",
+                "schema": "pg_catalog",
+                "element": null,
+                "modifier": -1,
+                "dimensions": 0,
+                "domainBase": null,
+                "enumLabels": [],
+                "domainChecks": [],
+                "domainNotNull": false,
+                "domainModifier": -1
+              },
+              "default": null,
+              "dropped": false,
+              "notNull": true,
+              "ordinal": 3,
+              "identity": "",
+              "sequence": null,
+              "collation": null,
+              "generated": ""
+            },
+            {
+              "name": "incident_id",
+              "type": {
+                "kind": "b",
+                "name": "uuid",
+                "schema": "pg_catalog",
+                "element": null,
+                "modifier": -1,
+                "dimensions": 0,
+                "domainBase": null,
+                "enumLabels": [],
+                "domainChecks": [],
+                "domainNotNull": false,
+                "domainModifier": -1
+              },
+              "default": null,
+              "dropped": false,
+              "notNull": true,
+              "ordinal": 4,
+              "identity": "",
+              "sequence": null,
+              "collation": null,
+              "generated": ""
+            },
+            {
+              "name": "justification",
+              "type": {
+                "kind": "b",
+                "name": "varchar",
+                "schema": "pg_catalog",
+                "element": null,
+                "modifier": 2004,
+                "dimensions": 0,
+                "domainBase": null,
+                "enumLabels": [],
+                "domainChecks": [],
+                "domainNotNull": false,
+                "domainModifier": -1
+              },
+              "default": null,
+              "dropped": false,
+              "notNull": true,
+              "ordinal": 5,
+              "identity": "",
+              "sequence": null,
+              "collation": {
+                "name": "pg_catalog.default",
+                "ctype": null,
+                "collate": null,
+                "version": null,
+                "encoding": -1,
+                "provider": "d",
+                "icuLocale": null,
+                "deterministic": true
+              },
+              "generated": ""
+            },
+            {
+              "name": "declared_by",
+              "type": {
+                "kind": "b",
+                "name": "text",
+                "schema": "pg_catalog",
+                "element": null,
+                "modifier": -1,
+                "dimensions": 0,
+                "domainBase": null,
+                "enumLabels": [],
+                "domainChecks": [],
+                "domainNotNull": false,
+                "domainModifier": -1
+              },
+              "default": null,
+              "dropped": false,
+              "notNull": true,
+              "ordinal": 6,
+              "identity": "",
+              "sequence": null,
+              "collation": {
+                "name": "pg_catalog.default",
+                "ctype": null,
+                "collate": null,
+                "version": null,
+                "encoding": -1,
+                "provider": "d",
+                "icuLocale": null,
+                "deterministic": true
+              },
+              "generated": ""
+            },
+            {
+              "name": "declared_at",
+              "type": {
+                "kind": "b",
+                "name": "timestamptz",
+                "schema": "pg_catalog",
+                "element": null,
+                "modifier": -1,
+                "dimensions": 0,
+                "domainBase": null,
+                "enumLabels": [],
+                "domainChecks": [],
+                "domainNotNull": false,
+                "domainModifier": -1
+              },
+              "default": "clock_timestamp()",
+              "dropped": false,
+              "notNull": true,
+              "ordinal": 7,
+              "identity": "",
+              "sequence": null,
+              "collation": null,
+              "generated": ""
+            },
+            {
+              "name": "review_due_at",
+              "type": {
+                "kind": "b",
+                "name": "timestamptz",
+                "schema": "pg_catalog",
+                "element": null,
+                "modifier": -1,
+                "dimensions": 0,
+                "domainBase": null,
+                "enumLabels": [],
+                "domainChecks": [],
+                "domainNotNull": false,
+                "domainModifier": -1
+              },
+              "default": null,
+              "dropped": false,
+              "notNull": true,
+              "ordinal": 8,
+              "identity": "",
+              "sequence": null,
+              "collation": null,
+              "generated": ""
+            },
+            {
+              "name": "reviewed_by",
+              "type": {
+                "kind": "b",
+                "name": "text",
+                "schema": "pg_catalog",
+                "element": null,
+                "modifier": -1,
+                "dimensions": 0,
+                "domainBase": null,
+                "enumLabels": [],
+                "domainChecks": [],
+                "domainNotNull": false,
+                "domainModifier": -1
+              },
+              "default": null,
+              "dropped": false,
+              "notNull": false,
+              "ordinal": 9,
+              "identity": "",
+              "sequence": null,
+              "collation": {
+                "name": "pg_catalog.default",
+                "ctype": null,
+                "collate": null,
+                "version": null,
+                "encoding": -1,
+                "provider": "d",
+                "icuLocale": null,
+                "deterministic": true
+              },
+              "generated": ""
+            },
+            {
+              "name": "reviewed_at",
+              "type": {
+                "kind": "b",
+                "name": "timestamptz",
+                "schema": "pg_catalog",
+                "element": null,
+                "modifier": -1,
+                "dimensions": 0,
+                "domainBase": null,
+                "enumLabels": [],
+                "domainChecks": [],
+                "domainNotNull": false,
+                "domainModifier": -1
+              },
+              "default": null,
+              "dropped": false,
+              "notNull": false,
+              "ordinal": 10,
+              "identity": "",
+              "sequence": null,
+              "collation": null,
+              "generated": ""
+            },
+            {
+              "name": "review_outcome",
+              "type": {
+                "kind": "b",
+                "name": "varchar",
+                "schema": "pg_catalog",
+                "element": null,
+                "modifier": 24,
+                "dimensions": 0,
+                "domainBase": null,
+                "enumLabels": [],
+                "domainChecks": [],
+                "domainNotNull": false,
+                "domainModifier": -1
+              },
+              "default": null,
+              "dropped": false,
+              "notNull": false,
+              "ordinal": 11,
+              "identity": "",
+              "sequence": null,
+              "collation": {
+                "name": "pg_catalog.default",
+                "ctype": null,
+                "collate": null,
+                "version": null,
+                "encoding": -1,
+                "provider": "d",
+                "icuLocale": null,
+                "deterministic": true
+              },
+              "generated": ""
+            },
+            {
+              "name": "review_note",
+              "type": {
+                "kind": "b",
+                "name": "varchar",
+                "schema": "pg_catalog",
+                "element": null,
+                "modifier": 2004,
+                "dimensions": 0,
+                "domainBase": null,
+                "enumLabels": [],
+                "domainChecks": [],
+                "domainNotNull": false,
+                "domainModifier": -1
+              },
+              "default": null,
+              "dropped": false,
+              "notNull": false,
+              "ordinal": 12,
+              "identity": "",
+              "sequence": null,
+              "collation": {
+                "name": "pg_catalog.default",
+                "ctype": null,
+                "collate": null,
+                "version": null,
+                "encoding": -1,
+                "provider": "d",
+                "icuLocale": null,
+                "deterministic": true
+              },
+              "generated": ""
+            }
+          ],
+          "constraints": [
+            {
+              "kind": "c",
+              "name": "ue_support_emergency_access_due_check",
+              "local": true,
+              "match": " ",
+              "delete": " ",
+              "parent": null,
+              "update": " ",
+              "columns": [
+                "review_due_at",
+                "declared_at"
+              ],
+              "deferred": false,
+              "noInherit": false,
+              "validated": true,
+              "deferrable": false,
+              "expression": "(review_due_at > declared_at)",
+              "parentColumns": [],
+              "inheritanceCount": 0,
+              "nullsNotDistinct": false,
+              "exclusionOperators": []
+            },
+            {
+              "kind": "f",
+              "name": "ue_support_emergency_access_grant_fk",
+              "local": true,
+              "match": "s",
+              "delete": "a",
+              "parent": "public.ue_support_access_grants",
+              "update": "a",
+              "columns": [
+                "grant_id"
+              ],
+              "deferred": false,
+              "noInherit": true,
+              "validated": true,
+              "deferrable": false,
+              "expression": null,
+              "parentColumns": [
+                "id"
+              ],
+              "inheritanceCount": 0,
+              "nullsNotDistinct": false,
+              "exclusionOperators": []
+            },
+            {
+              "kind": "u",
+              "name": "ue_support_emergency_access_grant_key",
+              "local": true,
+              "match": " ",
+              "delete": " ",
+              "parent": null,
+              "update": " ",
+              "columns": [
+                "grant_id"
+              ],
+              "deferred": false,
+              "noInherit": true,
+              "validated": true,
+              "deferrable": false,
+              "expression": null,
+              "parentColumns": [],
+              "inheritanceCount": 0,
+              "nullsNotDistinct": false,
+              "exclusionOperators": []
+            },
+            {
+              "kind": "f",
+              "name": "ue_support_emergency_access_incident_fk",
+              "local": true,
+              "match": "s",
+              "delete": "a",
+              "parent": "public.ue_operational_incidents",
+              "update": "a",
+              "columns": [
+                "incident_id"
+              ],
+              "deferred": false,
+              "noInherit": true,
+              "validated": true,
+              "deferrable": false,
+              "expression": null,
+              "parentColumns": [
+                "id"
+              ],
+              "inheritanceCount": 0,
+              "nullsNotDistinct": false,
+              "exclusionOperators": []
+            },
+            {
+              "kind": "c",
+              "name": "ue_support_emergency_access_justification_check",
+              "local": true,
+              "match": " ",
+              "delete": " ",
+              "parent": null,
+              "update": " ",
+              "columns": [
+                "justification"
+              ],
+              "deferred": false,
+              "noInherit": false,
+              "validated": true,
+              "deferrable": false,
+              "expression": "(length(btrim((justification)::text)) >= 20)",
+              "parentColumns": [],
+              "inheritanceCount": 0,
+              "nullsNotDistinct": false,
+              "exclusionOperators": []
+            },
+            {
+              "kind": "p",
+              "name": "ue_support_emergency_access_pkey",
+              "local": true,
+              "match": " ",
+              "delete": " ",
+              "parent": null,
+              "update": " ",
+              "columns": [
+                "id"
+              ],
+              "deferred": false,
+              "noInherit": true,
+              "validated": true,
+              "deferrable": false,
+              "expression": null,
+              "parentColumns": [],
+              "inheritanceCount": 0,
+              "nullsNotDistinct": false,
+              "exclusionOperators": []
+            },
+            {
+              "kind": "c",
+              "name": "ue_support_emergency_access_review_check",
+              "local": true,
+              "match": " ",
+              "delete": " ",
+              "parent": null,
+              "update": " ",
+              "columns": [
+                "reviewed_by",
+                "reviewed_at",
+                "review_outcome",
+                "review_note"
+              ],
+              "deferred": false,
+              "noInherit": false,
+              "validated": true,
+              "deferrable": false,
+              "expression": "(((reviewed_by IS NULL) AND (reviewed_at IS NULL) AND (review_outcome IS NULL) AND (review_note IS NULL)) OR ((reviewed_by IS NOT NULL) AND (reviewed_at IS NOT NULL) AND ((review_outcome)::text = ANY ((ARRAY['appropriate'::character varying, 'inappropriate'::character varying, 'inconclusive'::character varying])::text[])) AND (length(btrim((review_note)::text)) >= 10)))",
+              "parentColumns": [],
+              "inheritanceCount": 0,
+              "nullsNotDistinct": false,
+              "exclusionOperators": []
+            }
+          ],
+          "indexes": [
+            {
+              "keys": [
+                {
+                  "column": "grant_id",
+                  "include": false,
+                  "opclass": "pg_catalog.uuid_ops",
+                  "position": 1,
+                  "collation": null,
+                  "descending": false,
+                  "expression": null,
+                  "nullsFirst": false
+                }
+              ],
+              "live": true,
+              "name": "public.ue_support_emergency_access_grant_key",
+              "ready": true,
+              "valid": true,
+              "method": "btree",
+              "unique": true,
+              "options": [],
+              "primary": false,
+              "exclusion": false,
+              "immediate": true,
+              "predicate": null,
+              "tablespace": null,
+              "replicaIdentity": false,
+              "nullsNotDistinct": false
+            },
+            {
+              "keys": [
+                {
+                  "column": "id",
+                  "include": false,
+                  "opclass": "pg_catalog.uuid_ops",
+                  "position": 1,
+                  "collation": null,
+                  "descending": false,
+                  "expression": null,
+                  "nullsFirst": false
+                }
+              ],
+              "live": true,
+              "name": "public.ue_support_emergency_access_pkey",
+              "ready": true,
+              "valid": true,
+              "method": "btree",
+              "unique": true,
+              "options": [],
+              "primary": true,
+              "exclusion": false,
+              "immediate": true,
+              "predicate": null,
+              "tablespace": null,
+              "replicaIdentity": false,
+              "nullsNotDistinct": false
+            },
+            {
+              "keys": [
+                {
+                  "column": "organization_id",
+                  "include": false,
+                  "opclass": "pg_catalog.uuid_ops",
+                  "position": 1,
+                  "collation": null,
+                  "descending": false,
+                  "expression": null,
+                  "nullsFirst": false
+                },
+                {
+                  "column": "review_due_at",
+                  "include": false,
+                  "opclass": "pg_catalog.timestamptz_ops",
+                  "position": 2,
+                  "collation": null,
+                  "descending": false,
+                  "expression": null,
+                  "nullsFirst": false
+                }
+              ],
+              "live": true,
+              "name": "public.ue_v2_ue_support_emergency_ue_support_emer_5e8d4c725f95",
+              "ready": true,
+              "valid": true,
+              "method": "btree",
+              "unique": false,
+              "options": [],
+              "primary": false,
+              "exclusion": false,
+              "immediate": true,
+              "predicate": "(reviewed_at IS NULL)",
               "tablespace": null,
               "replicaIdentity": false,
               "nullsNotDistinct": false

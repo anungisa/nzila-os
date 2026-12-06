@@ -38,7 +38,8 @@
     "notification_delivery_log",
     "ue_member_lifecycle_events",
     "ue_governed_matters",
-    "ue_ingestion_reconciliation_items"
+    "ue_ingestion_reconciliation_items",
+    "ue_support_emergency_access"
   ],
   "reads": [
     {
@@ -642,6 +643,22 @@
       "sha256": "65c545f8bd16c39aace6f7c96428b3731a35ced92a2fa329cf2c8da381258722"
     },
     {
+      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_support_emergency_access:tables",
+      "sha256": "2cb981c0447e92ef3e8b062a325a1af9f8809610f9b0436a1d312ba999204f9e"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_support_emergency_access:functions",
+      "sha256": "3e8998f892604a413702fb307ac30bd8e5bc8ebd1bd3f7eb9986bb2a15762139"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_support_emergency_access:constraints",
+      "sha256": "54f3280752d679ad4cd4bb59b3fdae4315d1370fbae7521aa1d73e9eb00344ad"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_support_emergency_access:triggers",
+      "sha256": "d14bb2ecb69cff3aae9efecfef5343b76cd063b4d7f9cb2f3cfe119daaab74d4"
+    },
+    {
       "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_ingestion_historical_artefacts,ue_ingestion_reconciliation_items:tables",
       "sha256": "bbc8f94856061f6defb2f2e79ececa354781c6629c355d9b4658f16cb157919c"
     },
@@ -771,7 +788,7 @@
     },
     {
       "identity": "complete-companion-source-geometry",
-      "sha256": "2535be1dc88dae955e1b08bd7309fd6049a613f92cd9f9e15a3be660b425a7ed"
+      "sha256": "2bc83c2f33ee69d0dc8dd2656d90846d1b8c99213255c2ae0e14a23363e7af3e"
     }
   ],
   "previousContractSha256": "82cf90f54d90e9d7a67b2b4478bcf58f3e39732e6a455ea6baf6915607953cdf",

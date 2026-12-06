@@ -141,12 +141,13 @@
     "public.ue_member_transfer_events",
     "public.ue_operational_incidents",
     "public.ue_support_access_grants",
+    "public.ue_support_emergency_access",
     "public.ue_tenant_exit_artifacts",
     "public.ue_tenant_exit_requests",
     "public.user_signatures",
     "public.workplace_incidents"
   ],
-  "sourceSha256": "654c44032911e062bec18e98982e0cacf87cf891dc6afb4aa1f04fb8803dd7ff",
+  "sourceSha256": "d4d8b076409643052955081340276f32a598d2cec47d00aa3d4bb59d01ba3f2e",
   "tables": [
     {
       "databaseCollation": {
@@ -96033,6 +96034,611 @@
           "exclusion": false,
           "immediate": true,
           "predicate": null,
+          "tablespace": null,
+          "replicaIdentity": false,
+          "nullsNotDistinct": false
+        }
+      ]
+    },
+    {
+      "databaseCollation": {
+        "ctype": "en_US.utf8",
+        "collate": "en_US.utf8",
+        "version": "2.36",
+        "encoding": "UTF8",
+        "provider": "c",
+        "icuLocale": null
+      },
+      "schema": "public",
+      "table": "ue_support_emergency_access",
+      "kind": "r",
+      "persistence": "p",
+      "partition": false,
+      "partitionBound": null,
+      "parents": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "b",
+            "name": "uuid",
+            "schema": "pg_catalog",
+            "element": null,
+            "modifier": -1,
+            "dimensions": 0,
+            "domainBase": null,
+            "enumLabels": [],
+            "domainChecks": [],
+            "domainNotNull": false,
+            "domainModifier": -1
+          },
+          "default": "gen_random_uuid()",
+          "dropped": false,
+          "notNull": true,
+          "ordinal": 1,
+          "identity": "",
+          "sequence": null,
+          "collation": null,
+          "generated": ""
+        },
+        {
+          "name": "organization_id",
+          "type": {
+            "kind": "b",
+            "name": "uuid",
+            "schema": "pg_catalog",
+            "element": null,
+            "modifier": -1,
+            "dimensions": 0,
+            "domainBase": null,
+            "enumLabels": [],
+            "domainChecks": [],
+            "domainNotNull": false,
+            "domainModifier": -1
+          },
+          "default": null,
+          "dropped": false,
+          "notNull": true,
+          "ordinal": 2,
+          "identity": "",
+          "sequence": null,
+          "collation": null,
+          "generated": ""
+        },
+        {
+          "name": "grant_id",
+          "type": {
+            "kind": "b",
+            "name": "uuid",
+            "schema": "pg_catalog",
+            "element": null,
+            "modifier": -1,
+            "dimensions": 0,
+            "domainBase": null,
+            "enumLabels": [],
+            "domainChecks": [],
+            "domainNotNull": false,
+            "domainModifier": -1
+          },
+          "default": null,
+          "dropped": false,
+          "notNull": true,
+          "ordinal": 3,
+          "identity": "",
+          "sequence": null,
+          "collation": null,
+          "generated": ""
+        },
+        {
+          "name": "incident_id",
+          "type": {
+            "kind": "b",
+            "name": "uuid",
+            "schema": "pg_catalog",
+            "element": null,
+            "modifier": -1,
+            "dimensions": 0,
+            "domainBase": null,
+            "enumLabels": [],
+            "domainChecks": [],
+            "domainNotNull": false,
+            "domainModifier": -1
+          },
+          "default": null,
+          "dropped": false,
+          "notNull": true,
+          "ordinal": 4,
+          "identity": "",
+          "sequence": null,
+          "collation": null,
+          "generated": ""
+        },
+        {
+          "name": "justification",
+          "type": {
+            "kind": "b",
+            "name": "varchar",
+            "schema": "pg_catalog",
+            "element": null,
+            "modifier": 2004,
+            "dimensions": 0,
+            "domainBase": null,
+            "enumLabels": [],
+            "domainChecks": [],
+            "domainNotNull": false,
+            "domainModifier": -1
+          },
+          "default": null,
+          "dropped": false,
+          "notNull": true,
+          "ordinal": 5,
+          "identity": "",
+          "sequence": null,
+          "collation": {
+            "name": "pg_catalog.default",
+            "ctype": null,
+            "collate": null,
+            "version": null,
+            "encoding": -1,
+            "provider": "d",
+            "icuLocale": null,
+            "deterministic": true
+          },
+          "generated": ""
+        },
+        {
+          "name": "declared_by",
+          "type": {
+            "kind": "b",
+            "name": "text",
+            "schema": "pg_catalog",
+            "element": null,
+            "modifier": -1,
+            "dimensions": 0,
+            "domainBase": null,
+            "enumLabels": [],
+            "domainChecks": [],
+            "domainNotNull": false,
+            "domainModifier": -1
+          },
+          "default": null,
+          "dropped": false,
+          "notNull": true,
+          "ordinal": 6,
+          "identity": "",
+          "sequence": null,
+          "collation": {
+            "name": "pg_catalog.default",
+            "ctype": null,
+            "collate": null,
+            "version": null,
+            "encoding": -1,
+            "provider": "d",
+            "icuLocale": null,
+            "deterministic": true
+          },
+          "generated": ""
+        },
+        {
+          "name": "declared_at",
+          "type": {
+            "kind": "b",
+            "name": "timestamptz",
+            "schema": "pg_catalog",
+            "element": null,
+            "modifier": -1,
+            "dimensions": 0,
+            "domainBase": null,
+            "enumLabels": [],
+            "domainChecks": [],
+            "domainNotNull": false,
+            "domainModifier": -1
+          },
+          "default": "clock_timestamp()",
+          "dropped": false,
+          "notNull": true,
+          "ordinal": 7,
+          "identity": "",
+          "sequence": null,
+          "collation": null,
+          "generated": ""
+        },
+        {
+          "name": "review_due_at",
+          "type": {
+            "kind": "b",
+            "name": "timestamptz",
+            "schema": "pg_catalog",
+            "element": null,
+            "modifier": -1,
+            "dimensions": 0,
+            "domainBase": null,
+            "enumLabels": [],
+            "domainChecks": [],
+            "domainNotNull": false,
+            "domainModifier": -1
+          },
+          "default": null,
+          "dropped": false,
+          "notNull": true,
+          "ordinal": 8,
+          "identity": "",
+          "sequence": null,
+          "collation": null,
+          "generated": ""
+        },
+        {
+          "name": "reviewed_by",
+          "type": {
+            "kind": "b",
+            "name": "text",
+            "schema": "pg_catalog",
+            "element": null,
+            "modifier": -1,
+            "dimensions": 0,
+            "domainBase": null,
+            "enumLabels": [],
+            "domainChecks": [],
+            "domainNotNull": false,
+            "domainModifier": -1
+          },
+          "default": null,
+          "dropped": false,
+          "notNull": false,
+          "ordinal": 9,
+          "identity": "",
+          "sequence": null,
+          "collation": {
+            "name": "pg_catalog.default",
+            "ctype": null,
+            "collate": null,
+            "version": null,
+            "encoding": -1,
+            "provider": "d",
+            "icuLocale": null,
+            "deterministic": true
+          },
+          "generated": ""
+        },
+        {
+          "name": "reviewed_at",
+          "type": {
+            "kind": "b",
+            "name": "timestamptz",
+            "schema": "pg_catalog",
+            "element": null,
+            "modifier": -1,
+            "dimensions": 0,
+            "domainBase": null,
+            "enumLabels": [],
+            "domainChecks": [],
+            "domainNotNull": false,
+            "domainModifier": -1
+          },
+          "default": null,
+          "dropped": false,
+          "notNull": false,
+          "ordinal": 10,
+          "identity": "",
+          "sequence": null,
+          "collation": null,
+          "generated": ""
+        },
+        {
+          "name": "review_outcome",
+          "type": {
+            "kind": "b",
+            "name": "varchar",
+            "schema": "pg_catalog",
+            "element": null,
+            "modifier": 24,
+            "dimensions": 0,
+            "domainBase": null,
+            "enumLabels": [],
+            "domainChecks": [],
+            "domainNotNull": false,
+            "domainModifier": -1
+          },
+          "default": null,
+          "dropped": false,
+          "notNull": false,
+          "ordinal": 11,
+          "identity": "",
+          "sequence": null,
+          "collation": {
+            "name": "pg_catalog.default",
+            "ctype": null,
+            "collate": null,
+            "version": null,
+            "encoding": -1,
+            "provider": "d",
+            "icuLocale": null,
+            "deterministic": true
+          },
+          "generated": ""
+        },
+        {
+          "name": "review_note",
+          "type": {
+            "kind": "b",
+            "name": "varchar",
+            "schema": "pg_catalog",
+            "element": null,
+            "modifier": 2004,
+            "dimensions": 0,
+            "domainBase": null,
+            "enumLabels": [],
+            "domainChecks": [],
+            "domainNotNull": false,
+            "domainModifier": -1
+          },
+          "default": null,
+          "dropped": false,
+          "notNull": false,
+          "ordinal": 12,
+          "identity": "",
+          "sequence": null,
+          "collation": {
+            "name": "pg_catalog.default",
+            "ctype": null,
+            "collate": null,
+            "version": null,
+            "encoding": -1,
+            "provider": "d",
+            "icuLocale": null,
+            "deterministic": true
+          },
+          "generated": ""
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "c",
+          "name": "ue_support_emergency_access_due_check",
+          "local": true,
+          "match": " ",
+          "delete": " ",
+          "parent": null,
+          "update": " ",
+          "columns": [
+            "review_due_at",
+            "declared_at"
+          ],
+          "deferred": false,
+          "noInherit": false,
+          "validated": true,
+          "deferrable": false,
+          "expression": "(review_due_at > declared_at)",
+          "parentColumns": [],
+          "inheritanceCount": 0,
+          "nullsNotDistinct": false,
+          "exclusionOperators": []
+        },
+        {
+          "kind": "f",
+          "name": "ue_support_emergency_access_grant_fk",
+          "local": true,
+          "match": "s",
+          "delete": "a",
+          "parent": "public.ue_support_access_grants",
+          "update": "a",
+          "columns": [
+            "grant_id"
+          ],
+          "deferred": false,
+          "noInherit": true,
+          "validated": true,
+          "deferrable": false,
+          "expression": null,
+          "parentColumns": [
+            "id"
+          ],
+          "inheritanceCount": 0,
+          "nullsNotDistinct": false,
+          "exclusionOperators": []
+        },
+        {
+          "kind": "u",
+          "name": "ue_support_emergency_access_grant_key",
+          "local": true,
+          "match": " ",
+          "delete": " ",
+          "parent": null,
+          "update": " ",
+          "columns": [
+            "grant_id"
+          ],
+          "deferred": false,
+          "noInherit": true,
+          "validated": true,
+          "deferrable": false,
+          "expression": null,
+          "parentColumns": [],
+          "inheritanceCount": 0,
+          "nullsNotDistinct": false,
+          "exclusionOperators": []
+        },
+        {
+          "kind": "f",
+          "name": "ue_support_emergency_access_incident_fk",
+          "local": true,
+          "match": "s",
+          "delete": "a",
+          "parent": "public.ue_operational_incidents",
+          "update": "a",
+          "columns": [
+            "incident_id"
+          ],
+          "deferred": false,
+          "noInherit": true,
+          "validated": true,
+          "deferrable": false,
+          "expression": null,
+          "parentColumns": [
+            "id"
+          ],
+          "inheritanceCount": 0,
+          "nullsNotDistinct": false,
+          "exclusionOperators": []
+        },
+        {
+          "kind": "c",
+          "name": "ue_support_emergency_access_justification_check",
+          "local": true,
+          "match": " ",
+          "delete": " ",
+          "parent": null,
+          "update": " ",
+          "columns": [
+            "justification"
+          ],
+          "deferred": false,
+          "noInherit": false,
+          "validated": true,
+          "deferrable": false,
+          "expression": "(length(btrim((justification)::text)) >= 20)",
+          "parentColumns": [],
+          "inheritanceCount": 0,
+          "nullsNotDistinct": false,
+          "exclusionOperators": []
+        },
+        {
+          "kind": "p",
+          "name": "ue_support_emergency_access_pkey",
+          "local": true,
+          "match": " ",
+          "delete": " ",
+          "parent": null,
+          "update": " ",
+          "columns": [
+            "id"
+          ],
+          "deferred": false,
+          "noInherit": true,
+          "validated": true,
+          "deferrable": false,
+          "expression": null,
+          "parentColumns": [],
+          "inheritanceCount": 0,
+          "nullsNotDistinct": false,
+          "exclusionOperators": []
+        },
+        {
+          "kind": "c",
+          "name": "ue_support_emergency_access_review_check",
+          "local": true,
+          "match": " ",
+          "delete": " ",
+          "parent": null,
+          "update": " ",
+          "columns": [
+            "reviewed_by",
+            "reviewed_at",
+            "review_outcome",
+            "review_note"
+          ],
+          "deferred": false,
+          "noInherit": false,
+          "validated": true,
+          "deferrable": false,
+          "expression": "(((reviewed_by IS NULL) AND (reviewed_at IS NULL) AND (review_outcome IS NULL) AND (review_note IS NULL)) OR ((reviewed_by IS NOT NULL) AND (reviewed_at IS NOT NULL) AND ((review_outcome)::text = ANY ((ARRAY['appropriate'::character varying, 'inappropriate'::character varying, 'inconclusive'::character varying])::text[])) AND (length(btrim((review_note)::text)) >= 10)))",
+          "parentColumns": [],
+          "inheritanceCount": 0,
+          "nullsNotDistinct": false,
+          "exclusionOperators": []
+        }
+      ],
+      "indexes": [
+        {
+          "keys": [
+            {
+              "column": "grant_id",
+              "include": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "position": 1,
+              "collation": null,
+              "descending": false,
+              "expression": null,
+              "nullsFirst": false
+            }
+          ],
+          "live": true,
+          "name": "public.ue_support_emergency_access_grant_key",
+          "ready": true,
+          "valid": true,
+          "method": "btree",
+          "unique": true,
+          "options": [],
+          "primary": false,
+          "exclusion": false,
+          "immediate": true,
+          "predicate": null,
+          "tablespace": null,
+          "replicaIdentity": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "keys": [
+            {
+              "column": "id",
+              "include": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "position": 1,
+              "collation": null,
+              "descending": false,
+              "expression": null,
+              "nullsFirst": false
+            }
+          ],
+          "live": true,
+          "name": "public.ue_support_emergency_access_pkey",
+          "ready": true,
+          "valid": true,
+          "method": "btree",
+          "unique": true,
+          "options": [],
+          "primary": true,
+          "exclusion": false,
+          "immediate": true,
+          "predicate": null,
+          "tablespace": null,
+          "replicaIdentity": false,
+          "nullsNotDistinct": false
+        },
+        {
+          "keys": [
+            {
+              "column": "organization_id",
+              "include": false,
+              "opclass": "pg_catalog.uuid_ops",
+              "position": 1,
+              "collation": null,
+              "descending": false,
+              "expression": null,
+              "nullsFirst": false
+            },
+            {
+              "column": "review_due_at",
+              "include": false,
+              "opclass": "pg_catalog.timestamptz_ops",
+              "position": 2,
+              "collation": null,
+              "descending": false,
+              "expression": null,
+              "nullsFirst": false
+            }
+          ],
+          "live": true,
+          "name": "public.ue_v2_ue_support_emergency_ue_support_emer_5e8d4c725f95",
+          "ready": true,
+          "valid": true,
+          "method": "btree",
+          "unique": false,
+          "options": [],
+          "primary": false,
+          "exclusion": false,
+          "immediate": true,
+          "predicate": "(reviewed_at IS NULL)",
           "tablespace": null,
           "replicaIdentity": false,
           "nullsNotDistinct": false

@@ -141,15 +141,16 @@
       "public.ue_member_transfer_events",
       "public.ue_operational_incidents",
       "public.ue_support_access_grants",
+      "public.ue_support_emergency_access",
       "public.ue_tenant_exit_artifacts",
       "public.ue_tenant_exit_requests",
       "public.user_signatures",
       "public.workplace_incidents"
     ],
-    "programmesSha256": "18fc883c3654b5f5f5c01dad2aa5440b76428bcd6e381d77c27fe89327d5d6e2",
-    "sourceSha256": "c919a3f02711ec6652e689aad986f8cccdf5a4cbbb41a5f38279cc09406ec2ab",
-    "schemaTypesSha256": "ee82e32930f6248becf628e3b6deeda2173fe321ab14d96ac00c272de8adc915",
-    "physicalSourceSha256": "654c44032911e062bec18e98982e0cacf87cf891dc6afb4aa1f04fb8803dd7ff"
+    "programmesSha256": "df1446a61e7689aac9ea84fde3aa3ffc21ca3a753354667fd7d75c495c1391d0",
+    "sourceSha256": "9cca53129618746246a8bda78cc47015bc93ff338f6564dc5396ee3fdba009b8",
+    "schemaTypesSha256": "37d04638b032de6caa41cce43878495f715fd0edb0802f47c5d4cbc568aaf42d",
+    "physicalSourceSha256": "d4d8b076409643052955081340276f32a598d2cec47d00aa3d4bb59d01ba3f2e"
   },
   "ownerTopology": {
     "acl": [

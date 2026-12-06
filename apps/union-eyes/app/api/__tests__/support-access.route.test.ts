@@ -10,6 +10,9 @@ const m = vi.hoisted(() => ({
   liveSupportGrant: vi.fn(),
   readSupportView: vi.fn(),
   readSupportDiagnostics: vi.fn(),
+  requestEmergencySupportAccess: vi.fn(),
+  reviewEmergencySupportAccess: vi.fn(),
+  listEmergencySupportAccess: vi.fn(),
 }));
 
 vi.mock('@/lib/api/framework', async () => (await import('./support/with-api-stub')).frameworkModule);
@@ -25,6 +28,11 @@ vi.mock('@/lib/support-access/support-access-service', async () => {
     listSupportAccess: m.listSupportAccess,
     liveSupportGrant: m.liveSupportGrant,
   };
+});
+vi.mock('@/lib/support-access/emergency-access', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/support-access/emergency-access')>('@/lib/support-access/emergency-access');
+  return { EMERGENCY_REVIEW_OUTCOMES: actual.EMERGENCY_REVIEW_OUTCOMES, EmergencyAccessError: actual.EmergencyAccessError,
+    requestEmergencySupportAccess: m.requestEmergencySupportAccess, reviewEmergencySupportAccess: m.reviewEmergencySupportAccess, listEmergencySupportAccess: m.listEmergencySupportAccess };
 });
 vi.mock('@/lib/db/with-rls-context', () => ({ withRLSContext: vi.fn(), withSystemContext: vi.fn() }));
 vi.mock('@/lib/support-access/support-view', () => ({ SUPPORT_VIEW_PROJECTION: 'organization_configuration_and_queue_metadata', readSupportView: m.readSupportView }));
@@ -44,6 +52,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   resetCaller();
   m.requirePlatformStaffAuthority.mockImplementation(async (actor: { userId: string; organizationId: string }) => actor);
+  m.listEmergencySupportAccess.mockResolvedValue([]);
 });
 
 describe('GET /api/platform/support-access', () => {
@@ -112,6 +121,23 @@ describe('POST /api/admin/support-access', () => {
     caller.role = 'steward';
     expect(((await create(valid)) as Response).status).toBe(403);
     expect(m.requestSupportAccess).not.toHaveBeenCalled();
+  });
+
+  it('routes an emergency through the governed emergency service and refuses one over 60 minutes or without a justification', async () => {
+    const INCIDENT = '33333333-3333-4333-8333-333333333333';
+    m.requestEmergencySupportAccess.mockResolvedValue({ grant: { id: GRANT, granteeUserId: 'staff-1', status: 'requested', durationMinutes: 30, scope: 'read' },
+      emergency: { reviewDueAt: '2026-12-13T00:00:00.000Z' }, onCall: { delivered: true, reason: 'delivered' } });
+    const body = { ...valid, durationMinutes: 30, emergency: { incidentId: INCIDENT, justification: 'Members cannot file cases during a critical outage' } };
+    expect(await create(body)).toMatchObject({ id: GRANT, status: 'requested', emergency: { onCallPaged: true } });
+    expect(m.requestEmergencySupportAccess).toHaveBeenCalledWith({ organizationId: CUSTOMER_ORG, requestedBy: 'u1', granteeUserId: 'staff-1', incidentId: INCIDENT,
+      justification: body.emergency.justification, durationMinutes: 30 });
+    expect(m.requestSupportAccess).not.toHaveBeenCalled();
+    const { EmergencyAccessError } = await import('@/lib/support-access/emergency-access');
+    m.requestEmergencySupportAccess.mockRejectedValueOnce(new EmergencyAccessError('UE_SUPPORT_EMERGENCY_REVIEW_OVERDUE'));
+    expect(((await create(body)) as Response).status).toBe(409);
+    m.requestEmergencySupportAccess.mockRejectedValueOnce(new SupportAccessError('invalid_request', 'An emergency window is 1 to 60 minutes'));
+    expect(((await create({ ...body, durationMinutes: 90 })) as Response).status).toBe(400);
+    expect(((await create({ ...body, emergency: { incidentId: INCIDENT, justification: 'too short' } })) as Response).status).toBe(400);
   });
 
   it('answers 400 when the requester names themself as grantee', async () => {
@@ -223,5 +249,34 @@ describe('GET /api/platform/support-access/diagnostics', () => {
     caller.role = 'admin';
     expect(((await get(`${base}&projection=organization_configuration_and_queue_metadata`)) as Response).status).toBe(403);
     expect(m.readSupportView).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/admin/support-access/[id]/review', () => {
+  const reviewRoute = async (body: unknown) => {
+    const { POST } = await import('../admin/support-access/[id]/review/route');
+    return POST(json(`http://localhost/api/admin/support-access/${GRANT}/review`, body), { params: Promise.resolve({ id: GRANT }) } as never);
+  };
+  const valid = { outcome: 'appropriate', note: 'Access matched the incident and ended on time' };
+
+  beforeEach(() => {
+    caller.role = 'admin';
+    caller.organizationId = CUSTOMER_ORG;
+  });
+
+  it('records the caller\'s review, and answers 403 for a reviewer who was part of the emergency and 409 while access is live or once reviewed', async () => {
+    m.reviewEmergencySupportAccess.mockResolvedValueOnce({ grantId: GRANT, reviewedAt: '2026-12-06T00:00:00.000Z', reviewOutcome: 'appropriate' });
+    expect(await reviewRoute(valid)).toMatchObject({ grantId: GRANT, outcome: 'appropriate' });
+    expect(m.reviewEmergencySupportAccess).toHaveBeenCalledWith({ organizationId: CUSTOMER_ORG, grantId: GRANT, reviewedBy: 'u1', outcome: 'appropriate', note: valid.note });
+    const { EmergencyAccessError } = await import('@/lib/support-access/emergency-access');
+    m.reviewEmergencySupportAccess.mockRejectedValueOnce(new EmergencyAccessError('UE_SUPPORT_EMERGENCY_INDEPENDENT_REVIEWER_REQUIRED'));
+    expect(((await reviewRoute(valid)) as Response).status).toBe(403);
+    for (const code of ['UE_SUPPORT_EMERGENCY_ACCESS_STILL_LIVE', 'UE_SUPPORT_EMERGENCY_REVIEWED_ONCE']) {
+      m.reviewEmergencySupportAccess.mockRejectedValueOnce(new EmergencyAccessError(code));
+      expect(((await reviewRoute(valid)) as Response).status).toBe(409);
+    }
+    expect(((await reviewRoute({ outcome: 'fine', note: valid.note })) as Response).status).toBe(400);
+    caller.role = 'steward';
+    expect(((await reviewRoute(valid)) as Response).status).toBe(403);
   });
 });

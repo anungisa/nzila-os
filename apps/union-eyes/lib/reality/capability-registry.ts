@@ -2477,7 +2477,9 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
       'app/api/admin/support-access/[id]/route.ts',
       'app/api/platform/support-access/route.ts',
       'app/api/platform/support-access/diagnostics/route.ts',
+      'app/api/admin/support-access/[id]/review/route.ts',
       'lib/support-access/support-access-service.ts',
+      'lib/support-access/emergency-access.ts',
       'lib/support-access/support-diagnostics.ts',
       'lib/support-access/support-view.ts',
       'components/operations/operational-controls.tsx',
@@ -2488,12 +2490,16 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
       'lib/support-access/support-grant-authority.pglite.test.ts — scoped support view: configuration and queue metadata only; grant re-checked on the database clock under the grant lock before and after the read; refused after revocation, after expiry, without a platform mandate, from a customer-bound session, for another grantee or organization, and for legacy or unapproved grants; platform and consenting-organization audit rows written in the read transaction; an audit failure returns nothing',
       'db/__tests__/support-access.postgres.test.ts; db/__tests__/operational-controls.postgres.test.ts — request, distinct-administrator approval with database-clock expiry, requester/grantee approval refused, expiry, cross-organization refusal on a disposable native PostgreSQL (skipped without a database URL)',
       'components/operations/operational-controls.test.tsx — controlled-port UI behaviour, not served browser evidence',
+      'db/__tests__/support-access.postgres.test.ts — emergency break-glass (platform 0125): declared on a pending grant with the organization\'s live high/critical operational incident, on-call paged after commit, approved only by a distinct administrator with a database-clock window ≤ 60 minutes; refused for a medium, closed, privacy or foreign incident, a long window, another requester or a decided grant; review only after the access ended and only by an independent administrator, once; new emergencies refused while a review is overdue or three are unreviewed; declarations never deleted or rewritten; invisible to another organization (skipped without a database URL)',
     ],
     targetWave: 0,
     notes:
       'A grant serves no case content. A live operational_diagnostics grant serves two read projections: aggregate ingestion states through the ' +
       'platform-session-bound database reader, and a scoped support view (organization configuration and queue metadata) read under the system role ' +
-      'after a separate platform-mandate check. Emergency break-glass access remains NOT_IMPLEMENTED (UE-EMERGENCY-DECLARATION). ' +
+      'after a separate platform-mandate check. Emergency break-glass is the same governed grant marked by an emergency declaration (platform 0125): ' +
+      'live high/critical incident, ≤ 60 minutes, on-call paging, mandatory independent post-event review; it opens nothing a grant does not. ' +
+      'The /api/emergency/* routes are a different capability (member emergency declarations, UE-EMERGENCY-DECLARATION) and stay NOT_IMPLEMENTED. ' +
+      'No operator user interface for the emergency declaration or review yet (administrator HTTP only). ' +
       'Not staging-proven; no served HTTP or browser run on the exact candidate.',
   },
   {

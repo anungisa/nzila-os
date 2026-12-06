@@ -448,6 +448,8 @@ export async function* iterateRuntimeSecurityReports(
     // Historical import accounting (platform 0124): a documentary deadline and an open reconciliation item.
     ue_ingestion_historical_artefacts: { family: 'deadline', classification: 'documentary', source_value: { toPostgres: () => '{}', toJSON: () => ({}) }, source_digest: 'e'.repeat(64), source_occurred_at: '2025-01-01T00:00:00Z' },
     ue_ingestion_reconciliation_items: { reason_code: 'UNSUPPORTED_FIELD', detail: { toPostgres: () => '{}', toJSON: () => ({}) }, source_ciphertext: 'c'.repeat(32), record_fingerprint: 'f'.repeat(64), state: 'open' },
+    // Emergency break-glass (platform 0125): an unreviewed declaration, its review due after it.
+    ue_support_emergency_access: { justification: 'Synthetic emergency justification for admission', declared_at: '2025-01-01T00:00:00Z', review_due_at: '2025-01-08T00:00:00Z' },
     ue_authority_resource_relationships: { origin: 'explicit' },
     // Procedural rules (platform 0090): values pinned to the tables' CHECK constraints.
     procedural_rule_sources: { source_kind: 'statute', language: 'en', effective_from: '2026-01-01' },

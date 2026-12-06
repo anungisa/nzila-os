@@ -69,6 +69,7 @@ const ENTERPRISE_TABLES = [
   'ue_member_transfer_events',
   'ue_operational_incidents',
   'ue_support_access_grants',
+  'ue_support_emergency_access',
   'ue_tenant_exit_artifacts',
   'ue_tenant_exit_requests',
 ]

@@ -4,17 +4,17 @@
   "scope": "app/api mutation exports (POST/PUT/PATCH/DELETE)",
   "proxyAuthenticatesApi": false,
   "summary": {
-    "mutationExports": 1027,
+    "mutationExports": 1028,
     "byClass": {
       "CAPABILITY_TOKEN": 22,
-      "GUARDED_SESSION": 713,
+      "GUARDED_SESSION": 714,
       "PUBLIC_INTAKE_GUARDED": 4,
       "PUBLIC_REGISTRY": 3,
       "REFUSAL_STUB": 282,
       "SIGNED_OR_SECRET": 1,
       "UNCLASSIFIED": 2
     },
-    "guardedWithRouteTest": 610,
+    "guardedWithRouteTest": 611,
     "guardedWithoutRouteTest": 103,
     "unclassified": [],
     "reviewedUnclassified": [
@@ -617,6 +617,12 @@
       "route": "/api/admin/segments",
       "method": "POST",
       "class": "REFUSAL_STUB",
+      "testFiles": 1
+    },
+    {
+      "route": "/api/admin/support-access/[id]/review",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
       "testFiles": 1
     },
     {

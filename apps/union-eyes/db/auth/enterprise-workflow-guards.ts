@@ -284,6 +284,43 @@ export const ENTERPRISE_WORKFLOW_GUARDS: readonly PhysicalGuardContract[] = [
     "source": "apps/union-eyes/db/auth/enterprise-workflow-guards.ts",
     "references": [
       {
+        "path": "apps/union-eyes/db/migrations-platform/0125_support_emergency_access.sql",
+        "sha256": "8d0f878eaaba0cc1cb92ac45707258c330a5fbe6d1dcb19729ff4bd648ab0286"
+      }
+    ],
+    "tables": [
+      "ue_support_emergency_access"
+    ],
+    "functions": [
+      {
+        "name": "ue_support_emergency_guard",
+        "body": "\nDECLARE actor text := NULLIF(current_setting('app.current_user_id', true), ''); g record; at timestamptz := clock_timestamp();\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_RETAINED' USING ERRCODE = '42501';\n  END IF;\n  SELECT organization_id, requested_by, grantee_user_id, decided_by, status, duration_minutes, purpose, expires_at, revoked_at INTO g\n    FROM public.ue_support_access_grants WHERE id = NEW.grant_id;\n  IF NOT FOUND OR g.organization_id IS DISTINCT FROM NEW.organization_id THEN\n    RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_GRANT_REQUIRED' USING ERRCODE = '23503';\n  END IF;\n  IF TG_OP = 'INSERT' THEN\n    IF actor IS NULL OR NEW.declared_by IS DISTINCT FROM actor OR g.requested_by IS DISTINCT FROM actor OR g.status <> 'requested'\n       OR g.purpose <> 'operational_diagnostics' OR g.duration_minutes > 60 THEN\n      RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_PENDING_REQUEST_REQUIRED' USING ERRCODE = '42501';\n    END IF;\n    IF NOT EXISTS (SELECT FROM public.ue_operational_incidents i WHERE i.id = NEW.incident_id AND i.organization_id = NEW.organization_id\n        AND i.kind = 'operational' AND i.severity IN ('high', 'critical') AND i.status IN ('open', 'contained')) THEN\n      RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_LIVE_INCIDENT_REQUIRED' USING ERRCODE = '42501';\n    END IF;\n    PERFORM pg_advisory_xact_lock(hashtextextended('ue.support.emergency:' || NEW.organization_id::text, 0));\n    IF EXISTS (SELECT FROM public.ue_support_emergency_access e WHERE e.organization_id = NEW.organization_id\n        AND e.reviewed_at IS NULL AND e.review_due_at <= at) THEN\n      RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_REVIEW_OVERDUE' USING ERRCODE = '42501';\n    END IF;\n    IF (SELECT count(*) FROM public.ue_support_emergency_access e WHERE e.organization_id = NEW.organization_id AND e.reviewed_at IS NULL) >= 3 THEN\n      RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_UNREVIEWED_LIMIT' USING ERRCODE = '42501';\n    END IF;\n    IF NEW.reviewed_by IS NOT NULL OR NEW.reviewed_at IS NOT NULL OR NEW.review_outcome IS NOT NULL OR NEW.review_note IS NOT NULL THEN\n      RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_OPENS_UNREVIEWED' USING ERRCODE = '42501';\n    END IF;\n    NEW.declared_at := at;\n    NEW.review_due_at := at + interval '7 days';\n    RETURN NEW;\n  END IF;\n  IF to_jsonb(NEW) = to_jsonb(OLD) THEN RETURN NEW; END IF;\n  IF (to_jsonb(NEW) - ARRAY['reviewed_by','reviewed_at','review_outcome','review_note'])\n     IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['reviewed_by','reviewed_at','review_outcome','review_note'])\n     OR OLD.reviewed_at IS NOT NULL THEN\n    RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_REVIEWED_ONCE' USING ERRCODE = '42501';\n  END IF;\n  IF actor IS NULL OR NEW.reviewed_by IS DISTINCT FROM actor OR actor IN (g.requested_by, g.grantee_user_id)\n     OR actor IS NOT DISTINCT FROM g.decided_by THEN\n    RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_INDEPENDENT_REVIEWER_REQUIRED' USING ERRCODE = '42501';\n  END IF;\n  IF g.status = 'requested' OR (g.status = 'approved' AND g.revoked_at IS NULL AND g.expires_at > at) THEN\n    RAISE EXCEPTION 'UE_SUPPORT_EMERGENCY_ACCESS_STILL_LIVE' USING ERRCODE = '42501';\n  END IF;\n  NEW.reviewed_at := at;\n  RETURN NEW;\nEND ",
+        "returns": "trigger",
+        "args": "",
+        "volatility": "v",
+        "language": "plpgsql",
+        "path": "pg_catalog,public",
+        "callable": false
+      }
+    ],
+    "constraints": [],
+    "triggers": [
+      {
+        "table_name": "ue_support_emergency_access",
+        "name": "ue_support_emergency_guard",
+        "function_name": "ue_support_emergency_guard",
+        "tgtype": 31,
+        "tgdeferrable": false,
+        "tginitdeferred": false,
+        "definition": "CREATE TRIGGER ue_support_emergency_guard BEFORE INSERT OR UPDATE OR DELETE ON public.ue_support_emergency_access\n  FOR EACH ROW EXECUTE FUNCTION public.ue_support_emergency_guard();",
+        "args_hex": ""
+      }
+    ]
+  },
+  {
+    "source": "apps/union-eyes/db/auth/enterprise-workflow-guards.ts",
+    "references": [
+      {
         "path": "apps/union-eyes/db/migrations-platform/0124_historical_import_reconciliation.sql",
         "sha256": "d0818df44b8ba6b68bd0989e29a67414ba058e62e7adc0089a00839e95f7dbae"
       }

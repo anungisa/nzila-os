@@ -97,6 +97,6 @@ export {
   ueIntegrationQuarantineResolutions,
 } from './inbound-integration';
 // Support (break-glass) access grants (platform 0100, RLS scoped 0073)
-export { ueSupportAccessGrants, type UeSupportAccessGrant } from './support-access';
+export { ueSupportAccessGrants, type UeSupportAccessGrant, ueSupportEmergencyAccess, type UeSupportEmergencyAccess } from './support-access';
 
 export { ueOperationalIncidents } from './operational-controls';

@@ -1,8 +1,8 @@
 {
  "register": "UE-CONV-K-008",
  "summary": {
-  "routes": 1171,
-  "mutating": 817,
+  "routes": 1172,
+  "mutating": 818,
   "kernel": 118,
   "byGuard": {
    "ADMIN_AUTH": 7,
@@ -16,7 +16,7 @@
    "ROLE_AUTH": 104,
    "SESSION_AUTH": 67,
    "WEBHOOK_SIGNATURE": 5,
-   "WITH_API": 545,
+   "WITH_API": 546,
    "WITH_API_PUBLIC": 2
   },
   "mutatingByGuard": {
@@ -31,11 +31,11 @@
    "ROLE_AUTH": 56,
    "SESSION_AUTH": 40,
    "WEBHOOK_SIGNATURE": 5,
-   "WITH_API": 366
+   "WITH_API": 367
   },
   "mutatingByAudit": {
    "ATOMIC": 181,
-   "ATOMIC_SERVICE": 240,
+   "ATOMIC_SERVICE": 241,
    "COMPUTE_ONLY": 34,
    "CRUD_ATOMIC": 80,
    "EXEMPT_BALLOT_SECRECY": 2,
@@ -47,7 +47,7 @@
   "mutatingByData": {
    "AMBIENT_DB": 1,
    "CRUD_TENANT_TX": 80,
-   "NONE": 385,
+   "NONE": 386,
    "SYSTEM_CONTEXT": 59,
    "TENANT_TX": 292
   }
@@ -1340,6 +1340,18 @@
    "subordinate": null,
    "data": "SYSTEM_CONTEXT",
    "audit": "READ_ONLY"
+  },
+  {
+   "route": "admin/support-access/[id]/review/route.ts",
+   "methods": [
+    "POST"
+   ],
+   "mutating": true,
+   "guard": "WITH_API",
+   "kernel": false,
+   "subordinate": null,
+   "data": "NONE",
+   "audit": "ATOMIC_SERVICE"
   },
   {
    "route": "admin/support-access/[id]/route.ts",

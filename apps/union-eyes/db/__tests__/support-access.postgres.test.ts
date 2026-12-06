@@ -27,6 +27,7 @@ vi.mock('@/lib/audit/atomic-audit', async () => ({ persistAtomicAudit: (await im
 
 const { savepointHarness } = await import('./native-savepoint-harness')
 const service = await import('@/lib/support-access/support-access-service')
+const emergency = await import('@/lib/support-access/emergency-access')
 
 describe.skipIf(!URL)('support access grants on the combined schema, as the real roles', () => {
   const tag = `sa${randomUUID().slice(0, 8)}`
@@ -36,6 +37,7 @@ describe.skipIf(!URL)('support access grants on the combined schema, as the real
   const ADMIN_A = `admin-a-${tag}`
   const APPROVER_A = `approver-a-${tag}`
   const ADMIN_B = `admin-b-${tag}`
+  const REVIEWER_A = `reviewer-a-${tag}`
   let admin: pg.Client
   const rows = async (query: string, params: unknown[] = []) => (await admin.query(query, params)).rows as Array<Record<string, unknown>>
   const reason = 'Investigate a failed member import reported by the organization'
@@ -47,6 +49,7 @@ describe.skipIf(!URL)('support access grants on the combined schema, as the real
     await savepointHarness.declare(ADMIN_A, ORG_A, 'admin')
     await savepointHarness.declare(APPROVER_A, ORG_A, 'admin')
     await savepointHarness.declare(ADMIN_B, ORG_B, 'admin')
+    await savepointHarness.declare(REVIEWER_A, ORG_A, 'admin')
     await savepointHarness.declare(STAFF, ORG_A, 'member') // so a grantee's own approval reaches the service's check, not a missing session
   }, 180_000)
 
@@ -167,5 +170,93 @@ describe.skipIf(!URL)('support access grants on the combined schema, as the real
     savepointHarness.failNextAudit()
     await expect(service.decideSupportAccess({ organizationId: ORG_A, grantId: pending.id, decidedBy: APPROVER_A, decision: 'approve' })).rejects.toThrow('audit sink unavailable')
     expect((await rows(`SELECT status, decided_by FROM ue_support_access_grants WHERE id = $1`, [pending.id]))[0]).toEqual({ status: 'requested', decided_by: null })
+  })
+
+  // ─── Emergency break-glass (OPS-02; platform 0125) ──────────────────────────────────────────────────────────────────────────
+  const incident = async (organizationId: string, severity: string, status = 'open', kind = 'operational') => (await rows(
+    `INSERT INTO ue_operational_incidents (organization_id, kind, summary, severity, owner_user_id, created_by, status, client_request_id, request_hash, remediation_evidence)
+     VALUES ($1, $2, 'Synthetic platform outage affecting member imports', $3, $4, $4, $5, gen_random_uuid(), repeat('a', 64), $6) RETURNING id::text id`,
+    [organizationId, kind, severity, ADMIN_A, status, status === 'open' || status === 'contained' ? null : 'Remediation evidence recorded for the synthetic outage'],
+  ))[0].id as string
+  const paged: Array<{ id: string; kind: string; severity: string }> = []
+  const dispatch = async (alert: { id: string; kind: string; severity: string }) => { paged.push(alert); return { attempted: true, delivered: true, status: 202, reason: 'delivered' as const, at: new Date().toISOString() } }
+  const justification = 'Members cannot file cases during a critical platform outage; diagnostics needed now'
+  const declare = (incidentId: string, extra: Partial<{ durationMinutes: number; grantee: string; requestedBy: string }> = {}) =>
+    emergency.requestEmergencySupportAccess({ organizationId: ORG_A, requestedBy: extra.requestedBy ?? ADMIN_A, granteeUserId: extra.grantee ?? `${STAFF}-e${randomUUID().slice(0, 6)}`,
+      incidentId, justification, durationMinutes: extra.durationMinutes ?? 30 }, { dispatch: dispatch as never })
+  const review = (grantId: string, reviewedBy: string, outcome: 'appropriate' | 'inappropriate' | 'inconclusive' = 'appropriate') =>
+    emergency.reviewEmergencySupportAccess({ organizationId: ORG_A, grantId, reviewedBy, outcome, note: 'Access matched the incident and ended on time' })
+  const counts = async () => (await rows(`SELECT (SELECT count(*)::int FROM ue_support_access_grants WHERE organization_id = $1) grants,
+    (SELECT count(*)::int FROM ue_support_emergency_access WHERE organization_id = $1) emergencies`, [ORG_A]))[0]
+
+  it('declares an emergency on a pending grant with the organization\'s live critical incident, pages on-call after commit, and is approved through the ordinary lifecycle', async () => {
+    const critical = await incident(ORG_A, 'critical')
+    const { grant, emergency: declared, onCall } = await declare(critical, { durationMinutes: 45 })
+    expect(grant).toMatchObject({ status: 'requested', purpose: 'operational_diagnostics', durationMinutes: 45, requestedBy: ADMIN_A })
+    expect(onCall).toMatchObject({ delivered: true })
+    expect(paged.at(-1)).toMatchObject({ id: declared.id, kind: 'support_emergency', severity: 'critical' })
+    const [stored] = await rows(`SELECT incident_id::text incident, extract(epoch FROM review_due_at - declared_at)::int due FROM ue_support_emergency_access WHERE grant_id = $1`, [grant.id])
+    expect(stored).toEqual({ incident: critical, due: 7 * 24 * 3600 })
+    expect(savepointHarness.audits.map((a) => a.action)).toEqual(['support_access.requested', 'support_access.emergency_declared', 'support_access.emergency_paged'])
+    // The emergency changes nothing about approval: a distinct administrator decides, the database clock bounds the window.
+    await expect(service.decideSupportAccess({ organizationId: ORG_A, grantId: grant.id, decidedBy: ADMIN_A, decision: 'approve' })).rejects.toMatchObject({ code: 'self_approval' })
+    await service.decideSupportAccess({ organizationId: ORG_A, grantId: grant.id, decidedBy: APPROVER_A, decision: 'approve' })
+    const [window] = await rows(`SELECT extract(epoch FROM expires_at - decided_at)::int AS seconds FROM ue_support_access_grants WHERE id = $1`, [grant.id])
+    expect(window.seconds).toBe(45 * 60)
+    expect((await service.liveSupportGrant(ORG_A, grant.granteeUserId))?.id).toBe(grant.id)
+    // The review waits for the access to end, and is never the requester's, grantee's or approver's.
+    await expect(review(grant.id, REVIEWER_A)).rejects.toMatchObject({ code: 'UE_SUPPORT_EMERGENCY_ACCESS_STILL_LIVE' })
+    await service.revokeSupportAccess({ organizationId: ORG_A, grantId: grant.id, revokedBy: APPROVER_A })
+    expect(await service.liveSupportGrant(ORG_A, grant.granteeUserId)).toBeNull()
+    await expect(review(grant.id, ADMIN_A)).rejects.toMatchObject({ code: 'UE_SUPPORT_EMERGENCY_INDEPENDENT_REVIEWER_REQUIRED' })
+    await expect(review(grant.id, APPROVER_A)).rejects.toMatchObject({ code: 'UE_SUPPORT_EMERGENCY_INDEPENDENT_REVIEWER_REQUIRED' })
+    const reviewed = await review(grant.id, REVIEWER_A, 'appropriate')
+    expect(reviewed).toMatchObject({ reviewedBy: REVIEWER_A, reviewOutcome: 'appropriate' })
+    await expect(review(grant.id, REVIEWER_A, 'inappropriate')).rejects.toMatchObject({ code: 'UE_SUPPORT_EMERGENCY_REVIEWED_ONCE' })
+    expect(savepointHarness.audits.at(-1)).toMatchObject({ action: 'support_access.emergency_reviewed', userId: REVIEWER_A })
+    const listed = await emergency.listEmergencySupportAccess(ORG_A, REVIEWER_A)
+    expect(listed.find((e) => e.grantId === grant.id)).toMatchObject({ reviewOverdue: false, reviewOutcome: 'appropriate' })
+  })
+
+  it('refuses an emergency without the organization\'s own live high or critical incident, or with a long window, and writes nothing', async () => {
+    const before = await counts()
+    const low = await incident(ORG_A, 'medium')
+    const closed = await incident(ORG_A, 'critical', 'closed')
+    const privacy = await incident(ORG_A, 'critical', 'open', 'privacy')
+    const foreign = await incident(ORG_B, 'critical')
+    for (const id of [low, closed, privacy, foreign]) await expect(declare(id)).rejects.toMatchObject({ code: 'UE_SUPPORT_EMERGENCY_LIVE_INCIDENT_REQUIRED' })
+    await expect(declare(await incident(ORG_A, 'high'), { durationMinutes: 61 })).rejects.toMatchObject({ code: 'invalid_request' })
+    expect(await counts()).toEqual(before)
+    // Storage refuses a declaration on someone else's request, on a decided grant, or on a window over 60 minutes, whatever the caller.
+    const ordinary = await service.requestSupportAccess({ organizationId: ORG_A, requestedBy: ADMIN_A, granteeUserId: `${STAFF}-o`, reason, durationMinutes: 120, purpose: 'operational_diagnostics' })
+    const live = await incident(ORG_A, 'high')
+    for (const actor of [APPROVER_A, ADMIN_A]) {
+      const failure = await savepointHarness.context('union_eyes_runtime', ORG_A, actor, (tx) => tx.execute(sql`INSERT INTO ue_support_emergency_access (organization_id, grant_id, incident_id, justification, declared_by, review_due_at)
+        VALUES (${ORG_A}::uuid, ${ordinary.id}::uuid, ${live}::uuid, ${justification}, ${actor}, clock_timestamp() + interval '7 days')`)).then(() => null, (e: Error) => `${e.message} ${(e.cause as Error | undefined)?.message ?? ''}`)
+      expect(failure).toContain('UE_SUPPORT_EMERGENCY_PENDING_REQUEST_REQUIRED')
+    }
+  })
+
+  it('refuses a new emergency while an earlier review is overdue or three are unreviewed, and never deletes or rewrites a declaration', async () => {
+    const critical = await incident(ORG_A, 'critical')
+    const first = await declare(critical)
+    await declare(critical)
+    await declare(critical)
+    await expect(declare(critical)).rejects.toMatchObject({ code: 'UE_SUPPORT_EMERGENCY_UNREVIEWED_LIMIT' })
+    // The guard is the only writer of the due date; an overdue review is reached here by moving the clock of the record, not the guard.
+    await admin.query(`ALTER TABLE ue_support_emergency_access DISABLE TRIGGER ue_support_emergency_guard`)
+    try { await admin.query(`UPDATE ue_support_emergency_access SET declared_at = declared_at - interval '8 days', review_due_at = review_due_at - interval '8 days' WHERE grant_id = $1`, [first.grant.id]) }
+    finally { await admin.query(`ALTER TABLE ue_support_emergency_access ENABLE TRIGGER ue_support_emergency_guard`) }
+    expect((await emergency.listEmergencySupportAccess(ORG_A, REVIEWER_A)).find((e) => e.grantId === first.grant.id)).toMatchObject({ reviewOverdue: true })
+    await expect(declare(critical)).rejects.toMatchObject({ code: 'UE_SUPPORT_EMERGENCY_REVIEW_OVERDUE' })
+    // Reviewing the overdue one (its request was never decided, so it is denied first: a pending request is still live) lifts the hold.
+    await service.decideSupportAccess({ organizationId: ORG_A, grantId: first.grant.id, decidedBy: APPROVER_A, decision: 'deny' })
+    await review(first.grant.id, REVIEWER_A, 'inconclusive')
+    for (const [query, code] of [[`DELETE FROM ue_support_emergency_access WHERE grant_id = '${first.grant.id}'`, 'UE_SUPPORT_EMERGENCY_RETAINED'],
+      [`UPDATE ue_support_emergency_access SET justification = 'rewritten after the fact by an operator' WHERE grant_id = '${first.grant.id}'`, 'UE_SUPPORT_EMERGENCY_REVIEWED_ONCE']] as const) {
+      await expect(admin.query(query)).rejects.toThrow(code)
+    }
+    // Another organization's administrator sees none of these declarations.
+    expect(await emergency.listEmergencySupportAccess(ORG_B, ADMIN_B)).toEqual([])
   })
 })
