@@ -2,7 +2,7 @@
   "version": "UE_COMPLETE_SOURCE_POLICIES_PG16/1",
   "postgresMajor": 16,
   "sourceSha256": "0921fcbbbb22afa35d375eb51679888dde7bb8f655bc555c393cf7aaca839bf3",
-  "schemaTypesSha256": "37d04638b032de6caa41cce43878495f715fd0edb0802f47c5d4cbc568aaf42d",
+  "schemaTypesSha256": "d57360c8b7bf9410f9b7ef102bb8634711696a3d097a2ad7ab4196edc3497e34",
   "policies": [
     {
       "schema": "public",

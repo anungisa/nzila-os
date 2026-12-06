@@ -149,12 +149,12 @@
       "public.user_signatures",
       "public.workplace_incidents"
     ],
-    "programmesSha256": "fc06f2825d4906b25ff39e7430d9a75179114a09d9b95fc0c115ea9518c678b0",
+    "programmesSha256": "b739a9d02e8353a4a7147ae4df164b87a88264b28338612031c07d0aa0a8f11b",
     "sourceSha256": "0921fcbbbb22afa35d375eb51679888dde7bb8f655bc555c393cf7aaca839bf3",
-    "schemaTypesSha256": "37d04638b032de6caa41cce43878495f715fd0edb0802f47c5d4cbc568aaf42d",
-    "physicalSourceSha256": "d4d8b076409643052955081340276f32a598d2cec47d00aa3d4bb59d01ba3f2e"
+    "schemaTypesSha256": "d57360c8b7bf9410f9b7ef102bb8634711696a3d097a2ad7ab4196edc3497e34",
+    "physicalSourceSha256": "3040bb2ecc6dd2e85f8ab4ea959b06d365aa3a6ef5c4f85d55a6da2d9fa651d2"
   },
-  "freshGeometryArtifactSha256": "89e4fc114d3348dfb7b9f76c47dc5289dcefccc301d2ecfb80f33347a2ef4fb7",
+  "freshGeometryArtifactSha256": "895bc47209ee90b84e2f3f351b20c48f5e98945b16996b35c5973b95f2b1890b",
   "predecessorGeometryArtifactSha256": "9628f2db1f176a8f73344d195e3d309ec4e4d25d2e53d7ec53dec38d9fba6c39",
   "geometryInputs": {
     "baseline": {
@@ -105269,7 +105269,7 @@
       {
         "phase": "function",
         "object": "ue_ingestion_reconciliation_guard()",
-        "sqlSha256": "69a6c0e87f755f4445af4b8258c7fd2b0239fe2ad89252314a53fa0880532fbe"
+        "sqlSha256": "e8639b6defe21bf9300728bbe5cccf570f9723082d3b6c97cf4b62a10272a709"
       },
       {
         "phase": "function",
@@ -113369,7 +113369,7 @@
       {
         "phase": "table",
         "object": "public.ue_ingestion_reconciliation_items",
-        "sqlSha256": "6c98c59dbffaffce8981d1482acdc5518cc2a4d3c0fd0453b880bacb6519fb2a"
+        "sqlSha256": "4ca4bac4ea3a65a08fbb51f9104f5404a160bf045ac61d0a91db829b8b53eb25"
       },
       {
         "phase": "table",
@@ -150133,7 +150133,7 @@
       }
     ]
   },
-  "managedGeometryArtifactSha256": "8b5a5ea7ca31308ca609837808a1cd52362056e47320795cb5c24d6022b7cc4c",
+  "managedGeometryArtifactSha256": "c34259937b67cd3dd8f0e1c9574632066eb4db451cd222c45b299b347f637f4f",
   "originalMetadata": {
     "receiptDigest": "d52fb15ed7b7312cf90c093b7d6bf585b4e8e11cfab1208544d72cf9327b6903",
     "metadataDigest": "dc87163c33687fe9083721978b7edb98dccc3920e2e9e29dc6e8c2d277e0a8d3",

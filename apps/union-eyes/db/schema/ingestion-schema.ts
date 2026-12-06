@@ -390,6 +390,9 @@ export const ueIngestionReconciliationItems = pgTable('ue_ingestion_reconciliati
   receiptDigest: varchar('receipt_digest', { length: 64 }),
   replayBatchId: uuid('replay_batch_id'),
   resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  /** Retention (platform 0126): once resolved for 180 days, an administrator may expire the source; the ciphertext becomes a marker. */
+  sourceExpiredAt: timestamp('source_expired_at', { withTimezone: true }),
+  sourceExpiredBy: text('source_expired_by'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex('ue_ingestion_reconciliation_items_record_idx').on(table.batchId, table.recordIndex),
@@ -400,6 +403,9 @@ export const ueIngestionReconciliationItems = pgTable('ue_ingestion_reconciliati
     'UNSUPPORTED_FIELD', 'UNSUPPORTED_ARTEFACT', 'ARTEFACT_UNDATED', 'CONFIDENTIALITY_UNMAPPED', 'REIMPORT_CONFLICT')`),
   check('ue_ingestion_reconciliation_items_payload_check', sql`jsonb_typeof(${table.detail}) = 'object' AND octet_length(${table.sourceCiphertext}) BETWEEN 16 AND 2097152`),
   check('ue_ingestion_reconciliation_items_fingerprint_check', sql`${table.recordFingerprint} ~ '^[0-9a-f]{64}$'`),
+  check('ue_ingestion_reconciliation_items_expiry_check', sql`(${table.sourceExpiredAt} IS NULL) = (${table.sourceExpiredBy} IS NULL)
+    AND (${table.sourceExpiredAt} IS NULL) = (${table.sourceCiphertext} <> 'expired:retention-v1')
+    AND (${table.sourceExpiredAt} IS NULL OR ${table.state} = 'resolved')`),
   check('ue_ingestion_reconciliation_items_state_check', sql`(${table.state} = 'open' AND ${table.decision} IS NULL AND ${table.decisionMapping} IS NULL AND ${table.decisionReason} IS NULL AND ${table.decidedBy} IS NULL
       AND ${table.decidedAt} IS NULL AND ${table.operationId} IS NULL AND ${table.receiptDigest} IS NULL AND ${table.replayBatchId} IS NULL AND ${table.resolvedAt} IS NULL)
     OR (${table.state} IN ('decided', 'resolved') AND ${table.decision} IN ('replay', 'keep_platform', 'reject')

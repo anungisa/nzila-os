@@ -2586,6 +2586,7 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
       'app/api/admin/ingest/batches/[id]/replay/route.ts',
       'app/api/admin/ingest/batches/[id]/resume/route.ts',
       'app/api/admin/ingest/batches/[id]/reverse/route.ts',
+      'app/api/admin/ingest/batches/[id]/retention/route.ts',
       'lib/ingestion/historical-accounting.ts',
       'lib/ingestion/reconciliation.ts',
     ],
@@ -2597,7 +2598,7 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     targetWave: 0,
     notes:
       'Administrator HTTP surfaces only; no reviewer user interface. The retained source of a held record is encrypted by the platform PII encryption service (lib/encryption; Key Vault-wrapped data keys required in deployed runtimes), ' +
-      'tenant-scoped under FORCE RLS, decrypted only for the audited item read and for replay, and checked against its fingerprint; it is retained with its item and has no crypto-shredding or retention expiry yet. ' +
+      'tenant-scoped under FORCE RLS, decrypted only for the audited item read and for replay, and checked against its fingerprint. Retention (platform 0126): once an item has been resolved for 180 days an administrator may expire its source (POST /api/admin/ingest/batches/[id]/retention); the ciphertext becomes a marker, fingerprint, decision and receipt remain, the storage guard enforces the period and refuses a backdated resolution. No automatic schedule, legal hold or key-level crypto-shredding. ' +
       'An import, replay or reversal never moves a case status without the acting user\'s own case authority (case-domain guard): such re-imports are held for review, and a reversal batch fails verification until the case\'s authorized handler withdraws each case it could not. ' +
       'Historical migration of real customer data is not performed. Not staging-proven; no served HTTP or browser run on the exact candidate.',
   },

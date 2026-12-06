@@ -149,10 +149,10 @@
       "public.user_signatures",
       "public.workplace_incidents"
     ],
-    "programmesSha256": "fc06f2825d4906b25ff39e7430d9a75179114a09d9b95fc0c115ea9518c678b0",
+    "programmesSha256": "b739a9d02e8353a4a7147ae4df164b87a88264b28338612031c07d0aa0a8f11b",
     "sourceSha256": "0921fcbbbb22afa35d375eb51679888dde7bb8f655bc555c393cf7aaca839bf3",
-    "schemaTypesSha256": "37d04638b032de6caa41cce43878495f715fd0edb0802f47c5d4cbc568aaf42d",
-    "physicalSourceSha256": "d4d8b076409643052955081340276f32a598d2cec47d00aa3d4bb59d01ba3f2e"
+    "schemaTypesSha256": "d57360c8b7bf9410f9b7ef102bb8634711696a3d097a2ad7ab4196edc3497e34",
+    "physicalSourceSha256": "3040bb2ecc6dd2e85f8ab4ea959b06d365aa3a6ef5c4f85d55a6da2d9fa651d2"
   },
   "scope": {
     "tables": [
@@ -185645,6 +185645,32 @@
     },
     {
       "kind": "column",
+      "id": "public.ue_ingestion_reconciliation_items.source_expired_at",
+      "definition": {
+        "acl": null,
+        "type": "timestamp with time zone",
+        "default": null,
+        "notnull": false,
+        "identity": "",
+        "collation": null,
+        "generated": ""
+      }
+    },
+    {
+      "kind": "column",
+      "id": "public.ue_ingestion_reconciliation_items.source_expired_by",
+      "definition": {
+        "acl": null,
+        "type": "text",
+        "default": null,
+        "notnull": false,
+        "identity": "",
+        "collation": "\"default\"",
+        "generated": ""
+      }
+    },
+    {
+      "kind": "column",
       "id": "public.ue_ingestion_reconciliation_items.state",
       "definition": {
         "acl": null,
@@ -221540,6 +221566,17 @@
     },
     {
       "kind": "constraint",
+      "id": "ue_ingestion_reconciliation_items.ue_ingestion_reconciliation_items_expiry_check",
+      "definition": {
+        "type": "c",
+        "deferred": false,
+        "validated": true,
+        "deferrable": false,
+        "definition": "CHECK ((((source_expired_at IS NULL) = (source_expired_by IS NULL)) AND ((source_expired_at IS NULL) = (source_ciphertext <> 'expired:retention-v1'::text)) AND ((source_expired_at IS NULL) OR ((state)::text = 'resolved'::text))))"
+      }
+    },
+    {
+      "kind": "constraint",
       "id": "ue_ingestion_reconciliation_items.ue_ingestion_reconciliation_items_fingerprint_check",
       "definition": {
         "type": "c",
@@ -231728,7 +231765,7 @@
           "search_path=pg_catalog, public"
         ],
         "definer": false,
-        "definition": "CREATE OR REPLACE FUNCTION public.ue_ingestion_reconciliation_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog', 'public'\nAS $function$\nDECLARE actor text := NULLIF(current_setting('app.current_user_id', true), '');\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_RETAINED' USING ERRCODE = '42501';\n  END IF;\n  IF TG_OP = 'INSERT' THEN\n    IF NEW.state <> 'open' THEN\n      RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_OPENS_UNDECIDED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF to_jsonb(NEW) = to_jsonb(OLD) THEN RETURN NEW; END IF;\n  IF (to_jsonb(NEW) - ARRAY['state','decision','decision_mapping','decision_reason','decided_by','decided_at','operation_id','receipt_digest','replay_batch_id','resolved_at'])\n     IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['state','decision','decision_mapping','decision_reason','decided_by','decided_at','operation_id','receipt_digest','replay_batch_id','resolved_at']) THEN\n    RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_SOURCE_IMMUTABLE' USING ERRCODE = '42501';\n  END IF;\n  IF OLD.state = 'open' AND NEW.state IN ('decided', 'resolved') THEN\n    IF actor IS NULL OR NEW.decided_by IS DISTINCT FROM actor OR NEW.decided_at > clock_timestamp()\n       OR EXISTS (SELECT 1 FROM public.ingestion_batches b WHERE b.id = OLD.batch_id AND b.created_by = actor) THEN\n      RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_REVIEWER_REQUIRED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF OLD.state = 'decided' AND NEW.state = 'resolved' AND NEW.replay_batch_id IS NOT NULL\n     AND (to_jsonb(NEW) - ARRAY['state','replay_batch_id','resolved_at']) = (to_jsonb(OLD) - ARRAY['state','replay_batch_id','resolved_at']) THEN\n    RETURN NEW;\n  END IF;\n  RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_DECIDED_ONCE' USING ERRCODE = '42501';\nEND $function$\n"
+        "definition": "CREATE OR REPLACE FUNCTION public.ue_ingestion_reconciliation_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog', 'public'\nAS $function$\nDECLARE actor text := NULLIF(current_setting('app.current_user_id', true), '');\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_RETAINED' USING ERRCODE = '42501';\n  END IF;\n  IF TG_OP = 'INSERT' THEN\n    IF NEW.state <> 'open' THEN\n      RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_OPENS_UNDECIDED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF to_jsonb(NEW) = to_jsonb(OLD) THEN RETURN NEW; END IF;\n  -- Retention (0126): a resolved item's source may be expired once, by the acting user, no sooner than 180 days after it was\n  -- resolved. The ciphertext becomes the expiry marker; its fingerprint, detail, decision and receipt stay.\n  IF OLD.state = 'resolved' AND OLD.source_expired_at IS NULL AND NEW.source_expired_at IS NOT NULL THEN\n    IF actor IS NULL OR NEW.source_expired_by IS DISTINCT FROM actor OR NEW.source_expired_at > clock_timestamp()\n       OR NEW.source_ciphertext <> 'expired:retention-v1' OR OLD.resolved_at > clock_timestamp() - interval '180 days'\n       OR (to_jsonb(NEW) - ARRAY['source_ciphertext','source_expired_at','source_expired_by'])\n          IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['source_ciphertext','source_expired_at','source_expired_by']) THEN\n      RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_RETENTION_REFUSED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF (to_jsonb(NEW) - ARRAY['state','decision','decision_mapping','decision_reason','decided_by','decided_at','operation_id','receipt_digest','replay_batch_id','resolved_at'])\n     IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['state','decision','decision_mapping','decision_reason','decided_by','decided_at','operation_id','receipt_digest','replay_batch_id','resolved_at']) THEN\n    RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_SOURCE_IMMUTABLE' USING ERRCODE = '42501';\n  END IF;\n  IF OLD.state = 'open' AND NEW.state IN ('decided', 'resolved') THEN\n    -- The decision and resolution instants are this transaction's (0126): a backdated resolution would shorten retention.\n    IF actor IS NULL OR NEW.decided_by IS DISTINCT FROM actor OR NEW.decided_at > clock_timestamp()\n       OR NEW.decided_at < transaction_timestamp()\n       OR (NEW.resolved_at IS NOT NULL AND (NEW.resolved_at < transaction_timestamp() OR NEW.resolved_at > clock_timestamp()))\n       OR EXISTS (SELECT 1 FROM public.ingestion_batches b WHERE b.id = OLD.batch_id AND b.created_by = actor) THEN\n      RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_REVIEWER_REQUIRED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF OLD.state = 'decided' AND NEW.state = 'resolved' AND NEW.replay_batch_id IS NOT NULL\n     AND NEW.resolved_at >= transaction_timestamp() AND NEW.resolved_at <= clock_timestamp()\n     AND (to_jsonb(NEW) - ARRAY['state','replay_batch_id','resolved_at']) = (to_jsonb(OLD) - ARRAY['state','replay_batch_id','resolved_at']) THEN\n    RETURN NEW;\n  END IF;\n  RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_DECIDED_ONCE' USING ERRCODE = '42501';\nEND $function$\n"
       }
     },
     {
@@ -377044,6 +377081,17 @@
       "sql": "SELECT n.nspname, p.proname, owner.rolname AS owner, p.proconfig,\n                 pg_catalog.has_function_privilege('union_eyes_runtime',p.oid,'EXECUTE') AS runtime_execute,\n                 pg_catalog.has_function_privilege('union_eyes_system',p.oid,'EXECUTE') AS system_execute,\n                 pg_catalog.has_function_privilege('public',p.oid,'EXECUTE') AS public_execute\n          FROM pg_catalog.pg_proc p\n          JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace\n          JOIN pg_catalog.pg_roles owner ON owner.oid = p.proowner\n          WHERE p.prosecdef\n            AND n.nspname NOT IN ('pg_catalog', 'information_schema')\n            AND EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'union_eyes_runtime')\n            AND EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'union_eyes_system')\n            AND (\n              pg_catalog.has_function_privilege('union_eyes_runtime', p.oid, 'EXECUTE')\n              OR pg_catalog.has_function_privilege('union_eyes_system', p.oid, 'EXECUTE')\n              OR pg_catalog.has_function_privilege('public', p.oid, 'EXECUTE')\n            )",
       "rows": [
         {
+          "nspname": "public",
+          "proname": "ue_issue_deadline_reminder",
+          "owner": "nzila_auth_org_authority_reader",
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "runtime_execute": true,
+          "system_execute": true,
+          "public_execute": false
+        },
+        {
           "nspname": "user_management",
           "proname": "auth_business_user_parent_authorized",
           "owner": "nzila_auth_org_authority_reader",
@@ -377067,13 +377115,24 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_deadline_recipient_candidates",
+          "proname": "ue_handoff_packet_runtime_read_v1",
           "owner": "nzila_auth_org_authority_reader",
           "proconfig": [
             "search_path=pg_catalog"
           ],
-          "runtime_execute": false,
-          "system_execute": true,
+          "runtime_execute": true,
+          "system_execute": false,
+          "public_execute": false
+        },
+        {
+          "nspname": "public",
+          "proname": "ue_handoff_packet_metadata_v1",
+          "owner": "nzila_auth_org_authority_reader",
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "runtime_execute": true,
+          "system_execute": false,
           "public_execute": false
         },
         {
@@ -377155,24 +377214,13 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_issue_deadline_reminder",
+          "proname": "ue_deadline_recipient_candidates",
           "owner": "nzila_auth_org_authority_reader",
           "proconfig": [
             "search_path=pg_catalog"
           ],
-          "runtime_execute": true,
+          "runtime_execute": false,
           "system_execute": true,
-          "public_execute": false
-        },
-        {
-          "nspname": "public",
-          "proname": "ue_handoff_packet_runtime_read_v1",
-          "owner": "nzila_auth_org_authority_reader",
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "runtime_execute": true,
-          "system_execute": false,
           "public_execute": false
         },
         {
@@ -377199,7 +377247,7 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_support_diagnostic_snapshot",
+          "proname": "ue_handoff_packet_lifecycle_integrity_v1",
           "owner": "nzila_auth_org_authority_reader",
           "proconfig": [
             "search_path=pg_catalog"
@@ -377210,7 +377258,7 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_handoff_packet_metadata_v1",
+          "proname": "ue_support_diagnostic_snapshot",
           "owner": "nzila_auth_org_authority_reader",
           "proconfig": [
             "search_path=pg_catalog"
@@ -377233,17 +377281,6 @@
         {
           "nspname": "public",
           "proname": "ue_handoff_packet_runtime_insert_v1",
-          "owner": "nzila_auth_org_authority_reader",
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "runtime_execute": true,
-          "system_execute": false,
-          "public_execute": false
-        },
-        {
-          "nspname": "public",
-          "proname": "ue_handoff_packet_lifecycle_integrity_v1",
           "owner": "nzila_auth_org_authority_reader",
           "proconfig": [
             "search_path=pg_catalog"
@@ -386166,7 +386203,7 @@
           "name": "ue_ingestion_reconciliation_guard",
           "signature": "public.ue_ingestion_reconciliation_guard()",
           "owner": "ue_v2_owner",
-          "body": "\nDECLARE actor text := NULLIF(current_setting('app.current_user_id', true), '');\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_RETAINED' USING ERRCODE = '42501';\n  END IF;\n  IF TG_OP = 'INSERT' THEN\n    IF NEW.state <> 'open' THEN\n      RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_OPENS_UNDECIDED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF to_jsonb(NEW) = to_jsonb(OLD) THEN RETURN NEW; END IF;\n  IF (to_jsonb(NEW) - ARRAY['state','decision','decision_mapping','decision_reason','decided_by','decided_at','operation_id','receipt_digest','replay_batch_id','resolved_at'])\n     IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['state','decision','decision_mapping','decision_reason','decided_by','decided_at','operation_id','receipt_digest','replay_batch_id','resolved_at']) THEN\n    RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_SOURCE_IMMUTABLE' USING ERRCODE = '42501';\n  END IF;\n  IF OLD.state = 'open' AND NEW.state IN ('decided', 'resolved') THEN\n    IF actor IS NULL OR NEW.decided_by IS DISTINCT FROM actor OR NEW.decided_at > clock_timestamp()\n       OR EXISTS (SELECT 1 FROM public.ingestion_batches b WHERE b.id = OLD.batch_id AND b.created_by = actor) THEN\n      RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_REVIEWER_REQUIRED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF OLD.state = 'decided' AND NEW.state = 'resolved' AND NEW.replay_batch_id IS NOT NULL\n     AND (to_jsonb(NEW) - ARRAY['state','replay_batch_id','resolved_at']) = (to_jsonb(OLD) - ARRAY['state','replay_batch_id','resolved_at']) THEN\n    RETURN NEW;\n  END IF;\n  RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_DECIDED_ONCE' USING ERRCODE = '42501';\nEND ",
+          "body": "\nDECLARE actor text := NULLIF(current_setting('app.current_user_id', true), '');\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_RETAINED' USING ERRCODE = '42501';\n  END IF;\n  IF TG_OP = 'INSERT' THEN\n    IF NEW.state <> 'open' THEN\n      RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_OPENS_UNDECIDED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF to_jsonb(NEW) = to_jsonb(OLD) THEN RETURN NEW; END IF;\n  -- Retention (0126): a resolved item's source may be expired once, by the acting user, no sooner than 180 days after it was\n  -- resolved. The ciphertext becomes the expiry marker; its fingerprint, detail, decision and receipt stay.\n  IF OLD.state = 'resolved' AND OLD.source_expired_at IS NULL AND NEW.source_expired_at IS NOT NULL THEN\n    IF actor IS NULL OR NEW.source_expired_by IS DISTINCT FROM actor OR NEW.source_expired_at > clock_timestamp()\n       OR NEW.source_ciphertext <> 'expired:retention-v1' OR OLD.resolved_at > clock_timestamp() - interval '180 days'\n       OR (to_jsonb(NEW) - ARRAY['source_ciphertext','source_expired_at','source_expired_by'])\n          IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['source_ciphertext','source_expired_at','source_expired_by']) THEN\n      RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_RETENTION_REFUSED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF (to_jsonb(NEW) - ARRAY['state','decision','decision_mapping','decision_reason','decided_by','decided_at','operation_id','receipt_digest','replay_batch_id','resolved_at'])\n     IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['state','decision','decision_mapping','decision_reason','decided_by','decided_at','operation_id','receipt_digest','replay_batch_id','resolved_at']) THEN\n    RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_SOURCE_IMMUTABLE' USING ERRCODE = '42501';\n  END IF;\n  IF OLD.state = 'open' AND NEW.state IN ('decided', 'resolved') THEN\n    -- The decision and resolution instants are this transaction's (0126): a backdated resolution would shorten retention.\n    IF actor IS NULL OR NEW.decided_by IS DISTINCT FROM actor OR NEW.decided_at > clock_timestamp()\n       OR NEW.decided_at < transaction_timestamp()\n       OR (NEW.resolved_at IS NOT NULL AND (NEW.resolved_at < transaction_timestamp() OR NEW.resolved_at > clock_timestamp()))\n       OR EXISTS (SELECT 1 FROM public.ingestion_batches b WHERE b.id = OLD.batch_id AND b.created_by = actor) THEN\n      RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_REVIEWER_REQUIRED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF OLD.state = 'decided' AND NEW.state = 'resolved' AND NEW.replay_batch_id IS NOT NULL\n     AND NEW.resolved_at >= transaction_timestamp() AND NEW.resolved_at <= clock_timestamp()\n     AND (to_jsonb(NEW) - ARRAY['state','replay_batch_id','resolved_at']) = (to_jsonb(OLD) - ARRAY['state','replay_batch_id','resolved_at']) THEN\n    RETURN NEW;\n  END IF;\n  RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_DECIDED_ONCE' USING ERRCODE = '42501';\nEND ",
           "language": "plpgsql",
           "volatility": "v",
           "definer": false,
@@ -688719,6 +688756,63 @@
               "generated": ""
             },
             {
+              "name": "source_expired_at",
+              "type": {
+                "kind": "b",
+                "name": "timestamptz",
+                "schema": "pg_catalog",
+                "element": null,
+                "modifier": -1,
+                "dimensions": 0,
+                "domainBase": null,
+                "enumLabels": [],
+                "domainChecks": [],
+                "domainNotNull": false,
+                "domainModifier": -1
+              },
+              "default": null,
+              "dropped": false,
+              "notNull": false,
+              "ordinal": 20,
+              "identity": "",
+              "sequence": null,
+              "collation": null,
+              "generated": ""
+            },
+            {
+              "name": "source_expired_by",
+              "type": {
+                "kind": "b",
+                "name": "text",
+                "schema": "pg_catalog",
+                "element": null,
+                "modifier": -1,
+                "dimensions": 0,
+                "domainBase": null,
+                "enumLabels": [],
+                "domainChecks": [],
+                "domainNotNull": false,
+                "domainModifier": -1
+              },
+              "default": null,
+              "dropped": false,
+              "notNull": false,
+              "ordinal": 21,
+              "identity": "",
+              "sequence": null,
+              "collation": {
+                "name": "pg_catalog.default",
+                "ctype": null,
+                "collate": null,
+                "version": null,
+                "encoding": -1,
+                "provider": "d",
+                "icuLocale": null,
+                "deterministic": true
+              },
+              "generated": ""
+            },
+            {
               "name": "created_at",
               "type": {
                 "kind": "b",
@@ -688736,7 +688830,7 @@
               "default": "now()",
               "dropped": false,
               "notNull": true,
-              "ordinal": 20,
+              "ordinal": 22,
               "identity": "",
               "sequence": null,
               "collation": null,
@@ -688765,6 +688859,30 @@
                 "organization_id",
                 "batch_id"
               ],
+              "inheritanceCount": 0,
+              "nullsNotDistinct": false,
+              "exclusionOperators": []
+            },
+            {
+              "kind": "c",
+              "name": "ue_ingestion_reconciliation_items_expiry_check",
+              "local": true,
+              "match": " ",
+              "delete": " ",
+              "parent": null,
+              "update": " ",
+              "columns": [
+                "source_expired_at",
+                "source_expired_by",
+                "source_ciphertext",
+                "state"
+              ],
+              "deferred": false,
+              "noInherit": false,
+              "validated": true,
+              "deferrable": false,
+              "expression": "(((source_expired_at IS NULL) = (source_expired_by IS NULL)) AND ((source_expired_at IS NULL) = (source_ciphertext <> 'expired:retention-v1'::text)) AND ((source_expired_at IS NULL) OR ((state)::text = 'resolved'::text)))",
+              "parentColumns": [],
               "inheritanceCount": 0,
               "nullsNotDistinct": false,
               "exclusionOperators": []

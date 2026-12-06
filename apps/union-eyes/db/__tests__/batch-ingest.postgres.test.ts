@@ -772,6 +772,65 @@ describe.skipIf(!URL)('the batch ingestion over the real grievance, document and
       .toEqual([h2.id, h4.id].sort())
   })
 
+  it('expires a held source only once its item has been resolved for the retention period, keeping fingerprint, decision and receipt (AFP-10; platform 0126)', async () => {
+    const [h2, h3] = await items(heldBatch)
+    const expire = () => runAs(REVIEWER, ORG, () => reconciliation!.expireRetainedImportSources({ organizationId: ORG, batchId: heldBatch, actorId: REVIEWER }))
+    // Nothing is due: every item was resolved moments ago.
+    expect(await expire()).toEqual({ expired: 0, retentionDays: 180 })
+    const asActor = async (statement: string, params: unknown[]) => {
+      const client = new pg.Client({ connectionString: URL })
+      await client.connect()
+      try {
+        await client.query('BEGIN')
+        await client.query(`SELECT set_config('app.current_user_id', $1, true)`, [REVIEWER])
+        await client.query(statement, params)
+        await client.query('COMMIT')
+      } catch (error) {
+        await client.query('ROLLBACK')
+        throw error
+      } finally {
+        await client.end()
+      }
+    }
+    const expireDirectly = (id: string) => asActor(`UPDATE ue_ingestion_reconciliation_items SET source_ciphertext = 'expired:retention-v1', source_expired_at = clock_timestamp(), source_expired_by = $2 WHERE id = $1`, [id, REVIEWER])
+    // The storage guard holds the period whoever writes: an early expiry is refused, and a resolution cannot be backdated to shorten it.
+    await expect(expireDirectly(h3.id)).rejects.toThrow(/UE_INGESTION_RECONCILIATION_RETENTION_REFUSED/)
+    const probe = randomUUID()
+    await admin.query(`INSERT INTO ue_ingestion_reconciliation_items (id, organization_id, batch_id, record_index, external_case_id, reason_code, detail, source_ciphertext, record_fingerprint)
+      VALUES ($1, $2, $3, 9999, 'PROBE', 'UNSUPPORTED_FIELD', '{}', repeat('A', 32), repeat('a', 64))`, [probe, ORG, heldBatch])
+    await expect(asActor(`UPDATE ue_ingestion_reconciliation_items SET state = 'resolved', decision = 'reject', decision_reason = 'Backdated', decided_by = $2,
+      decided_at = clock_timestamp(), operation_id = gen_random_uuid(), receipt_digest = repeat('a', 64), resolved_at = clock_timestamp() - interval '200 days' WHERE id = $1`, [probe, REVIEWER]))
+      .rejects.toThrow(/UE_INGESTION_RECONCILIATION_REVIEWER_REQUIRED/)
+    await admin.query('BEGIN')
+    await admin.query(`SET LOCAL session_replication_role = replica`)
+    await admin.query(`DELETE FROM ue_ingestion_reconciliation_items WHERE id = $1`, [probe])
+    await admin.query('COMMIT')
+
+    // Time passes for H-3 alone (the test moves its resolution back with the guards suspended for this one statement).
+    const before = (await rows(`SELECT record_fingerprint, decision, receipt_digest, decided_by FROM ue_ingestion_reconciliation_items WHERE id = $1`, [h3.id]))[0]
+    await admin.query('BEGIN')
+    await admin.query(`SET LOCAL session_replication_role = replica`)
+    await admin.query(`UPDATE ue_ingestion_reconciliation_items SET resolved_at = resolved_at - interval '181 days', decided_at = decided_at - interval '181 days' WHERE id = $1`, [h3.id])
+    await admin.query('COMMIT')
+
+    expect(await expire()).toEqual({ expired: 1, retentionDays: 180 })
+    const [expired] = await rows(`SELECT source_ciphertext, source_expired_by, source_expired_at IS NOT NULL expired, record_fingerprint, decision, receipt_digest, decided_by FROM ue_ingestion_reconciliation_items WHERE id = $1`, [h3.id])
+    expect(expired).toEqual({ source_ciphertext: 'expired:retention-v1', source_expired_by: REVIEWER, expired: true, ...before })
+    expect((await rows(`SELECT source_expired_at FROM ue_ingestion_reconciliation_items WHERE id = $1`, [h2.id]))[0].source_expired_at).toBeNull()
+    expect(await rows(`SELECT details FROM public.audit_logs WHERE organization_id = $1 AND action = 'ingestion.reconciliation.source_expired' AND resource_id = $2`, [ORG, heldBatch]))
+      .toEqual([{ details: expect.objectContaining({ batchId: heldBatch, expired: 1, retentionDays: 180 }) }])
+    // The reviewer still sees the item and its decision, without any source; nothing was decrypted, so no read is audited.
+    const viewed = (await rows(`SELECT count(*)::int n FROM public.audit_logs WHERE organization_id = $1 AND action = 'ingestion.reconciliation.source_viewed' AND resource_id = $2`, [ORG, h3.id]))[0].n
+    const opened = await runAs(REVIEWER, ORG, () => reconciliation!.openReconciliationItemForReview({ organizationId: ORG, itemId: h3.id, viewedBy: REVIEWER }))
+    expect(opened).toMatchObject({ id: h3.id, decision: 'reject', sourcePayload: null, sourceExpiredAt: expect.any(String) })
+    expect((await rows(`SELECT count(*)::int n FROM public.audit_logs WHERE organization_id = $1 AND action = 'ingestion.reconciliation.source_viewed' AND resource_id = $2`, [ORG, h3.id]))[0].n).toBe(viewed)
+    // Expired once: the marker cannot be replaced, the expiry not undone, the item not deleted; a second run expires nothing.
+    await expect(admin.query(`UPDATE ue_ingestion_reconciliation_items SET source_expired_at = NULL, source_expired_by = NULL, source_ciphertext = repeat('A', 64) WHERE id = $1`, [h3.id]))
+      .rejects.toThrow(/UE_INGESTION_RECONCILIATION_SOURCE_IMMUTABLE/)
+    await expect(admin.query(`DELETE FROM ue_ingestion_reconciliation_items WHERE id = $1`, [h3.id])).rejects.toThrow(/UE_INGESTION_RECONCILIATION_RETAINED/)
+    expect(await expire()).toEqual({ expired: 0, retentionDays: 180 })
+  })
+
   it('keeps a historical representative as history only by a reviewer decision, and an import never confers authority', async () => {
     const SYS = 'authority-history'
     const STEWARD = `steward-${sfx}`
@@ -933,7 +992,7 @@ describe.skipIf(!URL)('the batch ingestion over the real grievance, document and
     // Two audited reads of this item: the first test's and this one.
     expect((await rows(`SELECT count(*)::int n FROM public.audit_logs WHERE organization_id = $1 AND action = 'ingestion.reconciliation.source_viewed' AND resource_id = $2`, [ORG, anyItem.id]))[0].n).toBe(2)
     // A retained source whose ciphertext does not decrypt to the fingerprinted record is refused, never imported.
-    const [other] = (await items(heldBatch)).slice(1)
+    const [other] = (await items(heldBatch)).filter((i) => i.id !== anyItem.id && i.source_ciphertext !== 'expired:retention-v1')
     await admin.query(`ALTER TABLE ue_ingestion_reconciliation_items DISABLE TRIGGER ue_ingestion_reconciliation_guard`)
     try {
       await admin.query(`UPDATE ue_ingestion_reconciliation_items SET source_ciphertext = $2 WHERE id = $1`, [other.id, anyItem.source_ciphertext])

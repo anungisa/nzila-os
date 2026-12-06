@@ -13,6 +13,8 @@
  *            before; a case the platform changed since, or a later import touched, is left as it is and reported.
  * The retained source of an item is encrypted (lib/encryption); it is decrypted only for the administrator who opens that item and
  * for the replay that imports it, each decryption audited, and the decrypted record must match the fingerprint it was held with.
+ *   retention  once an item is resolved and IMPORT_SOURCE_RETENTION_DAYS have passed, an administrator may expire its source
+ *            (platform 0126): the ciphertext becomes a marker; fingerprint, reason, decision and receipt remain.
  */
 import { createHash } from 'crypto';
 import { sql } from 'drizzle-orm';
@@ -97,19 +99,50 @@ async function decryptHeldRecord(row: { id: string; source_ciphertext: string; r
   return record;
 }
 
-/** One item with its retained source record, decrypted for the reviewer. The read is audited in the same transaction. */
-export async function openReconciliationItemForReview(input: { organizationId: string; itemId: string; viewedBy: string }): Promise<ReconciliationItemSummary & { sourcePayload: Record<string, unknown> }> {
+/**
+ * One item with its retained source record, decrypted for the reviewer. The read is audited in the same transaction. An item whose
+ * source expired under the retention rule is returned without it (nothing is decrypted, so there is no read to audit).
+ */
+export async function openReconciliationItemForReview(input: { organizationId: string; itemId: string; viewedBy: string }): Promise<ReconciliationItemSummary & { sourcePayload: Record<string, unknown> | null; sourceExpiredAt: string | null }> {
   const [row] = (await db.execute(sql`
-    SELECT ${ITEM_COLUMNS}, source_ciphertext FROM ue_ingestion_reconciliation_items
+    SELECT ${ITEM_COLUMNS}, source_ciphertext, source_expired_at::text AS source_expired_at FROM ue_ingestion_reconciliation_items
     WHERE organization_id = ${input.organizationId}::uuid AND id = ${input.itemId}::uuid
-  `)) as unknown as Array<ItemRow & { source_ciphertext: string }>;
+  `)) as unknown as Array<ItemRow & { source_ciphertext: string; source_expired_at: string | null }>;
   if (!row) throw new ReconciliationError('RECONCILIATION_ITEM_NOT_FOUND');
+  if (row.source_expired_at) return { ...summary(row), sourcePayload: null, sourceExpiredAt: row.source_expired_at };
   const sourcePayload = await decryptHeldRecord(row);
   await persistAtomicAudit(db, {
     organizationId: input.organizationId, userId: input.viewedBy, action: 'ingestion.reconciliation.source_viewed',
     resourceType: 'ue_ingestion_reconciliation_items', resourceId: row.id, details: { batchId: row.batch_id, reasonCode: row.reason_code },
   });
-  return { ...summary(row), sourcePayload: sourcePayload as unknown as Record<string, unknown> };
+  return { ...summary(row), sourcePayload: sourcePayload as unknown as Record<string, unknown>, sourceExpiredAt: null };
+}
+
+/** Days a resolved item keeps its source before it may be expired; the storage guard (platform 0126) enforces the same period. */
+export const IMPORT_SOURCE_RETENTION_DAYS = 180;
+const EXPIRED_SOURCE = 'expired:retention-v1';
+
+/**
+ * Applies the retention rule to one batch: every resolved item resolved at least IMPORT_SOURCE_RETENTION_DAYS ago has its source
+ * expired by the acting administrator. Open and replay-pending items are never touched; nothing is deleted. Audited once, in
+ * the same transaction, when anything expired.
+ */
+export async function expireRetainedImportSources(input: { organizationId: string; batchId: string; actorId: string }): Promise<{ expired: number; retentionDays: number }> {
+  const expired = (await db.execute(sql`
+    UPDATE ue_ingestion_reconciliation_items
+    SET source_ciphertext = ${EXPIRED_SOURCE}, source_expired_at = clock_timestamp(), source_expired_by = ${input.actorId}
+    WHERE organization_id = ${input.organizationId}::uuid AND batch_id = ${input.batchId}::uuid
+      AND state = 'resolved' AND source_expired_at IS NULL
+      AND resolved_at <= clock_timestamp() - make_interval(days => ${IMPORT_SOURCE_RETENTION_DAYS})
+    RETURNING id::text AS id
+  `)) as unknown as Array<{ id: string }>;
+  if (expired.length > 0)
+    await persistAtomicAudit(db, {
+      organizationId: input.organizationId, userId: input.actorId, action: 'ingestion.reconciliation.source_expired',
+      resourceType: 'ingestion_batch', resourceId: input.batchId,
+      details: { batchId: input.batchId, expired: expired.length, retentionDays: IMPORT_SOURCE_RETENTION_DAYS },
+    });
+  return { expired: expired.length, retentionDays: IMPORT_SOURCE_RETENTION_DAYS };
 }
 
 const REPLAYABLE: ReadonlySet<ReconciliationReason> = new Set([

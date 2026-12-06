@@ -147,7 +147,7 @@
     "public.user_signatures",
     "public.workplace_incidents"
   ],
-  "sourceSha256": "d4d8b076409643052955081340276f32a598d2cec47d00aa3d4bb59d01ba3f2e",
+  "sourceSha256": "3040bb2ecc6dd2e85f8ab4ea959b06d365aa3a6ef5c4f85d55a6da2d9fa651d2",
   "tables": [
     {
       "databaseCollation": {
@@ -83914,6 +83914,63 @@
           "generated": ""
         },
         {
+          "name": "source_expired_at",
+          "type": {
+            "kind": "b",
+            "name": "timestamptz",
+            "schema": "pg_catalog",
+            "element": null,
+            "modifier": -1,
+            "dimensions": 0,
+            "domainBase": null,
+            "enumLabels": [],
+            "domainChecks": [],
+            "domainNotNull": false,
+            "domainModifier": -1
+          },
+          "default": null,
+          "dropped": false,
+          "notNull": false,
+          "ordinal": 20,
+          "identity": "",
+          "sequence": null,
+          "collation": null,
+          "generated": ""
+        },
+        {
+          "name": "source_expired_by",
+          "type": {
+            "kind": "b",
+            "name": "text",
+            "schema": "pg_catalog",
+            "element": null,
+            "modifier": -1,
+            "dimensions": 0,
+            "domainBase": null,
+            "enumLabels": [],
+            "domainChecks": [],
+            "domainNotNull": false,
+            "domainModifier": -1
+          },
+          "default": null,
+          "dropped": false,
+          "notNull": false,
+          "ordinal": 21,
+          "identity": "",
+          "sequence": null,
+          "collation": {
+            "name": "pg_catalog.default",
+            "ctype": null,
+            "collate": null,
+            "version": null,
+            "encoding": -1,
+            "provider": "d",
+            "icuLocale": null,
+            "deterministic": true
+          },
+          "generated": ""
+        },
+        {
           "name": "created_at",
           "type": {
             "kind": "b",
@@ -83931,7 +83988,7 @@
           "default": "now()",
           "dropped": false,
           "notNull": true,
-          "ordinal": 20,
+          "ordinal": 22,
           "identity": "",
           "sequence": null,
           "collation": null,
@@ -83960,6 +84017,30 @@
             "organization_id",
             "batch_id"
           ],
+          "inheritanceCount": 0,
+          "nullsNotDistinct": false,
+          "exclusionOperators": []
+        },
+        {
+          "kind": "c",
+          "name": "ue_ingestion_reconciliation_items_expiry_check",
+          "local": true,
+          "match": " ",
+          "delete": " ",
+          "parent": null,
+          "update": " ",
+          "columns": [
+            "source_expired_at",
+            "source_expired_by",
+            "source_ciphertext",
+            "state"
+          ],
+          "deferred": false,
+          "noInherit": false,
+          "validated": true,
+          "deferrable": false,
+          "expression": "(((source_expired_at IS NULL) = (source_expired_by IS NULL)) AND ((source_expired_at IS NULL) = (source_ciphertext <> 'expired:retention-v1'::text)) AND ((source_expired_at IS NULL) OR ((state)::text = 'resolved'::text)))",
+          "parentColumns": [],
           "inheritanceCount": 0,
           "nullsNotDistinct": false,
           "exclusionOperators": []
