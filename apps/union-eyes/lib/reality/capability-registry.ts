@@ -2574,6 +2574,7 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     targetWave: 0,
     notes:
       'Administrator HTTP surfaces only. A verified digest alone is not available content. Imports link people only through governed identity, never by name. ' +
+      'A representative is current only on a governed instrument held in the importing organization today (platform 0127): a kernel-approved, in-term steward appointment or a live executive-office mandate, named on the resolution row and re-checked by the storage guard; a steward title, an ended appointment or another organization\'s appointment is held as NOT_A_REPRESENTATIVE. ' +
       'Historical migration of real customer data is not performed. Not staging-proven; no served HTTP or browser run on the exact candidate.',
   },
   {

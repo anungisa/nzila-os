@@ -163,6 +163,10 @@ export const ENTERPRISE_WORKFLOW_GUARDS: readonly PhysicalGuardContract[] = [
       {
         "path": "apps/union-eyes/db/migrations-platform/0124_historical_import_reconciliation.sql",
         "sha256": "d0818df44b8ba6b68bd0989e29a67414ba058e62e7adc0089a00839e95f7dbae"
+      },
+      {
+        "path": "apps/union-eyes/db/migrations-platform/0127_import_representative_authority.sql",
+        "sha256": "c5e9a23688561c63022b1650dd5addaa73bcd9333666734ce6c8ed193aed3a5a"
       }
     ],
     "tables": [
@@ -178,6 +182,16 @@ export const ENTERPRISE_WORKFLOW_GUARDS: readonly PhysicalGuardContract[] = [
       {
         "name": "ue_ingestion_immutable_guard",
         "body": "\nBEGIN\n  -- A statement that changes nothing is not a modification.\n  IF TG_OP = 'UPDATE' AND to_jsonb(NEW) = to_jsonb(OLD) THEN RETURN NEW; END IF;\n  RAISE EXCEPTION 'UE_INGESTION_RECORD_IMMUTABLE:%', TG_TABLE_NAME USING ERRCODE = '42501';\nEND ",
+        "returns": "trigger",
+        "args": "",
+        "volatility": "v",
+        "language": "plpgsql",
+        "path": "pg_catalog,public",
+        "callable": false
+      },
+      {
+        "name": "ue_ingestion_representative_authority_guard",
+        "body": "\nBEGIN\n  IF NEW.authority_basis IS DISTINCT FROM 'current_mandate' THEN RETURN NEW; END IF;\n  IF NEW.authority_kind = 'steward_appointment' AND EXISTS (\n    SELECT 1 FROM public.steward_assignments s\n      JOIN public.ue_authority_approval_requests r\n        ON r.organization_id = s.organization_id AND r.subject_type = 'steward_appointment' AND r.subject_id = s.id\n       AND r.status = 'satisfied' AND s.appointed_by = 'approval_request:' || r.id::text\n     WHERE s.id = NEW.authority_ref AND s.organization_id = NEW.organization_id AND s.steward_id = NEW.user_id\n       AND s.status = 'active' AND s.start_date <= current_date AND (s.end_date IS NULL OR s.end_date >= current_date)) THEN\n    RETURN NEW;\n  END IF;\n  IF NEW.authority_kind = 'office_mandate' AND EXISTS (\n    SELECT 1 FROM public.ue_authority_mandates m\n     WHERE m.id = NEW.authority_ref AND m.organization_id = NEW.organization_id AND m.principal_user_id = NEW.user_id\n       AND m.kind = 'executive_office' AND m.status = 'active' AND m.revoked_at IS NULL\n       AND m.effective_at <= clock_timestamp() AND (m.expires_at IS NULL OR m.expires_at > clock_timestamp())\n       AND (NOT m.requires_acceptance OR EXISTS (SELECT 1 FROM public.ue_authority_acceptances a\n         WHERE a.organization_id = m.organization_id AND a.instrument_type = 'mandate' AND a.instrument_id = m.id))) THEN\n    RETURN NEW;\n  END IF;\n  RAISE EXCEPTION 'UE_INGESTION_REPRESENTATIVE_AUTHORITY_REQUIRED' USING ERRCODE = '42501';\nEND ",
         "returns": "trigger",
         "args": "",
         "volatility": "v",
@@ -266,6 +280,16 @@ export const ENTERPRISE_WORKFLOW_GUARDS: readonly PhysicalGuardContract[] = [
         "tgdeferrable": false,
         "tginitdeferred": false,
         "definition": "CREATE TRIGGER ue_ingestion_person_resolutions_immutable BEFORE UPDATE OR DELETE ON public.ue_ingestion_person_resolutions\n  FOR EACH ROW EXECUTE FUNCTION public.ue_ingestion_immutable_guard();",
+        "args_hex": ""
+      },
+      {
+        "table_name": "ue_ingestion_person_resolutions",
+        "name": "ue_ingestion_representative_authority_guard",
+        "function_name": "ue_ingestion_representative_authority_guard",
+        "tgtype": 7,
+        "tgdeferrable": false,
+        "tginitdeferred": false,
+        "definition": "CREATE TRIGGER ue_ingestion_representative_authority_guard BEFORE INSERT ON public.ue_ingestion_person_resolutions\n  FOR EACH ROW EXECUTE FUNCTION public.ue_ingestion_representative_authority_guard();",
         "args_hex": ""
       },
       {

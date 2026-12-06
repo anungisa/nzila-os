@@ -149,12 +149,12 @@
       "public.user_signatures",
       "public.workplace_incidents"
     ],
-    "programmesSha256": "b739a9d02e8353a4a7147ae4df164b87a88264b28338612031c07d0aa0a8f11b",
+    "programmesSha256": "75ac9453060dcd0e69b5cb81942668882e1d0a16b803acafcc1d2217089d1799",
     "sourceSha256": "0921fcbbbb22afa35d375eb51679888dde7bb8f655bc555c393cf7aaca839bf3",
-    "schemaTypesSha256": "d57360c8b7bf9410f9b7ef102bb8634711696a3d097a2ad7ab4196edc3497e34",
-    "physicalSourceSha256": "3040bb2ecc6dd2e85f8ab4ea959b06d365aa3a6ef5c4f85d55a6da2d9fa651d2"
+    "schemaTypesSha256": "05f1117f31d03eb2125498be66d7e1dd394a8efd299aa9795c215e721c4bf1cc",
+    "physicalSourceSha256": "0bb01f657c1b8e63f480a30c7c9f97fec596a9bc9e69897471c8dec2a3782fbe"
   },
-  "freshGeometryArtifactSha256": "895bc47209ee90b84e2f3f351b20c48f5e98945b16996b35c5973b95f2b1890b",
+  "freshGeometryArtifactSha256": "49ccec97836fb282acfe59516604904a486d857e786f4705ba7aec5d03b67e8e",
   "predecessorGeometryArtifactSha256": "9628f2db1f176a8f73344d195e3d309ec4e4d25d2e53d7ec53dec38d9fba6c39",
   "geometryInputs": {
     "baseline": {
@@ -105278,6 +105278,16 @@
       },
       {
         "phase": "function",
+        "object": "ue_ingestion_representative_authority_guard()",
+        "sqlSha256": "5a5d04b9fda33faea39a322dff667d877fd5a6101978fd7b7b25773beb6e78e1"
+      },
+      {
+        "phase": "function",
+        "object": "ue_ingestion_representative_authority_guard()",
+        "sqlSha256": "a3b92a4407e7a082e38ba9a9329f4d91a4cfea5d0bed3dbcdf4720cd66829619"
+      },
+      {
+        "phase": "function",
         "object": "ue_institution_exit_audit_guard()",
         "sqlSha256": "4d4509cd1288a2889f4f3c574c198b7de70ddaa94039e75ecb62423ef119e35a"
       },
@@ -113339,7 +113349,7 @@
       {
         "phase": "table",
         "object": "public.ue_ingestion_person_resolutions",
-        "sqlSha256": "bc3e27ac84a6ec265e0724e349e5d8eb4eaafc228ba870a0983f1437a45071ac"
+        "sqlSha256": "eae4ed1241d7035651667a1b069c5c44787ef3b699af05ca03ffb8853bd74e59"
       },
       {
         "phase": "table",
@@ -115505,6 +115515,11 @@
         "phase": "trigger",
         "object": "ue_ingestion_record_provenance.ue_ingestion_record_provenance_immutable",
         "sqlSha256": "9b3cbe373bb3dd076026478c543f7e2f72e274f621d03f89f7ab3bd678e59702"
+      },
+      {
+        "phase": "trigger",
+        "object": "ue_ingestion_person_resolutions.ue_ingestion_representative_authority_guard",
+        "sqlSha256": "c6298276a8b1677e52342614cfb110d5f9c5dd300f22ded68795f82e1c5d4c2d"
       },
       {
         "phase": "trigger",
@@ -132100,6 +132115,12 @@
       },
       {
         "phase": "reset-function-acl",
+        "object": "ue_ingestion_representative_authority_guard()",
+        "sqlSha256": "9fc811305b3973efa5f0ffbbdafa54d247f8a580aacb75d29b9841d10d4ad484",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "reset-function-acl",
         "object": "ue_institution_exit_audit_guard()",
         "sqlSha256": "ffde397d89df43148c230122f845c2e8446a40c4773a2c0e2dd0f4ae7e001784",
         "role": "ue_v2_owner"
@@ -134710,6 +134731,12 @@
         "phase": "target-acl",
         "object": "public.FUNCTION ue_ingestion_reconciliation_guard()",
         "sqlSha256": "7df7710f2e88fe2a46569701dfffd3412bfa830932769e6919b7c039c0d82c2a",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "target-acl",
+        "object": "public.FUNCTION ue_ingestion_representative_authority_guard()",
+        "sqlSha256": "2de11974782e6d12e084db4c84a41b044f1c26c0de7bd398d64188eaf6fe9c61",
         "role": "ue_v2_owner"
       },
       {
@@ -150133,7 +150160,7 @@
       }
     ]
   },
-  "managedGeometryArtifactSha256": "c34259937b67cd3dd8f0e1c9574632066eb4db451cd222c45b299b347f637f4f",
+  "managedGeometryArtifactSha256": "b1d72962b3ad506ea2ec86fa152dd8f98e4a2b4b7c6e56cc0d004ff8a3bb7c56",
   "originalMetadata": {
     "receiptDigest": "d52fb15ed7b7312cf90c093b7d6bf585b4e8e11cfab1208544d72cf9327b6903",
     "metadataDigest": "dc87163c33687fe9083721978b7edb98dccc3920e2e9e29dc6e8c2d277e0a8d3",

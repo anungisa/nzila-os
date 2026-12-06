@@ -314,12 +314,18 @@ export const ueIngestionPersonResolutions = pgTable('ue_ingestion_person_resolut
   resolvedAt: timestamp('resolved_at', { withTimezone: true }).notNull().defaultNow(),
   /** A representative's present authority as the kernel showed it at import (platform 0124). The import confers none. */
   authorityBasis: varchar('authority_basis', { length: 20 }),
+  /** The governed instrument of a current representative (platform 0127): a kernel-approved steward appointment or an executive-office mandate. */
+  authorityKind: varchar('authority_kind', { length: 20 }),
+  authorityRef: uuid('authority_ref'),
 }, (table) => [
   uniqueIndex('ue_ingestion_person_resolutions_case_role_idx').on(table.batchId, table.externalCaseId, table.personRole),
   check('ue_ingestion_person_resolutions_role_check', sql`${table.personRole} IN ('member', 'representative')`),
   check('ue_ingestion_person_resolutions_method_check', sql`${table.method} IN ('directory', 'crosswalk')`),
   check('ue_ingestion_person_resolutions_authority_check', sql`(${table.personRole} = 'member' AND ${table.authorityBasis} IS NULL)
   OR (${table.personRole} = 'representative' AND (${table.authorityBasis} IS NULL OR ${table.authorityBasis} IN ('current_mandate', 'historical_only')))`),
+  check('ue_ingestion_person_resolutions_authority_ref_check', sql`(${table.authorityKind} IS NULL) = (${table.authorityRef} IS NULL)
+    AND (${table.authorityKind} IS NULL OR (${table.personRole} = 'representative' AND ${table.authorityBasis} = 'current_mandate'
+      AND ${table.authorityKind} IN ('steward_appointment', 'office_mandate')))`),
   foreignKey({ name: 'ue_ingestion_person_resolutions_batch_fk', columns: [table.organizationId, table.batchId], foreignColumns: [ueIngestionBatchManifests.organizationId, ueIngestionBatchManifests.batchId] }),
 ]);
 

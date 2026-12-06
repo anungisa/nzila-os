@@ -555,12 +555,33 @@ describe.skipIf(!URL)('the batch ingestion over the real grievance, document and
     expect((await rows(`SELECT count(*)::int n FROM grievances WHERE organization_id = $1 AND external_case_id = 'B-1'`, [OTHER]))[0].n).toBe(0)
   })
 
+  // A steward appointment made as the product makes one: proposed, approved by a named approver through the kernel, activated.
+  const PROPOSER = `president-${sfx}`
+  const APPROVER = `vice-${sfx}`
+  const appointSteward = async (steward: string, organizationId = ORG) => {
+    const { proposeStewardAppointment, activateStewardAppointment } = await import('@/lib/authority/store/steward-appointment')
+    const { recordApprovalDecision } = await import('@/lib/authority/store/mutations')
+    const { drizzleExecutor, kernelDeps } = await import('@/lib/authority/store/route-adapter')
+    const exec = () => drizzleExecutor(state.tx as RLSTx)
+    const audit = (entry: Parameters<typeof persistAtomicAudit>[1]) => persistAtomicAudit(state.tx as RLSTx, entry)
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+    const proposed = await runAs(PROPOSER, organizationId, () => proposeStewardAppointment(exec(), kernelDeps, {
+      organizationId, proposerUserId: PROPOSER, stewardUserId: steward, stewardType: 'steward', startDate: day(0), endDate: day(300), namedApproverIds: [APPROVER],
+    }, audit))
+    await runAs(APPROVER, organizationId, () => recordApprovalDecision(exec(), kernelDeps, { organizationId, approvalRequestId: proposed.approvalRequestId, approverUserId: APPROVER, decision: 'approved' }))
+    await runAs(PROPOSER, organizationId, () => activateStewardAppointment(exec(), kernelDeps, { organizationId, actorUserId: PROPOSER, assignmentId: proposed.assignmentId }, audit))
+    return proposed.assignmentId
+  }
+
   it('resolves people only through governed identity and quarantines anyone who does not resolve to exactly one active member (MIG-06)', async () => {
     const ID_SYS = 'identity-system'
     const STEWARD = `steward-${sfx}`
     const MEMBER = `member-${sfx}`
     await seedDeclaredCanonicalActor(admin, STEWARD, ORG, 'steward')
     await seedDeclaredCanonicalActor(admin, MEMBER, ORG, 'member')
+    await seedDeclaredCanonicalActor(admin, PROPOSER, ORG, 'president')
+    await seedDeclaredCanonicalActor(admin, APPROVER, ORG, 'vice_president')
+    const appointment = await appointSteward(STEWARD)
     const declare = (external: string, user: string) => run(ORG, () => identity!.declarePersonCrosswalk({ organizationId: ORG, sourceSystem: ID_SYS, externalPersonId: external, userId: user, declaredBy: IMPORTER }))
     expect(await declare('EXT-1', MEMBER)).toEqual({ declared: true })
     expect(await declare('EXT-1', MEMBER)).toEqual({ declared: false })
@@ -584,10 +605,11 @@ describe.skipIf(!URL)('the batch ingestion over the real grievance, document and
       { external_case_id: 'ID-1', member: MEMBER, grievant_name: 'Pat Member' },
       { external_case_id: 'ID-6', member: MEMBER, grievant_name: 'Pat Member' },
     ])
-    expect(await rows(`SELECT external_case_id, person_role, user_id, method FROM ue_ingestion_person_resolutions WHERE batch_id = $1 ORDER BY 1, 2`, [result.batchId])).toEqual([
-      { external_case_id: 'ID-1', person_role: 'member', user_id: MEMBER, method: 'crosswalk' },
-      { external_case_id: 'ID-6', person_role: 'member', user_id: MEMBER, method: 'directory' },
-      { external_case_id: 'ID-6', person_role: 'representative', user_id: STEWARD, method: 'directory' },
+    expect(await rows(`SELECT external_case_id, person_role, user_id, method, authority_basis, authority_kind, authority_ref::text FROM ue_ingestion_person_resolutions WHERE batch_id = $1 ORDER BY 1, 2`, [result.batchId])).toEqual([
+      { external_case_id: 'ID-1', person_role: 'member', user_id: MEMBER, method: 'crosswalk', authority_basis: null, authority_kind: null, authority_ref: null },
+      { external_case_id: 'ID-6', person_role: 'member', user_id: MEMBER, method: 'directory', authority_basis: null, authority_kind: null, authority_ref: null },
+      // The representative stands on the kernel-approved appointment the import names, not on a steward title.
+      { external_case_id: 'ID-6', person_role: 'representative', user_id: STEWARD, method: 'directory', authority_basis: 'current_mandate', authority_kind: 'steward_appointment', authority_ref: appointment },
     ])
     // Ambiguous, unknown, conflicting, ungoverned and non-representative people are quarantined with the reason, never guessed.
     expect(await rows(`SELECT external_case_id, person_role, reason_code FROM ue_ingestion_quarantined_records WHERE batch_id = $1 ORDER BY 1, 2`, [result.batchId])).toEqual([
@@ -601,6 +623,47 @@ describe.skipIf(!URL)('the batch ingestion over the real grievance, document and
     const verified = await run(ORG, () => verification!.verifyImportBatch(result.batchId))
     expect(verified.checks.find((c) => c.check === 'records_quarantined')).toMatchObject({ severity: 'error', count: 5 })
     await expect(admin.query(`UPDATE ue_ingestion_person_crosswalk SET user_id = 'x' WHERE organization_id = $1`, [ORG])).rejects.toThrow(/UE_INGESTION_RECORD_IMMUTABLE/)
+  })
+
+  it('recognizes a representative only on a live governed instrument in the importing organization (MIG-06 C3; platform 0127)', async () => {
+    const SYS = 'mandate-system'
+    const TITLE_ONLY = `steward-title-${sfx}`
+    const ENDED = `steward-ended-${sfx}`
+    const STEWARD = `steward-${sfx}`
+    await seedDeclaredCanonicalActor(admin, TITLE_ONLY, ORG, 'steward')
+    await seedDeclaredCanonicalActor(admin, ENDED, ORG, 'steward')
+    // The appointed steward of ORG is also a steward by title in OTHER, where nothing appoints them.
+    await seedDeclaredCanonicalActor(admin, STEWARD, OTHER, 'steward')
+    const endedAppointment = await appointSteward(ENDED)
+    const { endStewardAppointment } = await import('@/lib/authority/store/steward-appointment')
+    const { drizzleExecutor, kernelDeps } = await import('@/lib/authority/store/route-adapter')
+    await runAs(ENDED, ORG, () => endStewardAppointment(drizzleExecutor(state.tx as RLSTx), kernelDeps, { organizationId: ORG, actorUserId: ENDED, assignmentId: endedAppointment, reason: 'Surrendered the appointment' },
+      (entry) => persistAtomicAudit(state.tx as RLSTx, entry)))
+    const before = await authoritySnapshot()
+
+    const here = await importAs(ORG, [
+      record(ORG, 'MD-1', { representative_user_id: TITLE_ONLY }),
+      record(ORG, 'MD-2', { representative_user_id: ENDED }),
+      record(ORG, 'MD-3', { representative_user_id: STEWARD }),
+    ] as never, SYS)
+    expect(here).toMatchObject({ succeeded: 1, failed: 2 })
+    // A steward title alone, or an appointment that has ended, is not a current mandate.
+    expect((await items(here.batchId)).map((i) => [i.external_case_id, i.reason_code])).toEqual([['MD-1', 'NOT_A_REPRESENTATIVE'], ['MD-2', 'NOT_A_REPRESENTATIVE']])
+    // Another organization's appointment is never reused.
+    const there = await importAs(OTHER, [record(OTHER, 'MD-4', { representative_user_id: STEWARD })] as never, SYS)
+    expect(there).toMatchObject({ succeeded: 0, failed: 1 })
+    expect((await items(there.batchId)).map((i) => [i.external_case_id, i.reason_code])).toEqual([['MD-4', 'NOT_A_REPRESENTATIVE']])
+    // The import granted nothing: no mandate, appointment, assignment or delegation row was written.
+    expect(await authoritySnapshot()).toEqual(before)
+
+    // The storage guard holds the rule whoever writes: a current mandate naming no instrument, an ended or a foreign one is refused.
+    const [md3] = await rows(`SELECT batch_id::text batch, grievance_id::text grievance FROM ue_ingestion_person_resolutions WHERE organization_id = $1 AND external_case_id = 'MD-3'`, [ORG])
+    const insert = (kind: string | null, ref: string | null, organizationId = ORG) => runAs(IMPORTER, organizationId, () => (state.tx as RLSTx).execute(sql`
+      INSERT INTO ue_ingestion_person_resolutions (organization_id, batch_id, grievance_id, external_case_id, person_role, user_id, method, authority_basis, authority_kind, authority_ref)
+      VALUES (${organizationId}::uuid, ${md3.batch}::uuid, ${md3.grievance}::uuid, ${'MD-X-' + (kind ?? 'none')}, 'representative', ${STEWARD}, 'directory', 'current_mandate', ${kind}, ${ref}::uuid)`))
+    await refusedBy(insert(null, null), 'UE_INGESTION_REPRESENTATIVE_AUTHORITY_REQUIRED')
+    await refusedBy(insert('steward_appointment', endedAppointment), 'UE_INGESTION_REPRESENTATIVE_AUTHORITY_REQUIRED')
+    await refusedBy(insert('office_mandate', endedAppointment), 'UE_INGESTION_REPRESENTATIVE_AUTHORITY_REQUIRED')
   })
 
   it('plans a dry run against what is stored and writes nothing at all (MIG-10)', async () => {
@@ -971,9 +1034,86 @@ describe.skipIf(!URL)('the batch ingestion over the real grievance, document and
       .toMatchObject({ reversalBatchId: reversed.batchId, withdrawn: 0, restored: 1, retained: ['RV-4'], refused: [{ externalCaseId: 'RV-1', reason: 'CASE_TRANSITION_AUTHORITY_REQUIRED' }] })
   })
 
+  it('lets the case\'s assigned handler complete what an import and a reversal may not: the held status move, and the withdrawal (INT-14, MIG-04, MIG-11)', async () => {
+    const SYS = 'authorized-lifecycle'
+    const TREASURER = `treasurer-${sfx}`
+    const ASSIGNER = `assigner-${sfx}`
+    const HANDLER = `handler-${sfx}`
+    await seedDeclaredCanonicalActor(admin, TREASURER, ORG, 'secretary_treasurer')
+    await seedDeclaredCanonicalActor(admin, ASSIGNER, ORG, 'chief_steward')
+    await seedDeclaredCanonicalActor(admin, HANDLER, ORG, 'steward')
+    const { drizzleExecutor } = await import('@/lib/authority/store/route-adapter')
+    const { activeMembershipSource } = await import('@/lib/authority/store/active-membership-source')
+    const { requestIssuanceApproval, issueMandate, acceptInstrument, assignCase } = await import('@/lib/authority/store/lifecycle')
+    const { recordApprovalDecision } = await import('@/lib/authority/store/mutations')
+    const { adoptGuardedIssuanceRule } = await import('../../scripts/bootstrap-v2/runtime-guarded-case-fixtures')
+    const { DEFAULT_ISSUANCE_TEMPLATES } = await import('@/lib/authority/issuance')
+    const deps = { memberships: activeMembershipSource }
+    const who = (userId: string) => ({ userId, organizationId: ORG })
+    const within = <T,>(principal: { userId: string; organizationId: string }, operation: (tx: never, exec: never) => Promise<T>) =>
+      runAs(principal.userId, principal.organizationId, () => operation(state.tx as never, drizzleExecutor(state.tx as RLSTx) as never)) as Promise<T>
+    const executives = [PROPOSER, APPROVER, TREASURER]
+    // The real case-authority ceremony: the issuance rules are adopted by the executives, a supervisory mandate over the case is
+    // issued, approved and accepted by the assigner, who assigns the case to the handler.
+    for (const [domain, operation] of [['supervisory', 'issue'], ['case_assignment', 'issue']] as const) {
+      const { rationale: _rationale, ...template } = DEFAULT_ISSUANCE_TEMPLATES.find((t) => t.domain === domain && t.operation === operation)!
+      await adoptGuardedIssuanceRule(within as never, { organizationId: ORG, executives: executives.map(who) } as never, template)
+    }
+    const assignHandler = async (caseId: string) => {
+      const mandateId = randomUUID()
+      const mandate = { id: mandateId, instrumentId: mandateId, organizationId: ORG, issuerUserId: PROPOSER, holderUserId: ASSIGNER, kind: 'supervisory' as const,
+        powers: ['read', 'assign'], scope: { resourceIds: [caseId] }, sourceInstrument: `Import lifecycle proof ${mandateId}`,
+        effectiveAt: new Date(Date.now() - 60_000), expiresAt: new Date(Date.now() + 86_400_000) }
+      const approval = await within(who(PROPOSER), (_tx, exec) => requestIssuanceApproval(exec, deps as never, { ...mandate, namedApproverIds: [APPROVER] }))
+      await within(who(APPROVER), (_tx, exec) => recordApprovalDecision(exec, deps as never, { organizationId: ORG, approvalRequestId: approval, approverUserId: APPROVER, decision: 'approved' }))
+      await within(who(PROPOSER), (_tx, exec) => issueMandate(exec, deps as never, { ...mandate, approvalRequestId: approval }))
+      await within(who(ASSIGNER), (_tx, exec) => acceptInstrument(exec, { organizationId: ORG, instrumentType: 'mandate', instrumentId: mandateId, holderUserId: ASSIGNER }))
+      await within(who(ASSIGNER), (_tx, exec) => assignCase(exec, deps as never, { organizationId: ORG, issuerUserId: ASSIGNER, caseId, assigneeUserId: HANDLER, effectiveAt: new Date(Date.now() - 60_000) }))
+    }
+    // The handler moves the case as the status route does: the transition, its event and its audit, in the handler's own session.
+    const transition = (userId: string, caseId: string, from: string, to: string) => runAs(userId, ORG, async () => {
+      await (state.tx as RLSTx).execute(sql`UPDATE grievances SET status = ${to}, updated_at = now() WHERE id = ${caseId}::uuid AND organization_id = ${ORG}::uuid`)
+      await ingest!.recordStatusTransition(state.tx as never, ORG, caseId, userId, from, to, { via: 'case_handler', dispositionBasis: 'ordinary' })
+    })
+
+    const created = await importAs(ORG, [record(ORG, 'AU-1'), record(ORG, 'AU-2')], SYS)
+    expect(created).toMatchObject({ status: 'completed', succeeded: 2 })
+    const caseOf = async (external: string) => (await rows(`SELECT id::text id, status FROM grievances WHERE organization_id = $1 AND source_system = $2 AND external_case_id = $3`, [ORG, SYS, external]))[0]
+    const [au1, au2] = [await caseOf('AU-1'), await caseOf('AU-2')]
+
+    // The re-import may not move AU-2's status; it is held. The administrator cannot move it either.
+    const moved = await importAs(ORG, [record(ORG, 'AU-2', { status: 'investigating' })], SYS)
+    expect(moved).toMatchObject({ status: 'failed', failed: 1 })
+    await expect(transition(IMPORTER, au2.id, 'filed', 'investigating')).rejects.toThrow()
+    await assignHandler(au2.id)
+    await transition(HANDLER, au2.id, 'filed', 'investigating')
+    expect((await caseOf('AU-2')).status).toBe('investigating')
+    // The handler's move is a platform change since the import: the same re-import is held, now with nothing left to change, and
+    // a reviewer settles it by keeping the platform's values. It writes nothing; the one status event is the handler's.
+    const again = await importAs(ORG, [record(ORG, 'AU-2', { status: 'investigating' })], SYS)
+    expect(again).toMatchObject({ status: 'failed', failed: 1 })
+    const [settle] = await items(again.batchId)
+    expect(settle).toMatchObject({ external_case_id: 'AU-2', reason_code: 'REIMPORT_CONFLICT', detail: { holds: [{ reason: 'REIMPORT_CONFLICT', detail: { element: 'case', differences: [] } }] } })
+    expect(await decide(settle.id, 'keep_platform')).toMatchObject({ state: 'resolved' })
+    expect((await caseOf('AU-2')).status).toBe('investigating')
+    expect((await rows(`SELECT count(*)::int n FROM grievance_events WHERE grievance_id = $1 AND event_type = 'status_changed'`, [au2.id]))[0].n).toBe(1)
+
+    // The reversal cannot withdraw AU-1 and is not complete; once the case's handler withdraws it, the reversal verifies.
+    const reversed = await runAs(REVIEWER, ORG, () => reconciliation!.reverseIngestionBatch({ organizationId: ORG, subjectBatchId: created.batchId, reason: 'Wrong extract', reversedBy: REVIEWER }))
+    expect(reversed.refused.map((r) => r.externalCaseId)).toContain('AU-1')
+    expect((await run(ORG, () => verification!.verifyImportBatch(reversed.batchId))).checks.find((c) => c.check === 'reversal_awaiting_case_authority')).toBeDefined()
+    await assignHandler(au1.id)
+    await transition(HANDLER, au1.id, 'filed', 'withdrawn')
+    expect((await run(ORG, () => verification!.verifyImportBatch(reversed.batchId))).checks.find((c) => c.check === 'reversal_awaiting_case_authority')).toBeUndefined()
+    expect((await rows(`SELECT count(*)::int n FROM public.audit_logs WHERE organization_id = $1 AND action = 'grievance.status_change' AND resource_id = ANY($2::text[]) AND user_id = $3`, [ORG, [au1.id, au2.id], HANDLER]))[0].n).toBe(2)
+  })
+
   it('refuses every reconciliation, replay, resume and reversal across organizations, and hides another organization\'s held records and history', async () => {
     const [anyItem] = await items(heldBatch)
-    expect(await run(OTHER, () => reconciliation!.listReconciliationItems(OTHER))).toEqual([])
+    // The other organization lists only its own held records, never this organization's.
+    const foreignList = await run(OTHER, () => reconciliation!.listReconciliationItems(OTHER))
+    if (foreignList.length) expect(await rows(`SELECT DISTINCT organization_id::text org FROM ue_ingestion_reconciliation_items WHERE id = ANY($1::uuid[])`, [foreignList.map((i) => i.id)])).toEqual([{ org: OTHER }])
+    expect(foreignList.some((i) => i.batchId === heldBatch)).toBe(false)
     await expect(run(OTHER, () => reconciliation!.openReconciliationItemForReview({ organizationId: OTHER, itemId: anyItem.id, viewedBy: IMPORTER }))).rejects.toThrow('RECONCILIATION_ITEM_NOT_FOUND')
     await expect(run(OTHER, () => reconciliation!.decideReconciliationItem({ organizationId: OTHER, itemId: anyItem.id, decision: 'reject', reason: 'Not ours', operationId: randomUUID(), decidedBy: IMPORTER })))
       .rejects.toThrow('RECONCILIATION_ITEM_NOT_FOUND')

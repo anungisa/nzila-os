@@ -147,7 +147,7 @@
     "public.user_signatures",
     "public.workplace_incidents"
   ],
-  "sourceSha256": "3040bb2ecc6dd2e85f8ab4ea959b06d365aa3a6ef5c4f85d55a6da2d9fa651d2",
+  "sourceSha256": "0bb01f657c1b8e63f480a30c7c9f97fec596a9bc9e69897471c8dec2a3782fbe",
   "tables": [
     {
       "databaseCollation": {
@@ -82679,6 +82679,63 @@
             "deterministic": true
           },
           "generated": ""
+        },
+        {
+          "name": "authority_kind",
+          "type": {
+            "kind": "b",
+            "name": "varchar",
+            "schema": "pg_catalog",
+            "element": null,
+            "modifier": 24,
+            "dimensions": 0,
+            "domainBase": null,
+            "enumLabels": [],
+            "domainChecks": [],
+            "domainNotNull": false,
+            "domainModifier": -1
+          },
+          "default": null,
+          "dropped": false,
+          "notNull": false,
+          "ordinal": 11,
+          "identity": "",
+          "sequence": null,
+          "collation": {
+            "name": "pg_catalog.default",
+            "ctype": null,
+            "collate": null,
+            "version": null,
+            "encoding": -1,
+            "provider": "d",
+            "icuLocale": null,
+            "deterministic": true
+          },
+          "generated": ""
+        },
+        {
+          "name": "authority_ref",
+          "type": {
+            "kind": "b",
+            "name": "uuid",
+            "schema": "pg_catalog",
+            "element": null,
+            "modifier": -1,
+            "dimensions": 0,
+            "domainBase": null,
+            "enumLabels": [],
+            "domainChecks": [],
+            "domainNotNull": false,
+            "domainModifier": -1
+          },
+          "default": null,
+          "dropped": false,
+          "notNull": false,
+          "ordinal": 12,
+          "identity": "",
+          "sequence": null,
+          "collation": null,
+          "generated": ""
         }
       ],
       "constraints": [
@@ -82699,6 +82756,30 @@
           "validated": true,
           "deferrable": false,
           "expression": "((((person_role)::text = 'member'::text) AND (authority_basis IS NULL)) OR (((person_role)::text = 'representative'::text) AND ((authority_basis IS NULL) OR ((authority_basis)::text = ANY ((ARRAY['current_mandate'::character varying, 'historical_only'::character varying])::text[])))))",
+          "parentColumns": [],
+          "inheritanceCount": 0,
+          "nullsNotDistinct": false,
+          "exclusionOperators": []
+        },
+        {
+          "kind": "c",
+          "name": "ue_ingestion_person_resolutions_authority_ref_check",
+          "local": true,
+          "match": " ",
+          "delete": " ",
+          "parent": null,
+          "update": " ",
+          "columns": [
+            "authority_kind",
+            "authority_ref",
+            "person_role",
+            "authority_basis"
+          ],
+          "deferred": false,
+          "noInherit": false,
+          "validated": true,
+          "deferrable": false,
+          "expression": "(((authority_kind IS NULL) = (authority_ref IS NULL)) AND ((authority_kind IS NULL) OR (((person_role)::text = 'representative'::text) AND ((authority_basis)::text = 'current_mandate'::text) AND ((authority_kind)::text = ANY ((ARRAY['steward_appointment'::character varying, 'office_mandate'::character varying])::text[])))))",
           "parentColumns": [],
           "inheritanceCount": 0,
           "nullsNotDistinct": false,

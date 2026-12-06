@@ -509,8 +509,9 @@ async function writeGrievanceRecord(
   for (const person of [people.member, people.representative]) {
     if (person.status !== 'resolved') continue;
     await tx.execute(sql`
-      INSERT INTO ue_ingestion_person_resolutions (organization_id, batch_id, grievance_id, external_case_id, person_role, user_id, method, authority_basis)
-      VALUES (${opts.organizationId}::uuid, ${batchId}::uuid, ${grievanceId}::uuid, ${externalId}, ${person.role}, ${person.userId}, ${person.method}, ${person.authorityBasis ?? null})
+      INSERT INTO ue_ingestion_person_resolutions (organization_id, batch_id, grievance_id, external_case_id, person_role, user_id, method, authority_basis, authority_kind, authority_ref)
+      VALUES (${opts.organizationId}::uuid, ${batchId}::uuid, ${grievanceId}::uuid, ${externalId}, ${person.role}, ${person.userId}, ${person.method}, ${person.authorityBasis ?? null},
+        ${person.authority?.kind ?? null}, ${person.authority?.ref ?? null}::uuid)
     `);
   }
 

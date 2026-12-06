@@ -7,7 +7,10 @@
  *     path under canonical V2); or
  *   - a source person id (grievant_external_id, representative_external_id) that an administrator declared in the
  *     crosswalk, which must name exactly one directory user, itself an active member.
- * A representative must also hold a representative capacity (steward, chief steward or officer) in that membership.
+ * A representative is current only on a governed instrument they hold in this organization today (platform 0127): an active
+ * steward appointment approved through the authority kernel and in term, or a live executive-office mandate. Membership
+ * capacity, a historical position, the import data or an administrator's role never makes one; the storage guard checks the
+ * named instrument again at insert.
  * Names, e-mail addresses and a raw assigned_to are never used to find anyone. A person who does not resolve to exactly
  * one active member is not guessed: the record is quarantined with the reason. A raw assigned_to without a governed
  * representative identity is quarantined too (REPRESENTATIVE_UNGOVERNED). A record that names no member identity at all
@@ -25,19 +28,45 @@ export type PersonRole = 'member' | 'representative';
 export type PersonQuarantineReason = 'PERSON_UNRESOLVED' | 'PERSON_AMBIGUOUS' | 'PERSON_CONFLICT' | 'NOT_A_REPRESENTATIVE' | 'REPRESENTATIVE_UNGOVERNED';
 
 /**
- * How a linked representative stands today. `current_mandate`: an active representative capacity in the organization now.
+ * How a linked representative stands today. `current_mandate`: a governed instrument they hold now (`authority`).
  * `historical_only`: the source names them as the case's representative, a reviewer decided that is history only, and they
- * hold no representative capacity now. Neither assigns the case or grants anything: an import confers no authority.
+ * hold no such instrument now. Neither assigns the case or grants anything: an import confers no authority.
  */
 export type RepresentativeAuthorityBasis = 'current_mandate' | 'historical_only';
+export interface RepresentativeAuthority { kind: 'steward_appointment' | 'office_mandate'; ref: string }
 
 export type PersonResolution =
-  | { status: 'resolved'; role: PersonRole; userId: string; method: 'directory' | 'crosswalk'; authorityBasis?: RepresentativeAuthorityBasis }
+  | { status: 'resolved'; role: PersonRole; userId: string; method: 'directory' | 'crosswalk'; authorityBasis?: RepresentativeAuthorityBasis; authority?: RepresentativeAuthority }
   | { status: 'historical'; role: 'representative'; sourceValue: string }
   | { status: 'absent'; role: PersonRole }
   | { status: 'quarantined'; role: PersonRole; reason: PersonQuarantineReason };
 
-const REPRESENTATIVE_CAPACITIES = new Set(['steward', 'chief_steward', 'officer']);
+/**
+ * The governed instrument that makes this person a current representative in this organization today, or null. Read in the
+ * caller's tenant transaction; the same conditions are the storage guard's (platform 0127).
+ */
+export async function currentRepresentativeAuthority(organizationId: string, userId: string): Promise<RepresentativeAuthority | null> {
+  const appointments = (await db.execute(sql`
+    SELECT s.id::text AS id FROM steward_assignments s
+      JOIN ue_authority_approval_requests r
+        ON r.organization_id = s.organization_id AND r.subject_type = 'steward_appointment' AND r.subject_id = s.id
+       AND r.status = 'satisfied' AND s.appointed_by = 'approval_request:' || r.id::text
+     WHERE s.organization_id = ${organizationId}::uuid AND s.steward_id = ${userId} AND s.status = 'active'
+       AND s.start_date <= current_date AND (s.end_date IS NULL OR s.end_date >= current_date)
+     ORDER BY s.start_date DESC, s.id LIMIT 1
+  `)) as unknown as Array<{ id: string }>;
+  if (appointments[0]) return { kind: 'steward_appointment', ref: appointments[0].id };
+  const offices = (await db.execute(sql`
+    SELECT m.id::text AS id FROM ue_authority_mandates m
+     WHERE m.organization_id = ${organizationId}::uuid AND m.principal_user_id = ${userId} AND m.kind = 'executive_office'
+       AND m.status = 'active' AND m.revoked_at IS NULL AND m.effective_at <= clock_timestamp()
+       AND (m.expires_at IS NULL OR m.expires_at > clock_timestamp())
+       AND (NOT m.requires_acceptance OR EXISTS (SELECT 1 FROM ue_authority_acceptances a
+         WHERE a.organization_id = m.organization_id AND a.instrument_type = 'mandate' AND a.instrument_id = m.id))
+     ORDER BY m.effective_at DESC, m.id LIMIT 1
+  `)) as unknown as Array<{ id: string }>;
+  return offices[0] ? { kind: 'office_mandate', ref: offices[0].id } : null;
+}
 
 async function activeCapacities(organizationId: string, userId: string): Promise<readonly string[] | null> {
   const memberships = await activeMembershipSource(drizzleExecutor(db as unknown as RLSTx), organizationId, [userId]);
@@ -77,11 +106,13 @@ async function resolveOne(
   }
   const capacities = await activeCapacities(organizationId, candidate!);
   if (!capacities) return { status: 'quarantined', role, reason: 'PERSON_UNRESOLVED' };
-  if (role === 'representative' && !capacities.some((c) => REPRESENTATIVE_CAPACITIES.has(c))) {
+  if (role === 'member') return { status: 'resolved', role, userId: candidate!, method };
+  const authority = await currentRepresentativeAuthority(organizationId, candidate!);
+  if (!authority) {
     if (historicalOnly) return { status: 'resolved', role, userId: candidate!, method, authorityBasis: 'historical_only' };
     return { status: 'quarantined', role, reason: 'NOT_A_REPRESENTATIVE' };
   }
-  return { status: 'resolved', role, userId: candidate!, method, ...(role === 'representative' ? { authorityBasis: 'current_mandate' as const } : {}) };
+  return { status: 'resolved', role, userId: candidate!, method, authorityBasis: 'current_mandate', authority };
 }
 
 /**
