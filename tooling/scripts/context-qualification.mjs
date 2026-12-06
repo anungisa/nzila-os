@@ -51,8 +51,8 @@ export async function qualify(cwd,{repoChecks=false,env=process.env}={}) {
     ['structure',node,[scripts+'context-structure.mjs',candidate],true],
     ['knowledge',node,[scripts+'context-knowledge.mjs',candidate],true]
   ]
-  const scripts={lint:'lint',typecheck:'typecheck','test-fast':'test:fast','governance-audit':'governance:audit','validate-docs':'validate:docs'}
-  if(repoChecks)commands.push(...REPO_CHECKS.map(id=>[id,'pnpm',[scripts[id]]]))
+  const repoScripts={lint:'lint',typecheck:'typecheck','test-fast':'test:fast','governance-audit':'governance:audit','validate-docs':'validate:docs'}
+  if(repoChecks)commands.push(...REPO_CHECKS.map(id=>[id,'pnpm',[repoScripts[id]]]))
   if(commands.map(c=>c[0]).join(',')!==[...REQUIRED_CHECKS,...(repoChecks?REPO_CHECKS:[])].join(','))throw Error('Check registry mismatch')
   const checks=[]
   for(const [id,command,args,json] of commands){
