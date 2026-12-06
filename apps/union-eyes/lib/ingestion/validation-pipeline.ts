@@ -58,6 +58,8 @@ export interface IngestionGrievanceRecord {
     file_type?: string;
     /** The SHA-256 (lowercase hex) the source declares for the file's bytes; verification compares fetched bytes with it. */
     sha256?: string;
+    /** The source system's own confidentiality label; applied only through an explicit confidentiality mapping. */
+    confidentiality_label?: string;
   }>;
   assigned_to?: string;
   filed_by?: string;
@@ -67,6 +69,19 @@ export interface IngestionGrievanceRecord {
   representative_user_id?: string;
   representative_external_id?: string;
   source_system?: string;
+  /** The source system's own confidentiality label for the case; applied only through an explicit confidentiality mapping. */
+  confidentiality_label?: string;
+  /** Documentary history the source holds (historical-accounting.ts). Kept as history; it never becomes a current deadline, consent, signature or authority. */
+  historical?: HistoricalSourceElements;
+}
+
+/** A dated historical element of a source record. `source_id` is the source system's own identifier for it. */
+export interface HistoricalSourceElements {
+  deadlines?: Array<{ name: string; due_at: string; status?: string; source_id?: string }>;
+  decisions?: Array<{ decision: string; decided_at: string; decided_by?: string; source_id?: string }>;
+  consents?: Array<{ purpose: string; given_at: string; withdrawn_at?: string; source_id?: string }>;
+  signatures?: Array<{ signer: string; signed_at: string; document_ref?: string; method?: string; source_id?: string }>;
+  authority_instruments?: Array<{ holder: string; role: string; effective_at: string; ended_at?: string; source_id?: string }>;
 }
 
 // ─── Valid Enums ─────────────────────────────────────────────────────────────
@@ -137,6 +152,10 @@ export function computeRecordFingerprint(record: IngestionGrievanceRecord): stri
     representativeExternal: record.representative_external_id,
     timeline: record.timeline,
     documents: record.documents,
+    // Absent on records that carry neither, so the fingerprint of every earlier import is unchanged.
+    confidentiality: record.confidentiality_label,
+    historical: record.historical,
+    extra: sourceExtras(record),
   })).digest('hex');
 }
 
@@ -165,7 +184,18 @@ export function computeTimelineEventHash(event: {
 export interface ImportValueMapping {
   priority?: Record<string, string>;
   step?: Record<string, string>;
+  /** Source confidentiality label -> platform privacy label. An unmapped label is held for reconciliation, never defaulted down. */
+  confidentiality?: Record<string, ImportPrivacyLabel>;
+  /** Source fields the import contract does not name that a reviewer accepted as documentary history (kept, never interpreted). */
+  documentaryFields?: string[];
+  /** A reviewer's decision that a source representative without a current representative capacity is history only: recorded, never assigned. */
+  representativeHistoricalOnly?: boolean;
+  /** Cases whose re-import conflict a reviewer decided in favour of the source (replay only; prior values are kept for reversal). */
+  overwriteConflicts?: string[];
 }
+
+export const IMPORT_PRIVACY_LABELS = ['public_internal', 'team_confidential', 'lro_confidential', 'privileged', 'case_restricted', 'highly_sensitive'] as const;
+export type ImportPrivacyLabel = typeof IMPORT_PRIVACY_LABELS[number];
 
 export const STATUS_MAPPING_VERSION = 'status-aliases-v1';
 
@@ -174,7 +204,39 @@ export function importMappingDigest(mapping: ImportValueMapping | undefined): st
     status: STATUS_MAPPING_VERSION,
     priority: mapping?.priority ?? {},
     step: mapping?.step ?? {},
+    // Absent from a mapping without them, so the digest of every earlier mapping is unchanged.
+    confidentiality: mapping?.confidentiality,
+    documentaryFields: mapping?.documentaryFields ? [...mapping.documentaryFields].sort() : undefined,
+    representativeHistoricalOnly: mapping?.representativeHistoricalOnly || undefined,
+    overwriteConflicts: mapping?.overwriteConflicts ? [...mapping.overwriteConflicts].sort() : undefined,
   })).digest('hex');
+}
+
+/** The record fields the import contract names; anything else a source sends is accounted for, never silently dropped (MIG-04). */
+export const KNOWN_RECORD_FIELDS: ReadonlySet<string> = new Set([
+  'external_case_id', 'grievance_number', 'type', 'status', 'priority', 'step', 'title', 'description', 'grievant_name', 'grievant_email',
+  'organization_id', 'incident_date', 'filed_date', 'timeline', 'documents', 'assigned_to', 'filed_by', 'grievant_user_id', 'grievant_external_id',
+  'representative_user_id', 'representative_external_id', 'source_system', 'confidentiality_label', 'historical',
+]);
+const KNOWN_TIMELINE_FIELDS: ReadonlySet<string> = new Set(['date', 'action', 'actor', 'notes']);
+const KNOWN_DOCUMENT_FIELDS: ReadonlySet<string> = new Set(['external_id', 'name', 'file_url', 'file_type', 'sha256', 'confidentiality_label']);
+
+function sourceExtras(record: IngestionGrievanceRecord): Record<string, unknown> | undefined {
+  const extras = Object.entries(record).filter(([key, value]) => value !== undefined && !KNOWN_RECORD_FIELDS.has(key));
+  return extras.length ? Object.fromEntries(extras) : undefined;
+}
+
+/** The paths of every element of a record the import contract does not name (top level, timeline entries, documents). */
+export function unsupportedRecordElements(record: IngestionGrievanceRecord): string[] {
+  const raw = record as unknown as Record<string, unknown>;
+  const paths = Object.keys(raw).filter((key) => raw[key] !== undefined && !KNOWN_RECORD_FIELDS.has(key));
+  (record.timeline ?? []).forEach((event, index) => {
+    for (const key of Object.keys(event ?? {})) if (!KNOWN_TIMELINE_FIELDS.has(key)) paths.push(`timeline[${index}].${key}`);
+  });
+  (record.documents ?? []).forEach((doc, index) => {
+    for (const key of Object.keys(doc ?? {})) if (!KNOWN_DOCUMENT_FIELDS.has(key)) paths.push(`documents[${index}].${key}`);
+  });
+  return paths.sort();
 }
 
 type Resolved = { value: string | null; error?: string };

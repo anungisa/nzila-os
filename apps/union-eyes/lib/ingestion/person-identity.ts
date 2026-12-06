@@ -24,8 +24,16 @@ import type { IngestionGrievanceRecord } from './validation-pipeline';
 export type PersonRole = 'member' | 'representative';
 export type PersonQuarantineReason = 'PERSON_UNRESOLVED' | 'PERSON_AMBIGUOUS' | 'PERSON_CONFLICT' | 'NOT_A_REPRESENTATIVE' | 'REPRESENTATIVE_UNGOVERNED';
 
+/**
+ * How a linked representative stands today. `current_mandate`: an active representative capacity in the organization now.
+ * `historical_only`: the source names them as the case's representative, a reviewer decided that is history only, and they
+ * hold no representative capacity now. Neither assigns the case or grants anything: an import confers no authority.
+ */
+export type RepresentativeAuthorityBasis = 'current_mandate' | 'historical_only';
+
 export type PersonResolution =
-  | { status: 'resolved'; role: PersonRole; userId: string; method: 'directory' | 'crosswalk' }
+  | { status: 'resolved'; role: PersonRole; userId: string; method: 'directory' | 'crosswalk'; authorityBasis?: RepresentativeAuthorityBasis }
+  | { status: 'historical'; role: 'representative'; sourceValue: string }
   | { status: 'absent'; role: PersonRole }
   | { status: 'quarantined'; role: PersonRole; reason: PersonQuarantineReason };
 
@@ -51,6 +59,7 @@ async function resolveOne(
   role: PersonRole,
   userId: string | undefined,
   externalId: string | undefined,
+  historicalOnly = false,
 ): Promise<PersonResolution> {
   const direct = userId?.trim() || undefined;
   const external = externalId?.trim() || undefined;
@@ -69,21 +78,30 @@ async function resolveOne(
   const capacities = await activeCapacities(organizationId, candidate!);
   if (!capacities) return { status: 'quarantined', role, reason: 'PERSON_UNRESOLVED' };
   if (role === 'representative' && !capacities.some((c) => REPRESENTATIVE_CAPACITIES.has(c))) {
+    if (historicalOnly) return { status: 'resolved', role, userId: candidate!, method, authorityBasis: 'historical_only' };
     return { status: 'quarantined', role, reason: 'NOT_A_REPRESENTATIVE' };
   }
-  return { status: 'resolved', role, userId: candidate!, method };
+  return { status: 'resolved', role, userId: candidate!, method, ...(role === 'representative' ? { authorityBasis: 'current_mandate' as const } : {}) };
 }
 
-/** Resolves a record's member and representative; never writes. */
+/**
+ * Resolves a record's member and representative; never writes. `representativeHistoricalOnly` is a reviewer's reconciliation
+ * decision (never an importer's default): a representative without a current capacity, or a raw assigned_to, is then kept as
+ * history instead of holding the record.
+ */
 export async function resolveRecordPeople(
   organizationId: string,
   sourceSystem: string,
   record: IngestionGrievanceRecord,
+  options: { representativeHistoricalOnly?: boolean } = {},
 ): Promise<{ member: PersonResolution; representative: PersonResolution }> {
+  const historicalOnly = options.representativeHistoricalOnly === true;
   const member = await resolveOne(organizationId, sourceSystem, 'member', record.grievant_user_id, record.grievant_external_id);
-  let representative = await resolveOne(organizationId, sourceSystem, 'representative', record.representative_user_id, record.representative_external_id);
+  let representative = await resolveOne(organizationId, sourceSystem, 'representative', record.representative_user_id, record.representative_external_id, historicalOnly);
   if (representative.status === 'absent' && record.assigned_to?.trim()) {
-    representative = { status: 'quarantined', role: 'representative', reason: 'REPRESENTATIVE_UNGOVERNED' };
+    representative = historicalOnly
+      ? { status: 'historical', role: 'representative', sourceValue: record.assigned_to.trim() }
+      : { status: 'quarantined', role: 'representative', reason: 'REPRESENTATIVE_UNGOVERNED' };
   }
   return { member, representative };
 }

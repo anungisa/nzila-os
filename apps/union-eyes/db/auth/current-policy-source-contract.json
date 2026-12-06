@@ -1,8 +1,8 @@
 {
   "version": "UE_COMPLETE_SOURCE_POLICIES_PG16/1",
   "postgresMajor": 16,
-  "sourceSha256": "df9e2a12ef3b60e0dadfdf86a735096be4a83052d9dbf7e115802c61502efe45",
-  "schemaTypesSha256": "1694c05c9957575a18c9da108063ed08c94d82468a8ac82462e3e4d4345a0c10",
+  "sourceSha256": "c919a3f02711ec6652e689aad986f8cccdf5a4cbbb41a5f38279cc09406ec2ab",
+  "schemaTypesSha256": "ee82e32930f6248becf628e3b6deeda2173fe321ab14d96ac00c272de8adc915",
   "policies": [
     {
       "schema": "public",
@@ -6819,7 +6819,7 @@
         "union_eyes_runtime"
       ],
       "using": null,
-      "check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((batch_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ingestion_batches v2_fk\n  WHERE (v2_fk.id = ue_ingestion_batch_manifests.batch_id)))) AND ((predecessor_batch_id IS NULL) OR ue_v2_visible_parent_f1cdb707155ad670(predecessor_batch_id)) AND ((source_manifest_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_ingestion_source_manifests v2_fk\n  WHERE (v2_fk.id = ue_ingestion_batch_manifests.source_manifest_id))))))"
+      "check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((batch_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ingestion_batches v2_fk\n  WHERE (v2_fk.id = ue_ingestion_batch_manifests.batch_id)))) AND ((predecessor_batch_id IS NULL) OR ue_v2_visible_parent_f1cdb707155ad670(predecessor_batch_id)) AND ((source_manifest_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_ingestion_source_manifests v2_fk\n  WHERE (v2_fk.id = ue_ingestion_batch_manifests.source_manifest_id)))) AND ((subject_batch_id IS NULL) OR ue_v2_visible_parent_f1cdb707155ad670(subject_batch_id))))"
     },
     {
       "schema": "public",
@@ -6843,11 +6843,47 @@
         "union_eyes_runtime"
       ],
       "using": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-      "check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((batch_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ingestion_batches v2_fk\n  WHERE (v2_fk.id = ue_ingestion_batch_manifests.batch_id)))) AND ((predecessor_batch_id IS NULL) OR ue_v2_visible_parent_f1cdb707155ad670(predecessor_batch_id)) AND ((source_manifest_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_ingestion_source_manifests v2_fk\n  WHERE (v2_fk.id = ue_ingestion_batch_manifests.source_manifest_id))))))"
+      "check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((batch_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ingestion_batches v2_fk\n  WHERE (v2_fk.id = ue_ingestion_batch_manifests.batch_id)))) AND ((predecessor_batch_id IS NULL) OR ue_v2_visible_parent_f1cdb707155ad670(predecessor_batch_id)) AND ((source_manifest_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_ingestion_source_manifests v2_fk\n  WHERE (v2_fk.id = ue_ingestion_batch_manifests.source_manifest_id)))) AND ((subject_batch_id IS NULL) OR ue_v2_visible_parent_f1cdb707155ad670(subject_batch_id))))"
     },
     {
       "schema": "public",
       "table": "ue_ingestion_batch_manifests",
+      "name": "ue_v2_verified_business_session",
+      "command": "*",
+      "permissive": false,
+      "roles": [
+        "union_eyes_runtime"
+      ],
+      "using": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+      "check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)"
+    },
+    {
+      "schema": "public",
+      "table": "ue_ingestion_historical_artefacts",
+      "name": "ue_v2_insert",
+      "command": "a",
+      "permissive": true,
+      "roles": [
+        "union_eyes_runtime"
+      ],
+      "using": null,
+      "check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((organization_id IS NULL) OR (batch_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_ingestion_batch_manifests v2_fk\n  WHERE ((v2_fk.organization_id = ue_ingestion_historical_artefacts.organization_id) AND (v2_fk.batch_id = ue_ingestion_historical_artefacts.batch_id)))))))"
+    },
+    {
+      "schema": "public",
+      "table": "ue_ingestion_historical_artefacts",
+      "name": "ue_v2_select",
+      "command": "r",
+      "permissive": true,
+      "roles": [
+        "union_eyes_runtime"
+      ],
+      "using": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+      "check": null
+    },
+    {
+      "schema": "public",
+      "table": "ue_ingestion_historical_artefacts",
       "name": "ue_v2_verified_business_session",
       "command": "*",
       "permissive": false,
@@ -6956,6 +6992,54 @@
     {
       "schema": "public",
       "table": "ue_ingestion_quarantined_records",
+      "name": "ue_v2_verified_business_session",
+      "command": "*",
+      "permissive": false,
+      "roles": [
+        "union_eyes_runtime"
+      ],
+      "using": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+      "check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)"
+    },
+    {
+      "schema": "public",
+      "table": "ue_ingestion_reconciliation_items",
+      "name": "ue_v2_insert",
+      "command": "a",
+      "permissive": true,
+      "roles": [
+        "union_eyes_runtime"
+      ],
+      "using": null,
+      "check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((organization_id IS NULL) OR (batch_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_ingestion_batch_manifests v2_fk\n  WHERE ((v2_fk.organization_id = ue_ingestion_reconciliation_items.organization_id) AND (v2_fk.batch_id = ue_ingestion_reconciliation_items.batch_id))))) AND ((organization_id IS NULL) OR (replay_batch_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_ingestion_batch_manifests v2_fk\n  WHERE ((v2_fk.organization_id = ue_ingestion_reconciliation_items.organization_id) AND (v2_fk.batch_id = ue_ingestion_reconciliation_items.replay_batch_id)))))))"
+    },
+    {
+      "schema": "public",
+      "table": "ue_ingestion_reconciliation_items",
+      "name": "ue_v2_select",
+      "command": "r",
+      "permissive": true,
+      "roles": [
+        "union_eyes_runtime"
+      ],
+      "using": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+      "check": null
+    },
+    {
+      "schema": "public",
+      "table": "ue_ingestion_reconciliation_items",
+      "name": "ue_v2_update",
+      "command": "w",
+      "permissive": true,
+      "roles": [
+        "union_eyes_runtime"
+      ],
+      "using": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+      "check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((organization_id IS NULL) OR (batch_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_ingestion_batch_manifests v2_fk\n  WHERE ((v2_fk.organization_id = ue_ingestion_reconciliation_items.organization_id) AND (v2_fk.batch_id = ue_ingestion_reconciliation_items.batch_id))))) AND ((organization_id IS NULL) OR (replay_batch_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_ingestion_batch_manifests v2_fk\n  WHERE ((v2_fk.organization_id = ue_ingestion_reconciliation_items.organization_id) AND (v2_fk.batch_id = ue_ingestion_reconciliation_items.replay_batch_id)))))))"
+    },
+    {
+      "schema": "public",
+      "table": "ue_ingestion_reconciliation_items",
       "name": "ue_v2_verified_business_session",
       "command": "*",
       "permissive": false,

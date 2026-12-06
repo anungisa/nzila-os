@@ -98,11 +98,18 @@ describe('current workflow CHECK constraints survive canonical source generation
       'grievance_representation_records.ue_case_decision_payload_ck',
       'grievance_representation_records.ue_case_decision_sequence_ck',
     ])
-    const currentChecks = new Map([...packetChecks, ...decisionChecks])
-    expect(currentChecks.size).toBe(5)
+    // 0122 replaces only the 0108 member fact domain, widening it with the membership_category facet.
+    const categorySql = readFileSync(path.join(root, 'apps/union-eyes/db/migrations-platform/0122_member_category_fact.sql'), 'utf8')
+    const categoryParsed = await parseSql(categorySql)
+    if (!categoryParsed.ok) throw new Error(categoryParsed.message)
+    const categoryChecks = checks(categoryParsed.statements)
+    expect([...categoryChecks.keys()]).toEqual(['ue_member_lifecycle_events.ue_member_fact_domain'])
+    const currentChecks = new Map([...packetChecks, ...decisionChecks, ...categoryChecks])
+    expect(currentChecks.size).toBe(6)
     const replacements = new Set([
       'grievance_representation_records.grievance_representation_records_parent_ck',
       'grievance_representation_records.grievance_representation_records_record_kind_check',
+      'ue_member_lifecycle_events.ue_member_fact_domain',
     ])
     const replaced: string[] = []
     const missing: string[] = []

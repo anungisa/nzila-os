@@ -53,12 +53,15 @@ async function manifestResponder(query: unknown): Promise<unknown[]> {
   const text = textOf(query);
   const meta = (await settled(7))?.[0];
   const documents = (await settled(4))?.[0]?.cnt ?? 0;
+  // Every record of the batch is accounted for (it succeeded or is held for review), as a clean import leaves it.
+  if (text.includes(') settled')) return [{ n: meta?.total_records ?? 0 }];
   if (text.includes('FROM ue_ingestion_batch_manifests m')) {
     if (manifestState.manifest === 'absent' || !meta) return [];
     return [{
       source_system: 'legacy', source_manifest_id: manifestState.manifest === 'no-source' ? null : 'manifest-1', predecessor_batch_id: null,
       record_count: meta.total_records, succeeded: manifestState.manifest === 'unsealed' ? null : meta.succeeded,
       failed: manifestState.manifest === 'unsealed' ? null : meta.failed, sealed: manifestState.manifest !== 'unsealed', successor_batch_id: null,
+      outcome_digest: null, kind: 'import',
     }];
   }
   if (text.includes('FROM ue_ingestion_source_manifests')) {

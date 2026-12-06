@@ -4,10 +4,10 @@
   "scope": "app/api mutation exports (POST/PUT/PATCH/DELETE)",
   "proxyAuthenticatesApi": false,
   "summary": {
-    "mutationExports": 1023,
+    "mutationExports": 1027,
     "byClass": {
       "CAPABILITY_TOKEN": 22,
-      "GUARDED_SESSION": 709,
+      "GUARDED_SESSION": 713,
       "PUBLIC_INTAKE_GUARDED": 4,
       "PUBLIC_REGISTRY": 3,
       "REFUSAL_STUB": 282,
@@ -15,7 +15,7 @@
       "UNCLASSIFIED": 2
     },
     "guardedWithRouteTest": 610,
-    "guardedWithoutRouteTest": 99,
+    "guardedWithoutRouteTest": 103,
     "unclassified": [],
     "reviewedUnclassified": [
       "POST /api/icra/telemetry",
@@ -260,6 +260,24 @@
       "testFiles": 2
     },
     {
+      "route": "/api/admin/ingest/batches/[id]/replay",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
+      "testFiles": 0
+    },
+    {
+      "route": "/api/admin/ingest/batches/[id]/resume",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
+      "testFiles": 0
+    },
+    {
+      "route": "/api/admin/ingest/batches/[id]/reverse",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
+      "testFiles": 0
+    },
+    {
       "route": "/api/admin/ingest/documents/[documentId]/verify",
       "method": "POST",
       "class": "GUARDED_SESSION",
@@ -276,6 +294,12 @@
       "method": "POST",
       "class": "GUARDED_SESSION",
       "testFiles": 1
+    },
+    {
+      "route": "/api/admin/ingest/reconciliation/[id]",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
+      "testFiles": 0
     },
     {
       "route": "/api/admin/ingest/retry",

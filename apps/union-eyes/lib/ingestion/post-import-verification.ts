@@ -20,6 +20,7 @@ import { db } from '@/db/db';
 import { sql } from 'drizzle-orm';
 import { logger } from '@/lib/logger';
 import { sourceAdmissionExists } from './document-admission-contract';
+import { batchOutcomeDigest, settledRecordIndexesSql } from './batch-ingest';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -49,6 +50,10 @@ export interface VerificationResult {
     successorBatchId: string | null;
     /** Records refused because a member or representative did not resolve through governed identity (MIG-06). */
     quarantinedRecords: number;
+    /** Records held for review (platform 0124), by state: an open or decided item is not yet settled. */
+    reconciliation: { open: number; decided: number; resolved: number };
+    /** Historical artefacts the batch kept beside its cases (documentary history and governed transformations). */
+    historicalArtefacts: number;
   };
 }
 
@@ -197,12 +202,12 @@ export async function verifyImportBatch(batchId: string): Promise<VerificationRe
   // §12.9: The batch's own manifest (MIG-11): present, sealed, and agreeing with the batch's counts.
   const [manifest] = await db.execute(sql`
     SELECT m.source_system, m.source_manifest_id::text AS source_manifest_id, m.predecessor_batch_id::text AS predecessor_batch_id,
-      m.record_count, m.succeeded, m.failed, m.sealed_at IS NOT NULL AS sealed,
+      m.record_count, m.succeeded, m.failed, m.sealed_at IS NOT NULL AS sealed, m.outcome_digest, m.kind,
       (SELECT s.batch_id::text FROM ue_ingestion_batch_manifests s WHERE s.predecessor_batch_id = m.batch_id) AS successor_batch_id
     FROM ue_ingestion_batch_manifests m
     WHERE m.batch_id = ${batchId}::uuid
   `) as Array<{ source_system: string; source_manifest_id: string | null; predecessor_batch_id: string | null; record_count: number;
-    succeeded: number | null; failed: number | null; sealed: boolean; successor_batch_id: string | null }>;
+    succeeded: number | null; failed: number | null; sealed: boolean; successor_batch_id: string | null; outcome_digest: string | null; kind: string }>;
   if (!manifest) {
     checks.push({ check: 'batch_manifest_missing', severity: 'error', message: 'The batch has no manifest in this organization\'s scope' });
   } else {
@@ -279,6 +284,46 @@ export async function verifyImportBatch(batchId: string): Promise<VerificationRe
     checks.push({ check: 'records_quarantined', severity: 'error', message: `${quarantinedRecords} record(s) were quarantined because a member or representative did not resolve to exactly one active member`, count: quarantinedRecords });
   }
 
+  // §12.13: Every source record has an accountable disposition (platform 0124): it succeeded, or it is held for review, in this
+  // batch or a resume of it. A record with neither (an interrupted batch) is unaccounted until a resume accounts for it. Items not yet resolved keep the batch open.
+  const [reconciliation] = await db.execute(sql`
+    SELECT count(*) FILTER (WHERE state = 'open')::int AS open, count(*) FILTER (WHERE state = 'decided')::int AS decided,
+      count(*) FILTER (WHERE state = 'resolved')::int AS resolved
+    FROM ue_ingestion_reconciliation_items WHERE batch_id = ${batchId}::uuid
+  `) as Array<{ open: number; decided: number; resolved: number }>;
+  const reconciliationCounts = reconciliation ?? { open: 0, decided: 0, resolved: 0 };
+  if (reconciliationCounts.open + reconciliationCounts.decided > 0) {
+    checks.push({ check: 'reconciliation_unresolved', severity: 'error', message: `${reconciliationCounts.open + reconciliationCounts.decided} record(s) are held for review and not yet resolved`, count: reconciliationCounts.open + reconciliationCounts.decided });
+  }
+  if (manifest && manifest.kind !== 'reversal') {
+    const [accounted] = await db.execute(sql`
+      SELECT count(*)::int AS n FROM (${settledRecordIndexesSql(batchId)}) settled
+    `) as Array<{ n: number }>;
+    const unaccounted = manifest.record_count - (accounted?.n ?? 0);
+    if (unaccounted > 0) {
+      checks.push({ check: 'records_unaccounted', severity: 'error', message: `${unaccounted} record(s) neither imported nor held for review`, count: unaccounted });
+    }
+  }
+  // A reversal that needed a case transition its administrator holds no case authority for is not complete until that case's own
+  // authorized handler has withdrawn it through the governed transition: the reversal never forces it (case-domain guard).
+  if (manifest?.kind === 'reversal') {
+    const [awaiting] = await db.execute(sql`
+      SELECT count(*)::int AS n FROM ingestion_records r JOIN grievances g ON g.id = r.entity_id
+      WHERE r.batch_id = ${batchId}::uuid AND r.error_message IN ('CASE_TRANSITION_AUTHORITY_REQUIRED', 'PRIMARY_CASE_HANDLER_REQUIRED')
+        AND g.status NOT IN ('withdrawn', 'closed', 'rejected', 'denied', 'closed_no_case')
+    `) as Array<{ n: number }>;
+    if ((awaiting?.n ?? 0) > 0) {
+      checks.push({ check: 'reversal_awaiting_case_authority', severity: 'error', message: `${awaiting!.n} case(s) the reversal could not withdraw await their authorized case handler`, count: awaiting!.n });
+    }
+  }
+  // The sealed per-record outcomes still read as they were sealed: nothing rewrote a record's outcome since.
+  if (manifest?.outcome_digest && manifest.outcome_digest !== await batchOutcomeDigest(batchId)) {
+    checks.push({ check: 'batch_outcome_digest_mismatch', severity: 'error', message: 'The per-record outcomes no longer match the digest sealed into the batch manifest' });
+  }
+  const [artefacts] = await db.execute(sql`
+    SELECT count(*)::int AS n FROM ue_ingestion_historical_artefacts WHERE batch_id = ${batchId}::uuid
+  `) as Array<{ n: number }>;
+
   const passed = !checks.some((c) => c.severity === 'error');
 
   const result: VerificationResult = {
@@ -297,6 +342,8 @@ export async function verifyImportBatch(batchId: string): Promise<VerificationRe
       predecessorBatchId: manifest?.predecessor_batch_id ?? null,
       successorBatchId: manifest?.successor_batch_id ?? null,
       quarantinedRecords,
+      reconciliation: reconciliationCounts,
+      historicalArtefacts: artefacts?.n ?? 0,
     },
   };
 

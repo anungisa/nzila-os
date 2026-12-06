@@ -210,6 +210,10 @@ export const ueIngestionBatchManifests = pgTable('ue_ingestion_batch_manifests',
   outcome: varchar('outcome', { length: 20 }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   sealedAt: timestamp('sealed_at', { withTimezone: true }),
+  // Platform 0124: the chain's kinds and the sealed per-record outcome digest.
+  kind: varchar('kind', { length: 20 }).notNull().default('import'),
+  subjectBatchId: uuid('subject_batch_id'),
+  outcomeDigest: varchar('outcome_digest', { length: 64 }),
 }, (table) => [
   uniqueIndex('ue_ingestion_batch_manifests_org_batch_idx').on(table.organizationId, table.batchId),
   uniqueIndex('ue_ingestion_batch_manifests_successor_idx').on(table.predecessorBatchId).where(sql`predecessor_batch_id IS NOT NULL`),
@@ -223,6 +227,11 @@ export const ueIngestionBatchManifests = pgTable('ue_ingestion_batch_manifests',
   foreignKey({ name: 'ue_ingestion_batch_manifests_batch_fk', columns: [table.batchId], foreignColumns: [ingestionBatches.id] }),
   foreignKey({ name: 'ue_ingestion_batch_manifests_predecessor_fk', columns: [table.predecessorBatchId], foreignColumns: [table.batchId] }),
   foreignKey({ name: 'ue_ingestion_batch_manifests_source_fk', columns: [table.sourceManifestId], foreignColumns: [ueIngestionSourceManifests.id] }),
+  uniqueIndex('ue_ingestion_batch_manifests_reversal_idx').on(table.subjectBatchId).where(sql`kind = 'reversal'`),
+  check('ue_ingestion_batch_manifests_kind_check', sql`${table.kind} IN ('import', 'resume', 'replay', 'reversal') AND (${table.kind} = 'import') = (${table.subjectBatchId} IS NULL)
+  AND (${table.subjectBatchId} IS NULL OR ${table.subjectBatchId} <> ${table.batchId})`),
+  check('ue_ingestion_batch_manifests_outcome_digest_check', sql`${table.outcomeDigest} IS NULL OR (${table.outcomeDigest} ~ '^[0-9a-f]{64}$' AND ${table.sealedAt} IS NOT NULL)`),
+  foreignKey({ name: 'ue_ingestion_batch_manifests_subject_fk', columns: [table.subjectBatchId], foreignColumns: [table.batchId] }),
 ]);
 
 export const ueIngestionRecordProvenance = pgTable('ue_ingestion_record_provenance', {
@@ -239,10 +248,13 @@ export const ueIngestionRecordProvenance = pgTable('ue_ingestion_record_provenan
   mappedPriority: varchar('mapped_priority', { length: 20 }).notNull(),
   mappedStep: varchar('mapped_step', { length: 20 }),
   observedAt: timestamp('observed_at', { withTimezone: true }).notNull(),
+  /** The case's values before this import changed them (platform 0124); null when the import created the case. */
+  priorState: jsonb('prior_state').$type<Record<string, unknown>>(),
 }, (table) => [
   uniqueIndex('ue_ingestion_record_provenance_batch_case_idx').on(table.batchId, table.externalCaseId),
   index('ue_ingestion_record_provenance_case_idx').on(table.organizationId, table.grievanceId),
   check('ue_ingestion_record_provenance_fingerprint_check', sql`${table.recordFingerprint} ~ '^[0-9a-f]{64}$'`),
+  check('ue_ingestion_record_provenance_prior_check', sql`${table.priorState} IS NULL OR jsonb_typeof(${table.priorState}) = 'object'`),
   foreignKey({ name: 'ue_ingestion_record_provenance_batch_fk', columns: [table.organizationId, table.batchId], foreignColumns: [ueIngestionBatchManifests.organizationId, ueIngestionBatchManifests.batchId] }),
 ]);
 
@@ -300,10 +312,14 @@ export const ueIngestionPersonResolutions = pgTable('ue_ingestion_person_resolut
   userId: varchar('user_id', { length: 255 }).notNull(),
   method: varchar('method', { length: 20 }).notNull(),
   resolvedAt: timestamp('resolved_at', { withTimezone: true }).notNull().defaultNow(),
+  /** A representative's present authority as the kernel showed it at import (platform 0124). The import confers none. */
+  authorityBasis: varchar('authority_basis', { length: 20 }),
 }, (table) => [
   uniqueIndex('ue_ingestion_person_resolutions_case_role_idx').on(table.batchId, table.externalCaseId, table.personRole),
   check('ue_ingestion_person_resolutions_role_check', sql`${table.personRole} IN ('member', 'representative')`),
   check('ue_ingestion_person_resolutions_method_check', sql`${table.method} IN ('directory', 'crosswalk')`),
+  check('ue_ingestion_person_resolutions_authority_check', sql`(${table.personRole} = 'member' AND ${table.authorityBasis} IS NULL)
+  OR (${table.personRole} = 'representative' AND (${table.authorityBasis} IS NULL OR ${table.authorityBasis} IN ('current_mandate', 'historical_only')))`),
   foreignKey({ name: 'ue_ingestion_person_resolutions_batch_fk', columns: [table.organizationId, table.batchId], foreignColumns: [ueIngestionBatchManifests.organizationId, ueIngestionBatchManifests.batchId] }),
 ]);
 
@@ -324,6 +340,78 @@ export const ueIngestionQuarantinedRecords = pgTable('ue_ingestion_quarantined_r
     'PERSON_UNRESOLVED', 'PERSON_AMBIGUOUS', 'PERSON_CONFLICT', 'NOT_A_REPRESENTATIVE', 'REPRESENTATIVE_UNGOVERNED')`),
   check('ue_ingestion_quarantined_records_fingerprint_check', sql`${table.recordFingerprint} ~ '^[0-9a-f]{64}$'`),
   foreignKey({ name: 'ue_ingestion_quarantined_records_batch_fk', columns: [table.organizationId, table.batchId], foreignColumns: [ueIngestionBatchManifests.organizationId, ueIngestionBatchManifests.batchId] }),
+]);
+
+// ─── Historical import accounting (platform 0124, RLS scoped 0087) ──────────
+
+export const ueIngestionHistoricalArtefacts = pgTable('ue_ingestion_historical_artefacts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  organizationId: uuid('organization_id').notNull(),
+  batchId: uuid('batch_id').notNull(),
+  grievanceId: uuid('grievance_id').notNull(),
+  externalCaseId: varchar('external_case_id', { length: 255 }).notNull(),
+  family: varchar('family', { length: 30 }).notNull(),
+  classification: varchar('classification', { length: 30 }).notNull(),
+  sourceValue: jsonb('source_value').$type<Record<string, unknown>>().notNull(),
+  sourceDigest: varchar('source_digest', { length: 64 }).notNull(),
+  sourceOccurredAt: timestamp('source_occurred_at', { withTimezone: true }),
+  recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex('ue_ingestion_historical_artefacts_element_idx').on(table.organizationId, table.grievanceId, table.family, table.sourceDigest),
+  index('ue_ingestion_historical_artefacts_case_idx').on(table.organizationId, table.grievanceId),
+  check('ue_ingestion_historical_artefacts_family_check', sql`${table.family} IN (
+    'deadline', 'decision', 'consent', 'signature', 'authority_instrument', 'confidentiality_label', 'source_field')`),
+  check('ue_ingestion_historical_artefacts_classification_check', sql`${table.classification} IN ('documentary', 'governed_transformation')
+    AND (${table.classification} = 'governed_transformation') = (${table.family} = 'confidentiality_label')`),
+  check('ue_ingestion_historical_artefacts_dated_check', sql`${table.family} IN ('confidentiality_label', 'source_field') OR ${table.sourceOccurredAt} IS NOT NULL`),
+  check('ue_ingestion_historical_artefacts_value_check', sql`jsonb_typeof(${table.sourceValue}) = 'object' AND octet_length(${table.sourceValue}::text) <= 16384`),
+  check('ue_ingestion_historical_artefacts_digest_check', sql`${table.sourceDigest} ~ '^[0-9a-f]{64}$'`),
+  foreignKey({ name: 'ue_ingestion_historical_artefacts_batch_fk', columns: [table.organizationId, table.batchId], foreignColumns: [ueIngestionBatchManifests.organizationId, ueIngestionBatchManifests.batchId] }),
+]);
+
+export const ueIngestionReconciliationItems = pgTable('ue_ingestion_reconciliation_items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  organizationId: uuid('organization_id').notNull(),
+  batchId: uuid('batch_id').notNull(),
+  recordIndex: integer('record_index').notNull(),
+  externalCaseId: varchar('external_case_id', { length: 255 }).notNull(),
+  reasonCode: varchar('reason_code', { length: 40 }).notNull(),
+  detail: jsonb('detail').$type<Record<string, unknown>>().notNull(),
+  /** The source record, encrypted by lib/encryption (EncryptionService.encryptToString). */
+  sourceCiphertext: text('source_ciphertext').notNull(),
+  recordFingerprint: varchar('record_fingerprint', { length: 64 }).notNull(),
+  state: varchar('state', { length: 20 }).notNull().default('open'),
+  decision: varchar('decision', { length: 20 }),
+  decisionMapping: jsonb('decision_mapping').$type<Record<string, unknown>>(),
+  decisionReason: text('decision_reason'),
+  decidedBy: text('decided_by'),
+  decidedAt: timestamp('decided_at', { withTimezone: true }),
+  operationId: uuid('operation_id'),
+  receiptDigest: varchar('receipt_digest', { length: 64 }),
+  replayBatchId: uuid('replay_batch_id'),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex('ue_ingestion_reconciliation_items_record_idx').on(table.batchId, table.recordIndex),
+  uniqueIndex('ue_ingestion_reconciliation_items_operation_idx').on(table.organizationId, table.operationId).where(sql`operation_id IS NOT NULL`),
+  index('ue_ingestion_reconciliation_items_open_idx').on(table.organizationId, table.state, table.createdAt),
+  check('ue_ingestion_reconciliation_items_reason_check', sql`${table.reasonCode} IN (
+    'PERSON_UNRESOLVED', 'PERSON_AMBIGUOUS', 'PERSON_CONFLICT', 'NOT_A_REPRESENTATIVE', 'REPRESENTATIVE_UNGOVERNED',
+    'UNSUPPORTED_FIELD', 'UNSUPPORTED_ARTEFACT', 'ARTEFACT_UNDATED', 'CONFIDENTIALITY_UNMAPPED', 'REIMPORT_CONFLICT')`),
+  check('ue_ingestion_reconciliation_items_payload_check', sql`jsonb_typeof(${table.detail}) = 'object' AND octet_length(${table.sourceCiphertext}) BETWEEN 16 AND 2097152`),
+  check('ue_ingestion_reconciliation_items_fingerprint_check', sql`${table.recordFingerprint} ~ '^[0-9a-f]{64}$'`),
+  check('ue_ingestion_reconciliation_items_state_check', sql`(${table.state} = 'open' AND ${table.decision} IS NULL AND ${table.decisionMapping} IS NULL AND ${table.decisionReason} IS NULL AND ${table.decidedBy} IS NULL
+      AND ${table.decidedAt} IS NULL AND ${table.operationId} IS NULL AND ${table.receiptDigest} IS NULL AND ${table.replayBatchId} IS NULL AND ${table.resolvedAt} IS NULL)
+    OR (${table.state} IN ('decided', 'resolved') AND ${table.decision} IN ('replay', 'keep_platform', 'reject')
+      AND length(btrim(${table.decisionReason})) BETWEEN 3 AND 2000 AND ${table.decidedBy} IS NOT NULL AND ${table.decidedAt} IS NOT NULL
+      AND ${table.operationId} IS NOT NULL AND ${table.receiptDigest} ~ '^[0-9a-f]{64}$'
+      AND (${table.decision} <> 'keep_platform' OR ${table.reasonCode} = 'REIMPORT_CONFLICT')
+      AND (${table.decisionMapping} IS NULL OR jsonb_typeof(${table.decisionMapping}) = 'object')
+      AND (${table.state} = 'resolved') = (${table.resolvedAt} IS NOT NULL)
+      AND (${table.state} = 'decided') = (${table.decision} = 'replay' AND ${table.replayBatchId} IS NULL)
+      AND (${table.replayBatchId} IS NULL OR ${table.decision} = 'replay'))`),
+  foreignKey({ name: 'ue_ingestion_reconciliation_items_batch_fk', columns: [table.organizationId, table.batchId], foreignColumns: [ueIngestionBatchManifests.organizationId, ueIngestionBatchManifests.batchId] }),
+  foreignKey({ name: 'ue_ingestion_reconciliation_items_replay_fk', columns: [table.organizationId, table.replayBatchId], foreignColumns: [ueIngestionBatchManifests.organizationId, ueIngestionBatchManifests.batchId] }),
 ]);
 
 // ─── Type Exports ────────────────────────────────────────────────────────────

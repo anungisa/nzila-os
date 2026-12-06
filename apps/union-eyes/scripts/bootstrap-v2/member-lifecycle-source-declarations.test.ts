@@ -36,6 +36,7 @@ it('requires actual application exports and all four physical FK mappings before
 })
 it('requires all23 immutable CHECK expressions under the actual strict collector comparison', () => {
   const source = readFileSync(new URL('../../db/migrations-platform/0108_member_lifecycle_facts.sql', import.meta.url), 'utf8')
+  const superseding = readFileSync(new URL('../../db/migrations-platform/0122_member_category_fact.sql', import.meta.url), 'utf8')
   const dialect = new PgDialect()
   const entries = declarations.map(table => {
     const c = getTableConfig(table), matchTable = new RegExp(`CREATE TABLE public\\.${c.name}\\s*\\(`).exec(source)
@@ -51,6 +52,11 @@ it('requires all23 immutable CHECK expressions under the actual strict collector
         if (!quoted) { if (body[i] === '(') depth++; if (body[i] === ')') depth-- }
       }
       constraints.push({name: match[1], kind: 'CheckConstraint', sql: 'CHECK(' + body.slice(begin, i - 1) + ')'})
+    }
+    // A later released migration that drops and re-adds a constraint of this family is its current text (0122 widens ue_member_fact_domain).
+    for (const constraint of constraints) {
+      const replaced = new RegExp(`ADD CONSTRAINT ${constraint.name} (CHECK\\([\\s\\S]*?\\));\\n`).exec(superseding)
+      if (replaced && superseding.includes(`DROP CONSTRAINT ${constraint.name};`)) constraint.sql = replaced[1]
     }
     return {symbol: c.name, model: {table: c.name, constraints: [], databaseConstraints: constraints} as unknown as CurrentModel, checks: Object.fromEntries(c.checks.map(check => [check.name, {name: check.name, value: dialect.sqlToQuery(check.value).sql}]))}
   })

@@ -445,6 +445,9 @@ export async function* iterateRuntimeSecurityReports(
     // Imported person identity (platform 0098): governed directory resolution and a quarantined unresolved member.
     ue_ingestion_person_resolutions: { person_role: 'member', method: 'directory' },
     ue_ingestion_quarantined_records: { person_role: 'member', reason_code: 'PERSON_UNRESOLVED', record_fingerprint: 'd'.repeat(64) },
+    // Historical import accounting (platform 0124): a documentary deadline and an open reconciliation item.
+    ue_ingestion_historical_artefacts: { family: 'deadline', classification: 'documentary', source_value: { toPostgres: () => '{}', toJSON: () => ({}) }, source_digest: 'e'.repeat(64), source_occurred_at: '2025-01-01T00:00:00Z' },
+    ue_ingestion_reconciliation_items: { reason_code: 'UNSUPPORTED_FIELD', detail: { toPostgres: () => '{}', toJSON: () => ({}) }, source_ciphertext: 'c'.repeat(32), record_fingerprint: 'f'.repeat(64), state: 'open' },
     ue_authority_resource_relationships: { origin: 'explicit' },
     // Procedural rules (platform 0090): values pinned to the tables' CHECK constraints.
     procedural_rule_sources: { source_kind: 'statute', language: 'en', effective_from: '2026-01-01' },

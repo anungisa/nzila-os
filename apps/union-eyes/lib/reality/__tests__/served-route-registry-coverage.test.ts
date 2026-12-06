@@ -37,6 +37,12 @@ const SERVED_FAMILIES: Readonly<Record<string, readonly string[]>> = {
     'app/api/admin/ingest/person-crosswalk',
     'app/api/admin/ingest/documents',
   ],
+  'historical import accounting and reconciliation': [
+    'app/api/admin/ingest/reconciliation',
+    'app/api/admin/ingest/batches/[id]/replay',
+    'app/api/admin/ingest/batches/[id]/resume',
+    'app/api/admin/ingest/batches/[id]/reverse',
+  ],
   'member lifecycle, transfers and identity review': [
     'app/api/members/[id]/lifecycle',
     'app/api/membership-transfers',

@@ -120,9 +120,11 @@
       "public.ue_hs_intake_followups",
       "public.ue_imported_document_evidence",
       "public.ue_ingestion_batch_manifests",
+      "public.ue_ingestion_historical_artefacts",
       "public.ue_ingestion_person_crosswalk",
       "public.ue_ingestion_person_resolutions",
       "public.ue_ingestion_quarantined_records",
+      "public.ue_ingestion_reconciliation_items",
       "public.ue_ingestion_record_provenance",
       "public.ue_ingestion_source_manifests",
       "public.ue_institution_exit_receipts",
@@ -146,12 +148,12 @@
       "public.user_signatures",
       "public.workplace_incidents"
     ],
-    "programmesSha256": "8573b98cf14b7fd7cc85358d1f03d78caa65578c1295aa3ac4353a28223d68c6",
-    "sourceSha256": "df9e2a12ef3b60e0dadfdf86a735096be4a83052d9dbf7e115802c61502efe45",
-    "schemaTypesSha256": "1694c05c9957575a18c9da108063ed08c94d82468a8ac82462e3e4d4345a0c10",
-    "physicalSourceSha256": "426f4ec5650c523dba4ae498b2584cd6d0f220f7b79a0cbd710a457872005e53"
+    "programmesSha256": "18fc883c3654b5f5f5c01dad2aa5440b76428bcd6e381d77c27fe89327d5d6e2",
+    "sourceSha256": "c919a3f02711ec6652e689aad986f8cccdf5a4cbbb41a5f38279cc09406ec2ab",
+    "schemaTypesSha256": "ee82e32930f6248becf628e3b6deeda2173fe321ab14d96ac00c272de8adc915",
+    "physicalSourceSha256": "24a161c2865adae97d5e5ddb8002876d07c47cddc3910c411201dad8abe3b58d"
   },
-  "freshGeometryArtifactSha256": "2ab13ea8c8dd645beeb91ac4f456d37360697995ab40447dfade69b1717aa2b5",
+  "freshGeometryArtifactSha256": "5642bb4c0e782de7e84886e3b8182b7385fb41e2089238771b0b347506e01915",
   "predecessorGeometryArtifactSha256": "9628f2db1f176a8f73344d195e3d309ec4e4d25d2e53d7ec53dec38d9fba6c39",
   "geometryInputs": {
     "baseline": {
@@ -105236,12 +105238,22 @@
       {
         "phase": "function",
         "object": "ue_ingestion_batch_manifest_guard()",
-        "sqlSha256": "c5615a3d98854b0c0fd34c4e38bed5a165d91c93c77dd361e66d5917a16f5883"
+        "sqlSha256": "a7d0605589cfc1c1cdfea48491af0341c7db6e7555b73501424c084855d01759"
       },
       {
         "phase": "function",
         "object": "ue_ingestion_batch_manifest_guard()",
         "sqlSha256": "33cdc9a2d9ed0ff1197629d90cba8d91cdbdef5acb73666a4aa8adb02488e323"
+      },
+      {
+        "phase": "function",
+        "object": "ue_ingestion_historical_artefact_guard()",
+        "sqlSha256": "f2cd699577da24a99fb0cbc7149937b38007b81af3dee52655d9831f53eaa39e"
+      },
+      {
+        "phase": "function",
+        "object": "ue_ingestion_historical_artefact_guard()",
+        "sqlSha256": "90c818e6ea69432dad85fbbdcba5d103397b2d3d3399ee01ec1044121b9948c2"
       },
       {
         "phase": "function",
@@ -105252,6 +105264,16 @@
         "phase": "function",
         "object": "ue_ingestion_immutable_guard()",
         "sqlSha256": "bfeb373cf9dd8af3d632f75afbc813181a73196795bbdde89b38610a9ec994a7"
+      },
+      {
+        "phase": "function",
+        "object": "ue_ingestion_reconciliation_guard()",
+        "sqlSha256": "69a6c0e87f755f4445af4b8258c7fd2b0239fe2ad89252314a53fa0880532fbe"
+      },
+      {
+        "phase": "function",
+        "object": "ue_ingestion_reconciliation_guard()",
+        "sqlSha256": "c1291b127e22d571f3f0c3f64c9be7264badfb05d23d278426833662dea7a360"
       },
       {
         "phase": "function",
@@ -113261,7 +113283,7 @@
       {
         "phase": "table",
         "object": "public.ue_ingestion_batch_manifests",
-        "sqlSha256": "5baedd82edab04e12c13e211a2fa7b490de21986e089796877041411f1589f77"
+        "sqlSha256": "45a4441625e0508a3cc803ed34ab2340671217ab45d052a20cd05fd73d419be9"
       },
       {
         "phase": "table",
@@ -113272,6 +113294,21 @@
         "phase": "table",
         "object": "public.ue_ingestion_batch_manifests",
         "sqlSha256": "df1ad432590c502d9dff486cb245ebec38ca6a06201e0634b8d3bd712682dba3"
+      },
+      {
+        "phase": "table",
+        "object": "public.ue_ingestion_historical_artefacts",
+        "sqlSha256": "5ce30906a43d37fe70a2192e4ee081f4d3f329336d507141c501f511d81cf345"
+      },
+      {
+        "phase": "table",
+        "object": "public.ue_ingestion_historical_artefacts",
+        "sqlSha256": "0cbfa6904465f7adf6212ddfe0a8f6ef04af93967831f9810b4c04d75fce6a70"
+      },
+      {
+        "phase": "table",
+        "object": "public.ue_ingestion_historical_artefacts",
+        "sqlSha256": "620fcf1ce56cdc1d4846da90cace69c38599531d33066ea0d37bc854e581ed91"
       },
       {
         "phase": "table",
@@ -113291,7 +113328,7 @@
       {
         "phase": "table",
         "object": "public.ue_ingestion_person_resolutions",
-        "sqlSha256": "c2c6bdbadf5070a0b2936bc8e9bc1faad61d1df0cb85de07320b0e164ef83cbf"
+        "sqlSha256": "bc3e27ac84a6ec265e0724e349e5d8eb4eaafc228ba870a0983f1437a45071ac"
       },
       {
         "phase": "table",
@@ -113320,8 +113357,23 @@
       },
       {
         "phase": "table",
+        "object": "public.ue_ingestion_reconciliation_items",
+        "sqlSha256": "d27019b9bcadfeffa91414877809785fbd62ed027508129496e1bf36578e8379"
+      },
+      {
+        "phase": "table",
+        "object": "public.ue_ingestion_reconciliation_items",
+        "sqlSha256": "7819d9eb80b7606de7def3a2a8209ce6b11c50d9c0e5b04552ca014e9bd0cf51"
+      },
+      {
+        "phase": "table",
+        "object": "public.ue_ingestion_reconciliation_items",
+        "sqlSha256": "802ea649d4325fe47f60af9c32f40777aff4695bced522d003f3c55b26d0e99a"
+      },
+      {
+        "phase": "table",
         "object": "public.ue_ingestion_record_provenance",
-        "sqlSha256": "e1f0fb097c89a25401f60429ab9b4a4c9245419d9cfea1b5fcd317cc06dc5960"
+        "sqlSha256": "002b4c22b54dc3d47f6f6838e80afd1cf3496423a6d2ab53f65c6e3f0a511a6f"
       },
       {
         "phase": "table",
@@ -114290,6 +114342,11 @@
       },
       {
         "phase": "constraint",
+        "object": "ue_ingestion_historical_artefacts.ue_ingestion_historical_artefacts_pkey",
+        "sqlSha256": "6e38a80ecc45f25a04ff006063d5ea6f5fde8fdc4c6f04b70e7fb2611d202bb3"
+      },
+      {
+        "phase": "constraint",
         "object": "ue_ingestion_person_crosswalk.ue_ingestion_person_crosswalk_pkey",
         "sqlSha256": "97a5b51cb64f916ee2d15d9bd8f4c961c54e660e987877fec9d7c0b9daf99e44"
       },
@@ -114302,6 +114359,11 @@
         "phase": "constraint",
         "object": "ue_ingestion_quarantined_records.ue_ingestion_quarantined_records_pkey",
         "sqlSha256": "78f73a7537a569398cbea8215cc2767c9468d0a08dcf712737b6068b967fea55"
+      },
+      {
+        "phase": "constraint",
+        "object": "ue_ingestion_reconciliation_items.ue_ingestion_reconciliation_items_pkey",
+        "sqlSha256": "1e3d2fb43f38f255f52a031e5ef1501e15b6d76906eea0e35a8df5d0345bfd90"
       },
       {
         "phase": "constraint",
@@ -114785,6 +114847,11 @@
       },
       {
         "phase": "index",
+        "object": "public.ue_v2_ue_ingestion_batch_m_ue_ingestion_ba_3beeba867d4c",
+        "sqlSha256": "d5522636b9869a020553fc93f9dde6e342793b3fca67607aa2e759f07e3c0ddd"
+      },
+      {
+        "phase": "index",
         "object": "public.ue_v2_ue_ingestion_batch_m_ue_ingestion_ba_c14fcbb20eb9",
         "sqlSha256": "a2829de59cb7be0177722a519052398a59a9d4118cbdf23165caf32366ce1c9d"
       },
@@ -114792,6 +114859,16 @@
         "phase": "index",
         "object": "public.ue_v2_ue_ingestion_batch_m_ue_ingestion_ba_e47128be922a",
         "sqlSha256": "62411619ef38d53dc9642e09b0c51640eaf6e1dea86eda7c84089504e2695d4c"
+      },
+      {
+        "phase": "index",
+        "object": "public.ue_v2_ue_ingestion_histori_ue_ingestion_hi_22e7a8055b02",
+        "sqlSha256": "66b3839f551d6720f587cbdda141d7f819494cda521e5170f99616bd08069229"
+      },
+      {
+        "phase": "index",
+        "object": "public.ue_v2_ue_ingestion_histori_ue_ingestion_hi_6139bd0b4bf8",
+        "sqlSha256": "54bd464f9d561792d7079eac7cd9b07e8309657617f1b399f52f140aaf06b558"
       },
       {
         "phase": "index",
@@ -114807,6 +114884,21 @@
         "phase": "index",
         "object": "public.ue_v2_ue_ingestion_quarant_ue_ingestion_qu_2dc86e780f7a",
         "sqlSha256": "15b1663d65c8eb827f1c25229b59d9fb460605b842b912bb54f76ead92bb7e1f"
+      },
+      {
+        "phase": "index",
+        "object": "public.ue_v2_ue_ingestion_reconci_ue_ingestion_re_15469130aea1",
+        "sqlSha256": "8da44ec96611f44d90628b4f3b1e12c2ce341b978d58733c21aedd4e049741e2"
+      },
+      {
+        "phase": "index",
+        "object": "public.ue_v2_ue_ingestion_reconci_ue_ingestion_re_97dab77c570f",
+        "sqlSha256": "5500bb7bd75a3ed70328a3a9594f44433011dc2ad321a484bcbc4f27701541a1"
+      },
+      {
+        "phase": "index",
+        "object": "public.ue_v2_ue_ingestion_reconci_ue_ingestion_re_b7afc0d1cec8",
+        "sqlSha256": "953956f2dc1cf341eafbe616966dc9ba9442fda30cdf7bfcda857a2cd75eb025"
       },
       {
         "phase": "index",
@@ -115345,6 +115437,11 @@
       },
       {
         "phase": "trigger",
+        "object": "ue_ingestion_historical_artefacts.ue_ingestion_historical_artefacts_immutable",
+        "sqlSha256": "05a0a3f5047ace0e2adafbb3f2e45d7756c837fbbf11140ca047601630be0b2c"
+      },
+      {
+        "phase": "trigger",
         "object": "ue_ingestion_person_crosswalk.ue_ingestion_person_crosswalk_immutable",
         "sqlSha256": "284bf1f0364e6b7f15ee8a4d1d7f9aa3d888005bad77996f79c1f3543f551b95"
       },
@@ -115357,6 +115454,11 @@
         "phase": "trigger",
         "object": "ue_ingestion_quarantined_records.ue_ingestion_quarantined_records_immutable",
         "sqlSha256": "906430fdee5fcd5fa8f49f0012a27048c442f6410c6d7203a443fb900779f86e"
+      },
+      {
+        "phase": "trigger",
+        "object": "ue_ingestion_reconciliation_items.ue_ingestion_reconciliation_guard",
+        "sqlSha256": "1ba3bece1df7a4f68b1091d1c94eddfbdd224bca7edf749a9a87af940e4dc11a"
       },
       {
         "phase": "trigger",
@@ -115880,6 +115982,16 @@
       },
       {
         "phase": "fk constraint",
+        "object": "ue_ingestion_batch_manifests.ue_ingestion_batch_manifests_subject_fk",
+        "sqlSha256": "26836cfee07f25379383326ef0431b3d3490bc17eb37f4b1f1b211a23d405ced"
+      },
+      {
+        "phase": "fk constraint",
+        "object": "ue_ingestion_historical_artefacts.ue_ingestion_historical_artefacts_batch_fk",
+        "sqlSha256": "d90c39c597b60d522797d96d9526f5ac03afff4c12e4342e8c621c0875275f03"
+      },
+      {
+        "phase": "fk constraint",
         "object": "ue_ingestion_person_resolutions.ue_ingestion_person_resolutions_batch_fk",
         "sqlSha256": "bd4f5f1dd172e52f0f06232dd3250e06417d695e6927cbbf51093a412f6fdb0e"
       },
@@ -115887,6 +115999,16 @@
         "phase": "fk constraint",
         "object": "ue_ingestion_quarantined_records.ue_ingestion_quarantined_records_batch_fk",
         "sqlSha256": "8facff430b54bf305541320b5f1cdf19ce389ce01e6e8f3d4a60e653314eea67"
+      },
+      {
+        "phase": "fk constraint",
+        "object": "ue_ingestion_reconciliation_items.ue_ingestion_reconciliation_items_batch_fk",
+        "sqlSha256": "b7c279369780785706b24468e322c04d612594425ebf049dc92695bc01abfecb"
+      },
+      {
+        "phase": "fk constraint",
+        "object": "ue_ingestion_reconciliation_items.ue_ingestion_reconciliation_items_replay_fk",
+        "sqlSha256": "79cefa55fd83460e90776cd99752ca56eaf451f60a99ebf87d4d7ef0db71e555"
       },
       {
         "phase": "fk constraint",
@@ -120070,6 +120192,11 @@
       },
       {
         "phase": "row security",
+        "object": "public.ue_ingestion_historical_artefacts",
+        "sqlSha256": "61c7136e8a926736d8d6150c6afd9003119bda2ac7ecb39f13b088280f9b6a06"
+      },
+      {
+        "phase": "row security",
         "object": "public.ue_ingestion_person_crosswalk",
         "sqlSha256": "438718e0e6c48179791c8e255d5750456c6a7978619d6b3147ca1737ed2cc041"
       },
@@ -120082,6 +120209,11 @@
         "phase": "row security",
         "object": "public.ue_ingestion_quarantined_records",
         "sqlSha256": "05f28895d109d27501bbb75eea528f830caf6874b7eb86c868308bbc851003b5"
+      },
+      {
+        "phase": "row security",
+        "object": "public.ue_ingestion_reconciliation_items",
+        "sqlSha256": "10bfeb94200a2227b3a32d4c1fa856261cfd117008a619f06c4b2e7d085adb86"
       },
       {
         "phase": "row security",
@@ -120771,7 +120903,12 @@
       {
         "phase": "policy",
         "object": "public.ue_ingestion_batch_manifests.ue_v2_insert",
-        "sqlSha256": "66878f4ca17d7cea3fb85b471ebf738b80644f4fb848b17816319cb733028922"
+        "sqlSha256": "0dc8a6c6f0e675689ee2defc408302a06385fe5bca841bee89c73de902504630"
+      },
+      {
+        "phase": "policy",
+        "object": "public.ue_ingestion_historical_artefacts.ue_v2_insert",
+        "sqlSha256": "49979f5559c110975107038acd8ba3055b69647b3c78435f99d2542cd3493ae6"
       },
       {
         "phase": "policy",
@@ -120787,6 +120924,11 @@
         "phase": "policy",
         "object": "public.ue_ingestion_quarantined_records.ue_v2_insert",
         "sqlSha256": "24cbf0910ceb8398c3d38c4822d64f95e708786d9bf7d21514f51a677ac20e54"
+      },
+      {
+        "phase": "policy",
+        "object": "public.ue_ingestion_reconciliation_items.ue_v2_insert",
+        "sqlSha256": "04525f41b20f03ce064286c63bcfb55dc531cf05657f4a2e59804c029666d3c9"
       },
       {
         "phase": "policy",
@@ -121000,6 +121142,11 @@
       },
       {
         "phase": "policy",
+        "object": "public.ue_ingestion_historical_artefacts.ue_v2_select",
+        "sqlSha256": "1d3de56b4ba07600552849d742c9a07c8b27701ac13236d7508fb49522eb99d3"
+      },
+      {
+        "phase": "policy",
         "object": "public.ue_ingestion_person_crosswalk.ue_v2_select",
         "sqlSha256": "fb2fce928463e4650ca98248e0381487a3bdb47358503142c54f8a7313f0d0c1"
       },
@@ -121012,6 +121159,11 @@
         "phase": "policy",
         "object": "public.ue_ingestion_quarantined_records.ue_v2_select",
         "sqlSha256": "64164c01c45a2bf86560cad3b2f80e6713955b808374e5c8ce6d0f73b74caed3"
+      },
+      {
+        "phase": "policy",
+        "object": "public.ue_ingestion_reconciliation_items.ue_v2_select",
+        "sqlSha256": "78bf574e67c789cfc42d9fe8a804332b5b847ad092e9dadf8baa0a2a81d45f95"
       },
       {
         "phase": "policy",
@@ -121236,7 +121388,12 @@
       {
         "phase": "policy",
         "object": "public.ue_ingestion_batch_manifests.ue_v2_update",
-        "sqlSha256": "f863ad2f666954ae23a47ce252b61ba30be851ed7e56159b152caa05e60dcc06"
+        "sqlSha256": "47a2fdc84a3798f93db7d016733569604aa701b9a2a3ce44b930706f676c6ed1"
+      },
+      {
+        "phase": "policy",
+        "object": "public.ue_ingestion_reconciliation_items.ue_v2_update",
+        "sqlSha256": "88dcb29f2caf478192f12e36ca8e2b79db1a66b70ac2812a906f1af53021f1c3"
       },
       {
         "phase": "policy",
@@ -121390,6 +121547,11 @@
       },
       {
         "phase": "policy",
+        "object": "public.ue_ingestion_historical_artefacts.ue_v2_verified_business_session",
+        "sqlSha256": "fb30f239f72fc08a270a99a9b149287f7a2e5169419177b23f8d4e03feab8870"
+      },
+      {
+        "phase": "policy",
         "object": "public.ue_ingestion_person_crosswalk.ue_v2_verified_business_session",
         "sqlSha256": "d2c355ab38fc441608e23b93bcd9fcf22b77e60b835f1c3e4ae15824069ef9e1"
       },
@@ -121402,6 +121564,11 @@
         "phase": "policy",
         "object": "public.ue_ingestion_quarantined_records.ue_v2_verified_business_session",
         "sqlSha256": "4e94eae971c93e7c7b73b6f21ba0c020f6be6f17356c0bf694a5d22e86d69030"
+      },
+      {
+        "phase": "policy",
+        "object": "public.ue_ingestion_reconciliation_items.ue_v2_verified_business_session",
+        "sqlSha256": "804b00ff85e11f29721431a78b5151537728d98d07c309e17bbf54331d41381d"
       },
       {
         "phase": "policy",
@@ -126807,6 +126974,12 @@
       },
       {
         "phase": "reset-table-acl",
+        "object": "public.ue_ingestion_historical_artefacts",
+        "sqlSha256": "2e5dfa5903c0af6607f4241c6d584372a5a4760311599ad3a74ad3f4904fdaf9",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "reset-table-acl",
         "object": "public.ue_ingestion_person_crosswalk",
         "sqlSha256": "a8cd77c3fcc9c038f28825b4839a88251af65d1811cea84874b736ee5afddbc5",
         "role": "ue_v2_owner"
@@ -126821,6 +126994,12 @@
         "phase": "reset-table-acl",
         "object": "public.ue_ingestion_quarantined_records",
         "sqlSha256": "d179eabf4408af3c8a15fcdce137b98c5c2e6dd6db667beffb250bdb25bf41cd",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "reset-table-acl",
+        "object": "public.ue_ingestion_reconciliation_items",
+        "sqlSha256": "6c0478856ca053e6e33e7c902515fac1abcc88eab3b5ee6443a00ef21fc9834c",
         "role": "ue_v2_owner"
       },
       {
@@ -131811,8 +131990,20 @@
       },
       {
         "phase": "reset-function-acl",
+        "object": "ue_ingestion_historical_artefact_guard()",
+        "sqlSha256": "51f786cfda37cd2a1ab1bffb528e00963d30852bb88a28ed1c0a87bf029006b3",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "reset-function-acl",
         "object": "ue_ingestion_immutable_guard()",
         "sqlSha256": "4a3fbcda4f17685074c392534dabedbca74da0a915bd6452e3b7c3788acd1be8",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "reset-function-acl",
+        "object": "ue_ingestion_reconciliation_guard()",
+        "sqlSha256": "49b875afc2a70168120842cda0acc39d57fb04b428920cea07c5255d6e77bd69",
         "role": "ue_v2_owner"
       },
       {
@@ -134407,8 +134598,20 @@
       },
       {
         "phase": "target-acl",
+        "object": "public.FUNCTION ue_ingestion_historical_artefact_guard()",
+        "sqlSha256": "3d85f583361867ee2e14893969da236520565d9808cd1cf24af252e7aa05c4a1",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "target-acl",
         "object": "public.FUNCTION ue_ingestion_immutable_guard()",
         "sqlSha256": "085bb6cc57ff5702351a4f7c9cefd0ae7043e9e7a4beceac9ecf2facf46ec383",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "target-acl",
+        "object": "public.FUNCTION ue_ingestion_reconciliation_guard()",
+        "sqlSha256": "7df7710f2e88fe2a46569701dfffd3412bfa830932769e6919b7c039c0d82c2a",
         "role": "ue_v2_owner"
       },
       {
@@ -145597,6 +145800,12 @@
       },
       {
         "phase": "target-acl",
+        "object": "public.TABLE ue_ingestion_historical_artefacts",
+        "sqlSha256": "ce5828a2b5a71ce66cf80820ebf85e00168ac024d22df6d3f75597e3bd616c99",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "target-acl",
         "object": "public.TABLE ue_ingestion_person_crosswalk",
         "sqlSha256": "12eae77b0f7b06615ea69ce2c1599e11a76812287e465d648c37a7465077223d",
         "role": "ue_v2_owner"
@@ -145611,6 +145820,12 @@
         "phase": "target-acl",
         "object": "public.TABLE ue_ingestion_quarantined_records",
         "sqlSha256": "5b096e10b966899cf8b613ca1595f0f3a5ed18eec2a001a919767bbaa9a5f2d8",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "target-acl",
+        "object": "public.TABLE ue_ingestion_reconciliation_items",
+        "sqlSha256": "551fb58fcf5c4cc334efdbfdef2aefe78c5d9692342134c153c0f02b6afb7899",
         "role": "ue_v2_owner"
       },
       {
@@ -149802,7 +150017,7 @@
       }
     ]
   },
-  "managedGeometryArtifactSha256": "6e7ba16bd3e7f7eee0bcee08f6c96ef4bc3a5b7c62394983b6f9eea5aaba02ba",
+  "managedGeometryArtifactSha256": "b4f9ca0972d54ff35d24e12e4da236c15c09036f5808a951433e0558a35c6cf8",
   "originalMetadata": {
     "receiptDigest": "d52fb15ed7b7312cf90c093b7d6bf585b4e8e11cfab1208544d72cf9327b6903",
     "metadataDigest": "dc87163c33687fe9083721978b7edb98dccc3920e2e9e29dc6e8c2d277e0a8d3",

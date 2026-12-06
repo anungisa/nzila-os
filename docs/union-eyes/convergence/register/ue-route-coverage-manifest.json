@@ -1,8 +1,8 @@
 {
  "register": "UE-CONV-K-008",
  "summary": {
-  "routes": 1166,
-  "mutating": 813,
+  "routes": 1171,
+  "mutating": 817,
   "kernel": 118,
   "byGuard": {
    "ADMIN_AUTH": 7,
@@ -16,7 +16,7 @@
    "ROLE_AUTH": 104,
    "SESSION_AUTH": 67,
    "WEBHOOK_SIGNATURE": 5,
-   "WITH_API": 540,
+   "WITH_API": 545,
    "WITH_API_PUBLIC": 2
   },
   "mutatingByGuard": {
@@ -31,11 +31,11 @@
    "ROLE_AUTH": 56,
    "SESSION_AUTH": 40,
    "WEBHOOK_SIGNATURE": 5,
-   "WITH_API": 362
+   "WITH_API": 366
   },
   "mutatingByAudit": {
-   "ATOMIC": 180,
-   "ATOMIC_SERVICE": 237,
+   "ATOMIC": 181,
+   "ATOMIC_SERVICE": 240,
    "COMPUTE_ONLY": 34,
    "CRUD_ATOMIC": 80,
    "EXEMPT_BALLOT_SECRECY": 2,
@@ -49,7 +49,7 @@
    "CRUD_TENANT_TX": 80,
    "NONE": 385,
    "SYSTEM_CONTEXT": 59,
-   "TENANT_TX": 288
+   "TENANT_TX": 292
   }
  },
  "routes": [
@@ -566,6 +566,42 @@
    "audit": "COMPUTE_ONLY"
   },
   {
+   "route": "admin/ingest/batches/[id]/replay/route.ts",
+   "methods": [
+    "POST"
+   ],
+   "mutating": true,
+   "guard": "WITH_API",
+   "kernel": false,
+   "subordinate": null,
+   "data": "TENANT_TX",
+   "audit": "ATOMIC_SERVICE"
+  },
+  {
+   "route": "admin/ingest/batches/[id]/resume/route.ts",
+   "methods": [
+    "POST"
+   ],
+   "mutating": true,
+   "guard": "WITH_API",
+   "kernel": false,
+   "subordinate": null,
+   "data": "TENANT_TX",
+   "audit": "ATOMIC"
+  },
+  {
+   "route": "admin/ingest/batches/[id]/reverse/route.ts",
+   "methods": [
+    "POST"
+   ],
+   "mutating": true,
+   "guard": "WITH_API",
+   "kernel": false,
+   "subordinate": null,
+   "data": "TENANT_TX",
+   "audit": "ATOMIC_SERVICE"
+  },
+  {
    "route": "admin/ingest/batches/[id]/route.ts",
    "methods": [
     "GET"
@@ -624,6 +660,31 @@
    "subordinate": null,
    "data": "TENANT_TX",
    "audit": "ATOMIC_SERVICE"
+  },
+  {
+   "route": "admin/ingest/reconciliation/[id]/route.ts",
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "mutating": true,
+   "guard": "WITH_API",
+   "kernel": false,
+   "subordinate": null,
+   "data": "TENANT_TX",
+   "audit": "ATOMIC_SERVICE"
+  },
+  {
+   "route": "admin/ingest/reconciliation/route.ts",
+   "methods": [
+    "GET"
+   ],
+   "mutating": false,
+   "guard": "WITH_API",
+   "kernel": false,
+   "subordinate": null,
+   "data": "TENANT_TX",
+   "audit": "READ_ONLY"
   },
   {
    "route": "admin/ingest/retry/route.ts",

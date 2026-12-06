@@ -34,6 +34,8 @@ import { documentVersions } from '@/db/schema/documents-schema'
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
 
 const URL = process.env.UE_AUTHORITY_COMBINED_URL
+// The platform PII encryption service runs for real with a deterministic local test key (deployed runtimes require Key Vault).
+vi.hoisted(() => { process.env.TEST_ENCRYPTION_KEY ??= Buffer.alloc(32, 7).toString('base64') })
 const state = vi.hoisted(() => ({ tx: null as unknown,
   run: null as null | ((organizationId: string, work: (tx: unknown) => Promise<unknown>) => Promise<unknown>),
   blobs: new Map<string, Buffer>(), scan: vi.fn(),
@@ -64,6 +66,7 @@ vi.mock('@/lib/db/with-rls-context', () => ({ withRLSContext: async (
 } }))
 vi.mock('@/lib/security/clamav', () => ({ scanBufferWithClamAV: state.scan }))
 
+
 const ingest = URL ? await import('@/lib/ingestion/batch-ingest') : null
 const verification = URL ? await import('@/lib/ingestion/post-import-verification') : null
 const manifests = URL ? await import('@/lib/ingestion/source-manifest') : null
@@ -71,6 +74,7 @@ const evidence = URL ? await import('@/lib/ingestion/document-evidence') : null
 const identity = URL ? await import('@/lib/ingestion/person-identity') : null
 const intakeLifecycle = URL ? await import('@/lib/documents/intake-lifecycle') : null
 const admission = URL ? await import('@/lib/ingestion/document-admission') : null
+const reconciliation = URL ? await import('@/lib/ingestion/reconciliation') : null
 const storage: IntakeStorage = {
   put: async (key, bytes) => { if (state.blobs.has(key)) throw new Error('Immutable object key exists'); state.blobs.set(key, Buffer.from(bytes)) },
   read: async (key, max) => { const bytes = state.blobs.get(key); if (!bytes || bytes.length > max) throw new Error('Bounded storage read refused'); return Buffer.from(bytes) },
@@ -96,6 +100,7 @@ describe.skipIf(!URL)('the batch ingestion over the real grievance, document and
   let admin: pg.Client
   let client: ReturnType<typeof postgres>
   let run: <T>(organizationId: string, work: () => Promise<T>) => Promise<T>
+  let runAs: <T>(userId: string, organizationId: string, work: () => Promise<T>) => Promise<T>
 
   const record = (organizationId: string, externalId: string, extra: Record<string, unknown> = {}) => ({
     external_case_id: externalId,
@@ -123,10 +128,10 @@ describe.skipIf(!URL)('the batch ingestion over the real grievance, document and
     serializeRawDates(client)
     // The importer is a live administrator of each organization, and the import runs in the importer's own verified business session,
     // as the route's tenant transaction does (canonical V2: ue_v2_verified_business_session).
-    run = (organizationId, work) =>
-      withNativeCanonicalActor(IMPORTER, organizationId, (binding) => db.transaction(async (tx) => {
+    runAs = (userId, organizationId, work) =>
+      withNativeCanonicalActor(userId, organizationId, (binding) => db.transaction(async (tx) => {
         await tx.execute(sql.raw('SET LOCAL ROLE union_eyes_runtime'))
-        await tx.execute(sql`SELECT set_config('app.current_org_id', ${organizationId}, true), set_config('app.current_user_id', ${IMPORTER}, true)`)
+        await tx.execute(sql`SELECT set_config('app.current_org_id', ${organizationId}, true), set_config('app.current_user_id', ${userId}, true)`)
         await installNativeBusinessContext((statement) => tx.execute(statement), binding)
         state.tx = tx
         try {
@@ -135,6 +140,7 @@ describe.skipIf(!URL)('the batch ingestion over the real grievance, document and
           state.tx = null
         }
       }))
+    run = (organizationId, work) => runAs(IMPORTER, organizationId, work)
     state.run = (organizationId, work) => run(organizationId, () => work(state.tx))
     state.scan.mockResolvedValue({ status: 'clean', engine: 'clamav', scannedAt: '2026-11-29T20:00:00.000Z' })
     for (const [id, name] of [
@@ -208,6 +214,7 @@ describe.skipIf(!URL)('the batch ingestion over the real grievance, document and
     expect(verified.summary).toEqual({
       grievancesImported: 2, timelineEventsCreated: 1, documentsLinked: 2, orphanDocuments: 0, stuckRecords: 0,
       documentsContentVerified: 0, documentsReferenceOnly: 2, quarantinedRecords: 0, sourceManifestId: null, predecessorBatchId: null, successorBatchId: null,
+      reconciliation: { open: 0, decided: 0, resolved: 0 }, historicalArtefacts: 0,
     })
   })
 
@@ -599,7 +606,7 @@ describe.skipIf(!URL)('the batch ingestion over the real grievance, document and
   it('plans a dry run against what is stored and writes nothing at all (MIG-10)', async () => {
     const tables = ['grievances', 'grievance_timeline_events', 'documents', 'document_versions', 'document_links', 'ingestion_batches', 'ingestion_records',
       'ue_ingestion_batch_manifests', 'ue_ingestion_record_provenance', 'ue_imported_document_evidence', 'ue_ingestion_person_resolutions',
-      'ue_ingestion_quarantined_records', 'ue_ingestion_source_manifests', 'public.audit_logs']
+      'ue_ingestion_quarantined_records', 'ue_ingestion_source_manifests', 'ue_ingestion_historical_artefacts', 'ue_ingestion_reconciliation_items', 'public.audit_logs']
     const snapshot = async () => Object.fromEntries(await Promise.all(tables.map(async (t) => [t, (await rows(`SELECT count(*)::int n FROM ${t}`))[0].n])))
     const before = await snapshot()
     const declared = await run(ORG, () => manifests!.declareSourceManifest({ organizationId: ORG, sourceSystem: SOURCE, caseIds: ['C-1', 'DRY-NEW'], expectedDocumentCount: 0, declaredBy: IMPORTER }))
@@ -625,5 +632,314 @@ describe.skipIf(!URL)('the batch ingestion over the real grievance, document and
     expect(await snapshot()).toEqual(afterDeclare)
     expect(afterDeclare['ue_ingestion_source_manifests']).toBe(before['ue_ingestion_source_manifests'] + 1)
     expect((await rows(`SELECT title FROM grievances WHERE organization_id = $1 AND external_case_id = 'C-1' AND source_system = $2`, [ORG, SOURCE]))[0].title).not.toBe('Title only a dry run proposes')
+  })
+
+  // ─── Historical import accounting (MIG-04, MIG-06, MIG-11, MIG-12, INT-14; platform 0124) ───────────────────────────────────
+
+  const REVIEWER = `reviewer-${sfx}`
+  // Every table an import could misuse to manufacture a current deadline, consent, signature, mandate or authority.
+  const authoritySnapshot = async () => {
+    const tables = (await rows(`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+      AND table_name ~ '(deadline|consent|signature|mandate|delegation|authority|appointment|assignment|capacit)' AND table_name NOT LIKE 'ue_ingestion%' ORDER BY 1`)).map((r) => r.table_name as string)
+    expect(tables.length).toBeGreaterThan(20)
+    return Object.fromEntries(await Promise.all(tables.map(async (t) => [t, (await rows(`SELECT count(*)::int n FROM public.${t}`))[0].n])))
+  }
+  const decide = (itemId: string, decision: 'replay' | 'keep_platform' | 'reject', mapping?: Record<string, unknown>, operationId = randomUUID(), as = REVIEWER) =>
+    runAs(as, ORG, () => reconciliation!.decideReconciliationItem({ organizationId: ORG, itemId, decision, reason: `Reviewed: ${decision}`, mapping: mapping as never, operationId, decidedBy: as }))
+  // A refusal by a storage guard reaches the caller as the driver's failed query, with the guard's message on its cause.
+  const refusedBy = async (work: Promise<unknown>, code: string) => {
+    const error = await work.then(() => null, (e: unknown) => e as { message?: string; cause?: { message?: string } })
+    expect(error, `expected ${code}`).not.toBeNull()
+    expect(`${error!.message} ${error!.cause?.message ?? ''}`).toContain(code)
+  }
+  const items = async (batchId: string) => rows(`SELECT id::text id, external_case_id, reason_code, detail, state, decision, source_ciphertext, replay_batch_id::text replay_batch_id FROM ue_ingestion_reconciliation_items WHERE batch_id = $1 ORDER BY record_index`, [batchId])
+
+  let heldBatch: string
+
+  it('accounts for every element: canonical fields, documentary history, governed confidentiality, and holds the rest for review with the source retained', async () => {
+    await seedDeclaredCanonicalActor(admin, REVIEWER, ORG, 'admin')
+    const before = await authoritySnapshot()
+    const historical = {
+      deadlines: [{ name: 'Step 2 reply', due_at: '2025-03-01', status: 'missed', source_id: 'DL-9' }],
+      decisions: [{ decision: 'Referred to arbitration', decided_at: '2025-04-02', decided_by: 'Former executive' }],
+      consents: [{ purpose: 'Disclosure to employer', given_at: '2025-02-01', withdrawn_at: '2025-05-01' }],
+      signatures: [{ signer: 'Pat Member', signed_at: '2025-01-20', document_ref: 'D-H1', method: 'wet ink' }],
+      authority_instruments: [{ holder: 'Former steward', role: 'steward', effective_at: '2023-01-01', ended_at: '2024-12-31' }],
+    }
+    const result = await importAs(ORG, [
+      record(ORG, 'H-1', { historical, confidentiality_label: 'CONF', documents: [{ external_id: 'DH-1', name: 'Medical note.pdf', file_type: 'pdf', confidentiality_label: 'PRIV' }] }),
+      record(ORG, 'H-2', { legacy_score: 7 }),
+      record(ORG, 'H-3', { historical: { deadlines: [{ name: 'Undated reply' }] } }),
+      record(ORG, 'H-4', { confidentiality_label: 'SECRET-UNKNOWN' }),
+      record(ORG, 'H-5', { historical: { surveys: [{ taken_at: '2025-01-01' }] } }),
+    ] as never, 'history-system', { valueMapping: { confidentiality: { CONF: 'lro_confidential', PRIV: 'privileged' } } as never })
+    heldBatch = result.batchId
+    expect(result).toMatchObject({ status: 'partial', succeeded: 1, failed: 4 })
+
+    // Canonical and governed: the case is restricted and its document privileged, through the operator's explicit mapping.
+    const [h1] = await rows(`SELECT id::text id, is_confidential FROM grievances WHERE organization_id = $1 AND external_case_id = 'H-1'`, [ORG])
+    expect(h1.is_confidential).toBe(true)
+    expect(await rows(`SELECT privacy_label, contains_legal_privilege FROM documents WHERE organization_id = $1 AND external_document_id = 'DH-1'`, [ORG]))
+      .toEqual([{ privacy_label: 'privileged', contains_legal_privilege: true }])
+    // Documentary history, dated by the source, kept beside the case: five families and two governed transformations.
+    const artefacts = await rows(`SELECT family, classification, source_occurred_at IS NOT NULL dated, source_value FROM ue_ingestion_historical_artefacts WHERE grievance_id = $1 ORDER BY family, source_value::text`, [h1.id])
+    expect(artefacts.map((a) => [a.family, a.classification, a.dated])).toEqual([
+      ['authority_instrument', 'documentary', true], ['confidentiality_label', 'governed_transformation', false], ['confidentiality_label', 'governed_transformation', false],
+      ['consent', 'documentary', true], ['deadline', 'documentary', true], ['decision', 'documentary', true], ['signature', 'documentary', true],
+    ])
+    expect(artefacts.find((a) => a.family === 'deadline')!.source_value).toEqual(historical.deadlines[0])
+    await expect(admin.query(`DELETE FROM ue_ingestion_historical_artefacts WHERE grievance_id = $1`, [h1.id])).rejects.toThrow(/UE_INGESTION_HISTORICAL_ARTEFACT_IMMUTABLE/)
+    // History confers nothing: no deadline, consent, signature, mandate, delegation or authority row was written anywhere.
+    expect(await authoritySnapshot()).toEqual(before)
+    await expect(admin.query(`UPDATE ue_ingestion_historical_artefacts SET source_value = '{}' WHERE grievance_id = $1`, [h1.id])).rejects.toThrow(/IMMUTABLE/)
+
+    // Everything else is held, one item per record, with the reason, the element names and the source exactly as received.
+    const held = await items(heldBatch)
+    expect(held.map((i) => [i.external_case_id, i.reason_code, i.state])).toEqual([
+      ['H-2', 'UNSUPPORTED_FIELD', 'open'], ['H-3', 'ARTEFACT_UNDATED', 'open'], ['H-4', 'CONFIDENTIALITY_UNMAPPED', 'open'], ['H-5', 'UNSUPPORTED_ARTEFACT', 'open'],
+    ])
+    expect(held[0].detail).toEqual({ holds: [{ reason: 'UNSUPPORTED_FIELD', detail: { fields: ['legacy_score'] } }] })
+    expect(held[1].detail).toEqual({ holds: [{ reason: 'ARTEFACT_UNDATED', detail: { elements: ['deadlines[0]'] } }] })
+    expect(held[2].detail).toEqual({ holds: [{ reason: 'CONFIDENTIALITY_UNMAPPED', detail: { labels: ['SECRET-UNKNOWN'] } }] })
+    // The retained source is ciphertext: none of the record is readable from the database, not even by its owner role.
+    for (const item of held) {
+      expect(item.source_ciphertext).toMatch(/^[A-Za-z0-9+/=]+$/)
+      for (const plain of ['legacy_score', 'Pat Member', 'Description of case', item.external_case_id]) expect(item.source_ciphertext).not.toContain(plain)
+    }
+    expect((await runAs(REVIEWER, ORG, () => reconciliation!.openReconciliationItemForReview({ organizationId: ORG, itemId: held[0].id, viewedBy: REVIEWER }))).sourcePayload)
+      .toEqual(record(ORG, 'H-2', { legacy_score: 7 }))
+    expect((await rows(`SELECT count(*)::int n FROM grievances WHERE organization_id = $1 AND external_case_id IN ('H-2','H-3','H-4','H-5')`, [ORG]))[0].n).toBe(0)
+
+    const verified = await run(ORG, () => verification!.verifyImportBatch(heldBatch))
+    expect(verified.checks.find((c) => c.check === 'reconciliation_unresolved')).toMatchObject({ severity: 'error', count: 4 })
+    expect(verified.checks.find((c) => c.check === 'records_unaccounted')).toBeUndefined()
+    expect(verified.checks.find((c) => c.check === 'batch_outcome_digest_mismatch')).toBeUndefined()
+    expect(verified.summary).toMatchObject({ reconciliation: { open: 4, decided: 0, resolved: 0 }, historicalArtefacts: 7 })
+    const [manifest] = await rows(`SELECT kind, subject_batch_id, outcome_digest FROM ue_ingestion_batch_manifests WHERE batch_id = $1`, [heldBatch])
+    expect(manifest).toMatchObject({ kind: 'import', subject_batch_id: null })
+    expect(manifest.outcome_digest).toMatch(/^[0-9a-f]{64}$/)
+    // The retained source and its decision fields cannot be rewritten or erased.
+    await expect(admin.query(`UPDATE ue_ingestion_reconciliation_items SET source_ciphertext = repeat('A', 64) WHERE batch_id = $1`, [heldBatch])).rejects.toThrow(/UE_INGESTION_RECONCILIATION_SOURCE_IMMUTABLE/)
+    await expect(admin.query(`DELETE FROM ue_ingestion_reconciliation_items WHERE batch_id = $1`, [heldBatch])).rejects.toThrow(/UE_INGESTION_RECONCILIATION_RETAINED/)
+  })
+
+  it('has a reviewer who did not run the import decide each item once, and replays the decided items under the governed mapping', async () => {
+    const [h2, h3, h4, h5] = await items(heldBatch)
+    // The importer cannot decide its own import's items: the storage guard refuses it.
+    await refusedBy(decide(h2.id, 'replay', { documentaryFields: ['legacy_score'] }, randomUUID(), IMPORTER), 'UE_INGESTION_RECONCILIATION_REVIEWER_REQUIRED')
+    // A mapping may only resolve what the item was held for; a replay that would only recur is refused.
+    await expect(decide(h2.id, 'replay', { documentaryFields: ['other_field'] })).rejects.toThrow('RECONCILIATION_MAPPING_FIELD_NOT_HELD')
+    await expect(decide(h4.id, 'replay', { confidentiality: { 'SECRET-UNKNOWN': 'top_secret' } })).rejects.toThrow('RECONCILIATION_MAPPING_LABEL_INVALID')
+    await expect(decide(h3.id, 'replay')).rejects.toThrow('RECONCILIATION_REPLAY_WOULD_RECUR')
+    await expect(decide(h3.id, 'keep_platform')).rejects.toThrow('RECONCILIATION_DECISION_NOT_PERMITTED')
+
+    const operation = randomUUID()
+    const first = await decide(h2.id, 'replay', { documentaryFields: ['legacy_score'] }, operation)
+    expect(first).toMatchObject({ state: 'decided', replayed: false })
+    expect(first.receiptDigest).toMatch(/^[0-9a-f]{64}$/)
+    // Replay protection: the same operation returns the same receipt; any other decision of a decided item is refused.
+    expect(await decide(h2.id, 'replay', { documentaryFields: ['legacy_score'] }, operation)).toEqual({ ...first, replayed: true })
+    await expect(decide(h2.id, 'reject')).rejects.toThrow('RECONCILIATION_ALREADY_DECIDED')
+    await decide(h4.id, 'replay', { confidentiality: { 'SECRET-UNKNOWN': 'case_restricted' } })
+    expect(await decide(h3.id, 'reject')).toMatchObject({ state: 'resolved' })
+    await decide(h5.id, 'reject')
+    await expect(admin.query(`UPDATE ue_ingestion_reconciliation_items SET decision = 'reject' WHERE id = $1`, [h2.id])).rejects.toThrow(/UE_INGESTION_RECONCILIATION_DECIDED_ONCE/)
+
+    const replay = await runAs(REVIEWER, ORG, () => reconciliation!.replayReconciliationItems({ organizationId: ORG, subjectBatchId: heldBatch, sourceSystem: 'history-system', replayedBy: REVIEWER }))
+    expect(replay).toMatchObject({ status: 'completed', succeeded: 2, failed: 0 })
+    expect(replay.resolvedItems.sort()).toEqual([h2.id, h4.id].sort())
+    expect(await rows(`SELECT kind, subject_batch_id::text subject FROM ue_ingestion_batch_manifests WHERE batch_id = $1`, [replay.batchId])).toEqual([{ kind: 'replay', subject: heldBatch }])
+    // The original indexes are kept, so each replayed record is traceable to the record it was held as.
+    expect(await rows(`SELECT record_index, external_id, status FROM ingestion_records WHERE batch_id = $1 ORDER BY record_index`, [replay.batchId]))
+      .toEqual([{ record_index: 1, external_id: 'H-2', status: 'succeeded' }, { record_index: 3, external_id: 'H-4', status: 'succeeded' }])
+    expect((await items(heldBatch)).map((i) => [i.external_case_id, i.state, i.decision, i.replay_batch_id])).toEqual([
+      ['H-2', 'resolved', 'replay', replay.batchId], ['H-3', 'resolved', 'reject', null], ['H-4', 'resolved', 'replay', replay.batchId], ['H-5', 'resolved', 'reject', null],
+    ])
+    const [h2Case] = await rows(`SELECT id::text id FROM grievances WHERE organization_id = $1 AND external_case_id = 'H-2'`, [ORG])
+    expect(await rows(`SELECT family, source_value FROM ue_ingestion_historical_artefacts WHERE grievance_id = $1`, [h2Case.id]))
+      .toEqual([{ family: 'source_field', source_value: { field: 'legacy_score', value: 7 } }])
+    expect((await rows(`SELECT is_confidential FROM grievances WHERE organization_id = $1 AND external_case_id = 'H-4'`, [ORG]))[0].is_confidential).toBe(true)
+    await expect(runAs(REVIEWER, ORG, () => reconciliation!.replayReconciliationItems({ organizationId: ORG, subjectBatchId: heldBatch, sourceSystem: 'history-system', replayedBy: REVIEWER })))
+      .rejects.toThrow('RECONCILIATION_NOTHING_TO_REPLAY')
+
+    const settledBatch = await run(ORG, () => verification!.verifyImportBatch(heldBatch))
+    expect(settledBatch.checks.find((c) => c.check === 'reconciliation_unresolved')).toBeUndefined()
+    expect(settledBatch.summary.reconciliation).toEqual({ open: 0, decided: 0, resolved: 4 })
+    expect((await rows(`SELECT action, count(*)::int n FROM public.audit_logs WHERE organization_id = $1 AND action LIKE 'ingestion.reconciliation.%' GROUP BY action ORDER BY action`, [ORG])))
+      .toEqual([{ action: 'ingestion.reconciliation.decided', n: 4 }, { action: 'ingestion.reconciliation.replayed', n: 1 }, { action: 'ingestion.reconciliation.source_viewed', n: 1 }])
+    // Every decryption is audited atomically: the replay audit names each item it decrypted and imported.
+    expect((await rows(`SELECT details->'items' items FROM public.audit_logs WHERE organization_id = $1 AND action = 'ingestion.reconciliation.replayed' AND resource_id = $2`, [ORG, replay.batchId]))[0].items.sort())
+      .toEqual([h2.id, h4.id].sort())
+  })
+
+  it('keeps a historical representative as history only by a reviewer decision, and an import never confers authority', async () => {
+    const SYS = 'authority-history'
+    const STEWARD = `steward-${sfx}`
+    const MEMBER = `member-${sfx}`
+    const before = await authoritySnapshot()
+    const result = await importAs(ORG, [
+      record(ORG, 'AH-1', { representative_user_id: STEWARD, historical: { authority_instruments: [{ holder: 'Earlier chief steward', role: 'chief_steward', effective_at: '2019-05-01', ended_at: '2022-05-01' }] } }),
+      record(ORG, 'AH-2', { representative_user_id: MEMBER }),
+      record(ORG, 'AH-3', { assigned_to: 'Steward on the old system' }),
+    ] as never, SYS)
+    expect(result).toMatchObject({ succeeded: 1, failed: 2 })
+    const held = await items(result.batchId)
+    expect(held.map((i) => [i.external_case_id, i.reason_code])).toEqual([['AH-2', 'NOT_A_REPRESENTATIVE'], ['AH-3', 'REPRESENTATIVE_UNGOVERNED']])
+    for (const item of held) await decide(item.id, 'replay', { representativeHistoricalOnly: true })
+    const replay = await runAs(REVIEWER, ORG, () => reconciliation!.replayReconciliationItems({ organizationId: ORG, subjectBatchId: result.batchId, sourceSystem: SYS, replayedBy: REVIEWER }))
+    expect(replay).toMatchObject({ status: 'completed', succeeded: 2 })
+    expect(await rows(`SELECT external_case_id, person_role, user_id, authority_basis FROM ue_ingestion_person_resolutions WHERE organization_id = $1 AND external_case_id LIKE 'AH-%' AND person_role = 'representative' ORDER BY 1`, [ORG]))
+      .toEqual([
+        { external_case_id: 'AH-1', person_role: 'representative', user_id: STEWARD, authority_basis: 'current_mandate' },
+        { external_case_id: 'AH-2', person_role: 'representative', user_id: MEMBER, authority_basis: 'historical_only' },
+      ])
+    const [ah3] = await rows(`SELECT id::text id FROM grievances WHERE organization_id = $1 AND external_case_id = 'AH-3'`, [ORG])
+    expect((await rows(`SELECT source_value FROM ue_ingestion_historical_artefacts WHERE grievance_id = $1`, [ah3.id]))[0].source_value)
+      .toEqual({ field: 'assigned_to', value: 'Steward on the old system', disposition: 'historical_representative' })
+    // Nobody was assigned, mandated or delegated anything: the cases have no handler and every authority table is as it was.
+    expect(await rows(`SELECT count(*)::int n FROM grievances WHERE organization_id = $1 AND external_case_id LIKE 'AH-%' AND union_rep_id IS NOT NULL`, [ORG])).toEqual([{ n: 0 }])
+    expect(await authoritySnapshot()).toEqual(before)
+  })
+
+  it('never moves a case status without case authority, adds nothing on a duplicate import, and holds a conflict with platform changes for review', async () => {
+    const SYS = 'reimport-system'
+    const first = await importAs(ORG, [record(ORG, 'S-1'), record(ORG, 'S-2')], SYS)
+    expect(first.status).toBe('completed')
+    const counts = async () => (await rows(`SELECT (SELECT count(*)::int FROM grievances WHERE organization_id = $1 AND source_system = $2) cases,
+      (SELECT count(*)::int FROM grievance_timeline_events WHERE organization_id = $1 AND source_system = $2) events,
+      (SELECT count(*)::int FROM ue_ingestion_historical_artefacts WHERE organization_id = $1 AND external_case_id LIKE 'S-%') artefacts`, [ORG, SYS]))[0]
+    const once = await counts()
+    // A duplicate import changes nothing it already holds.
+    expect(await importAs(ORG, [record(ORG, 'S-1'), record(ORG, 'S-2')], SYS)).toMatchObject({ status: 'completed', succeeded: 2 })
+    expect(await counts()).toEqual(once)
+
+    // A status the source moved is a case transition: the importer holds no case authority for it, so the case-domain guard refuses
+    // it and the record is held for review naming the status. Nothing of it is written; the case keeps its status and history.
+    const moved = await importAs(ORG, [record(ORG, 'S-1', { status: 'investigating', title: 'Retitled with the move' })], SYS)
+    expect(moved).toMatchObject({ status: 'failed', failed: 1 })
+    const [s1] = await rows(`SELECT id::text id, status, title FROM grievances WHERE organization_id = $1 AND source_system = $2 AND external_case_id = 'S-1'`, [ORG, SYS])
+    expect(s1).toMatchObject({ status: 'filed', title: 'Case S-1' })
+    expect(await rows(`SELECT count(*)::int n FROM grievance_events WHERE grievance_id = $1`, [s1.id])).toEqual([{ n: 0 }])
+    const [heldMove] = await items(moved.batchId)
+    expect(heldMove).toMatchObject({ external_case_id: 'S-1', reason_code: 'REIMPORT_CONFLICT',
+      detail: { holds: [{ reason: 'REIMPORT_CONFLICT', detail: { element: 'case', differences: ['status', 'title'], authority: 'CASE_TRANSITION_AUTHORITY_REQUIRED' } }] } })
+    expect(await decide(heldMove.id, 'keep_platform')).toMatchObject({ state: 'resolved' })
+
+    // The platform changes both cases after their import; a re-import of either is held, naming the source-owned fields it would change.
+    await admin.query(`UPDATE grievances SET title = 'Platform title', updated_at = imported_at + interval '1 minute' WHERE organization_id = $1 AND source_system = $2`, [ORG, SYS])
+    const conflict = await importAs(ORG, [record(ORG, 'S-1', { title: 'Source title' }), record(ORG, 'S-2', { title: 'Source title' })], SYS)
+    expect(conflict).toMatchObject({ status: 'failed', failed: 2 })
+    const [c1, c2] = await items(conflict.batchId)
+    expect(c1).toMatchObject({ external_case_id: 'S-1', reason_code: 'REIMPORT_CONFLICT', detail: { holds: [{ reason: 'REIMPORT_CONFLICT', detail: { element: 'case', differences: ['title'] } }] } })
+    expect(await decide(c1.id, 'keep_platform')).toMatchObject({ state: 'resolved' })
+    await decide(c2.id, 'replay')
+    const replay = await runAs(REVIEWER, ORG, () => reconciliation!.replayReconciliationItems({ organizationId: ORG, subjectBatchId: conflict.batchId, sourceSystem: SYS, replayedBy: REVIEWER }))
+    expect(replay).toMatchObject({ status: 'completed', succeeded: 1 })
+    expect(await rows(`SELECT external_case_id, title FROM grievances WHERE organization_id = $1 AND source_system = $2 ORDER BY 1`, [ORG, SYS]))
+      .toEqual([{ external_case_id: 'S-1', title: 'Platform title' }, { external_case_id: 'S-2', title: 'Source title' }])
+    // The values the reviewer's replay overwrote are kept: a reversal can restore them.
+    expect((await rows(`SELECT prior_state FROM ue_ingestion_record_provenance WHERE batch_id = $1`, [replay.batchId]))[0].prior_state).toMatchObject({ title: 'Platform title' })
+  })
+
+  it('leaves nothing of an import that does not complete its transaction, and resumes an interrupted batch only for the records that never settled', async () => {
+    const SYS = 'interrupted-system'
+    await expect(run(ORG, async () => {
+      await ingest!.ingestGrievanceBatch([record(ORG, 'X-1')] as never, options(ORG, SYS))
+      throw new Error('process interrupted')
+    })).rejects.toThrow('process interrupted')
+    expect(await rows(`SELECT count(*)::int n FROM ingestion_batches WHERE organization_id = $1 AND source_system = $2`, [ORG, SYS])).toEqual([{ n: 0 }])
+    expect(await rows(`SELECT count(*)::int n FROM grievances WHERE organization_id = $1 AND source_system = $2`, [ORG, SYS])).toEqual([{ n: 0 }])
+
+    // A number already used elsewhere stops the batch at its second record; the third is never reached.
+    expect(await importAs(OTHER, [record(OTHER, 'BLOCK-1', { grievance_number: `GN-INT-${sfx}` })], SYS)).toMatchObject({ succeeded: 1 })
+    const source = [record(ORG, 'I-1'), record(ORG, 'I-2', { grievance_number: `GN-INT-${sfx}` }), record(ORG, 'I-3')]
+    const interrupted = await run(ORG, () => ingest!.ingestGrievanceBatch(source as never, { ...options(ORG, SYS), continueOnError: false }))
+    expect(interrupted).toMatchObject({ succeeded: 1, failed: 1 })
+    const before = await run(ORG, () => verification!.verifyImportBatch(interrupted.batchId))
+    expect(before.checks.find((c) => c.check === 'records_unaccounted')).toMatchObject({ count: 2 })
+
+    await expect(run(ORG, () => reconciliation!.resumeIngestionBatch(interrupted.batchId, [record(ORG, 'I-1')] as never, options(ORG, SYS))))
+      .rejects.toThrow('INGESTION_RESUME_RECORDS_MISMATCH')
+    await admin.query(`UPDATE grievances SET grievance_number = grievance_number || '-moved' WHERE organization_id = $1 AND external_case_id = 'BLOCK-1'`, [OTHER])
+    const resumed = await run(ORG, () => reconciliation!.resumeIngestionBatch(interrupted.batchId, source as never, options(ORG, SYS)))
+    expect(resumed).toMatchObject({ status: 'completed', succeeded: 2, totalRecords: 2 })
+    expect(await rows(`SELECT record_index, external_id FROM ingestion_records WHERE batch_id = $1 ORDER BY 1`, [resumed.batchId]))
+      .toEqual([{ record_index: 1, external_id: 'I-2' }, { record_index: 2, external_id: 'I-3' }])
+    expect(await rows(`SELECT kind, subject_batch_id::text subject FROM ue_ingestion_batch_manifests WHERE batch_id = $1`, [resumed.batchId])).toEqual([{ kind: 'resume', subject: interrupted.batchId }])
+    const after = await run(ORG, () => verification!.verifyImportBatch(interrupted.batchId))
+    expect(after.checks.find((c) => c.check === 'records_unaccounted')).toBeUndefined()
+    await expect(run(ORG, () => reconciliation!.resumeIngestionBatch(interrupted.batchId, source as never, options(ORG, SYS)))).rejects.toThrow('INGESTION_RESUME_NOTHING_LEFT')
+    expect(await rows(`SELECT count(*)::int n FROM grievances WHERE organization_id = $1 AND source_system = $2`, [ORG, SYS])).toEqual([{ n: 3 }])
+  })
+
+  it('reverses a batch once, by another administrator: restores what it changed, leaves platform changes alone, and never closes a case without case authority', async () => {
+    const SYS = 'reversal-system'
+    await importAs(ORG, [record(ORG, 'RV-3')], SYS)
+    const subject = await importAs(ORG, [
+      record(ORG, 'RV-1', { documents: [{ external_id: 'RVD-1', name: 'Imported letter.pdf', file_type: 'pdf' }] }),
+      record(ORG, 'RV-3', { title: 'Retitled by the source', description: 'Redescribed by the source' }),
+      record(ORG, 'RV-4'),
+    ], SYS)
+    expect(subject.errors).toEqual([])
+    expect(subject).toMatchObject({ status: 'completed', succeeded: 3 })
+    await admin.query(`UPDATE grievances SET title = 'Worked on in the platform', updated_at = imported_at + interval '1 minute' WHERE organization_id = $1 AND source_system = $2 AND external_case_id = 'RV-4'`, [ORG, SYS])
+
+    await expect(run(ORG, () => reconciliation!.reverseIngestionBatch({ organizationId: ORG, subjectBatchId: subject.batchId, reason: 'Wrong extract', reversedBy: IMPORTER })))
+      .rejects.toThrow('INGESTION_REVERSAL_REVIEWER_REQUIRED')
+    const reversed = await runAs(REVIEWER, ORG, () => reconciliation!.reverseIngestionBatch({ organizationId: ORG, subjectBatchId: subject.batchId, reason: 'Wrong extract', reversedBy: REVIEWER }))
+    // The case it updated is restored; the case the platform worked on is retained; withdrawing the case it created is a closure,
+    // a transition that needs the case's own authority: the guard refuses the administrator and the case is reported, untouched.
+    expect(reversed).toMatchObject({ withdrawn: [], restored: ['RV-3'], retained: ['RV-4'], refused: [{ externalCaseId: 'RV-1', reason: 'CASE_TRANSITION_AUTHORITY_REQUIRED' }], documentsRetired: 0 })
+    const cases = await rows(`SELECT external_case_id, status, title, description FROM grievances WHERE organization_id = $1 AND source_system = $2 ORDER BY 1`, [ORG, SYS])
+    expect(cases.map((c) => [c.external_case_id, c.status, c.title])).toEqual([
+      ['RV-1', 'filed', 'Case RV-1'], ['RV-3', 'filed', 'Case RV-3'], ['RV-4', 'filed', 'Worked on in the platform'],
+    ])
+    expect(cases[1].description).toBe('Description of case RV-3')
+    expect((await rows(`SELECT deleted_at IS NULL kept FROM documents WHERE organization_id = $1 AND external_document_id = 'RVD-1'`, [ORG]))[0].kept).toBe(true)
+    expect(await rows(`SELECT record_index, external_id, status, error_message FROM ingestion_records WHERE batch_id = $1 ORDER BY 1`, [reversed.batchId])).toEqual([
+      { record_index: 0, external_id: 'RV-1', status: 'skipped', error_message: 'CASE_TRANSITION_AUTHORITY_REQUIRED' },
+      { record_index: 1, external_id: 'RV-3', status: 'succeeded', error_message: 'RESTORED' },
+      { record_index: 2, external_id: 'RV-4', status: 'skipped', error_message: 'RETAINED_CHANGED_SINCE_IMPORT' },
+    ])
+    expect(await rows(`SELECT kind, subject_batch_id::text subject, outcome, outcome_digest IS NOT NULL digested FROM ue_ingestion_batch_manifests WHERE batch_id = $1`, [reversed.batchId]))
+      .toEqual([{ kind: 'reversal', subject: subject.batchId, outcome: 'partial', digested: true }])
+    await expect(runAs(REVIEWER, ORG, () => reconciliation!.reverseIngestionBatch({ organizationId: ORG, subjectBatchId: subject.batchId, reason: 'Again', reversedBy: REVIEWER })))
+      .rejects.toThrow('INGESTION_ALREADY_REVERSED')
+    // The reversal is not complete while the case it could not withdraw still stands: only its authorized handler can withdraw it.
+    const reversalCheck = await run(ORG, () => verification!.verifyImportBatch(reversed.batchId))
+    expect(reversalCheck.checks.find((c) => c.check === 'reversal_awaiting_case_authority')).toMatchObject({ severity: 'error', count: 1 })
+    expect((await rows(`SELECT details FROM public.audit_logs WHERE organization_id = $1 AND action = 'ingestion.batch.reversed' AND resource_id = $2`, [ORG, subject.batchId]))[0].details)
+      .toMatchObject({ reversalBatchId: reversed.batchId, withdrawn: 0, restored: 1, retained: ['RV-4'], refused: [{ externalCaseId: 'RV-1', reason: 'CASE_TRANSITION_AUTHORITY_REQUIRED' }] })
+  })
+
+  it('refuses every reconciliation, replay, resume and reversal across organizations, and hides another organization\'s held records and history', async () => {
+    const [anyItem] = await items(heldBatch)
+    expect(await run(OTHER, () => reconciliation!.listReconciliationItems(OTHER))).toEqual([])
+    await expect(run(OTHER, () => reconciliation!.openReconciliationItemForReview({ organizationId: OTHER, itemId: anyItem.id, viewedBy: IMPORTER }))).rejects.toThrow('RECONCILIATION_ITEM_NOT_FOUND')
+    await expect(run(OTHER, () => reconciliation!.decideReconciliationItem({ organizationId: OTHER, itemId: anyItem.id, decision: 'reject', reason: 'Not ours', operationId: randomUUID(), decidedBy: IMPORTER })))
+      .rejects.toThrow('RECONCILIATION_ITEM_NOT_FOUND')
+    await expect(run(OTHER, () => reconciliation!.replayReconciliationItems({ organizationId: OTHER, subjectBatchId: heldBatch, sourceSystem: 'history-system', replayedBy: IMPORTER })))
+      .rejects.toThrow('RECONCILIATION_NOTHING_TO_REPLAY')
+    await expect(run(OTHER, () => reconciliation!.reverseIngestionBatch({ organizationId: OTHER, subjectBatchId: heldBatch, reason: 'Not ours', reversedBy: IMPORTER })))
+      .rejects.toThrow('INGESTION_BATCH_NOT_FOUND')
+    // Under the other organization's row-level security, this organization's items and artefacts do not exist, even by id.
+    expect(await run(OTHER, async () => (await state.tx as { execute: (q: unknown) => Promise<unknown[]> }).execute(sql`SELECT
+      (SELECT count(*)::int FROM ue_ingestion_reconciliation_items WHERE batch_id = ${heldBatch}::uuid) items,
+      (SELECT count(*)::int FROM ue_ingestion_historical_artefacts WHERE batch_id = ${heldBatch}::uuid) artefacts`)))
+      .toEqual([{ items: 0, artefacts: 0 }])
+    // The owner's read of a retained source is audited.
+    const opened = await runAs(REVIEWER, ORG, () => reconciliation!.openReconciliationItemForReview({ organizationId: ORG, itemId: anyItem.id, viewedBy: REVIEWER }))
+    expect(opened.sourcePayload).toEqual(record(ORG, 'H-2', { legacy_score: 7 }))
+    // Two audited reads of this item: the first test's and this one.
+    expect((await rows(`SELECT count(*)::int n FROM public.audit_logs WHERE organization_id = $1 AND action = 'ingestion.reconciliation.source_viewed' AND resource_id = $2`, [ORG, anyItem.id]))[0].n).toBe(2)
+    // A retained source whose ciphertext does not decrypt to the fingerprinted record is refused, never imported.
+    const [other] = (await items(heldBatch)).slice(1)
+    await admin.query(`ALTER TABLE ue_ingestion_reconciliation_items DISABLE TRIGGER ue_ingestion_reconciliation_guard`)
+    try {
+      await admin.query(`UPDATE ue_ingestion_reconciliation_items SET source_ciphertext = $2 WHERE id = $1`, [other.id, anyItem.source_ciphertext])
+    } finally {
+      await admin.query(`ALTER TABLE ue_ingestion_reconciliation_items ENABLE TRIGGER ue_ingestion_reconciliation_guard`)
+    }
+    await expect(runAs(REVIEWER, ORG, () => reconciliation!.openReconciliationItemForReview({ organizationId: ORG, itemId: other.id, viewedBy: REVIEWER }))).rejects.toThrow('RECONCILIATION_SOURCE_INTEGRITY')
   })
 })

@@ -118,9 +118,11 @@
       "public.ue_hs_intake_followups",
       "public.ue_imported_document_evidence",
       "public.ue_ingestion_batch_manifests",
+      "public.ue_ingestion_historical_artefacts",
       "public.ue_ingestion_person_crosswalk",
       "public.ue_ingestion_person_resolutions",
       "public.ue_ingestion_quarantined_records",
+      "public.ue_ingestion_reconciliation_items",
       "public.ue_ingestion_record_provenance",
       "public.ue_ingestion_source_manifests",
       "public.ue_institution_exit_receipts",
@@ -144,10 +146,10 @@
       "public.user_signatures",
       "public.workplace_incidents"
     ],
-    "programmesSha256": "8573b98cf14b7fd7cc85358d1f03d78caa65578c1295aa3ac4353a28223d68c6",
-    "sourceSha256": "df9e2a12ef3b60e0dadfdf86a735096be4a83052d9dbf7e115802c61502efe45",
-    "schemaTypesSha256": "1694c05c9957575a18c9da108063ed08c94d82468a8ac82462e3e4d4345a0c10",
-    "physicalSourceSha256": "426f4ec5650c523dba4ae498b2584cd6d0f220f7b79a0cbd710a457872005e53"
+    "programmesSha256": "18fc883c3654b5f5f5c01dad2aa5440b76428bcd6e381d77c27fe89327d5d6e2",
+    "sourceSha256": "c919a3f02711ec6652e689aad986f8cccdf5a4cbbb41a5f38279cc09406ec2ab",
+    "schemaTypesSha256": "ee82e32930f6248becf628e3b6deeda2173fe321ab14d96ac00c272de8adc915",
+    "physicalSourceSha256": "24a161c2865adae97d5e5ddb8002876d07c47cddc3910c411201dad8abe3b58d"
   },
   "ownerTopology": {
     "acl": [

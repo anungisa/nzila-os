@@ -2560,6 +2560,31 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
       'Historical migration of real customer data is not performed. Not staging-proven; no served HTTP or browser run on the exact candidate.',
   },
   {
+    id: 'UE-INGEST-HISTORICAL-ACCOUNTING-RECONCILIATION',
+    title: 'Historical import accounting, governed reconciliation, controlled replay, resumption and reversal',
+    state: 'LIMITED',
+    ownedBy: [
+      'app/api/admin/ingest/reconciliation/route.ts',
+      'app/api/admin/ingest/reconciliation/[id]/route.ts',
+      'app/api/admin/ingest/batches/[id]/replay/route.ts',
+      'app/api/admin/ingest/batches/[id]/resume/route.ts',
+      'app/api/admin/ingest/batches/[id]/reverse/route.ts',
+      'lib/ingestion/historical-accounting.ts',
+      'lib/ingestion/reconciliation.ts',
+    ],
+    evidence: [
+      'db/__tests__/batch-ingest.postgres.test.ts — every element accounted (canonical, governed confidentiality mapping, dated documentary history of deadlines, decisions, consents, signatures and authority instruments); unsupported, undated, unmapped and unknown-family records held one item per record with the source retained; no deadline, consent, signature, mandate, delegation or authority row written; immutable artefacts and retained items',
+      'db/__tests__/batch-ingest.postgres.test.ts — a reviewer other than the importer decides each item once (storage guard), replay protection by operation id with a receipt digest, mappings limited to the reasons held, controlled replay as a chained replay batch resolving each item once, historical-only representatives recorded without authority',
+      'db/__tests__/batch-ingest.postgres.test.ts — status a re-import moves recorded as an audited transition, duplicate import adds nothing, re-import conflicts held and kept or replayed, an uncommitted import leaves nothing, an interrupted batch resumed only for unsettled records, governed reversal by another administrator, cross-tenant refusal and RLS invisibility (skipped without a database URL)',
+    ],
+    targetWave: 0,
+    notes:
+      'Administrator HTTP surfaces only; no reviewer user interface. The retained source of a held record is encrypted by the platform PII encryption service (lib/encryption; Key Vault-wrapped data keys required in deployed runtimes), ' +
+      'tenant-scoped under FORCE RLS, decrypted only for the audited item read and for replay, and checked against its fingerprint; it is retained with its item and has no crypto-shredding or retention expiry yet. ' +
+      'An import, replay or reversal never moves a case status without the acting user\'s own case authority (case-domain guard): such re-imports are held for review, and a reversal batch fails verification until the case\'s authorized handler withdraws each case it could not. ' +
+      'Historical migration of real customer data is not performed. Not staging-proven; no served HTTP or browser run on the exact candidate.',
+  },
+  {
     id: 'UE-MEMBER-LIFECYCLE-TRANSFERS-IDENTITY-REVIEW',
     title: 'Member lifecycle facts, effective-dated transfers and member/case-person identity review',
     state: 'LIMITED',

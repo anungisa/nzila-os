@@ -16,6 +16,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 /* ── hoisted mocks ─────────────────────────────────────────────────────────── */
+// A held record is encrypted by the real platform encryption service, with a deterministic local test key.
+vi.hoisted(() => { process.env.TEST_ENCRYPTION_KEY ??= Buffer.alloc(32, 7).toString('base64') });
 const mocks = vi.hoisted(() => ({
   mockSelect: vi.fn(),
   mockInsert: vi.fn(),
@@ -112,8 +114,8 @@ describe('ingestGrievanceBatch', () => {
     // Default: batch insert returns array with ID (destructured as [batch])
     mocks.mockInsert.mockReturnValue(chain([{ id: 'batch-001' }]));
 
-    // Default: db.execute returns a single row with id for the grievance upsert
-    mocks.mockExecute.mockResolvedValue([{ id: 'grievance-001' }]);
+    // Default: db.execute returns a single row with id for the grievance upsert (read as the case's prior state too: same status, so no transition)
+    mocks.mockExecute.mockResolvedValue([{ id: 'grievance-001', status: 'filed' }]);
 
     // Default: a record's nested transaction runs its work on a handle that executes on the same mock
     mocks.mockTransaction.mockImplementation((work: (tx: unknown) => Promise<unknown>) =>
@@ -223,7 +225,7 @@ describe('ingestGrievanceBatch', () => {
         failedOnce = true;
         return Promise.reject(new Error('DB constraint violation'));
       }
-      return Promise.resolve([{ id: 'grievance-1' }]);
+      return Promise.resolve([{ id: 'grievance-1', status: 'filed' }]);
     });
 
     const result = await ingestGrievanceBatch(

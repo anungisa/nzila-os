@@ -38,6 +38,9 @@ import {
 } from './validation-pipeline';
 import { resolveRecordPeople, type PersonResolution } from './person-identity';
 import { planIngestion, type DryRunPlan } from './dry-run';
+import { accountRecord, isConfidentialCaseLabel, type RecordAccounting, type ReconciliationReason } from './historical-accounting';
+import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
+import { encryptionService } from '@/lib/encryption';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -52,6 +55,12 @@ export interface IngestionOptions {
   sourceManifestId?: string;
   /** Explicit mappings for source priorities and stages the platform does not use (MIG-02). */
   valueMapping?: ImportValueMapping;
+  /** What this batch is in the chain (platform 0124): an import, the resumption of an interrupted batch, or the replay of reviewed reconciliation items. */
+  kind?: 'import' | 'resume' | 'replay';
+  /** The batch a resume or replay continues. */
+  subjectBatchId?: string;
+  /** The record's index in its original batch, by position in `records` (a resume keeps the original indexes). */
+  recordIndexes?: number[];
 }
 
 export interface IngestionResult {
@@ -88,7 +97,7 @@ function toUTCIso(dateStr: string | undefined, field: string): string {
 
 /** A re-import that finds an imported document changed in the platform since its last import, or declaring different bytes. */
 export class DocumentReimportConflictError extends Error {
-  constructor(documentId: string, reason: 'changed' | 'digest') {
+  constructor(readonly documentId: string, readonly reason: 'changed' | 'digest') {
     super(reason === 'changed'
       ? `Document '${documentId}' was changed after its last import; a re-import does not overwrite it`
       : `Document '${documentId}' was imported with a different declared digest; a re-import does not replace its content`);
@@ -98,7 +107,7 @@ export class DocumentReimportConflictError extends Error {
 
 /** A re-import that finds the case changed in the platform since its last import. The record fails with this reason and the case keeps its changes. */
 export class ReimportConflictError extends Error {
-  constructor(externalId: string) {
+  constructor(readonly externalId: string) {
     super(`Case '${externalId}' was changed after its last import; a re-import does not overwrite it. Resolve the conflict before importing it again`);
     this.name = 'ReimportConflictError';
   }
@@ -127,6 +136,104 @@ async function verifyOrganization(orgId: string): Promise<boolean> {
   return result.length > 0;
 }
 
+// ─── Import accounting helpers (platform 0124) ──────────────────────────────
+
+/**
+ * Holds a record for review with its source retained: one item per record, naming every reason it was held. The source is held
+ * because it could not be classified, so it may carry anything (personal, medical, disciplinary, consent or signature detail): it
+ * is stored encrypted by the platform's PII encryption service (Key Vault-wrapped data keys in every deployed runtime), never as
+ * readable JSON, and its fingerprint lets a reader prove the decrypted record is the one that was held.
+ */
+async function openReconciliationItem(
+  organizationId: string,
+  batchId: string,
+  recordIndex: number,
+  record: IngestionGrievanceRecord,
+  holds: Array<{ reason: ReconciliationReason; detail: Record<string, unknown> }>,
+): Promise<void> {
+  await db.execute(sql`
+    INSERT INTO ue_ingestion_reconciliation_items (
+      organization_id, batch_id, record_index, external_case_id, reason_code, detail, source_ciphertext, record_fingerprint
+    ) VALUES (
+      ${organizationId}::uuid, ${batchId}::uuid, ${recordIndex}, ${record.external_case_id}, ${holds[0].reason},
+      ${JSON.stringify({ holds })}::jsonb, ${await encryptionService.encryptToString(JSON.stringify(record))}, ${computeRecordFingerprint(record)}
+    )
+  `);
+}
+
+/** The source-owned fields a re-import would change on a case the platform changed since (names only: values stay in the retained source and the case). */
+async function conflictingFields(opts: IngestionOptions, record: IngestionGrievanceRecord): Promise<string[] | 'platform_owned'> {
+  const [current] = (await db.execute(sql`
+    SELECT imported_at IS NULL AS platform_owned, status, priority, title, description, grievant_name, grievant_email
+    FROM grievances
+    WHERE organization_id = ${opts.organizationId}::uuid AND source_system = ${opts.sourceSystem} AND external_case_id = ${record.external_case_id}
+  `)) as unknown as Array<{ platform_owned: boolean; status: string; priority: string | null; title: string; description: string; grievant_name: string | null; grievant_email: string | null }>;
+  if (!current) return [];
+  if (current.platform_owned) return 'platform_owned';
+  const source: Record<string, string | null> = {
+    status: mapImportStatus(record.status).grievanceStatus,
+    priority: resolveImportPriority(record.priority, opts.valueMapping).value,
+    title: record.title.trim(),
+    description: record.description.trim(),
+    grievant_name: record.grievant_name?.trim() || record.filed_by?.trim() || UNASSIGNED_LABEL,
+    grievant_email: record.grievant_email?.trim() || null,
+  };
+  return Object.keys(source).filter((field) => (current as unknown as Record<string, unknown>)[field] !== source[field]).sort();
+}
+
+const CASE_AUTHORITY_REFUSALS = ['CASE_TRANSITION_AUTHORITY_REQUIRED', 'PRIMARY_CASE_HANDLER_REQUIRED'] as const;
+
+/** The case-domain guard's refusal of a status change the actor holds no case authority for, or null. */
+export function caseAuthorityRefusal(err: unknown): typeof CASE_AUTHORITY_REFUSALS[number] | null {
+  const text = err instanceof Error ? `${err.message} ${err.cause instanceof Error ? err.cause.message : ''}` : String(err);
+  return CASE_AUTHORITY_REFUSALS.find((code) => text.includes(code)) ?? null;
+}
+
+/** A status the import (or its reversal) moves is a transition like any other: the case event and its audit, in the same transaction (platform 0104). */
+export async function recordStatusTransition(
+  tx: Executor,
+  organizationId: string,
+  grievanceId: string,
+  actor: string,
+  from: string,
+  to: string,
+  details: Record<string, unknown>,
+): Promise<void> {
+  await tx.execute(sql`
+    INSERT INTO grievance_events (grievance_id, event_type, actor_user_id, notes)
+    VALUES (${grievanceId}::uuid, 'status_changed', ${actor}, ${`Status changed: ${from} → ${to}`})
+  `);
+  await persistAtomicAudit(tx as never, {
+    organizationId, userId: actor, action: 'grievance.status_change', resourceType: 'grievances', resourceId: grievanceId,
+    details: { previousState: { status: from }, newState: { status: to }, ...details },
+  });
+}
+
+/**
+ * The indexes of a batch's source records that are settled: imported, or held for review, by the batch itself or by a resume
+ * of it (a resume keeps the original indexes). Every other record of the batch is unaccounted for.
+ */
+export function settledRecordIndexesSql(batchId: string) {
+  return sql`
+    SELECT r.record_index FROM ingestion_records r
+    WHERE r.status = 'succeeded' AND (r.batch_id = ${batchId}::uuid
+      OR r.batch_id IN (SELECT m.batch_id FROM ue_ingestion_batch_manifests m WHERE m.subject_batch_id = ${batchId}::uuid AND m.kind = 'resume'))
+    UNION
+    SELECT i.record_index FROM ue_ingestion_reconciliation_items i
+    WHERE i.batch_id = ${batchId}::uuid
+      OR i.batch_id IN (SELECT m.batch_id FROM ue_ingestion_batch_manifests m WHERE m.subject_batch_id = ${batchId}::uuid AND m.kind = 'resume')
+  `;
+}
+
+/** The digest of a batch's per-record outcomes, sealed into its manifest and recomputed by verification. */
+export async function batchOutcomeDigest(batchId: string): Promise<string> {
+  const outcomes = (await db.execute(sql`
+    SELECT record_index, external_id, status, entity_id::text AS entity_id, error_message
+    FROM ingestion_records WHERE batch_id = ${batchId}::uuid ORDER BY record_index
+  `)) as unknown as Array<Record<string, unknown>>;
+  return createHash('sha256').update(JSON.stringify(outcomes.map((o) => [o.record_index, o.external_id, o.status, o.entity_id, o.error_message]))).digest('hex');
+}
+
 // ─── Ingest Single Grievance Record ─────────────────────────────────────────
 
 // The statements of one record run on `tx`, a nested transaction of the import's transaction: a savepoint. A statement that fails aborts a PostgreSQL transaction, and
@@ -152,9 +259,19 @@ async function ingestGrievanceRecord(
       };
     }
 
+    // Every element of the record is accounted for before anything is written (MIG-04, MIG-12): an element the contract does
+    // not name, an undated historical artefact or an unmapped confidentiality label holds the whole record for review.
+    const accounting = accountRecord(record, opts.valueMapping);
+    if (accounting.holds.length) {
+      await openReconciliationItem(opts.organizationId, batchId, recordIndex, record, accounting.holds);
+      return { status: 'failed', error: `RECONCILIATION:${accounting.holds.map((h) => h.reason).join(',')}` };
+    }
+
     // People resolve through governed identity before anything of the record is written (MIG-06). A person who does not
     // resolve to exactly one active member is quarantined with the reason; the record is not imported.
-    const people = await resolveRecordPeople(opts.organizationId, opts.sourceSystem, record);
+    const people = await resolveRecordPeople(opts.organizationId, opts.sourceSystem, record, {
+      representativeHistoricalOnly: opts.valueMapping?.representativeHistoricalOnly,
+    });
     const held = [people.member, people.representative].filter((p): p is Extract<PersonResolution, { status: 'quarantined' }> => p.status === 'quarantined');
     if (held.length) {
       for (const person of held) {
@@ -163,13 +280,38 @@ async function ingestGrievanceRecord(
           VALUES (${opts.organizationId}::uuid, ${batchId}::uuid, ${recordIndex}, ${externalId}, ${person.role}, ${person.reason}, ${computeRecordFingerprint(record)})
         `);
       }
+      await openReconciliationItem(opts.organizationId, batchId, recordIndex, record,
+        held.map((person) => ({ reason: person.reason, detail: { role: person.role } })));
       return { status: 'failed', error: `QUARANTINED:${held.map((p) => `${p.role}:${p.reason}`).join(',')}` };
     }
 
-    const resolvedId = await db.transaction((tx) => writeGrievanceRecord(tx, record, batchId, opts, importTime, people));
-    return { status: 'succeeded', resolvedId };
+    try {
+      const resolvedId = await db.transaction((tx) => writeGrievanceRecord(tx, record, batchId, opts, importTime, people, accounting));
+      return { status: 'succeeded', resolvedId };
+    } catch (err) {
+      // A status the importer has no case authority to move (the case-domain guard refuses it) is not forced: the record is held
+      // for a reviewer, and the transition stays with whoever holds that case's authority.
+      if (caseAuthorityRefusal(err)) {
+        await openReconciliationItem(opts.organizationId, batchId, recordIndex, record, [{
+          reason: 'REIMPORT_CONFLICT',
+          detail: { element: 'case', differences: await conflictingFields(opts, record), authority: caseAuthorityRefusal(err) },
+        }]);
+      }
+      // A conflict with platform changes is a decision for a reviewer, not a lost record: it is held with the source retained.
+      if (err instanceof ReimportConflictError || err instanceof DocumentReimportConflictError) {
+        await openReconciliationItem(opts.organizationId, batchId, recordIndex, record, [{
+          reason: 'REIMPORT_CONFLICT',
+          detail: err instanceof ReimportConflictError
+            ? { element: 'case', differences: await conflictingFields(opts, record) }
+            : { element: 'document', document: err.documentId, conflict: err.reason },
+        }]);
+      }
+      throw err;
+    }
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    // The driver wraps a database refusal in its whole statement; the record keeps the database's own reason, not the statement and its values.
+    const cause = err instanceof Error && err.cause instanceof Error ? err.cause.message : null;
+    const message = cause && err instanceof Error && err.message.startsWith('Failed query') ? cause : err instanceof Error ? err.message : String(err);
     logger.error('Ingestion record failed', {
       batchId,
       recordIndex,
@@ -188,6 +330,7 @@ async function writeGrievanceRecord(
   opts: IngestionOptions,
   importTime: Date,
   people: { member: PersonResolution; representative: PersonResolution },
+  accounting: RecordAccounting,
 ): Promise<string> {
   const externalId = record.external_case_id;
   const memberUserId = people.member.status === 'resolved' ? people.member.userId : null;
@@ -218,6 +361,18 @@ async function writeGrievanceRecord(
   }
   const priority = resolvedPriority.value;
   const step = resolvedStep.value;
+  const labelled = accounting.caseLabel !== null;
+  const confidential = isConfidentialCaseLabel(accounting.caseLabel);
+  const overwrite = opts.valueMapping?.overwriteConflicts?.includes(externalId) ?? false;
+
+  // The case as it stands before this import changes it: provenance keeps it (a governed reversal restores it), and a status
+  // the import moves is a transition with its history and audit, as any other.
+  const [prior] = (await tx.execute(sql`
+    SELECT id::text AS id, status, priority, title, description, grievant_name, grievant_email, is_confidential
+    FROM grievances
+    WHERE organization_id = ${opts.organizationId}::uuid AND source_system = ${opts.sourceSystem} AND external_case_id = ${externalId}
+    FOR UPDATE
+  `)) as unknown as Array<{ id: string; status: string; priority: string | null; title: string; description: string; grievant_name: string | null; grievant_email: string | null; is_confidential: boolean | null }>;
 
   const insertResult = await tx.execute(sql`
     INSERT INTO grievances (
@@ -225,7 +380,7 @@ async function writeGrievanceRecord(
       organization_id, type, status, priority, step,
       title, description,
       grievant_name, grievant_email, represented_member_user_id,
-      incident_date, filed_date,
+      incident_date, filed_date, is_confidential,
       source_system, imported_at, import_batch_id,
       created_at, updated_at
     ) VALUES (
@@ -235,7 +390,7 @@ async function writeGrievanceRecord(
       ${record.title.trim()}, ${record.description.trim()},
       ${grievantName}, ${grievantEmail ?? null}, ${memberUserId},
       ${incidentDate ? sql`${incidentDate}::timestamptz` : sql`NULL`},
-      ${filedDate}::timestamptz,
+      ${filedDate}::timestamptz, ${confidential},
       ${opts.sourceSystem}, ${importTime.toISOString()}::timestamptz, ${batchId}::uuid,
       ${importTime.toISOString()}::timestamptz, ${importTime.toISOString()}::timestamptz
     )
@@ -248,13 +403,16 @@ async function writeGrievanceRecord(
       description = EXCLUDED.description,
       grievant_name = EXCLUDED.grievant_name,
       grievant_email = EXCLUDED.grievant_email,
+      -- A source label is applied through its mapping; a record without one leaves the case's confidentiality as it is.
+      is_confidential = CASE WHEN ${labelled} THEN EXCLUDED.is_confidential ELSE grievances.is_confidential END,
       import_fingerprint = EXCLUDED.import_fingerprint,
       imported_at = EXCLUDED.imported_at,
       import_batch_id = EXCLUDED.import_batch_id,
       updated_at = EXCLUDED.imported_at
-    -- An import leaves updated_at equal to imported_at; a platform write after it moves updated_at on. Such a case is not overwritten.
+    -- An import leaves updated_at equal to imported_at; a platform write after it moves updated_at on. Such a case is not overwritten,
+    -- unless a reviewer decided the conflict for the source (a replay); a platform-owned case is never taken over.
     WHERE grievances.imported_at IS NOT NULL
-      AND grievances.updated_at <= grievances.imported_at
+      AND (grievances.updated_at <= grievances.imported_at OR ${overwrite})
     RETURNING id
   `);
 
@@ -270,6 +428,10 @@ async function writeGrievanceRecord(
       throw new ReimportConflictError(externalId);
     }
     throw new Error('No grievance ID returned from upsert');
+  }
+
+  if (prior && prior.status !== grievanceStatus) {
+    await recordStatusTransition(tx, opts.organizationId, grievanceId, opts.createdBy, prior.status, grievanceStatus, { importBatchId: batchId });
   }
 
   // §5: Timeline reconstruction — insert deduplicated events
@@ -305,13 +467,41 @@ async function writeGrievanceRecord(
   await tx.execute(sql`
     INSERT INTO ue_ingestion_record_provenance (
       organization_id, batch_id, grievance_id, external_case_id, record_fingerprint,
-      source_status_raw, source_priority_raw, source_step_raw, mapped_status, mapped_priority, mapped_step, observed_at
+      source_status_raw, source_priority_raw, source_step_raw, mapped_status, mapped_priority, mapped_step, observed_at, prior_state
     ) VALUES (
       ${opts.organizationId}::uuid, ${batchId}::uuid, ${grievanceId}::uuid, ${externalId}, ${fingerprint},
       ${record.status}, ${record.priority ?? null}, ${record.step ?? null}, ${grievanceStatus}, ${priority}, ${step},
-      ${importTime.toISOString()}::timestamptz
+      ${importTime.toISOString()}::timestamptz,
+      ${prior ? JSON.stringify({ status: prior.status, priority: prior.priority, title: prior.title, description: prior.description,
+        grievant_name: prior.grievant_name, grievant_email: prior.grievant_email, is_confidential: prior.is_confidential ?? false }) : null}::jsonb
     )
   `);
+
+  // Documentary history and governed transformations, kept beside the case (historical-accounting.ts). The same element of
+  // the same case is kept once, whichever import first carried it.
+  for (const artefact of accounting.artefacts) {
+    await tx.execute(sql`
+      INSERT INTO ue_ingestion_historical_artefacts (
+        organization_id, batch_id, grievance_id, external_case_id, family, classification, source_value, source_digest, source_occurred_at
+      ) VALUES (
+        ${opts.organizationId}::uuid, ${batchId}::uuid, ${grievanceId}::uuid, ${externalId}, ${artefact.family}, ${artefact.classification},
+        ${JSON.stringify(artefact.value)}::jsonb, ${artefact.digest}, ${artefact.occurredAt}::timestamptz
+      )
+      ON CONFLICT (organization_id, grievance_id, family, source_digest) DO NOTHING
+    `);
+  }
+  if (people.representative.status === 'historical') {
+    const value = { field: 'assigned_to', value: people.representative.sourceValue, disposition: 'historical_representative' };
+    await tx.execute(sql`
+      INSERT INTO ue_ingestion_historical_artefacts (
+        organization_id, batch_id, grievance_id, external_case_id, family, classification, source_value, source_digest
+      ) VALUES (
+        ${opts.organizationId}::uuid, ${batchId}::uuid, ${grievanceId}::uuid, ${externalId}, 'source_field', 'documentary',
+        ${JSON.stringify(value)}::jsonb, ${createHash('sha256').update(JSON.stringify(value)).digest('hex')}
+      )
+      ON CONFLICT (organization_id, grievance_id, family, source_digest) DO NOTHING
+    `);
+  }
 
   // Who the import linked, in which role and how (directory or declared crosswalk). The represented member is written on the
   // case when it is first imported; a re-import does not move it. A representative is recorded here only: assigning a case
@@ -319,15 +509,16 @@ async function writeGrievanceRecord(
   for (const person of [people.member, people.representative]) {
     if (person.status !== 'resolved') continue;
     await tx.execute(sql`
-      INSERT INTO ue_ingestion_person_resolutions (organization_id, batch_id, grievance_id, external_case_id, person_role, user_id, method)
-      VALUES (${opts.organizationId}::uuid, ${batchId}::uuid, ${grievanceId}::uuid, ${externalId}, ${person.role}, ${person.userId}, ${person.method})
+      INSERT INTO ue_ingestion_person_resolutions (organization_id, batch_id, grievance_id, external_case_id, person_role, user_id, method, authority_basis)
+      VALUES (${opts.organizationId}::uuid, ${batchId}::uuid, ${grievanceId}::uuid, ${externalId}, ${person.role}, ${person.userId}, ${person.method}, ${person.authorityBasis ?? null})
     `);
   }
 
   // §6: Document normalization. A document is the canonical set the upload routes write: the documents row (one per organization, source system and external id,
   // so a re-import finds it again), its first version (the file as the source holds it, unverified), and the document_links row that makes it the case's.
   if (record.documents?.length) {
-    for (const doc of record.documents) {
+    for (const [docIndex, doc] of record.documents.entries()) {
+      const docLabel = accounting.documentLabels.get(docIndex) ?? null;
       const docName = doc.name?.trim() || 'Untitled Document';
       const docType = doc.file_type?.trim() || 'other';
       const fileUrl = doc.file_url?.trim() ?? '';
@@ -336,11 +527,13 @@ async function writeGrievanceRecord(
       const stored = await tx.execute(sql`
         INSERT INTO documents (
           organization_id, name, title, file_url, file_type, document_type,
-          uploaded_by, source_system, external_document_id, imported_at, import_batch_id, updated_at
+          uploaded_by, source_system, external_document_id, imported_at, import_batch_id, updated_at,
+          privacy_label, contains_legal_privilege
         ) VALUES (
           ${opts.organizationId}::uuid, ${docName}, ${docName}, ${fileUrl}, ${docType}, ${docType},
           ${opts.createdBy}, ${opts.sourceSystem}, ${externalDocId},
-          ${importTime.toISOString()}::timestamptz, ${batchId}::uuid, ${importTime.toISOString()}::timestamptz
+          ${importTime.toISOString()}::timestamptz, ${batchId}::uuid, ${importTime.toISOString()}::timestamptz,
+          COALESCE(${docLabel}::varchar, 'team_confidential'), ${docLabel === 'privileged'}
         )
         ON CONFLICT (organization_id, source_system, external_document_id)
           WHERE external_document_id IS NOT NULL
@@ -350,6 +543,8 @@ async function writeGrievanceRecord(
           file_url = EXCLUDED.file_url,
           file_type = EXCLUDED.file_type,
           document_type = EXCLUDED.document_type,
+          privacy_label = CASE WHEN ${docLabel !== null} THEN EXCLUDED.privacy_label ELSE documents.privacy_label END,
+          contains_legal_privilege = CASE WHEN ${docLabel !== null} THEN EXCLUDED.contains_legal_privilege ELSE documents.contains_legal_privilege END,
           imported_at = EXCLUDED.imported_at,
           import_batch_id = EXCLUDED.import_batch_id,
           updated_at = EXCLUDED.imported_at
@@ -469,6 +664,9 @@ export async function ingestGrievanceBatch(
     };
   }
 
+  if ((opts.kind ?? 'import') !== 'import' && !opts.subjectBatchId) throw new Error('INGESTION_SUBJECT_BATCH_REQUIRED');
+  if (opts.recordIndexes && opts.recordIndexes.length !== records.length) throw new Error('INGESTION_RECORD_INDEXES_MISMATCH');
+
   // §3: Create batch tracking record
   const [batch] = await db
     .insert(ingestionBatches)
@@ -482,6 +680,8 @@ export async function ingestGrievanceBatch(
       metadata: {
         warningCount: validation.warnings.length,
         sourceRecordCount: records.length,
+        kind: opts.kind ?? 'import',
+        ...(opts.subjectBatchId ? { subjectBatchId: opts.subjectBatchId } : {}),
       },
     })
     .returning({ id: ingestionBatches.id });
@@ -502,10 +702,12 @@ export async function ingestGrievanceBatch(
     .digest('hex');
   await db.execute(sql`
     INSERT INTO ue_ingestion_batch_manifests (
-      batch_id, organization_id, source_system, source_manifest_id, predecessor_batch_id, record_count, record_digest, mapping_digest
+      batch_id, organization_id, source_system, source_manifest_id, predecessor_batch_id, record_count, record_digest, mapping_digest,
+      kind, subject_batch_id
     ) VALUES (
       ${batchId}::uuid, ${opts.organizationId}::uuid, ${opts.sourceSystem}, ${opts.sourceManifestId ?? null}::uuid,
-      ${head?.batch_id ?? null}::uuid, ${records.length}, ${recordDigest}, ${importMappingDigest(opts.valueMapping)}
+      ${head?.batch_id ?? null}::uuid, ${records.length}, ${recordDigest}, ${importMappingDigest(opts.valueMapping)},
+      ${opts.kind ?? 'import'}, ${opts.subjectBatchId ?? null}::uuid
     )
   `);
 
@@ -528,7 +730,7 @@ export async function ingestGrievanceBatch(
     const chunk = records.slice(i, i + batchSize);
 
     for (let j = 0; j < chunk.length; j++) {
-      const recordIndex = i + j;
+      const recordIndex = opts.recordIndexes?.[i + j] ?? i + j;
       const record = chunk[j];
 
       // §3: Insert tracking record
@@ -614,7 +816,7 @@ export async function ingestGrievanceBatch(
   await db.execute(sql`
     UPDATE ue_ingestion_batch_manifests
     SET succeeded = ${succeeded}, failed = ${failed}, skipped = ${records.length - succeeded - failed},
-        outcome = ${finalStatus}, sealed_at = NOW()
+        outcome = ${finalStatus}, sealed_at = NOW(), outcome_digest = ${await batchOutcomeDigest(batchId)}
     WHERE batch_id = ${batchId}::uuid
   `);
 

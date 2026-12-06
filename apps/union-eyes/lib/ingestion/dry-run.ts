@@ -11,6 +11,8 @@
 import { sql } from 'drizzle-orm';
 import { db } from '@/db/db';
 import { resolveRecordPeople, type PersonQuarantineReason } from './person-identity';
+import { accountRecord } from './historical-accounting';
+import type { ImportValueMapping } from './validation-pipeline';
 import type { IngestionGrievanceRecord } from './validation-pipeline';
 
 export type PlannedOperation = 'insert' | 'update' | 'refuse' | 'quarantine';
@@ -31,14 +33,17 @@ export interface DryRunPlan {
 
 export async function planIngestion(
   records: IngestionGrievanceRecord[],
-  opts: { organizationId: string; sourceSystem: string; sourceManifestId?: string },
+  opts: { organizationId: string; sourceSystem: string; sourceManifestId?: string; valueMapping?: ImportValueMapping },
 ): Promise<DryRunPlan> {
   // Every statement after this is read-only by the database's own rule, not by this code's care.
   await db.execute(sql`SET LOCAL transaction_read_only = on`);
   const planned: PlannedRecord[] = [];
   for (const [index, record] of records.entries()) {
-    const reasons: string[] = [];
-    const people = await resolveRecordPeople(opts.organizationId, opts.sourceSystem, record);
+    // An element the import cannot account for holds the record for review, as the real import would (historical-accounting.ts).
+    const reasons: string[] = accountRecord(record, opts.valueMapping).holds.map((hold) => hold.reason);
+    const people = await resolveRecordPeople(opts.organizationId, opts.sourceSystem, record, {
+      representativeHistoricalOnly: opts.valueMapping?.representativeHistoricalOnly,
+    });
     for (const person of [people.member, people.representative]) {
       if (person.status === 'quarantined') reasons.push(`${person.role}:${person.reason satisfies PersonQuarantineReason}`);
     }

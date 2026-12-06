@@ -159,6 +159,10 @@ export const ENTERPRISE_WORKFLOW_GUARDS: readonly PhysicalGuardContract[] = [
       {
         "path": "apps/union-eyes/db/migrations-platform/0098_import_person_identity.sql",
         "sha256": "0459f4f7aa688d2fd8abfb8ade4424c13d973c972c33ce739e028e0583f5ea91"
+      },
+      {
+        "path": "apps/union-eyes/db/migrations-platform/0124_historical_import_reconciliation.sql",
+        "sha256": "9ea0814cc30d4bd6e404401f638ff7568a28c1c7e200bdae0a9ffcee1d0c0944"
       }
     ],
     "tables": [
@@ -183,7 +187,7 @@ export const ENTERPRISE_WORKFLOW_GUARDS: readonly PhysicalGuardContract[] = [
       },
       {
         "name": "ue_ingestion_batch_manifest_guard",
-        "body": "\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'UE_INGESTION_BATCH_MANIFEST_RETAINED' USING ERRCODE = '42501';\n  END IF;\n  IF TG_OP = 'INSERT' THEN\n    IF NEW.predecessor_batch_id IS NOT NULL AND NOT EXISTS (\n      SELECT 1 FROM public.ue_ingestion_batch_manifests p\n      WHERE p.batch_id = NEW.predecessor_batch_id AND p.organization_id = NEW.organization_id AND p.source_system = NEW.source_system\n    ) THEN\n      RAISE EXCEPTION 'UE_INGESTION_PREDECESSOR_MISMATCH' USING ERRCODE = '23503';\n    END IF;\n    IF NEW.source_manifest_id IS NOT NULL AND NOT EXISTS (\n      SELECT 1 FROM public.ue_ingestion_source_manifests s\n      WHERE s.id = NEW.source_manifest_id AND s.organization_id = NEW.organization_id AND s.source_system = NEW.source_system\n    ) THEN\n      RAISE EXCEPTION 'UE_INGESTION_SOURCE_MANIFEST_MISMATCH' USING ERRCODE = '23503';\n    END IF;\n    IF NEW.sealed_at IS NOT NULL THEN\n      RAISE EXCEPTION 'UE_INGESTION_BATCH_MANIFEST_SEALED_ON_INSERT' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF to_jsonb(NEW) = to_jsonb(OLD) THEN RETURN NEW; END IF;\n  IF OLD.sealed_at IS NOT NULL OR NEW.sealed_at IS NULL\n     OR (to_jsonb(NEW) - ARRAY['succeeded','failed','skipped','outcome','sealed_at'])\n        IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['succeeded','failed','skipped','outcome','sealed_at']) THEN\n    RAISE EXCEPTION 'UE_INGESTION_BATCH_MANIFEST_IMMUTABLE' USING ERRCODE = '42501';\n  END IF;\n  RETURN NEW;\nEND ",
+        "body": "\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'UE_INGESTION_BATCH_MANIFEST_RETAINED' USING ERRCODE = '42501';\n  END IF;\n  IF TG_OP = 'INSERT' THEN\n    IF NEW.predecessor_batch_id IS NOT NULL AND NOT EXISTS (\n      SELECT 1 FROM public.ue_ingestion_batch_manifests p\n      WHERE p.batch_id = NEW.predecessor_batch_id AND p.organization_id = NEW.organization_id AND p.source_system = NEW.source_system\n    ) THEN\n      RAISE EXCEPTION 'UE_INGESTION_PREDECESSOR_MISMATCH' USING ERRCODE = '23503';\n    END IF;\n    IF NEW.subject_batch_id IS NOT NULL AND NOT EXISTS (\n      SELECT 1 FROM public.ue_ingestion_batch_manifests s\n      WHERE s.batch_id = NEW.subject_batch_id AND s.organization_id = NEW.organization_id AND s.source_system = NEW.source_system\n        AND (NEW.kind <> 'reversal' OR (s.sealed_at IS NOT NULL AND s.kind <> 'reversal'))\n    ) THEN\n      RAISE EXCEPTION 'UE_INGESTION_SUBJECT_MISMATCH' USING ERRCODE = '23503';\n    END IF;\n    IF NEW.source_manifest_id IS NOT NULL AND NOT EXISTS (\n      SELECT 1 FROM public.ue_ingestion_source_manifests s\n      WHERE s.id = NEW.source_manifest_id AND s.organization_id = NEW.organization_id AND s.source_system = NEW.source_system\n    ) THEN\n      RAISE EXCEPTION 'UE_INGESTION_SOURCE_MANIFEST_MISMATCH' USING ERRCODE = '23503';\n    END IF;\n    IF NEW.sealed_at IS NOT NULL THEN\n      RAISE EXCEPTION 'UE_INGESTION_BATCH_MANIFEST_SEALED_ON_INSERT' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF to_jsonb(NEW) = to_jsonb(OLD) THEN RETURN NEW; END IF;\n  IF OLD.sealed_at IS NOT NULL OR NEW.sealed_at IS NULL\n     OR (to_jsonb(NEW) - ARRAY['succeeded','failed','skipped','outcome','sealed_at','outcome_digest'])\n        IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['succeeded','failed','skipped','outcome','sealed_at','outcome_digest']) THEN\n    RAISE EXCEPTION 'UE_INGESTION_BATCH_MANIFEST_IMMUTABLE' USING ERRCODE = '42501';\n  END IF;\n  RETURN NEW;\nEND ",
         "returns": "trigger",
         "args": "",
         "volatility": "v",
@@ -272,6 +276,64 @@ export const ENTERPRISE_WORKFLOW_GUARDS: readonly PhysicalGuardContract[] = [
         "tgdeferrable": false,
         "tginitdeferred": false,
         "definition": "CREATE TRIGGER ue_ingestion_quarantined_records_immutable BEFORE UPDATE OR DELETE ON public.ue_ingestion_quarantined_records\n  FOR EACH ROW EXECUTE FUNCTION public.ue_ingestion_immutable_guard();",
+        "args_hex": ""
+      }
+    ]
+  },
+  {
+    "source": "apps/union-eyes/db/auth/enterprise-workflow-guards.ts",
+    "references": [
+      {
+        "path": "apps/union-eyes/db/migrations-platform/0124_historical_import_reconciliation.sql",
+        "sha256": "9ea0814cc30d4bd6e404401f638ff7568a28c1c7e200bdae0a9ffcee1d0c0944"
+      }
+    ],
+    "tables": [
+      "ue_ingestion_historical_artefacts",
+      "ue_ingestion_reconciliation_items"
+    ],
+    "functions": [
+      {
+        "name": "ue_ingestion_historical_artefact_guard",
+        "body": "\nBEGIN\n  IF TG_OP = 'UPDATE' AND to_jsonb(NEW) = to_jsonb(OLD) THEN RETURN NEW; END IF;\n  RAISE EXCEPTION 'UE_INGESTION_HISTORICAL_ARTEFACT_IMMUTABLE' USING ERRCODE = '42501';\nEND ",
+        "returns": "trigger",
+        "args": "",
+        "volatility": "v",
+        "language": "plpgsql",
+        "path": "pg_catalog,public",
+        "callable": false
+      },
+      {
+        "name": "ue_ingestion_reconciliation_guard",
+        "body": "\nDECLARE actor text := NULLIF(current_setting('app.current_user_id', true), '');\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_RETAINED' USING ERRCODE = '42501';\n  END IF;\n  IF TG_OP = 'INSERT' THEN\n    IF NEW.state <> 'open' THEN\n      RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_OPENS_UNDECIDED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF to_jsonb(NEW) = to_jsonb(OLD) THEN RETURN NEW; END IF;\n  IF (to_jsonb(NEW) - ARRAY['state','decision','decision_mapping','decision_reason','decided_by','decided_at','operation_id','receipt_digest','replay_batch_id','resolved_at'])\n     IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['state','decision','decision_mapping','decision_reason','decided_by','decided_at','operation_id','receipt_digest','replay_batch_id','resolved_at']) THEN\n    RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_SOURCE_IMMUTABLE' USING ERRCODE = '42501';\n  END IF;\n  IF OLD.state = 'open' AND NEW.state IN ('decided', 'resolved') THEN\n    IF actor IS NULL OR NEW.decided_by IS DISTINCT FROM actor OR NEW.decided_at > clock_timestamp()\n       OR EXISTS (SELECT 1 FROM public.ingestion_batches b WHERE b.id = OLD.batch_id AND b.created_by = actor) THEN\n      RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_REVIEWER_REQUIRED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF OLD.state = 'decided' AND NEW.state = 'resolved' AND NEW.replay_batch_id IS NOT NULL\n     AND (to_jsonb(NEW) - ARRAY['state','replay_batch_id','resolved_at']) = (to_jsonb(OLD) - ARRAY['state','replay_batch_id','resolved_at']) THEN\n    RETURN NEW;\n  END IF;\n  RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_DECIDED_ONCE' USING ERRCODE = '42501';\nEND ",
+        "returns": "trigger",
+        "args": "",
+        "volatility": "v",
+        "language": "plpgsql",
+        "path": "pg_catalog,public",
+        "callable": false
+      }
+    ],
+    "constraints": [],
+    "triggers": [
+      {
+        "table_name": "ue_ingestion_historical_artefacts",
+        "name": "ue_ingestion_historical_artefacts_immutable",
+        "function_name": "ue_ingestion_historical_artefact_guard",
+        "tgtype": 27,
+        "tgdeferrable": false,
+        "tginitdeferred": false,
+        "definition": "CREATE TRIGGER ue_ingestion_historical_artefacts_immutable BEFORE UPDATE OR DELETE ON public.ue_ingestion_historical_artefacts\n  FOR EACH ROW EXECUTE FUNCTION public.ue_ingestion_historical_artefact_guard();",
+        "args_hex": ""
+      },
+      {
+        "table_name": "ue_ingestion_reconciliation_items",
+        "name": "ue_ingestion_reconciliation_guard",
+        "function_name": "ue_ingestion_reconciliation_guard",
+        "tgtype": 31,
+        "tgdeferrable": false,
+        "tginitdeferred": false,
+        "definition": "CREATE TRIGGER ue_ingestion_reconciliation_guard BEFORE INSERT OR UPDATE OR DELETE ON public.ue_ingestion_reconciliation_items\n  FOR EACH ROW EXECUTE FUNCTION public.ue_ingestion_reconciliation_guard();",
         "args_hex": ""
       }
     ]
