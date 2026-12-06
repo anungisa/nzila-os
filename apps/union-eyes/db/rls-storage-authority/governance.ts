@@ -372,12 +372,12 @@ export const governanceEntries: StorageAuthorityEntry[] = [
   {
     table: 'ue_governance_instrument_versions',
     classification: 'TENANT_RLS_REQUIRED',
-    reason: 'Direct organization_id uuid NOT NULL, created by platform migration 0093 and protected by scoped 0066 (FORCE RLS, ue_create_direct_org_rls_policy). Append-only versions of an organization\'s representation protocol, policies and interpretations. INSERT must be the next version and unapproved; UPDATE only records one approval by someone other than the author and refuses approving a version older than an approved one; DELETE refused (triggers). Reached only through lib/authority/store/governance-instruments.ts.',
-    supportingCapability: ['lib/authority/store/governance-instruments.ts', 'lib/representation/protocol-service.ts', 'app/api/admin/representation-protocol/route.ts', 'app/api/governance/instruments/[kind]/[key]/versions/route.ts', 'app/api/governance/instruments/[kind]/[key]/versions/[versionId]/approve/route.ts'],
+    reason: 'Direct organization_id uuid NOT NULL, created by platform migration 0093 and protected by scoped 0066 (FORCE RLS, ue_create_direct_org_rls_policy). Append-only versions of an organization\'s representation protocol, policies and interpretations. INSERT must be the next version and unapproved; UPDATE only records one approval by someone other than the author and refuses approving a version older than an approved one; DELETE refused (triggers). Reached only through lib/authority/store/governance-instruments.ts. SYSTEM SELECT (C17): the notification sender and queue worker (lib/services/notification-service.ts, system context for jobs and webhooks) read the organization\'s adopted policy/communications instrument to decide mandatory classes, permitted channels and escalation; it writes nothing here.',
+    supportingCapability: ['lib/authority/store/governance-instruments.ts', 'lib/representation/protocol-service.ts', 'app/api/admin/representation-protocol/route.ts', 'app/api/governance/instruments/[kind]/[key]/versions/route.ts', 'app/api/governance/instruments/[kind]/[key]/versions/[versionId]/approve/route.ts', 'lib/services/notification-service.ts'],
     requiredRuntimePrivileges: ['SELECT', 'INSERT', 'UPDATE'],
-    requiredSystemPrivileges: [],
-    invocationAuthority: 'TENANT_USER',
-    dbExecutionPrincipal: 'TENANT_RUNTIME',
+    requiredSystemPrivileges: ['SELECT'],
+    invocationAuthority: 'MIXED',
+    dbExecutionPrincipal: 'MIXED',
     reviewPriority: 'NONE',
   },
   {

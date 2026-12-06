@@ -7,15 +7,15 @@
     "mutationExports": 1028,
     "byClass": {
       "CAPABILITY_TOKEN": 22,
-      "GUARDED_SESSION": 714,
+      "GUARDED_SESSION": 715,
       "PUBLIC_INTAKE_GUARDED": 4,
       "PUBLIC_REGISTRY": 3,
-      "REFUSAL_STUB": 282,
+      "REFUSAL_STUB": 281,
       "SIGNED_OR_SECRET": 1,
       "UNCLASSIFIED": 2
     },
     "guardedWithRouteTest": 611,
-    "guardedWithoutRouteTest": 103,
+    "guardedWithoutRouteTest": 104,
     "unclassified": [],
     "reviewedUnclassified": [
       "POST /api/icra/telemetry",
@@ -2506,7 +2506,7 @@
     {
       "route": "/api/cron/process-notifications",
       "method": "POST",
-      "class": "REFUSAL_STUB",
+      "class": "GUARDED_SESSION",
       "testFiles": 0
     },
     {

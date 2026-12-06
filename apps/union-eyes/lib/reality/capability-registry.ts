@@ -334,12 +334,14 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
   {
     id: 'UE-CRON-PROCESS-NOTIFICATIONS',
     title: 'Notification-processing cron',
-    state: 'NOT_IMPLEMENTED',
-    ownedBy: ['app/api/cron/process-notifications/route.ts'],
-    evidence: ['app/api/cron/process-notifications/route.ts — throws ApiError.notImplemented → HTTP 501'],
+    state: 'LIMITED',
+    ownedBy: ['app/api/cron/process-notifications/route.ts', 'lib/services/notification-service.ts'],
+    evidence: [
+      'app/api/cron/process-notifications/route.ts — POST, cron secret; runNotificationQueue sends due queued and deferred items (processPendingNotifications: status pending, next_retry_at due, digest items excluded) with systemSteps, then combines due digest items (processDueDigests). Delivery-ledger keys make a rerun send nothing twice.',
+      'lib/operations/scheduled-jobs.json — code ntfq, "*/5 * * * *" UTC, 100 s timeout.',
+    ],
     targetWave: 4,
-    notes:
-      'Depends on Wave 5 (real notification dispatcher). Intended cadence, removed from lib/operations/scheduled-jobs.json (a schedule for a 501 route only records a failed run every period): "*/5 * * * *" UTC, 100 s timeout.',
+    notes: 'LIMITED: not yet run on a serving revision; correspondence and case-status mail keep their own workers.',
   },
   {
     id: 'UE-CRON-SCHEDULED-REPORTS',
@@ -2230,13 +2232,22 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
   {
     id: 'UE-ACTION-NOTIFICATION-DELIVERY-PREFERENCES',
     title: 'Notification content categories, digest frequency and quiet hours',
-    state: 'NOT_IMPLEMENTED',
-    ownedBy: ['app/api/notifications/preferences/route.ts'],
+    state: 'LIMITED',
+    ownedBy: [
+      'app/api/notifications/preferences/route.ts',
+      'lib/notifications/preference-policy.ts',
+      'lib/notifications/communication-policy.ts',
+      'lib/services/notification-service.ts',
+    ],
     evidence: [
-      'Content categories and a time zone have no column; digest frequency and quiet hours are stored but no sender reads them, so a control for them would only look as though it did something. app/[locale]/dashboard/settings/communications/page.tsx offers the per-channel switches the notification route reads and writes.',
+      'lib/services/notification-service.ts send() decides every delivery through lib/notifications/communication-policy.ts decideCommunication: optional communications honour channel, category, quiet hours (organization zone) and digest frequency; a deferral is parked in notification_queue with its instant and the same key is decided again then, never dropped; digestible classes (general_activity, promotional, declared by the sender) are combined by processDueDigests into one delivery per member, channel and digest instant (08:00 daily or Monday 08:00 weekly, organization zone).',
+      'Governed classes (routine_reminder, material_procedural, formal_notice, imminent_escalation, mandatory_institutional) follow the organization\'s adopted policy/communications governance instrument (ue.communications.v1), or the procedural floor while none is adopted: a mandatory communication ignores category opt-outs, moves from a declined or unreachable channel to the next permitted one, and escalates to the responsible actor (else the policy\'s escalation roles) with an inbox notice, ledger event and atomic audit when no permitted channel reaches the member. Deadline alerts are at least material procedural; security alerts mandatory institutional.',
+      'SMS and push previews of case or governed content are neutral; any external channel is neutral when the sender marks the notification confidential. Preference changes are audited in the same transaction (PUT /api/notifications/preferences).',
+      'lib/notifications/__tests__/communication-policy.test.ts; db/__tests__/notification-communication-policy.postgres.test.ts (native PG16, real roles).',
       'app/[locale]/dashboard/settings/communications/__tests__ — the page reads and saves GET / PUT /api/notifications/preferences and shows the server\'s error when the save fails.',
     ],
     targetWave: 8,
+    notes: 'LIMITED: no member screen yet edits quiet hours or digest frequency (the API accepts them); preferences of another member are readable only from system context (RLS is user-scoped), so a sender in a staff tenant session decides without the recipient\'s stored preferences; SMS/push delivery depends on provider configuration. Not proven on a serving revision.',
   },
   {
     id: 'UE-HS-INSPECTION-SCHEDULING',

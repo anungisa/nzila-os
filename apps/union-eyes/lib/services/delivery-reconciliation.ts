@@ -22,6 +22,12 @@ export const DELIVERY_LEDGER_EVENTS = [
   'suppressed',
   'bounced',
   'uncertain',
+  // C17: a preference or quiet-hours deferral (a marker, so the same key sends once it is due), a mandatory notice carried by
+  // a permitted alternative channel, a mandatory notice escalated to the responsible actor, and an item delivered in a digest.
+  'deferred',
+  'rerouted',
+  'escalated',
+  'digested',
 ] as const;
 
 export type DeliveryLedgerEvent = (typeof DELIVERY_LEDGER_EVENTS)[number];
@@ -52,11 +58,11 @@ function providerMessageId(events: DeliveryFact[]): string | undefined {
   return undefined;
 }
 
-/** Latest substantive outcome. `queued` and `retried` are markers, not outcomes. */
+/** Latest substantive outcome. `queued`, `retried` and `deferred` are markers, not outcomes. */
 function latestOutcome(events: DeliveryFact[]): DeliveryLedgerEvent | null {
   for (let index = events.length - 1; index >= 0; index -= 1) {
     const event = events[index]?.event;
-    if (!event || event === 'queued' || event === 'retried') continue;
+    if (!event || event === 'queued' || event === 'retried' || event === 'deferred') continue;
     return event;
   }
   return null;
@@ -89,6 +95,15 @@ export function decideDeliveryRetry(events: DeliveryFact[]): DeliveryRetryDecisi
   }
   if (outcome === 'suppressed') {
     return { action: 'skip', status: 'failed', reason: 'suppressed: not a successful send', providerMessageId: messageId };
+  }
+  if (outcome === 'rerouted') {
+    return { action: 'skip', status: 'sent', reason: 'carried by the governed alternative channel', providerMessageId: messageId };
+  }
+  if (outcome === 'escalated') {
+    return { action: 'skip', status: 'failed', reason: 'escalated to the responsible actor', providerMessageId: messageId };
+  }
+  if (outcome === 'digested') {
+    return { action: 'skip', status: 'sent', reason: 'delivered in a digest', providerMessageId: messageId };
   }
   return { action: 'send', retry: outcome === 'failed' };
 }

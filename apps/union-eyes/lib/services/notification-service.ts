@@ -6,7 +6,21 @@
  * Implements retry logic, auditing, and delivery tracking
  */
 
-import { decideNotificationPreference, type NotificationCategory, type StoredNotificationPreferences } from '@/lib/notifications/preference-policy';
+import type { NotificationCategory, StoredNotificationPreferences } from '@/lib/notifications/preference-policy';
+import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
+import {
+  COMMUNICATION_POLICY_KEY,
+  communicationClassOf,
+  decideCommunication,
+  previewMustBeNeutral,
+  resolveCommunicationPolicy,
+  type CommunicationClass,
+  type CommunicationDecision,
+} from '@/lib/notifications/communication-policy';
+import { readInstrumentHistory } from '@/lib/authority/store/governance-instruments';
+import { drizzleExecutor } from '@/lib/authority/store/route-adapter';
+import { createHash } from 'node:crypto';
+import { sameSiteActionPath } from '@/lib/notifications/links';
 import { loadOrganizationTimeZone } from '@/lib/deadline-engine/organization-time-zone';
 import { db } from "@/db";
 import { getActiveSystemDb } from "@/db/system-context-storage";
@@ -23,14 +37,15 @@ import {
   notificationTemplates,
   userNotificationPreferences,
 } from "@/db/schema/domains/communications";
-import { organizationMembers } from "@/db/schema";
-import { eq, and, or, lt, isNull, sql } from "drizzle-orm";
+import { inAppNotifications, organizationMembers } from "@/db/schema";
+import { eq, and, or, lt, lte, isNull, inArray, sql } from "drizzle-orm";
 import { CASE_STATUS_EMAIL_PURPOSE } from '@/lib/workflow/case-status-intent';
 import { CORRESPONDENCE_EMAIL_PURPOSE } from '@/lib/correspondence/email-intent';
 import {
   decideDeliveryRetry,
   isDeliveryClaimConflict,
   loadDeliveryFacts,
+  type DeliveryLedgerEvent,
 } from "./delivery-reconciliation";
 
 let firebaseAdmin: typeof import('firebase-admin') | null = null;
@@ -101,6 +116,19 @@ export interface NotificationPayload {
   metadata?: Record<string, unknown>;
   /** The content category the member's preferences govern; security alerts are never suppressed. */
   category?: NotificationCategory;
+  /**
+   * The communication class (C17). The organization's governed policy decides whether a class is mandatory; a mandatory
+   * communication is rerouted or escalated, never suppressed. Unset: derived from the category, or unclassified.
+   */
+  communicationClass?: CommunicationClass;
+  /** True: no external channel previews the content. False: the sender vouches the content is not confidential. */
+  confidential?: boolean;
+  /** The institutional actor accountable for this obligation (a case's representative), escalated to first when no permitted channel reaches the member. */
+  responsibleActorId?: string;
+  /** Internal: the combined digest, which is not batched again. */
+  digestDelivery?: boolean;
+  /** Internal: the digest instant this queued item waits for. */
+  digestWindow?: string;
   userId?: string; // User who triggered notification
   /** Stable across retries. A second send with the same key must not call the provider again after acceptance or an uncertain attempt. */
   idempotencyKey?: string;
@@ -139,16 +167,6 @@ function callerTransaction(): RLSTx {
   return transaction as unknown as RLSTx;
 }
 
-type DeliveryLedgerEvent =
-  | "queued"
-  | "attempted"
-  | "accepted"
-  | "failed"
-  | "retried"
-  | "delivered"
-  | "suppressed"
-  | "bounced"
-  | "uncertain";
 
 /** Provider status `sent` is submission acceptance. Confirmed delivery stays `delivered`. */
 function providerSubmissionEvent(status: NotificationStatus): DeliveryLedgerEvent {
@@ -182,42 +200,242 @@ async function recordDeliveryEvent(input: {
   });
 }
 
-async function channelSuppression(payload: NotificationPayload, database: RLSTx = db): Promise<string | null> {
-  if (!payload.recipientId) return null;
-  const rows = await database
-    .select({
-      emailEnabled: userNotificationPreferences.emailEnabled,
-      smsEnabled: userNotificationPreferences.smsEnabled,
-      pushEnabled: userNotificationPreferences.pushEnabled,
-      inAppEnabled: userNotificationPreferences.inAppEnabled,
-      claimUpdates: userNotificationPreferences.claimUpdates,
-      documentUpdates: userNotificationPreferences.documentUpdates,
-      deadlineAlerts: userNotificationPreferences.deadlineAlerts,
-      systemAnnouncements: userNotificationPreferences.systemAnnouncements,
-      quietHoursStart: userNotificationPreferences.quietHoursStart,
-      quietHoursEnd: userNotificationPreferences.quietHoursEnd,
-    })
-    .from(userNotificationPreferences)
-    .where(
-      and(
-        eq(userNotificationPreferences.userId, payload.recipientId),
-        eq(userNotificationPreferences.organizationId, payload.organizationId),
-      ),
-    )
-    .limit(1);
-  const prefs = Array.isArray(rows) ? rows[0] : undefined;
-  if (!prefs || typeof prefs.emailEnabled !== "boolean") return null;
-  const quiet = Boolean(prefs.quietHoursStart && prefs.quietHoursEnd);
-  const decision = decideNotificationPreference({
-    preferences: prefs as StoredNotificationPreferences,
+async function loadCommunicationPolicy(organizationId: string, database: RLSTx) {
+  const history = await readInstrumentHistory(drizzleExecutor(database), { organizationId, kind: 'policy', key: COMMUNICATION_POLICY_KEY });
+  return resolveCommunicationPolicy(history.current ? { version: history.current.version, content: history.current.content } : null);
+}
+
+interface CommunicationOutcome {
+  decision: CommunicationDecision;
+  communicationClass: CommunicationClass | null;
+  policySource: string | null;
+  preferences: StoredNotificationPreferences | null;
+}
+
+/** The address a channel needs, from the payload or else the member's own stored contact. */
+function channelAddress(payload: NotificationPayload, channel: NotificationType, prefs: StoredNotificationPreferences | null): string | null {
+  if (channel === 'in_app') return payload.recipientId ?? null;
+  if (channel === 'email') return payload.recipientEmail ?? prefs?.email ?? null;
+  if (channel === 'sms') return payload.recipientPhone ?? prefs?.phone ?? null;
+  return payload.recipientFirebaseToken ?? null;
+}
+
+function addressed(payload: NotificationPayload, channel: NotificationType, prefs: StoredNotificationPreferences | null): NotificationPayload {
+  const address = channelAddress(payload, channel, prefs) ?? undefined;
+  if (channel === 'email') return { ...payload, type: channel, recipientEmail: address };
+  if (channel === 'sms') return { ...payload, type: channel, recipientPhone: address };
+  return { ...payload, type: channel };
+}
+
+/** Lock-screen and confidential previews carry no content: the member reads it after signing in. */
+function neutralPreview(payload: NotificationPayload): NotificationPayload {
+  const text = 'You have a new notice in Union Eyes. Sign in to read it.';
+  return {
+    ...payload,
+    subject: 'Union Eyes notice',
+    title: 'Union Eyes notice',
+    body: payload.actionUrl ? `${text} ${payload.actionUrl}` : text,
+    htmlBody: undefined,
+    templateData: undefined,
+  };
+}
+
+/** A UUID fixed by its parts: a rerouted or digest delivery keeps one ledger identity across retries. */
+export function derivedDeliveryKey(...parts: string[]): string {
+  const hex = createHash('sha256').update(parts.join('\u0000')).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-${((parseInt(hex[16], 16) & 3) | 8).toString(16)}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+async function communicationDecision(
+  payload: NotificationPayload,
+  database: RLSTx,
+  providers: ReadonlyMap<NotificationType, NotificationProvider>,
+): Promise<CommunicationOutcome> {
+  const communicationClass = communicationClassOf(payload.category, payload.communicationClass);
+  let preferences: StoredNotificationPreferences | null = null;
+  if (payload.recipientId) {
+    const rows = await database
+      .select({
+        emailEnabled: userNotificationPreferences.emailEnabled,
+        smsEnabled: userNotificationPreferences.smsEnabled,
+        pushEnabled: userNotificationPreferences.pushEnabled,
+        inAppEnabled: userNotificationPreferences.inAppEnabled,
+        claimUpdates: userNotificationPreferences.claimUpdates,
+        documentUpdates: userNotificationPreferences.documentUpdates,
+        deadlineAlerts: userNotificationPreferences.deadlineAlerts,
+        systemAnnouncements: userNotificationPreferences.systemAnnouncements,
+        quietHoursStart: userNotificationPreferences.quietHoursStart,
+        quietHoursEnd: userNotificationPreferences.quietHoursEnd,
+        digestFrequency: userNotificationPreferences.digestFrequency,
+        email: userNotificationPreferences.email,
+        phone: userNotificationPreferences.phone,
+      })
+      .from(userNotificationPreferences)
+      .where(
+        and(
+          eq(userNotificationPreferences.userId, payload.recipientId),
+          eq(userNotificationPreferences.organizationId, payload.organizationId),
+        ),
+      )
+      .limit(1);
+    const row = Array.isArray(rows) ? rows[0] : undefined;
+    if (row && typeof row.emailEnabled === "boolean") preferences = row as StoredNotificationPreferences;
+  }
+  const governed = communicationClass !== null && !["general_activity", "promotional"].includes(communicationClass);
+  const resolved = governed ? await loadCommunicationPolicy(payload.organizationId, database) : resolveCommunicationPolicy(null);
+  const digestible = communicationClass === "general_activity" || communicationClass === "promotional";
+  const zoneNeeded = Boolean(
+    preferences && ((preferences.quietHoursStart && preferences.quietHoursEnd) || (digestible && ["daily", "weekly"].includes(String(preferences.digestFrequency)))),
+  );
+  const reachable = (["email", "sms", "push", "in_app"] as const).filter(
+    (channel) => (channel === "in_app" || providers.has(channel)) && channelAddress(payload, channel, preferences) !== null,
+  );
+  const decision = decideCommunication({
+    preferences,
     channel: payload.type,
     category: payload.category,
+    communicationClass,
     priority: payload.priority,
+    confidential: payload.confidential,
     now: new Date(),
-    // Quiet hours are the member's local evening in the organization's own zone; the zone is read only when they are set.
-    timeZone: quiet ? (await loadOrganizationTimeZone(payload.organizationId)).timeZone : 'UTC',
+    // Quiet hours and digests are read in the organization's own zone; the zone is read only when one of them applies.
+    timeZone: zoneNeeded ? (await loadOrganizationTimeZone(payload.organizationId)).timeZone : "UTC",
+    policy: resolved.policy,
+    reachable,
+    digestDelivery: payload.digestDelivery,
   });
-  return decision.action === "send" ? null : decision.reason;
+  return { decision, communicationClass, policySource: governed ? resolved.source : null, preferences };
+}
+
+/** A deferred item waits in the queue for its instant; a digest item also names the digest it belongs to. */
+async function parkDeferred(payload: NotificationPayload, id: string, until: string, digest: boolean, claimed: boolean, database: RLSTx): Promise<void> {
+  const parked: NotificationPayload = { ...payload, idempotencyKey: id, ...(digest ? { digestWindow: until } : {}) };
+  const now = new Date();
+  if (claimed) {
+    await database
+      .update(notificationQueue)
+      .set({ status: "pending", nextRetryAt: new Date(until), payload: parked, updatedAt: now })
+      .where(and(eq(notificationQueue.id, id), eq(notificationQueue.organizationId, payload.organizationId)));
+    return;
+  }
+  await database.insert(notificationQueue).values({
+    id,
+    organizationId: payload.organizationId,
+    status: "pending",
+    priority: payload.priority || "normal",
+    payload: parked,
+    attemptCount: "0",
+    maxAttempts: "3",
+    nextRetryAt: new Date(until),
+    createdAt: now,
+    updatedAt: now,
+  });
+}
+
+async function settleQueueItem(organizationId: string, id: string, status: "completed" | "failed", result: string | null, database: RLSTx, errorMessage?: string): Promise<void> {
+  const now = new Date();
+  await database
+    .update(notificationQueue)
+    .set({ status, completedAt: now, updatedAt: now, ...(result ? { resultNotificationId: result } : {}), ...(errorMessage ? { errorMessage } : {}) })
+    .where(and(eq(notificationQueue.id, id), eq(notificationQueue.organizationId, organizationId)));
+}
+
+const ESCALATION_ACTOR = "system:notification-escalation";
+
+/**
+ * A mandatory communication no permitted channel can carry goes to the actor accountable for it: the named responsible
+ * actor while they are an active member, otherwise the active members holding the policy's escalation roles. The inbox
+ * notice names the member (so the actor can reach them) and the class, never the content. With nobody to escalate to,
+ * the delivery is recorded as failed and its queue item held for review; it is never silently dropped.
+ */
+async function escalateObligation(
+  payload: NotificationPayload,
+  id: string,
+  decision: Extract<CommunicationDecision, { action: "escalate" }>,
+  outcome: CommunicationOutcome,
+  claimed: boolean,
+  database: RLSTx,
+): Promise<string[]> {
+  const live = (userIds: { userId: string | null }[]) => [...new Set(userIds.map((row) => row.userId).filter((value): value is string => Boolean(value)))];
+  let actors: string[] = [];
+  if (payload.responsibleActorId) {
+    actors = live(await database
+      .select({ userId: organizationMembers.userId })
+      .from(organizationMembers)
+      .where(and(
+        eq(organizationMembers.userId, payload.responsibleActorId),
+        eq(organizationMembers.organizationId, payload.organizationId),
+        eq(organizationMembers.status, "active"),
+        isNull(organizationMembers.deletedAt),
+      ))
+      .limit(1));
+  }
+  if (actors.length === 0) {
+    actors = live(await database
+      .select({ userId: organizationMembers.userId })
+      .from(organizationMembers)
+      .where(and(
+        eq(organizationMembers.organizationId, payload.organizationId),
+        eq(organizationMembers.status, "active"),
+        isNull(organizationMembers.deletedAt),
+        inArray(organizationMembers.role, decision.escalationRoles),
+      ))
+      .limit(50));
+  }
+  actors = actors.filter((actor) => actor !== payload.recipientId);
+  const details = {
+    type: payload.type,
+    channel: payload.type,
+    communicationClass: outcome.communicationClass,
+    policySource: outcome.policySource,
+    idempotencyKey: id,
+    memberId: payload.recipientId ?? null,
+    escalatedTo: actors,
+  };
+  if (actors.length === 0) {
+    await recordDeliveryEvent({ organizationId: payload.organizationId, notificationId: id, event: "failed", errorMessage: `${decision.reason}; no responsible actor`, details }, database);
+    if (claimed) await settleQueueItem(payload.organizationId, id, "failed", null, database, "mandatory communication: no permitted channel and no responsible actor");
+    return [];
+  }
+  const label = (outcome.communicationClass ?? "required").replace(/_/g, " ");
+  await database.insert(inAppNotifications).values(actors.map((userId) => ({
+    userId,
+    organizationId: payload.organizationId,
+    title: "Required notice not delivered",
+    message: `A ${label} communication for a member could not be delivered through any channel the organization's policy permits. Reach the member directly and record how they were notified.`,
+    type: "warning",
+    actionUrl: sameSiteActionPath(payload.actionUrl),
+    actionLabel: sameSiteActionPath(payload.actionUrl) ? "Open" : null,
+    data: { origin: "notification-service:escalation", dedupeKey: `escalation:${id}`, notificationId: id, memberId: payload.recipientId ?? null, communicationClass: outcome.communicationClass },
+  }))).onConflictDoNothing();
+  await recordDeliveryEvent({ organizationId: payload.organizationId, notificationId: id, event: "escalated", errorMessage: decision.reason, details }, database);
+  await persistAtomicAudit(database, {
+    organizationId: payload.organizationId,
+    userId: ESCALATION_ACTOR,
+    action: "notification.escalated",
+    resourceType: "notification",
+    resourceId: id,
+    details: { communicationClass: outcome.communicationClass, policySource: outcome.policySource, memberId: payload.recipientId ?? null, escalatedTo: actors },
+  });
+  if (claimed) await settleQueueItem(payload.organizationId, id, "completed", null, database);
+  return actors;
+}
+
+/** In-app is the member's own inbox: one row per delivery key, so a retry stores it once. */
+async function deliverInApp(payload: NotificationPayload, id: string, decided: Record<string, unknown>, database: RLSTx): Promise<void> {
+  if (!payload.recipientId) throw new Error("An in-app notification needs a recipient");
+  await database.insert(inAppNotifications).values({
+    userId: payload.recipientId,
+    organizationId: payload.organizationId,
+    title: payload.title ?? payload.subject ?? "Notification",
+    message: payload.body,
+    type: payload.priority === "urgent" || payload.priority === "high" ? "warning" : "info",
+    actionUrl: sameSiteActionPath(payload.actionUrl),
+    actionLabel: sameSiteActionPath(payload.actionUrl) ? payload.actionLabel ?? null : null,
+    data: { origin: "notification-service", dedupeKey: `delivery:${id}`, notificationId: id, communicationClass: decided.communicationClass ?? null },
+  }).onConflictDoNothing();
+  await recordDeliveryEvent({ organizationId: payload.organizationId, notificationId: id, event: "delivered", providerId: "in_app", details: { ...decided, idempotencyKey: id } }, database);
+  await settleQueueItem(payload.organizationId, id, "completed", null, database);
 }
 
 interface TwilioMessageResponse {
@@ -750,21 +968,76 @@ export class NotificationService {
         };
       }
 
-      const suppression = await step((database) => channelSuppression(payload, database));
-      if (suppression) {
+      const outcome = await step((database) => communicationDecision(payload, database, this.providers));
+      const { decision } = outcome;
+      const decided = { type: payload.type, channel: payload.type, communicationClass: outcome.communicationClass, policySource: outcome.policySource };
+      if (decision.action === "suppress") {
         const id = idempotencyKey ?? uuid();
         await step((database) => recordDeliveryEvent({
           organizationId: payload.organizationId,
           notificationId: id,
           event: "suppressed",
-          errorMessage: suppression,
-          details: { type: payload.type, channel: payload.type, idempotencyKey: id },
+          errorMessage: decision.reason,
+          details: { ...decided, idempotencyKey: id },
         }, database));
         return {
           id,
           status: "failed",
-          failureReason: suppression,
+          failureReason: decision.reason,
         };
+      }
+      if (decision.action === "defer") {
+        // Never dropped: the queue item waits for its instant and the same key is decided again then.
+        const id = idempotencyKey ?? uuid();
+        await step(async (database) => {
+          await parkDeferred(payload, id, decision.until, decision.digest, Boolean(idempotencyKey), database);
+          await recordDeliveryEvent({
+            organizationId: payload.organizationId,
+            notificationId: id,
+            event: "deferred",
+            errorMessage: decision.reason,
+            details: { ...decided, idempotencyKey: id, until: decision.until, digest: decision.digest },
+          }, database);
+        });
+        return { id, status: "pending", failureReason: decision.reason };
+      }
+      if (decision.action === "reroute") {
+        const id = idempotencyKey ?? uuid();
+        const routedKey = derivedDeliveryKey("reroute", payload.organizationId, id, decision.channel);
+        // The alternative is sent before the original is closed, under a key fixed by the original: a retry after a crash
+        // between the two finds the alternative already accepted and only closes the original.
+        const routed = await this.send({ ...addressed(payload, decision.channel, outcome.preferences), idempotencyKey: routedKey }, options);
+        await step(async (database) => {
+          await recordDeliveryEvent({
+            organizationId: payload.organizationId,
+            notificationId: id,
+            event: "rerouted",
+            errorMessage: decision.reason,
+            details: { ...decided, idempotencyKey: id, reroutedTo: decision.channel, reroutedKey: routedKey, reroutedStatus: routed.status },
+          }, database);
+          if (idempotencyKey) await settleQueueItem(payload.organizationId, id, "completed", routedKey, database);
+        });
+        return { ...routed, id: routedKey };
+      }
+      if (decision.action === "escalate") {
+        const id = idempotencyKey ?? uuid();
+        const escalated = await step((database) => escalateObligation(payload, id, decision, outcome, Boolean(idempotencyKey), database));
+        return {
+          id,
+          status: "failed",
+          failureReason: escalated.length > 0
+            ? `${decision.reason}; escalated to ${escalated.length} responsible actor(s)`
+            : `${decision.reason}; no responsible actor is available, held for review`,
+        };
+      }
+
+      const outbound = decision.neutralPreview ? neutralPreview(addressed(payload, payload.type, outcome.preferences)) : addressed(payload, payload.type, outcome.preferences);
+      // In-app is delivered to the member's own inbox unless a deployment registers its own in-app provider.
+      if (payload.type === "in_app" && !this.providers.has("in_app")) {
+        const attemptId = idempotencyKey ?? uuid();
+        await step((database) => deliverInApp(outbound, attemptId, decided, database));
+        const at = new Date();
+        return { id: attemptId, status: "delivered", sentAt: at, deliveredAt: at };
       }
 
       const provider = this.providers.get(payload.type);
@@ -791,7 +1064,7 @@ export class NotificationService {
         details: { type: payload.type, channel: payload.type, idempotencyKey: attemptId },
       }, database));
 
-      const response = await provider.send(payload);
+      const response = await provider.send(outbound);
       const ledgerEvent = providerSubmissionEvent(response.status);
       const providerAccepted = response.status === "sent" || response.status === "delivered";
       try {
@@ -1335,10 +1608,15 @@ export async function processPendingNotifications(batchSize: number = 50): Promi
   try {
     const notificationService = getNotificationService();
     
-    // Query pending notifications
-    const pendingNotifications = await db.select().from(notificationQueue).where(
-      and(eq(notificationQueue.status, 'pending'), sql`${notificationQueue.payload}->>'purpose' IS DISTINCT FROM ${CORRESPONDENCE_EMAIL_PURPOSE} AND ${notificationQueue.payload}->>'purpose' IS DISTINCT FROM ${CASE_STATUS_EMAIL_PURPOSE}`)
-    ).limit(batchSize);
+    // Due pending items: a deferred item waits for its instant, and digest items are combined by processDueDigests.
+    const pendingNotifications = await withSystemContext((tx) => tx.select().from(notificationQueue).where(
+      and(
+        eq(notificationQueue.status, 'pending'),
+        sql`${notificationQueue.payload}->>'purpose' IS DISTINCT FROM ${CORRESPONDENCE_EMAIL_PURPOSE} AND ${notificationQueue.payload}->>'purpose' IS DISTINCT FROM ${CASE_STATUS_EMAIL_PURPOSE}`,
+        sql`NOT (${notificationQueue.payload} ? 'digestWindow')`,
+        or(isNull(notificationQueue.nextRetryAt), lte(notificationQueue.nextRetryAt, new Date())),
+      )
+    ).limit(batchSize));
 
     let processed = 0;
     let succeeded = 0;
@@ -1352,7 +1630,7 @@ export async function processPendingNotifications(batchSize: number = 50): Promi
         const response = await notificationService.send({
           ...payload,
           idempotencyKey: payload.idempotencyKey ?? queuedItem.id,
-        });
+        }, { systemSteps: true });
         
         if (response.status === 'sent' || response.status === 'delivered') {
           succeeded++;
@@ -1379,6 +1657,87 @@ export async function processPendingNotifications(batchSize: number = 50): Promi
     logger.error("Error in processPendingNotifications", { error });
     return { processed: 0, succeeded: 0, failed: 0 };
   }
+}
+
+/**
+ * Combines the digest items whose instant has come into one delivery per member, channel and digest instant. The digest
+ * has a key fixed by those, so a rerun after a crash finds it already accepted and only settles the items. An item whose
+ * content an external preview must not carry is listed by kind, not by title.
+ */
+export async function processDueDigests(batchSize: number = 200): Promise<{ digests: number; items: number; failed: number }> {
+  const notificationService = getNotificationService();
+  const due = await withSystemContext((tx) => tx.select().from(notificationQueue).where(
+    and(
+      eq(notificationQueue.status, 'pending'),
+      sql`${notificationQueue.payload} ? 'digestWindow'`,
+      lte(notificationQueue.nextRetryAt, new Date()),
+    ),
+  ).limit(batchSize));
+  const groups = new Map<string, { id: string; payload: NotificationPayload }[]>();
+  for (const row of due as { id: string; payload: unknown }[]) {
+    const payload = row.payload as NotificationPayload | null;
+    if (!payload?.digestWindow || !payload.recipientId) continue;
+    const key = [payload.organizationId, payload.recipientId, payload.type, payload.digestWindow].join('|');
+    groups.set(key, [...(groups.get(key) ?? []), { id: row.id, payload }]);
+  }
+  let digests = 0;
+  let items = 0;
+  let failed = 0;
+  for (const group of groups.values()) {
+    const first = group[0].payload;
+    const digestKey = derivedDeliveryKey('digest', first.organizationId, first.recipientId!, first.type, first.digestWindow!);
+    const lines = group.map(({ payload }) => {
+      const neutral = previewMustBeNeutral({
+        channel: payload.type,
+        category: payload.category,
+        communicationClass: communicationClassOf(payload.category, payload.communicationClass),
+        confidential: payload.confidential,
+      });
+      return `- ${neutral ? 'A new notice' : payload.title ?? payload.subject ?? 'An update'}`;
+    });
+    try {
+      const response = await notificationService.send({
+        organizationId: first.organizationId,
+        recipientId: first.recipientId,
+        recipientEmail: first.recipientEmail,
+        recipientPhone: first.recipientPhone,
+        recipientFirebaseToken: first.recipientFirebaseToken,
+        type: first.type,
+        communicationClass: 'general_activity',
+        digestDelivery: true,
+        confidential: group.some(({ payload }) => payload.confidential === true) || undefined,
+        subject: `Your Union Eyes digest (${group.length})`,
+        title: `Your Union Eyes digest (${group.length})`,
+        body: [`${group.length} update(s) since your last digest:`, ...lines, '', 'Sign in to Union Eyes to read them.'].join('\n'),
+        idempotencyKey: digestKey,
+      }, { systemSteps: true });
+      await withSystemContext(async (tx) => {
+        for (const { id, payload } of group) {
+          await recordDeliveryEvent({
+            organizationId: payload.organizationId,
+            notificationId: id,
+            event: 'digested',
+            details: { type: payload.type, channel: payload.type, idempotencyKey: id, digestKey, digestStatus: response.status },
+          }, tx);
+          await settleQueueItem(payload.organizationId, id, 'completed', digestKey, tx);
+        }
+      });
+      digests += 1;
+      items += group.length;
+    } catch (error) {
+      // The items stay pending: the next run sends the same digest key, which the ledger answers once.
+      logger.error('Failed to deliver a digest', { error, digestKey });
+      failed += 1;
+    }
+  }
+  return { digests, items, failed };
+}
+
+/** One queue run: due deferred and queued items, then due digests. */
+export async function runNotificationQueue(): Promise<{ pending: { processed: number; succeeded: number; failed: number }; digests: { digests: number; items: number; failed: number } }> {
+  const pending = await processPendingNotifications(50);
+  const digests = await processDueDigests(200);
+  return { pending, digests };
 }
 
 /**

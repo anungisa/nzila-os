@@ -73,7 +73,6 @@ describe('scheduled jobs manifest', () => {
   // A schedule for a route that answers 501 can only record a failed run every period, so the route is not scheduled while it is retired. Its intended cadence is in
   // its capability entry (UE-CRON-*, lib/reality/capability-registry.ts); the entry returns to the manifest when the route does real work.
   const RETIRED_CRON: Record<string, string> = {
-    'cron/process-notifications': 'UE-CRON-PROCESS-NOTIFICATIONS',
     'cron/process-messages': 'UE-CRON-PROCESS-MESSAGES',
     'cron/overdue-notifications': 'UE-CRON-OVERDUE-NOTIFICATIONS',
     'cron/scheduled-reports': 'UE-CRON-SCHEDULED-REPORTS',

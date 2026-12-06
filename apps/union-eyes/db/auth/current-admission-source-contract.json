@@ -149,8 +149,8 @@
       "public.user_signatures",
       "public.workplace_incidents"
     ],
-    "programmesSha256": "df1446a61e7689aac9ea84fde3aa3ffc21ca3a753354667fd7d75c495c1391d0",
-    "sourceSha256": "9cca53129618746246a8bda78cc47015bc93ff338f6564dc5396ee3fdba009b8",
+    "programmesSha256": "fc06f2825d4906b25ff39e7430d9a75179114a09d9b95fc0c115ea9518c678b0",
+    "sourceSha256": "0921fcbbbb22afa35d375eb51679888dde7bb8f655bc555c393cf7aaca839bf3",
     "schemaTypesSha256": "37d04638b032de6caa41cce43878495f715fd0edb0802f47c5d4cbc568aaf42d",
     "physicalSourceSha256": "d4d8b076409643052955081340276f32a598d2cec47d00aa3d4bb59d01ba3f2e"
   },
@@ -285942,6 +285942,19 @@
     },
     {
       "kind": "policy",
+      "id": "public.ue_governance_instrument_versions.ue_v2_system_select",
+      "definition": {
+        "check": null,
+        "roles": [
+          "union_eyes_system"
+        ],
+        "using": "true",
+        "command": "SELECT",
+        "permissive": "PERMISSIVE"
+      }
+    },
+    {
+      "kind": "policy",
       "id": "public.ue_governance_instrument_versions.ue_v2_update",
       "definition": {
         "check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
@@ -299322,7 +299335,7 @@
       "kind": "relation",
       "id": "public.ue_governance_instrument_versions",
       "definition": {
-        "acl": "{ue_v2_owner=arwdDxt/ue_v2_owner,union_eyes_runtime=arw/ue_v2_owner}",
+        "acl": "{ue_v2_owner=arwdDxt/ue_v2_owner,union_eyes_runtime=arw/ue_v2_owner,union_eyes_system=r/ue_v2_owner}",
         "rls": true,
         "kind": "r",
         "force": true,
@@ -351556,7 +351569,9 @@
             "INSERT",
             "UPDATE"
           ],
-          "system": []
+          "system": [
+            "SELECT"
+          ]
         },
         {
           "schema_name": "public",
@@ -371660,7 +371675,7 @@
           ]
         },
         {
-          "table_name": "ue_ingestion_person_resolutions",
+          "table_name": "ue_governed_matter_acts",
           "polname": "ue_v2_verified_business_session",
           "polcmd": "*",
           "polpermissive": false,
@@ -371804,6 +371819,294 @@
           ]
         },
         {
+          "table_name": "ue_authority_workaid_matters",
+          "polname": "ue_v2_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_authority_workaid_matters",
+          "polname": "ue_v2_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": null,
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_authority_workaid_matters",
+          "polname": "ue_v2_update",
+          "polcmd": "w",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_authority_workaid_matters",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "public_role": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_authority_workaid_shares",
+          "polname": "ue_v2_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_authority_workaid_shares",
+          "polname": "ue_v2_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": null,
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((matter_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_workaid_matters v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.matter_id)))) AND ((consent_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_disclosure_consents v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.consent_id)))) AND ((document_auth_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_workaid_document_auths v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.document_auth_id))))))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_authority_workaid_shares",
+          "polname": "ue_v2_update",
+          "polcmd": "w",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((matter_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_workaid_matters v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.matter_id)))) AND ((consent_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_disclosure_consents v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.consent_id)))) AND ((document_auth_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_workaid_document_auths v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.document_auth_id))))))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_authority_workaid_shares",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "public_role": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_cognition_memory",
+          "polname": "ue_v2_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_cognition_memory",
+          "polname": "ue_v2_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": null,
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_cognition_memory",
+          "polname": "ue_v2_update",
+          "polcmd": "w",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_cognition_memory",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "public_role": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_copilot_conversations",
+          "polname": "ue_v2_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": null,
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_copilot_conversations",
+          "polname": "ue_v2_update",
+          "polcmd": "w",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_copilot_conversations",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "public_role": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_governance_instrument_versions",
+          "polname": "ue_v2_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_governance_instrument_versions",
+          "polname": "ue_v2_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": null,
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_governance_trusteeships",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "public_role": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_governance_instrument_versions",
+          "polname": "ue_v2_update",
+          "polcmd": "w",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_governance_instrument_versions",
+          "polname": "ue_v2_system_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "true",
+          "with_check": null,
+          "roles": [
+            "union_eyes_system"
+          ]
+        },
+        {
+          "table_name": "ue_governance_instrument_versions",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "public_role": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_governance_trusteeships",
+          "polname": "ue_v2_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_governance_trusteeships",
+          "polname": "ue_v2_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": null,
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_governance_trusteeships",
+          "polname": "ue_v2_update",
+          "polcmd": "w",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
           "table_name": "ue_governed_matter_acts",
           "polname": "ue_v2_select",
           "polcmd": "r",
@@ -371816,78 +372119,6 @@
           ]
         },
         {
-          "table_name": "ue_authority_workaid_matters",
-          "polname": "ue_v2_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_authority_workaid_matters",
-          "polname": "ue_v2_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": null,
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_authority_workaid_matters",
-          "polname": "ue_v2_update",
-          "polcmd": "w",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_authority_workaid_matters",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "public_role": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_authority_workaid_shares",
-          "polname": "ue_v2_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_authority_workaid_shares",
-          "polname": "ue_v2_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": null,
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((matter_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_workaid_matters v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.matter_id)))) AND ((consent_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_disclosure_consents v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.consent_id)))) AND ((document_auth_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_workaid_document_auths v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.document_auth_id))))))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
           "table_name": "ue_governed_matter_acts",
           "polname": "ue_v2_insert",
           "polcmd": "a",
@@ -371895,222 +372126,6 @@
           "public_role": false,
           "qual": null,
           "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]) AND (recorded_by = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND ((organization_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM organizations v2_fk\n  WHERE (v2_fk.id = ue_governed_matter_acts.organization_id))))))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_authority_workaid_shares",
-          "polname": "ue_v2_update",
-          "polcmd": "w",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((matter_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_workaid_matters v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.matter_id)))) AND ((consent_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_disclosure_consents v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.consent_id)))) AND ((document_auth_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_workaid_document_auths v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.document_auth_id))))))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_authority_workaid_shares",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "public_role": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_cognition_memory",
-          "polname": "ue_v2_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_cognition_memory",
-          "polname": "ue_v2_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": null,
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_cognition_memory",
-          "polname": "ue_v2_update",
-          "polcmd": "w",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_cognition_memory",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "public_role": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_copilot_conversations",
-          "polname": "ue_v2_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": null,
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_copilot_conversations",
-          "polname": "ue_v2_update",
-          "polcmd": "w",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_copilot_conversations",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "public_role": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_governance_instrument_versions",
-          "polname": "ue_v2_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_governance_instrument_versions",
-          "polname": "ue_v2_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": null,
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_governed_matter_acts",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "public_role": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_governance_instrument_versions",
-          "polname": "ue_v2_update",
-          "polcmd": "w",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_governance_instrument_versions",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "public_role": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_governance_trusteeships",
-          "polname": "ue_v2_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_governance_trusteeships",
-          "polname": "ue_v2_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": null,
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_governance_trusteeships",
-          "polname": "ue_v2_update",
-          "polcmd": "w",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_governance_trusteeships",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "public_role": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
           "roles": [
             "union_eyes_runtime"
           ]
@@ -372560,6 +372575,18 @@
           ]
         },
         {
+          "table_name": "ue_ingestion_person_resolutions",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "public_role": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
           "table_name": "ue_ingestion_quarantined_records",
           "polname": "ue_v2_select",
           "polcmd": "r",
@@ -372705,18 +372732,6 @@
         },
         {
           "table_name": "ue_ingestion_source_manifests",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "public_role": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_integration_inbound_deliveries",
           "polname": "ue_v2_verified_business_session",
           "polcmd": "*",
           "polpermissive": false,
@@ -372905,6 +372920,18 @@
           "with_check": "true",
           "roles": [
             "union_eyes_system"
+          ]
+        },
+        {
+          "table_name": "ue_integration_inbound_deliveries",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "public_role": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
           ]
         },
         {
@@ -373143,6 +373170,18 @@
           "public_role": false,
           "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
           "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_support_emergency_access",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "public_role": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
           "roles": [
             "union_eyes_runtime"
           ]
@@ -373424,18 +373463,6 @@
           ]
         },
         {
-          "table_name": "ue_verified_dependency_evidence",
-          "polname": "ue_v2_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
           "table_name": "ue_reasoning_sessions",
           "polname": "ue_v2_insert",
           "polcmd": "a",
@@ -373484,6 +373511,18 @@
           ]
         },
         {
+          "table_name": "voice_usage_reservations",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "public_role": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
           "table_name": "ue_support_access_grants",
           "polname": "ue_v2_insert",
           "polcmd": "a",
@@ -373491,18 +373530,6 @@
           "public_role": false,
           "qual": null,
           "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "user_consents",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "public_role": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
           "roles": [
             "union_eyes_runtime"
           ]
@@ -373575,18 +373602,6 @@
           "public_role": false,
           "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
           "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((grant_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_support_access_grants v2_fk\n  WHERE (v2_fk.id = ue_support_emergency_access.grant_id)))) AND ((incident_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_operational_incidents v2_fk\n  WHERE (v2_fk.id = ue_support_emergency_access.incident_id))))))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_support_emergency_access",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "public_role": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
           "roles": [
             "union_eyes_runtime"
           ]
@@ -373671,6 +373686,18 @@
           "public_role": false,
           "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
           "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_verified_dependency_evidence",
+          "polname": "ue_v2_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": null,
           "roles": [
             "union_eyes_runtime"
           ]
@@ -373772,6 +373799,18 @@
           ]
         },
         {
+          "table_name": "user_consents",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "public_role": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
           "table_name": "user_notification_preferences",
           "polname": "ue_v2_select",
           "polcmd": "r",
@@ -373983,18 +374022,6 @@
           "public_role": false,
           "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
           "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((organization_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM organizations v2_fk\n  WHERE (v2_fk.id = voice_usage_reservations.organization_id))))))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "voice_usage_reservations",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "public_role": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
           "roles": [
             "union_eyes_runtime"
           ]
@@ -374072,6 +374099,30 @@
           ]
         },
         {
+          "table_name": "voting_sessions",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "public_role": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "wage_benchmarks",
+          "polname": "ue_v2_system_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "true",
+          "with_check": null,
+          "roles": [
+            "union_eyes_system"
+          ]
+        },
+        {
           "table_name": "voting_options",
           "polname": "ue_v2_select",
           "polcmd": "r",
@@ -374144,30 +374195,6 @@
           ]
         },
         {
-          "table_name": "voting_sessions",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "public_role": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "wage_benchmarks",
-          "polname": "ue_v2_system_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "true",
-          "with_check": null,
-          "roles": [
-            "union_eyes_system"
-          ]
-        },
-        {
           "table_name": "wage_benchmarks",
           "polname": "ue_v2_system_insert",
           "polcmd": "a",
@@ -374252,6 +374279,18 @@
           ]
         },
         {
+          "table_name": "ue_tenant_exit_requests",
+          "polname": "ue_tenant_exit_requests_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND (user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))",
+          "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
           "table_name": "wcb_employer_assessments",
           "polname": "ue_v2_select",
           "polcmd": "r",
@@ -374259,18 +374298,6 @@
           "public_role": false,
           "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
           "with_check": null,
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "worksites",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "public_role": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
           "roles": [
             "union_eyes_runtime"
           ]
@@ -374357,30 +374384,6 @@
           "with_check": "true",
           "roles": [
             "union_eyes_system"
-          ]
-        },
-        {
-          "table_name": "workbooks",
-          "polname": "ue_v2_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": null,
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (claimed_by_user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_authority_reviews",
-          "polname": "ue_authority_reviews_visibility",
-          "polcmd": "r",
-          "polpermissive": false,
-          "public_role": false,
-          "qual": "(((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND (user_management.auth_business_org_authorized(organization_id, NULL::text[]) IS TRUE) AND (NULLIF(current_setting('app.current_user_id'::text, true), ''::text) IS NOT NULL) AND (NOT (NULLIF(current_setting('app.current_user_id'::text, true), ''::text) = ANY ((adverse_user_ids)::text[]))) AND (((opened_by)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) OR ((complainant_user_id)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) OR (EXISTS ( SELECT 1\n   FROM ue_authority_mandates m\n  WHERE ((m.organization_id = ue_authority_reviews.organization_id) AND ((m.principal_user_id)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND (m.kind = 'governance_review'::text) AND (m.status = 'active'::text) AND (m.revoked_at IS NULL) AND isfinite(m.effective_at) AND isfinite(m.expires_at) AND (m.effective_at <= clock_timestamp()) AND (m.expires_at > clock_timestamp()) AND (m.expires_at > m.effective_at) AND (m.granted_by IS NOT NULL) AND ((m.granted_by)::text <> (m.principal_user_id)::text) AND (m.source_instrument IS NOT NULL) AND (length(btrim(m.source_instrument)) > 0) AND (cardinality(m.powers) > 0) AND (NOT (EXISTS ( SELECT\n           FROM unnest(m.powers) power(power)\n          WHERE ((power.power IS NULL) OR (power.power = ''::text) OR (power.power <> btrim(power.power)))))) AND (( SELECT scope_check.valid\n           FROM (( SELECT m.scope) current_scope\n             CROSS JOIN LATERAL ( SELECT\n                        CASE\n                            WHEN ((current_scope.scope IS NULL) OR (jsonb_typeof(current_scope.scope) <> 'object'::text)) THEN false\n                            ELSE (((current_scope.scope - ARRAY['unitIds'::text, 'territoryIds'::text, 'resourceIds'::text, 'accountIds'::text, 'classificationCeiling'::text]) = '{}'::jsonb) AND ((NOT (current_scope.scope ? 'classificationCeiling'::text)) OR ((current_scope.scope -> 'classificationCeiling'::text) = ANY (ARRAY['\"standard\"'::jsonb, '\"confidential\"'::jsonb]))) AND (NOT (EXISTS ( SELECT\n                               FROM jsonb_each(current_scope.scope) field(key, value)\n                              WHERE ((field.key = ANY (ARRAY['unitIds'::text, 'territoryIds'::text, 'resourceIds'::text, 'accountIds'::text])) AND ((jsonb_typeof(field.value) <> 'array'::text) OR (EXISTS ( SELECT\n                                       FROM jsonb_array_elements(\n CASE\n  WHEN (jsonb_typeof(field.value) = 'array'::text) THEN field.value\n  ELSE '[]'::jsonb\n END) item(value)\n                                      WHERE ((jsonb_typeof(item.value) <> 'string'::text) OR ((item.value #>> '{}'::text[]) !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text))))))))))\n                        END AS \"case\") scope_check(valid))) IS TRUE) AND (jsonb_typeof((m.scope -> 'resourceIds'::text)) = 'array'::text) AND ((m.scope -> 'resourceIds'::text) @> jsonb_build_array((ue_authority_reviews.id)::text)) AND (NOT (EXISTS ( SELECT\n           FROM ue_authority_acceptances a\n          WHERE ((a.organization_id = m.organization_id) AND (a.instrument_type = 'mandate'::text) AND (a.instrument_id = m.id) AND (((a.accepted_by)::text IS DISTINCT FROM (m.principal_user_id)::text) OR (NOT isfinite(a.accepted_at)) OR (a.accepted_at > clock_timestamp())))))) AND ((NOT m.requires_acceptance) OR (EXISTS ( SELECT\n           FROM ue_authority_acceptances a\n          WHERE ((a.organization_id = m.organization_id) AND (a.instrument_type = 'mandate'::text) AND (a.instrument_id = m.id) AND ((a.accepted_by)::text = (m.principal_user_id)::text) AND isfinite(a.accepted_at) AND (a.accepted_at <= clock_timestamp()))))) AND (NOT (EXISTS ( SELECT\n           FROM ue_authority_recusals rc\n          WHERE ((rc.organization_id = ue_authority_reviews.organization_id) AND ((rc.principal_user_id)::text = (m.principal_user_id)::text) AND (rc.resource_type = 'governance_review'::text) AND (rc.resource_id = ue_authority_reviews.id) AND (((rc.lifted_at IS NOT NULL) AND isfinite(rc.declared_at) AND isfinite(rc.lifted_at) AND (rc.lifted_at >= rc.declared_at) AND (rc.lifted_at <= clock_timestamp()) AND (rc.lifted_by IS NOT NULL) AND ((rc.lifted_by)::text <> (rc.principal_user_id)::text) AND ((length((rc.lifted_by)::text) >= 1) AND (length((rc.lifted_by)::text) <= 255)) AND ((rc.lifted_by)::text = btrim((rc.lifted_by)::text)) AND ((rc.lifted_by)::text !~ '[[:cntrl:]]'::text)) IS NOT TRUE))))))))))",
-          "with_check": null,
-          "roles": [
-            "union_eyes_runtime"
           ]
         },
         {
@@ -374601,6 +374604,18 @@
         },
         {
           "table_name": "workbooks",
+          "polname": "ue_v2_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": null,
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (claimed_by_user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "workbooks",
           "polname": "ue_v2_update",
           "polcmd": "w",
           "polpermissive": true,
@@ -374756,12 +374771,48 @@
           ]
         },
         {
+          "table_name": "ue_tenant_exit_requests",
+          "polname": "ue_tenant_exit_requests_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": null,
+          "with_check": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND (user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
           "table_name": "worksites",
           "polname": "ue_v2_delete",
           "polcmd": "d",
           "polpermissive": true,
           "public_role": false,
           "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "worksites",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "public_role": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_authority_reviews",
+          "polname": "ue_authority_reviews_visibility",
+          "polcmd": "r",
+          "polpermissive": false,
+          "public_role": false,
+          "qual": "(((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND (user_management.auth_business_org_authorized(organization_id, NULL::text[]) IS TRUE) AND (NULLIF(current_setting('app.current_user_id'::text, true), ''::text) IS NOT NULL) AND (NOT (NULLIF(current_setting('app.current_user_id'::text, true), ''::text) = ANY ((adverse_user_ids)::text[]))) AND (((opened_by)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) OR ((complainant_user_id)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) OR (EXISTS ( SELECT 1\n   FROM ue_authority_mandates m\n  WHERE ((m.organization_id = ue_authority_reviews.organization_id) AND ((m.principal_user_id)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND (m.kind = 'governance_review'::text) AND (m.status = 'active'::text) AND (m.revoked_at IS NULL) AND isfinite(m.effective_at) AND isfinite(m.expires_at) AND (m.effective_at <= clock_timestamp()) AND (m.expires_at > clock_timestamp()) AND (m.expires_at > m.effective_at) AND (m.granted_by IS NOT NULL) AND ((m.granted_by)::text <> (m.principal_user_id)::text) AND (m.source_instrument IS NOT NULL) AND (length(btrim(m.source_instrument)) > 0) AND (cardinality(m.powers) > 0) AND (NOT (EXISTS ( SELECT\n           FROM unnest(m.powers) power(power)\n          WHERE ((power.power IS NULL) OR (power.power = ''::text) OR (power.power <> btrim(power.power)))))) AND (( SELECT scope_check.valid\n           FROM (( SELECT m.scope) current_scope\n             CROSS JOIN LATERAL ( SELECT\n                        CASE\n                            WHEN ((current_scope.scope IS NULL) OR (jsonb_typeof(current_scope.scope) <> 'object'::text)) THEN false\n                            ELSE (((current_scope.scope - ARRAY['unitIds'::text, 'territoryIds'::text, 'resourceIds'::text, 'accountIds'::text, 'classificationCeiling'::text]) = '{}'::jsonb) AND ((NOT (current_scope.scope ? 'classificationCeiling'::text)) OR ((current_scope.scope -> 'classificationCeiling'::text) = ANY (ARRAY['\"standard\"'::jsonb, '\"confidential\"'::jsonb]))) AND (NOT (EXISTS ( SELECT\n                               FROM jsonb_each(current_scope.scope) field(key, value)\n                              WHERE ((field.key = ANY (ARRAY['unitIds'::text, 'territoryIds'::text, 'resourceIds'::text, 'accountIds'::text])) AND ((jsonb_typeof(field.value) <> 'array'::text) OR (EXISTS ( SELECT\n                                       FROM jsonb_array_elements(\n CASE\n  WHEN (jsonb_typeof(field.value) = 'array'::text) THEN field.value\n  ELSE '[]'::jsonb\n END) item(value)\n                                      WHERE ((jsonb_typeof(item.value) <> 'string'::text) OR ((item.value #>> '{}'::text[]) !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text))))))))))\n                        END AS \"case\") scope_check(valid))) IS TRUE) AND (jsonb_typeof((m.scope -> 'resourceIds'::text)) = 'array'::text) AND ((m.scope -> 'resourceIds'::text) @> jsonb_build_array((ue_authority_reviews.id)::text)) AND (NOT (EXISTS ( SELECT\n           FROM ue_authority_acceptances a\n          WHERE ((a.organization_id = m.organization_id) AND (a.instrument_type = 'mandate'::text) AND (a.instrument_id = m.id) AND (((a.accepted_by)::text IS DISTINCT FROM (m.principal_user_id)::text) OR (NOT isfinite(a.accepted_at)) OR (a.accepted_at > clock_timestamp())))))) AND ((NOT m.requires_acceptance) OR (EXISTS ( SELECT\n           FROM ue_authority_acceptances a\n          WHERE ((a.organization_id = m.organization_id) AND (a.instrument_type = 'mandate'::text) AND (a.instrument_id = m.id) AND ((a.accepted_by)::text = (m.principal_user_id)::text) AND isfinite(a.accepted_at) AND (a.accepted_at <= clock_timestamp()))))) AND (NOT (EXISTS ( SELECT\n           FROM ue_authority_recusals rc\n          WHERE ((rc.organization_id = ue_authority_reviews.organization_id) AND ((rc.principal_user_id)::text = (m.principal_user_id)::text) AND (rc.resource_type = 'governance_review'::text) AND (rc.resource_id = ue_authority_reviews.id) AND (((rc.lifted_at IS NOT NULL) AND isfinite(rc.declared_at) AND isfinite(rc.lifted_at) AND (rc.lifted_at >= rc.declared_at) AND (rc.lifted_at <= clock_timestamp()) AND (rc.lifted_by IS NOT NULL) AND ((rc.lifted_by)::text <> (rc.principal_user_id)::text) AND ((length((rc.lifted_by)::text) >= 1) AND (length((rc.lifted_by)::text) <= 255)) AND ((rc.lifted_by)::text = btrim((rc.lifted_by)::text)) AND ((rc.lifted_by)::text !~ '[[:cntrl:]]'::text)) IS NOT TRUE))))))))))",
           "with_check": null,
           "roles": [
             "union_eyes_runtime"
@@ -374801,42 +374852,6 @@
           "with_check": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND (user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))",
           "roles": [
             "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_tenant_exit_requests",
-          "polname": "ue_tenant_exit_requests_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND (user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))",
-          "with_check": null,
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "ue_tenant_exit_requests",
-          "polname": "ue_tenant_exit_requests_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": null,
-          "with_check": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND (user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "table_name": "notification_queue",
-          "polname": "ue_mail_reader_queue",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "((id)::text = NULLIF(current_setting('ue.mail_queue'::text, true), ''::text))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_org_authority_reader"
           ]
         },
         {
@@ -374948,6 +374963,18 @@
           ]
         },
         {
+          "table_name": "ue_authority_acceptances",
+          "polname": "ue_mail_reader_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "(((organization_id)::text = NULLIF(current_setting('ue.mail_org'::text, true), ''::text)) AND ((accepted_by)::text = NULLIF(current_setting('ue.mail_actor'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_org_authority_reader"
+          ]
+        },
+        {
           "table_name": "ue_institution_exit_receipts",
           "polname": "ue_institution_exit_receipts_select",
           "polcmd": "r",
@@ -374993,6 +375020,18 @@
           "with_check": "((user_id = NULLIF(current_setting('nzila.auth_user_id'::text, true), ''::text)) AND ((organization_id)::text = NULLIF(current_setting('nzila.auth_org_id'::text, true), ''::text)) AND (NULLIF(current_setting('nzila.auth_phase'::text, true), ''::text) = 'system'::text) AND (NULLIF(current_setting('nzila.auth_operation'::text, true), ''::text) = 'membership-state'::text) AND (NULLIF(current_setting('nzila.auth_actor_id'::text, true), ''::text) IS NOT NULL) AND (NULLIF(current_setting('nzila.auth_reason'::text, true), ''::text) IS NOT NULL) AND (status = 'active'::text))",
           "roles": [
             "nzila_auth_system_mutation"
+          ]
+        },
+        {
+          "table_name": "notification_queue",
+          "polname": "ue_mail_reader_queue",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((id)::text = NULLIF(current_setting('ue.mail_queue'::text, true), ''::text))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_org_authority_reader"
           ]
         },
         {
@@ -375074,18 +375113,6 @@
           "polpermissive": true,
           "public_role": false,
           "qual": "(((organization_id)::text = NULLIF(current_setting('ue.mail_org'::text, true), ''::text)) AND ((principal_user_id)::text = NULLIF(current_setting('ue.mail_actor'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_org_authority_reader"
-          ]
-        },
-        {
-          "table_name": "ue_authority_acceptances",
-          "polname": "ue_mail_reader_scope",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "(((organization_id)::text = NULLIF(current_setting('ue.mail_org'::text, true), ''::text)) AND ((accepted_by)::text = NULLIF(current_setting('ue.mail_actor'::text, true), ''::text)))",
           "with_check": null,
           "roles": [
             "nzila_auth_org_authority_reader"
@@ -599570,7 +599597,7 @@
         },
         {
           "schema_name": "public",
-          "table_name": "ue_ingestion_person_resolutions",
+          "table_name": "ue_governed_matter_acts",
           "polname": "ue_v2_verified_business_session",
           "polcmd": "*",
           "polpermissive": false,
@@ -599714,6 +599741,294 @@
         },
         {
           "schema_name": "public",
+          "table_name": "ue_authority_workaid_matters",
+          "polname": "ue_v2_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_authority_workaid_matters",
+          "polname": "ue_v2_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "qual": null,
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_authority_workaid_matters",
+          "polname": "ue_v2_update",
+          "polcmd": "w",
+          "polpermissive": true,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_authority_workaid_matters",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_authority_workaid_shares",
+          "polname": "ue_v2_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_authority_workaid_shares",
+          "polname": "ue_v2_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "qual": null,
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((matter_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_workaid_matters v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.matter_id)))) AND ((consent_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_disclosure_consents v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.consent_id)))) AND ((document_auth_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_workaid_document_auths v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.document_auth_id))))))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_authority_workaid_shares",
+          "polname": "ue_v2_update",
+          "polcmd": "w",
+          "polpermissive": true,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((matter_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_workaid_matters v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.matter_id)))) AND ((consent_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_disclosure_consents v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.consent_id)))) AND ((document_auth_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_workaid_document_auths v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.document_auth_id))))))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_authority_workaid_shares",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_cognition_memory",
+          "polname": "ue_v2_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_cognition_memory",
+          "polname": "ue_v2_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "qual": null,
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_cognition_memory",
+          "polname": "ue_v2_update",
+          "polcmd": "w",
+          "polpermissive": true,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_cognition_memory",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_copilot_conversations",
+          "polname": "ue_v2_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "qual": null,
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_copilot_conversations",
+          "polname": "ue_v2_update",
+          "polcmd": "w",
+          "polpermissive": true,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_copilot_conversations",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_governance_instrument_versions",
+          "polname": "ue_v2_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_governance_instrument_versions",
+          "polname": "ue_v2_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "qual": null,
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_governance_trusteeships",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_governance_instrument_versions",
+          "polname": "ue_v2_update",
+          "polcmd": "w",
+          "polpermissive": true,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_governance_instrument_versions",
+          "polname": "ue_v2_system_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "true",
+          "with_check": null,
+          "roles": [
+            "union_eyes_system"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_governance_instrument_versions",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_governance_trusteeships",
+          "polname": "ue_v2_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_governance_trusteeships",
+          "polname": "ue_v2_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "qual": null,
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_governance_trusteeships",
+          "polname": "ue_v2_update",
+          "polcmd": "w",
+          "polpermissive": true,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
           "table_name": "ue_governed_matter_acts",
           "polname": "ue_v2_select",
           "polcmd": "r",
@@ -599726,300 +600041,12 @@
         },
         {
           "schema_name": "public",
-          "table_name": "ue_authority_workaid_matters",
-          "polname": "ue_v2_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_authority_workaid_matters",
-          "polname": "ue_v2_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "qual": null,
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_authority_workaid_matters",
-          "polname": "ue_v2_update",
-          "polcmd": "w",
-          "polpermissive": true,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_authority_workaid_matters",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_authority_workaid_shares",
-          "polname": "ue_v2_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_authority_workaid_shares",
-          "polname": "ue_v2_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "qual": null,
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((matter_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_workaid_matters v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.matter_id)))) AND ((consent_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_disclosure_consents v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.consent_id)))) AND ((document_auth_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_workaid_document_auths v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.document_auth_id))))))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
           "table_name": "ue_governed_matter_acts",
           "polname": "ue_v2_insert",
           "polcmd": "a",
           "polpermissive": true,
           "qual": null,
           "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]) AND (recorded_by = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND ((organization_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM organizations v2_fk\n  WHERE (v2_fk.id = ue_governed_matter_acts.organization_id))))))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_authority_workaid_shares",
-          "polname": "ue_v2_update",
-          "polcmd": "w",
-          "polpermissive": true,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((matter_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_workaid_matters v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.matter_id)))) AND ((consent_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_disclosure_consents v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.consent_id)))) AND ((document_auth_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_workaid_document_auths v2_fk\n  WHERE (v2_fk.id = ue_authority_workaid_shares.document_auth_id))))))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_authority_workaid_shares",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_cognition_memory",
-          "polname": "ue_v2_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_cognition_memory",
-          "polname": "ue_v2_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "qual": null,
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_cognition_memory",
-          "polname": "ue_v2_update",
-          "polcmd": "w",
-          "polpermissive": true,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_cognition_memory",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_copilot_conversations",
-          "polname": "ue_v2_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "qual": null,
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_copilot_conversations",
-          "polname": "ue_v2_update",
-          "polcmd": "w",
-          "polpermissive": true,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_copilot_conversations",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_governance_instrument_versions",
-          "polname": "ue_v2_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_governance_instrument_versions",
-          "polname": "ue_v2_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "qual": null,
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_governed_matter_acts",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_governance_instrument_versions",
-          "polname": "ue_v2_update",
-          "polcmd": "w",
-          "polpermissive": true,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_governance_instrument_versions",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_governance_trusteeships",
-          "polname": "ue_v2_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_governance_trusteeships",
-          "polname": "ue_v2_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "qual": null,
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_governance_trusteeships",
-          "polname": "ue_v2_update",
-          "polcmd": "w",
-          "polpermissive": true,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_governance_trusteeships",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
           "roles": [
             "union_eyes_runtime"
           ]
@@ -600470,6 +600497,18 @@
         },
         {
           "schema_name": "public",
+          "table_name": "ue_ingestion_person_resolutions",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
           "table_name": "ue_ingestion_quarantined_records",
           "polname": "ue_v2_select",
           "polcmd": "r",
@@ -600615,18 +600654,6 @@
         {
           "schema_name": "public",
           "table_name": "ue_ingestion_source_manifests",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_integration_inbound_deliveries",
           "polname": "ue_v2_verified_business_session",
           "polcmd": "*",
           "polpermissive": false,
@@ -600814,6 +600841,18 @@
           "with_check": "true",
           "roles": [
             "union_eyes_system"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_integration_inbound_deliveries",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
           ]
         },
         {
@@ -601052,6 +601091,18 @@
           "polpermissive": true,
           "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
           "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_support_emergency_access",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
           "roles": [
             "union_eyes_runtime"
           ]
@@ -601334,18 +601385,6 @@
         },
         {
           "schema_name": "public",
-          "table_name": "ue_verified_dependency_evidence",
-          "polname": "ue_v2_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
           "table_name": "ue_reasoning_sessions",
           "polname": "ue_v2_insert",
           "polcmd": "a",
@@ -601394,24 +601433,24 @@
         },
         {
           "schema_name": "public",
-          "table_name": "ue_support_access_grants",
-          "polname": "ue_v2_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "qual": null,
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "table_name": "voice_usage_reservations",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
           "roles": [
             "union_eyes_runtime"
           ]
         },
         {
           "schema_name": "public",
-          "table_name": "user_consents",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "table_name": "ue_support_access_grants",
+          "polname": "ue_v2_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "qual": null,
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
           "roles": [
             "union_eyes_runtime"
           ]
@@ -601484,18 +601523,6 @@
           "polpermissive": true,
           "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
           "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((grant_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_support_access_grants v2_fk\n  WHERE (v2_fk.id = ue_support_emergency_access.grant_id)))) AND ((incident_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_operational_incidents v2_fk\n  WHERE (v2_fk.id = ue_support_emergency_access.incident_id))))))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_support_emergency_access",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
           "roles": [
             "union_eyes_runtime"
           ]
@@ -601580,6 +601607,18 @@
           "polpermissive": false,
           "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
           "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_verified_dependency_evidence",
+          "polname": "ue_v2_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": null,
           "roles": [
             "union_eyes_runtime"
           ]
@@ -601682,6 +601721,18 @@
         },
         {
           "schema_name": "public",
+          "table_name": "user_consents",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
           "table_name": "user_notification_preferences",
           "polname": "ue_v2_select",
           "polcmd": "r",
@@ -601892,18 +601943,6 @@
           "polpermissive": true,
           "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
           "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((organization_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM organizations v2_fk\n  WHERE (v2_fk.id = voice_usage_reservations.organization_id))))))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "voice_usage_reservations",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
           "roles": [
             "union_eyes_runtime"
           ]
@@ -601982,6 +602021,30 @@
         },
         {
           "schema_name": "public",
+          "table_name": "voting_sessions",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "wage_benchmarks",
+          "polname": "ue_v2_system_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "true",
+          "with_check": null,
+          "roles": [
+            "union_eyes_system"
+          ]
+        },
+        {
+          "schema_name": "public",
           "table_name": "voting_options",
           "polname": "ue_v2_select",
           "polcmd": "r",
@@ -602054,30 +602117,6 @@
         },
         {
           "schema_name": "public",
-          "table_name": "voting_sessions",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "wage_benchmarks",
-          "polname": "ue_v2_system_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "true",
-          "with_check": null,
-          "roles": [
-            "union_eyes_system"
-          ]
-        },
-        {
-          "schema_name": "public",
           "table_name": "wage_benchmarks",
           "polname": "ue_v2_system_insert",
           "polcmd": "a",
@@ -602162,11 +602201,11 @@
         },
         {
           "schema_name": "public",
-          "table_name": "wcb_employer_assessments",
-          "polname": "ue_v2_select",
+          "table_name": "ue_tenant_exit_requests",
+          "polname": "ue_tenant_exit_requests_select",
           "polcmd": "r",
           "polpermissive": true,
-          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "qual": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND (user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))",
           "with_check": null,
           "roles": [
             "union_eyes_runtime"
@@ -602174,12 +602213,12 @@
         },
         {
           "schema_name": "public",
-          "table_name": "worksites",
-          "polname": "ue_v2_verified_business_session",
-          "polcmd": "*",
-          "polpermissive": false,
-          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
-          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "table_name": "wcb_employer_assessments",
+          "polname": "ue_v2_select",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": null,
           "roles": [
             "union_eyes_runtime"
           ]
@@ -602266,30 +602305,6 @@
           "with_check": "true",
           "roles": [
             "union_eyes_system"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "workbooks",
-          "polname": "ue_v2_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "qual": null,
-          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (claimed_by_user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_authority_reviews",
-          "polname": "ue_authority_reviews_visibility",
-          "polcmd": "r",
-          "polpermissive": false,
-          "qual": "(((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND (user_management.auth_business_org_authorized(organization_id, NULL::text[]) IS TRUE) AND (NULLIF(current_setting('app.current_user_id'::text, true), ''::text) IS NOT NULL) AND (NOT (NULLIF(current_setting('app.current_user_id'::text, true), ''::text) = ANY ((adverse_user_ids)::text[]))) AND (((opened_by)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) OR ((complainant_user_id)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) OR (EXISTS ( SELECT 1\n   FROM ue_authority_mandates m\n  WHERE ((m.organization_id = ue_authority_reviews.organization_id) AND ((m.principal_user_id)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND (m.kind = 'governance_review'::text) AND (m.status = 'active'::text) AND (m.revoked_at IS NULL) AND isfinite(m.effective_at) AND isfinite(m.expires_at) AND (m.effective_at <= clock_timestamp()) AND (m.expires_at > clock_timestamp()) AND (m.expires_at > m.effective_at) AND (m.granted_by IS NOT NULL) AND ((m.granted_by)::text <> (m.principal_user_id)::text) AND (m.source_instrument IS NOT NULL) AND (length(btrim(m.source_instrument)) > 0) AND (cardinality(m.powers) > 0) AND (NOT (EXISTS ( SELECT\n           FROM unnest(m.powers) power(power)\n          WHERE ((power.power IS NULL) OR (power.power = ''::text) OR (power.power <> btrim(power.power)))))) AND (( SELECT scope_check.valid\n           FROM (( SELECT m.scope) current_scope\n             CROSS JOIN LATERAL ( SELECT\n                        CASE\n                            WHEN ((current_scope.scope IS NULL) OR (jsonb_typeof(current_scope.scope) <> 'object'::text)) THEN false\n                            ELSE (((current_scope.scope - ARRAY['unitIds'::text, 'territoryIds'::text, 'resourceIds'::text, 'accountIds'::text, 'classificationCeiling'::text]) = '{}'::jsonb) AND ((NOT (current_scope.scope ? 'classificationCeiling'::text)) OR ((current_scope.scope -> 'classificationCeiling'::text) = ANY (ARRAY['\"standard\"'::jsonb, '\"confidential\"'::jsonb]))) AND (NOT (EXISTS ( SELECT\n                               FROM jsonb_each(current_scope.scope) field(key, value)\n                              WHERE ((field.key = ANY (ARRAY['unitIds'::text, 'territoryIds'::text, 'resourceIds'::text, 'accountIds'::text])) AND ((jsonb_typeof(field.value) <> 'array'::text) OR (EXISTS ( SELECT\n                                       FROM jsonb_array_elements(\n CASE\n  WHEN (jsonb_typeof(field.value) = 'array'::text) THEN field.value\n  ELSE '[]'::jsonb\n END) item(value)\n                                      WHERE ((jsonb_typeof(item.value) <> 'string'::text) OR ((item.value #>> '{}'::text[]) !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text))))))))))\n                        END AS \"case\") scope_check(valid))) IS TRUE) AND (jsonb_typeof((m.scope -> 'resourceIds'::text)) = 'array'::text) AND ((m.scope -> 'resourceIds'::text) @> jsonb_build_array((ue_authority_reviews.id)::text)) AND (NOT (EXISTS ( SELECT\n           FROM ue_authority_acceptances a\n          WHERE ((a.organization_id = m.organization_id) AND (a.instrument_type = 'mandate'::text) AND (a.instrument_id = m.id) AND (((a.accepted_by)::text IS DISTINCT FROM (m.principal_user_id)::text) OR (NOT isfinite(a.accepted_at)) OR (a.accepted_at > clock_timestamp())))))) AND ((NOT m.requires_acceptance) OR (EXISTS ( SELECT\n           FROM ue_authority_acceptances a\n          WHERE ((a.organization_id = m.organization_id) AND (a.instrument_type = 'mandate'::text) AND (a.instrument_id = m.id) AND ((a.accepted_by)::text = (m.principal_user_id)::text) AND isfinite(a.accepted_at) AND (a.accepted_at <= clock_timestamp()))))) AND (NOT (EXISTS ( SELECT\n           FROM ue_authority_recusals rc\n          WHERE ((rc.organization_id = ue_authority_reviews.organization_id) AND ((rc.principal_user_id)::text = (m.principal_user_id)::text) AND (rc.resource_type = 'governance_review'::text) AND (rc.resource_id = ue_authority_reviews.id) AND (((rc.lifted_at IS NOT NULL) AND isfinite(rc.declared_at) AND isfinite(rc.lifted_at) AND (rc.lifted_at >= rc.declared_at) AND (rc.lifted_at <= clock_timestamp()) AND (rc.lifted_by IS NOT NULL) AND ((rc.lifted_by)::text <> (rc.principal_user_id)::text) AND ((length((rc.lifted_by)::text) >= 1) AND (length((rc.lifted_by)::text) <= 255)) AND ((rc.lifted_by)::text = btrim((rc.lifted_by)::text)) AND ((rc.lifted_by)::text !~ '[[:cntrl:]]'::text)) IS NOT TRUE))))))))))",
-          "with_check": null,
-          "roles": [
-            "union_eyes_runtime"
           ]
         },
         {
@@ -602511,6 +602526,18 @@
         {
           "schema_name": "public",
           "table_name": "workbooks",
+          "polname": "ue_v2_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "qual": null,
+          "with_check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (claimed_by_user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "workbooks",
           "polname": "ue_v2_update",
           "polcmd": "w",
           "polpermissive": true,
@@ -602666,11 +602693,47 @@
         },
         {
           "schema_name": "public",
+          "table_name": "ue_tenant_exit_requests",
+          "polname": "ue_tenant_exit_requests_insert",
+          "polcmd": "a",
+          "polpermissive": true,
+          "qual": null,
+          "with_check": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND (user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
           "table_name": "worksites",
           "polname": "ue_v2_delete",
           "polcmd": "d",
           "polpermissive": true,
           "qual": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "worksites",
+          "polname": "ue_v2_verified_business_session",
+          "polcmd": "*",
+          "polpermissive": false,
+          "qual": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+          "roles": [
+            "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_authority_reviews",
+          "polname": "ue_authority_reviews_visibility",
+          "polcmd": "r",
+          "polpermissive": false,
+          "qual": "(((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND (user_management.auth_business_org_authorized(organization_id, NULL::text[]) IS TRUE) AND (NULLIF(current_setting('app.current_user_id'::text, true), ''::text) IS NOT NULL) AND (NOT (NULLIF(current_setting('app.current_user_id'::text, true), ''::text) = ANY ((adverse_user_ids)::text[]))) AND (((opened_by)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) OR ((complainant_user_id)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) OR (EXISTS ( SELECT 1\n   FROM ue_authority_mandates m\n  WHERE ((m.organization_id = ue_authority_reviews.organization_id) AND ((m.principal_user_id)::text = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND (m.kind = 'governance_review'::text) AND (m.status = 'active'::text) AND (m.revoked_at IS NULL) AND isfinite(m.effective_at) AND isfinite(m.expires_at) AND (m.effective_at <= clock_timestamp()) AND (m.expires_at > clock_timestamp()) AND (m.expires_at > m.effective_at) AND (m.granted_by IS NOT NULL) AND ((m.granted_by)::text <> (m.principal_user_id)::text) AND (m.source_instrument IS NOT NULL) AND (length(btrim(m.source_instrument)) > 0) AND (cardinality(m.powers) > 0) AND (NOT (EXISTS ( SELECT\n           FROM unnest(m.powers) power(power)\n          WHERE ((power.power IS NULL) OR (power.power = ''::text) OR (power.power <> btrim(power.power)))))) AND (( SELECT scope_check.valid\n           FROM (( SELECT m.scope) current_scope\n             CROSS JOIN LATERAL ( SELECT\n                        CASE\n                            WHEN ((current_scope.scope IS NULL) OR (jsonb_typeof(current_scope.scope) <> 'object'::text)) THEN false\n                            ELSE (((current_scope.scope - ARRAY['unitIds'::text, 'territoryIds'::text, 'resourceIds'::text, 'accountIds'::text, 'classificationCeiling'::text]) = '{}'::jsonb) AND ((NOT (current_scope.scope ? 'classificationCeiling'::text)) OR ((current_scope.scope -> 'classificationCeiling'::text) = ANY (ARRAY['\"standard\"'::jsonb, '\"confidential\"'::jsonb]))) AND (NOT (EXISTS ( SELECT\n                               FROM jsonb_each(current_scope.scope) field(key, value)\n                              WHERE ((field.key = ANY (ARRAY['unitIds'::text, 'territoryIds'::text, 'resourceIds'::text, 'accountIds'::text])) AND ((jsonb_typeof(field.value) <> 'array'::text) OR (EXISTS ( SELECT\n                                       FROM jsonb_array_elements(\n CASE\n  WHEN (jsonb_typeof(field.value) = 'array'::text) THEN field.value\n  ELSE '[]'::jsonb\n END) item(value)\n                                      WHERE ((jsonb_typeof(item.value) <> 'string'::text) OR ((item.value #>> '{}'::text[]) !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text))))))))))\n                        END AS \"case\") scope_check(valid))) IS TRUE) AND (jsonb_typeof((m.scope -> 'resourceIds'::text)) = 'array'::text) AND ((m.scope -> 'resourceIds'::text) @> jsonb_build_array((ue_authority_reviews.id)::text)) AND (NOT (EXISTS ( SELECT\n           FROM ue_authority_acceptances a\n          WHERE ((a.organization_id = m.organization_id) AND (a.instrument_type = 'mandate'::text) AND (a.instrument_id = m.id) AND (((a.accepted_by)::text IS DISTINCT FROM (m.principal_user_id)::text) OR (NOT isfinite(a.accepted_at)) OR (a.accepted_at > clock_timestamp())))))) AND ((NOT m.requires_acceptance) OR (EXISTS ( SELECT\n           FROM ue_authority_acceptances a\n          WHERE ((a.organization_id = m.organization_id) AND (a.instrument_type = 'mandate'::text) AND (a.instrument_id = m.id) AND ((a.accepted_by)::text = (m.principal_user_id)::text) AND isfinite(a.accepted_at) AND (a.accepted_at <= clock_timestamp()))))) AND (NOT (EXISTS ( SELECT\n           FROM ue_authority_recusals rc\n          WHERE ((rc.organization_id = ue_authority_reviews.organization_id) AND ((rc.principal_user_id)::text = (m.principal_user_id)::text) AND (rc.resource_type = 'governance_review'::text) AND (rc.resource_id = ue_authority_reviews.id) AND (((rc.lifted_at IS NOT NULL) AND isfinite(rc.declared_at) AND isfinite(rc.lifted_at) AND (rc.lifted_at >= rc.declared_at) AND (rc.lifted_at <= clock_timestamp()) AND (rc.lifted_by IS NOT NULL) AND ((rc.lifted_by)::text <> (rc.principal_user_id)::text) AND ((length((rc.lifted_by)::text) >= 1) AND (length((rc.lifted_by)::text) <= 255)) AND ((rc.lifted_by)::text = btrim((rc.lifted_by)::text)) AND ((rc.lifted_by)::text !~ '[[:cntrl:]]'::text)) IS NOT TRUE))))))))))",
           "with_check": null,
           "roles": [
             "union_eyes_runtime"
@@ -602710,42 +602773,6 @@
           "with_check": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND (user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))",
           "roles": [
             "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_tenant_exit_requests",
-          "polname": "ue_tenant_exit_requests_select",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND (user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))",
-          "with_check": null,
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_tenant_exit_requests",
-          "polname": "ue_tenant_exit_requests_insert",
-          "polcmd": "a",
-          "polpermissive": true,
-          "qual": null,
-          "with_check": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND (user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))",
-          "roles": [
-            "union_eyes_runtime"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "notification_queue",
-          "polname": "ue_mail_reader_queue",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "((id)::text = NULLIF(current_setting('ue.mail_queue'::text, true), ''::text))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_org_authority_reader"
           ]
         },
         {
@@ -602858,6 +602885,18 @@
         },
         {
           "schema_name": "public",
+          "table_name": "ue_authority_acceptances",
+          "polname": "ue_mail_reader_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "(((organization_id)::text = NULLIF(current_setting('ue.mail_org'::text, true), ''::text)) AND ((accepted_by)::text = NULLIF(current_setting('ue.mail_actor'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_org_authority_reader"
+          ]
+        },
+        {
+          "schema_name": "public",
           "table_name": "ue_institution_exit_receipts",
           "polname": "ue_institution_exit_receipts_select",
           "polcmd": "r",
@@ -602902,6 +602941,18 @@
           "with_check": "((user_id = NULLIF(current_setting('nzila.auth_user_id'::text, true), ''::text)) AND ((organization_id)::text = NULLIF(current_setting('nzila.auth_org_id'::text, true), ''::text)) AND (NULLIF(current_setting('nzila.auth_phase'::text, true), ''::text) = 'system'::text) AND (NULLIF(current_setting('nzila.auth_operation'::text, true), ''::text) = 'membership-state'::text) AND (NULLIF(current_setting('nzila.auth_actor_id'::text, true), ''::text) IS NOT NULL) AND (NULLIF(current_setting('nzila.auth_reason'::text, true), ''::text) IS NOT NULL) AND (status = 'active'::text))",
           "roles": [
             "nzila_auth_system_mutation"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "notification_queue",
+          "polname": "ue_mail_reader_queue",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "((id)::text = NULLIF(current_setting('ue.mail_queue'::text, true), ''::text))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_org_authority_reader"
           ]
         },
         {
@@ -602983,18 +603034,6 @@
           "polcmd": "r",
           "polpermissive": true,
           "qual": "(((organization_id)::text = NULLIF(current_setting('ue.mail_org'::text, true), ''::text)) AND ((principal_user_id)::text = NULLIF(current_setting('ue.mail_actor'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_org_authority_reader"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_authority_acceptances",
-          "polname": "ue_mail_reader_scope",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "(((organization_id)::text = NULLIF(current_setting('ue.mail_org'::text, true), ''::text)) AND ((accepted_by)::text = NULLIF(current_setting('ue.mail_actor'::text, true), ''::text)))",
           "with_check": null,
           "roles": [
             "nzila_auth_org_authority_reader"

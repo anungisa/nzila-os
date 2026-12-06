@@ -149,8 +149,8 @@
       "public.user_signatures",
       "public.workplace_incidents"
     ],
-    "programmesSha256": "df1446a61e7689aac9ea84fde3aa3ffc21ca3a753354667fd7d75c495c1391d0",
-    "sourceSha256": "9cca53129618746246a8bda78cc47015bc93ff338f6564dc5396ee3fdba009b8",
+    "programmesSha256": "fc06f2825d4906b25ff39e7430d9a75179114a09d9b95fc0c115ea9518c678b0",
+    "sourceSha256": "0921fcbbbb22afa35d375eb51679888dde7bb8f655bc555c393cf7aaca839bf3",
     "schemaTypesSha256": "37d04638b032de6caa41cce43878495f715fd0edb0802f47c5d4cbc568aaf42d",
     "physicalSourceSha256": "d4d8b076409643052955081340276f32a598d2cec47d00aa3d4bb59d01ba3f2e"
   },
@@ -121343,6 +121343,11 @@
       },
       {
         "phase": "policy",
+        "object": "public.ue_governance_instrument_versions.ue_v2_system_select",
+        "sqlSha256": "af132054cf3cf2f0d696fe8dde363a78a73e9d213533f03fa973a76463d2395c"
+      },
+      {
+        "phase": "policy",
         "object": "public.ue_integration_inbound_deliveries.ue_v2_system_select",
         "sqlSha256": "db7aec9760d3ae80eff0bd4b29572e5df736310cbf36e6b2913c8b2b590ba013"
       },
@@ -145707,6 +145712,12 @@
       },
       {
         "phase": "target-acl",
+        "object": "public.TABLE ue_governance_instrument_versions",
+        "sqlSha256": "ca528563f0c2d4272a3369a8d97ee65da18de27a5e2904134ec9245d14d38914",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "target-acl",
         "object": "public.TABLE ue_governance_trusteeships",
         "sqlSha256": "3fe74e4e182838a580f3a631a09d85ce0ba01eb26a97bcfb14fa31a409251150",
         "role": "ue_v2_owner"
@@ -150122,7 +150133,7 @@
       }
     ]
   },
-  "managedGeometryArtifactSha256": "f1e436070fb94ed55010b82fb491e7b81ca09a2087ecac2efcc353fd7d3b52a5",
+  "managedGeometryArtifactSha256": "8b5a5ea7ca31308ca609837808a1cd52362056e47320795cb5c24d6022b7cc4c",
   "originalMetadata": {
     "receiptDigest": "d52fb15ed7b7312cf90c093b7d6bf585b4e8e11cfab1208544d72cf9327b6903",
     "metadataDigest": "dc87163c33687fe9083721978b7edb98dccc3920e2e9e29dc6e8c2d277e0a8d3",
