@@ -38,3 +38,21 @@ The inventory reads the committed tree (not dirty files) and workspace manifests
 ## Batch 05 consolidated evidence
 
 [Full candidate metadata receipt](batch05-portfolio-qualification-receipt.json) binds the complete tree and 261 matching workspace blobs, all 28 product bindings, 108 plans, 224 product/host policy combinations and 36 institutional anchors. Modeled delivery including envelope is 3,680,738 bytes versus 8,553,274 full bytes (all plans), with 12 plans over budget. No actual agent consumption measured. Architecture and institutional review debt is retained. [Execution protocol](batch05-qualification-execution.md) and [local qualification-tool test receipt](batch05-local-tool-receipt.json) describe reproduction. Run `node tooling/scripts/context-qualification.mjs --repo-checks` in a clean approved checkout. All eight gate rows remain OPEN; no acceptance or release decision is implied.
+
+## Local execution — VS Code host, 2026-12-06
+
+Clean authorized worktree of the remote candidate (`feat/nz-icm-context-convergence`, verified against `origin`), Node v24.16.0, git 2.54.0, pnpm 10.33.0, dependencies from the frozen lockfile (offline, local store). Private receipts are held outside the repository under the operator's evidence store; nothing path-level is committed.
+
+| Candidate | Run | Result |
+| --- | --- | --- |
+| `a922e1969` | `context-qualification.mjs` | localExecution PASS (skills, 10 regression suites, assurance, structure, knowledge); NOT_PROVEN |
+| `a922e1969` | `--repo-checks` | lint PASS; typecheck and test:fast exceeded the 600 s bound (the bound signalled only the pnpm wrapper); validate:docs passed with 0 errors but rewrote tracked reports, so governance:audit never ran — runner defects, fixed below |
+| `1c61ac643` | `--repo-checks`, `NZILA_ICM_CHECK_TIMEOUT_MS=3600000` | lint, typecheck PASS; test:fast COMMAND_FAILED: 41 664 passed, 16 failed, all in one native cohort (`db/__tests__/external-resource-read.postgres.test.ts`) that deliberately fails without an owned native PostgreSQL clone (missing prerequisite, not a candidate defect), and the run rewrites five tracked `artifacts/ue-v2-*.json` files (GENERATED_ARTIFACTS); governance:audit and validate:docs NOT_RUN behind the changed worktree |
+
+Measurements refreshed at `a922e1969` (supersede the earlier counts): 23 357 tracked paths, 0 unclassified; 261 workspaces, 813 internal edges, 11 root edges, 0 unresolved references, 0 cycles, 78 isolated-workspace candidates, 5 unmapped architecture edges; 28 products, 4 engines, 26 routes, 108 plans; 12 orientation plans over the advisory budget; root-policy parity MATCH; 36 institutional anchors, 24 relationships, 1 empty scope, 6 corporate references for review, 5 unresolved.
+
+Runner remediation: `86be182fa` (check outcomes, process-group timeouts, bounded configurable timeout, validate-docs last) and `1c61ac643` (end-to-end `qualify()` test; fixed a shadowing defect it exposed). 76/76 context regression tests.
+
+Hosted validation: every Actions job on this branch since 2026-12-06 13:24Z failed in about 3 s with no steps; the check-run annotation reads "The job was not started because your account is locked due to a billing issue." This is an account-level dependency for the repository owner, not a workflow defect; no run was re-dispatched.
+
+Gate effect: none closes. ICM-01 and ICM-07 gain a local full-checkout reproduction; hosted reproduction, independent host walks, owner dispositions and baseline measurements remain outstanding for every gate.
