@@ -9,6 +9,7 @@ import { PacketLifecycleConsole } from './packet-lifecycle-console'
 import { MemberAccount } from './member-account'
 import { ExternalRecipientLinkConsole } from './external-recipient-console'
 import { ExternalPacketPreparationConsole } from './external-packet-preparation-console'
+import { authorityRequest } from '@/lib/governance/authority-client'
 import { failureText } from '@/lib/client/api-envelope'
 import {
   procedureRequest,
@@ -986,11 +987,8 @@ function SigningDelegationChoice() {
   const [options, setOptions] = useState<Array<{ id: string; label: string }> | null>(null)
   useEffect(() => {
     const controller = new AbortController()
-    fetch('/api/governance/authority/mandates', { credentials: 'same-origin', cache: 'no-store', signal: controller.signal })
-      .then(async (r) => (r.ok ? ((await r.json()) as { data?: unknown }).data : []))
-      .then((data) => {
-        const rows = z.array(z.object({ id: z.string(), instrumentType: z.string(), role: z.string(), kind: z.string(), powers: z.array(z.string()), effective: z.boolean() }).passthrough())
-          .catch([]).parse(data)
+    authorityRequest('/api/governance/authority/mandates', z.array(z.object({ id: z.string(), instrumentType: z.string(), role: z.string(), kind: z.string(), powers: z.array(z.string()), effective: z.boolean() }).passthrough()).catch([]), controller.signal)
+      .then((rows) => {
         setOptions(rows.filter((r) => r.instrumentType === 'delegation' && r.role === 'holder' && r.effective && r.powers.includes('case:sign_on_behalf'))
           .map((r) => ({ id: r.id, label: r.kind })))
       })

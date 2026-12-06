@@ -181,6 +181,21 @@ export function canonicalJson(value: unknown): string {
 /** Writes carry their outcome under `data`; only the fields the console reads back are parsed. */
 export const Written = z.record(z.string(), z.unknown())
 
+/**
+ * The identifiers an authority write answers with, typed so a read-back of the wrong key fails the build rather than the screen.
+ * Each is optional: a write answers only with its own, and the console's read-back compares the register with it.
+ */
+export const WrittenIds = z.object({
+  ruleIds: z.array(z.string()).optional(),
+  approvalRequestId: z.string().nullish(),
+  mandateId: z.string().nullish(),
+  delegationId: z.string().nullish(),
+  recusalId: z.string().nullish(),
+  trusteeshipId: z.string().nullish(),
+  assignmentId: z.string().nullish(),
+})
+export type WrittenIds = z.output<typeof WrittenIds>
+
 export async function authorityRequest<S extends z.ZodType>(
   url: string,
   schema: S,

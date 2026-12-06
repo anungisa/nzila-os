@@ -28,6 +28,7 @@ import {
   StewardDirectoryView,
   TrusteeshipView,
   Written,
+  WrittenIds,
   DormantAuthorityView,
   authorityRequest,
   canonicalJson,
@@ -162,8 +163,8 @@ function Workspace({ organizationId, userId }: Props) {
       authorityRequest('/api/governance/trusteeships', z.array(TrusteeshipView), signal),
     ])
     // The steward directory answers in the framework envelope; a reader without it still sees everything else.
-    const stewards = await fetch('/api/stewards?limit=100', { cache: 'no-store', credentials: 'same-origin', signal })
-      .then(async (r) => (r.ok ? StewardDirectoryView.parse(((await r.json()) as { data?: unknown }).data).data : null))
+    const stewards = await authorityRequest('/api/stewards?limit=100', StewardDirectoryView, signal)
+      .then((directory) => directory.data)
       .catch(() => null)
     const next = { instruments, approvals, rules, recusals, trusteeships, stewards }
     if (!signal.aborted) {
@@ -184,9 +185,9 @@ function Workspace({ organizationId, userId }: Props) {
   }, [load, organizationId, userId, t])
 
   /** One write, then an independent read of the register that must show the expected state. */
-  function write(url: string, body: unknown, confirm: (r: Register, answer: Record<string, unknown>) => boolean) {
+  function write(url: string, body: unknown, confirm: (r: Register, answer: WrittenIds) => boolean) {
     void op.run(async (signal, accepted) => {
-      const answer = await authorityRequest(url, Written, signal, post(body))
+      const answer = await authorityRequest(url, WrittenIds, signal, post(body))
       accepted()
       const next = await load(signal)
       if (!confirm(next, answer)) throw new Error(t('The change was not read back from the server.', 'La modification n’a pas été relue depuis le serveur.'))
