@@ -1,0 +1,55 @@
+{
+  "incident": "UE-PR-01",
+  "status": "PREPARED_NOT_APPLIED",
+  "targetSubscription": "5d819f33-d16f-429c-a3c0-5b0e94740ba3",
+  "targetResourceGroup": "nzila-canada-prod-rg",
+  "targetApp": "nzila-os-union-eyes-prod",
+  "targetContainer": "nzila-os-union-eyes-prod",
+  "prerequisites": [
+    "Existing production change/release authority for a new revision",
+    "Current image and layer pull validation",
+    "Current secret references resolved",
+    "Preserve both exact container images, resources, environment variables, sidecar configuration, scale and ingress",
+    "A validated rollout/traffic and rollback procedure using the existing production gates"
+  ],
+  "currentProbes": null,
+  "proposedProbes": [
+    {
+      "type": "Startup",
+      "httpGet": {
+        "path": "/api/health/liveness",
+        "port": 3000,
+        "scheme": "HTTP"
+      },
+      "initialDelaySeconds": 5,
+      "periodSeconds": 5,
+      "timeoutSeconds": 2,
+      "failureThreshold": 60
+    },
+    {
+      "type": "Liveness",
+      "httpGet": {
+        "path": "/api/health/liveness",
+        "port": 3000,
+        "scheme": "HTTP"
+      },
+      "periodSeconds": 15,
+      "timeoutSeconds": 3,
+      "failureThreshold": 3
+    },
+    {
+      "type": "Readiness",
+      "httpGet": {
+        "path": "/api/ready",
+        "port": 3000,
+        "scheme": "HTTP"
+      },
+      "periodSeconds": 10,
+      "timeoutSeconds": 5,
+      "failureThreshold": 3,
+      "successThreshold": 1
+    }
+  ],
+  "impact": "Creates a new revision of the same application image. Liveness is process-only; dependency failure removes readiness and does not force restart. Verify both hosts and probes before traffic promotion.",
+  "rollback": "Use the previous qualified revision/image through existing release gates; do not alter database authority. No new revision or traffic mutation is authorized by this file."
+}

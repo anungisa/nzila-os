@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { qualifyOpsEvidenceInput } from './lib/ops-evidence-input.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(__dirname, '../..')
@@ -171,8 +172,11 @@ function renderMarkdown(snapshot) {
 }
 
 async function main() {
-  const dora = readJsonIfExists(resolve(OPS_OUTPUTS, 'dora-metrics.json'))
-  const cost = readJsonIfExists(resolve(OPS_OUTPUTS, 'cost-allocation.json'))
+  const inputContext = { repository: process.env.GITHUB_REPOSITORY }
+  const doraInput = qualifyOpsEvidenceInput(readJsonIfExists(resolve(OPS_OUTPUTS, 'dora-metrics.json')), inputContext)
+  const costInput = qualifyOpsEvidenceInput(readJsonIfExists(resolve(OPS_OUTPUTS, 'cost-allocation.json')), inputContext)
+  const dora = doraInput.value
+  const cost = costInput.value
   const build = await fetchBuildMetricsFromGitHub()
 
   const deploysPerWeek = toNumber(dora?.metrics?.deployment_frequency?.value)
@@ -189,6 +193,8 @@ async function main() {
       generator: 'tooling/scripts/generate-ops-evidence.mjs',
       freshness_days: 7,
       window_days: 30,
+      repository: process.env.GITHUB_REPOSITORY ?? null,
+      input_qualification: { dora: doraInput.qualification, cost: costInput.qualification },
     },
     metrics: {
       deploy_frequency_30d: source(

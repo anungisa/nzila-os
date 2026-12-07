@@ -1,0 +1,1023 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "incident": "UE-PR-01",
+    "targetSubscription": "5d819f33-d16f-429c-a3c0-5b0e94740ba3",
+    "targetTenant": "5082b8be-b04d-4a13-b61c-b6397670177b",
+    "targetResourceGroup": "nzila-canada-prod-rg",
+    "scope": "Monitoring only. Existing workspace/action group reused. No application release or data changes."
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Insights/components",
+      "apiVersion": "2020-02-02",
+      "name": "ue-prod-availability",
+      "location": "canadacentral",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops"
+      },
+      "properties": {
+        "Application_Type": "web",
+        "WorkspaceResourceId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.OperationalInsights/workspaces/nzila-canada-prod-law",
+        "IngestionMode": "LogAnalytics",
+        "DisableLocalAuth": true
+      },
+      "kind": "web"
+    },
+    {
+      "type": "Microsoft.Insights/webtests",
+      "apiVersion": "2022-06-15",
+      "name": "ue-prod-root-readiness",
+      "location": "canadacentral",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops",
+        "hidden-link:/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/components/ue-prod-availability": "Resource"
+      },
+      "properties": {
+        "Name": "ue-prod-root-readiness",
+        "SyntheticMonitorId": "ue-prod-root-readiness",
+        "Kind": "standard",
+        "Description": "Production DNS/HTTPS/readiness, strict certificate verification and 30-day expiry warning. No credentials or tenant data.",
+        "Enabled": true,
+        "Frequency": 300,
+        "Timeout": 30,
+        "RetryEnabled": true,
+        "Locations": [
+          {
+            "Id": "us-va-ash-azr"
+          },
+          {
+            "Id": "us-ca-sjc-azr"
+          },
+          {
+            "Id": "emea-gb-db3-azr"
+          },
+          {
+            "Id": "emea-nl-ams-azr"
+          },
+          {
+            "Id": "apac-sg-sin-azr"
+          }
+        ],
+        "Request": {
+          "RequestUrl": "https://unioneyes.app/api/ready",
+          "HttpVerb": "GET",
+          "FollowRedirects": false,
+          "ParseDependentRequests": false
+        },
+        "ValidationRules": {
+          "ExpectedHttpStatusCode": 200,
+          "SSLCheck": true,
+          "SSLCertRemainingLifetimeCheck": 30,
+          "ContentValidation": {
+            "ContentMatch": "\"ready\":true",
+            "IgnoreCase": false,
+            "PassIfTextFound": true
+          }
+        }
+      },
+      "kind": "standard",
+      "dependsOn": [
+        "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/components/ue-prod-availability"
+      ]
+    },
+    {
+      "type": "Microsoft.Insights/metricAlerts",
+      "apiVersion": "2018-03-01",
+      "name": "ue-prod-root-readiness-failed",
+      "location": "global",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops"
+      },
+      "properties": {
+        "description": "P1: unioneyes.app fails DNS, TLS, readiness or certificate lifetime validation from at least three regions. Follow incident runbook.",
+        "severity": 0,
+        "enabled": true,
+        "scopes": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/webtests/ue-prod-root-readiness",
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/components/ue-prod-availability"
+        ],
+        "evaluationFrequency": "PT1M",
+        "windowSize": "PT5M",
+        "autoMitigate": true,
+        "criteria": {
+          "odata.type": "Microsoft.Azure.Monitor.WebtestLocationAvailabilityCriteria",
+          "webTestId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/webtests/ue-prod-root-readiness",
+          "componentId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/components/ue-prod-availability",
+          "failedLocationCount": 3
+        },
+        "actions": [
+          {
+            "actionGroupId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/actionGroups/ue-prod-ops-alerts"
+          }
+        ]
+      },
+      "dependsOn": [
+        "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/webtests/ue-prod-root-readiness",
+        "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/components/ue-prod-availability"
+      ]
+    },
+    {
+      "type": "Microsoft.Insights/webtests",
+      "apiVersion": "2022-06-15",
+      "name": "ue-prod-app-readiness",
+      "location": "canadacentral",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops",
+        "hidden-link:/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/components/ue-prod-availability": "Resource"
+      },
+      "properties": {
+        "Name": "ue-prod-app-readiness",
+        "SyntheticMonitorId": "ue-prod-app-readiness",
+        "Kind": "standard",
+        "Description": "Production DNS/HTTPS/readiness, strict certificate verification and 30-day expiry warning. No credentials or tenant data.",
+        "Enabled": true,
+        "Frequency": 300,
+        "Timeout": 30,
+        "RetryEnabled": true,
+        "Locations": [
+          {
+            "Id": "us-va-ash-azr"
+          },
+          {
+            "Id": "us-ca-sjc-azr"
+          },
+          {
+            "Id": "emea-gb-db3-azr"
+          },
+          {
+            "Id": "emea-nl-ams-azr"
+          },
+          {
+            "Id": "apac-sg-sin-azr"
+          }
+        ],
+        "Request": {
+          "RequestUrl": "https://app.unioneyes.app/api/ready",
+          "HttpVerb": "GET",
+          "FollowRedirects": false,
+          "ParseDependentRequests": false
+        },
+        "ValidationRules": {
+          "ExpectedHttpStatusCode": 200,
+          "SSLCheck": true,
+          "SSLCertRemainingLifetimeCheck": 30,
+          "ContentValidation": {
+            "ContentMatch": "\"ready\":true",
+            "IgnoreCase": false,
+            "PassIfTextFound": true
+          }
+        }
+      },
+      "kind": "standard",
+      "dependsOn": [
+        "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/components/ue-prod-availability"
+      ]
+    },
+    {
+      "type": "Microsoft.Insights/metricAlerts",
+      "apiVersion": "2018-03-01",
+      "name": "ue-prod-app-readiness-failed",
+      "location": "global",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops"
+      },
+      "properties": {
+        "description": "P1: app.unioneyes.app fails DNS, TLS, readiness or certificate lifetime validation from at least three regions. Follow incident runbook.",
+        "severity": 0,
+        "enabled": true,
+        "scopes": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/webtests/ue-prod-app-readiness",
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/components/ue-prod-availability"
+        ],
+        "evaluationFrequency": "PT1M",
+        "windowSize": "PT5M",
+        "autoMitigate": true,
+        "criteria": {
+          "odata.type": "Microsoft.Azure.Monitor.WebtestLocationAvailabilityCriteria",
+          "webTestId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/webtests/ue-prod-app-readiness",
+          "componentId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/components/ue-prod-availability",
+          "failedLocationCount": 3
+        },
+        "actions": [
+          {
+            "actionGroupId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/actionGroups/ue-prod-ops-alerts"
+          }
+        ]
+      },
+      "dependsOn": [
+        "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/webtests/ue-prod-app-readiness",
+        "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/components/ue-prod-availability"
+      ]
+    },
+    {
+      "type": "Microsoft.Insights/webtests",
+      "apiVersion": "2022-06-15",
+      "name": "ue-prod-www-readiness",
+      "location": "canadacentral",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops",
+        "hidden-link:/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/components/ue-prod-availability": "Resource"
+      },
+      "properties": {
+        "Name": "ue-prod-www-readiness",
+        "SyntheticMonitorId": "ue-prod-www-readiness",
+        "Kind": "standard",
+        "Description": "Production DNS/HTTPS/readiness, strict certificate verification and 30-day expiry warning. No credentials or tenant data.",
+        "Enabled": true,
+        "Frequency": 300,
+        "Timeout": 30,
+        "RetryEnabled": true,
+        "Locations": [
+          {
+            "Id": "us-va-ash-azr"
+          },
+          {
+            "Id": "us-ca-sjc-azr"
+          },
+          {
+            "Id": "emea-gb-db3-azr"
+          },
+          {
+            "Id": "emea-nl-ams-azr"
+          },
+          {
+            "Id": "apac-sg-sin-azr"
+          }
+        ],
+        "Request": {
+          "RequestUrl": "https://www.unioneyes.app/api/ready",
+          "HttpVerb": "GET",
+          "FollowRedirects": false,
+          "ParseDependentRequests": false
+        },
+        "ValidationRules": {
+          "ExpectedHttpStatusCode": 200,
+          "SSLCheck": true,
+          "SSLCertRemainingLifetimeCheck": 30,
+          "ContentValidation": {
+            "ContentMatch": "\"ready\":true",
+            "IgnoreCase": false,
+            "PassIfTextFound": true
+          }
+        }
+      },
+      "kind": "standard",
+      "dependsOn": [
+        "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/components/ue-prod-availability"
+      ]
+    },
+    {
+      "type": "Microsoft.Insights/metricAlerts",
+      "apiVersion": "2018-03-01",
+      "name": "ue-prod-www-readiness-failed",
+      "location": "global",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops"
+      },
+      "properties": {
+        "description": "P1: www.unioneyes.app fails DNS, TLS, readiness or certificate lifetime validation from at least three regions. Follow incident runbook.",
+        "severity": 0,
+        "enabled": true,
+        "scopes": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/webtests/ue-prod-www-readiness",
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/components/ue-prod-availability"
+        ],
+        "evaluationFrequency": "PT1M",
+        "windowSize": "PT5M",
+        "autoMitigate": true,
+        "criteria": {
+          "odata.type": "Microsoft.Azure.Monitor.WebtestLocationAvailabilityCriteria",
+          "webTestId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/webtests/ue-prod-www-readiness",
+          "componentId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/components/ue-prod-availability",
+          "failedLocationCount": 3
+        },
+        "actions": [
+          {
+            "actionGroupId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/actionGroups/ue-prod-ops-alerts"
+          }
+        ]
+      },
+      "dependsOn": [
+        "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/webtests/ue-prod-www-readiness",
+        "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/components/ue-prod-availability"
+      ]
+    },
+    {
+      "type": "Microsoft.Insights/metricAlerts",
+      "apiVersion": "2018-03-01",
+      "name": "ue-prod-origin-unhealthy",
+      "location": "global",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops"
+      },
+      "properties": {
+        "description": "UE-PR-01: OriginHealthPercentage LessThan 95. Follow ops/runbooks/platform/ue-production-reliability.md; correlate public tests and origin before recovery.",
+        "severity": 0,
+        "enabled": true,
+        "scopes": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Cdn/profiles/nzila-ue-afd-prod"
+        ],
+        "evaluationFrequency": "PT1M",
+        "windowSize": "PT5M",
+        "autoMitigate": true,
+        "criteria": {
+          "odata.type": "Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria",
+          "allOf": [
+            {
+              "name": "origin-unhealthy",
+              "metricName": "OriginHealthPercentage",
+              "metricNamespace": "Microsoft.Cdn/profiles",
+              "operator": "LessThan",
+              "threshold": 95,
+              "timeAggregation": "Average",
+              "criterionType": "StaticThresholdCriterion"
+            }
+          ]
+        },
+        "actions": [
+          {
+            "actionGroupId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/actionGroups/ue-prod-ops-alerts"
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Insights/metricAlerts",
+      "apiVersion": "2018-03-01",
+      "name": "ue-prod-edge-5xx",
+      "location": "global",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops"
+      },
+      "properties": {
+        "description": "UE-PR-01: Percentage5XX GreaterThan 1. Follow ops/runbooks/platform/ue-production-reliability.md; correlate public tests and origin before recovery.",
+        "severity": 1,
+        "enabled": true,
+        "scopes": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Cdn/profiles/nzila-ue-afd-prod"
+        ],
+        "evaluationFrequency": "PT1M",
+        "windowSize": "PT5M",
+        "autoMitigate": true,
+        "criteria": {
+          "odata.type": "Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria",
+          "allOf": [
+            {
+              "name": "edge-5xx",
+              "metricName": "Percentage5XX",
+              "metricNamespace": "Microsoft.Cdn/profiles",
+              "operator": "GreaterThan",
+              "threshold": 1,
+              "timeAggregation": "Average",
+              "criterionType": "StaticThresholdCriterion"
+            }
+          ]
+        },
+        "actions": [
+          {
+            "actionGroupId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/actionGroups/ue-prod-ops-alerts"
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Insights/metricAlerts",
+      "apiVersion": "2018-03-01",
+      "name": "ue-prod-edge-latency",
+      "location": "global",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops"
+      },
+      "properties": {
+        "description": "UE-PR-01: TotalLatency GreaterThan 2000. Follow ops/runbooks/platform/ue-production-reliability.md; correlate public tests and origin before recovery.",
+        "severity": 2,
+        "enabled": true,
+        "scopes": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Cdn/profiles/nzila-ue-afd-prod"
+        ],
+        "evaluationFrequency": "PT1M",
+        "windowSize": "PT5M",
+        "autoMitigate": true,
+        "criteria": {
+          "odata.type": "Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria",
+          "allOf": [
+            {
+              "name": "edge-latency",
+              "metricName": "TotalLatency",
+              "metricNamespace": "Microsoft.Cdn/profiles",
+              "operator": "GreaterThan",
+              "threshold": 2000,
+              "timeAggregation": "Average",
+              "criterionType": "StaticThresholdCriterion"
+            }
+          ]
+        },
+        "actions": [
+          {
+            "actionGroupId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/actionGroups/ue-prod-ops-alerts"
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Insights/metricAlerts",
+      "apiVersion": "2018-03-01",
+      "name": "ue-prod-app-no-replicas",
+      "location": "global",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops"
+      },
+      "properties": {
+        "description": "UE-PR-01: Replicas LessThan 1. Follow ops/runbooks/platform/ue-production-reliability.md; correlate public tests and origin before recovery.",
+        "severity": 0,
+        "enabled": true,
+        "scopes": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.App/containerApps/nzila-os-union-eyes-prod"
+        ],
+        "evaluationFrequency": "PT1M",
+        "windowSize": "PT5M",
+        "autoMitigate": true,
+        "criteria": {
+          "odata.type": "Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria",
+          "allOf": [
+            {
+              "name": "app-no-replicas",
+              "metricName": "Replicas",
+              "metricNamespace": "Microsoft.App/containerApps",
+              "operator": "LessThan",
+              "threshold": 1,
+              "timeAggregation": "Average",
+              "criterionType": "StaticThresholdCriterion"
+            }
+          ]
+        },
+        "actions": [
+          {
+            "actionGroupId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/actionGroups/ue-prod-ops-alerts"
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Insights/metricAlerts",
+      "apiVersion": "2018-03-01",
+      "name": "ue-prod-app-restarts",
+      "location": "global",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops"
+      },
+      "properties": {
+        "description": "UE-PR-01: RestartCount GreaterThan 3. Follow ops/runbooks/platform/ue-production-reliability.md; correlate public tests and origin before recovery.",
+        "severity": 1,
+        "enabled": true,
+        "scopes": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.App/containerApps/nzila-os-union-eyes-prod"
+        ],
+        "evaluationFrequency": "PT1M",
+        "windowSize": "PT5M",
+        "autoMitigate": true,
+        "criteria": {
+          "odata.type": "Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria",
+          "allOf": [
+            {
+              "name": "app-restarts",
+              "metricName": "RestartCount",
+              "metricNamespace": "Microsoft.App/containerApps",
+              "operator": "GreaterThan",
+              "threshold": 3,
+              "timeAggregation": "Maximum",
+              "criterionType": "StaticThresholdCriterion"
+            }
+          ]
+        },
+        "actions": [
+          {
+            "actionGroupId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/actionGroups/ue-prod-ops-alerts"
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Insights/metricAlerts",
+      "apiVersion": "2018-03-01",
+      "name": "ue-prod-db-unavailable",
+      "location": "global",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops"
+      },
+      "properties": {
+        "description": "UE-PR-01: is_db_alive LessThan 1. Follow ops/runbooks/platform/ue-production-reliability.md; correlate public tests and origin before recovery.",
+        "severity": 0,
+        "enabled": true,
+        "scopes": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.DBforPostgreSQL/flexibleServers/nzila-os-union-eyes-prod-db"
+        ],
+        "evaluationFrequency": "PT1M",
+        "windowSize": "PT5M",
+        "autoMitigate": true,
+        "criteria": {
+          "odata.type": "Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria",
+          "allOf": [
+            {
+              "name": "db-unavailable",
+              "metricName": "is_db_alive",
+              "metricNamespace": "Microsoft.DBforPostgreSQL/flexibleServers",
+              "operator": "LessThan",
+              "threshold": 1,
+              "timeAggregation": "Average",
+              "criterionType": "StaticThresholdCriterion"
+            }
+          ]
+        },
+        "actions": [
+          {
+            "actionGroupId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/actionGroups/ue-prod-ops-alerts"
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Insights/metricAlerts",
+      "apiVersion": "2018-03-01",
+      "name": "ue-prod-db-cpu-high",
+      "location": "global",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops"
+      },
+      "properties": {
+        "description": "UE-PR-01: cpu_percent GreaterThan 80. Follow ops/runbooks/platform/ue-production-reliability.md; correlate public tests and origin before recovery.",
+        "severity": 1,
+        "enabled": true,
+        "scopes": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.DBforPostgreSQL/flexibleServers/nzila-os-union-eyes-prod-db"
+        ],
+        "evaluationFrequency": "PT1M",
+        "windowSize": "PT15M",
+        "autoMitigate": true,
+        "criteria": {
+          "odata.type": "Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria",
+          "allOf": [
+            {
+              "name": "db-cpu-high",
+              "metricName": "cpu_percent",
+              "metricNamespace": "Microsoft.DBforPostgreSQL/flexibleServers",
+              "operator": "GreaterThan",
+              "threshold": 80,
+              "timeAggregation": "Average",
+              "criterionType": "StaticThresholdCriterion"
+            }
+          ]
+        },
+        "actions": [
+          {
+            "actionGroupId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/actionGroups/ue-prod-ops-alerts"
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Insights/metricAlerts",
+      "apiVersion": "2018-03-01",
+      "name": "ue-prod-db-memory-high",
+      "location": "global",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops"
+      },
+      "properties": {
+        "description": "UE-PR-01: memory_percent GreaterThan 85. Follow ops/runbooks/platform/ue-production-reliability.md; correlate public tests and origin before recovery.",
+        "severity": 1,
+        "enabled": true,
+        "scopes": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.DBforPostgreSQL/flexibleServers/nzila-os-union-eyes-prod-db"
+        ],
+        "evaluationFrequency": "PT1M",
+        "windowSize": "PT15M",
+        "autoMitigate": true,
+        "criteria": {
+          "odata.type": "Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria",
+          "allOf": [
+            {
+              "name": "db-memory-high",
+              "metricName": "memory_percent",
+              "metricNamespace": "Microsoft.DBforPostgreSQL/flexibleServers",
+              "operator": "GreaterThan",
+              "threshold": 85,
+              "timeAggregation": "Average",
+              "criterionType": "StaticThresholdCriterion"
+            }
+          ]
+        },
+        "actions": [
+          {
+            "actionGroupId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/actionGroups/ue-prod-ops-alerts"
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Insights/metricAlerts",
+      "apiVersion": "2018-03-01",
+      "name": "ue-prod-db-storage-high",
+      "location": "global",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops"
+      },
+      "properties": {
+        "description": "UE-PR-01: storage_percent GreaterThan 80. Follow ops/runbooks/platform/ue-production-reliability.md; correlate public tests and origin before recovery.",
+        "severity": 1,
+        "enabled": true,
+        "scopes": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.DBforPostgreSQL/flexibleServers/nzila-os-union-eyes-prod-db"
+        ],
+        "evaluationFrequency": "PT1M",
+        "windowSize": "PT5M",
+        "autoMitigate": true,
+        "criteria": {
+          "odata.type": "Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria",
+          "allOf": [
+            {
+              "name": "db-storage-high",
+              "metricName": "storage_percent",
+              "metricNamespace": "Microsoft.DBforPostgreSQL/flexibleServers",
+              "operator": "GreaterThan",
+              "threshold": 80,
+              "timeAggregation": "Average",
+              "criterionType": "StaticThresholdCriterion"
+            }
+          ]
+        },
+        "actions": [
+          {
+            "actionGroupId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/actionGroups/ue-prod-ops-alerts"
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Insights/metricAlerts",
+      "apiVersion": "2018-03-01",
+      "name": "ue-prod-db-connections-high",
+      "location": "global",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops"
+      },
+      "properties": {
+        "description": "UE-PR-01: active_connections GreaterThan 680. Follow ops/runbooks/platform/ue-production-reliability.md; correlate public tests and origin before recovery.",
+        "severity": 1,
+        "enabled": true,
+        "scopes": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.DBforPostgreSQL/flexibleServers/nzila-os-union-eyes-prod-db"
+        ],
+        "evaluationFrequency": "PT1M",
+        "windowSize": "PT5M",
+        "autoMitigate": true,
+        "criteria": {
+          "odata.type": "Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria",
+          "allOf": [
+            {
+              "name": "db-connections-high",
+              "metricName": "active_connections",
+              "metricNamespace": "Microsoft.DBforPostgreSQL/flexibleServers",
+              "operator": "GreaterThan",
+              "threshold": 680,
+              "timeAggregation": "Maximum",
+              "criterionType": "StaticThresholdCriterion"
+            }
+          ]
+        },
+        "actions": [
+          {
+            "actionGroupId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/actionGroups/ue-prod-ops-alerts"
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-12-01",
+      "name": "ue-prod-health-503-sustained",
+      "location": "canadacentral",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops"
+      },
+      "properties": {
+        "displayName": "ue-prod-health-503-sustained",
+        "description": "UE-PR-01 measured failure or telemetry absence. Investigate using the production reliability runbook.",
+        "enabled": true,
+        "severity": 1,
+        "evaluationFrequency": "PT1M",
+        "windowSize": "PT5M",
+        "scopes": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.OperationalInsights/workspaces/nzila-canada-prod-law"
+        ],
+        "autoMitigate": true,
+        "skipQueryValidation": true,
+        "criteria": {
+          "allOf": [
+            {
+              "query": "ContainerAppConsoleLogs_CL | where ContainerAppName_s == 'nzila-os-union-eyes-prod' | where Log_s has '503' | summarize Matches=count()",
+              "timeAggregation": "Total",
+              "operator": "GreaterThan",
+              "threshold": 5,
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              },
+              "metricMeasureColumn": "Matches"
+            }
+          ]
+        },
+        "actions": {
+          "actionGroups": [
+            "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/actionGroups/ue-prod-ops-alerts"
+          ]
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-12-01",
+      "name": "ue-prod-high-error-rate",
+      "location": "canadacentral",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops"
+      },
+      "properties": {
+        "displayName": "ue-prod-high-error-rate",
+        "description": "UE-PR-01 measured failure or telemetry absence. Investigate using the production reliability runbook.",
+        "enabled": true,
+        "severity": 2,
+        "evaluationFrequency": "PT1M",
+        "windowSize": "PT5M",
+        "scopes": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.OperationalInsights/workspaces/nzila-canada-prod-law"
+        ],
+        "autoMitigate": true,
+        "skipQueryValidation": true,
+        "criteria": {
+          "allOf": [
+            {
+              "query": "ContainerAppConsoleLogs_CL | where ContainerAppName_s == 'nzila-os-union-eyes-prod' | where Log_s has 'error' or Log_s has 'Error' | summarize Matches=count()",
+              "timeAggregation": "Total",
+              "operator": "GreaterThan",
+              "threshold": 50,
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              },
+              "metricMeasureColumn": "Matches"
+            }
+          ]
+        },
+        "actions": {
+          "actionGroups": [
+            "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/actionGroups/ue-prod-ops-alerts"
+          ]
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-12-01",
+      "name": "ue-prod-revision-failure",
+      "location": "canadacentral",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops"
+      },
+      "properties": {
+        "displayName": "ue-prod-revision-failure",
+        "description": "UE-PR-01 measured failure or telemetry absence. Investigate using the production reliability runbook.",
+        "enabled": true,
+        "severity": 1,
+        "evaluationFrequency": "PT1M",
+        "windowSize": "PT5M",
+        "scopes": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.OperationalInsights/workspaces/nzila-canada-prod-law"
+        ],
+        "autoMitigate": true,
+        "skipQueryValidation": true,
+        "criteria": {
+          "allOf": [
+            {
+              "query": "ContainerAppSystemLogs_CL | where ContainerAppName_s == 'nzila-os-union-eyes-prod' | where Log_s has_any ('ImagePullBackOff', 'ErrImagePull', 'OOMKilled') or Reason_s in ('RevisionUnhealthy','ContainerCrashing')",
+              "timeAggregation": "Count",
+              "operator": "GreaterThan",
+              "threshold": 0,
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              }
+            }
+          ]
+        },
+        "actions": {
+          "actionGroups": [
+            "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/actionGroups/ue-prod-ops-alerts"
+          ]
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-12-01",
+      "name": "ue-prod-external-monitor-stale",
+      "location": "canadacentral",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops"
+      },
+      "properties": {
+        "displayName": "ue-prod-external-monitor-stale",
+        "description": "UE-PR-01 measured failure or telemetry absence. Investigate using the production reliability runbook.",
+        "enabled": true,
+        "severity": 0,
+        "evaluationFrequency": "PT5M",
+        "windowSize": "PT30M",
+        "scopes": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.OperationalInsights/workspaces/nzila-canada-prod-law"
+        ],
+        "autoMitigate": true,
+        "skipQueryValidation": true,
+        "criteria": {
+          "allOf": [
+            {
+              "query": "datatable(Name:string)['ue-prod-root-readiness','ue-prod-app-readiness','ue-prod-www-readiness'] | join kind=leftouter (AppAvailabilityResults | where TimeGenerated > ago(30m) | summarize Latest=max(TimeGenerated) by Name) on Name | where isnull(Latest) or Latest < ago(15m)",
+              "timeAggregation": "Count",
+              "operator": "GreaterThan",
+              "threshold": 0,
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              }
+            }
+          ]
+        },
+        "actions": {
+          "actionGroups": [
+            "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/actionGroups/ue-prod-ops-alerts"
+          ]
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/activityLogAlerts",
+      "apiVersion": "2020-10-01",
+      "name": "ue-prod-edge-change",
+      "location": "global",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops"
+      },
+      "properties": {
+        "description": "Correlate endpoint configuration changes or certificate Resource Health events with UE-PR-01 external tests. Endpoint writes are change events, not proof of an outage.",
+        "enabled": true,
+        "scopes": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Cdn/profiles/nzila-ue-afd-prod"
+        ],
+        "condition": {
+          "allOf": [
+            {
+              "field": "category",
+              "equals": "Administrative"
+            },
+            {
+              "field": "operationName",
+              "equals": "Microsoft.Cdn/profiles/afdEndpoints/write"
+            },
+            {
+              "field": "status",
+              "equals": "Succeeded"
+            }
+          ]
+        },
+        "actions": {
+          "actionGroups": [
+            {
+              "actionGroupId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/actionGroups/ue-prod-ops-alerts"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/activityLogAlerts",
+      "apiVersion": "2020-10-01",
+      "name": "ue-prod-edge-resource-health",
+      "location": "global",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops"
+      },
+      "properties": {
+        "description": "Correlate endpoint configuration changes or certificate Resource Health events with UE-PR-01 external tests. Endpoint writes are change events, not proof of an outage.",
+        "enabled": true,
+        "scopes": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Cdn/profiles/nzila-ue-afd-prod"
+        ],
+        "condition": {
+          "allOf": [
+            {
+              "field": "category",
+              "equals": "ResourceHealth"
+            }
+          ]
+        },
+        "actions": {
+          "actionGroups": [
+            {
+              "actionGroupId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Insights/actionGroups/ue-prod-ops-alerts"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/workbooks",
+      "apiVersion": "2022-04-01",
+      "name": "b7e5729d-72c5-511f-b0f1-ec38438693a1",
+      "location": "canadacentral",
+      "tags": {
+        "app": "union-eyes",
+        "environment": "production",
+        "incident": "UE-PR-01",
+        "owner": "platform-ops"
+      },
+      "properties": {
+        "displayName": "Union Eyes production reliability",
+        "serializedData": "{\"version\": \"Notebook/1.0\", \"items\": [{\"type\": 1, \"content\": {\"json\": \"# Union Eyes production reliability\\n\\nExisting production workspace and action group. Target: 99.95% over a rolling 30 days (21.6 minutes error budget). Missing telemetry is unverified. Sample availability does not prove elapsed-time availability. Synthetic readiness does not prove authenticated business journeys or tenant isolation.\"}, \"name\": \"scope\"}, {\"type\": 3, \"name\": \"query-0\", \"content\": {\"version\": \"KqlItem/1.0\", \"query\": \"AppAvailabilityResults | where TimeGenerated > ago(24h) | where Name startswith 'ue-prod-' | summarize Samples=count(), AvailabilityPct=100.0*countif(Success)/count(), P95Ms=percentile(DurationMs,95), LastResult=max(TimeGenerated) by Name,Location\", \"size\": 0, \"title\": \"External availability and latency\", \"queryType\": 0, \"resourceType\": \"microsoft.operationalinsights/workspaces\", \"crossComponentResources\": [\"/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.OperationalInsights/workspaces/nzila-canada-prod-law\"], \"visualization\": \"table\"}}, {\"type\": 3, \"name\": \"query-1\", \"content\": {\"version\": \"KqlItem/1.0\", \"query\": \"AppAvailabilityResults | where TimeGenerated > ago(30d) | where Name startswith 'ue-prod-' | summarize Samples=count(), Good=countif(Success) by Name | extend AvailabilityPct=100.0*Good/Samples, TargetPct=99.95, SampleErrorBudget=Samples*0.0005, BadSamples=Samples-Good\", \"size\": 0, \"title\": \"Initial 99.95% SLO \\u2014 observed samples, not elapsed-time proof\", \"queryType\": 0, \"resourceType\": \"microsoft.operationalinsights/workspaces\", \"crossComponentResources\": [\"/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.OperationalInsights/workspaces/nzila-canada-prod-law\"], \"visualization\": \"table\"}}, {\"type\": 3, \"name\": \"query-2\", \"content\": {\"version\": \"KqlItem/1.0\", \"query\": \"AppAvailabilityResults | where TimeGenerated > ago(24h) | where Name startswith 'ue-prod-' | summarize P95Ms=percentile(DurationMs,95), Failures=countif(Success == false) by bin(TimeGenerated,5m),Name\", \"size\": 0, \"title\": \"External latency and failures\", \"queryType\": 0, \"resourceType\": \"microsoft.operationalinsights/workspaces\", \"crossComponentResources\": [\"/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.OperationalInsights/workspaces/nzila-canada-prod-law\"], \"visualization\": \"timechart\"}}, {\"type\": 3, \"name\": \"query-3\", \"content\": {\"version\": \"KqlItem/1.0\", \"query\": \"AzureDiagnostics | where TimeGenerated > ago(24h) | where Category == 'FrontDoorAccessLog' | extend Status=toint(column_ifexists('httpStatusCode_s','')) | summarize Requests=count(), Errors=countif(Status >= 500), ErrorRatePct=100.0*countif(Status >= 500)/count() by bin(TimeGenerated,5m)\", \"size\": 0, \"title\": \"Front Door HTTP response classes\", \"queryType\": 0, \"resourceType\": \"microsoft.operationalinsights/workspaces\", \"crossComponentResources\": [\"/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.OperationalInsights/workspaces/nzila-canada-prod-law\"], \"visualization\": \"timechart\"}}, {\"type\": 3, \"name\": \"query-4\", \"content\": {\"version\": \"KqlItem/1.0\", \"query\": \"ContainerAppSystemLogs_CL | where TimeGenerated > ago(24h) | where ContainerAppName_s == 'nzila-os-union-eyes-prod' | summarize Events=count() by Reason_s,bin(TimeGenerated,5m)\", \"size\": 0, \"title\": \"Production lifecycle events\", \"queryType\": 0, \"resourceType\": \"microsoft.operationalinsights/workspaces\", \"crossComponentResources\": [\"/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.OperationalInsights/workspaces/nzila-canada-prod-law\"], \"visualization\": \"table\"}}], \"isLocked\": false, \"fallbackResourceIds\": [\"/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.OperationalInsights/workspaces/nzila-canada-prod-law\"]}",
+        "version": "1.0",
+        "sourceId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.OperationalInsights/workspaces/nzila-canada-prod-law",
+        "category": "workbook"
+      },
+      "kind": "shared"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "incident": "UE-PR-01",
+  "status": "PREPARED_NOT_APPLIED",
+  "finding": "Three production catalog tables have RLS disabled, but union_eyes_runtime has no SELECT/INSERT/UPDATE/DELETE privileges on any of them. This catalog observation does not establish cross-tenant access.",
+  "tables": [
+    "deadline_alerts",
+    "deadline_extensions",
+    "deadline_rules"
+  ],
+  "databaseChangesExecuted": false,
+  "rowDataRead": false,
+  "scopeOfExecutedQueries": "pg_roles, pg_class, pg_policy, pg_attribute and has_table_privilege inside read-only transactions with 8-second statement timeout.",
+  "migrationCaution": "Cached 0015 targets deadline_reminders/deadline_audit_events/deadline_reminder_executions; cached 0019 targets deadline_reassignment_convergence. Those names were absent from this selected production catalog query. Do not apply either as an assumed fix for these differently named tables.",
+  "requiredForApplicationAcceptance": [
+    "Governed production synthetic identities and two synthetic tenant scopes",
+    "Nonmutating authenticated transaction and foreign-tenant denial probes",
+    "Full production catalog/ledger compatibility check through existing release authority before any migration or new application release"
+  ],
+  "evidence": [
+    "database-metadata.json",
+    "database-runtime-privileges.json"
+  ]
+}
