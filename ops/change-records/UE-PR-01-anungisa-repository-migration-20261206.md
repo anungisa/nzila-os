@@ -8,7 +8,7 @@ The original active default-branch ruleset was copied with all 16 required GitHu
 
 ## Source scope
 
-Active repository checks, staging workflow owner guards and operator defaults now require `anungisa/nzila-os`. They retain main-only dispatch, source ancestry, the exact admitted staging candidate, fixed subscription, protected environment, digest provenance and remote-runner requirements. The production changelog link uses the actual workflow repository. No runtime authorization, identity bypass, tenant fixture, application source or image was changed.
+Active repository checks, staging workflow owner guards and operator defaults now require `anungisa/nzila-os`. They retain main-only dispatch, source ancestry, the exact admitted staging candidate, fixed subscription, protected environment, digest provenance and remote-runner requirements. The production changelog link uses the actual workflow repository. No application behavior, runtime authorization, identity bypass, tenant fixture or serving image changed. The generated catalog source binding is refreshed separately without changing authority entries.
 
 Historical PR links, signed founder authorization records and the original repository provenance of already built images remain unchanged. Existing image labels must continue to be validated against their real source. A new repository does not convert a prior receipt into a new passing result.
 
@@ -26,3 +26,10 @@ New-account CI actually ran on initial head `35b89cbcb097affca6580a0a7c823ca8599
 The operations generator now records input qualification, rejects old/future/undated and foreign/unbound observations, and preserves measured zero only when its source is current and bound. Its fresh new-account snapshot has no completed main-branch build history and leaves those metrics unavailable; the August DORA/cost exports remain historical. Four source-qualification tests pass. Operations-pack validation passes without changing its freshness limit; its workflow additionally runs those tests and the six public reliability-checker contract tests.
 
 The scoped incident source is now included in this same draft. Its monitoring/edge/registry templates, strict public postflight, runbook and proposed application probes preserve existing release authority. The live public restoration is already verified; prepared source and native probes remain unreleased. Current complete source checks and all required CI contexts must pass before review or merge.
+
+
+## Additional exact-source scanner and manifest corrections
+
+The broader Trivy scan found a separate critical cross-spawn dependency in `.kilo/package-lock.json`; Kilo keeps its existing plugin/toml/zod versions and now overrides cross-spawn to 7.1.1. Its existing high-severity audit passes; two moderate findings remain visible. No scanner exclusion or threshold changed, and no active VS Code or ICM tooling file was overwritten.
+
+The updated root lockfile correctly tripped the existing native source commitment gate. Regenerated the prospective source plan through the unchanged pinned, network-isolated Python/wheelhouse collector and `plan.ts --self-test`. Both generator runs matched. All 783 tables and 6,326 statements retain the same schema/authority semantics; only the root lockfile commitment and derived source digests changed. The unchanged catalog generator then refreshed its source-plan digest; all authority entries, functions, grants and policies compare equal. No reviewed historical baseline, gate implementation, capability status or production database was altered. Exact-source CI and full runtime acceptance remain required.
