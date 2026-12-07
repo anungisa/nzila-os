@@ -230,9 +230,11 @@ native('current tenant positive writes with genuine restricted execution', () =>
         GRANT EXECUTE ON FUNCTION public.ue_reward_guard_nomination(integer) TO union_eyes_runtime;`)
       // This current source requires canonical auth even before any catalogue
       // read. Keep that refusal separate from the actual overload inspection.
+      // The first canonical-context consumer refuses: governed matters (0118) is
+      // checked before institution exit; either code is the same refusal.
       await expect(
         qualifyNativePrivileges(seed, { ...plan, authExecution: undefined }),
-      ).rejects.toThrow(/^UE_INSTITUTION_EXIT_CANONICAL_SOURCE_REQUIRED$/)
+      ).rejects.toThrow(/^(UE_V2_GOVERNED_MATTER_CANONICAL_CONTEXT_REQUIRED|UE_INSTITUTION_EXIT_CANONICAL_SOURCE_REQUIRED)$/)
       const overload = await qualifyNativePrivileges(seed, plan)
       expect(overload.mismatches).toContain(
         'Current guard function differs; replacement refused: ue_reward_guard_nomination',
