@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "recordedAt": "2026-12-04T13:25:17Z",
-  "lockfileSha256": "5ce616a5804c085d11674e34eff329efa6339d335162407e8bcbea1c969fd4f6",
+  "recordedAt": "2026-12-07T13:43:28Z",
+  "lockfileSha256": "91aa867876b7c468aa114e9591f9af8b80e72ac82d11c70c338e3ee293e876ea",
   "packages": {
     "@adobe/css-tools@4.4.4": {
       "integrity": "sha512-Elp+iwUx5rN5+Y8xLt5/GRoG20WGoDCQ/1Fb+1LiGtvwbDavuSk0jhD/eZdckHAuzcDzccnkv+rEjyWfRx18gg==",
@@ -13741,9 +13741,9 @@
         }
       }
     },
-    "cross-spawn@7.1.0": {
-      "integrity": "sha512-/PHUIV1x/hZLpJN8KmyV2aYkT8pll4RjQ59TmhwkL/9B4HdOtlBQ2pos6iB2cfVRzpGHk3HXlRa8sdVYrPjIYw==",
-      "sourceUrl": "https://registry.npmjs.org/cross-spawn/7.1.0",
+    "cross-spawn@7.1.1": {
+      "integrity": "sha512-5C1f5EJPk6MZcJQRmWrfv8T5Vo+9H/OIZTOJdrTAZlmQDeMdmZxMQD6IHJMkvmF253SajbDvJ8UHJy3xjj9tyA==",
+      "sourceUrl": "https://registry.npmjs.org/cross-spawn/7.1.1",
       "license": "MIT",
       "licenseProvenance": {
         "field": "license",
@@ -14946,9 +14946,9 @@
         }
       }
     },
-    "engine.io@6.6.12": {
-      "integrity": "sha512-o6WqrYV9WuxuGxpaPLibbqnvgO7YUpVf2Z6hYJNpizzNYCxQbAEu5w9Cm0aW8u4FIefnWCdGM1uZwor6iDRERg==",
-      "sourceUrl": "https://registry.npmjs.org/engine.io/6.6.12",
+    "engine.io@6.6.13": {
+      "integrity": "sha512-KoGsH77uceU1N1dyTEYgHTsEk9aEpwraBlzGtgph/OiCX5v3S27h/uwqKi8K2QLxWNoHDKWE/jW0bWbQrwwSmQ==",
+      "sourceUrl": "https://registry.npmjs.org/engine.io/6.6.13",
       "license": "MIT",
       "licenseProvenance": {
         "field": "license",

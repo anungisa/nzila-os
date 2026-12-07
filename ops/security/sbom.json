@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:79dd6b57-abff-413c-8934-41fa24b4cab0",
+  "serialNumber": "urn:uuid:7cd7656e-6a3b-47f8-83b8-bb6c5f19faaa",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-04T13:25:18Z",
+    "timestamp": "2026-12-07T13:43:29Z",
     "tools": [
       {
         "vendor": "nzila",
@@ -20,11 +20,11 @@
     "properties": [
       {
         "name": "nzila:lockfile-sha256",
-        "value": "5ce616a5804c085d11674e34eff329efa6339d335162407e8bcbea1c969fd4f6"
+        "value": "91aa867876b7c468aa114e9591f9af8b80e72ac82d11c70c338e3ee293e876ea"
       },
       {
         "name": "nzila:registry-metadata-sha256",
-        "value": "9b055a8991685e27b98c191924a7dc781393bbc6f94141fd73b89ae4006ace25"
+        "value": "ce14eb4f0cd237d89a8bedb4f0ff89cb706cf534a3fa2e3b29b2b78b456ef74e"
       }
     ]
   },
@@ -46171,8 +46171,8 @@
     {
       "type": "library",
       "name": "cross-spawn",
-      "version": "7.1.0",
-      "purl": "pkg:npm/cross-spawn@7.1.0",
+      "version": "7.1.1",
+      "purl": "pkg:npm/cross-spawn@7.1.1",
       "licenses": [
         {
           "license": {
@@ -46183,7 +46183,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "fcf1d4215d71fe164ba4937c2a6c95d9a6244fca65978463439f539a1c242fff41e0774eb65050da9a2cea207671f551ce91879371d79516bcb1d558acf8c863"
+          "content": "e42d5fe4424f93a319709411996adfbfc4f9568fbd1ff38865338976b4c06659900de31d999c4c403e881c9324be6176e7749a8db0ef27c507272df18e3f6dc8"
         }
       ],
       "properties": [
@@ -46193,7 +46193,7 @@
         },
         {
           "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/cross-spawn/7.1.0"
+          "value": "https://registry.npmjs.org/cross-spawn/7.1.1"
         },
         {
           "name": "nzila:license-field",
@@ -50204,8 +50204,8 @@
     {
       "type": "library",
       "name": "engine.io",
-      "version": "6.6.12",
-      "purl": "pkg:npm/engine.io@6.6.12",
+      "version": "6.6.13",
+      "purl": "pkg:npm/engine.io@6.6.13",
       "licenses": [
         {
           "license": {
@@ -50216,7 +50216,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "a3a5aaad857d5aec6e1b1a5a3cb89b6ea9ef80eed852955fd99ea16093698b3ccd602c506c012ee70f429b4696f2ee0521e7e7582746335b99c28afa88344446"
+          "content": "2a81ac1fbeee71e5353757724c46201d3b0493d684a70ada065cc6b60a61fce8825f9bf74b6ee1feec2a2a2f0ad902f158da070ca584fe35b46d66d0af0c1299"
         }
       ],
       "properties": [
@@ -50226,7 +50226,7 @@
         },
         {
           "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/engine.io/6.6.12"
+          "value": "https://registry.npmjs.org/engine.io/6.6.13"
         },
         {
           "name": "nzila:license-field",

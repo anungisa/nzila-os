@@ -209,6 +209,8 @@ const PAGE_ACCESS_MATRIX: PageRule[] = [
   { path: 'claims/workaid/page.tsx',                     minRole: 'member',               description: 'Member WorkAid journey (requireUser; referral, consent and disclosure are decided by the API)' },
   { path: 'union/reviews/page.tsx',                      minRole: 'member',               description: 'Member review intake (requireMemberPage; a member follows only their own review)' },
   { path: 'governance/reviews/page.tsx',                 minRole: 'steward',              description: 'Oversight review intake (governance layout floor; the list is a kernel decision on a live monitor mandate)' },
+  { path: 'governance/authority/page.tsx',               minRole: 'steward',              description: 'Governance authority console (governance layout floor; every read and write is a kernel decision through /api/governance/**)' },
+  { path: 'governance/matters/page.tsx',                 minRole: 'steward',              description: 'Governed matters (governance layout floor; every read and write is decided by /api/governed-matters/**, its storage guards and the kernel)' },
   { path: 'workbench/workaid/page.tsx',                  minRole: 'steward',              description: 'Staff WorkAid journey (hasMinRole steward; counsel-side activation is separate)' },
   { path: 'finance/allocation/page.tsx',                 minRole: 'member',               description: 'Finance allocation (client-side)' },
   { path: 'finance/billing/page.tsx',                    minRole: 'member',               description: 'Finance billing (client-side)' },
