@@ -16,7 +16,9 @@ test('timeouts, missing tools, generated artifacts and unbound output are classi
   assert.equal(classifyCheck({exitCode:0,errorCode:'ETIMEDOUT'}),'TIMED_OUT')
   assert.equal(classifyCheck({exitCode:null,signal:'SIGKILL'}),'TIMED_OUT')
   assert.equal(classifyCheck({exitCode:null,errorCode:'ENOENT'}),'ENVIRONMENT_ERROR')
-  assert.equal(classifyCheck({exitCode:0,changedPaths:['reports/doc-consistency.md']}),'GENERATED_ARTIFACTS')
+  assert.equal(classifyCheck({exitCode:0,changedPaths:['reports/doc-consistency.md'],unexpectedPaths:[]}),'GENERATED_ARTIFACTS')
+  // Without a reconciliation, every change is unexplained.
+  assert.equal(classifyCheck({exitCode:0,changedPaths:['reports/doc-consistency.md']}),'UNEXPECTED_MUTATION')
   assert.equal(classifyCheck({exitCode:0,bound:false}),'UNBOUND_OUTPUT')
   const f={...fixture(),repoChecks:true}
   f.checks.push({id:'lint',status:'PASS',outcome:'PASSED',exitCode:0,candidate},{id:'typecheck',status:'FAIL',outcome:'TIMED_OUT',exitCode:null},
@@ -57,7 +59,7 @@ test('qualify runs every check end to end in a synthetic repository and classifi
     mkdirSync(join(root,'tooling/scripts'),{recursive:true})
     const bound='const c=process.argv[2];console.log(JSON.stringify({commit:c,qualification:"NOT_PROVEN",authority:"discovery-only"}))'
     writeFileSync(join(root,'tooling/scripts/check-agent-skills.mjs'),'process.exit(0)\n')
-    for(const s of ['inventory','plan','drift','contracts','assurance','retrieve','structure','knowledge','handoff','qualification'])
+    for(const s of ['inventory','plan','drift','contracts','assurance','retrieve','cache','structure','knowledge','handoff','qualification'])
       writeFileSync(join(root,`tooling/scripts/context-${s}.test.mjs`),"import test from 'node:test';test('ok',()=>{})\n")
     writeFileSync(join(root,'tooling/scripts/context-assurance.mjs'),bound+'\n')
     writeFileSync(join(root,'tooling/scripts/context-structure.mjs'),bound+'\n')
@@ -67,15 +69,78 @@ test('qualify runs every check end to end in a synthetic repository and classifi
     const passed=await qualify(root)
     assert.equal(passed.report.localExecution,'PASS')
     assert.deepEqual(passed.report.checks.map(c=>c.outcome),['PASSED','PASSED','PASSED','PASSED','PASSED'])
-    // The last discovery check rewrites a tracked report: classified as generated artifacts, never a pass.
+    // The last discovery check rewrites a tracked report it does not declare: an unexplained mutation, never a pass.
     writeFileSync(join(root,'tooling/scripts/context-knowledge.mjs'),"import {writeFileSync} from 'node:fs';writeFileSync('report.md','rewritten\\n');"+bound+'\n')
     g('commit','-qam','rewrite')
     const generated=await qualify(root)
     const knowledge=generated.report.checks.find(c=>c.id==='knowledge')
-    assert.equal(knowledge.outcome,'GENERATED_ARTIFACTS')
+    assert.equal(knowledge.outcome,'UNEXPECTED_MUTATION')
     assert.deepEqual(knowledge.changedPaths,['report.md'])
-    assert.ok(generated.report.reasons.includes('GENERATED_ARTIFACTS_CHANGED'))
+    assert.deepEqual(knowledge.unexpectedChanges.map(c=>c.path),['report.md'])
+    assert.equal(knowledge.reconciliation,null)
+    assert.ok(generated.report.reasons.includes('UNEXPECTED_WORKTREE_MUTATION'))
     assert.equal(generated.report.qualification,'NOT_PROVEN')
     rmSync(generated.evidenceDir,{recursive:true,force:true});rmSync(passed.evidenceDir,{recursive:true,force:true})
+  }finally{rmSync(root,{recursive:true,force:true})}
+})
+
+test('a check\'s own declared outputs are reconciled; any other worktree change is an unexpected mutation that stops the run',async()=>{
+  const {reconcileGenerated,GENERATED_ARTIFACTS}=await import('./context-qualification-core.mjs')
+  const change=(path,extra={})=>({path,tracked:true,before:'1'.repeat(40),after:'2'.repeat(40),...extra})
+  const fast=reconcileGenerated('test-fast',[change('artifacts/ue-v2-local-vault-accepted.json'),change('artifacts/ue-v2-production-key-authority-absent.json')])
+  assert.equal(fast.generated.length,2);assert.deepEqual(fast.unexpected,[]);assert.equal(fast.rerunnable,false);assert.match(fast.generated[0].generator,/bootstrap-v2/)
+  // Another check's outputs, untracked files, deletions and source edits are never explained away.
+  for(const [check,c] of [['lint',change('artifacts/ue-v2-local-vault-accepted.json')],['test-fast',change('artifacts/other.json')],['test-fast',change('artifacts/ue-v2-new.json',{tracked:false})],
+    ['test-fast',change('artifacts/ue-v2-local-vault-accepted.json',{after:null})],['validate-docs',change('apps/union-eyes/lib/reality/capability-registry.ts')],['governance-audit',change('reports/../package.json')]])
+    assert.deepEqual(reconcileGenerated(check,[c]).generated,[],check+' '+c.path)
+  assert.equal(reconcileGenerated('validate-docs',[change('reports/doc-consistency.md')]).rerunnable,true)
+  assert.equal(reconcileGenerated('governance-audit',[change('docs/ops/release-governance/release-governance-audit.md'),change('reports/repo-excellence-audit.json')]).generated.length,2)
+  assert.equal(classifyCheck({exitCode:0,changedPaths:['a.ts'],unexpectedPaths:['a.ts']}),'UNEXPECTED_MUTATION')
+  assert.equal(classifyCheck({exitCode:1,changedPaths:['a.ts'],unexpectedPaths:['a.ts']}),'UNEXPECTED_MUTATION')
+  assert.equal(classifyCheck({exitCode:0,changedPaths:['reports/doc-consistency.md'],unexpectedPaths:[]}),'GENERATED_ARTIFACTS')
+  const f={...fixture(),repoChecks:true}
+  f.checks.push(...REPO_CHECKS.map(id=>id==='test-fast'?{id,status:'FAIL',outcome:'UNEXPECTED_MUTATION',exitCode:0}:{id,status:'PASS',outcome:'PASSED',exitCode:0,candidate}))
+  assert.deepEqual(summarizeQualification(f).reasons,['UNEXPECTED_WORKTREE_MUTATION']);assert.ok(GENERATED_ARTIFACTS.every(g=>REPO_CHECKS.includes(g.check)))
+})
+
+test('worktree changes carry the candidate and worktree identity of every path',async()=>{
+  const {worktreeChanges}=await import('./context-qualification.mjs')
+  const {mkdtempSync,writeFileSync,rmSync,mkdirSync}=await import('node:fs'),{tmpdir}=await import('node:os'),{join}=await import('node:path'),{execFileSync}=await import('node:child_process')
+  const root=mkdtempSync(join(tmpdir(),'nzila-qual-'));const git=(...a)=>execFileSync('git',a,{cwd:root,encoding:'utf8'}).trim()
+  try{
+    git('init','-q');mkdirSync(join(root,'reports'));writeFileSync(join(root,'reports/doc-consistency.md'),'v1');git('add','.');git('-c','user.name=f','-c','user.email=f@example.invalid','commit','-qm','c')
+    const candidate=git('rev-parse','HEAD'),before=git('rev-parse','HEAD:reports/doc-consistency.md')
+    writeFileSync(join(root,'reports/doc-consistency.md'),'v2');writeFileSync(join(root,'new.txt'),'x')
+    const changes=worktreeChanges(root,candidate)
+    assert.deepEqual(changes.map(c=>[c.path,c.tracked,c.before===before]),[['new.txt',false,false],['reports/doc-consistency.md',true,true]])
+    assert.equal(changes[1].after,git('hash-object','reports/doc-consistency.md'));assert.notEqual(changes[1].after,before)
+  }finally{rmSync(root,{recursive:true,force:true})}
+})
+
+test('declared generated outputs are kept as evidence, tested for a fixed point and restored, so later checks run on the exact candidate',async()=>{
+  const {mkdtempSync,mkdirSync,writeFileSync,rmSync,realpathSync,readFileSync,existsSync}=await import('node:fs'),{tmpdir}=await import('node:os'),{join}=await import('node:path'),{execFileSync}=await import('node:child_process')
+  const {qualify}=await import('./context-qualification.mjs')
+  const root=realpathSync(mkdtempSync(join(tmpdir(),'nzila-reconcile-')))
+  try{
+    const g=(...a)=>execFileSync('git',a,{cwd:root,encoding:'utf8'})
+    g('init','-q');g('config','user.email','qualify@example.test');g('config','user.name','Qualify Fixture')
+    mkdirSync(join(root,'tooling/scripts'),{recursive:true});mkdirSync(join(root,'artifacts'));mkdirSync(join(root,'reports'))
+    const bound='const c=process.argv[2];console.log(JSON.stringify({commit:c,qualification:"NOT_PROVEN",authority:"discovery-only"}))'
+    writeFileSync(join(root,'tooling/scripts/check-agent-skills.mjs'),'process.exit(0)\n')
+    for(const s of ['inventory','plan','drift','contracts','assurance','retrieve','cache','structure','knowledge','handoff','qualification'])writeFileSync(join(root,`tooling/scripts/context-${s}.test.mjs`),"import test from 'node:test';test('ok',()=>{})\n")
+    for(const s of ['assurance','structure','knowledge'])writeFileSync(join(root,`tooling/scripts/context-${s}.mjs`),bound+'\n')
+    writeFileSync(join(root,'artifacts/ue-v2-local-vault-accepted.json'),'{"stale":true}\n');writeFileSync(join(root,'reports/doc-consistency.md'),'old\n')
+    const write=(path,text)=>`node -e "require('fs').writeFileSync('${path}','${text}')"`
+    writeFileSync(join(root,'package.json'),JSON.stringify({name:'fixture',private:true,scripts:{lint:'node -e 0',typecheck:'node -e 0','test:fast':write('artifacts/ue-v2-local-vault-accepted.json','{}'),'governance:audit':'node -e 0','validate:docs':write('reports/doc-consistency.md','current')}}))
+    g('add','-A');g('commit','-qm','fixture');const candidate=g('rev-parse','HEAD').trim()
+    const {report,evidenceDir}=await qualify(root,{repoChecks:true})
+    const byId=Object.fromEntries(report.checks.map(c=>[c.id,c]))
+    assert.equal(byId['test-fast'].outcome,'GENERATED_ARTIFACTS');assert.equal(byId['test-fast'].reconciliation.fixedPoint,'NOT_EVALUATED');assert.equal(byId['test-fast'].reconciliation.restored,true)
+    assert.equal(byId['test-fast'].reconciliation.generated[0].before,g('rev-parse',candidate+':artifacts/ue-v2-local-vault-accepted.json').trim())
+    // The checks after the generator still ran, on the restored exact candidate.
+    assert.equal(byId['governance-audit'].outcome,'PASSED');assert.equal(byId['validate-docs'].outcome,'GENERATED_ARTIFACTS');assert.equal(byId['validate-docs'].reconciliation.fixedPoint,'STABLE')
+    assert.ok(existsSync(join(evidenceDir,'generated/artifacts/ue-v2-local-vault-accepted.json')));assert.equal(readFileSync(join(root,'artifacts/ue-v2-local-vault-accepted.json'),'utf8'),'{"stale":true}\n')
+    assert.deepEqual(report.reasons,['GENERATED_ARTIFACTS_CHANGED']);assert.equal(report.localExecution,'FAIL');assert.equal(report.finalClean,true);assert.equal(g('status','--porcelain'),'')
+    rmSync(evidenceDir,{recursive:true,force:true})
   }finally{rmSync(root,{recursive:true,force:true})}
 })

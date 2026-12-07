@@ -20,7 +20,7 @@ Reproduction: run the context validator at a clean candidate checkout; preserve 
 ## Candidate commands
 
 ```sh
-node --test tooling/scripts/context-inventory.test.mjs tooling/scripts/context-plan.test.mjs tooling/scripts/context-drift.test.mjs tooling/scripts/context-contracts.test.mjs tooling/scripts/context-assurance.test.mjs tooling/scripts/context-retrieve.test.mjs tooling/scripts/context-structure.test.mjs tooling/scripts/context-knowledge.test.mjs tooling/scripts/context-handoff.test.mjs tooling/scripts/context-qualification.test.mjs
+node --test tooling/scripts/context-inventory.test.mjs tooling/scripts/context-plan.test.mjs tooling/scripts/context-drift.test.mjs tooling/scripts/context-contracts.test.mjs tooling/scripts/context-assurance.test.mjs tooling/scripts/context-retrieve.test.mjs tooling/scripts/context-cache.test.mjs tooling/scripts/context-structure.test.mjs tooling/scripts/context-knowledge.test.mjs tooling/scripts/context-handoff.test.mjs tooling/scripts/context-qualification.test.mjs
 node tooling/scripts/context-knowledge.mjs HEAD
 node tooling/scripts/context-structure.mjs HEAD > /tmp/nzila-context-structure.json
 node tooling/scripts/context-retrieve.mjs product:union-eyes HEAD claude orientation
@@ -56,3 +56,9 @@ Runner remediation: `86be182fa` (check outcomes, process-group timeouts, bounded
 Hosted validation: every Actions job on this branch since 2026-12-06 13:24Z failed in about 3 s with no steps; the check-run annotation reads "The job was not started because your account is locked due to a billing issue." This is an account-level dependency for the repository owner, not a workflow defect; no run was re-dispatched.
 
 Gate effect: none closes. ICM-01 and ICM-07 gain a local full-checkout reproduction; hosted reproduction, independent host walks, owner dispositions and baseline measurements remain outstanding for every gate.
+
+## Generated-artifact reconciliation (runner)
+
+A repository check that changes the worktree is no longer simply stopped or restored. The runner records every changed path with its blob at the candidate and in the worktree. Changes confined to that check's declared generated outputs (`GENERATED_ARTIFACTS` in `context-qualification-core.mjs`, each with its generator: `test-fast` → `artifacts/ue-v2-*.json`; `governance-audit` → its six report/doc writers; `validate-docs` → `reports/doc-consistency.{json,md}`) are kept as private evidence, re-run once to test for a fixed point where the generator is cheap (`validate-docs`), and then restored so the independent checks after it run on the exact clean candidate. The check still reports `GENERATED_ARTIFACTS` and the run cannot pass: the candidate's committed outputs are stale and must be regenerated, committed and revalidated. Any other change — another check's outputs, untracked or deleted files, source edits — is `UNEXPECTED_MUTATION` and stops every later check. 84/84 context regression tests (new: cache, staged retrieval, reconciliation unit and end-to-end).
+
+`external-resource-read.postgres.test.ts` (the 16 test:fast failures at `1c61ac643`): this branch's Union Eyes heavy project still selects `db/__tests__/*.postgres.test.ts`. The Union Eyes integration line moved those cohorts to the native project and its mandatory native CI receipt in `fbd697f51`, which is not on `main` or this branch. The failure is a base-lineage condition resolved by the controlled ICM and Union Eyes convergence, not a prerequisite to inject into `test:fast`.

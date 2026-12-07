@@ -4,11 +4,34 @@ export const REQUIRED_CHECKS = Object.freeze(['skills','regression','assurance',
 // check after it, and no other required check may be lost behind it.
 export const REPO_CHECKS = Object.freeze(['lint','typecheck','test-fast','governance-audit','validate-docs'])
 /** Why a check did not pass. A timeout or a missing tool is an environment finding, not evidence that the candidate is defective. */
-export const CHECK_OUTCOMES = Object.freeze(['PASSED','COMMAND_FAILED','TIMED_OUT','ENVIRONMENT_ERROR','GENERATED_ARTIFACTS','UNBOUND_OUTPUT','NOT_RUN'])
+export const CHECK_OUTCOMES = Object.freeze(['PASSED','COMMAND_FAILED','TIMED_OUT','ENVIRONMENT_ERROR','GENERATED_ARTIFACTS','UNEXPECTED_MUTATION','UNBOUND_OUTPUT','NOT_RUN'])
+/**
+ * Tracked outputs a repository check is known to regenerate, with the generator that writes them. A change confined to its own
+ * check's declared outputs is recorded and reconciled (the candidate's committed copies are stale; the check does not pass);
+ * any other change to the worktree is an unexplained mutation that stops the run. `rerun` marks generators cheap enough to run
+ * a second time to test for a fixed point.
+ */
+export const GENERATED_ARTIFACTS = Object.freeze([
+  Object.freeze({check:'test-fast', pattern:/^artifacts\/ue-v2-[a-z0-9-]+\.json$/, generator:'apps/union-eyes/scripts/bootstrap-v2 (local-vault-fixture, production-key-authority) receipt tests', rerun:false}),
+  Object.freeze({check:'validate-docs', pattern:/^reports\/doc-consistency\.(?:json|md)$/, generator:'packages/platform-validation/src/doc-consistency.ts', rerun:true}),
+  // governance:audit chains validate:docs, ownership:audit, docs:index, release:audit, release:secrets:audit and repo:audit.
+  Object.freeze({check:'governance-audit', pattern:/^(?:reports\/(?:doc-consistency\.(?:json|md)|documentation-index\.json|ownership-registry\.json|release-governance-audit\.json|release-secret-audit\.json|repo-excellence-audit\.(?:json|md))|docs\/(?:documentation-index\.md|ops\/ownership-registry\.md|ops\/release-governance\/release-governance-audit\.md))$/, generator:'scripts/{docs/build-docs-index,build-ownership-registry,release/generate-governance-audit,release/audit-secrets,repo/build-excellence-audit}.ts and doc-consistency.ts', rerun:false}),
+])
+/** Splits a check's worktree changes into its own declared generated outputs and everything else. */
+export function reconcileGenerated(check, changes) {
+  const declared = GENERATED_ARTIFACTS.filter(g => g.check === check)
+  const generated = [], unexpected = []
+  for (const change of changes) {
+    const rule = change.tracked && change.after !== null ? declared.find(g => g.pattern.test(change.path)) : undefined
+    ;(rule ? generated : unexpected).push(rule ? {...change, generator: rule.generator} : change)
+  }
+  return {generated, unexpected, rerunnable: declared.some(g => g.rerun)}
+}
 /** Classifies one finished command: exit status, spawn error, signal, output binding and worktree effect. */
-export function classifyCheck({exitCode, errorCode = null, signal = null, bound = true, changedPaths = []}) {
+export function classifyCheck({exitCode, errorCode = null, signal = null, bound = true, changedPaths = [], unexpectedPaths = changedPaths}) {
   if (errorCode === 'ETIMEDOUT' || signal === 'SIGKILL' && exitCode === null) return 'TIMED_OUT'
   if (errorCode) return 'ENVIRONMENT_ERROR'
+  if (unexpectedPaths.length) return 'UNEXPECTED_MUTATION'
   if (exitCode !== 0) return 'COMMAND_FAILED'
   if (!bound) return 'UNBOUND_OUTPUT'
   if (changedPaths.length) return 'GENERATED_ARTIFACTS'
@@ -36,6 +59,7 @@ export function summarizeQualification({candidate, finalHead, initialClean, fina
   if (outcomes.TIMED_OUT) reasons.push('CHECK_TIMED_OUT')
   if (outcomes.ENVIRONMENT_ERROR) reasons.push('ENVIRONMENT_FAILURE')
   if (outcomes.GENERATED_ARTIFACTS) reasons.push('GENERATED_ARTIFACTS_CHANGED')
+  if (outcomes.UNEXPECTED_MUTATION) reasons.push('UNEXPECTED_WORKTREE_MUTATION')
   if (outcomes.UNBOUND_OUTPUT) reasons.push('OUTPUT_NOT_CANDIDATE_BOUND')
   if (missing.length) reasons.push('CHECK_NOT_RUN')
   const localExecution = reasons.length ? failed.length || !initialClean || !finalClean || candidate !== finalHead ? 'FAIL' : 'INCOMPLETE' : 'PASS'

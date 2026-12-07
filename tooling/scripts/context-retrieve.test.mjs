@@ -68,3 +68,43 @@ test('commit-pinned retrieval integrates product planning, full mode and whole-b
     await assert.rejects(retrieve(root,'product:unknown',first))
   } finally {rmSync(root,{recursive:true,force:true})}
 })
+
+import { capabilityRecords, PHASES } from './context-retrieve.mjs'
+const capabilities='apps/union-eyes/lib/reality/capability-registry.ts'
+const capCode=body=>"/** States: REAL, LIMITED. */\nexport interface Capability { id: string }\n\nexport const CAPABILITY_REGISTRY: readonly Capability[] = [\n"+body+"\n] as const;\n\nexport function getCapability(id: string) { return CAPABILITY_REGISTRY.find(c => c.id === id) }\n"
+const cap=(id,extra='')=>"  {\n    id: '"+id+"',\n    title: 'Title "+id+"',\n    state: 'LIMITED',\n    notes:\n      'first part ' +\n      'second part',\n    evidence: ['a — b'],\n    targetWave: 9,"+extra+"\n  },"
+const capRaw=capCode(cap('UE-A')+'\n'+cap('UE-B'))
+
+test('capability extractor keeps complete records, the whole declaration header and literal concatenation; refuses code',()=>{
+  const {header,records}=capabilityRecords(capRaw);assert.equal(records.size,2);assert.ok(header.includes('export interface Capability'));const a=records.get('UE-A')
+  assert.equal(a.state,'LIMITED');assert.ok(a.source.includes("'first part ' +\n      'second part'"));assert.ok(!a.source.includes("'UE-B'"));assert.equal(a.lineStart,5)
+  for(const extra of ['\n    x: f(),','\n    ...rest,','\n    x: '+String.fromCharCode(96)+'t'+String.fromCharCode(96)+',',"\n    x: 'a' + b,","\n    id: 'UE-C',"])assert.throws(()=>capabilityRecords(capCode(cap('UE-A',extra))))
+  assert.throws(()=>capabilityRecords(capCode(cap('UE-A')+'\n'+cap('UE-A'))))
+  assert.throws(()=>capabilityRecords(capRaw.replace('] as const;','].map(f);')))
+})
+
+test('capability projection is an index without a selection and complete records with one; an unknown id requires the full read',()=>{
+  const projector=makeProjector(()=>capRaw),selected=makeProjector(()=>capRaw,{capabilities:['UE-B']})
+  const index=projector(capabilities,'union-eyes');assert.equal(index.kind,'capability-index');assert.deepEqual(index.index.map(i=>i.id),['UE-A','UE-B']);assert.ok(!JSON.stringify(index).includes('second part'))
+  const records=selected(capabilities,'union-eyes');assert.equal(records.kind,'capability-records');assert.deepEqual(records.records.map(r=>r.id),['UE-B']);assert.ok(records.header.includes('States'))
+  assert.throws(()=>makeProjector(()=>capRaw,{capabilities:['UE-Z']})(capabilities,'union-eyes'));assert.throws(()=>makeProjector(()=>capRaw,{capabilities:['lower']}));assert.throws(()=>projector(capabilities,'other-product'))
+})
+
+test('phases that decide changes, security or acceptance read every canonical source whole and refuse the orientation profile',()=>{
+  const big={...plan,sources:[...plan.sources,source(capabilities,'k',148000)]}
+  const project=makeProjector(p=>p===catalog?doc:p===registry?raw:capRaw)
+  for(const phase of ['implementation','security','acceptance']){
+    assert.throws(()=>scopePlan(big,{phase,productId:'union-eyes',project}),/Phase requires full context/)
+    const r=scopePlan(big,{profile:'full',phase,productId:'union-eyes',project});assert.ok(r.sources.every(s=>s.delivery!=='SCOPED'));assert.match(r.stages.at(-1).requirement,/delivered whole/)
+  }
+  const oriented=scopePlan(big,{phase:'capability',productId:'union-eyes',project});assert.equal(oriented.sources.find(s=>s.path===capabilities).delivery,'SCOPED');assert.match(oriented.stages.at(-1).requirement,/Not satisfied/)
+  assert.throws(()=>scopePlan(big,{phase:'unknown',project}));assert.deepEqual(PHASES.slice(-3),['implementation','security','acceptance'])
+})
+
+test('over budget, every whole source is a governed exception that never permits skipping it, and delivery is staged',()=>{
+  const r=scopePlan(plan,{profile:'full',project});assert.equal(r.budget.status,'REVIEW_REQUIRED');assert.equal(r.budget.advisory,true)
+  assert.deepEqual(r.budgetExceptions.map(e=>e.source),[catalog,registry,'mandatory.ts','apps/a/AGENTS.md','AGENTS.md'])
+  assert.ok(r.budgetExceptions.every(e=>e.mandatory&&e.skipPermitted===false&&e.blob&&e.reason));assert.equal(r.budgetExceptions[0].refactoringJustified,true);assert.equal(r.budgetExceptions.at(-1).stagedDeliveryPossible,false)
+  assert.deepEqual(r.stages.map(s=>s.id),['01-orientation','02-mandatory-policy','03-requirement-navigation','04-capability-discovery','06-implementation','07-security-acceptance'])
+  assert.equal(r.stages.reduce((n,s)=>n+s.loadedBytes,0),r.loadedSourceBytes);assert.deepEqual(scopePlan({...plan,sources:plan.sources.slice(0,3)},{project}).budgetExceptions,[])
+})
