@@ -46,7 +46,7 @@ export function runBounded(command,args,cwd,timeout){
     child.on('close',(status,signal)=>finish(status,signal,null))
   })
 }
-export async function qualify(cwd,{repoChecks=false,env=process.env}={}) {
+export async function qualify(cwd,{repoChecks=false,env=process.env,packageManager=['pnpm']}={}) {
   const root=git(cwd,['rev-parse','--show-toplevel']).trim()
   if(resolve(cwd)!==resolve(root))throw Error('Run from repository root')
   const candidate=head(root), initialClean=clean(root)
@@ -62,7 +62,8 @@ export async function qualify(cwd,{repoChecks=false,env=process.env}={}) {
     ['knowledge',node,[scripts+'context-knowledge.mjs',candidate],true]
   ]
   const repoScripts={lint:'lint',typecheck:'typecheck','test-fast':'test:fast','governance-audit':'governance:audit','validate-docs':'validate:docs'}
-  if(repoChecks)commands.push(...REPO_CHECKS.map(id=>[id,'pnpm',[repoScripts[id]]]))
+  if(!Array.isArray(packageManager)||!packageManager.length||packageManager.some(p=>typeof p!=='string'||!p))throw Error('Invalid package manager command')
+  if(repoChecks)commands.push(...REPO_CHECKS.map(id=>[id,packageManager[0],[...packageManager.slice(1),repoScripts[id]]]))
   if(commands.map(c=>c[0]).join(',')!==[...REQUIRED_CHECKS,...(repoChecks?REPO_CHECKS:[])].join(','))throw Error('Check registry mismatch')
   const checks=[]
   for(const [id,command,args,json] of commands){

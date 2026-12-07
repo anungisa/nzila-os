@@ -133,7 +133,10 @@ test('declared generated outputs are kept as evidence, tested for a fixed point 
     const write=(path,text)=>`node -e "require('fs').writeFileSync('${path}','${text}')"`
     writeFileSync(join(root,'package.json'),JSON.stringify({name:'fixture',private:true,scripts:{lint:'node -e 0',typecheck:'node -e 0','test:fast':write('artifacts/ue-v2-local-vault-accepted.json','{}'),'governance:audit':'node -e 0','validate:docs':write('reports/doc-consistency.md','current')}}))
     g('add','-A');g('commit','-qm','fixture');const candidate=g('rev-parse','HEAD').trim()
-    const {report,evidenceDir}=await qualify(root,{repoChecks:true})
+    // A package-manager stand-in outside the repository that runs the named package.json script, so no host tool is assumed.
+    const shim=join(mkdtempSync(join(tmpdir(),'nzila-pm-')),'pm.mjs')
+    writeFileSync(shim,"import {execSync} from 'node:child_process';import {readFileSync} from 'node:fs';execSync(JSON.parse(readFileSync('package.json','utf8')).scripts[process.argv[2]],{stdio:'inherit'})\n")
+    const {report,evidenceDir}=await qualify(root,{repoChecks:true,packageManager:[process.execPath,shim]})
     const byId=Object.fromEntries(report.checks.map(c=>[c.id,c]))
     assert.equal(byId['test-fast'].outcome,'GENERATED_ARTIFACTS');assert.equal(byId['test-fast'].reconciliation.fixedPoint,'NOT_EVALUATED');assert.equal(byId['test-fast'].reconciliation.restored,true)
     assert.equal(byId['test-fast'].reconciliation.generated[0].before,g('rev-parse',candidate+':artifacts/ue-v2-local-vault-accepted.json').trim())
