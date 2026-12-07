@@ -1,3 +1,4 @@
+import { votingSessionTitleSchema } from '@/lib/voting/session-input';
 /**
  * Voting Service - Election and Ballot Management
  * 
@@ -184,10 +185,12 @@ export async function listVotingSessions(
 export async function createVotingSession(
   data: NewVotingSession
 ): Promise<VotingSession> {
+  // Validate before any write and outside the database-error wrapper.
+  const title = votingSessionTitleSchema.parse(data.title);
   try {
     const [session] = await db
       .insert(votingSessions)
-      .values(data)
+      .values({ ...data, title })
       .returning();
 
     return session;
@@ -205,11 +208,13 @@ export async function updateVotingSession(
   organizationId: string,
   data: Partial<NewVotingSession>
 ): Promise<VotingSession | null> {
+  const validated = data.title === undefined ? data
+    : { ...data, title: votingSessionTitleSchema.parse(data.title) };
   try {
     const [updated] = await db
       .update(votingSessions)
       .set({
-        ...data,
+        ...validated,
         updatedAt: new Date(),
       })
       .where(and(eq(votingSessions.id, id), eq(votingSessions.organizationId, organizationId)))
@@ -365,67 +370,6 @@ export async function deleteVotingOption(id: string, organizationId: string): Pr
 // ============================================================================
 // Voter Eligibility
 // ============================================================================
-
-/**
- * Add voter eligibility
- */
-export async function addVoterEligibility(
-  data: NewVoterEligibility,
-  organizationId: string
-): Promise<VoterEligibility> {
-  try {
-    if (!data.sessionId) throw new VotingRuleError('UNKNOWN_STATUS', 'Voter eligibility belongs to a draft session.');
-    const session = await loadSession(data.sessionId, organizationId);
-    if (!session) throw new VotingRuleError('UNKNOWN_STATUS', 'The session is in a state this operation does not recognise.');
-    assertDraftInstrument(session.status);
-    const [eligibility] = await db
-      .insert(voterEligibility)
-      .values(data)
-      .returning();
-
-    return eligibility;
-  } catch (error) {
-    if (error instanceof VotingRuleError) throw error;
-    logger.error("Error adding voter eligibility", { error, data });
-    throw new Error("Failed to add voter eligibility");
-  }
-}
-
-/**
- * Bulk add voter eligibility
- */
-export async function bulkAddVoterEligibility(
-  sessionId: string,
-  memberIds: string[],
-  organizationId: string
-): Promise<number> {
-  try {
-    const session = await loadSession(sessionId, organizationId);
-    if (!session) throw new VotingRuleError('UNKNOWN_STATUS', 'The session is in a state this operation does not recognise.');
-    assertDraftInstrument(session.status);
-    const eligibilityRecords = memberIds.map(memberId => ({
-      sessionId,
-      memberId,
-      isEligible: true,
-      votingWeight: "1.0",
-    }));
-
-    const inserted = await db
-      .insert(voterEligibility)
-      .values(eligibilityRecords)
-      .returning();
-
-    return inserted.length;
-  } catch (error) {
-    logger.error("Error bulk adding voter eligibility", {
-      error,
-      sessionId,
-      memberCount: memberIds.length,
-    });
-    if (error instanceof VotingRuleError) throw error;
-    throw new Error("Failed to bulk add voter eligibility");
-  }
-}
 
 /**
  * Check voter eligibility

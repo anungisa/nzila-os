@@ -760,13 +760,22 @@ describe('NotificationService', () => {
 
   describe('send', () => {
     it('throws when no provider for type', async () => {
-      // NotificationService constructor doesn't register push (firebase mock null)
-      // and doesn't register sms (no env vars), but let's test with a type that has no provider
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (service as any).providers.delete('push');
+      await expect(service.send({
+        organizationId: 'org-1',
+        type: 'push',
+        recipientFirebaseToken: 'token-1',
+        body: 'Push notification',
+      })).rejects.toThrow('No provider configured');
+    });
+
+    it('refuses an in-app notification with no recipient inbox', async () => {
       await expect(service.send({
         organizationId: 'org-1',
         type: 'in_app',
         body: 'In-app notification',
-      })).rejects.toThrow('No provider configured');
+      })).rejects.toThrow('An in-app notification needs a recipient');
     });
 
     it('creates audit log when userId present', async () => {
@@ -1051,6 +1060,26 @@ describe('NotificationService', () => {
       expect(result.status).toBe('sent');
       expect(result.status).not.toBe('delivered');
       expect(send).toHaveBeenCalledOnce();
+    });
+
+    it('sends an SMS about a case with a neutral preview: the provider never receives the case content', async () => {
+      const send = vi.fn().mockResolvedValue({ id: 'sms-neutral', status: 'sent', sentAt: new Date() });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (service as any).providers.set('sms', { name: 'mock-sms', send });
+
+      await service.send({
+        organizationId: 'org-1',
+        type: 'sms',
+        category: 'claim_update',
+        recipientPhone: '+15550001111',
+        subject: 'Case 4471: dismissal hearing moved',
+        body: 'Case 4471: the dismissal hearing for J. Doe moved to Monday.',
+        actionUrl: '/dashboard/claims/4471',
+      });
+
+      const outbound = send.mock.calls[0][0];
+      expect(JSON.stringify(outbound)).not.toContain('4471: ');
+      expect(outbound.body).toBe('You have a new notice in Union Eyes. Sign in to read it. /dashboard/claims/4471');
     });
 
     it('does not record a preference suppression as a successful send', async () => {

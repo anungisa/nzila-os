@@ -29,6 +29,7 @@ import {
   revokeDelegation as revokeDelegationRow,
   revokeRelationship,
 } from './mutations'
+import {lockCaseAssignmentReadSet} from './read-lock'
 import { loadCase } from './resources'
 
 type Row = Record<string, unknown>
@@ -514,6 +515,44 @@ export async function liftRecusal(
   await liftRecusalRow(exec, i.organizationId, i.recusalId, i.issuerUserId)
 }
 
+/** Whether the active recusal/lift rule would let `issuerUserId` lift this recusal now (advisory; liftRecusal decides again). */
+export async function canLiftRecusal(
+  exec: SqlExecutor,
+  deps: EnforcementDeps,
+  i: { organizationId: string; issuerUserId: string; principalUserId: string; resourceType: ResourceType; resourceId: string },
+): Promise<boolean> {
+  if (i.issuerUserId === i.principalUserId) return false
+  const { decision } = await evaluateIssuance(exec, deps, {
+    organizationId: i.organizationId, issuerUserId: i.issuerUserId, holderUserId: i.principalUserId,
+    domain: 'recusal', operation: 'lift',
+    request: { resource: { type: i.resourceType, id: i.resourceId, organizationId: i.organizationId } },
+  })
+  return decision.effect === 'allow'
+}
+
+/**
+ * Whether the active revoke rule would let `issuerUserId` end this instrument now (advisory; the revoking route decides
+ * again). A case assignment additionally needs the issuer's own `case:assign` authority on that case.
+ */
+export async function canRevokeInstrument(
+  exec: SqlExecutor,
+  deps: EnforcementDeps,
+  i: { organizationId: string; issuerUserId: string; holderUserId: string; domain: IssuanceDomain; caseId?: string },
+): Promise<boolean> {
+  let request: Partial<IssuanceRequest> = {}
+  if (i.domain === 'case_assignment') {
+    if (!i.caseId) return false
+    const resource = { type: 'case' as const, id: i.caseId, organizationId: i.organizationId }
+    const kernel = await enforceAuthority(exec, deps, { principalUserId: i.issuerUserId, organizationId: i.organizationId, action: 'case:assign', resource }, { authenticated: true })
+    request = { resource, caseAssignAllowed: kernel.effect === 'allow' }
+  }
+  const { decision } = await evaluateIssuance(exec, deps, {
+    organizationId: i.organizationId, issuerUserId: i.issuerUserId, holderUserId: i.holderUserId,
+    domain: i.domain, operation: 'revoke', request,
+  })
+  return decision.effect === 'allow'
+}
+
 // ── Case assignment ──────────────────────────────────────────────────────────
 
 export async function assignCase(
@@ -532,6 +571,7 @@ export async function assignCase(
   },
 ): Promise<string> {
   requireUuids(i.organizationId, i.caseId)
+  await lockCaseAssignmentReadSet(exec,{principalUserId:i.issuerUserId,organizationId:i.organizationId,caseId:i.caseId,relatedPrincipalIds:[i.assigneeUserId]})
   requirePrincipals(i.issuerUserId, i.assigneeUserId)
   const resource = { type: 'case' as const, id: i.caseId, organizationId: i.organizationId }
   const kernel = await enforceAuthority(exec, deps, { principalUserId: i.issuerUserId, organizationId: i.organizationId, action: 'case:assign', resource }, { authenticated: true })
@@ -571,6 +611,7 @@ export async function revokeCaseAssignment(
   i: { organizationId: string; issuerUserId: string; caseId: string; relationshipId: string },
 ): Promise<void> {
   requireUuids(i.organizationId, i.caseId, i.relationshipId)
+  await lockCaseAssignmentReadSet(exec,{principalUserId:i.issuerUserId,organizationId:i.organizationId,caseId:i.caseId,relatedPrincipalIds:[]})
   await bindSessionActor(exec, i.issuerUserId, 'issuer')
   const resource = { type: 'case' as const, id: i.caseId, organizationId: i.organizationId }
   const row = (
@@ -610,6 +651,7 @@ export async function reassignCase(
   },
 ): Promise<{ revoked: string[]; relationshipId: string }> {
   requireUuids(i.organizationId, i.caseId)
+  await lockCaseAssignmentReadSet(exec,{principalUserId:i.issuerUserId,organizationId:i.organizationId,caseId:i.caseId,relatedPrincipalIds:[i.outgoingUserId,i.incomingUserId]})
   requirePrincipals(i.issuerUserId, i.outgoingUserId, i.incomingUserId)
   if (i.outgoingUserId === i.incomingUserId) throw new AuthorityStoreError('PRECONDITION', 'the incoming assignee is the outgoing assignee')
   const live = (
