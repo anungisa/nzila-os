@@ -1,0 +1,96 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": 1,
+      "content": {
+        "json": "# Union Eyes production reliability\n\nExisting production workspace and action group. Target: 99.95% over a rolling 30 days (21.6 minutes error budget). Missing telemetry is unverified. Sample availability does not prove elapsed-time availability. Synthetic readiness does not prove authenticated business journeys or tenant isolation."
+      },
+      "name": "scope"
+    },
+    {
+      "type": 3,
+      "name": "query-0",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppAvailabilityResults | where TimeGenerated > ago(24h) | where Name startswith 'ue-prod-' | summarize Samples=count(), AvailabilityPct=100.0*countif(Success)/count(), P95Ms=percentile(DurationMs,95), LastResult=max(TimeGenerated) by Name,Location",
+        "size": 0,
+        "title": "External availability and latency",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.OperationalInsights/workspaces/nzila-canada-prod-law"
+        ],
+        "visualization": "table"
+      }
+    },
+    {
+      "type": 3,
+      "name": "query-1",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppAvailabilityResults | where TimeGenerated > ago(30d) | where Name startswith 'ue-prod-' | summarize Samples=count(), Good=countif(Success) by Name | extend AvailabilityPct=100.0*Good/Samples, TargetPct=99.95, SampleErrorBudget=Samples*0.0005, BadSamples=Samples-Good",
+        "size": 0,
+        "title": "Initial 99.95% SLO \u2014 observed samples, not elapsed-time proof",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.OperationalInsights/workspaces/nzila-canada-prod-law"
+        ],
+        "visualization": "table"
+      }
+    },
+    {
+      "type": 3,
+      "name": "query-2",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppAvailabilityResults | where TimeGenerated > ago(24h) | where Name startswith 'ue-prod-' | summarize P95Ms=percentile(DurationMs,95), Failures=countif(Success == false) by bin(TimeGenerated,5m),Name",
+        "size": 0,
+        "title": "External latency and failures",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.OperationalInsights/workspaces/nzila-canada-prod-law"
+        ],
+        "visualization": "timechart"
+      }
+    },
+    {
+      "type": 3,
+      "name": "query-3",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AzureDiagnostics | where TimeGenerated > ago(24h) | where Category == 'FrontDoorAccessLog' | extend Status=toint(column_ifexists('httpStatusCode_s','')) | summarize Requests=count(), Errors=countif(Status >= 500), ErrorRatePct=100.0*countif(Status >= 500)/count() by bin(TimeGenerated,5m)",
+        "size": 0,
+        "title": "Front Door HTTP response classes",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.OperationalInsights/workspaces/nzila-canada-prod-law"
+        ],
+        "visualization": "timechart"
+      }
+    },
+    {
+      "type": 3,
+      "name": "query-4",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "ContainerAppSystemLogs_CL | where TimeGenerated > ago(24h) | where ContainerAppName_s == 'nzila-os-union-eyes-prod' | summarize Events=count() by Reason_s,bin(TimeGenerated,5m)",
+        "size": 0,
+        "title": "Production lifecycle events",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.OperationalInsights/workspaces/nzila-canada-prod-law"
+        ],
+        "visualization": "table"
+      }
+    }
+  ],
+  "isLocked": false,
+  "fallbackResourceIds": [
+    "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.OperationalInsights/workspaces/nzila-canada-prod-law"
+  ]
+}

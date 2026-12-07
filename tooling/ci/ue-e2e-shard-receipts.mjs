@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
 const SHA = /^[a-f0-9]{40}$/
-const REPOSITORY = 'anungis437/nzila-os'
+const REPOSITORY = 'anungisa/nzila-os'
 const keys = ['version','kind','repository','headSha','headTree','runId','runAttempt','mode','shard','totalShards','status','outcomes','observedAt']
 const exact = (value, expected) => value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).sort().join('|') === [...expected].sort().join('|')
 const positive = value => Number.isSafeInteger(value) && value > 0

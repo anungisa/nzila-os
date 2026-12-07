@@ -1,0 +1,135 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "incident": "UE-PR-01",
+    "targetSubscription": "5d819f33-d16f-429c-a3c0-5b0e94740ba3",
+    "targetResourceGroup": "nzila-canada-prod-rg",
+    "note": "Reconciliation source; validate and review a current resource preview before applying. Does not manage certificates, DNS, database or app revisions."
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Cdn/profiles/afdEndpoints",
+      "apiVersion": "2025-04-15",
+      "name": "nzila-ue-afd-prod/ue-prod",
+      "location": "Global",
+      "tags": {
+        "rescueTouch": "20260918142950"
+      },
+      "properties": {
+        "enabledState": "Enabled"
+      }
+    },
+    {
+      "type": "Microsoft.Cdn/profiles/afdEndpoints/routes",
+      "apiVersion": "2025-04-15",
+      "name": "nzila-ue-afd-prod/ue-prod/ue-prod-route",
+      "properties": {
+        "enabledState": "Enabled",
+        "forwardingProtocol": "HttpsOnly",
+        "httpsRedirect": "Enabled",
+        "linkToDefaultDomain": "Enabled",
+        "patternsToMatch": [
+          "/*"
+        ],
+        "supportedProtocols": [
+          "Http",
+          "Https"
+        ],
+        "ruleSets": [],
+        "originGroup": {
+          "id": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Cdn/profiles/nzila-ue-afd-prod/originGroups/ue-aca-origins"
+        },
+        "customDomains": [
+          {
+            "id": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Cdn/profiles/nzila-ue-afd-prod/customDomains/ue-root-unioneyes"
+          },
+          {
+            "id": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Cdn/profiles/nzila-ue-afd-prod/customDomains/ue-app-unioneyes"
+          },
+          {
+            "id": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Cdn/profiles/nzila-ue-afd-prod/customDomains/ue-www-unioneyes"
+          }
+        ]
+      },
+      "dependsOn": [
+        "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Cdn/profiles/nzila-ue-afd-prod/afdEndpoints/ue-prod",
+        "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Cdn/profiles/nzila-ue-afd-prod/originGroups/ue-aca-origins"
+      ]
+    },
+    {
+      "type": "Microsoft.Cdn/profiles/originGroups",
+      "apiVersion": "2025-04-15",
+      "name": "nzila-ue-afd-prod/ue-aca-origins",
+      "properties": {
+        "healthProbeSettings": {
+          "probeIntervalInSeconds": 30,
+          "probePath": "/api/health/liveness",
+          "probeProtocol": "Https",
+          "probeRequestType": "GET"
+        },
+        "loadBalancingSettings": {
+          "additionalLatencyInMilliseconds": 50,
+          "sampleSize": 4,
+          "successfulSamplesRequired": 3
+        },
+        "sessionAffinityState": "Disabled"
+      }
+    },
+    {
+      "type": "Microsoft.Cdn/profiles/originGroups/origins",
+      "apiVersion": "2025-04-15",
+      "name": "nzila-ue-afd-prod/ue-aca-origins/ue-aca-prod",
+      "properties": {
+        "enabledState": "Enabled",
+        "enforceCertificateNameCheck": true,
+        "hostName": "nzila-os-union-eyes-prod.bluesand-c3ac2d8c.canadacentral.azurecontainerapps.io",
+        "httpPort": 80,
+        "httpsPort": 443,
+        "originHostHeader": "nzila-os-union-eyes-prod.bluesand-c3ac2d8c.canadacentral.azurecontainerapps.io",
+        "priority": 1,
+        "weight": 1000
+      },
+      "dependsOn": [
+        "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Cdn/profiles/nzila-ue-afd-prod/originGroups/ue-aca-origins"
+      ]
+    },
+    {
+      "type": "Microsoft.Cdn/profiles/securityPolicies",
+      "apiVersion": "2025-04-15",
+      "name": "nzila-ue-afd-prod/ue-prod-waf",
+      "properties": {
+        "parameters": {
+          "associations": [
+            {
+              "domains": [
+                {
+                  "id": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Cdn/profiles/nzila-ue-afd-prod/afdEndpoints/ue-prod"
+                },
+                {
+                  "id": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Cdn/profiles/nzila-ue-afd-prod/customDomains/ue-root-unioneyes"
+                },
+                {
+                  "id": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Cdn/profiles/nzila-ue-afd-prod/customDomains/ue-app-unioneyes"
+                },
+                {
+                  "id": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Cdn/profiles/nzila-ue-afd-prod/customDomains/ue-www-unioneyes"
+                }
+              ],
+              "patternsToMatch": [
+                "/*"
+              ]
+            }
+          ],
+          "type": "WebApplicationFirewall",
+          "wafPolicy": {
+            "id": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourcegroups/nzila-canada-prod-rg/providers/Microsoft.Network/frontdoorwebapplicationfirewallpolicies/nzilauewafdprod"
+          }
+        }
+      },
+      "dependsOn": [
+        "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.Cdn/profiles/nzila-ue-afd-prod/afdEndpoints/ue-prod"
+      ]
+    }
+  ]
+}

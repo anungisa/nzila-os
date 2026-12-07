@@ -1,0 +1,31 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "incident": "UE-PR-01",
+    "targetSubscription": "5d819f33-d16f-429c-a3c0-5b0e94740ba3",
+    "targetResourceGroup": "nzila-canada-staging-rg",
+    "note": "Reconciliation source; validate and review a current resource preview before applying. Does not manage certificates, DNS, database or app revisions."
+  },
+  "resources": [
+    {
+      "type": "Microsoft.ContainerRegistry/registries/providers/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "name": "nzilacanadaacr/Microsoft.Insights/ue-pr-01-registry-audit",
+      "properties": {
+        "workspaceId": "/subscriptions/5d819f33-d16f-429c-a3c0-5b0e94740ba3/resourceGroups/nzila-canada-prod-rg/providers/Microsoft.OperationalInsights/workspaces/nzila-canada-prod-law",
+        "logs": [
+          {
+            "category": "ContainerRegistryRepositoryEvents",
+            "enabled": true
+          },
+          {
+            "category": "ContainerRegistryLoginEvents",
+            "enabled": true
+          }
+        ],
+        "metrics": []
+      }
+    }
+  ]
+}

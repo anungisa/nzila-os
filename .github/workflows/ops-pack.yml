@@ -9,6 +9,10 @@ on:
       - 'ARCHITECTURE.md'
       - 'SECURITY.md'
       - 'tooling/ops/**'
+      - 'scripts/ops/**'
+      - 'tooling/scripts/generate-ops-evidence.mjs'
+      - 'tooling/scripts/lib/ops-evidence-input*'
+      - '.github/workflows/ops-pack.yml'
   pull_request:
     branches: [main]
     paths:
@@ -17,6 +21,10 @@ on:
       - 'ARCHITECTURE.md'
       - 'SECURITY.md'
       - 'tooling/ops/**'
+      - 'scripts/ops/**'
+      - 'tooling/scripts/generate-ops-evidence.mjs'
+      - 'tooling/scripts/lib/ops-evidence-input*'
+      - '.github/workflows/ops-pack.yml'
   # Also run weekly to catch staleness
   schedule:
     - cron: '0 9 * * 1'
@@ -35,6 +43,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-monorepo
+      - name: Verify evidence and public reliability contracts
+        run: |
+          node --test tooling/scripts/lib/ops-evidence-input.test.mjs
+          python3 -m unittest discover -s scripts/ops -p 'test_*.py' -v
       - name: Validate ops pack completeness
         run: |
           pnpm tsx tooling/ops/validate-ops-pack.ts ${{ github.workspace }}

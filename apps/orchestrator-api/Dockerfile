@@ -9,7 +9,7 @@ RUN apk update && apk upgrade --no-cache zlib && rm -rf /var/cache/apk/*
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN npm install -g pnpm@10.11.0 --ignore-scripts
+RUN npm install -g pnpm@10.33.0 --ignore-scripts
 
 WORKDIR /repo
 
@@ -29,6 +29,11 @@ RUN pnpm deploy --filter @nzila/orchestrator-api --prod=false --legacy --ignore-
 
 # ---- Runtime stage ----
 FROM node:22-alpine AS runtime
+
+# Runtime launches node directly; do not retain unused package-manager code.
+RUN rm -rf /usr/local/lib/node_modules/npm \
+           /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 
 RUN apk update && apk upgrade --no-cache zlib && rm -rf /var/cache/apk/*
 

@@ -339,7 +339,7 @@ jobs:
             "date": "$RELEASE_DATE",
             "artifactId": "nzila-os-${VERSION}-${{ github.sha }}",
             "releaseType": "standard",
-            "changelogUrl": "https://github.com/anungis437/nzila-os/releases/tag/${TAG_NAME}",
+            "changelogUrl": "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG_NAME}",
             "approvedApps": $(echo "$APPROVED" | jq -R 'split(",")'),
             "createdBy": "github-actions"
           }
