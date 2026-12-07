@@ -757,6 +757,38 @@
       "sha256": "0fff53df61af6382263ae5df1b1c63b60905df1ffe780d55a89aa003c1c4a1aa"
     },
     {
+      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_legal_holds,ue_privacy_incident_notices,ue_retention_dispositions:tables",
+      "sha256": "ce1725e9bf6b9e9fd1111cfa4e17ffd24113c33bd52fef90896d3d43f7a0586a"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_legal_holds,ue_privacy_incident_notices,ue_retention_dispositions:functions",
+      "sha256": "789f92aec2f7f8db03566052b0f26b3751906b04886cfd230b658794ef0ccc20"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_legal_holds,ue_privacy_incident_notices,ue_retention_dispositions:constraints",
+      "sha256": "e7eb199e0c980efac948950174ff8e2c73cc1bf10263f99b74fd46335f61ac59"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_legal_holds,ue_privacy_incident_notices,ue_retention_dispositions:triggers",
+      "sha256": "50a11c2722f800cc61d4f1b3a1edfbe78f7a92f40058c1398907c7edfe18e841"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_operational_incidents:tables",
+      "sha256": "3c929020f881926db1b4c61a6dc34d3ec6694aac06780f977fedb7de4e520b15"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_operational_incidents:functions",
+      "sha256": "a91bb9261fd69b3363f0ef818aed6d03c64e9878caf998f7a0c9315a60cda1a4"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_operational_incidents:constraints",
+      "sha256": "c0cc4017d54bb321328201b34c7edbe0cfbd9978763dc3e6dfdbeb0cc890c778"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_operational_incidents:triggers",
+      "sha256": "5aacbd7ddeef10717a2ef5991d3c5f7e0b05cbcefccf5383ee5e2045801066ef"
+    },
+    {
       "identity": "external-read:role",
       "sha256": "3941dc802b5f9e88cd102557f518b4c99750e05a2224ab4fd304d040aaea7812"
     },
@@ -791,38 +823,6 @@
     {
       "identity": "complete-companion-source-geometry",
       "sha256": "aed1e8833d07b60d3a16e2faafccc81625469de5e5221e143356a1ba0356b2d7"
-    },
-    {
-      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_operational_incidents:tables",
-      "sha256": "3c929020f881926db1b4c61a6dc34d3ec6694aac06780f977fedb7de4e520b15"
-    },
-    {
-      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_operational_incidents:functions",
-      "sha256": "a91bb9261fd69b3363f0ef818aed6d03c64e9878caf998f7a0c9315a60cda1a4"
-    },
-    {
-      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_operational_incidents:constraints",
-      "sha256": "c0cc4017d54bb321328201b34c7edbe0cfbd9978763dc3e6dfdbeb0cc890c778"
-    },
-    {
-      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_operational_incidents:triggers",
-      "sha256": "5aacbd7ddeef10717a2ef5991d3c5f7e0b05cbcefccf5383ee5e2045801066ef"
-    },
-    {
-      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_legal_holds,ue_privacy_incident_notices,ue_retention_dispositions:tables",
-      "sha256": "ce1725e9bf6b9e9fd1111cfa4e17ffd24113c33bd52fef90896d3d43f7a0586a"
-    },
-    {
-      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_legal_holds,ue_privacy_incident_notices,ue_retention_dispositions:functions",
-      "sha256": "789f92aec2f7f8db03566052b0f26b3751906b04886cfd230b658794ef0ccc20"
-    },
-    {
-      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_legal_holds,ue_privacy_incident_notices,ue_retention_dispositions:constraints",
-      "sha256": "e7eb199e0c980efac948950174ff8e2c73cc1bf10263f99b74fd46335f61ac59"
-    },
-    {
-      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_legal_holds,ue_privacy_incident_notices,ue_retention_dispositions:triggers",
-      "sha256": "50a11c2722f800cc61d4f1b3a1edfbe78f7a92f40058c1398907c7edfe18e841"
     }
   ],
   "previousContractSha256": "82cf90f54d90e9d7a67b2b4478bcf58f3e39732e6a455ea6baf6915607953cdf",
