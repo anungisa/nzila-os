@@ -1,6 +1,6 @@
 # UE-PR-01 GitHub account migration
 
-The owner directed all further repository work through `anungisa` on December 6, 2026. The public fork `anungisa/nzila-os` was created from `anungis437/nzila-os` at main `30a11767d8b8c61f191faeb8429724884b77faa4`. Its separate local clone preserves the active VS Code integration and ICM worktrees. The old repository remains a read-only upstream reference for this clone; its Git configuration and branches were not changed.
+The owner directed all further repository work through `anungisa` on December 6, 2026. The public fork `anungisa/nzila-os` was created from `anungis437/nzila-os` at main `30a11767d8b8c61f191faeb8429724884b77faa4`. Its separate local clone preserves the active VS Code integration and ICM worktrees. The old repository remains a read-only upstream reference. At 01:22:46 UTC on December 7, the owner-directed account move also redirected the shared VS Code/ICM `origin` to `anungisa/nzila-os`, retaining a read-only `legacy-anungis437` remote. Their branch heads (`57a71bd9b1bba701982df92668418fbf75a86406` and `48894f09ffbb76e76c0e4a864dbd3dc9072651bb`) were verified unchanged; no checkout, reset, clean, stash, merge, rebase, global Git configuration or uncommitted-file operation was performed.
 
 ## Controls retained
 
