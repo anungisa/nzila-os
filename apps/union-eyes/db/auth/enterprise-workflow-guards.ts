@@ -351,6 +351,10 @@ export const ENTERPRISE_WORKFLOW_GUARDS: readonly PhysicalGuardContract[] = [
       {
         "path": "apps/union-eyes/db/migrations-platform/0126_import_source_retention.sql",
         "sha256": "e554a9a5ca0af822a69d58f25055f4850eb28df4d1acdc6f256eb54ec68cce82"
+      },
+      {
+        "path": "apps/union-eyes/db/migrations-platform/0128_governed_retention_and_privacy_notices.sql",
+        "sha256": "260608c9af33638c9f78551545cc219e372d11c286c95ac3562d43d6919033c0"
       }
     ],
     "tables": [
@@ -370,7 +374,7 @@ export const ENTERPRISE_WORKFLOW_GUARDS: readonly PhysicalGuardContract[] = [
       },
       {
         "name": "ue_ingestion_reconciliation_guard",
-        "body": "\nDECLARE actor text := NULLIF(current_setting('app.current_user_id', true), '');\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_RETAINED' USING ERRCODE = '42501';\n  END IF;\n  IF TG_OP = 'INSERT' THEN\n    IF NEW.state <> 'open' THEN\n      RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_OPENS_UNDECIDED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF to_jsonb(NEW) = to_jsonb(OLD) THEN RETURN NEW; END IF;\n  -- Retention (0126): a resolved item's source may be expired once, by the acting user, no sooner than 180 days after it was\n  -- resolved. The ciphertext becomes the expiry marker; its fingerprint, detail, decision and receipt stay.\n  IF OLD.state = 'resolved' AND OLD.source_expired_at IS NULL AND NEW.source_expired_at IS NOT NULL THEN\n    IF actor IS NULL OR NEW.source_expired_by IS DISTINCT FROM actor OR NEW.source_expired_at > clock_timestamp()\n       OR NEW.source_ciphertext <> 'expired:retention-v1' OR OLD.resolved_at > clock_timestamp() - interval '180 days'\n       OR (to_jsonb(NEW) - ARRAY['source_ciphertext','source_expired_at','source_expired_by'])\n          IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['source_ciphertext','source_expired_at','source_expired_by']) THEN\n      RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_RETENTION_REFUSED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF (to_jsonb(NEW) - ARRAY['state','decision','decision_mapping','decision_reason','decided_by','decided_at','operation_id','receipt_digest','replay_batch_id','resolved_at'])\n     IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['state','decision','decision_mapping','decision_reason','decided_by','decided_at','operation_id','receipt_digest','replay_batch_id','resolved_at']) THEN\n    RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_SOURCE_IMMUTABLE' USING ERRCODE = '42501';\n  END IF;\n  IF OLD.state = 'open' AND NEW.state IN ('decided', 'resolved') THEN\n    -- The decision and resolution instants are this transaction's (0126): a backdated resolution would shorten retention.\n    IF actor IS NULL OR NEW.decided_by IS DISTINCT FROM actor OR NEW.decided_at > clock_timestamp()\n       OR NEW.decided_at < transaction_timestamp()\n       OR (NEW.resolved_at IS NOT NULL AND (NEW.resolved_at < transaction_timestamp() OR NEW.resolved_at > clock_timestamp()))\n       OR EXISTS (SELECT 1 FROM public.ingestion_batches b WHERE b.id = OLD.batch_id AND b.created_by = actor) THEN\n      RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_REVIEWER_REQUIRED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF OLD.state = 'decided' AND NEW.state = 'resolved' AND NEW.replay_batch_id IS NOT NULL\n     AND NEW.resolved_at >= transaction_timestamp() AND NEW.resolved_at <= clock_timestamp()\n     AND (to_jsonb(NEW) - ARRAY['state','replay_batch_id','resolved_at']) = (to_jsonb(OLD) - ARRAY['state','replay_batch_id','resolved_at']) THEN\n    RETURN NEW;\n  END IF;\n  RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_DECIDED_ONCE' USING ERRCODE = '42501';\nEND ",
+        "body": "\nDECLARE actor text := NULLIF(current_setting('app.current_user_id', true), '');\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_RETAINED' USING ERRCODE = '42501';\n  END IF;\n  IF TG_OP = 'INSERT' THEN\n    IF NEW.state <> 'open' THEN\n      RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_OPENS_UNDECIDED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF to_jsonb(NEW) = to_jsonb(OLD) THEN RETURN NEW; END IF;\n  -- Retention (0126, 0128): a resolved item's source may be expired once, by the acting user, no sooner than the organization's\n  -- adopted retention period (never under 180 days) after it was resolved, and never while a legal hold covers it. The ciphertext becomes the expiry marker; its fingerprint, detail, decision and receipt stay.\n  IF OLD.state = 'resolved' AND OLD.source_expired_at IS NULL AND NEW.source_expired_at IS NOT NULL THEN\n    IF actor IS NULL OR NEW.source_expired_by IS DISTINCT FROM actor OR NEW.source_expired_at > clock_timestamp()\n       OR NEW.source_ciphertext <> 'expired:retention-v1'\n       OR OLD.resolved_at > clock_timestamp() - make_interval(days => greatest(180, coalesce((SELECT CASE WHEN jsonb_typeof(v.content->'classes'->'import_held_source'->'retainDays') = 'number'\n         THEN (v.content->'classes'->'import_held_source'->>'retainDays')::integer END FROM public.ue_governance_instrument_versions v\n         WHERE v.organization_id = OLD.organization_id AND v.instrument_kind = 'policy' AND v.instrument_key = 'retention'\n           AND v.approved_at IS NOT NULL AND v.content->>'schema' = 'ue.retention.v1' ORDER BY v.version DESC LIMIT 1), 180)))\n       OR EXISTS (SELECT 1 FROM public.ue_legal_holds h WHERE h.organization_id = OLD.organization_id AND h.released_at IS NULL\n         AND 'import_held_source' = ANY (h.data_classes) AND (h.resource_ids IS NULL OR OLD.batch_id = ANY (h.resource_ids)))\n       OR (to_jsonb(NEW) - ARRAY['source_ciphertext','source_expired_at','source_expired_by'])\n          IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['source_ciphertext','source_expired_at','source_expired_by']) THEN\n      RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_RETENTION_REFUSED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF (to_jsonb(NEW) - ARRAY['state','decision','decision_mapping','decision_reason','decided_by','decided_at','operation_id','receipt_digest','replay_batch_id','resolved_at'])\n     IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['state','decision','decision_mapping','decision_reason','decided_by','decided_at','operation_id','receipt_digest','replay_batch_id','resolved_at']) THEN\n    RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_SOURCE_IMMUTABLE' USING ERRCODE = '42501';\n  END IF;\n  IF OLD.state = 'open' AND NEW.state IN ('decided', 'resolved') THEN\n    -- The decision and resolution instants are this transaction's (0126): a backdated resolution would shorten retention.\n    IF actor IS NULL OR NEW.decided_by IS DISTINCT FROM actor OR NEW.decided_at > clock_timestamp()\n       OR NEW.decided_at < transaction_timestamp()\n       OR (NEW.resolved_at IS NOT NULL AND (NEW.resolved_at < transaction_timestamp() OR NEW.resolved_at > clock_timestamp()))\n       OR EXISTS (SELECT 1 FROM public.ingestion_batches b WHERE b.id = OLD.batch_id AND b.created_by = actor) THEN\n      RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_REVIEWER_REQUIRED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF OLD.state = 'decided' AND NEW.state = 'resolved' AND NEW.replay_batch_id IS NOT NULL\n     AND NEW.resolved_at >= transaction_timestamp() AND NEW.resolved_at <= clock_timestamp()\n     AND (to_jsonb(NEW) - ARRAY['state','replay_batch_id','resolved_at']) = (to_jsonb(OLD) - ARRAY['state','replay_batch_id','resolved_at']) THEN\n    RETURN NEW;\n  END IF;\n  RAISE EXCEPTION 'UE_INGESTION_RECONCILIATION_DECIDED_ONCE' USING ERRCODE = '42501';\nEND ",
         "returns": "trigger",
         "args": "",
         "volatility": "v",
@@ -413,6 +417,10 @@ export const ENTERPRISE_WORKFLOW_GUARDS: readonly PhysicalGuardContract[] = [
       {
         "path": "apps/union-eyes/db/migrations-platform/0123_inbound_payload_retention.sql",
         "sha256": "d8e1f2de2f5253dc31e186ac2a72062d179ab771a455ef9315f9dc845839f0c9"
+      },
+      {
+        "path": "apps/union-eyes/db/migrations-platform/0128_governed_retention_and_privacy_notices.sql",
+        "sha256": "260608c9af33638c9f78551545cc219e372d11c286c95ac3562d43d6919033c0"
       }
     ],
     "tables": [
@@ -454,7 +462,7 @@ export const ENTERPRISE_WORKFLOW_GUARDS: readonly PhysicalGuardContract[] = [
       },
       {
         "name": "ue_integration_delivery_guard",
-        "body": "\nBEGIN\n  IF TG_OP = 'UPDATE' AND to_jsonb(NEW) = to_jsonb(OLD) THEN RETURN NEW; END IF;\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'UE_INTEGRATION_DELIVERY_RETAINED' USING ERRCODE = '42501';\n  END IF;\n  IF OLD.status = 'executed' AND OLD.payload_expired_at IS NULL AND NEW.payload_expired_at IS NOT NULL THEN\n    IF NEW.payload <> '{}'::jsonb OR NEW.payload_expired_by IS DISTINCT FROM NULLIF(current_setting('app.current_user_id', true), '')\n       OR NEW.payload_expired_at > clock_timestamp() OR OLD.executed_at > clock_timestamp() - interval '180 days'\n       OR (to_jsonb(NEW) - ARRAY['payload','payload_expired_at','payload_expired_by'])\n          IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['payload','payload_expired_at','payload_expired_by']) THEN\n      RAISE EXCEPTION 'UE_INTEGRATION_DELIVERY_RETENTION_REFUSED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF OLD.status <> 'pending' OR NEW.status <> 'executed'\n     OR (to_jsonb(NEW) - ARRAY['status','receipt_id','executed_by','executed_at'])\n        IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['status','receipt_id','executed_by','executed_at']) THEN\n    RAISE EXCEPTION 'UE_INTEGRATION_DELIVERY_IMMUTABLE' USING ERRCODE = '42501';\n  END IF;\n  RETURN NEW;\nEND ",
+        "body": "\nBEGIN\n  IF TG_OP = 'UPDATE' AND to_jsonb(NEW) = to_jsonb(OLD) THEN RETURN NEW; END IF;\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'UE_INTEGRATION_DELIVERY_RETAINED' USING ERRCODE = '42501';\n  END IF;\n  IF OLD.status = 'executed' AND OLD.payload_expired_at IS NULL AND NEW.payload_expired_at IS NOT NULL THEN\n    IF NEW.payload <> '{}'::jsonb OR NEW.payload_expired_by IS DISTINCT FROM NULLIF(current_setting('app.current_user_id', true), '')\n       OR NEW.payload_expired_at > clock_timestamp()\n       OR OLD.executed_at > clock_timestamp() - make_interval(days => greatest(180, coalesce((SELECT CASE WHEN jsonb_typeof(v.content->'classes'->'inbound_payload'->'retainDays') = 'number'\n         THEN (v.content->'classes'->'inbound_payload'->>'retainDays')::integer END FROM public.ue_governance_instrument_versions v\n         WHERE v.organization_id = OLD.organization_id AND v.instrument_kind = 'policy' AND v.instrument_key = 'retention'\n           AND v.approved_at IS NOT NULL AND v.content->>'schema' = 'ue.retention.v1' ORDER BY v.version DESC LIMIT 1), 180)))\n       OR EXISTS (SELECT 1 FROM public.ue_legal_holds h WHERE h.organization_id = OLD.organization_id AND h.released_at IS NULL\n         AND 'inbound_payload' = ANY (h.data_classes) AND (h.resource_ids IS NULL OR OLD.source_id = ANY (h.resource_ids)))\n       OR (to_jsonb(NEW) - ARRAY['payload','payload_expired_at','payload_expired_by'])\n          IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['payload','payload_expired_at','payload_expired_by']) THEN\n      RAISE EXCEPTION 'UE_INTEGRATION_DELIVERY_RETENTION_REFUSED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF OLD.status <> 'pending' OR NEW.status <> 'executed'\n     OR (to_jsonb(NEW) - ARRAY['status','receipt_id','executed_by','executed_at'])\n        IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['status','receipt_id','executed_by','executed_at']) THEN\n    RAISE EXCEPTION 'UE_INTEGRATION_DELIVERY_IMMUTABLE' USING ERRCODE = '42501';\n  END IF;\n  RETURN NEW;\nEND ",
         "returns": "trigger",
         "args": "",
         "volatility": "v",
@@ -1086,6 +1094,122 @@ export const ENTERPRISE_WORKFLOW_GUARDS: readonly PhysicalGuardContract[] = [
         "tgdeferrable": false,
         "tginitdeferred": false,
         "definition": "CREATE TRIGGER member_history_integrity BEFORE INSERT OR UPDATE OR DELETE ON public.member_history_events\n  FOR EACH ROW EXECUTE FUNCTION public.ue_member_history_integrity_guard();",
+        "args_hex": ""
+      }
+    ]
+  },
+  {
+    "source": "apps/union-eyes/db/auth/enterprise-workflow-guards.ts",
+    "references": [
+      {
+        "path": "apps/union-eyes/db/migrations-platform/0128_governed_retention_and_privacy_notices.sql",
+        "sha256": "260608c9af33638c9f78551545cc219e372d11c286c95ac3562d43d6919033c0"
+      }
+    ],
+    "tables": [
+      "ue_legal_holds",
+      "ue_privacy_incident_notices",
+      "ue_retention_dispositions"
+    ],
+    "functions": [
+      {
+        "name": "ue_legal_hold_guard",
+        "body": "\nDECLARE actor text := NULLIF(current_setting('app.current_user_id', true), '');\nBEGIN\n  IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'UE_LEGAL_HOLD_RETAINED' USING ERRCODE = '42501'; END IF;\n  IF TG_OP = 'INSERT' THEN\n    IF actor IS NULL OR NEW.placed_by IS DISTINCT FROM actor OR NEW.released_at IS NOT NULL\n       OR NEW.placed_at < transaction_timestamp() OR NEW.placed_at > clock_timestamp() THEN\n      RAISE EXCEPTION 'UE_LEGAL_HOLD_PLACEMENT_REFUSED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF to_jsonb(NEW) = to_jsonb(OLD) THEN RETURN NEW; END IF;\n  IF OLD.released_at IS NULL AND NEW.released_at IS NOT NULL AND actor IS NOT NULL AND NEW.released_by = actor AND actor <> OLD.placed_by\n     AND NEW.released_at >= transaction_timestamp() AND NEW.released_at <= clock_timestamp()\n     AND (to_jsonb(NEW) - ARRAY['released_by','released_at','release_reason']) = (to_jsonb(OLD) - ARRAY['released_by','released_at','release_reason']) THEN\n    RETURN NEW;\n  END IF;\n  RAISE EXCEPTION 'UE_LEGAL_HOLD_IMMUTABLE' USING ERRCODE = '42501';\nEND ",
+        "returns": "trigger",
+        "args": "",
+        "volatility": "v",
+        "language": "plpgsql",
+        "path": "pg_catalog,public",
+        "callable": false
+      },
+      {
+        "name": "ue_privacy_notice_guard",
+        "body": "\nDECLARE actor text := NULLIF(current_setting('app.current_user_id', true), '');\nBEGIN\n  IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'UE_PRIVACY_NOTICE_RETAINED' USING ERRCODE = '42501'; END IF;\n  IF TG_OP = 'INSERT' THEN\n    IF actor IS NULL OR NEW.prepared_by IS DISTINCT FROM actor OR NEW.approved_at IS NOT NULL OR NEW.delivered_at IS NOT NULL\n       OR NEW.failed_at IS NOT NULL OR NEW.acknowledged_at IS NOT NULL\n       OR NOT EXISTS (SELECT 1 FROM public.ue_operational_incidents i WHERE i.id = NEW.incident_id AND i.organization_id = NEW.organization_id\n         AND i.kind = 'privacy' AND i.status <> 'closed' AND i.privacy_review->>'decision' = 'notification_required') THEN\n      RAISE EXCEPTION 'UE_PRIVACY_NOTICE_PREPARATION_REFUSED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF to_jsonb(NEW) = to_jsonb(OLD) THEN RETURN NEW; END IF;\n  IF actor IS NOT NULL AND OLD.approved_at IS NULL AND OLD.failed_at IS NULL AND NEW.approved_at IS NOT NULL AND NEW.approved_by = actor\n     AND actor <> OLD.prepared_by AND NEW.approved_at <= clock_timestamp()\n     AND (to_jsonb(NEW) - ARRAY['approved_by','approved_at']) = (to_jsonb(OLD) - ARRAY['approved_by','approved_at']) THEN\n    RETURN NEW;\n  END IF;\n  IF actor IS NOT NULL AND OLD.approved_at IS NOT NULL AND OLD.delivered_at IS NULL AND OLD.failed_at IS NULL AND NEW.delivered_at IS NOT NULL\n     AND NEW.delivered_by = actor AND NEW.delivered_at <= clock_timestamp()\n     AND (to_jsonb(NEW) - ARRAY['delivered_by','delivered_at','delivery_method','delivery_evidence']) = (to_jsonb(OLD) - ARRAY['delivered_by','delivered_at','delivery_method','delivery_evidence']) THEN\n    RETURN NEW;\n  END IF;\n  IF actor IS NOT NULL AND OLD.delivered_at IS NULL AND OLD.failed_at IS NULL AND NEW.failed_at IS NOT NULL AND NEW.failed_at <= clock_timestamp()\n     AND (to_jsonb(NEW) - ARRAY['failed_at','failure_reason']) = (to_jsonb(OLD) - ARRAY['failed_at','failure_reason']) THEN\n    RETURN NEW;\n  END IF;\n  IF actor IS NOT NULL AND OLD.delivered_at IS NOT NULL AND OLD.acknowledged_at IS NULL AND NEW.acknowledged_at IS NOT NULL\n     AND NEW.acknowledged_at <= clock_timestamp()\n     AND (to_jsonb(NEW) - ARRAY['acknowledged_at','acknowledgment_evidence']) = (to_jsonb(OLD) - ARRAY['acknowledged_at','acknowledgment_evidence']) THEN\n    RETURN NEW;\n  END IF;\n  RAISE EXCEPTION 'UE_PRIVACY_NOTICE_TRANSITION_REFUSED' USING ERRCODE = '42501';\nEND ",
+        "returns": "trigger",
+        "args": "",
+        "volatility": "v",
+        "language": "plpgsql",
+        "path": "pg_catalog,public",
+        "callable": false
+      },
+      {
+        "name": "ue_retention_disposition_guard",
+        "body": "\nBEGIN\n  IF TG_OP = 'INSERT' THEN\n    IF NEW.run_by IS DISTINCT FROM NULLIF(current_setting('app.current_user_id', true), '') THEN\n      RAISE EXCEPTION 'UE_RETENTION_DISPOSITION_ACTOR_REQUIRED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF TG_OP = 'UPDATE' AND to_jsonb(NEW) = to_jsonb(OLD) THEN RETURN NEW; END IF;\n  RAISE EXCEPTION 'UE_RETENTION_DISPOSITION_IMMUTABLE' USING ERRCODE = '42501';\nEND ",
+        "returns": "trigger",
+        "args": "",
+        "volatility": "v",
+        "language": "plpgsql",
+        "path": "pg_catalog,public",
+        "callable": false
+      }
+    ],
+    "constraints": [],
+    "triggers": [
+      {
+        "table_name": "ue_legal_holds",
+        "name": "ue_legal_hold_guard",
+        "function_name": "ue_legal_hold_guard",
+        "tgtype": 31,
+        "tgdeferrable": false,
+        "tginitdeferred": false,
+        "definition": "CREATE TRIGGER ue_legal_hold_guard BEFORE INSERT OR UPDATE OR DELETE ON public.ue_legal_holds\n  FOR EACH ROW EXECUTE FUNCTION public.ue_legal_hold_guard();",
+        "args_hex": ""
+      },
+      {
+        "table_name": "ue_privacy_incident_notices",
+        "name": "ue_privacy_notice_guard",
+        "function_name": "ue_privacy_notice_guard",
+        "tgtype": 31,
+        "tgdeferrable": false,
+        "tginitdeferred": false,
+        "definition": "CREATE TRIGGER ue_privacy_notice_guard BEFORE INSERT OR UPDATE OR DELETE ON public.ue_privacy_incident_notices\n  FOR EACH ROW EXECUTE FUNCTION public.ue_privacy_notice_guard();",
+        "args_hex": ""
+      },
+      {
+        "table_name": "ue_retention_dispositions",
+        "name": "ue_retention_disposition_guard",
+        "function_name": "ue_retention_disposition_guard",
+        "tgtype": 31,
+        "tgdeferrable": false,
+        "tginitdeferred": false,
+        "definition": "CREATE TRIGGER ue_retention_disposition_guard BEFORE INSERT OR UPDATE OR DELETE ON public.ue_retention_dispositions\n  FOR EACH ROW EXECUTE FUNCTION public.ue_retention_disposition_guard();",
+        "args_hex": ""
+      }
+    ]
+  },
+  {
+    "source": "apps/union-eyes/db/auth/enterprise-workflow-guards.ts",
+    "references": [
+      {
+        "path": "apps/union-eyes/db/migrations-platform/0128_governed_retention_and_privacy_notices.sql",
+        "sha256": "260608c9af33638c9f78551545cc219e372d11c286c95ac3562d43d6919033c0"
+      }
+    ],
+    "tables": [
+      "ue_operational_incidents"
+    ],
+    "functions": [
+      {
+        "name": "ue_privacy_incident_closure_guard",
+        "body": "\nBEGIN\n  IF NEW.kind = 'privacy' AND NEW.status = 'closed' AND OLD.status IS DISTINCT FROM 'closed'\n     AND NEW.privacy_review->>'decision' IS DISTINCT FROM 'notification_not_required' THEN\n    IF NEW.privacy_review->>'decision' IS DISTINCT FROM 'notification_required'\n       OR NOT EXISTS (SELECT 1 FROM public.ue_privacy_incident_notices n WHERE n.organization_id = NEW.organization_id AND n.incident_id = NEW.id)\n       OR EXISTS (SELECT 1 FROM public.ue_privacy_incident_notices n WHERE n.organization_id = NEW.organization_id AND n.incident_id = NEW.id\n         AND n.delivered_at IS NULL AND n.failed_at IS NULL)\n       OR EXISTS (SELECT 1 FROM public.ue_privacy_incident_notices n WHERE n.organization_id = NEW.organization_id AND n.incident_id = NEW.id\n         AND NOT EXISTS (SELECT 1 FROM public.ue_privacy_incident_notices d WHERE d.organization_id = n.organization_id AND d.incident_id = n.incident_id\n           AND d.recipient_kind = n.recipient_kind AND d.delivered_at IS NOT NULL)) THEN\n      RAISE EXCEPTION 'UE_PRIVACY_INCIDENT_NOTICES_UNRESOLVED' USING ERRCODE = '23514';\n    END IF;\n  END IF;\n  RETURN NEW;\nEND ",
+        "returns": "trigger",
+        "args": "",
+        "volatility": "v",
+        "language": "plpgsql",
+        "path": "pg_catalog,public",
+        "callable": false
+      }
+    ],
+    "constraints": [],
+    "triggers": [
+      {
+        "table_name": "ue_operational_incidents",
+        "name": "ue_privacy_incident_closure_guard",
+        "function_name": "ue_privacy_incident_closure_guard",
+        "tgtype": 19,
+        "tgdeferrable": false,
+        "tginitdeferred": false,
+        "definition": "CREATE TRIGGER ue_privacy_incident_closure_guard BEFORE UPDATE ON public.ue_operational_incidents\n  FOR EACH ROW EXECUTE FUNCTION public.ue_privacy_incident_closure_guard();",
         "args_hex": ""
       }
     ]

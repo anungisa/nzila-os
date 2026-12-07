@@ -895,6 +895,8 @@ export async function buildPlan(wheelhouse: string): Promise<V2Plan> {
     'apps/union-eyes/db/migrations-cache/0088_support_emergency_access_rls.sql',
     'apps/union-eyes/db/migrations-platform/0126_import_source_retention.sql',
     'apps/union-eyes/db/migrations-platform/0127_import_representative_authority.sql',
+    'apps/union-eyes/db/migrations-platform/0128_governed_retention_and_privacy_notices.sql',
+    'apps/union-eyes/db/migrations-cache/0089_retention_and_privacy_notices_rls.sql',
     'apps/union-eyes/db/migrations-cache/0086_governed_matters_rls.sql',
     'apps/union-eyes/lib/import/strict-csv.ts',
     'apps/union-eyes/lib/membership/lifecycle/api.ts',

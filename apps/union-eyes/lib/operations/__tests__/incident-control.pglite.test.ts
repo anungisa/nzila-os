@@ -57,10 +57,17 @@ beforeAll(async () => {
     source.indexOf('-- BEGIN OPERATIONAL_DIAGNOSTIC_AUTHORITY_PROGRAM'),
   )
   await pg.exec(table)
+  // The notices a required privacy notification is completed through (platform 0128), which decide whether such an incident closes.
+  const notices = readFileSync(
+    resolve(__dirname, '../../../db/migrations-platform/0128_governed_retention_and_privacy_notices.sql'),
+    'utf8',
+  )
+  const start = notices.indexOf('CREATE TABLE IF NOT EXISTS public.ue_privacy_incident_notices')
+  await pg.exec(notices.slice(start, notices.indexOf('--> statement-breakpoint', start)))
 })
 afterAll(async () => pg.close())
 beforeEach(async () => {
-  await pg.exec('TRUNCATE ue_operational_incidents')
+  await pg.exec('TRUNCATE ue_privacy_incident_notices, ue_operational_incidents')
   state.roles = new Map([
     ['admin-one', 'admin'],
     ['admin-two', 'admin'],
@@ -217,7 +224,7 @@ describe('actual incident service SQL and transition controls', () => {
           evidence: 'Notice not dispatched here',
         }),
       ),
-    ).rejects.toMatchObject({ code: 'privacy_review_required' })
+    ).rejects.toMatchObject({ code: 'privacy_notices_unresolved' })
     await run((tx) =>
       service.changeOperationalIncident(tx, actor, id, {
         action: 'review_privacy',

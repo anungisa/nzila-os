@@ -1200,17 +1200,41 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     id: 'UE-PRIVACY-INCIDENT-WORKFLOW',
     title: 'Privacy incident (breach) management',
     state: 'LIMITED',
-    ownedBy: ['app/api/privacy/breach/route.ts', 'lib/operations/incident-control.ts', 'components/operations/operational-controls.tsx'],
+    ownedBy: ['app/api/privacy/breach/route.ts', 'lib/operations/incident-control.ts', 'components/operations/operational-controls.tsx', 'lib/operations/privacy-notices.ts', 'app/api/admin/operations/incidents/[id]/notices/route.ts', 'app/api/admin/operations/incidents/[id]/notices/[noticeId]/route.ts'],
     evidence: [
       'lib/operations/__tests__/incident-control.pglite.test.ts — local accountable ownership, containment/remediation, version conflicts, review-required notice decisions, audit rollback and constrained closure',
+      'db/__tests__/retention-and-privacy-notices.postgres.test.ts — notices prepared, approved by another administrator, delivered with evidence or failed, acknowledged; closure refused until every notice is resolved with a delivered one per recipient kind (closure guard, platform 0128)',
       'app/api/privacy/__tests__/data-classification-policy-writerole.test.ts — dedicated incident service, tenant context and administrator boundary; no classification-policy CRUD',
     ],
     targetWave: 9,
     notes:
       'Bounded internal privacy-incident intake and accountable owner workflow with a human-recorded applicable-law and notice decision. ' +
-      'Required or undetermined external notices remain unresolved and block closure here. No automated jurisdiction/legal determination, ' +
+      'A required notification is a governed notice workflow (platform 0128): prepared, approved by a second administrator, delivered with recorded evidence or failed, acknowledged; the incident closes only when every notice is resolved with a delivered one per recipient kind. An undetermined review never closes. The product does not send notices or verify external delivery: the evidence is what the organization records. No automated jurisdiction/legal determination, ' +
       'reporting-period calculation, notice/provider dispatch or compliance certification. Prospective source and local focused tests ' +
       'do not establish canonical migration activation, CI, deployed authentication, staging acceptance or enterprise readiness.',
+  },
+  {
+    id: 'UE-RETENTION-LEGAL-HOLDS',
+    title: 'Governed retention schedules, legal holds and disposition receipts',
+    state: 'LIMITED',
+    ownedBy: [
+      'lib/retention/data-classes.ts',
+      'lib/retention/policy.ts',
+      'lib/retention/legal-holds.ts',
+      'lib/retention/disposition.ts',
+      'app/api/admin/retention/route.ts',
+      'app/api/admin/retention/legal-holds/route.ts',
+      'app/api/admin/retention/legal-holds/[id]/release/route.ts',
+    ],
+    evidence: [
+      'db/__tests__/retention-and-privacy-notices.postgres.test.ts — adopted retention policy lengthens (never shortens below the floor) the period the storage guards enforce; a legal hold blocks every disposal it covers whoever writes; release by another administrator only; receipts insert-only (native PG16)',
+    ],
+    targetWave: 9,
+    notes:
+      'Data-class inventory with storage locations and the disposition each supports. Schedule = the governed policy/retention instrument (ue.retention.v1; versioned, approved by someone other than its author; validated when proposed). ' +
+      'Disposition implemented only as expiry for held import sources and inbound payloads; member, case, document, communication, audit and financial classes are retained in full (holdable, not disposable). ' +
+      'Expiry is not physical deletion or cryptographic erasure: backups and recovery media keep earlier copies until they age out. Application is an administrator run (POST /api/admin/retention) with receipts; no scheduled automatic run. ' +
+      'No jurisdiction-specific statutory periods are encoded. Not proven on a serving revision.',
   },
   {
     id: 'UE-PRIVACY-DSAR-WORKFLOW',

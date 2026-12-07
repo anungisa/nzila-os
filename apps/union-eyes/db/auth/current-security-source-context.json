@@ -136,10 +136,13 @@
       "public.ue_integration_quarantine_resolutions",
       "public.ue_integration_source_credentials",
       "public.ue_integration_sources",
+      "public.ue_legal_holds",
       "public.ue_member_identity_review_events",
       "public.ue_member_lifecycle_events",
       "public.ue_member_transfer_events",
       "public.ue_operational_incidents",
+      "public.ue_privacy_incident_notices",
+      "public.ue_retention_dispositions",
       "public.ue_support_access_grants",
       "public.ue_support_emergency_access",
       "public.ue_tenant_exit_artifacts",
@@ -147,10 +150,10 @@
       "public.user_signatures",
       "public.workplace_incidents"
     ],
-    "programmesSha256": "75ac9453060dcd0e69b5cb81942668882e1d0a16b803acafcc1d2217089d1799",
-    "sourceSha256": "0921fcbbbb22afa35d375eb51679888dde7bb8f655bc555c393cf7aaca839bf3",
-    "schemaTypesSha256": "05f1117f31d03eb2125498be66d7e1dd394a8efd299aa9795c215e721c4bf1cc",
-    "physicalSourceSha256": "0bb01f657c1b8e63f480a30c7c9f97fec596a9bc9e69897471c8dec2a3782fbe"
+    "programmesSha256": "abd71a007e905b34dbc7e4a3b532857962827b1ff8d3d10f3910dc58913ae78d",
+    "sourceSha256": "6d16b44470c542f2fd83c58b401fd0c8821eca626f4f9f6409c71bd9fa6d5b6c",
+    "schemaTypesSha256": "b61e7dee466864a2a2e73d80771c0e60be703d348ce5660b1c794d99f8095841",
+    "physicalSourceSha256": "42ffdfff41ddb9127ddabbe9dee464495b13eaeb84f4524d664fe0f774b25ef4"
   },
   "ownerTopology": {
     "acl": [

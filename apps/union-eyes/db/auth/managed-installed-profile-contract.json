@@ -138,10 +138,13 @@
       "public.ue_integration_quarantine_resolutions",
       "public.ue_integration_source_credentials",
       "public.ue_integration_sources",
+      "public.ue_legal_holds",
       "public.ue_member_identity_review_events",
       "public.ue_member_lifecycle_events",
       "public.ue_member_transfer_events",
       "public.ue_operational_incidents",
+      "public.ue_privacy_incident_notices",
+      "public.ue_retention_dispositions",
       "public.ue_support_access_grants",
       "public.ue_support_emergency_access",
       "public.ue_tenant_exit_artifacts",
@@ -149,12 +152,12 @@
       "public.user_signatures",
       "public.workplace_incidents"
     ],
-    "programmesSha256": "75ac9453060dcd0e69b5cb81942668882e1d0a16b803acafcc1d2217089d1799",
-    "sourceSha256": "0921fcbbbb22afa35d375eb51679888dde7bb8f655bc555c393cf7aaca839bf3",
-    "schemaTypesSha256": "05f1117f31d03eb2125498be66d7e1dd394a8efd299aa9795c215e721c4bf1cc",
-    "physicalSourceSha256": "0bb01f657c1b8e63f480a30c7c9f97fec596a9bc9e69897471c8dec2a3782fbe"
+    "programmesSha256": "abd71a007e905b34dbc7e4a3b532857962827b1ff8d3d10f3910dc58913ae78d",
+    "sourceSha256": "6d16b44470c542f2fd83c58b401fd0c8821eca626f4f9f6409c71bd9fa6d5b6c",
+    "schemaTypesSha256": "b61e7dee466864a2a2e73d80771c0e60be703d348ce5660b1c794d99f8095841",
+    "physicalSourceSha256": "42ffdfff41ddb9127ddabbe9dee464495b13eaeb84f4524d664fe0f774b25ef4"
   },
-  "freshGeometryArtifactSha256": "49ccec97836fb282acfe59516604904a486d857e786f4705ba7aec5d03b67e8e",
+  "freshGeometryArtifactSha256": "0b9481bf14c9a9a22e99de3f0804e2f8d8819cec17dfdc236c6669dad2e450ab",
   "predecessorGeometryArtifactSha256": "9628f2db1f176a8f73344d195e3d309ec4e4d25d2e53d7ec53dec38d9fba6c39",
   "geometryInputs": {
     "baseline": {
@@ -105269,7 +105272,7 @@
       {
         "phase": "function",
         "object": "ue_ingestion_reconciliation_guard()",
-        "sqlSha256": "e8639b6defe21bf9300728bbe5cccf570f9723082d3b6c97cf4b62a10272a709"
+        "sqlSha256": "34c225f5cd1108fea59b0b1108a767e67c33c06b91d18b8db2fa0566fb7e4e3b"
       },
       {
         "phase": "function",
@@ -105339,7 +105342,7 @@
       {
         "phase": "function",
         "object": "ue_integration_delivery_guard()",
-        "sqlSha256": "ba47a68c4f8169e1bb3ce9ed3866f007bfce1413c43c2161eed9594db2233753"
+        "sqlSha256": "2eb371dec605e702fd4b808a532e0b6ab44ed9c938210a7eac191625e1b314ff"
       },
       {
         "phase": "function",
@@ -105415,6 +105418,16 @@
         "phase": "function",
         "object": "ue_issue_deadline_reminder(uuid)",
         "sqlSha256": "508293e48c1811757c89c13febf9aaa0a9b44f6b178c7d2875f42866b14fbe04"
+      },
+      {
+        "phase": "function",
+        "object": "ue_legal_hold_guard()",
+        "sqlSha256": "eaaad948ae2049fd77f63d0445b3191882e49ea710bc367a103e579fb0a77c7a"
+      },
+      {
+        "phase": "function",
+        "object": "ue_legal_hold_guard()",
+        "sqlSha256": "b5269f3366081d507e976fd095d047455666a74ccf69db3d182e519506da0aac"
       },
       {
         "phase": "function",
@@ -105545,6 +105558,36 @@
         "phase": "function",
         "object": "ue_packet_receipt_authorized(uuid,uuid,uuid,uuid,text,uuid)",
         "sqlSha256": "dc8a4a299da66bb7e54b7aa7ecfb10c99ba317692ec59cd5cac3fe19a9421822"
+      },
+      {
+        "phase": "function",
+        "object": "ue_privacy_incident_closure_guard()",
+        "sqlSha256": "e1633c5ca5f3d9ade138405cdbba753d6a211f5ab8d39e8311b1decc3f61fe10"
+      },
+      {
+        "phase": "function",
+        "object": "ue_privacy_incident_closure_guard()",
+        "sqlSha256": "17286f9ebcf464c8fb764fe1da643feeb73f89f2b65c1b51ced211cc9d701a78"
+      },
+      {
+        "phase": "function",
+        "object": "ue_privacy_notice_guard()",
+        "sqlSha256": "bed910c25d055b858c0555b104e330210a5e5e60c0e6c0ae5d25ce424f968c92"
+      },
+      {
+        "phase": "function",
+        "object": "ue_privacy_notice_guard()",
+        "sqlSha256": "313adf2f00e363cf3f0a49a5ec17ae567b04846003e9ec1fc9a0a542a7098a73"
+      },
+      {
+        "phase": "function",
+        "object": "ue_retention_disposition_guard()",
+        "sqlSha256": "a004bea98fd1b310b4433dec04be06d53645a642ba7e5993cd2997e6ac9c62f1"
+      },
+      {
+        "phase": "function",
+        "object": "ue_retention_disposition_guard()",
+        "sqlSha256": "4e21facf9ff978e2b621804e5d5938825813ba0959c4e225e95595b702d73112"
       },
       {
         "phase": "function",
@@ -113588,6 +113631,21 @@
       },
       {
         "phase": "table",
+        "object": "public.ue_legal_holds",
+        "sqlSha256": "d818e3c965126a85d85462468038dfe27481f8088ae6723e3c9d848d882f8802"
+      },
+      {
+        "phase": "table",
+        "object": "public.ue_legal_holds",
+        "sqlSha256": "2c7592e489bfc4a46d68b645bd1e610e78821e221b13008f8c589330cce24b0f"
+      },
+      {
+        "phase": "table",
+        "object": "public.ue_legal_holds",
+        "sqlSha256": "7b98181608edbbcadb630280cceca673c50a85b76ca9aaee6062b901e6150b3c"
+      },
+      {
+        "phase": "table",
         "object": "public.ue_member_identity_review_events",
         "sqlSha256": "34c2b6b440a77967979249a7d78174168e460486bb5c59c4d7fd457d44d82185"
       },
@@ -113634,7 +113692,7 @@
       {
         "phase": "table",
         "object": "public.ue_operational_incidents",
-        "sqlSha256": "c1f13b234546fbefa8ddc27f10e5f780919c6bf80c1b311c31affcebf18948ad"
+        "sqlSha256": "4bc52e121cc686f922099847a9b168edfb641c99ff347091aeb9962ee42e3fd1"
       },
       {
         "phase": "table",
@@ -113648,6 +113706,21 @@
       },
       {
         "phase": "table",
+        "object": "public.ue_privacy_incident_notices",
+        "sqlSha256": "33c8681e34fa2eaa5f25f327d310744a46a88b1460105f8b92967ddf5474edfa"
+      },
+      {
+        "phase": "table",
+        "object": "public.ue_privacy_incident_notices",
+        "sqlSha256": "cacdd419717abe7096b851476c393d4b949b2fc5b828141fcbf63434ed5e63da"
+      },
+      {
+        "phase": "table",
+        "object": "public.ue_privacy_incident_notices",
+        "sqlSha256": "98c0e39a635468a746b55da6b56ff9f86da9fcb864953c4c5bdac0c4b2041288"
+      },
+      {
+        "phase": "table",
         "object": "public.ue_reasoning_sessions",
         "sqlSha256": "8794261c0a58f3f4bce04d6c8efc2ea80e001e51bbef180ea2b30448d1183d39"
       },
@@ -113655,6 +113728,21 @@
         "phase": "table",
         "object": "public.ue_reasoning_sessions",
         "sqlSha256": "9356d2d25ba7a6eea9c99d953f396224fb4b66a3a5524a89a1a9ecf499e960b8"
+      },
+      {
+        "phase": "table",
+        "object": "public.ue_retention_dispositions",
+        "sqlSha256": "98adbbcf88b2e6d28225b4c3234dbc96c4b170965cb5c17e144dbdffc6bd9286"
+      },
+      {
+        "phase": "table",
+        "object": "public.ue_retention_dispositions",
+        "sqlSha256": "41b2ea85c6b7669b66d0bbdb599f822eda4dd975be5ff8c469027a09940d2684"
+      },
+      {
+        "phase": "table",
+        "object": "public.ue_retention_dispositions",
+        "sqlSha256": "40c302238319b6879b859c4f63b6586dc69d96c9f5b160a2b3ba30acd09431cf"
       },
       {
         "phase": "table",
@@ -114488,6 +114576,11 @@
       },
       {
         "phase": "constraint",
+        "object": "ue_legal_holds.ue_legal_holds_pkey",
+        "sqlSha256": "1ab4cbdb121ce4dc5494f26aae0ba5d66cba4927ae8c1a6bff22376a366c7c05"
+      },
+      {
+        "phase": "constraint",
         "object": "ue_member_identity_review_events.ue_member_identity_review_events_pkey",
         "sqlSha256": "4f9299370b0a9ff17952670d4f36b5803c68b70d594a03046093193a05998f1e"
       },
@@ -114510,6 +114603,16 @@
         "phase": "constraint",
         "object": "ue_operational_incidents.ue_operational_incidents_pkey",
         "sqlSha256": "8884a925af57af5509448b9fb8b604cde9b855031e7c4b315d10a7eb12a17a79"
+      },
+      {
+        "phase": "constraint",
+        "object": "ue_privacy_incident_notices.ue_privacy_incident_notices_pkey",
+        "sqlSha256": "29e35808a03a4d6876253010f7cce000f90b0e2e7fe8b1b309dd8eab8699739d"
+      },
+      {
+        "phase": "constraint",
+        "object": "ue_retention_dispositions.ue_retention_dispositions_pkey",
+        "sqlSha256": "119955d4fb6f43e5d140dd7cbdebae4ed0b2595c555bb4ead6b02bea299461b9"
       },
       {
         "phase": "constraint",
@@ -115053,8 +115156,23 @@
       },
       {
         "phase": "index",
+        "object": "public.ue_v2_ue_legal_holds_ue_legal_holds__bb5bbdf3402e",
+        "sqlSha256": "bd6bcd23ef59ea7164f2fcf79c67cfb5c811b77deee4ea8aa85cf0a6c4604271"
+      },
+      {
+        "phase": "index",
         "object": "public.ue_v2_ue_operational_incid_ue_operational__9348ae96e42d",
         "sqlSha256": "d6381b4808bee237c08499b98ed96dd7dc6b32d786cacd204ba96bd3e8016272"
+      },
+      {
+        "phase": "index",
+        "object": "public.ue_v2_ue_privacy_incident__ue_privacy_inci_1895be2e1432",
+        "sqlSha256": "e56d0ca01ef8ed029e5661fe8f3379e80fa2975d5e9a38fdef9b9a4c5abf485d"
+      },
+      {
+        "phase": "index",
+        "object": "public.ue_v2_ue_retention_disposi_ue_retention_di_f535a2a570f5",
+        "sqlSha256": "20ed928c0e027d92996ad55ca250e92291d455afe3d9ced8b167461ac06257a8"
       },
       {
         "phase": "index",
@@ -115603,6 +115721,11 @@
       },
       {
         "phase": "trigger",
+        "object": "ue_legal_holds.ue_legal_hold_guard",
+        "sqlSha256": "ba140f9dff68b39dcbd73fb238db48f2ee9b39b70570f170d8784b7c57223893"
+      },
+      {
+        "phase": "trigger",
         "object": "grievance_procedural_exceptions.ue_lock_deadline_exception_source",
         "sqlSha256": "b1b0b82df025789a682f0b6c51b65abecac995c75af2498608d606809865a929"
       },
@@ -115663,8 +115786,23 @@
       },
       {
         "phase": "trigger",
+        "object": "ue_operational_incidents.ue_privacy_incident_closure_guard",
+        "sqlSha256": "1a549252dd1fa2134c59e78b39410f81adcb4b83e8744adf5fe258bbaf549952"
+      },
+      {
+        "phase": "trigger",
+        "object": "ue_privacy_incident_notices.ue_privacy_notice_guard",
+        "sqlSha256": "5e49a99ef59165cc4b11a545381e1f07631955b1b362b03165bc045dbcc092cd"
+      },
+      {
+        "phase": "trigger",
         "object": "ue_authority_requests.ue_record_deadline_capability",
         "sqlSha256": "d033fa91e04ebcdeab09727197325aa84c70fd2060ef48f78048bb9d3a55eade"
+      },
+      {
+        "phase": "trigger",
+        "object": "ue_retention_dispositions.ue_retention_disposition_guard",
+        "sqlSha256": "029be125db068ba6c13e4268e575b06894050d292f31c13454343ddfcb55b3ce"
       },
       {
         "phase": "trigger",
@@ -116148,6 +116286,11 @@
       },
       {
         "phase": "fk constraint",
+        "object": "ue_legal_holds.ue_legal_holds_organization_id_fkey",
+        "sqlSha256": "fba71325a18b0295033035374d2304b932ebe09cf1273935d62813b24f9d86eb"
+      },
+      {
+        "phase": "fk constraint",
         "object": "ue_member_lifecycle_events.ue_member_fact_org_fk",
         "sqlSha256": "7f21d55ad32d5c52319c55be12f25054940c713ec2e32f2ce891e2c6fc3173a1"
       },
@@ -116170,6 +116313,21 @@
         "phase": "fk constraint",
         "object": "ue_operational_incidents.ue_operational_incidents_organization_id_fkey",
         "sqlSha256": "7e1f146df22ef20f9d04f1ebc7fb47bb8024ae71c40b67f7e7ae97bc594009eb"
+      },
+      {
+        "phase": "fk constraint",
+        "object": "ue_privacy_incident_notices.ue_privacy_incident_notices_incident_id_fkey",
+        "sqlSha256": "c745ec57ff98b8c8c89695db2a55d585a2e1f1bf967632c7033ed9234e8572a9"
+      },
+      {
+        "phase": "fk constraint",
+        "object": "ue_privacy_incident_notices.ue_privacy_incident_notices_organization_id_fkey",
+        "sqlSha256": "b26d30bab1f420e36d14c3510b9725d6d252967fe51d38d96cd448af75f57ade"
+      },
+      {
+        "phase": "fk constraint",
+        "object": "ue_retention_dispositions.ue_retention_dispositions_organization_id_fkey",
+        "sqlSha256": "fc7a497f946088936d71ec3d58ccbf782567bacc300b6898082761496b6e8cc5"
       },
       {
         "phase": "fk constraint",
@@ -120388,6 +120546,11 @@
       },
       {
         "phase": "row security",
+        "object": "public.ue_legal_holds",
+        "sqlSha256": "aa243c4e46d4ecbf0d650918a9cc7d159e8f26948eda04b390224eccba27b240"
+      },
+      {
+        "phase": "row security",
         "object": "public.ue_member_identity_review_events",
         "sqlSha256": "463c155c88dda6ba6d7d6179d673e8a3c6a0084de8bd17bf1e9da81db8390522"
       },
@@ -120733,8 +120896,18 @@
       },
       {
         "phase": "row security",
+        "object": "public.ue_privacy_incident_notices",
+        "sqlSha256": "049ea46388d16a7a8ea0eaafd62fa09e71e802537196027a1ba8372d64b9a92c"
+      },
+      {
+        "phase": "row security",
         "object": "public.ue_reasoning_sessions",
         "sqlSha256": "91d8bd9f769ff0c7b3845abd7648111a2c18698a07fd4f0d44ecd52c67434ca8"
+      },
+      {
+        "phase": "row security",
+        "object": "public.ue_retention_dispositions",
+        "sqlSha256": "d3746ea7a9ceaa7d708113cdd21e52c46aa273241a6f82c383501c16d66b9796"
       },
       {
         "phase": "policy",
@@ -121068,6 +121241,11 @@
       },
       {
         "phase": "policy",
+        "object": "public.ue_legal_holds.ue_v2_insert",
+        "sqlSha256": "d707ccc5e32fa00db84127338dff7353031c23ddddb83df11f3de546efe3cd44"
+      },
+      {
+        "phase": "policy",
         "object": "public.ue_member_identity_review_events.ue_v2_insert",
         "sqlSha256": "3d9d25af8aee1f4539de01cfc7ac6127c19a0e7c4ab8afda61c34a388c93b72a"
       },
@@ -121085,6 +121263,16 @@
         "phase": "policy",
         "object": "public.ue_operational_incidents.ue_v2_insert",
         "sqlSha256": "395d91bcc5817ad8372dcf0cc834a56182b7235225cbf8c4262c364b15f14b97"
+      },
+      {
+        "phase": "policy",
+        "object": "public.ue_privacy_incident_notices.ue_v2_insert",
+        "sqlSha256": "8f9ffed8571b8fe2c443f8f2636d12e0a49ef2742aed9a2c8e58c7b40335ccfe"
+      },
+      {
+        "phase": "policy",
+        "object": "public.ue_retention_dispositions.ue_v2_insert",
+        "sqlSha256": "116cedc909bffed69ca1cda8e8bbd66b3aa71304e43cb18d1fd744bb4c3d6e9e"
       },
       {
         "phase": "policy",
@@ -121313,6 +121501,11 @@
       },
       {
         "phase": "policy",
+        "object": "public.ue_legal_holds.ue_v2_select",
+        "sqlSha256": "52071f0e8a34fb6c523e92d5188a478540347b1e8b5de01a852110b9fd124787"
+      },
+      {
+        "phase": "policy",
         "object": "public.ue_member_identity_review_events.ue_v2_select",
         "sqlSha256": "e2185647dd795eba2b7c1110e3d204322d34333af769675257d205142572dd81"
       },
@@ -121330,6 +121523,16 @@
         "phase": "policy",
         "object": "public.ue_operational_incidents.ue_v2_select",
         "sqlSha256": "6a143230a7eb838730e488a8b859cc8647e599280cae22592b1adc7cb60d343c"
+      },
+      {
+        "phase": "policy",
+        "object": "public.ue_privacy_incident_notices.ue_v2_select",
+        "sqlSha256": "1051c9556ac6c03bd7959f811df9fb661c44ffac75a606b580cd574806f331ae"
+      },
+      {
+        "phase": "policy",
+        "object": "public.ue_retention_dispositions.ue_v2_select",
+        "sqlSha256": "1c137f5ecc5fa67a2835528735e8db55f7c23fb632253e6b391720bd68189d69"
       },
       {
         "phase": "policy",
@@ -121523,8 +121726,18 @@
       },
       {
         "phase": "policy",
+        "object": "public.ue_legal_holds.ue_v2_update",
+        "sqlSha256": "ca487dfbcd918cd53591f7737468ac02cd53c36ee94f0d91e5503a69c3a214df"
+      },
+      {
+        "phase": "policy",
         "object": "public.ue_operational_incidents.ue_v2_update",
         "sqlSha256": "dad6dd13f06e72b8caf745db38af9839aaf76f30232ffe646e83021ea8c468a0"
+      },
+      {
+        "phase": "policy",
+        "object": "public.ue_privacy_incident_notices.ue_v2_update",
+        "sqlSha256": "b4881dc4114cec3b5ef8657a3025a1af128611aa5875ae3c0327cc5f1ff6efcc"
       },
       {
         "phase": "policy",
@@ -121733,6 +121946,11 @@
       },
       {
         "phase": "policy",
+        "object": "public.ue_legal_holds.ue_v2_verified_business_session",
+        "sqlSha256": "37ba362092be45c53b1b0911ae0bda301190f89440345752dad84cf6abce7a88"
+      },
+      {
+        "phase": "policy",
         "object": "public.ue_member_identity_review_events.ue_v2_verified_business_session",
         "sqlSha256": "0100b3b30154e0fffa3b67646a652834688e4e49196cfb91f7cb90ff71313781"
       },
@@ -121750,6 +121968,16 @@
         "phase": "policy",
         "object": "public.ue_operational_incidents.ue_v2_verified_business_session",
         "sqlSha256": "73eb4143ffe4e94569a74452727132293ae998e0839d640fc865cd4d9e10bac4"
+      },
+      {
+        "phase": "policy",
+        "object": "public.ue_privacy_incident_notices.ue_v2_verified_business_session",
+        "sqlSha256": "a00b1a187446b14782c5d4816eb12afce0a2b951f0ad0007cdfdf4a59191ccf1"
+      },
+      {
+        "phase": "policy",
+        "object": "public.ue_retention_dispositions.ue_v2_verified_business_session",
+        "sqlSha256": "c63052e3ee4b5d512f67d5e266a4dc9dd491eaee5b2d9d94ad9dbedbb4892507"
       },
       {
         "phase": "policy",
@@ -127183,6 +127411,12 @@
       },
       {
         "phase": "reset-table-acl",
+        "object": "public.ue_legal_holds",
+        "sqlSha256": "f336686efb56a883a7b0837a4ec79fded8f1c51913d25a3b3f4eeed541aa1984",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "reset-table-acl",
         "object": "public.ue_member_identity_review_events",
         "sqlSha256": "5ce88e2e153eb281b967303d2343784a822462e654cc4884f1c98dc6aa4d8d6b",
         "role": "ue_v2_owner"
@@ -127207,8 +127441,20 @@
       },
       {
         "phase": "reset-table-acl",
+        "object": "public.ue_privacy_incident_notices",
+        "sqlSha256": "0cfff0400f62e9028308948a63a7ce387aaaa34a775d6f2cea9058a021ebc6b4",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "reset-table-acl",
         "object": "public.ue_reasoning_sessions",
         "sqlSha256": "644a0dfc922b20ae272d0922f67c102d967baad4aab5f9eae26d485ea1fd4000",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "reset-table-acl",
+        "object": "public.ue_retention_dispositions",
+        "sqlSha256": "d77c4b3df2ac97616030cdfc101be2ffbabac7a272609115d34d9eff7489e636",
         "role": "ue_v2_owner"
       },
       {
@@ -132205,6 +132451,12 @@
       },
       {
         "phase": "reset-function-acl",
+        "object": "ue_legal_hold_guard()",
+        "sqlSha256": "fa1611d66137bfe1c079b289e1658fa5587ba3f34c8eb965b5364541cf110c60",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "reset-function-acl",
         "object": "ue_load_deadline_reminder(uuid,jsonb,boolean)",
         "sqlSha256": "555a64d13a1ac0212dcd466d5c1c15d6fd9f55a29676ba53028ffc5fb1bdf15c",
         "role": "nzila_auth_org_authority_reader"
@@ -132295,9 +132547,27 @@
       },
       {
         "phase": "reset-function-acl",
+        "object": "ue_privacy_incident_closure_guard()",
+        "sqlSha256": "6bcee70175028e2ffa7a9402fa86e2dcb14590410b3b5fcc8ec04b34a580b4e9",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "reset-function-acl",
+        "object": "ue_privacy_notice_guard()",
+        "sqlSha256": "2c28ab09ac5eadf0eba1394f11c25e0d47a78c5d8592318fa3019f15c3a27012",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "reset-function-acl",
         "object": "ue_queued_case_mail_context(uuid,text)",
         "sqlSha256": "d4027ed09b5489eb66516ab5623a7576e524795e47d6f722415053d617411ca8",
         "role": "nzila_auth_org_authority_reader"
+      },
+      {
+        "phase": "reset-function-acl",
+        "object": "ue_retention_disposition_guard()",
+        "sqlSha256": "0e4feb33ab9b9af9dcb257a31d01d5405ee421c665110f47c13cb4afa4d8c127",
+        "role": "ue_v2_owner"
       },
       {
         "phase": "reset-function-acl",
@@ -134843,6 +135113,12 @@
       },
       {
         "phase": "target-acl",
+        "object": "public.FUNCTION ue_legal_hold_guard()",
+        "sqlSha256": "24ca9c72c3e55c0e77b8e0ea59e4f421e0f6417ff21b79d21171e0ff95a50722",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "target-acl",
         "object": "public.FUNCTION ue_load_deadline_reminder(reminder_id uuid, candidate jsonb, dispatch_lock boolean)",
         "sqlSha256": "bd7d9493f0ded528a63d24598f03e0bceadad1c8e80b5572770da19bf3c6a3e0",
         "role": "nzila_auth_org_authority_reader"
@@ -134939,6 +135215,18 @@
       },
       {
         "phase": "target-acl",
+        "object": "public.FUNCTION ue_privacy_incident_closure_guard()",
+        "sqlSha256": "7f82acb883db35e6ce5b3a6b06163aad8151ed942c34504ef184fcbfa10e4587",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "target-acl",
+        "object": "public.FUNCTION ue_privacy_notice_guard()",
+        "sqlSha256": "8fdc761ce30943dae24a8245b2f0efaa938f009762506bd72bfb7e074c9cab1f",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "target-acl",
         "object": "public.FUNCTION ue_queued_case_mail_context(queue_id uuid, capability text)",
         "sqlSha256": "558c44adfd36f040480f35a6f28bed14fdd6e0aee0a6a8848cc4e8eac0b93b19",
         "role": "nzila_auth_org_authority_reader"
@@ -134948,6 +135236,12 @@
         "object": "public.FUNCTION ue_queued_case_mail_context(queue_id uuid, capability text)",
         "sqlSha256": "11e9e70182de8d738a7467f8b7a12816fecfa6145add38d674a47a2e9577e559",
         "role": "nzila_auth_org_authority_reader"
+      },
+      {
+        "phase": "target-acl",
+        "object": "public.FUNCTION ue_retention_disposition_guard()",
+        "sqlSha256": "d44d7cf41242b29735f54d49830f1715bb799c8113272c7210326f1f46ec9921",
+        "role": "ue_v2_owner"
       },
       {
         "phase": "target-acl",
@@ -146075,6 +146369,12 @@
       },
       {
         "phase": "target-acl",
+        "object": "public.TABLE ue_legal_holds",
+        "sqlSha256": "6c789b229b56dd4d3ceba03b894232a366c29da60c499dece0070dbe6154742e",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "target-acl",
         "object": "public.TABLE ue_member_identity_review_events",
         "sqlSha256": "81976e1d822500e6f30f391ea7a98b389308ecbce5a046805218abb9f66a31a7",
         "role": "ue_v2_owner"
@@ -146099,8 +146399,20 @@
       },
       {
         "phase": "target-acl",
+        "object": "public.TABLE ue_privacy_incident_notices",
+        "sqlSha256": "ed363ec5693bdeca4b8ba4b77ee35caf4329234525233c2073522bd45940afc6",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "target-acl",
         "object": "public.TABLE ue_reasoning_sessions",
         "sqlSha256": "5d1e5934ed31044c4088d5965514c7811a10f6e02551f8df593292b4689e3bcd",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "target-acl",
+        "object": "public.TABLE ue_retention_dispositions",
+        "sqlSha256": "b78394c2bbc3cb2b1fcbdcc7538c52e01881bebcd10abd1a7123d607708e6105",
         "role": "ue_v2_owner"
       },
       {
@@ -150160,7 +150472,7 @@
       }
     ]
   },
-  "managedGeometryArtifactSha256": "b1d72962b3ad506ea2ec86fa152dd8f98e4a2b4b7c6e56cc0d004ff8a3bb7c56",
+  "managedGeometryArtifactSha256": "827f899b9a3d5f4a6092b6fcf4cdbeec166d5947ba1004a1ef69a02bef1d7eca",
   "originalMetadata": {
     "receiptDigest": "d52fb15ed7b7312cf90c093b7d6bf585b4e8e11cfab1208544d72cf9327b6903",
     "metadataDigest": "dc87163c33687fe9083721978b7edb98dccc3920e2e9e29dc6e8c2d277e0a8d3",

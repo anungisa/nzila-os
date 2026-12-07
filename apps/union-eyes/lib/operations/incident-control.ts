@@ -4,6 +4,7 @@ import type { z } from 'zod'
 import type { RLSTx } from '@/lib/db/with-rls-context'
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
 import { requireOperationalAdministrator } from './control-authority'
+import { privacyNoticesResolved } from './privacy-notices'
 import {
   incidentAction,
   incidentInput,
@@ -166,9 +167,13 @@ export async function changeOperationalIncident(
   }
   if (input.action === 'close') {
     if (status !== 'remediated' || !remediation) return fail('invalid_transition')
-    // A required external notice remains unresolved here: this product does not dispatch it.
-    if (current.kind === 'privacy' && review?.decision !== 'notification_not_required')
-      return fail('privacy_review_required')
+    // A privacy incident closes when its review found no notification required, or when it requires notification and every
+    // notice prepared for it is resolved with a delivered one per recipient kind (lib/operations/privacy-notices.ts; the
+    // closure guard of platform 0128 decides the same at commit). An undetermined review never closes.
+    if (current.kind === 'privacy' && review?.decision !== 'notification_not_required') {
+      if (review?.decision !== 'notification_required') return fail('privacy_review_required')
+      if (!(await privacyNoticesResolved(tx, actor.organizationId, id))) return fail('privacy_notices_unresolved')
+    }
     status = 'closed'
   }
   const [changed] = rows<Incident>(

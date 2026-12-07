@@ -26,6 +26,7 @@ import { ingestionBatches } from '@/db/schema/ingestion-schema';
 import { ingestGrievanceBatch, batchOutcomeDigest, recordStatusTransition, settledRecordIndexesSql, caseAuthorityRefusal, type IngestionOptions, type IngestionResult } from './batch-ingest';
 import { canonicalImportJson, computeRecordFingerprint, importMappingDigest, IMPORT_PRIVACY_LABELS, type ImportValueMapping, type IngestionGrievanceRecord } from './validation-pipeline';
 import type { ReconciliationReason } from './historical-accounting';
+import { legalHoldSql, retentionDaysSql } from '@/lib/retention/sql';
 
 export type ReconciliationDecision = 'replay' | 'keep_platform' | 'reject';
 
@@ -118,7 +119,8 @@ export async function openReconciliationItemForReview(input: { organizationId: s
   return { ...summary(row), sourcePayload: sourcePayload as unknown as Record<string, unknown>, sourceExpiredAt: null };
 }
 
-/** Days a resolved item keeps its source before it may be expired; the storage guard (platform 0126) enforces the same period. */
+/** The product floor: days a resolved item keeps its source before it may be expired. An adopted retention policy may lengthen it and a
+ * legal hold suspends it (platform 0128); the storage guard enforces the same. */
 export const IMPORT_SOURCE_RETENTION_DAYS = 180;
 const EXPIRED_SOURCE = 'expired:retention-v1';
 
@@ -133,7 +135,8 @@ export async function expireRetainedImportSources(input: { organizationId: strin
     SET source_ciphertext = ${EXPIRED_SOURCE}, source_expired_at = clock_timestamp(), source_expired_by = ${input.actorId}
     WHERE organization_id = ${input.organizationId}::uuid AND batch_id = ${input.batchId}::uuid
       AND state = 'resolved' AND source_expired_at IS NULL
-      AND resolved_at <= clock_timestamp() - make_interval(days => ${IMPORT_SOURCE_RETENTION_DAYS})
+      AND resolved_at <= clock_timestamp() - make_interval(days => ${retentionDaysSql(sql`organization_id`, 'import_held_source', IMPORT_SOURCE_RETENTION_DAYS)})
+      AND NOT ${legalHoldSql(sql`organization_id`, 'import_held_source', sql`batch_id`)}
     RETURNING id::text AS id
   `)) as unknown as Array<{ id: string }>;
   if (expired.length > 0)

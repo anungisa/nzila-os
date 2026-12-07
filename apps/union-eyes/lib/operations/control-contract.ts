@@ -61,7 +61,8 @@ export class OperationalControlError extends Error {
       | 'conflict'
       | 'invalid_transition'
       | 'owner_unavailable'
-      | 'privacy_review_required',
+      | 'privacy_review_required'
+      | 'privacy_notices_unresolved',
   ) {
     super(`Operational control refused: ${code}`)
   }

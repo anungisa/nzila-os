@@ -75,7 +75,9 @@ export const ueOperationalIncidents = pgTable(
     ),
     privacyClose: check(
       'ue_operational_incidents_privacy_close_check',
-      sql`${t.status}<>'closed' OR ${t.kind}<>'privacy' OR COALESCE(${t.privacyReview}->>'decision'='notification_not_required',false)`,
+      // Platform 0128: a privacy incident requiring notification may close; ue_privacy_incident_closure_guard decides when.
+      sql`${t.status}<>'closed' OR ${t.kind}<>'privacy'
+  OR COALESCE(${t.privacyReview}->>'decision' IN ('notification_not_required','notification_required'),false)`,
     ),
   }),
 )

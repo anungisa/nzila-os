@@ -550,7 +550,7 @@ describe.skipIf(!URL)('operational controls on a dedicated real canonical Postgr
           evidence: 'No external notices dispatched',
         }),
       ),
-    ).rejects.toMatchObject({ code: 'privacy_review_required' })
+    ).rejects.toMatchObject({ code: 'privacy_notices_unresolved' })
   })
   it('reads only purpose-granted aggregate diagnostics from a verified platform session; grant expiry/revocation and legacy scopes deny', async () => {
     const grant = await granted()

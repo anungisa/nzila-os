@@ -6,6 +6,7 @@
  * ingest at the database (the receipt guard refuses a claim on a revoked source); cases, links and receipts that already
  * exist are kept. A mapping version is immutable: a change is a new version, and a receipt keeps the version it ran.
  */
+import { legalHoldSql, retentionDaysSql } from '@/lib/retention/sql';
 import { sql } from 'drizzle-orm'
 import type { MappingRuleDefinition } from './inbound-mapping'
 import type { RLSTx } from '@/lib/db/with-rls-context'
@@ -156,7 +157,8 @@ export async function expireRetainedInboundPayloads(
     WHERE s.organization_id = ${input.organizationId}::uuid AND s.source_key = ${input.sourceKey}
       AND d.organization_id = s.organization_id AND d.source_id = s.id
       AND d.status = 'executed' AND d.payload_expired_at IS NULL
-      AND d.executed_at <= clock_timestamp() - make_interval(days => ${INBOUND_PAYLOAD_RETENTION_DAYS})
+      AND d.executed_at <= clock_timestamp() - make_interval(days => ${retentionDaysSql(sql`d.organization_id`, 'inbound_payload', INBOUND_PAYLOAD_RETENTION_DAYS)})
+      AND NOT ${legalHoldSql(sql`d.organization_id`, 'inbound_payload', sql`d.source_id`)}
     RETURNING d.id::text`))
   if (expired.length > 0)
     await persistAtomicAudit(tx, {

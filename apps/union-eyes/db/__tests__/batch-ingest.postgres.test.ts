@@ -892,6 +892,27 @@ describe.skipIf(!URL)('the batch ingestion over the real grievance, document and
       .rejects.toThrow(/UE_INGESTION_RECONCILIATION_SOURCE_IMMUTABLE/)
     await expect(admin.query(`DELETE FROM ue_ingestion_reconciliation_items WHERE id = $1`, [h3.id])).rejects.toThrow(/UE_INGESTION_RECONCILIATION_RETAINED/)
     expect(await expire()).toEqual({ expired: 0, retentionDays: 180 })
+
+    // A legal hold over this batch's held sources suspends disposal whoever writes (platform 0128); releasing it, by another
+    // administrator, lets the due source expire.
+    const h5 = (await items(heldBatch))[3]
+    expect(h5).toMatchObject({ external_case_id: 'H-5', state: 'resolved' })
+    const { placeLegalHold, releaseLegalHold } = await import('@/lib/retention/legal-holds')
+    await admin.query('BEGIN')
+    await admin.query(`SET LOCAL session_replication_role = replica`)
+    await admin.query(`UPDATE ue_ingestion_reconciliation_items SET resolved_at = resolved_at - interval '181 days', decided_at = decided_at - interval '181 days' WHERE id = $1`, [h5.id])
+    await admin.query('COMMIT')
+    const hold = await runAs(REVIEWER, ORG, () => placeLegalHold(state.tx as RLSTx, { organizationId: ORG, userId: REVIEWER }, {
+      dataClasses: ['import_held_source'], resourceIds: [heldBatch], reason: 'Preserve the extract for a synthetic dispute', legalAuthority: 'Synthetic order' }))
+    await expect(expireDirectly(h5.id)).rejects.toThrow(/UE_INGESTION_RECONCILIATION_RETENTION_REFUSED/)
+    expect(await expire()).toEqual({ expired: 0, retentionDays: 180 })
+    const { runRetention } = await import('@/lib/retention/disposition')
+    const held = await runAs(REVIEWER, ORG, () => runRetention(state.tx as RLSTx, { organizationId: ORG, userId: REVIEWER }))
+    expect(held.receipts.find((r) => r.dataClass === 'import_held_source')).toMatchObject({ eligible: 1, held: 1, disposed: 0 })
+    await runAs(IMPORTER, ORG, () => releaseLegalHold(state.tx as RLSTx, { organizationId: ORG, userId: IMPORTER }, hold.id, { reason: 'The synthetic dispute was settled' }))
+    const released = await runAs(REVIEWER, ORG, () => runRetention(state.tx as RLSTx, { organizationId: ORG, userId: REVIEWER }))
+    expect(released.receipts.find((r) => r.dataClass === 'import_held_source')).toMatchObject({ eligible: 1, held: 0, disposed: 1 })
+    expect((await rows(`SELECT source_ciphertext FROM ue_ingestion_reconciliation_items WHERE id = $1`, [h5.id]))[0].source_ciphertext).toBe('expired:retention-v1')
   })
 
   it('keeps a historical representative as history only by a reviewer decision, and an import never confers authority', async () => {

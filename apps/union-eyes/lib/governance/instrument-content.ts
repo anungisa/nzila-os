@@ -6,10 +6,14 @@
 import type { z } from 'zod'
 import { RIGHTS_POLICY_KEY, rightsPolicySchema } from '@/lib/membership/lifecycle/rights-policy'
 import { GOVERNED_MATTER_POLICY_KEY, governedMatterPolicySchema } from '@/lib/governed-matters/rules'
+import { COMMUNICATION_POLICY_KEY, communicationPolicySchema } from '@/lib/notifications/communication-policy'
+import { RETENTION_POLICY_KEY, retentionPolicySchema } from '@/lib/retention/policy'
 
 const POLICY_CONTENT: Readonly<Record<string, z.ZodTypeAny>> = {
   [RIGHTS_POLICY_KEY]: rightsPolicySchema,
   [GOVERNED_MATTER_POLICY_KEY]: governedMatterPolicySchema,
+  [COMMUNICATION_POLICY_KEY]: communicationPolicySchema,
+  [RETENTION_POLICY_KEY]: retentionPolicySchema,
 }
 
 /** The reason a policy version's content would be unreadable, or null when it is readable (or its key has no platform reader). */

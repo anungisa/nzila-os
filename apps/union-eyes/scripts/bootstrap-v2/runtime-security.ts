@@ -449,6 +449,10 @@ export async function* iterateRuntimeSecurityReports(
     ue_ingestion_historical_artefacts: { family: 'deadline', classification: 'documentary', source_value: { toPostgres: () => '{}', toJSON: () => ({}) }, source_digest: 'e'.repeat(64), source_occurred_at: '2025-01-01T00:00:00Z' },
     ue_ingestion_reconciliation_items: { reason_code: 'UNSUPPORTED_FIELD', detail: { toPostgres: () => '{}', toJSON: () => ({}) }, source_ciphertext: 'c'.repeat(32), record_fingerprint: 'f'.repeat(64), state: 'open' },
     // Emergency break-glass (platform 0125): an unreviewed declaration, its review due after it.
+    // Legal holds, disposition receipts and privacy notices (platform 0128): a placed hold, a receipt, a prepared notice.
+    ue_legal_holds: { data_classes: ['import_held_source'], resource_ids: null, reason: 'Synthetic preservation order for admission', legal_authority: 'Synthetic order', released_by: null, released_at: null, release_reason: null },
+    ue_retention_dispositions: { data_class: 'import_held_source', policy_source: 'procedural_floor', retain_days: 180, eligible: 0, disposed: 0, held: 0 },
+    ue_privacy_incident_notices: { recipient_kind: 'supervisory_authority', recipient_scope: 'Synthetic authority', content_digest: 'b'.repeat(64), approved_by: null, approved_at: null, delivered_by: null, delivered_at: null, delivery_method: null, delivery_evidence: null, failed_at: null, failure_reason: null, acknowledged_at: null, acknowledgment_evidence: null },
     ue_support_emergency_access: { justification: 'Synthetic emergency justification for admission', declared_at: '2025-01-01T00:00:00Z', review_due_at: '2025-01-08T00:00:00Z' },
     ue_authority_resource_relationships: { origin: 'explicit' },
     // Procedural rules (platform 0090): values pinned to the tables' CHECK constraints.

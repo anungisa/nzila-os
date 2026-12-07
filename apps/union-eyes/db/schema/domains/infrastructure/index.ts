@@ -100,3 +100,4 @@ export {
 export { ueSupportAccessGrants, type UeSupportAccessGrant, ueSupportEmergencyAccess, type UeSupportEmergencyAccess } from './support-access';
 
 export { ueOperationalIncidents } from './operational-controls';
+export { ueLegalHolds, ueRetentionDispositions, uePrivacyIncidentNotices, type UeLegalHold, type UeRetentionDisposition, type UePrivacyIncidentNotice } from './retention';

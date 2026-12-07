@@ -4,17 +4,17 @@
   "scope": "app/api mutation exports (POST/PUT/PATCH/DELETE)",
   "proxyAuthenticatesApi": false,
   "summary": {
-    "mutationExports": 1029,
+    "mutationExports": 1034,
     "byClass": {
       "CAPABILITY_TOKEN": 22,
-      "GUARDED_SESSION": 716,
+      "GUARDED_SESSION": 721,
       "PUBLIC_INTAKE_GUARDED": 4,
       "PUBLIC_REGISTRY": 3,
       "REFUSAL_STUB": 281,
       "SIGNED_OR_SECRET": 1,
       "UNCLASSIFIED": 2
     },
-    "guardedWithRouteTest": 612,
+    "guardedWithRouteTest": 617,
     "guardedWithoutRouteTest": 104,
     "unclassified": [],
     "reviewedUnclassified": [
@@ -476,6 +476,18 @@
       "testFiles": 1
     },
     {
+      "route": "/api/admin/operations/incidents/[id]/notices/[noticeId]",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
+      "testFiles": 1
+    },
+    {
+      "route": "/api/admin/operations/incidents/[id]/notices",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
+      "testFiles": 1
+    },
+    {
       "route": "/api/admin/operations/incidents/[id]",
       "method": "POST",
       "class": "GUARDED_SESSION",
@@ -576,6 +588,24 @@
       "method": "PUT",
       "class": "GUARDED_SESSION",
       "testFiles": 3
+    },
+    {
+      "route": "/api/admin/retention/legal-holds/[id]/release",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
+      "testFiles": 1
+    },
+    {
+      "route": "/api/admin/retention/legal-holds",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
+      "testFiles": 1
+    },
+    {
+      "route": "/api/admin/retention",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
+      "testFiles": 1
     },
     {
       "route": "/api/admin/roles/batch",
