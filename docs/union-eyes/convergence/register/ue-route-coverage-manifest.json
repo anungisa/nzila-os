@@ -1,8 +1,8 @@
 {
  "register": "UE-CONV-K-008",
  "summary": {
-  "routes": 1178,
-  "mutating": 824,
+  "routes": 1181,
+  "mutating": 826,
   "kernel": 118,
   "byGuard": {
    "ADMIN_AUTH": 7,
@@ -16,7 +16,7 @@
    "ROLE_AUTH": 104,
    "SESSION_AUTH": 67,
    "WEBHOOK_SIGNATURE": 5,
-   "WITH_API": 553,
+   "WITH_API": 556,
    "WITH_API_PUBLIC": 2
   },
   "mutatingByGuard": {
@@ -31,11 +31,11 @@
    "ROLE_AUTH": 56,
    "SESSION_AUTH": 40,
    "WEBHOOK_SIGNATURE": 5,
-   "WITH_API": 374
+   "WITH_API": 376
   },
   "mutatingByAudit": {
    "ATOMIC": 181,
-   "ATOMIC_SERVICE": 248,
+   "ATOMIC_SERVICE": 250,
    "COMPUTE_ONLY": 34,
    "CRUD_ATOMIC": 80,
    "EXEMPT_BALLOT_SECRECY": 2,
@@ -49,7 +49,7 @@
    "CRUD_TENANT_TX": 80,
    "NONE": 386,
    "SYSTEM_CONTEXT": 59,
-   "TENANT_TX": 298
+   "TENANT_TX": 300
   }
  },
  "routes": [
@@ -1477,6 +1477,44 @@
    "subordinate": null,
    "data": "NONE",
    "audit": "NONE"
+  },
+  {
+   "route": "admin/tenant-exit/programmes/[id]/parts/[sequence]/route.ts",
+   "methods": [
+    "GET"
+   ],
+   "mutating": false,
+   "guard": "WITH_API",
+   "kernel": false,
+   "subordinate": null,
+   "data": "TENANT_TX",
+   "audit": "READ_ONLY"
+  },
+  {
+   "route": "admin/tenant-exit/programmes/[id]/route.ts",
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "mutating": true,
+   "guard": "WITH_API",
+   "kernel": false,
+   "subordinate": null,
+   "data": "TENANT_TX",
+   "audit": "ATOMIC_SERVICE"
+  },
+  {
+   "route": "admin/tenant-exit/programmes/route.ts",
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "mutating": true,
+   "guard": "WITH_API",
+   "kernel": false,
+   "subordinate": null,
+   "data": "TENANT_TX",
+   "audit": "ATOMIC_SERVICE"
   },
   {
    "route": "admin/update-role/route.ts",

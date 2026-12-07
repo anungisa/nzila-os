@@ -101,3 +101,4 @@ export { ueSupportAccessGrants, type UeSupportAccessGrant, ueSupportEmergencyAcc
 
 export { ueOperationalIncidents } from './operational-controls';
 export { ueLegalHolds, ueRetentionDispositions, uePrivacyIncidentNotices, type UeLegalHold, type UeRetentionDisposition, type UePrivacyIncidentNotice } from './retention';
+export { ueTenantExitProgrammes, ueTenantExitExportParts, type UeTenantExitProgramme, type UeTenantExitExportPart } from './tenant-exit-programmes';

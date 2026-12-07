@@ -41,7 +41,8 @@
     "ue_ingestion_reconciliation_items",
     "ue_support_emergency_access",
     "ue_operational_incidents",
-    "ue_legal_holds"
+    "ue_legal_holds",
+    "ue_tenant_exit_export_parts"
   ],
   "reads": [
     {
@@ -789,6 +790,22 @@
       "sha256": "5aacbd7ddeef10717a2ef5991d3c5f7e0b05cbcefccf5383ee5e2045801066ef"
     },
     {
+      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_tenant_exit_export_parts,ue_tenant_exit_programmes:tables",
+      "sha256": "dc87f3fb157a4e48753f1dd6e23792690721b421891d183f7280eb9d8c85a44a"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_tenant_exit_export_parts,ue_tenant_exit_programmes:functions",
+      "sha256": "63688e30016c1da71a6a235ddd525b5c9c3fe60388f0af104b5992def6998384"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_tenant_exit_export_parts,ue_tenant_exit_programmes:constraints",
+      "sha256": "8f6fce8e9e34bcef78c5aab6e059803340d432b71ab2ce650ac88790d7535028"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_tenant_exit_export_parts,ue_tenant_exit_programmes:triggers",
+      "sha256": "f840e7943c62ffdef0d12937d8f5a9fa55b312f7108eb1079a62ef8678bc5c63"
+    },
+    {
       "identity": "external-read:role",
       "sha256": "3941dc802b5f9e88cd102557f518b4c99750e05a2224ab4fd304d040aaea7812"
     },
@@ -822,16 +839,21 @@
     },
     {
       "identity": "complete-companion-source-geometry",
-      "sha256": "aed1e8833d07b60d3a16e2faafccc81625469de5e5221e143356a1ba0356b2d7"
+      "sha256": "0ea338613002fc13f39f16677730643a8b20fab9185e9e31a57a054352e1b41c"
     }
   ],
-  "previousContractSha256": "82cf90f54d90e9d7a67b2b4478bcf58f3e39732e6a455ea6baf6915607953cdf",
+  "previousContractSha256": "abcb17f72dc0d6da467ef223e3de03f1da7c774fa2bab6cba4d962eaad9ea4e1",
   "reviewedDelta": {
-    "priorReads": 175,
-    "currentReads": 175,
-    "addedReadIdentities": [],
+    "priorReads": 195,
+    "currentReads": 199,
+    "addedReadIdentities": [
+      "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_tenant_exit_export_parts,ue_tenant_exit_programmes:tables",
+      "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_tenant_exit_export_parts,ue_tenant_exit_programmes:functions",
+      "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_tenant_exit_export_parts,ue_tenant_exit_programmes:constraints",
+      "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_tenant_exit_export_parts,ue_tenant_exit_programmes:triggers"
+    ],
     "replacedReadIdentities": [
-      "companion:survey-anonymity"
+      "complete-companion-source-geometry"
     ],
     "removedReadIdentities": [],
     "orderedMultiplicitiesPreserved": true,

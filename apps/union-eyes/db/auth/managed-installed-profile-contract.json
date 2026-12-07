@@ -148,16 +148,18 @@
       "public.ue_support_access_grants",
       "public.ue_support_emergency_access",
       "public.ue_tenant_exit_artifacts",
+      "public.ue_tenant_exit_export_parts",
+      "public.ue_tenant_exit_programmes",
       "public.ue_tenant_exit_requests",
       "public.user_signatures",
       "public.workplace_incidents"
     ],
-    "programmesSha256": "abd71a007e905b34dbc7e4a3b532857962827b1ff8d3d10f3910dc58913ae78d",
-    "sourceSha256": "6d16b44470c542f2fd83c58b401fd0c8821eca626f4f9f6409c71bd9fa6d5b6c",
-    "schemaTypesSha256": "b61e7dee466864a2a2e73d80771c0e60be703d348ce5660b1c794d99f8095841",
-    "physicalSourceSha256": "42ffdfff41ddb9127ddabbe9dee464495b13eaeb84f4524d664fe0f774b25ef4"
+    "programmesSha256": "007ac0de87a9893a51e841af29c5485b3d0e9a4e317f41ed0f2f19ad2f5b1d94",
+    "sourceSha256": "f1cd74253fd44ea06e9466b979bd9e9be4f59784ec1c515ade54e158fe93a692",
+    "schemaTypesSha256": "48f47e7d8f706fb219497f3bd3c4caaf072297e420f6481f2fbc211a22ef3258",
+    "physicalSourceSha256": "9b9fe2162628a11790872e8bd049c6828fa7b992176a69475e8e8d5c80729378"
   },
-  "freshGeometryArtifactSha256": "0b9481bf14c9a9a22e99de3f0804e2f8d8819cec17dfdc236c6669dad2e450ab",
+  "freshGeometryArtifactSha256": "bd8f548ebe862b9fa5f39ed1c13dee17d024c99201fd0f706927072a18a0e8dd",
   "predecessorGeometryArtifactSha256": "9628f2db1f176a8f73344d195e3d309ec4e4d25d2e53d7ec53dec38d9fba6c39",
   "geometryInputs": {
     "baseline": {
@@ -105681,6 +105683,26 @@
       },
       {
         "phase": "function",
+        "object": "ue_tenant_exit_export_part_guard()",
+        "sqlSha256": "9cc9e1ecfdfacd5c13d2222909a4ea0bc7a01ed10afc1ca18da21f9aedaa4f89"
+      },
+      {
+        "phase": "function",
+        "object": "ue_tenant_exit_export_part_guard()",
+        "sqlSha256": "debe5ae9766f5b6600f77dd1eeb8dcb0abb3f4c8b74912611b73205dde828536"
+      },
+      {
+        "phase": "function",
+        "object": "ue_tenant_exit_programme_guard()",
+        "sqlSha256": "1d7319c78c7b9f511511cc774644c94506153d4d2c4c26cf0b6908f6896c72be"
+      },
+      {
+        "phase": "function",
+        "object": "ue_tenant_exit_programme_guard()",
+        "sqlSha256": "13d024e32a8fe52616193ad1e348730053b1afe823106a30c7c050ca25fcf67a"
+      },
+      {
+        "phase": "function",
         "object": "ue_tenant_exit_write_guard()",
         "sqlSha256": "3e9e1e6a4d659283705fabecab9287f52058a5c1a3da651dd8b4ed4347c6e2d3"
       },
@@ -113791,6 +113813,36 @@
       },
       {
         "phase": "table",
+        "object": "public.ue_tenant_exit_export_parts",
+        "sqlSha256": "7115d6fb87e2cb2bbc22dbee68e3c72c10cbd5d17eec0aa6e0b28b2493183560"
+      },
+      {
+        "phase": "table",
+        "object": "public.ue_tenant_exit_export_parts",
+        "sqlSha256": "e1dd6a34365c1c6bab2fbe452fa63e343c1b17d1ea7c3ad8d8f18ada08b459cd"
+      },
+      {
+        "phase": "table",
+        "object": "public.ue_tenant_exit_export_parts",
+        "sqlSha256": "58207552b699824d9f50ee5a55e1ccd23a1a2f057d79677c196f3ae8f8135ffc"
+      },
+      {
+        "phase": "table",
+        "object": "public.ue_tenant_exit_programmes",
+        "sqlSha256": "fc41e39e744697192d4c3adb8c94b336ec0f33492b7daf2a68c0b5c2b94d8125"
+      },
+      {
+        "phase": "table",
+        "object": "public.ue_tenant_exit_programmes",
+        "sqlSha256": "65cb6c84351a340232a77c5f650f267bc404d1d9de8c09462b5a29f624c23ed3"
+      },
+      {
+        "phase": "table",
+        "object": "public.ue_tenant_exit_programmes",
+        "sqlSha256": "69582f9867b948e1ee27ec2faf46a564d7bf92f66bc8148210ad46b7359b1362"
+      },
+      {
+        "phase": "table",
         "object": "public.ue_tenant_exit_requests",
         "sqlSha256": "f257a458969d05aebbc397f3dcc8a13f8f4792f51ecb08025909a04cd8047397"
       },
@@ -114636,6 +114688,26 @@
       },
       {
         "phase": "constraint",
+        "object": "ue_tenant_exit_export_parts.ue_tenant_exit_export_parts_pkey",
+        "sqlSha256": "f5b31c0ea0af2293cb46acdf402b830b7b95d1324523e5e7d9261d6471acc88d"
+      },
+      {
+        "phase": "constraint",
+        "object": "ue_tenant_exit_export_parts.ue_tenant_exit_export_parts_sequence_uq",
+        "sqlSha256": "c5f194caea3ed66a3a29b72818d48c28b9cfbde997f7881a9307849c8cd9ac46"
+      },
+      {
+        "phase": "constraint",
+        "object": "ue_tenant_exit_programmes.ue_tenant_exit_programmes_operation_uq",
+        "sqlSha256": "b36e99c5da17d216b4a3099e7ed93dd735b38d42f10b99534b9c0e021ea62765"
+      },
+      {
+        "phase": "constraint",
+        "object": "ue_tenant_exit_programmes.ue_tenant_exit_programmes_pkey",
+        "sqlSha256": "4571993f1542f4a464cf5ea3fd308ac36164b3518304c32f10f92dd34ad7e99c"
+      },
+      {
+        "phase": "constraint",
         "object": "ue_tenant_exit_requests.ue_tenant_exit_requests_pkey",
         "sqlSha256": "feb5e58b3d1f255269707c19cc1e0110c001a6e6d9c548c36e36cd85dd00b90a"
       },
@@ -115188,6 +115260,16 @@
         "phase": "index",
         "object": "public.ue_v2_ue_support_emergency_ue_support_emer_5e8d4c725f95",
         "sqlSha256": "b64725e88972d4267179bd649d2972056895e29df806ea453bb3b3c5affc2be8"
+      },
+      {
+        "phase": "index",
+        "object": "public.ue_v2_ue_tenant_exit_expor_ue_tenant_exit__b940f6c1424f",
+        "sqlSha256": "ba601e1a888e64c5e356930dc7d3f56ca882b05eed0f6818088b43184dd6e321"
+      },
+      {
+        "phase": "index",
+        "object": "public.ue_v2_ue_tenant_exit_progr_ue_tenant_exit__1f52932443eb",
+        "sqlSha256": "259da5671afd4cb4c8d7a223b30ad1c15756c5c9072eddef524c63d3e6e59641"
       },
       {
         "phase": "index",
@@ -115846,6 +115928,16 @@
       },
       {
         "phase": "trigger",
+        "object": "ue_tenant_exit_export_parts.ue_tenant_exit_export_part_guard",
+        "sqlSha256": "4169de98d670afa25538b3eee2cd0bcc14de39dbd6e7ab059a594effb3b9e7f0"
+      },
+      {
+        "phase": "trigger",
+        "object": "ue_tenant_exit_programmes.ue_tenant_exit_programme_guard",
+        "sqlSha256": "61fcfe1c2b5854c70e1838a3b3576a68f4274db4fcb1b4cfffcc418b6d5243a2"
+      },
+      {
+        "phase": "trigger",
         "object": "audit_logs.ue_tenant_exit_receipt_audit_immutable",
         "sqlSha256": "5b4c3fb8769237bd5c63bdcbfd65be2a17a29a60c868be6ceff161e29209f34a"
       },
@@ -116338,6 +116430,26 @@
         "phase": "fk constraint",
         "object": "ue_support_emergency_access.ue_support_emergency_access_incident_fk",
         "sqlSha256": "5e1d3544476ddbdf57048808f9a8edf93ef02be589fd437bbe5fcba78b7b37bd"
+      },
+      {
+        "phase": "fk constraint",
+        "object": "ue_tenant_exit_export_parts.ue_tenant_exit_export_parts_organization_id_fkey",
+        "sqlSha256": "fbd3eb8ccb3ce2325a77734182ded8e288a8db3ca09d28598a588416f670b689"
+      },
+      {
+        "phase": "fk constraint",
+        "object": "ue_tenant_exit_export_parts.ue_tenant_exit_export_parts_programme_id_fkey",
+        "sqlSha256": "497b3b3facb649988c68ad6d4756fdb6ae14894eef1d9b70ff0994f17248d4be"
+      },
+      {
+        "phase": "fk constraint",
+        "object": "ue_tenant_exit_programmes.ue_tenant_exit_programmes_approval_request_id_fkey",
+        "sqlSha256": "6b78b6a2d3fa5d39db4bbb99f6307ee5956857c5fc58888eba66ed06b37bab2e"
+      },
+      {
+        "phase": "fk constraint",
+        "object": "ue_tenant_exit_programmes.ue_tenant_exit_programmes_organization_id_fkey",
+        "sqlSha256": "72a704fc1b3c8397923d09d69cc769a6c16631382a110e6459a3e51d2ba6cbf4"
       },
       {
         "phase": "row security",
@@ -120961,6 +121073,16 @@
       },
       {
         "phase": "row security",
+        "object": "public.ue_tenant_exit_export_parts",
+        "sqlSha256": "81101286df676c35240772828c5444022bf8c708e8a6c82a8b0f0c6fbbb46eba"
+      },
+      {
+        "phase": "row security",
+        "object": "public.ue_tenant_exit_programmes",
+        "sqlSha256": "1c6583372df5fdc287800346195b86a8d5ecc0459205ed3ba0c4342f8a089e8b"
+      },
+      {
+        "phase": "row security",
         "object": "public.ue_tenant_exit_requests",
         "sqlSha256": "383a7c29ce31b9567d4e724f36b903438c05663cfd3ace801102827cc9cfd7bb"
       },
@@ -121291,6 +121413,16 @@
       },
       {
         "phase": "policy",
+        "object": "public.ue_tenant_exit_export_parts.ue_v2_insert",
+        "sqlSha256": "8dd16c42785a0d8f007b2c5c80c98113cfc75cf7017665d33a4941347833f948"
+      },
+      {
+        "phase": "policy",
+        "object": "public.ue_tenant_exit_programmes.ue_v2_insert",
+        "sqlSha256": "57a649e7f92733ee66a5258fb251f66df5e6aaa011e8f7bfc32116fa8253f244"
+      },
+      {
+        "phase": "policy",
         "object": "public.ue_tenant_exit_requests.ue_v2_insert",
         "sqlSha256": "4b5d2796fd4a57397a358b9e1f1a3674e10464d945fd7e09b38277ecca3bc3d5"
       },
@@ -121551,6 +121683,16 @@
       },
       {
         "phase": "policy",
+        "object": "public.ue_tenant_exit_export_parts.ue_v2_select",
+        "sqlSha256": "3d8f515ed9c75907b5644b96735c4cbc8ac40b8a7b5b350957055d80045f9119"
+      },
+      {
+        "phase": "policy",
+        "object": "public.ue_tenant_exit_programmes.ue_v2_select",
+        "sqlSha256": "ed7540f9d68e637ee683cf489734a8571a42a2bd506595d0987960e02276574a"
+      },
+      {
+        "phase": "policy",
         "object": "public.ue_tenant_exit_requests.ue_v2_select",
         "sqlSha256": "b20836d25726bad52abda4fcf5164fc5fb1bb674c9dfe9988e26c29b30770209"
       },
@@ -121748,6 +121890,11 @@
         "phase": "policy",
         "object": "public.ue_support_emergency_access.ue_v2_update",
         "sqlSha256": "1c716a83412eb040f1832e2ca579849d3fd9a6579121965486594ebc829c0924"
+      },
+      {
+        "phase": "policy",
+        "object": "public.ue_tenant_exit_programmes.ue_v2_update",
+        "sqlSha256": "0ad5111764f13b98ef5b7cecc88f6d428fe48dd207c3360769b83ac9a436c7eb"
       },
       {
         "phase": "policy",
@@ -121993,6 +122140,16 @@
         "phase": "policy",
         "object": "public.ue_tenant_exit_artifacts.ue_v2_verified_business_session",
         "sqlSha256": "a594359ac40f4cf1fd76783c9d8abf7e4ce96d180f45b52d83d3dc8a7e6459e9"
+      },
+      {
+        "phase": "policy",
+        "object": "public.ue_tenant_exit_export_parts.ue_v2_verified_business_session",
+        "sqlSha256": "437497c96185eaf89a19e390ec60d90df50471553fc51111cc558db6b134a98e"
+      },
+      {
+        "phase": "policy",
+        "object": "public.ue_tenant_exit_programmes.ue_v2_verified_business_session",
+        "sqlSha256": "e3e71331ec24b8552a6a355eddae2272406be2fea0a52c92478dbb3d478c4fa2"
       },
       {
         "phase": "policy",
@@ -127477,6 +127634,18 @@
       },
       {
         "phase": "reset-table-acl",
+        "object": "public.ue_tenant_exit_export_parts",
+        "sqlSha256": "35abb8a7fdf553545f22131232681f528aac60d79793718bda493e1d48f99cb1",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "reset-table-acl",
+        "object": "public.ue_tenant_exit_programmes",
+        "sqlSha256": "8118f9dc9e4908f0fc61ea52dc8c78ddfcd880ff57431374f7eb80132481680b",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "reset-table-acl",
         "object": "public.ue_tenant_exit_requests",
         "sqlSha256": "3428dc0ca775e4f4b189f5d155930401a06be95a3e8d16b4acc037833b4efbfe",
         "role": "ue_v2_owner"
@@ -132631,6 +132800,18 @@
       },
       {
         "phase": "reset-function-acl",
+        "object": "ue_tenant_exit_export_part_guard()",
+        "sqlSha256": "b2132f43c54f45cebb272756e21c5eb0a599892796bef3dcc547800e4451e947",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "reset-function-acl",
+        "object": "ue_tenant_exit_programme_guard()",
+        "sqlSha256": "5c5e44c38551b6cc69ce51bbb3b4982a5f0cdf2a0339ad7c4e039997f79e93cd",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "reset-function-acl",
         "object": "ue_tenant_exit_write_guard()",
         "sqlSha256": "3c0899059cf039ec1e6a559166e84aa3684b67953e7d0eb09ecf1f28d59e01df",
         "role": "ue_v2_owner"
@@ -135319,6 +135500,18 @@
         "phase": "target-acl",
         "object": "public.FUNCTION ue_tenant_exit_audit_immutable()",
         "sqlSha256": "3cc5786b2023ca77f2f1e21304c31996061d3ce6961625fbb3c1d7505598223a",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "target-acl",
+        "object": "public.FUNCTION ue_tenant_exit_export_part_guard()",
+        "sqlSha256": "f2426e2fb1ee57c52ea41b4cc19001e1399f263522f224f4406db93cab37f3b9",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "target-acl",
+        "object": "public.FUNCTION ue_tenant_exit_programme_guard()",
+        "sqlSha256": "8ba8a908a88c4c01704098673775463a94e4b42aa542ab592af89cfb0af1ff33",
         "role": "ue_v2_owner"
       },
       {
@@ -146579,6 +146772,18 @@
       },
       {
         "phase": "target-acl",
+        "object": "public.TABLE ue_tenant_exit_export_parts",
+        "sqlSha256": "fffd99c4701920751daf3d6483dfa007f9b1f534b7203b3d67badf83f6f608bd",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "target-acl",
+        "object": "public.TABLE ue_tenant_exit_programmes",
+        "sqlSha256": "28f7deef313559a28c5e5aeb21fa8ac7715cc46eb1d3b0d4e7181a79f8e99841",
+        "role": "ue_v2_owner"
+      },
+      {
+        "phase": "target-acl",
         "object": "public.TABLE ue_tenant_exit_requests",
         "sqlSha256": "5893e5deee118c4e571a9c20b2375dedf5d48d590b0bb14753827c5ce9619c5f",
         "role": "ue_v2_owner"
@@ -150472,7 +150677,7 @@
       }
     ]
   },
-  "managedGeometryArtifactSha256": "827f899b9a3d5f4a6092b6fcf4cdbeec166d5947ba1004a1ef69a02bef1d7eca",
+  "managedGeometryArtifactSha256": "5f3ac654ad0b437bd5d18e3cea22f549dc9fb9169ed32ac4dad1abf97d12f6c9",
   "originalMetadata": {
     "receiptDigest": "d52fb15ed7b7312cf90c093b7d6bf585b4e8e11cfab1208544d72cf9327b6903",
     "metadataDigest": "dc87163c33687fe9083721978b7edb98dccc3920e2e9e29dc6e8c2d277e0a8d3",

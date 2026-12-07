@@ -1,8 +1,8 @@
 {
   "version": "UE_COMPLETE_SOURCE_POLICIES_PG16/1",
   "postgresMajor": 16,
-  "sourceSha256": "6d16b44470c542f2fd83c58b401fd0c8821eca626f4f9f6409c71bd9fa6d5b6c",
-  "schemaTypesSha256": "b61e7dee466864a2a2e73d80771c0e60be703d348ce5660b1c794d99f8095841",
+  "sourceSha256": "f1cd74253fd44ea06e9466b979bd9e9be4f59784ec1c515ade54e158fe93a692",
+  "schemaTypesSha256": "48f47e7d8f706fb219497f3bd3c4caaf072297e420f6481f2fbc211a22ef3258",
   "policies": [
     {
       "schema": "public",
@@ -8300,6 +8300,90 @@
     {
       "schema": "public",
       "table": "ue_tenant_exit_artifacts",
+      "name": "ue_v2_verified_business_session",
+      "command": "*",
+      "permissive": false,
+      "roles": [
+        "union_eyes_runtime"
+      ],
+      "using": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+      "check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)"
+    },
+    {
+      "schema": "public",
+      "table": "ue_tenant_exit_export_parts",
+      "name": "ue_v2_insert",
+      "command": "a",
+      "permissive": true,
+      "roles": [
+        "union_eyes_runtime"
+      ],
+      "using": null,
+      "check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((organization_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM organizations v2_fk\n  WHERE (v2_fk.id = ue_tenant_exit_export_parts.organization_id)))) AND ((programme_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_tenant_exit_programmes v2_fk\n  WHERE (v2_fk.id = ue_tenant_exit_export_parts.programme_id))))))"
+    },
+    {
+      "schema": "public",
+      "table": "ue_tenant_exit_export_parts",
+      "name": "ue_v2_select",
+      "command": "r",
+      "permissive": true,
+      "roles": [
+        "union_eyes_runtime"
+      ],
+      "using": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+      "check": null
+    },
+    {
+      "schema": "public",
+      "table": "ue_tenant_exit_export_parts",
+      "name": "ue_v2_verified_business_session",
+      "command": "*",
+      "permissive": false,
+      "roles": [
+        "union_eyes_runtime"
+      ],
+      "using": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+      "check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)"
+    },
+    {
+      "schema": "public",
+      "table": "ue_tenant_exit_programmes",
+      "name": "ue_v2_insert",
+      "command": "a",
+      "permissive": true,
+      "roles": [
+        "union_eyes_runtime"
+      ],
+      "using": null,
+      "check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((organization_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM organizations v2_fk\n  WHERE (v2_fk.id = ue_tenant_exit_programmes.organization_id)))) AND ((approval_request_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_approval_requests v2_fk\n  WHERE (v2_fk.id = ue_tenant_exit_programmes.approval_request_id))))))"
+    },
+    {
+      "schema": "public",
+      "table": "ue_tenant_exit_programmes",
+      "name": "ue_v2_select",
+      "command": "r",
+      "permissive": true,
+      "roles": [
+        "union_eyes_runtime"
+      ],
+      "using": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+      "check": null
+    },
+    {
+      "schema": "public",
+      "table": "ue_tenant_exit_programmes",
+      "name": "ue_v2_update",
+      "command": "w",
+      "permissive": true,
+      "roles": [
+        "union_eyes_runtime"
+      ],
+      "using": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND ((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)))",
+      "check": "(( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AS auth_business_org_authorized) AND (((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND ((organization_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM organizations v2_fk\n  WHERE (v2_fk.id = ue_tenant_exit_programmes.organization_id)))) AND ((approval_request_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM ue_authority_approval_requests v2_fk\n  WHERE (v2_fk.id = ue_tenant_exit_programmes.approval_request_id))))))"
+    },
+    {
+      "schema": "public",
+      "table": "ue_tenant_exit_programmes",
       "name": "ue_v2_verified_business_session",
       "command": "*",
       "permissive": false,

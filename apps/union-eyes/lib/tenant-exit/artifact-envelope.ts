@@ -15,14 +15,14 @@ export interface ExitArtifactEnvelope {
   sha256: string
   bytes: number
 }
-function key(secret: string | undefined, binding: ExitArtifactBinding) {
+function key(secret: string | undefined, binding: ExitArtifactBinding, purpose: string) {
   if (!secret || secret.length < 32) throw new Error('TENANT_EXIT_ARTIFACT_KEY_UNAVAILABLE')
-  return Buffer.from(hkdfSync('sha256', secret, binding.organizationId, TENANT_EXIT_PURPOSE, 32))
+  return Buffer.from(hkdfSync('sha256', secret, binding.organizationId, purpose, 32))
 }
-function context(binding: ExitArtifactBinding) {
+function context(binding: ExitArtifactBinding, purpose: string) {
   return Buffer.from(
     JSON.stringify({
-      purpose: TENANT_EXIT_PURPOSE,
+      purpose,
       organizationId: binding.organizationId,
       requestId: binding.requestId,
       artifactId: binding.artifactId,
@@ -34,12 +34,13 @@ export function sealExitArtifact(
   bytes: Buffer,
   binding: ExitArtifactBinding,
   secret = process.env.EVIDENCE_SEAL_KEY,
+  purpose: string = TENANT_EXIT_PURPOSE,
 ): ExitArtifactEnvelope {
   if (!bytes.length || bytes.length > TENANT_EXIT_MAX_BYTES)
     throw new RangeError('TENANT_EXIT_ARTIFACT_SIZE_REFUSED')
   const nonce = randomBytes(12),
-    cipher = createCipheriv('aes-256-gcm', key(secret, binding), nonce)
-  cipher.setAAD(context(binding))
+    cipher = createCipheriv('aes-256-gcm', key(secret, binding, purpose), nonce)
+  cipher.setAAD(context(binding, purpose))
   const ciphertext = Buffer.concat([cipher.update(bytes), cipher.final()])
   return {
     version: 1,
@@ -54,6 +55,7 @@ export function openExitArtifact(
   envelope: ExitArtifactEnvelope,
   binding: ExitArtifactBinding,
   secret = process.env.EVIDENCE_SEAL_KEY,
+  purpose: string = TENANT_EXIT_PURPOSE,
 ) {
   if (
     envelope.version !== 1 ||
@@ -68,10 +70,10 @@ export function openExitArtifact(
     throw new Error('TENANT_EXIT_ARTIFACT_ENVELOPE_REFUSED')
   const decipher = createDecipheriv(
     'aes-256-gcm',
-    key(secret, binding),
+    key(secret, binding, purpose),
     Buffer.from(envelope.nonce, 'hex'),
   )
-  decipher.setAAD(context(binding))
+  decipher.setAAD(context(binding, purpose))
   decipher.setAuthTag(Buffer.from(envelope.tag, 'hex'))
   const bytes = Buffer.concat([decipher.update(envelope.ciphertext), decipher.final()])
   if (

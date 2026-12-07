@@ -74,6 +74,8 @@ const ENTERPRISE_TABLES = [
   'ue_support_access_grants',
   'ue_support_emergency_access',
   'ue_tenant_exit_artifacts',
+  'ue_tenant_exit_export_parts',
+  'ue_tenant_exit_programmes',
   'ue_tenant_exit_requests',
 ]
 

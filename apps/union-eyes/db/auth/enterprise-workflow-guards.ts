@@ -1213,6 +1213,64 @@ export const ENTERPRISE_WORKFLOW_GUARDS: readonly PhysicalGuardContract[] = [
         "args_hex": ""
       }
     ]
+  },
+  {
+    "source": "apps/union-eyes/db/auth/enterprise-workflow-guards.ts",
+    "references": [
+      {
+        "path": "apps/union-eyes/db/migrations-platform/0129_governed_tenant_exit.sql",
+        "sha256": "83a91a9ccd4f7d3486ae1719ba7011d8754aee6ba842285d12d2c9accc0d7752"
+      }
+    ],
+    "tables": [
+      "ue_tenant_exit_export_parts",
+      "ue_tenant_exit_programmes"
+    ],
+    "functions": [
+      {
+        "name": "ue_tenant_exit_export_part_guard",
+        "body": "\nBEGIN\n  IF TG_OP = 'INSERT' THEN\n    IF NULLIF(current_setting('app.current_user_id', true), '') IS NULL\n       OR NOT EXISTS (SELECT 1 FROM public.ue_tenant_exit_programmes p WHERE p.id = NEW.programme_id AND p.organization_id = NEW.organization_id AND p.phase = 'authorized') THEN\n      RAISE EXCEPTION 'UE_TENANT_EXIT_PART_REFUSED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF TG_OP = 'UPDATE' AND to_jsonb(NEW) = to_jsonb(OLD) THEN RETURN NEW; END IF;\n  RAISE EXCEPTION 'UE_TENANT_EXIT_PART_IMMUTABLE' USING ERRCODE = '42501';\nEND ",
+        "returns": "trigger",
+        "args": "",
+        "volatility": "v",
+        "language": "plpgsql",
+        "path": "pg_catalog,public",
+        "callable": false
+      },
+      {
+        "name": "ue_tenant_exit_programme_guard",
+        "body": "\nDECLARE\n  actor text := NULLIF(current_setting('app.current_user_id', true), '');\n  step text[];\n  holds uuid[];\nBEGIN\n  IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'UE_TENANT_EXIT_RETAINED' USING ERRCODE = '42501'; END IF;\n  IF TG_OP = 'INSERT' THEN\n    IF actor IS NULL OR NEW.proposed_by IS DISTINCT FROM actor OR NEW.phase <> 'proposed'\n       OR NEW.created_at < transaction_timestamp() OR NEW.created_at > clock_timestamp()\n       OR num_nonnulls(NEW.authorized_by, NEW.exported_by, NEW.delivered_by, NEW.revoked_by, NEW.cancelled_by) > 0\n       OR NOT EXISTS (SELECT 1 FROM public.ue_authority_approval_requests r\n         WHERE r.id = NEW.approval_request_id AND r.organization_id = NEW.organization_id AND r.subject_type = 'tenant_exit'\n           AND r.subject_id = NEW.id AND r.status = 'open' AND r.risk_class = 'critical' AND r.required_approvals >= 2\n           AND r.proposed_by::text = actor) THEN\n      RAISE EXCEPTION 'UE_TENANT_EXIT_PROPOSAL_REFUSED' USING ERRCODE = '42501';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF to_jsonb(NEW) = to_jsonb(OLD) THEN RETURN NEW; END IF;\n  IF (NEW.id, NEW.organization_id, NEW.operation_id, NEW.reason, NEW.effective_at, NEW.proposed_by, NEW.approval_request_id, NEW.created_at)\n     IS DISTINCT FROM (OLD.id, OLD.organization_id, OLD.operation_id, OLD.reason, OLD.effective_at, OLD.proposed_by, OLD.approval_request_id, OLD.created_at) THEN\n    RAISE EXCEPTION 'UE_TENANT_EXIT_IDENTITY_IMMUTABLE' USING ERRCODE = '42501';\n  END IF;\n  IF actor IS NULL THEN RAISE EXCEPTION 'UE_TENANT_EXIT_ACTOR_REQUIRED' USING ERRCODE = '42501'; END IF;\n  IF OLD.phase IN ('proposed', 'authorized', 'exported', 'delivered') AND NEW.phase = 'cancelled' THEN\n    step := ARRAY['phase', 'cancelled_by', 'cancelled_at', 'cancel_reason'];\n    IF NEW.cancelled_by IS DISTINCT FROM actor OR NEW.cancelled_at < transaction_timestamp() OR NEW.cancelled_at > clock_timestamp() THEN\n      RAISE EXCEPTION 'UE_TENANT_EXIT_CANCELLATION_REFUSED' USING ERRCODE = '42501';\n    END IF;\n  ELSIF OLD.phase = 'proposed' AND NEW.phase = 'authorized' THEN\n    step := ARRAY['phase', 'authorized_by', 'authorized_at'];\n    IF NEW.authorized_by IS DISTINCT FROM actor OR NEW.authorized_at < transaction_timestamp() OR NEW.authorized_at > clock_timestamp()\n       OR NOT EXISTS (SELECT 1 FROM public.ue_authority_approval_requests r\n         WHERE r.id = OLD.approval_request_id AND r.organization_id = OLD.organization_id AND r.subject_type = 'tenant_exit'\n           AND r.subject_id = OLD.id AND r.status = 'satisfied') THEN\n      RAISE EXCEPTION 'UE_TENANT_EXIT_APPROVAL_REQUIRED' USING ERRCODE = '42501';\n    END IF;\n  ELSIF OLD.phase = 'authorized' AND NEW.phase = 'exported' THEN\n    step := ARRAY['phase', 'exported_by', 'exported_at', 'manifest', 'manifest_sha256', 'content_sha256', 'export_parts'];\n    IF NEW.exported_by IS DISTINCT FROM actor OR NEW.exported_at < transaction_timestamp() OR NEW.exported_at > clock_timestamp()\n       OR jsonb_typeof(NEW.manifest) <> 'object' OR jsonb_typeof(NEW.manifest->'parts') <> 'array'\n       OR NEW.manifest_sha256 <> encode(sha256(convert_to(NEW.manifest::text, 'UTF8')), 'hex')\n       OR jsonb_array_length(NEW.manifest->'parts') <> NEW.export_parts\n       OR NEW.export_parts <> (SELECT count(*) FROM public.ue_tenant_exit_export_parts p WHERE p.programme_id = OLD.id AND p.organization_id = OLD.organization_id)\n       OR (NEW.manifest->>'programmeId') IS DISTINCT FROM OLD.id::text OR (NEW.manifest->>'organizationId') IS DISTINCT FROM OLD.organization_id::text THEN\n      RAISE EXCEPTION 'UE_TENANT_EXIT_EXPORT_REFUSED' USING ERRCODE = '42501';\n    END IF;\n  ELSIF OLD.phase = 'exported' AND NEW.phase = 'delivered' THEN\n    step := ARRAY['phase', 'delivered_by', 'delivered_at', 'recipient', 'receipt_sha256'];\n    IF NEW.delivered_by IS DISTINCT FROM actor OR NEW.delivered_at < transaction_timestamp() OR NEW.delivered_at > clock_timestamp()\n       OR length(btrim(NEW.recipient)) < 3 OR NEW.receipt_sha256 IS DISTINCT FROM OLD.content_sha256 THEN\n      RAISE EXCEPTION 'UE_TENANT_EXIT_RECEIPT_REFUSED' USING ERRCODE = '42501';\n    END IF;\n  ELSIF OLD.phase = 'delivered' AND NEW.phase = 'access_revoked' THEN\n    step := ARRAY['phase', 'revoked_by', 'revoked_at', 'revocation', 'disposition_state', 'held_by'];\n    IF NEW.revoked_by IS DISTINCT FROM actor OR NEW.revoked_at < transaction_timestamp() OR NEW.revoked_at > clock_timestamp()\n       OR OLD.effective_at > clock_timestamp() OR jsonb_typeof(NEW.revocation) <> 'object' THEN\n      RAISE EXCEPTION 'UE_TENANT_EXIT_REVOCATION_REFUSED' USING ERRCODE = '42501';\n    END IF;\n    IF EXISTS (SELECT 1 FROM public.ue_integration_sources s WHERE s.organization_id = OLD.organization_id AND s.status = 'active')\n       OR EXISTS (SELECT 1 FROM public.ue_integration_source_credentials c WHERE c.organization_id = OLD.organization_id AND c.status = 'active')\n       OR EXISTS (SELECT 1 FROM public.integration_api_keys k WHERE k.organization_id = OLD.organization_id AND k.revoked_at IS NULL AND k.is_active IS NOT FALSE)\n       OR EXISTS (SELECT 1 FROM public.integration_credential_bindings b WHERE b.organization_id = OLD.organization_id AND b.revoked_at IS NULL)\n       OR EXISTS (SELECT 1 FROM public.scim_configurations s WHERE s.organization_id = OLD.organization_id AND s.revoked_at IS NULL)\n       OR EXISTS (SELECT 1 FROM public.ue_support_access_grants g WHERE g.organization_id = OLD.organization_id AND g.status = 'approved'\n         AND g.revoked_at IS NULL AND g.expires_at > clock_timestamp()) THEN\n      RAISE EXCEPTION 'UE_TENANT_EXIT_ACCESS_REMAINS' USING ERRCODE = '42501';\n    END IF;\n    SELECT array_agg(h.id ORDER BY h.id) INTO holds FROM public.ue_legal_holds h WHERE h.organization_id = OLD.organization_id AND h.released_at IS NULL;\n    IF NEW.disposition_state IS DISTINCT FROM (CASE WHEN holds IS NULL THEN 'authorized' ELSE 'held' END) OR NEW.held_by IS DISTINCT FROM holds THEN\n      RAISE EXCEPTION 'UE_TENANT_EXIT_DISPOSITION_MISSTATED' USING ERRCODE = '42501';\n    END IF;\n  ELSE\n    RAISE EXCEPTION 'UE_TENANT_EXIT_TRANSITION_REFUSED' USING ERRCODE = '42501';\n  END IF;\n  IF (to_jsonb(NEW) - step) IS DISTINCT FROM (to_jsonb(OLD) - step) THEN\n    RAISE EXCEPTION 'UE_TENANT_EXIT_STEP_EXCEEDED' USING ERRCODE = '42501';\n  END IF;\n  RETURN NEW;\nEND ",
+        "returns": "trigger",
+        "args": "",
+        "volatility": "v",
+        "language": "plpgsql",
+        "path": "pg_catalog,public",
+        "callable": false
+      }
+    ],
+    "constraints": [],
+    "triggers": [
+      {
+        "table_name": "ue_tenant_exit_export_parts",
+        "name": "ue_tenant_exit_export_part_guard",
+        "function_name": "ue_tenant_exit_export_part_guard",
+        "tgtype": 31,
+        "tgdeferrable": false,
+        "tginitdeferred": false,
+        "definition": "CREATE TRIGGER ue_tenant_exit_export_part_guard BEFORE INSERT OR UPDATE OR DELETE ON public.ue_tenant_exit_export_parts\n  FOR EACH ROW EXECUTE FUNCTION public.ue_tenant_exit_export_part_guard();",
+        "args_hex": ""
+      },
+      {
+        "table_name": "ue_tenant_exit_programmes",
+        "name": "ue_tenant_exit_programme_guard",
+        "function_name": "ue_tenant_exit_programme_guard",
+        "tgtype": 31,
+        "tgdeferrable": false,
+        "tginitdeferred": false,
+        "definition": "CREATE TRIGGER ue_tenant_exit_programme_guard BEFORE INSERT OR UPDATE OR DELETE ON public.ue_tenant_exit_programmes\n  FOR EACH ROW EXECUTE FUNCTION public.ue_tenant_exit_programme_guard();",
+        "args_hex": ""
+      }
+    ]
   }
 ]
 

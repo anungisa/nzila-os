@@ -1237,6 +1237,28 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
       'No jurisdiction-specific statutory periods are encoded. Not proven on a serving revision.',
   },
   {
+    id: 'UE-TENANT-EXIT-ORGANIZATION',
+    title: 'Governed whole-organization tenant exit: kernel-approved programme, sealed export, receipt, access revocation and hold-aware disposal record',
+    state: 'LIMITED',
+    ownedBy: [
+      'lib/tenant-exit/programme.ts',
+      'lib/tenant-exit/organization-export.ts',
+      'lib/tenant-exit/member-revocation.ts',
+      'app/api/admin/tenant-exit/programmes/route.ts',
+      'app/api/admin/tenant-exit/programmes/[id]/route.ts',
+      'app/api/admin/tenant-exit/programmes/[id]/parts/[sequence]/route.ts',
+    ],
+    evidence: [
+      'db/__tests__/tenant-exit-programme.postgres.test.ts — kernel-only authorization (critical, two named approvers), one live programme, organization-scoped sealed export with attachment bytes and explicit gaps, receipt only on the undisclosed content digest, revocation only when effective and with no tenant-plane access left, disposal held under a live legal hold, nothing deleted, cross-organization refusal (native PG16)',
+      'app/api/__tests__/admin-tenant-exit.route.test.ts — route wiring, blob reader and auth-plane revoker ports, refusal mapping',
+    ],
+    targetWave: 9,
+    notes:
+      'Export covers relations with a direct organization key or one foreign key from one, read in the tenant transaction: row visibility is bounded by RLS, unreadable and unattributed relations are listed, credential columns withheld, so organizationComplete stays false while any gap exists. ' +
+      'Member access ends through revokeMemberAccess per membership (auth plane; native test uses an operator stand-in). Webhooks, API access tokens, document and external grants and SSO sessions are not revocable by the tenant runtime and are reported as such. ' +
+      'The product never deletes organization records: disposition_state authorized/held is the recorded authority for a governed deletion executed outside it; backups keep copies. Post-revocation verification needs an operator path. Not proven on a serving revision.',
+  },
+  {
     id: 'UE-PRIVACY-DSAR-WORKFLOW',
     title: 'Information-rights (DSAR) request handling',
     state: 'LIMITED',

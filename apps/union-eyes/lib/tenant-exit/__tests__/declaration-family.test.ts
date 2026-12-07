@@ -52,8 +52,9 @@ describe('actual application declaration and least-authority tenant-exit storage
     )
   })
   it('declares ciphertext and requester-only rights with no SYSTEM operation or writable receipt-confirmation phase', () => {
+    // The requester-private selected-case family; the governed organization exit (0129) is tenant-scoped by design.
     const entries = storageAuthorityManifest.filter((row) =>
-      row.table.startsWith('ue_tenant_exit_'),
+      ['ue_tenant_exit_requests', 'ue_tenant_exit_artifacts'].includes(row.table),
     )
     expect(
       entries.map((x) => ({
