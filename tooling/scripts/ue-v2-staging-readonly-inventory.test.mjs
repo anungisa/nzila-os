@@ -149,7 +149,7 @@ test('the workflow is manual, pinned, minimal, and free of mutation or SQL', () 
   assert.equal(on.workflow_dispatch, null)
   assert.deepEqual(workflow.permissions, { contents: 'read', 'id-token': 'write' })
   assert.equal(workflow.jobs.inventory.environment, 'ue-staging-plan')
-  assert.match(workflow.jobs.inventory.if, /anungis437\/nzila-os/)
+  assert.match(workflow.jobs.inventory.if, /anungisa\/nzila-os/)
   assert.match(workflow.jobs.inventory.if, /refs\/heads\/main/)
   assert.match(workflow.jobs.inventory.if, /workflow_dispatch/)
   const text = `${readFileSync(WORKFLOW, 'utf8')}\n${readFileSync(SCRIPT, 'utf8')}`

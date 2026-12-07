@@ -1,0 +1,19 @@
+# UE-PR-01 GitHub account migration
+
+The owner directed all further repository work through `anungisa` on December 6, 2026. The public fork `anungisa/nzila-os` was created from `anungis437/nzila-os` at main `30a11767d8b8c61f191faeb8429724884b77faa4`. Its separate local clone preserves the active VS Code integration and ICM worktrees. The old repository remains a read-only upstream reference for this clone; its Git configuration and branches were not changed.
+
+## Controls retained
+
+The original active default-branch ruleset was copied with all 16 required GitHub status checks, strict freshness, pull-request requirements, deletion and force-push protection, and no bypass actors. All eight environments, their deployment branch restrictions, and 51 non-secret variables were copied. Production still forbids administrator bypass. The staging founder approval reviewer was migrated from the owner's old account to `anungisa`, with the approval requirement and self-review setting retained. Both accounts belong to one founder; this is an owner checkpoint, not independent review. Cloud readback receipts establish the actual settings.
+
+## Source scope
+
+Active repository checks, staging workflow owner guards and operator defaults now require `anungisa/nzila-os`. They retain main-only dispatch, source ancestry, the exact admitted staging candidate, fixed subscription, protected environment, digest provenance and remote-runner requirements. The production changelog link uses the actual workflow repository. No runtime authorization, identity bypass, tenant fixture, application source or image was changed.
+
+Historical PR links, signed founder authorization records and the original repository provenance of already built images remain unchanged. Existing image labels must continue to be validated against their real source. A new repository does not convert a prior receipt into a new passing result.
+
+## Release hold
+
+This branch is prepared for qualification. It is not merged or deployed. Existing repository gates must pass before review/promotion. The failed original-account staging acceptance run 47724859398 never started tests because GitHub reported an account billing lock; it is not acceptance evidence.
+
+A fork does not inherit encrypted Actions secret values or Azure workload identity federation. Restore only verified existing references through protected storage; do not invent credentials, reuse legacy staging personas against production, loosen Key Vault networking/RBAC, forge sessions or modify release gates. The existing V2 staging plan/deploy identities now also trust the exact new repository/environment subjects, with issuer and audience unchanged; no Azure roles were assigned or broadened. Their six verified client/tenant/subscription identifiers were installed in the corresponding protected GitHub environments. Encrypted persona/admin credential values and other workload bindings remain pending; GitHub cannot return stored secret values through its API. New-account release workflows remain held until those dependencies and exact-head checks are verified. No production revision or live customer data was changed by this migration.
