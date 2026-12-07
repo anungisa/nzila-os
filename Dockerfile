@@ -14,6 +14,12 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 RUN npm install -g pnpm@10.33.0 --ignore-scripts
+# npm/corepack only bootstrap the pinned pnpm CLI; later stages use pnpm or node.
+# Remove their unused bundled dependencies rather than exempting scanner findings.
+RUN rm -rf /usr/local/lib/node_modules/npm \
+           /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
+RUN pnpm --version
 
 # Runtime image identity. Every final app stage inherits from base, so these
 # values remain available to dynamic /api/version handlers after the builder
