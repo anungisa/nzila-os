@@ -116,6 +116,8 @@ eggs/
 .eggs/
 lib64/
 parts/
+# Python packaging output only: Next.js API route folders named parts are source and must stay tracked.
+!apps/**/app/api/**/parts/
 sdist/
 var/
 wheels/
