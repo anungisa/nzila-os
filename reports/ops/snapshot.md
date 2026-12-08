@@ -1,6 +1,6 @@
 # Operational Evidence Snapshot
 
-> Generated: 2026-12-01T12:10:30.595Z
+> Generated: 2026-12-08T13:53:44.217Z
 > Policy: fields without measurable evidence remain null and include source_needed.
 
 ## Metrics (30-day window unless noted)
@@ -8,8 +8,8 @@
 | Metric | Value | Unit | Source |
 |---|---:|---|---|
 | deploy_frequency_30d | null | deploys/week | ops/outputs/dora-metrics.json |
-| build_success_rate_30d | 50 | % | GitHub Actions API ci.yml runs on main (30d window, completed runs: 12) |
-| median_build_minutes | 29.73 | minutes | GitHub Actions API ci.yml runs on main (30d window, completed runs: 12) |
+| build_success_rate_30d | null | % | GitHub Actions API |
+| median_build_minutes | null | minutes | GitHub Actions API |
 | change_failure_rate_30d | null | % | ops/outputs/dora-metrics.json |
 | mttr_minutes | null | minutes | ops/outputs/dora-metrics.json |
 | uptime_30d | null | % | Azure Monitor / Application Insights uptime SLO exporter |
@@ -23,6 +23,8 @@
 ## Missing Source Wiring
 
 - deploy_frequency_30d: Historical or invalid DORA export (2026-08-25T20:47:21.481Z); excluded from current 30-day values.
+- build_success_rate_30d: No completed ci.yml workflow runs found for the last 30 days.
+- median_build_minutes: No completed ci.yml workflow runs found for the last 30 days.
 - change_failure_rate_30d: Historical or invalid DORA export (2026-08-25T20:47:21.481Z); excluded from current 30-day values.
 - mttr_minutes: Historical or invalid DORA export (2026-08-25T20:47:21.481Z); excluded from current 30-day values.
 - uptime_30d: No committed uptime export in repository. Wire Azure Monitor export to ops/outputs/uptime.json.

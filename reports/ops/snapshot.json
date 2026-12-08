@@ -1,11 +1,11 @@
 {
   "_meta": {
     "schema_version": "2.0.0",
-    "generated_at": "2026-12-01T12:10:30.595Z",
+    "generated_at": "2026-12-08T13:53:44.217Z",
     "generator": "tooling/scripts/generate-ops-evidence.mjs",
     "freshness_days": 7,
     "window_days": 30,
-    "source_qualification": "GitHub Actions API ci.yml runs on main (30d window, completed runs: 12). Historical or invalid DORA export (2026-08-25T20:47:21.481Z); excluded from current 30-day values. Historical or invalid cost export (2026-08-25T20:47:41.069Z); excluded from current 30-day values."
+    "source_qualification": "GitHub Actions API. Historical or invalid DORA export (2026-08-25T20:47:21.481Z); excluded from current 30-day values. Historical or invalid cost export (2026-08-25T20:47:41.069Z); excluded from current 30-day values."
   },
   "metrics": {
     "deploy_frequency_30d": {
@@ -14,14 +14,14 @@
       "source_needed": "Historical or invalid DORA export (2026-08-25T20:47:21.481Z); excluded from current 30-day values."
     },
     "build_success_rate_30d": {
-      "value": 50,
-      "source": "GitHub Actions API ci.yml runs on main (30d window, completed runs: 12)",
-      "source_needed": null
+      "value": null,
+      "source": "GitHub Actions API",
+      "source_needed": "No completed ci.yml workflow runs found for the last 30 days."
     },
     "median_build_minutes": {
-      "value": 29.73,
-      "source": "GitHub Actions API ci.yml runs on main (30d window, completed runs: 12)",
-      "source_needed": null
+      "value": null,
+      "source": "GitHub Actions API",
+      "source_needed": "No completed ci.yml workflow runs found for the last 30 days."
     },
     "change_failure_rate_30d": {
       "value": null,
