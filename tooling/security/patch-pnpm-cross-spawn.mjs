@@ -13,13 +13,13 @@ const ORIGINAL_BLOCK = '793314559acfab9b71f01a10a430b155cac8b594ea5d78085c58b26d
 const VENDOR_FILES = {
   "LICENSE": "aaa78451b6fecd1b9c4594c796c133c0e90cad100372ff8bc6de615e9ef9adf1",
   "lib/enoent.js": "0f9aab5c708991cf01d3fda557318c4600a46071138742ee8596244f7fd73ef5",
-  "lib/util/escape.js": "794cf4deead681eb67d425179b349efb7d22e0cf20b39bb6de2682dbe923270a",
+  "lib/util/escape.js": "7009f31c0a9a8a40efd61445b79558de47da9dc8c30b405c02d8b49902d649f7",
   "index.js": "b8e01cb18ba87ee1b0e5eb2eb1ce6cbb25a2bdd229f9e08671f8a10ed7e3ad35",
-  "lib/parse.js": "6e0e19bd5e93ed64d79c26d3ef8a2ee3efe212b24bc74af4520c69e418ddc6fd",
+  "lib/parse.js": "2b0833e03b2cc98b70ed337e5fec7f6929d26fe717ff3f8499e3cf2380457135",
   "lib/util/readShebang.js": "db43f4cd694638b5bc9d2f5ce8d215d1a1a6780ceeffec6412327098b52bbee9",
-  "lib/util/resolveCommand.js": "e525fe739aba01cf5eee6473df449cdda93df6266effa8eae0fcfb9a4e6c5de6",
-  "package.json": "d52ca1a499ad77b112979897e31b7f225cffde5bba73eab925dddb8eecd33c30",
-  "README.md": "907f2b5bad5e9132dfbaae36a55d03261dca99091860f352f639a53ce7d5e504"
+  "lib/util/resolveCommand.js": "34480358d5be44e7349b78ce7fcad57f85b3264408b5333acd4455297e12fdfe",
+  "package.json": "80e326ff59f86b09a9bab36800cdc1b40f5e796539c966103c5305d7990b7be1",
+  "README.md": "cca0429a9e233f13cfef9726d1f2b3018eb51611e7b2673f3d2527c184224a23"
 }
 function regular(file) { assert(lstatSync(file).isFile() && !lstatSync(file).isSymbolicLink(), 'Regular vendor file required'); return readFileSync(file) }
 export function patchPnpmCrossSpawn(pnpmRoot, replacementRoot) {
@@ -33,7 +33,7 @@ export function patchPnpmCrossSpawn(pnpmRoot, replacementRoot) {
   const old = JSON.parse(regular(path.join(target, 'package.json')))
   assert(old.name === 'cross-spawn' && old.version === '7.0.6', 'Exact original external package required')
   for (const [relative, digest] of Object.entries(VENDOR_FILES)) {
-    assert.equal(sha(regular(path.join(replacementRoot, relative))), digest, 'Official cross-spawn7.1.0 bytes required: ' + relative)
+    assert.equal(sha(regular(path.join(replacementRoot, relative))), digest, 'Official cross-spawn7.1.1 bytes required: ' + relative)
     if (existsSync(path.join(target, relative))) regular(path.join(target, relative))
     else assert.equal(relative, 'README.md', 'Only the unbundled upstream README may be absent')
   }
@@ -63,7 +63,7 @@ export function patchPnpmCrossSpawn(pnpmRoot, replacementRoot) {
   for (const name of ['require_resolveCommand', 'require_escape', 'require_shebang_regex', 'require_shebang_command', 'require_readShebang', 'require_parse3', 'require_enoent'])
     assert(!new RegExp('\\b' + name + '\\b').test(outside), 'Shared internal helper cannot be removed: ' + name)
   assert(!outside.includes('cross-spawn@7.0.6'), 'Unreplaced embedded vendor copy')
-  const replacement = '// Official cross-spawn7.1.0 external vendor module (all original embedded helpers removed).\nvar require_cross_spawn = () => require("cross-spawn");\n'
+  const replacement = '// Official cross-spawn7.1.1 external vendor module (all original embedded helpers removed).\nvar require_cross_spawn = () => require("cross-spawn");\n'
   const patched = original.slice(0, start) + replacement + original.slice(end)
   for (const relative of Object.keys(VENDOR_FILES)) copyFileSync(path.join(replacementRoot, relative), path.join(target, relative))
   writeFileSync(bundle, patched)

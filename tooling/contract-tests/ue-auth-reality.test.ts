@@ -46,6 +46,7 @@ const ADDITIONAL_UNION_ROLE_FILES = [
   'apps/union-eyes/lib/authority/capacity.ts',
   'apps/union-eyes/lib/cases/case-permissions.ts',
   'apps/union-eyes/lib/cases/case-role-access.test.ts',
+  'apps/union-eyes/lib/reality/__tests__/case-route-authority-census.test.ts',
   'apps/union-eyes/lib/membership/lifecycle/import-authority.ts',
   'apps/union-eyes/lib/operations/catalog-v2-decisions.json',
   'apps/union-eyes/tests/fixtures/base-release-personas.test.ts',
