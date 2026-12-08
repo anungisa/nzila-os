@@ -310,10 +310,12 @@ const guardedHistoryTables = [
   ]),
 ]
 export type HistorySnapshot = Map<string, { ids: string[]; digest: string }>
-const fixtureHistoryIdentities = new Map<string, string>([
-  ['ue_ingestion_batch_manifests', 'batch_id'],
-  [getTableName(healthSafetyIncidentBindings), healthSafetyIncidentBindings.incidentId.name],
-])
+const fixtureHistoryIdentities: Readonly<Record<string, string>> = Object.freeze({
+  ue_ingestion_batch_manifests: 'batch_id',
+  [getTableName(healthSafetyIncidentBindings)]: healthSafetyIncidentBindings.incidentId.name,
+})
+const historyIdentity = (table: string): string =>
+  Object.hasOwn(fixtureHistoryIdentities, table) ? fixtureHistoryIdentities[table] : 'id'
 /** Exact row bytes, with declared non-`id` keys and ordinary uuid `id` keys, read by the owner. */
 export async function readFixtureHistory(
   operator: pg.Client,
@@ -325,7 +327,7 @@ export async function readFixtureHistory(
       tables
         .map(
           (name, index) =>
-            `SELECT '${name}'::text AS source_table,${quote(fixtureHistoryIdentities.get(name) ?? 'id')}::text AS id,to_jsonb(t)::text AS row FROM public.${quote(name)} t${original ? ` WHERE ${quote(fixtureHistoryIdentities.get(name) ?? 'id')}=ANY($${index + 1}::uuid[])` : ''}`,
+            `SELECT '${name}'::text AS source_table,${quote(historyIdentity(name))}::text AS id,to_jsonb(t)::text AS row FROM public.${quote(name)} t${original ? ` WHERE ${quote(historyIdentity(name))}=ANY($${index + 1}::uuid[])` : ''}`,
         )
         .join(' UNION ALL ') + ' ORDER BY source_table,id',
       original ? tables.map((name) => original.get(name)!.ids) : [],
