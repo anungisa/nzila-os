@@ -449,7 +449,7 @@ function mockedStagingAdmission(mode = 'synthetic-pr') {
     approvedChangeRecord: { path: 'ops/change-records/CHG-2026-0114.json', authorizationSha256: stagingChangeAuthorizationSha256(record) },
     ciRunIds: {}, ciRunAttempts: {}, ciArtifacts: {} }
   const observationRun = (id, head, workflow, jobs) => ({ run: { id: Number(id), run_attempt: 1, head_sha: head, path: workflow,
-    repository: { full_name: 'anungis437/nzila-os' }, head_repository: { full_name: 'anungis437/nzila-os' },
+    repository: { full_name: 'anungisa/nzila-os' }, head_repository: { full_name: 'anungisa/nzila-os' },
     status: 'completed', conclusion: 'success', run_started_at: '2026-12-02T09:00:00Z', updated_at: '2026-12-02T10:00:00Z' },
     jobs: jobs.map((name, index) => ({ id: Number(id) + index + 1000, run_id: Number(id), head_sha: head, name, status: 'completed', conclusion: 'success' })), artifacts: [] })
   const observations = { application: { sourceSha: source, treeSha: admission.applicationTreeSha, planFileSha256: admission.sourcePlanFileSha256,
@@ -485,7 +485,7 @@ function mockedStagingAdmission(mode = 'synthetic-pr') {
     verification: { status: 'PASS_REQUIRED_ENGINEERING_COMPONENTS', sourceSha: source, executionId: 'f66f53cb-c169-4f02-b39c-c35860d74152',
       rawCliExitCode: 1, globalAcceptanceStatus: 'HTTP_SMOKE_PASS_FINAL_ACCEPTANCE_NOT_PROVEN', stagingAcceptance: 'NOT_PROVEN', productionDeployment: false },
     componentReceiptSha256: 'a'.repeat(64), rawArtifactsIndexSha256: 'b'.repeat(64) }
-  const e2eExpected = { repository: 'anungis437/nzila-os', headSha: source, headTree: admission.applicationTreeSha,
+  const e2eExpected = { repository: 'anungisa/nzila-os', headSha: source, headTree: admission.applicationTreeSha,
     runId: Number(admission.ciRunIds.e2e), runAttempt: 1, mode }
   observations.e2eWorkerReceipts = [1,2,3,4].map(shard => createWorkerReceipt({ ...e2eExpected, shard,
     outcomes: { job: 'success', build: 'success', playwright: 'success', performance: mode === 'synthetic-pr' && shard === 1 ? 'success' : 'not-required' } }))

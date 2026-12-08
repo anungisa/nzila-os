@@ -9,7 +9,7 @@ import {test} from 'node:test'
 import {observedStagingArtifactDefects,observedStagingRunDefects,observedStagingSourceCheckDefects,extractStagingObservationZip,OBSERVATION_ARCHIVE_LIMITS} from './ue-v2-forward-operator-admission.mjs'
 import {STAGING_SOURCE_REQUIRED_CONTEXTS,STAGING_SOURCE_SECURITY_CHECKS} from './union-eyes-v2-staging-release.mjs'
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex'),C='c'.repeat(40)
-const run={id:81001,run_attempt:2,path:'.github/workflows/ue-native-postgres.yml',head_sha:C,status:'completed',conclusion:'success',repository:{full_name:'anungis437/nzila-os'},head_repository:{full_name:'anungis437/nzila-os'},run_started_at:'2026-12-02T09:00:00Z',updated_at:'2026-12-02T10:00:00Z'}
+const run={id:81001,run_attempt:2,path:'.github/workflows/ue-native-postgres.yml',head_sha:C,status:'completed',conclusion:'success',repository:{full_name:'anungisa/nzila-os'},head_repository:{full_name:'anungisa/nzila-os'},run_started_at:'2026-12-02T09:00:00Z',updated_at:'2026-12-02T10:00:00Z'}
 function artifact(){return{reference:{id:'82001',name:'ue-native-pg-16-'+C,sha256:'a'.repeat(64)},actual:{id:82001,name:'ue-native-pg-16-'+C,digest:'sha256:'+'a'.repeat(64),expired:false,size_in_bytes:256,created_at:'2026-12-02T09:30:00Z',workflow_run:{id:81001}}}}
 function checks(){return{sourceSha:C,requiredContexts:[...STAGING_SOURCE_REQUIRED_CONTEXTS],statuses:[],checkRuns:[...STAGING_SOURCE_REQUIRED_CONTEXTS.map(name=>({name,appId:15368})),...STAGING_SOURCE_SECURITY_CHECKS].map((policy,index)=>({id:83000+index,name:policy.name,app:{id:policy.appId},head_sha:C,status:'completed',conclusion:'success',started_at:'2026-12-02T09:00:00Z',completed_at:'2026-12-02T10:00:00Z'}))}}
 function makeZip(entries){

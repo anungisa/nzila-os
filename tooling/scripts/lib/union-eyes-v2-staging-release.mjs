@@ -274,7 +274,7 @@ function observedArtifactDefects(reference, artifacts, run, scope) {
 function observedRunDefects(observed, { id, attempt, workflow, jobs, sourceSha, scope }) {
   const defects = [], prefix = 'STAGING_SOURCE_ADMISSION_RUN:' + scope, run = observed?.run
   if (!isRecord(run) || String(run.id) !== id || run.run_attempt !== attempt || run.path !== workflow || run.head_sha !== sourceSha ||
-      run.repository?.full_name !== 'anungis437/nzila-os' || run.head_repository?.full_name !== 'anungis437/nzila-os' ||
+      run.repository?.full_name !== 'anungisa/nzila-os' || run.head_repository?.full_name !== 'anungisa/nzila-os' ||
       run.status !== 'completed' || run.conclusion !== 'success') defects.push(prefix + ':METADATA_DIFFERS')
   for (const name of jobs) {
     const matches = Array.isArray(observed?.jobs) ? observed.jobs.filter(job => job?.name === name) : []
@@ -368,7 +368,7 @@ export function stagingSourceAdmissionDefects(admission, { record, changeId, sou
   const e2e = observations?.e2eReceipt, e2eWorkers = observations?.e2eWorkerReceipts
   const e2eMode = observations?.runs?.e2e?.run?.event === 'pull_request' ? 'synthetic-pr' : 'canonical-main'
   if (!sameKeys(e2e, ['version','kind','repository','headSha','headTree','runId','runAttempt','mode','status','workers']) ||
-      e2e.version !== 1 || e2e.kind !== 'ue-e2e-aggregate' || e2e.repository !== 'anungis437/nzila-os' ||
+      e2e.version !== 1 || e2e.kind !== 'ue-e2e-aggregate' || e2e.repository !== 'anungisa/nzila-os' ||
       e2e.headSha !== sourceSha || e2e.headTree !== admission.applicationTreeSha || String(e2e.runId) !== admission.ciRunIds?.e2e ||
       e2e.runAttempt !== admission.ciRunAttempts?.e2e || e2e.mode !== e2eMode || e2e.status !== 'success' ||
       !Array.isArray(e2eWorkers) || e2eWorkers.length !== 4 || !Array.isArray(e2e.workers) || e2e.workers.length !== 4 ||

@@ -10,7 +10,7 @@ import {createRequire} from 'node:module'
 import {pathToFileURL} from 'node:url'
 import {canonicalJson} from './union-eyes-deployment-safety.mjs'
 import {STAGING_SOURCE_ADMISSION_SCOPES,STAGING_SOURCE_REQUIRED_CONTEXTS,STAGING_SOURCE_SECURITY_CHECKS} from './union-eyes-v2-staging-release.mjs'
-const REPOSITORY='anungis437/nzila-os',FLOOR=3*1024**3
+const REPOSITORY='anungisa/nzila-os',FLOOR=3*1024**3
 export const OBSERVATION_ARCHIVE_LIMITS=Object.freeze({zipBytes:256*1024**2,fileBytes:128*1024**2,totalBytes:512*1024**2,entries:4096,ratio:1000})
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
 const identifier=value=>{assert(typeof value==='string'&&/^[1-9][0-9]{0,19}$/.test(value),'OBSERVATION_ID_REQUIRED');return String(value)}
@@ -34,7 +34,7 @@ function actualIO(repoRoot){
  const env={...process.env,GH_HOST:'github.com',GIT_OPTIONAL_LOCKS:'0',GIT_NO_REPLACE_OBJECTS:'1'}
  const run=(command,args,extra={})=>execFileSync(command,args,{cwd:repoRoot,env,stdio:['ignore','pipe','pipe'],maxBuffer:32*1024**2,timeout:120000,...extra})
  const git=args=>run('git',['--no-optional-locks',...args])
- assert(/^(?:https:\/\/github\.com\/anungis437\/nzila-os(?:\.git)?|git@github\.com:anungis437\/nzila-os\.git)$/.test(git(['remote','get-url','origin']).toString().trim()),'OBSERVATION_REPOSITORY_REQUIRED')
+ assert(/^(?:https:\/\/github\.com\/anungisa\/nzila-os(?:\.git)?|git@github\.com:anungisa\/nzila-os\.git)$/.test(git(['remote','get-url','origin']).toString().trim()),'OBSERVATION_REPOSITORY_REQUIRED')
  const api=endpoint=>JSON.parse(run('gh',['api','--hostname','github.com',endpoint]))
  const pages=endpoint=>JSON.parse(run('gh',['api','--hostname','github.com','--paginate','--slurp',endpoint]))
  const main=api('repos/'+REPOSITORY+'/git/ref/heads/main').object.sha;commit(main)
