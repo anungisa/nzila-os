@@ -103,17 +103,38 @@ class EncryptionService {
   private cryptoClient: CryptographyClient | null = null;
   private vaultKeyId: string | null = null;
   private credential: DefaultAzureCredential | null = null;
-  private initialization: Promise<void>;
+  private initialization: Promise<void> | null = null;
   private keyCache: Map<number, KeyMetadata> = new Map(); // version -> metadata
   private currentKeyVersion: number = 1;
   private initialized = false;
   private lastRotationCheck: Date | null = null;
 
   constructor() {
-    this.initialization = this.initialize();
-    this.initialization.catch(error => {
-      logger.error('Failed to initialize encryption service', error as Error);
-    });
+    // `next build` evaluates route modules to collect page data without the
+    // deployment's runtime secrets; initialising the vault there only emits
+    // false production-vault failures. Runtime processes still start eagerly,
+    // and every encrypt/decrypt call awaits initialisation and fails closed.
+    if (process.env.NEXT_PHASE !== 'phase-production-build') this.startInitialization();
+  }
+
+  private startInitialization(): Promise<void> {
+    if (!this.initialization) {
+      this.initialization = this.initialize();
+      this.initialization.catch(error => {
+        logger.error('Failed to initialize encryption service', error as Error);
+      });
+    }
+    return this.initialization;
+  }
+
+  /** Readiness probe: true only when key material is initialised. Never rotates keys or throws. */
+  async readiness(): Promise<boolean> {
+    try {
+      await this.startInitialization();
+    } catch {
+      return false;
+    }
+    return this.initialized;
   }
 
   /**
@@ -306,7 +327,7 @@ class EncryptionService {
    */
   private async ensureInitialized(): Promise<void> {
     if (!this.initialized) {
-      await this.initialization;
+      await this.startInitialization();
     }
 
     if (!this.initialized) {

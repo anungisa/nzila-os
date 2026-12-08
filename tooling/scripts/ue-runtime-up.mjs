@@ -163,6 +163,8 @@ function runtimeEnvironment(database) {
     VOTING_SECRET: secrets().voting,
     QA_TEST_ENV: 'true',
     NODE_ENV: PROD ? 'production' : 'development',
+    // Production mode uses the owned vault fixture; readiness must prove field-encryption key material, not just liveness.
+    ...(PROD ? { READY_REQUIRE_FIELD_ENCRYPTION: 'true' } : {}),
     PLAYWRIGHT_TEST_AUTH: 'false',
     UE_ENVIRONMENT: 'local',
     UE_CANONICAL_BOOTSTRAP_V2: '1',
@@ -412,7 +414,18 @@ async function up() {
   if (!alive) startApp()
   // Cold start on a loaded workstation has exceeded 240 s on some runs (finding R-21); the wait is bounded and the elapsed time is reported, not hidden.
   const body = await healthy(480_000)
-  console.log(`[ue-runtime] healthy after ${Math.round((Date.now() - startedAt) / 1000)} s: ${JSON.stringify(body.checks)}`)
+  // Elapsed time includes the production build when one runs; it is not readiness latency.
+  console.log(`[ue-runtime] healthy after ${Math.round((Date.now() - startedAt) / 1000)} s (including any build): ${JSON.stringify(body.checks)}`)
+  if (PROD) await requireFieldEncryptionReady()
+}
+
+async function requireFieldEncryptionReady() {
+  const response = await fetch(`http://127.0.0.1:${PORT_APP}/api/ready`, { signal: AbortSignal.timeout(120_000) })
+  const body = await response.json().catch(() => ({}))
+  if (body?.checks?.fieldEncryption !== 'ok') {
+    throw new Error(`production-mode runtime is healthy but field encryption is not ready (fieldEncryption=${body?.checks?.fieldEncryption ?? 'absent'})`)
+  }
+  console.log('[ue-runtime] field encryption ready through the owned vault fixture')
 }
 
 function startApp() {
