@@ -26,7 +26,14 @@ const m = vi.hoisted(() => ({
   eventEmit: vi.fn(),
   buildUnionEvidencePack: vi.fn(),
   requireCaseFilingCapacity: vi.fn(),
+  settlePlatformDecisionProof: vi.fn(),
   selectClaimRows: [] as unknown[][],
+}));
+
+// The obligation identity is real; only its settlement against the separate platform ledger is observed here.
+vi.mock('@/lib/audit/platform-decision-obligation', async (original) => ({
+  ...(await original<typeof import('@/lib/audit/platform-decision-obligation')>()),
+  settlePlatformDecisionProof: m.settlePlatformDecisionProof,
 }));
 
 vi.mock('@/lib/cases/case-authorization', async (original) => ({
@@ -123,6 +130,8 @@ describe('cases/intake route', () => {
       },
     });
     m.enforceDecision.mockResolvedValue({ allowed: true, decision: { id: 'decision_1' } });
+    m.settlePlatformDecisionProof.mockImplementation(async (obligation: { decisionId: string }) => ({
+      status: 'recorded', decisionId: obligation.decisionId, result: { allowed: true, decision: { id: obligation.decisionId } } }));
     m.createClaim.mockResolvedValue({ claimId: 'claim_1', claimNumber: 'CLM-1' });
     m.txLog.length = 0;
     m.requireCaseFilingCapacity.mockImplementation(async () => { m.txLog.push('capacity'); });
@@ -210,8 +219,47 @@ describe('cases/intake route', () => {
     expect(m.txLog).toEqual(['capacity', 'lock', 'select']);
     expect(m.withRLSContext).toHaveBeenCalledOnce();
     expect(m.enforceDecision).not.toHaveBeenCalled();
+    expect(m.settlePlatformDecisionProof).not.toHaveBeenCalled();
     expect(m.createClaim).not.toHaveBeenCalled();
     expect(m.persistAtomicAudit).not.toHaveBeenCalled();
+  });
+
+  it('commits a platform proof obligation with the filing and settles it under the same decision id', async () => {
+    const { POST } = await loadRoute();
+    m.selectClaimRows.push([]);
+    const response = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+    const payload = await response.json();
+    const obligation = m.createClaim.mock.calls[0][0].metadata.decision_proof;
+    expect(obligation).toEqual({ system: 'platform-nar', decisionId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
+    expect(m.settlePlatformDecisionProof).toHaveBeenCalledWith(obligation, expect.objectContaining({
+      resourceId: 'claim_1', authorityScope: ['grievance:create'] }));
+    expect(response.status).toBe(201);
+    expect(payload.decisionProof).toEqual({ status: 'recorded', decisionId: obligation.decisionId });
+    expect(m.enforceDecision).not.toHaveBeenCalled();
+  });
+
+  it('reports a committed filing whose platform proof is unsettled as 202 pending, never as a failure', async () => {
+    const { POST } = await loadRoute();
+    m.selectClaimRows.push([]);
+    m.settlePlatformDecisionProof.mockImplementationOnce(async (obligation: { decisionId: string }) => ({ status: 'pending', decisionId: obligation.decisionId }));
+    const response = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+    const payload = await response.json();
+    expect(response.status).toBe(202);
+    expect(payload).toMatchObject({ success: true, claimId: 'claim_1', status: 'submitted', decision: null,
+      decisionProof: { status: 'pending', retryable: true } });
+  });
+
+  it('settles an unsettled obligation when the identical filing is resubmitted, without filing again', async () => {
+    const { POST } = await loadRoute();
+    m.selectClaimRows.push([]);
+    await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+    const obligation = m.createClaim.mock.calls[0][0].metadata.decision_proof;
+    m.selectClaimRows.push([{ claimId: 'claim_1', claimNumber: 'CLM-1', metadata: { decision_proof: obligation } }]);
+    const replay = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+    expect(replay.status).toBe(200);
+    expect((await replay.json()).decisionProof).toEqual({ status: 'recorded', decisionId: obligation.decisionId });
+    expect(m.settlePlatformDecisionProof).toHaveBeenLastCalledWith(obligation, expect.objectContaining({ resourceId: 'claim_1' }));
+    expect(m.createClaim).toHaveBeenCalledOnce();
   });
 
   it('does not reveal an existing filing or write proof when filing capacity is refused', async () => {

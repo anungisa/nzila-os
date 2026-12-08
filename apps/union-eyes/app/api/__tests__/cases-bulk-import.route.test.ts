@@ -33,6 +33,10 @@ async function loadRoute() {
   return import('../cases/bulk-import/route');
 }
 
+const importRequest = (cases: unknown[]) => new Request('http://localhost/api/cases/bulk-import', {
+  method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cases }),
+});
+
 describe('cases/bulk-import route', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -96,7 +100,9 @@ describe('cases/bulk-import route', () => {
 
   it('imports created and duplicate records with summary', async () => {
     const { POST } = await loadRoute();
-    m.existingQueue.push([{ claimId: 'dup1', claimNumber: 'CLM-DUP' }], []);
+    const { bulkImportIdempotencyHash } = await import('@/lib/cases/claim-idempotency');
+    const externalRow = { memberId: 'm1', caseType: 'discipline', title: 'First title', description: 'Long enough desc', incidentDate: '2026-01-01', externalSourceId: 'ext-1' };
+    m.existingQueue.push([{ claimId: 'dup1', claimNumber: 'CLM-DUP', idempotencyHash: bulkImportIdempotencyHash('org_1', externalRow), metadata: {} }], []);
 
     const response = await POST(new Request('http://localhost/api/cases/bulk-import', {
       method: 'POST',
@@ -113,8 +119,9 @@ describe('cases/bulk-import route', () => {
     const json = await response.json();
     expect(json.summary.created).toBe(1);
     expect(json.summary.duplicates).toBe(1);
-    // Each row takes its idempotency lock before its duplicate lookup, inside the same transaction as its creation.
-    expect(m.txLog).toEqual(['lock', 'select', 'lock', 'select']);
+    // Each row takes its idempotency locks (an internal row also its legacy identity) before its duplicate lookup,
+    // inside the same transaction as its creation.
+    expect(m.txLog).toEqual(['lock', 'select', 'lock', 'lock', 'select']);
     expect(m.persistAtomicAudit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       action: 'case.bulk_import_row',
       resourceType: 'claims',
@@ -129,6 +136,42 @@ describe('cases/bulk-import route', () => {
       userId: 'u1',
       details: expect.objectContaining({ event: 'BULK_IMPORT', created: 1, duplicates: 1, errors: 0 }),
     }));
+  });
+
+  it('identifies an internal row by every material field and records its payload identity', async () => {
+    const { POST } = await loadRoute();
+    const row = { memberId: 'm1', caseType: 'discipline', title: 'First title', description: 'Long enough desc', incidentDate: '2026-01-01' };
+    m.existingQueue.push([], []);
+    await POST(importRequest([row, { ...row, description: 'A different account entirely' }]));
+    const [first, second] = m.createClaim.mock.calls.map(([claim]) => claim);
+    expect(first.idempotencyHash).not.toBe(second.idempotencyHash);
+    expect(first.metadata).toMatchObject({ idempotency_version: 2, import_payload_sha256: expect.stringMatching(/^[a-f0-9]{64}$/) });
+  });
+
+  it('refuses an external source replay whose payload changed, and replays an identical one', async () => {
+    const { POST } = await loadRoute();
+    const { bulkImportIdempotencyHash, bulkImportPayloadHash } = await import('@/lib/cases/claim-idempotency');
+    const row = { memberId: 'm1', caseType: 'discipline', title: 'First title', description: 'Long enough desc', incidentDate: '2026-01-01', externalSourceId: 'ext-9', priority: 'medium' };
+    const stored = { claimId: 'c9', claimNumber: 'CLM-9', idempotencyHash: bulkImportIdempotencyHash('org_1', row),
+      metadata: { import_payload_sha256: bulkImportPayloadHash(row) } };
+    m.existingQueue.push([stored], [stored]);
+    const json = await (await POST(importRequest([{ ...row, description: 'Changed after the first import' }, row]))).json();
+    expect(json.results[0]).toMatchObject({ status: 'error', error: 'IDEMPOTENCY_PAYLOAD_MISMATCH', claimId: 'c9' });
+    expect(json.results[1]).toMatchObject({ status: 'duplicate', claimId: 'c9' });
+    expect(m.createClaim).not.toHaveBeenCalled();
+  });
+
+  it('recognizes a version 1 claim only when the fields its hash omitted also match', async () => {
+    const { POST } = await loadRoute();
+    const { legacyBulkImportIdempotencyHash } = await import('@/lib/cases/claim-idempotency');
+    const row = { memberId: 'm1', caseType: 'discipline', title: 'First title', description: 'Long enough desc', incidentDate: '2026-01-01', location: 'Plant 2' };
+    const legacy = { claimId: 'v1', claimNumber: 'CLM-V1', idempotencyHash: legacyBulkImportIdempotencyHash('org_1', row),
+      metadata: {}, description: row.description, priority: 'medium', location: 'Plant 2', desiredOutcome: '' };
+    m.existingQueue.push([legacy], [{ ...legacy, description: 'A materially different account' }]);
+    const json = await (await POST(importRequest([row, row]))).json();
+    expect(json.results[0]).toMatchObject({ status: 'duplicate', claimId: 'v1' });
+    expect(json.results[1]).toMatchObject({ status: 'created', claimId: 'c1' });
+    expect(m.createClaim).toHaveBeenCalledOnce();
   });
 
   it('withholds the import summary when the batch audit write fails', async () => {

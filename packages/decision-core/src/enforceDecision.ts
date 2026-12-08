@@ -67,7 +67,7 @@ function evaluate(request: EvaluateDecisionRequest): Evaluated {
   if (!entry) {
     const allowed = !isBlocking(unregisteredEnforcementLevel)
     const decision: DecisionRecord = {
-      id: randomUUID(),
+      id: request.decisionId ?? randomUUID(),
       organizationId: request.organizationId,
       domain: 'platform',
       resourceType: 'unknown',
@@ -140,7 +140,7 @@ function evaluate(request: EvaluateDecisionRequest): Evaluated {
       }
 
   const decision: DecisionRecord = {
-    id: randomUUID(),
+    id: request.decisionId ?? randomUUID(),
     organizationId: request.organizationId,
     domain: entry.domain,
     resourceType: entry.resourceType,

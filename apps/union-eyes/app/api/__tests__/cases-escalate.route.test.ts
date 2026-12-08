@@ -5,7 +5,8 @@ import type {SQL} from 'drizzle-orm'
 const caseId='11111111-1111-4111-8111-111111111111',org='22222222-2222-4222-8222-222222222222'
 const member='33333333-3333-4333-8333-333333333333',staff='44444444-4444-4444-8444-444444444444'
 const m=vi.hoisted(()=>({actor:vi.fn(),find:vi.fn(),withRLS:vi.fn(),updateStatus:vi.fn(),proof:vi.fn(),scope:vi.fn(),mirror:vi.fn(),
- select:vi.fn(),insert:vi.fn(),update:vi.fn(),where:vi.fn(),insertValues:vi.fn(),audit:vi.fn(),executor:{query:vi.fn()},deps:{}}))
+ select:vi.fn(),insert:vi.fn(),update:vi.fn(),where:vi.fn(),insertValues:vi.fn(),audit:vi.fn(),executor:{query:vi.fn()},deps:{},
+ evaluate:vi.fn(),settle:vi.fn(),updateSet:vi.fn()}))
 vi.mock('@/lib/api/framework',()=>({withApi:(_cfg:unknown,handler:(ctx:unknown)=>Promise<unknown>)=>(request:Request,ctx:{params?:object}={})=>handler({request,userId:'44444444-4444-4444-8444-444444444444',organizationId:'22222222-2222-4222-8222-222222222222',params:ctx.params??{caseId:'11111111-1111-4111-8111-111111111111'}})}))
 vi.mock('@/lib/cases/case-authorization',()=>({getCaseActor:m.actor,findReadableCase:m.find}))
 vi.mock('@/lib/db/with-rls-context',()=>({withRLSContext:m.withRLS}))
@@ -17,7 +18,8 @@ vi.mock('@/lib/procedural-rules/case-workflow',()=>({prepareGrievanceWorkflowIn:
 vi.mock('@/lib/cases/formalization',()=>({completePrimaryFormalizationIn:vi.fn(async()=>undefined)}));
 vi.mock('@/lib/workflow-engine',()=>({updateClaimStatusById:m.updateStatus}))
 vi.mock('@/lib/audit/atomic-audit',()=>({persistAtomicAudit:m.audit}))
-vi.mock('@nzila/decision-core',()=>({enforceDecision:m.proof}))
+vi.mock('@nzila/decision-core',()=>({enforceDecision:m.proof,evaluateDecision:m.evaluate}))
+vi.mock('@/lib/audit/platform-decision-obligation',async original=>({...(await original<typeof import('@/lib/audit/platform-decision-obligation')>()),settlePlatformDecisionProof:m.settle}))
 vi.mock('@nzila/nar',()=>({createNarProofAdapter:vi.fn(),getNarSigningSecret:vi.fn()}))
 vi.mock('@nzila/db/platform',()=>({platformDb:{}}))
 const {POST}=await import('../cases/[caseId]/escalate/route')
@@ -37,7 +39,9 @@ beforeEach(()=>{
  m.select.mockImplementation(()=>selection(rows.shift()??[]))
  m.withRLS.mockImplementation(async fn=>fn(tx))
  m.insert.mockImplementation(()=>({values:(value:unknown)=>{m.insertValues(value);return {returning:async()=>[{id:caseId,grievanceNumber:'GRV-1'}],then:(yes:(v:unknown)=>unknown)=>Promise.resolve(undefined).then(yes)}}}))
- m.update.mockReturnValue({set:()=>({where:async()=>[]})})
+ m.update.mockReturnValue({set:(value:unknown)=>{m.updateSet(value);return {where:async()=>[]}}})
+ m.evaluate.mockReturnValue({allowed:true,decision:{id:'evaluation'}})
+ m.settle.mockImplementation(async(obligation:{decisionId:string})=>({status:'recorded',decisionId:obligation.decisionId,result:{allowed:true,decision:{id:obligation.decisionId}}}))
 })
 describe('escalation preserves one logical kernel case',()=>{
  it('refuses a missing case reference',async()=>{expect((await POST(request(),{params:{}}) as Response).status).toBe(400)})
@@ -93,4 +97,32 @@ describe('escalation preserves one logical kernel case',()=>{
   expect(m.insertValues.mock.calls[0][0]).not.toHaveProperty('grievantId')
  })
 
+ it('evaluates policy without proof before the mutation and settles one committed platform obligation after it',async()=>{
+  const response=await POST(request()) as {decision:{id:string},decisionProof:{status:string,decisionId:string}}
+  expect(m.proof).not.toHaveBeenCalled()
+  expect(m.evaluate.mock.invocationCallOrder[0]).toBeLessThan(m.insert.mock.invocationCallOrder[0])
+  const obligation=m.updateSet.mock.calls[0][0].metadata.escalationDecisionProof
+  expect(obligation).toEqual({system:'platform-nar',decisionId:expect.stringMatching(/^[0-9a-f-]{36}$/),reason:'private legal reason'})
+  expect(m.settle).toHaveBeenCalledOnce()
+  expect(m.settle).toHaveBeenCalledWith({system:'platform-nar',decisionId:obligation.decisionId},expect.objectContaining({resourceId:caseId,input:{caseId,reason:'private legal reason'}}))
+  expect(m.audit.mock.invocationCallOrder.at(-1)).toBeLessThan(m.settle.mock.invocationCallOrder[0])
+  expect(response.decisionProof).toEqual({status:'recorded',decisionId:obligation.decisionId})
+ })
+ it('reports a committed escalation with an unsettled proof as 202 pending',async()=>{
+  m.settle.mockImplementationOnce(async(obligation:{decisionId:string})=>({status:'pending',decisionId:obligation.decisionId}))
+  const response=await POST(request()) as Response
+  expect(response.status).toBe(202)
+  expect(await response.json()).toMatchObject({grievance:{id:caseId},decision:null,decisionProof:{status:'pending',retryable:true}})
+ })
+ it('settles a committed escalation obligation with its committed reason when the escalation is retried',async()=>{
+  const {platformDecisionObligation}=await import('@/lib/audit/platform-decision-obligation')
+  const committed={...baseClaim,metadata:{escalationDecisionProof:{...platformDecisionObligation('union.case.escalated',caseId),reason:'original reason'}}}
+  m.select.mockReset();const rows=[[committed],[committed],[{id:caseId}]];m.select.mockImplementation(()=>selection(rows.shift()??[]))
+  const response=await POST(request()) as Response
+  expect(response.status).toBe(422)
+  expect((await response.json()).decisionProof).toMatchObject({status:'recorded'})
+  expect(m.settle).toHaveBeenCalledOnce()
+  expect(m.settle.mock.calls[0][1]).toMatchObject({input:{caseId,reason:'original reason'}})
+  expect(m.insert).not.toHaveBeenCalled()
+ })
 })

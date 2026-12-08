@@ -17,11 +17,12 @@ import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
 import { logger } from '@/lib/logger';
 import { requireEntitlement } from '@/services/platform-economics/entitlement-guard';
 import { requireCaseFilingCapacity } from '@/lib/cases/case-authorization';
-import { createHash } from 'crypto';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, inArray } from 'drizzle-orm';
 import { getOrganizationIdForUser } from '@/lib/organization-utils';
 import { incidentInstant } from '@/lib/cases/incident-instant';
-import { lockClaimIdempotency } from '@/lib/cases/claim-idempotency';
+import {
+  bulkImportIdempotencyHash, bulkImportPayloadHash, legacyBulkImportIdempotencyHash, lockClaimIdempotency,
+} from '@/lib/cases/claim-idempotency';
 
 export const dynamic = 'force-dynamic';
 
@@ -110,24 +111,41 @@ export async function POST(request: Request) {
     for (let i = 0; i < caseRecords.length; i++) {
       const record = caseRecords[i];
       try {
-        // Idempotency hash
-        const hashInput = record.externalSourceId
-          ? `${orgId}|ext:${record.externalSourceId}`
-          : `${orgId}|${record.memberId}|${record.caseType}|${record.incidentDate}|${record.title}`;
-        const idempotencyHash = createHash('sha256').update(hashInput).digest('hex');
+        const idempotencyHash = bulkImportIdempotencyHash(orgId, record);
+        const legacyHash = legacyBulkImportIdempotencyHash(orgId, record);
+        const payloadHash = bulkImportPayloadHash(record);
 
         const claimType = (CLAIM_TYPE_MAP[record.caseType] ?? record.caseType) as Parameters<typeof createClaim>[0]['claimType'];
 
         // Lookup and creation share one transaction behind the row's idempotency lock, so a concurrent import of the
         // same row observes the committed claim instead of failing on the unique index.
         const outcome = await withRLSContext(async (tx) => {
-          await lockClaimIdempotency(tx, idempotencyHash);
-          const [existing] = await tx
-            .select({ claimId: claims.claimId, claimNumber: claims.claimNumber })
+          // Both identities are locked in a fixed order so concurrent importers of one row cannot deadlock.
+          const identities = [idempotencyHash, ...(legacyHash ? [legacyHash] : [])].sort();
+          for (const identity of identities) await lockClaimIdempotency(tx, identity);
+          const matches = await tx
+            .select({ claimId: claims.claimId, claimNumber: claims.claimNumber, idempotencyHash: claims.idempotencyHash,
+              metadata: claims.metadata, description: claims.description, priority: claims.priority,
+              location: claims.location, desiredOutcome: claims.desiredOutcome })
             .from(claims)
-            .where(and(eq(claims.idempotencyHash, idempotencyHash), eq(claims.organizationId, orgId)))
-            .limit(1);
-          if (existing) return { duplicate: true as const, claim: existing };
+            .where(and(inArray(claims.idempotencyHash, identities), eq(claims.organizationId, orgId)))
+            .limit(2);
+          const existing = matches.find((match) => match.idempotencyHash === idempotencyHash);
+          if (existing) {
+            // A replayed external source record must carry the payload it was first imported with.
+            const storedPayload = (existing.metadata as Record<string, unknown> | null)?.import_payload_sha256;
+            if (record.externalSourceId && typeof storedPayload === 'string' && storedPayload !== payloadHash) {
+              return { mismatch: true as const, claim: existing };
+            }
+            return { duplicate: true as const, claim: existing };
+          }
+          // A version 1 claim is the same row only when the fields its hash omitted are also identical.
+          const legacy = matches.find((match) => match.idempotencyHash === legacyHash);
+          if (legacy && legacy.description === record.description && legacy.priority === record.priority
+            && (legacy.location ?? null) === (record.location ?? null)
+            && (legacy.desiredOutcome ?? '') === (record.desiredOutcome ?? '')) {
+            return { duplicate: true as const, claim: legacy };
+          }
           const created = await createClaim(
             {
               organizationId: orgId,
@@ -147,6 +165,8 @@ export async function POST(request: Request) {
                 title: record.title,
                 bulk_import: true,
                 external_source_id: record.externalSourceId,
+                import_payload_sha256: payloadHash,
+                idempotency_version: 2,
                 imported_at: new Date().toISOString(),
               },
             },
@@ -164,6 +184,16 @@ export async function POST(request: Request) {
         });
 
         const { claim } = outcome;
+        if ('mismatch' in outcome) {
+          results.push({
+            index: i,
+            status: 'error',
+            claimId: claim.claimId,
+            claimNumber: claim.claimNumber ?? undefined,
+            error: 'IDEMPOTENCY_PAYLOAD_MISMATCH',
+          });
+          continue;
+        }
         if (outcome.duplicate) {
           results.push({
             index: i,

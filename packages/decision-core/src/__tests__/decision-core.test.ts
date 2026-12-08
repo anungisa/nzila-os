@@ -53,6 +53,20 @@ describe('@nzila/decision-core', () => {
     expect(evaluation.auditPayload?.proof?.hash).toMatch(/^[a-f0-9]{64}$/)
   })
 
+  it('hands a caller-supplied stable decision id to the proof adapter', async () => {
+    const proofIds: string[] = []
+    const evaluation = await enforceDecision({
+      decisionType: 'flow.quote.created', organizationId: 'org-123', resourceId: 'quote-123',
+      actor: { id: 'user-1', type: 'user' }, authorityScope: ['quote:create'],
+      input: { title: 'Spring Produce Order', customerId: 'customer-42' },
+      policy: { id: 'commerce.quote.approval', version: '1.0.0', domain: 'commerce' },
+      decisionId: '0f8f1c55-1d8f-5e2a-9c3b-5f7a1b2c3d4e',
+      proofAdapter: { async createProof(decision) { proofIds.push(decision.id); return { auditRecordId: 'audit-1', verified: true } } },
+    })
+    expect(evaluation.decision.id).toBe('0f8f1c55-1d8f-5e2a-9c3b-5f7a1b2c3d4e')
+    expect(proofIds).toEqual(['0f8f1c55-1d8f-5e2a-9c3b-5f7a1b2c3d4e'])
+  })
+
   it('rejects a decision when authority or required fields are missing', async () => {
     const evaluation = await enforceDecision({
       decisionType: 'union.grievance.intake.submitted',

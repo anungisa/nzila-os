@@ -10,6 +10,7 @@
 import { recordIntakeProcedureReviewIn } from '@/lib/procedural-rules/grievance-procedure';
 import { NextResponse } from 'next/server';
 import { createPlatformNarProofAdapter } from '@/lib/audit/platform-nar-proof';
+import { platformDecisionObligation, readPlatformDecisionObligation, settlePlatformDecisionProof, proofSettlementStatus } from '@/lib/audit/platform-decision-obligation';
 import { auth } from '@nzila/platform-auth/entra/server';
 import { validateIntakeRequest } from '@nzila/cupe-vocabulary';
 import { getCaseTypeById } from '@nzila/cupe-vocabulary';
@@ -117,7 +118,8 @@ async function handleIntake(request: Request) {
     const proofAdapter = canonical ? canonicalNarProofAdapter : narProofAdapter;
     // The decision is only ever evaluated with the authority the filing transaction has verified for this actor
     // (requireCaseFilingCapacity). No proof is written before that verification: the approved proof is finalized inside
-    // the filing transaction (canonical) or after its commit (platform NAR), and a refusal is recorded as a refusal.
+    // the filing transaction (canonical), or the filing commits a proof obligation that is settled idempotently in the
+    // separate platform NAR ledger (non-canonical). A refusal is recorded as a refusal.
     const decisionRequest = (resourceId: string, grantedScope: readonly string[]) => ({
       decisionType: 'union.grievance.intake.submitted', organizationId: orgId, resourceId,
       actor: { id: userId, type: 'user' as const, authorityScope: grantedScope },
@@ -139,6 +141,9 @@ async function handleIntake(request: Request) {
 
     // 4b. Idempotency identity: every material field of the submission, bound to the organization.
     const idempotencyHash = intakeIdempotencyHash(orgId, { ...data, severity: data.severity });
+    const proofObligation = canonical ? null : platformDecisionObligation('union.grievance.intake.submitted', idempotencyHash);
+    const settleProof = (resourceId: string, grantedScope: readonly string[]) =>
+      settlePlatformDecisionProof(proofObligation!, decisionRequest(resourceId, grantedScope));
     const directoryContact = canonical
       ? await getCanonicalOrganizationContext({ expectedActorUserId: userId, organizationId: orgId }) : null;
 
@@ -150,12 +155,13 @@ async function handleIntake(request: Request) {
       if (directoryContact) await ensureOwnDirectoryProfile(tx, directoryContact);
       await lockClaimIdempotency(tx, idempotencyHash);
       const [existing] = await tx
-        .select({ claimId: claims.claimId, claimNumber: claims.claimNumber })
+        .select({ claimId: claims.claimId, claimNumber: claims.claimNumber, metadata: claims.metadata })
         .from(claims)
         .where(and(eq(claims.idempotencyHash, idempotencyHash), eq(claims.organizationId, orgId)))
         .limit(1);
-      // A replay returns the original filing. Its decision proof was recorded when it was filed; none is re-emitted.
-      if (existing) return { kind: 'replay' as const, existing };
+      // A replay returns the original filing and never re-emits its decision. Only an unsettled platform proof
+      // obligation committed with that filing is settled, under its original decision id.
+      if (existing) return { kind: 'replay' as const, existing, grantedScope };
 
       const evaluation = evaluateDecision(decisionRequest('pending', grantedScope));
       if (!evaluation.allowed) throw new IntakeDecisionRefused(evaluation);
@@ -181,6 +187,7 @@ async function handleIntake(request: Request) {
             intake_validated: true,
             intake_version: '2.0',
             idempotency_version: 2,
+            ...(proofObligation ? { decision_proof: proofObligation } : {}),
           },
         },
         tx,
@@ -237,6 +244,10 @@ async function handleIntake(request: Request) {
     }
 
     if (outcome.kind === 'replay') {
+      const obligation = canonical ? null : readPlatformDecisionObligation(
+        (outcome.existing.metadata as Record<string, unknown> | null)?.decision_proof);
+      const settlement = obligation && obligation.decisionId === proofObligation?.decisionId
+        ? await settleProof(outcome.existing.claimId, outcome.grantedScope) : null;
       return NextResponse.json(
         {
           success: true,
@@ -245,6 +256,7 @@ async function handleIntake(request: Request) {
           status: 'duplicate',
           replayed: true,
           message: 'A case with identical details already exists.',
+          ...(settlement ? { decisionProof: proofSettlementStatus(settlement) } : {}),
         },
         { status: 200 },
       );
@@ -275,9 +287,23 @@ async function handleIntake(request: Request) {
       isFirst: outcome.isFirst,
     }, { organizationId: orgId, userId });
 
-    // Outside canonical mode the platform NAR store is a separate system: its proof follows the committed filing and
-    // is not atomic with it.
-    const recordedDecision = canonicalDecision ?? await finalizeIntake(claim.claimId, outcome.grantedScope);
+    // Outside canonical mode the platform NAR ledger is a separate system. The filing committed its proof obligation;
+    // settlement follows. A settlement failure never reports the committed filing as failed: it answers 202 with the
+    // obligation pending, and an identical resubmission settles it under the same decision id.
+    if (!canonicalDecision) {
+      const settlement = await settleProof(claim.claimId, outcome.grantedScope);
+      return NextResponse.json(
+        {
+          success: true,
+          claimId: claim.claimId,
+          claimNumber: claim.claimNumber,
+          status: 'submitted',
+          decision: settlement.status === 'recorded' ? settlement.result.decision : null,
+          decisionProof: proofSettlementStatus(settlement),
+        },
+        { status: settlement.status === 'pending' ? 202 : 201 },
+      );
+    }
 
     return NextResponse.json(
       {
@@ -285,7 +311,7 @@ async function handleIntake(request: Request) {
         claimId: claim.claimId,
         claimNumber: claim.claimNumber,
         status: 'submitted',
-        decision: recordedDecision.decision,
+        decision: canonicalDecision.decision,
       },
       { status: 201 },
     );

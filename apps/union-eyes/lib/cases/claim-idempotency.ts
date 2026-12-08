@@ -42,3 +42,40 @@ export function intakeIdempotencyHash(organizationId: string, submission: {
 export async function lockClaimIdempotency(tx: LockingTx, idempotencyHash: string): Promise<void> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`ue:claim-idempotency:${idempotencyHash}`},0))`);
 }
+
+export type BulkImportRow = {
+  memberId: string; caseType: string; title: string; description: string; incidentDate: string; priority?: string;
+  location?: string; desiredOutcome?: string; externalSourceId?: string;
+};
+
+function bulkImportMaterial(row: BulkImportRow) {
+  return {
+    caseType: row.caseType, description: row.description, desiredOutcome: row.desiredOutcome ?? null,
+    incidentDate: row.incidentDate, location: row.location ?? null, memberId: row.memberId,
+    priority: row.priority ?? null, title: row.title,
+  };
+}
+
+/** SHA-256 of every material field of one imported row, stored with the claim to detect a changed replay. */
+export function bulkImportPayloadHash(row: BulkImportRow): string {
+  return createHash('sha256').update(`ue.claim-bulk-import.payload.v2|${canonicalJson(bulkImportMaterial(row))}`).digest('hex');
+}
+
+/**
+ * Bulk-import identity. A row naming an external source keeps that source's identity (unchanged from version 1, so
+ * earlier imports of the same source record still match); its material payload is checked separately. Any other row is
+ * identified by every material field (version 2). Version 1 hashed only org|member|caseType|incidentDate|title, which
+ * `legacyBulkImportIdempotencyHash` reproduces so a legacy claim is recognized only when its stored fields also match.
+ */
+export function bulkImportIdempotencyHash(organizationId: string, row: BulkImportRow): string {
+  const identity = row.externalSourceId
+    ? `${organizationId}|ext:${row.externalSourceId}`
+    : `ue.claim-bulk-import.v2|${organizationId}|${canonicalJson(bulkImportMaterial(row))}`;
+  return createHash('sha256').update(identity).digest('hex');
+}
+
+export function legacyBulkImportIdempotencyHash(organizationId: string, row: BulkImportRow): string | null {
+  if (row.externalSourceId) return null;
+  return createHash('sha256')
+    .update(`${organizationId}|${row.memberId}|${row.caseType}|${row.incidentDate}|${row.title}`).digest('hex');
+}
