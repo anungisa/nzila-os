@@ -147,3 +147,67 @@ test('declared generated outputs are kept as evidence, tested for a fixed point 
     rmSync(evidenceDir,{recursive:true,force:true})
   }finally{rmSync(root,{recursive:true,force:true})}
 })
+
+test('rename and copy records keep their origin field instead of becoming phantom paths',async()=>{
+  const {parsePorcelainZ}=await import('./context-qualification.mjs')
+  assert.deepEqual(parsePorcelainZ('R  new name.ts\0old name.ts\0 M a.ts\0C  copy.ts\0src.ts\0?? n.txt\0'),[
+    {xy:'R ',path:'new name.ts',origin:'old name.ts'},{xy:' M',path:'a.ts',origin:null},{xy:'C ',path:'copy.ts',origin:'src.ts'},{xy:'??',path:'n.txt',origin:null}])
+  assert.throws(()=>parsePorcelainZ('R  new.ts\0'),/origin/)
+})
+
+test('ignored source refuses admission, a held worktree refuses a second qualification, and the injected environment reaches every check',async()=>{
+  const {mkdtempSync,mkdirSync,writeFileSync,rmSync,realpathSync,readFileSync}=await import('node:fs'),{tmpdir}=await import('node:os'),{join}=await import('node:path'),{execFileSync}=await import('node:child_process')
+  const {qualify,ignoredSourceFiles,isIgnoredSourcePath}=await import('./context-qualification.mjs')
+  const root=realpathSync(mkdtempSync(join(tmpdir(),'nzila-own-')))
+  try{
+    const g=(...a)=>execFileSync('git',a,{cwd:root,encoding:'utf8'})
+    g('init','-q');g('config','user.email','qualify@example.test');g('config','user.name','Qualify Fixture')
+    mkdirSync(join(root,'tooling/scripts'),{recursive:true})
+    const bound='const c=process.argv[2];console.log(JSON.stringify({commit:c,qualification:"NOT_PROVEN",authority:"discovery-only"}))'
+    writeFileSync(join(root,'tooling/scripts/check-agent-skills.mjs'),"require('fs').writeFileSync(process.env.NZILA_ENV_PROBE,'seen')\n".replace("require('fs')","(await import('node:fs'))"))
+    for(const s of ['inventory','plan','drift','contracts','assurance','retrieve','cache','structure','knowledge','handoff','qualification'])writeFileSync(join(root,`tooling/scripts/context-${s}.test.mjs`),"import test from 'node:test';test('ok',()=>{})\n")
+    for(const s of ['assurance','structure','knowledge'])writeFileSync(join(root,`tooling/scripts/context-${s}.mjs`),bound+'\n')
+    writeFileSync(join(root,'.gitignore'),'parts/\nnode_modules/\n');g('add','-A');g('commit','-qm','fixture')
+    mkdirSync(join(root,'node_modules/x'),{recursive:true});writeFileSync(join(root,'node_modules/x/index.js'),'')
+    assert.deepEqual(ignoredSourceFiles(root),[])
+    mkdirSync(join(root,'app/api/parts/[n]'),{recursive:true});writeFileSync(join(root,'app/api/parts/[n]/route.ts'),'export {}\n')
+    assert.deepEqual(ignoredSourceFiles(root),['app/api/parts/[n]/route.ts']);assert.equal(isIgnoredSourcePath('apps/web/.next/x.js'),false)
+    await assert.rejects(qualify(root),/Ignored source files present.*parts\/\[n\]\/route\.ts/)
+    rmSync(join(root,'app'),{recursive:true})
+    const lock=join(root,'.git/nzila-icm-qualification.lock');writeFileSync(lock,'{"owner":"other"}\n')
+    await assert.rejects(qualify(root),/owned by another qualification/);assert.equal(readFileSync(lock,'utf8'),'{"owner":"other"}\n');rmSync(lock)
+    const probe=join(mkdtempSync(join(tmpdir(),'nzila-env-')),'probe')
+    const {report,evidenceDir}=await qualify(root,{env:{...process.env,NZILA_ENV_PROBE:probe}})
+    assert.equal(report.checks[0].outcome,'PASSED');assert.equal(readFileSync(probe,'utf8'),'seen');assert.equal(report.localExecution,'PASS')
+    assert.throws(()=>readFileSync(lock),/ENOENT/)
+    rmSync(evidenceDir,{recursive:true,force:true})
+  }finally{rmSync(root,{recursive:true,force:true})}
+})
+
+test('declared outputs are not restored when anything else changed the worktree in the meantime',async()=>{
+  const {mkdtempSync,mkdirSync,writeFileSync,rmSync,realpathSync,readFileSync}=await import('node:fs'),{tmpdir}=await import('node:os'),{join}=await import('node:path'),{execFileSync}=await import('node:child_process')
+  const {qualify}=await import('./context-qualification.mjs')
+  const root=realpathSync(mkdtempSync(join(tmpdir(),'nzila-cas-')))
+  try{
+    const g=(...a)=>execFileSync('git',a,{cwd:root,encoding:'utf8'})
+    g('init','-q');g('config','user.email','qualify@example.test');g('config','user.name','Qualify Fixture')
+    mkdirSync(join(root,'tooling/scripts'),{recursive:true});mkdirSync(join(root,'reports'))
+    const bound='const c=process.argv[2];console.log(JSON.stringify({commit:c,qualification:"NOT_PROVEN",authority:"discovery-only"}))'
+    writeFileSync(join(root,'tooling/scripts/check-agent-skills.mjs'),'process.exit(0)\n')
+    for(const s of ['inventory','plan','drift','contracts','assurance','retrieve','cache','structure','knowledge','handoff','qualification'])writeFileSync(join(root,`tooling/scripts/context-${s}.test.mjs`),"import test from 'node:test';test('ok',()=>{})\n")
+    for(const s of ['assurance','structure','knowledge'])writeFileSync(join(root,`tooling/scripts/context-${s}.mjs`),bound+'\n')
+    // The second (fixed-point) run also writes an undeclared file: a stand-in for a concurrent writer.
+    writeFileSync(join(root,'docs.mjs'),"import {writeFileSync,existsSync} from 'node:fs';writeFileSync('reports/doc-consistency.md','current');if(existsSync('.ran'))writeFileSync('stray.txt','concurrent');else writeFileSync('.ran','')\n")
+    writeFileSync(join(root,'.gitignore'),'.ran\n');writeFileSync(join(root,'reports/doc-consistency.md'),'old\n')
+    writeFileSync(join(root,'package.json'),JSON.stringify({scripts:{lint:'node -e 0',typecheck:'node -e 0','test:fast':'node -e 0','governance:audit':'node -e 0','validate:docs':'node docs.mjs'}}))
+    g('add','-A');g('commit','-qm','fixture')
+    const shim=join(mkdtempSync(join(tmpdir(),'nzila-pm-')),'pm.mjs')
+    writeFileSync(shim,"import {execSync} from 'node:child_process';import {readFileSync} from 'node:fs';execSync(JSON.parse(readFileSync('package.json','utf8')).scripts[process.argv[2]],{stdio:'inherit'})\n")
+    const {report,evidenceDir}=await qualify(root,{repoChecks:true,packageManager:[process.execPath,shim]})
+    const docs=report.checks.find(c=>c.id==='validate-docs')
+    assert.equal(docs.reconciliation.restored,false);assert.equal(docs.reconciliation.restoreRefused,'WORKTREE_CHANGED_OUTSIDE_CHECK')
+    assert.equal(readFileSync(join(root,'reports/doc-consistency.md'),'utf8'),'current');assert.equal(readFileSync(join(root,'stray.txt'),'utf8'),'concurrent')
+    assert.notEqual(report.localExecution,'PASS')
+    rmSync(evidenceDir,{recursive:true,force:true})
+  }finally{rmSync(root,{recursive:true,force:true})}
+})

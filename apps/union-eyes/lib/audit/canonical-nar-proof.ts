@@ -13,10 +13,30 @@ export const canonicalNarProofAdapter: DecisionProofAdapter = {
   },
 }
 
+/**
+ * The NAR predecessor and readback are read under the caller's RLS. That is complete only where the caller sees every
+ * `nar.decision.proof` row of the decision's organization partition: `union_eyes_runtime` bound to that organization
+ * (ue_v2_select) or `union_eyes_system`. Rows of a resource type hidden by a restrictive policy
+ * (ue_authority_review_audit_visibility) could be omitted from the chain, so such decisions are refused outright.
+ * Any other caller fails closed rather than chaining from a partial view; no wider audit access is granted.
+ */
+const NAR_COMPLETE_VISIBILITY_ROLES = new Set(['union_eyes_runtime', 'union_eyes_system'])
+const NAR_RESTRICTED_RESOURCE_TYPES = new Set(['ue_authority_reviews'])
+
+async function requireCompleteNarPartitionVisibility(tx: RLSTx, organizationId: string, resourceType: string) {
+  if (NAR_RESTRICTED_RESOURCE_TYPES.has(resourceType)) throw new Error('UE_NAR_RESTRICTED_RESOURCE_TYPE')
+  const [binding] = databaseResultRows<{ role: string | null; org: string | null }>(await tx.execute(sql`SELECT
+    nullif(current_setting('role', true), 'none') AS role, nullif(current_setting('app.current_org_id', true), '') AS org`))
+  if (!binding?.role || !NAR_COMPLETE_VISIBILITY_ROLES.has(binding.role)) throw new Error('UE_NAR_CHAIN_VISIBILITY_UNVERIFIED')
+  if (binding.role === 'union_eyes_runtime' && binding.org !== organizationId)
+    throw new Error('UE_NAR_ORGANIZATION_BINDING_MISMATCH')
+}
+
 /** Use the caller's bound transaction so the business write and proof commit together. */
 export function createCanonicalNarProofAdapter(tx: RLSTx): DecisionProofAdapter {
   return {
     async createProof(decision, context) {
+      await requireCompleteNarPartitionVisibility(tx, decision.organizationId, decision.resourceType)
       // Share the audit writer's lock, holding it through head read, signing and append.
       await tx.execute(sql`SELECT pg_advisory_xact_lock(
         hashtextextended(${`audit_logs:${decision.organizationId}`}, 0))`)

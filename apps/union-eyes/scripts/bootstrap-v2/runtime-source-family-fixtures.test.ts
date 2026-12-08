@@ -3,6 +3,7 @@ import pg from 'pg'
 import { sourceImmutableParentRefused, sourceForeignParentInsertRefused, syntheticParameter } from './runtime-security'
 import { procedureParentMutationRefused } from './runtime-procedure-fixtures'
 import { sourceFamilyRuntimeReportComplete } from './runtime-source-family-fixtures'
+import { sourceFamilyRequiredCases } from './runtime-source-family-common'
 
 const databaseError=(message:string,code:string)=>{
   const error=new pg.DatabaseError(message,0,'error');error.code=code;return error
@@ -59,10 +60,55 @@ describe('source fixture refusal oracles (structural controls, not native eviden
   })
   it('does not qualify empty, failed, unknown or invented source reports',()=>{
     for(const table of ['member_history_events','alert_rules','workplace_incidents','grievances',
-      'document_intakes','claim_deadlines','grievance_handoff_packets','arbitrations','unknown']){
+      'document_intakes','claim_deadlines','grievance_handoff_packets','arbitrations',
+      'ue_governed_matters','ue_governed_matter_parties','ue_governed_matter_acts',
+      'ue_ingestion_batch_manifests','ue_support_emergency_access','ue_legal_holds',
+      'ue_retention_dispositions','ue_privacy_incident_notices','ue_tenant_exit_programmes',
+      'ue_tenant_exit_export_parts','unknown']){
       expect(sourceFamilyRuntimeReportComplete({table,status:'PASS',cases:[]})).toBe(false)
       expect(sourceFamilyRuntimeReportComplete({table,status:'FAIL',cases:['invented']})).toBe(false)
       expect(sourceFamilyRuntimeReportComplete({table,status:'PASS',cases:['invented']})).toBe(false)
+    }
+  })
+  it('requires every family-specific actor, rollback, and service witness before admitting a new table report',()=>{
+    const families=[
+      ['ue_governed_matters',['SERVICE_PARTY_AND_CROSS_TENANT_READ_BOUNDARY_VERIFIED']],
+      ['ue_governed_matter_parties',['SERVICE_PARTY_AND_CROSS_TENANT_READ_BOUNDARY_VERIFIED']],
+      ['ue_governed_matter_acts',['SERVICE_PARTY_AND_CROSS_TENANT_READ_BOUNDARY_VERIFIED']],
+      ['ue_ingestion_batch_manifests',['VERIFIED_HISTORICAL_IMPORT_CHAIN_AND_RECONCILIATION']],
+      ['ue_support_emergency_access',[
+        'COMPLETE_REQUEST_APPROVAL_REVOCATION_AND_INDEPENDENT_REVIEW_VERIFIED',
+        'EXTERNAL_DISPATCH_NOT_ATTEMPTED_BY_FIXTURE',
+      ]],
+      ['ue_legal_holds',[
+        'DISTINCT_ACTOR_HOLD_RELEASE_CONSTRAINT_VERIFIED',
+        'NO_UNHELD_RETENTION_DISPOSAL_OCCURRED',
+        'PRIVACY_NOTICE_INTERNAL_APPROVAL_WITHOUT_EXTERNAL_DELIVERY_CLAIM',
+      ]],
+      ['ue_retention_dispositions',[
+        'DISTINCT_ACTOR_HOLD_RELEASE_CONSTRAINT_VERIFIED',
+        'NO_UNHELD_RETENTION_DISPOSAL_OCCURRED',
+        'PRIVACY_NOTICE_INTERNAL_APPROVAL_WITHOUT_EXTERNAL_DELIVERY_CLAIM',
+      ]],
+      ['ue_privacy_incident_notices',[
+        'DISTINCT_ACTOR_HOLD_RELEASE_CONSTRAINT_VERIFIED',
+        'NO_UNHELD_RETENTION_DISPOSAL_OCCURRED',
+        'PRIVACY_NOTICE_INTERNAL_APPROVAL_WITHOUT_EXTERNAL_DELIVERY_CLAIM',
+      ]],
+      ['ue_tenant_exit_programmes',[
+        'KERNEL_APPROVAL_AND_SEALED_EXPORT_WORKFLOW_VERIFIED',
+        'SEALED_PART_AUTHENTICATED_READBACK_VERIFIED',
+      ]],
+      ['ue_tenant_exit_export_parts',[
+        'KERNEL_APPROVAL_AND_SEALED_EXPORT_WORKFLOW_VERIFIED',
+        'SEALED_PART_AUTHENTICATED_READBACK_VERIFIED',
+      ]],
+    ] as const
+    for(const [table,extra] of families){
+      const report={table,status:'PASS' as const,cases:sourceFamilyRequiredCases(table,extra)}
+      expect(sourceFamilyRuntimeReportComplete(report)).toBe(true)
+      report.cases.pop()
+      expect(sourceFamilyRuntimeReportComplete(report)).toBe(false)
     }
   })
 })

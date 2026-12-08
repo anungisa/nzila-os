@@ -7,7 +7,8 @@ import { recordProcedureBindingIn, recordProceduralFactIn, computeGrievanceDeadl
   resolveProceduralException, currentBinding, type ProcedureBindingInput } from '../../lib/procedural-rules/grievance-procedure'
 import { addGroupParticipant, withdrawGroupParticipant, recordRepresentation } from '../../lib/representation-workflows/service'
 import { ensureCaseAuthorityScope } from '../../lib/authority/store/case-scope'
-import { requestIssuanceApproval, issueMandate, acceptInstrument, assignCase } from '../../lib/authority/store/lifecycle'
+import { requestIssuanceApproval, issueMandate, acceptInstrument, assignCase, issueDelegation } from '../../lib/authority/store/lifecycle'
+import { DEFAULT_ISSUANCE_TEMPLATES } from '../../lib/authority/issuance'
 import { activeMembershipSource } from '../../lib/authority/store/active-membership-source'
 import { getCaseActor } from '../../lib/cases/case-authorization'
 import { decideCase } from '../../lib/authority/store/route-adapter'
@@ -29,7 +30,7 @@ const EXECUTIVE_POWERS=['read','read_internal','transition','export_sealed_evide
 const HISTORY=[...PROCEDURE_RUNTIME_TABLES,'procedural_rule_sources','procedural_rule_sets','procedural_rule_lifecycle_events',
   'grievance_events','claims','claim_updates','claim_status_transitions','case_authority_scopes',
   'ue_authority_issuance_rules','ue_authority_mandates','ue_authority_approval_requests','ue_authority_approval_decisions',
-  'ue_authority_acceptances','ue_authority_events','ue_authority_resource_relationships','claim_deadlines','grievance_deadlines','deadline_reminders',
+  'ue_authority_acceptances','ue_authority_delegations','ue_authority_events','ue_authority_resource_relationships','claim_deadlines','grievance_deadlines','deadline_reminders',
   'deadline_reminder_executions','deadline_audit_events','notification_queue','notification_delivery_log','audit_logs']
 type Row=Record<string,unknown>
 const deps={memberships:activeMembershipSource}
@@ -41,7 +42,7 @@ export interface NativeProcedureCaseSource {
   executiveIssuanceRuleId:string;executiveMandateIds:readonly[string,string,string]
   executiveAssignmentIds:readonly[string,string,string]
   issuer:GuardedActor;internalRecipient:GuardedActor;approver:GuardedActor;member:GuardedActor
-  sourceInstrument:{reference:string;sha256:string};issuerMandateId:string;authorizerMandateId:string;issuanceRuleId:string
+  sourceInstrument:{reference:string;sha256:string};issuerMandateId:string;authorizerMandateId:string;issuanceRuleId:string;signingDelegationId:string
 }
 
 /** Only exact installed parent/immutable guards can explain a raw reparent refusal. */
@@ -259,13 +260,26 @@ export async function prepareProcedureRuntimeFixtures(input:WorkflowRuntimeInput
       const m0=await issueScoped(party,party.caseId,0,['read','read_internal','transition','export_sealed_evidence','case.determine'],'executive_office')
       const m1=await issueScoped(party,party.caseId,1,['read_internal','transition','approve','external_packet.authorize:low:1','case.parent'],'executive_office')
       const m2=await issueScoped(party,party.caseId,2,['read_internal','transition','case.represent'],'executive_office')
+      const delegationTemplate=DEFAULT_ISSUANCE_TEMPLATES.find(template=>template.domain==='delegation'&&template.operation==='issue')
+      assert(delegationTemplate,'PROCEDURE_SIGNING_DELEGATION_RULE_REQUIRED')
+      await adoptGuardedIssuanceRule(harness.within,party.party,delegationTemplate)
+      const {delegationId:signingDelegationId}=await harness.within(party.party.executives[1],(_tx,exec)=>issueDelegation(exec,deps,{
+        organizationId:party.party.organizationId,delegatorUserId:party.party.executives[1].userId,
+        delegateUserId:party.party.executives[0].userId,office:'Vice President',actions:['case:sign_on_behalf'],resourceTypes:['case'],
+        effectiveAt:new Date(Date.now()-60000),expiresAt:new Date(Date.now()+86400000),
+      }))
+      await harness.within(party.party.executives[0],(_tx,exec)=>acceptInstrument(exec,{
+        organizationId:party.party.organizationId,instrumentType:'delegation',instrumentId:signingDelegationId,
+        holderUserId:party.party.executives[0].userId,
+      }))
       sourceCases.set(party.caseId,{caseId:party.caseId,bindingId:binding.id,ruleSetId:rule.id,ruleSetVersion:rule.version,sourceId:rule.source.id,
         regime:rule.applicability.regime,procedureRoute:rule.applicability.procedureRoute,referralClockKey:REFERRAL_CLOCK,
         referralTriggerEvent:REFERRAL_EVENT,matterCategory:'native_referral_eligible',authoritySourceInstrument:NATIVE_DECISION_AUTHORITY_SOURCE,
         executiveIssuanceRuleId:issuance.ruleId,executiveMandateIds:[m0,m1,m2],
         executiveAssignmentIds:[assignmentIds[0],assignmentIds[1],assignmentIds[2]],issuer:party.party.executives[0],
         internalRecipient:party.party.handler,approver:party.party.executives[1],member:party.party.member,
-        sourceInstrument:{reference:rule.source.reference,sha256:rule.contentDigest},issuerMandateId:m0,authorizerMandateId:m1,issuanceRuleId:issuance.ruleId})
+        sourceInstrument:{reference:rule.source.reference,sha256:rule.contentDigest},issuerMandateId:m0,authorizerMandateId:m1,
+        issuanceRuleId:issuance.ruleId,signingDelegationId})
       await createGroup(index)
       const record=await harness.withinRequest(party.party.handler,async()=>recordRepresentation(await getCaseActor(),party.caseId,
         'employer_initiated_filing',{employerRef:'synthetic-native-employer-reference',employerCaseRef:`native-${randomUUID()}`,
@@ -364,7 +378,8 @@ export async function prepareProcedureRuntimeFixtures(input:WorkflowRuntimeInput
     cases:[...sourceCases.values()].map(value=>({caseId:value.caseId,bindingId:value.bindingId,
       ruleSetId:value.ruleSetId,ruleSetVersion:value.ruleSetVersion,sourceId:value.sourceId,
       sourceInstrument:value.sourceInstrument,executiveIssuanceRuleId:value.executiveIssuanceRuleId,
-      executiveMandateIds:value.executiveMandateIds,executiveAssignmentIds:value.executiveAssignmentIds})),
+      executiveMandateIds:value.executiveMandateIds,executiveAssignmentIds:value.executiveAssignmentIds,
+      signingDelegationId:value.signingDelegationId})),
     groupCases:groupCases.map((caseId,index)=>({caseId,supervisoryMandateId:groupSupervisoryMandates[index],
       organizationId:parties[index].party.organizationId})),
   })

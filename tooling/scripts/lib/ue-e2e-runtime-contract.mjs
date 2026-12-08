@@ -11,7 +11,7 @@
 import { spawnSync } from 'node:child_process'
 import { readFileSync, statSync } from 'node:fs'
 import { connect } from 'node:net'
-import { isAbsolute } from 'node:path'
+import { isAbsolute, join, resolve } from 'node:path'
 import { hasOwnedContainerLabels } from './ue-disposable-container-ownership.mjs'
 import { CANONICAL_RUNTIME_DATABASE } from './ue-runtime-canonical-auth.mjs'
 
@@ -38,6 +38,12 @@ export const E2E_CONTRACT_FIELDS = Object.freeze([
   'AZURE_STORAGE_BLOB_ENDPOINT',
   'AZURE_BLOB_CONTAINER',
   'CLAMAV_URL',
+  'AZURE_KEY_VAULT_URL',
+  'IDENTITY_ENDPOINT',
+  'IDENTITY_HEADER',
+  'NODE_EXTRA_CA_CERTS',
+  'UE_V2_LOCAL_VAULT_ALIAS',
+  'UE_V2_LOCAL_PORTS',
 ])
 
 export const E2E_CONTRACT_SECRETS = Object.freeze([
@@ -51,6 +57,7 @@ export const E2E_CONTRACT_SECRETS = Object.freeze([
   'AUTH_MFA_ENCRYPTION_KEY',
   'EVIDENCE_SEAL_KEY',
   'AZURE_STORAGE_ACCOUNT_KEY',
+  'IDENTITY_HEADER',
 ])
 
 const SERVICE_BINDINGS = Object.freeze({
@@ -59,6 +66,7 @@ const SERVICE_BINDINGS = Object.freeze({
   'ue-runtime-azurite': { port: '10000/tcp', binding: '127.0.0.1:10000' },
   'ue-runtime-clamav': { port: '3310/tcp', binding: '127.0.0.1:3310' },
 })
+const REQUIRED_RUNTIME_PORTS = Object.freeze([3002, 55430, 56379, 10000, 3310, 18080])
 
 function reject(name) {
   throw new Error(`E2E runtime contract rejected ${name}`)
@@ -76,6 +84,10 @@ function postgres(value, name, username, database) {
     !/^[a-f0-9]{48,64}$/.test(url.password)
   ) reject(name)
   return url
+}
+
+function localUrl(value, name) {
+  try { return new URL(value) } catch { reject(name) }
 }
 
 /** Returns a new object. Does not read the process environment and does not print values. */
@@ -98,6 +110,37 @@ export function validateE2eRuntimeContract(env, options = {}) {
   if (env.AZURE_STORAGE_BLOB_ENDPOINT !== 'http://127.0.0.1:10000/devstoreaccount1') reject('AZURE_STORAGE_BLOB_ENDPOINT')
   if (env.AZURE_BLOB_CONTAINER !== 'union-eyes') reject('AZURE_BLOB_CONTAINER')
   if (env.CLAMAV_URL !== 'http://127.0.0.1:18080') reject('CLAMAV_URL')
+  if (env.UE_V2_LOCAL_VAULT_ALIAS !== '1') reject('UE_V2_LOCAL_VAULT_ALIAS')
+  if (!/^[a-f0-9]{64}$/.test(env.IDENTITY_HEADER)) reject('IDENTITY_HEADER')
+  if (env.NODE_EXTRA_CA_CERTS !== resolve(env.UE_RUNTIME_STATE_DIR, 'owned-vault-public-ca.pem')) reject('NODE_EXTRA_CA_CERTS')
+  const vault = localUrl(env.AZURE_KEY_VAULT_URL, 'AZURE_KEY_VAULT_URL')
+  if (
+    vault.protocol !== 'https:' ||
+    vault.hostname !== 'vault.ue-v2.localhost' ||
+    !vault.port ||
+    vault.username ||
+    vault.password ||
+    vault.search ||
+    vault.hash
+  ) reject('AZURE_KEY_VAULT_URL')
+  const identity = localUrl(env.IDENTITY_ENDPOINT, 'IDENTITY_ENDPOINT')
+  if (
+    identity.protocol !== 'http:' ||
+    identity.hostname !== '127.0.0.1' ||
+    identity.pathname !== '/metadata/identity/oauth2/token' ||
+    !identity.port ||
+    identity.search ||
+    identity.hash
+  ) reject('IDENTITY_ENDPOINT')
+  const localPortValues = env.UE_V2_LOCAL_PORTS.split(',')
+  const localPorts = new Set(localPortValues.map(Number))
+  if (
+    localPortValues.length !== localPorts.size ||
+    localPortValues.some((port) => !/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535) ||
+    !REQUIRED_RUNTIME_PORTS.every((port) => localPorts.has(port)) ||
+    !localPorts.has(Number(vault.port)) ||
+    !localPorts.has(Number(identity.port))
+  ) reject('UE_V2_LOCAL_PORTS')
   if (!/^[a-f0-9]{64}$/.test(env.AUTH_MFA_ENCRYPTION_KEY)) reject('AUTH_MFA_ENCRYPTION_KEY')
   if (!/^[a-f0-9]{48,}$/.test(env.EVIDENCE_SEAL_KEY)) reject('EVIDENCE_SEAL_KEY')
   if (options.azuriteKey && env.AZURE_STORAGE_ACCOUNT_KEY !== options.azuriteKey) reject('AZURE_STORAGE_ACCOUNT_KEY')
@@ -120,6 +163,7 @@ export function validateE2eRuntimeContract(env, options = {}) {
   const passwords = [operator, runtime, system, platform, auth, authSystem].map((url) => url.password)
   if (new Set(passwords).size !== passwords.length) reject('database credentials')
   if (options.requireFixture) assertPrivateFixture(env)
+  if (options.requireFixture) assertPrivateLocalVaultFixture(env)
   return true
 }
 
@@ -128,6 +172,34 @@ export function assertPrivateFixture(env) {
   let mode
   try { mode = statSync(file).mode } catch { reject('fixture record') }
   if ((mode & 0o077) !== 0) reject('fixture record')
+}
+
+function assertPrivateLocalVaultFixture(env) {
+  const file = join(env.UE_RUNTIME_STATE_DIR, 'runtime-vault.json')
+  let mode
+  try { mode = statSync(file).mode } catch { reject('local vault fixture record') }
+  if ((mode & 0o077) !== 0) reject('local vault fixture record')
+  let fixture
+  try { fixture = JSON.parse(readFileSync(file, 'utf8')) } catch { reject('local vault fixture record') }
+  const fields = [
+    'AZURE_KEY_VAULT_URL',
+    'IDENTITY_ENDPOINT',
+    'IDENTITY_HEADER',
+    'NODE_EXTRA_CA_CERTS',
+    'UE_V2_LOCAL_VAULT_ALIAS',
+  ]
+  if (!fixture?.environment || fields.some((name) => fixture.environment[name] !== env[name])) {
+    reject('local vault fixture bindings')
+  }
+  const ports = fixture.ports
+  if (
+    !Array.isArray(ports) ||
+    ports.length !== 2 ||
+    ports.some((port) => !Number.isInteger(port) || port < 1 || port > 65535) ||
+    ![new URL(env.AZURE_KEY_VAULT_URL).port, new URL(env.IDENTITY_ENDPOINT).port]
+      .every((port) => ports.includes(Number(port)))
+  ) reject('local vault fixture ports')
+  try { statSync(env.NODE_EXTRA_CA_CERTS) } catch { reject('NODE_EXTRA_CA_CERTS') }
 }
 
 export function assertOwnedServiceBindings(bindings, token) {
@@ -168,11 +240,21 @@ function probe(port) {
   })
 }
 
-export async function probeContractPorts() {
-  for (const port of [3002, 55430, 56379, 10000, 3310, 18080]) await probe(port)
+export function contractProbePorts(env = {}) {
+  const configuredPorts = typeof env.UE_V2_LOCAL_PORTS === 'string'
+    ? env.UE_V2_LOCAL_PORTS.split(',').map(Number)
+    : []
+  return [...new Set([...REQUIRED_RUNTIME_PORTS, ...configuredPorts])]
+}
+
+export async function probeContractPorts(env = {}) {
+  for (const port of contractProbePorts(env)) await probe(port)
 }
 
 export function contractEnvFromRuntime(runtime, operatorUrl, azuriteKey) {
+  const runtimePorts = typeof runtime.UE_V2_LOCAL_PORTS === 'string'
+    ? runtime.UE_V2_LOCAL_PORTS.split(',')
+    : []
   const env = {
     QA_TEST_ENV: 'true',
     UE_CANONICAL_BOOTSTRAP_V2: '1',
@@ -196,6 +278,12 @@ export function contractEnvFromRuntime(runtime, operatorUrl, azuriteKey) {
     AZURE_STORAGE_BLOB_ENDPOINT: 'http://127.0.0.1:10000/devstoreaccount1',
     AZURE_BLOB_CONTAINER: 'union-eyes',
     CLAMAV_URL: 'http://127.0.0.1:18080',
+    AZURE_KEY_VAULT_URL: runtime.AZURE_KEY_VAULT_URL,
+    IDENTITY_ENDPOINT: runtime.IDENTITY_ENDPOINT,
+    IDENTITY_HEADER: runtime.IDENTITY_HEADER,
+    NODE_EXTRA_CA_CERTS: runtime.NODE_EXTRA_CA_CERTS,
+    UE_V2_LOCAL_VAULT_ALIAS: runtime.UE_V2_LOCAL_VAULT_ALIAS,
+    UE_V2_LOCAL_PORTS: [...new Set([...REQUIRED_RUNTIME_PORTS.map(String), ...runtimePorts])].join(','),
   }
   validateE2eRuntimeContract(env, { azuriteKey, requireFixture: true })
   return env

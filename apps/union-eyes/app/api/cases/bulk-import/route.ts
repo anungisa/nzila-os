@@ -21,6 +21,7 @@ import { createHash } from 'crypto';
 import { eq, and } from 'drizzle-orm';
 import { getOrganizationIdForUser } from '@/lib/organization-utils';
 import { incidentInstant } from '@/lib/cases/incident-instant';
+import { lockClaimIdempotency } from '@/lib/cases/claim-idempotency';
 
 export const dynamic = 'force-dynamic';
 
@@ -115,28 +116,18 @@ export async function POST(request: Request) {
           : `${orgId}|${record.memberId}|${record.caseType}|${record.incidentDate}|${record.title}`;
         const idempotencyHash = createHash('sha256').update(hashInput).digest('hex');
 
-        // Check for existing (org-scoped + RLS)
-        const [existing] = await withRLSContext(async (tx) =>
-          tx
+        const claimType = (CLAIM_TYPE_MAP[record.caseType] ?? record.caseType) as Parameters<typeof createClaim>[0]['claimType'];
+
+        // Lookup and creation share one transaction behind the row's idempotency lock, so a concurrent import of the
+        // same row observes the committed claim instead of failing on the unique index.
+        const outcome = await withRLSContext(async (tx) => {
+          await lockClaimIdempotency(tx, idempotencyHash);
+          const [existing] = await tx
             .select({ claimId: claims.claimId, claimNumber: claims.claimNumber })
             .from(claims)
             .where(and(eq(claims.idempotencyHash, idempotencyHash), eq(claims.organizationId, orgId)))
-            .limit(1)
-        );
-
-        if (existing) {
-          results.push({
-            index: i,
-            status: 'duplicate',
-            claimId: existing.claimId,
-            claimNumber: existing.claimNumber ?? undefined,
-          });
-          continue;
-        }
-
-        const claimType = (CLAIM_TYPE_MAP[record.caseType] ?? record.caseType) as Parameters<typeof createClaim>[0]['claimType'];
-
-        const claim = await withRLSContext(async (tx) => {
+            .limit(1);
+          if (existing) return { duplicate: true as const, claim: existing };
           const created = await createClaim(
             {
               organizationId: orgId,
@@ -169,8 +160,19 @@ export async function POST(request: Request) {
             resourceId: created.claimId,
             details: { event: 'BULK_IMPORT_ROW' },
           });
-          return created;
+          return { duplicate: false as const, claim: created };
         });
+
+        const { claim } = outcome;
+        if (outcome.duplicate) {
+          results.push({
+            index: i,
+            status: 'duplicate',
+            claimId: claim.claimId,
+            claimNumber: claim.claimNumber ?? undefined,
+          });
+          continue;
+        }
 
         results.push({
           index: i,

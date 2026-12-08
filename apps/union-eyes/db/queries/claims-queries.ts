@@ -53,7 +53,7 @@ export const createClaim = async (
       return newClaim;
     } catch (error) {
       logger.error("Error creating claim", { error });
-      throw new Error("Failed to create claim");
+      throw new Error("Failed to create claim", { cause: error });
     }
   };
 

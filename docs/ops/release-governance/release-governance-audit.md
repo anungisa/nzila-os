@@ -1,6 +1,6 @@
 # Release Governance Audit
 
-Generated: 2026-11-30T22:39:07.181Z
+Generated: 2026-12-08T10:36:28.175Z
 
 ## Scores
 

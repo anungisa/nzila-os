@@ -22,7 +22,8 @@
  */
 import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, openSync, readFileSync, writeFileSync, statfsSync } from 'node:fs'
+import { once } from 'node:events'
+import { existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync, statfsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { hasOwnedContainerLabels, UE_DISPOSABLE_MISSION } from './lib/ue-disposable-container-ownership.mjs'
 import { resetRestartCaseHandoff, requireRestartCaseHandoff } from './lib/ue-runtime-restart-handoff.mjs'
@@ -34,6 +35,7 @@ import {deriveRuntimeCredentials,runtimeDatabaseUrl,planRuntimeLoginProvisioning
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const APP = join(ROOT, 'apps', 'union-eyes')
 const STATE_ROOT = join(ROOT, '.ue-runtime')
+const LOCAL_VAULT_SCRIPT = join(ROOT, 'tooling/scripts/ue-local-vault-fixture-server.mjs')
 const args = process.argv.slice(2)
 const command = args.find((a) => !a.startsWith('--')) ?? 'all'
 const opt = (name, fallback) => {
@@ -183,6 +185,7 @@ function runtimeEnvironment(database) {
     NAR_SIGNING_KEY_ID: 'local-acceptance',
     NAR_STORAGE_MODE: 'local_sandbox',
     NAR_LOCAL_SANDBOX_DIR: join(STATE, 'nar-sandbox'),
+    ...ownedLocalVaultEnv(),
   }
 }
 
@@ -403,6 +406,7 @@ async function up() {
   // CI's native database gate needs migrations and seed but must never start Next.js.
   if (command === 'db') return
 
+  if (PROD) await ensureLocalVaultFixture()
   const alive = await fetch(`http://127.0.0.1:${PORT_APP}/api/health`, { signal: AbortSignal.timeout(5_000) }).then(() => true, () => false)
   const startedAt = Date.now()
   if (!alive) startApp()
@@ -458,6 +462,152 @@ function ownedAzuriteEnv() {
     AZURE_BLOB_CONTAINER: azurite.container,
     CLAMAV_URL: azurite.clamavUrl,
   }
+}
+
+function ownedLocalVaultEnv() {
+  const file = join(STATE, 'runtime-vault.json')
+  if (!existsSync(file)) return {}
+  const mode = statSync(file).mode
+  if ((mode & 0o077) !== 0) throw new Error('Owned local vault fixture state must be private')
+  let fixture
+  try { fixture = JSON.parse(readFileSync(file, 'utf8')) } catch {
+    throw new Error('Owned local vault fixture state is unreadable')
+  }
+  const { environment, ports } = fixture ?? {}
+  if (
+    !environment ||
+    typeof environment !== 'object' ||
+    !Array.isArray(ports) ||
+    ports.length !== 2 ||
+    ports.some((port) => !Number.isInteger(port) || port < 1 || port > 65535) ||
+    environment.NODE_EXTRA_CA_CERTS !== join(STATE, 'owned-vault-public-ca.pem')
+  ) throw new Error('Owned local vault fixture state is invalid')
+  const localPorts = [
+    PORT_DB,
+    PORT_APP,
+    ...(REDIS ? [PORT_REDIS] : []),
+    ...(AZURITE ? [PORT_AZURITE, PORT_CLAMAV, PORT_CLAMAV_HTTP] : []),
+    ...ports,
+  ]
+  return { ...environment, UE_V2_LOCAL_PORTS: [...new Set(localPorts)].join(',') }
+}
+
+function localVaultProcessCommand(pid) {
+  if (isWin) {
+    const result = spawnSync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', `(Get-CimInstance Win32_Process -Filter "ProcessId = ${pid}").CommandLine`],
+      { encoding: 'utf8' },
+    )
+    if (result.error) throw new Error('Unable to verify owned local vault fixture process')
+    return result.status === 0 ? result.stdout.trim() : ''
+  }
+  const result = spawnSync('ps', ['-ww', '-p', String(pid), '-o', 'command='], { encoding: 'utf8' })
+  if (result.error) throw new Error('Unable to verify owned local vault fixture process')
+  return result.status === 0 ? result.stdout.trim() : ''
+}
+
+function assertOwnedLocalVaultProcess(pid) {
+  const command = localVaultProcessCommand(pid)
+  if (!command) return false
+  const actual = isWin ? command.toLowerCase() : command
+  const script = isWin ? LOCAL_VAULT_SCRIPT.toLowerCase() : LOCAL_VAULT_SCRIPT
+  const state = isWin ? STATE.toLowerCase() : STATE
+  if (!actual.includes(script) || !actual.includes(state)) {
+    throw new Error('Refusing to manage a process not owned by this local vault fixture')
+  }
+  return true
+}
+
+async function ensureLocalVaultFixture() {
+  const pidFile = join(STATE, 'local-vault.pid')
+  const manifestFile = join(STATE, 'runtime-vault.json')
+  if (existsSync(pidFile) || existsSync(manifestFile)) {
+    if (!existsSync(pidFile) || !existsSync(manifestFile)) {
+      throw new Error('Owned local vault fixture has incomplete state; run the owned runtime down command')
+    }
+    const pid = Number(readFileSync(pidFile, 'utf8').trim())
+    if (!Number.isSafeInteger(pid) || pid < 1 || !assertOwnedLocalVaultProcess(pid)) {
+      throw new Error('Owned local vault fixture process is not running')
+    }
+    ownedLocalVaultEnv()
+    return
+  }
+  const log = openSync(join(STATE, 'local-vault.log'), 'a')
+  const child = spawn(process.execPath, ['--import', 'tsx', LOCAL_VAULT_SCRIPT, STATE], {
+    cwd: ROOT,
+    detached: true,
+    stdio: ['ignore', log, log],
+  })
+  await new Promise((resolveSpawn, rejectSpawn) => {
+    child.once('spawn', resolveSpawn)
+    child.once('error', rejectSpawn)
+  })
+  if (!child.pid) throw new Error('Owned local vault fixture did not start')
+  child.unref()
+  try {
+    writeFileSync(pidFile, String(child.pid), { mode: 0o600, flag: 'wx' })
+  } catch (error) {
+    try {
+      await stopSpawnedLocalVault(child)
+    } catch (cleanupError) {
+      throw new AggregateError([error, cleanupError], 'Local vault fixture PID recording and cleanup failed')
+    }
+    throw error
+  }
+  const until = Date.now() + 30_000
+  while (Date.now() < until) {
+    if (!assertOwnedLocalVaultProcess(child.pid)) {
+      await stopLocalVaultFixture()
+      throw new Error('Owned local vault fixture exited before becoming ready')
+    }
+    if (existsSync(manifestFile)) {
+      ownedLocalVaultEnv()
+      return
+    }
+    await new Promise((resolveWait) => setTimeout(resolveWait, 100))
+  }
+  await stopLocalVaultFixture()
+  throw new Error('Owned local vault fixture did not become ready')
+}
+
+async function stopSpawnedLocalVault(child) {
+  if (child.exitCode !== null || child.signalCode !== null) return
+  child.kill('SIGTERM')
+  const exited = await Promise.race([
+    once(child, 'exit').then(() => true),
+    new Promise((resolveWait) => setTimeout(() => resolveWait(false), 5_000)),
+  ])
+  if (!exited) throw new Error('Owned local vault fixture child did not stop after startup failure')
+}
+
+async function stopLocalVaultFixture() {
+  const pidFile = join(STATE, 'local-vault.pid')
+  const manifestFile = join(STATE, 'runtime-vault.json')
+  if (!existsSync(pidFile)) {
+    if (existsSync(manifestFile)) throw new Error('Refusing to remove local vault state without its owner PID')
+    return
+  }
+  const pid = Number(readFileSync(pidFile, 'utf8').trim())
+  if (!Number.isSafeInteger(pid) || pid < 1) throw new Error('Owned local vault fixture PID is invalid')
+  if (assertOwnedLocalVaultProcess(pid)) {
+    if (isWin) {
+      const result = spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' })
+      if (result.error) throw new Error('Unable to stop owned local vault fixture process')
+    } else {
+      try { process.kill(pid, 'SIGTERM') } catch (error) {
+        if (error?.code !== 'ESRCH') throw error
+      }
+    }
+    const until = Date.now() + 5_000
+    while (Date.now() < until && localVaultProcessCommand(pid)) {
+      await new Promise((resolveWait) => setTimeout(resolveWait, 50))
+    }
+    if (localVaultProcessCommand(pid)) throw new Error('Owned local vault fixture did not stop')
+  }
+  rmSync(pidFile, { force: true })
+  rmSync(manifestFile, { force: true })
+  rmSync(join(STATE, 'owned-vault-public-ca.pem'), { force: true })
 }
 
 /** Runs one extra Playwright config (browser or document acceptance) against the owned runtime, with its own report. */
@@ -535,12 +685,13 @@ async function restartCheck() {
   })
 }
 
-function down() {
+async function down() {
   const pgOwned = isOwnedContainer(CONTAINER)
   const redisOwned = isOwnedContainer(REDIS_CONTAINER)
   const azuriteOwned = isOwnedContainer(AZURITE_CONTAINER)
   const clamavOwned = isOwnedContainer(CLAMAV_CONTAINER)
   stopApp()
+  await stopLocalVaultFixture()
   stopClamavAdapter()
   if (pgOwned) run('docker', ['rm', '-f', CONTAINER])
   if (redisOwned) run('docker', ['rm', '-f', REDIS_CONTAINER])
@@ -620,7 +771,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   else if (command === 'test') test()
   else if (command === 'spec') spec()
   else if (command === 'restart-check') await restartCheck()
-  else if (command === 'down') down()
+  else if (command === 'down') await down()
   else if (command === 'all') {
     await up()
     // The governed ceremony requires a fresh authority namespace and closes its

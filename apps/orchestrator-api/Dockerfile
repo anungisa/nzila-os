@@ -36,6 +36,15 @@ WORKDIR /app
 
 COPY --from=builder /app /app
 
+# The runtime runs `node --import tsx` and never invokes a package manager. Remove the
+# base image's npm/corepack/yarn so their bundled dependencies (e.g. npm's cross-spawn
+# 7.0.6, CVE-2026-137199) are not shipped.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+        /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+        /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* && \
+    node --version && \
+    test ! -e /usr/local/lib/node_modules/npm
+
 # Non-root user
 RUN addgroup --system --gid 1001 nzila && \
     adduser --system --uid 1001 orchestrator && \

@@ -6,7 +6,7 @@ const m = vi.hoisted(() => ({
   getCaseTypeById: vi.fn(),
   withRLSContext: vi.fn(),
   createClaim: vi.fn(),
-  getClaimsByMember: vi.fn(),
+  txLog: [] as string[],
   persistAtomicAudit: vi.fn(),
   requireEntitlement: vi.fn(),
   getOrganizationIdForUser: vi.fn(),
@@ -51,7 +51,6 @@ vi.mock('@/lib/procedural-rules/grievance-procedure',()=>({recordIntakeProcedure
 vi.mock('@/lib/db/with-rls-context', () => ({ withRLSContext: m.withRLSContext }));
 vi.mock('@/db/queries/claims-queries', () => ({
   createClaim: m.createClaim,
-  getClaimsByMember: m.getClaimsByMember,
 }));
 vi.mock('@/lib/audit/atomic-audit', () => ({ persistAtomicAudit: m.persistAtomicAudit }));
 vi.mock('@/services/platform-economics/entitlement-guard', () => ({ requireEntitlement: m.requireEntitlement }));
@@ -62,7 +61,11 @@ vi.mock('@/lib/events', () => ({
 }));
 vi.mock('@/lib/events/pilot-event-listeners', () => ({}));
 vi.mock('@/lib/organization-utils', () => ({ getOrganizationIdForUser: m.getOrganizationIdForUser }));
-vi.mock('@nzila/decision-core', () => ({ enforceDecision: m.enforceDecision }));
+// Policy evaluation is the real nonmutating evaluator; only proof finalization is observed.
+vi.mock('@nzila/decision-core', async (original) => ({
+  ...(await original<typeof import('@nzila/decision-core')>()),
+  enforceDecision: m.enforceDecision,
+}));
 vi.mock('@nzila/nar', () => ({
   createNarProofAdapter: m.createNarProofAdapter,
   getNarSigningSecret: vi.fn(),
@@ -121,12 +124,15 @@ describe('cases/intake route', () => {
     });
     m.enforceDecision.mockResolvedValue({ allowed: true, decision: { id: 'decision_1' } });
     m.createClaim.mockResolvedValue({ claimId: 'claim_1', claimNumber: 'CLM-1' });
-    m.getClaimsByMember.mockResolvedValue([{ claimId: 'claim_1' }]);
+    m.txLog.length = 0;
+    m.requireCaseFilingCapacity.mockImplementation(async () => { m.txLog.push('capacity'); });
+    m.createClaim.mockImplementation(async () => { m.txLog.push('create'); return { claimId: 'claim_1', claimNumber: 'CLM-1' }; });
     m.persistAtomicAudit.mockResolvedValue(undefined);
 
     m.withRLSContext.mockImplementation(async (fn: (tx: any) => Promise<unknown>) => {
       const tx = {
-        select: vi.fn(() => ({
+        execute: vi.fn(async () => { m.txLog.push('lock'); return []; }),
+        select: vi.fn(() => (m.txLog.push('select'), {
           from: vi.fn(() => ({
             where: vi.fn(() => ({
               limit: vi.fn(async () => (m.selectClaimRows.shift() ?? []) as unknown[]),
@@ -187,7 +193,7 @@ describe('cases/intake route', () => {
     expect(response.status).toBe(400);
   });
 
-  it('returns duplicate response when idempotency match exists', async () => {
+  it('replays an identical filing after verifying capacity, under the idempotency lock, without re-emitting proof', async () => {
     const { POST } = await loadRoute();
     m.selectClaimRows.push([{ claimId: 'claim_dup', claimNumber: 'CLM-DUP' }]);
 
@@ -199,7 +205,35 @@ describe('cases/intake route', () => {
     const payload = await response.json();
 
     expect(response.status).toBe(200);
-    expect(payload.status).toBe('duplicate');
+    expect(payload).toMatchObject({ status: 'duplicate', replayed: true, claimId: 'claim_dup' });
+    expect(payload.decision).toBeUndefined();
+    expect(m.txLog).toEqual(['capacity', 'lock', 'select']);
+    expect(m.withRLSContext).toHaveBeenCalledOnce();
+    expect(m.enforceDecision).not.toHaveBeenCalled();
+    expect(m.createClaim).not.toHaveBeenCalled();
+    expect(m.persistAtomicAudit).not.toHaveBeenCalled();
+  });
+
+  it('does not reveal an existing filing or write proof when filing capacity is refused', async () => {
+    const { ApiError } = await import('@/lib/api/errors');
+    const { POST } = await loadRoute();
+    m.selectClaimRows.push([{ claimId: 'claim_dup', claimNumber: 'CLM-DUP' }]);
+    m.requireCaseFilingCapacity.mockRejectedValueOnce(ApiError.forbidden());
+    const response = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+    expect(response.status).toBe(403);
+    expect(m.txLog).toEqual([]);
+    expect(m.enforceDecision).not.toHaveBeenCalled();
+  });
+
+  it('gives materially different submissions different idempotency identities', async () => {
+    const { POST } = await loadRoute();
+    await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+    m.validateIntakeRequest().data.description = 'A different account of the same incident';
+    await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+    const [first, second] = m.createClaim.mock.calls.map(([claim]) => claim.idempotencyHash);
+    expect(first).toMatch(/^[a-f0-9]{64}$/);
+    expect(second).toMatch(/^[a-f0-9]{64}$/);
+    expect(second).not.toBe(first);
   });
 
   it('returns 403 when entitlement check fails', async () => {
@@ -215,10 +249,12 @@ describe('cases/intake route', () => {
     expect([400, 403, 500]).toContain(response.status);
   });
 
-  it('returns 422 when preflight decision denies intake', async () => {
+  it('returns 422, files nothing and records only a refusal when the verified-authority evaluation refuses', async () => {
     const { POST } = await loadRoute();
     m.selectClaimRows.push([]);
-    m.enforceDecision.mockResolvedValueOnce({ allowed: false, decision: { id: 'denied' } });
+    m.validateIntakeRequest().data.title = '';
+    m.enforceDecision.mockImplementationOnce(async (request) => ({ allowed: false,
+      decision: { id: 'refusal', outcome: { status: 'rejected' }, input: request.input } }));
 
     const response = await POST(new Request('http://localhost/api/cases/intake', {
       method: 'POST',
@@ -226,6 +262,11 @@ describe('cases/intake route', () => {
       body: JSON.stringify({ any: 'thing' }),
     }));
     expect(response.status).toBe(422);
+    expect((await response.json()).decision.outcome.status).toBe('rejected');
+    expect(m.txLog).toEqual(['capacity', 'lock', 'select']);
+    expect(m.createClaim).not.toHaveBeenCalled();
+    expect(m.persistAtomicAudit).not.toHaveBeenCalled();
+    expect(m.enforceDecision).toHaveBeenCalledOnce();
   });
 
   it('creates intake successfully and returns submitted status', async () => {
@@ -263,8 +304,10 @@ describe('cases/intake route', () => {
       expect(decision.input.memberId).toBe('platform-uuid');
       expect(decision.actor.id).toBe('platform-uuid');
       expect(decision.proofAdapter).toBe(m.canonicalProof);
+      expect(decision.authorityScope).toEqual(['grievance:create']);
     }
-    expect(m.getClaimsByMember).toHaveBeenCalledWith('platform-uuid', 'org_1');
+    expect(m.enforceDecision).toHaveBeenCalledOnce();
+    expect(m.txLog).toEqual(['capacity', 'lock', 'select', 'create', 'select']);
   });
 
   it.each([
@@ -289,7 +332,9 @@ describe('cases/intake route', () => {
     const { POST } = await loadRoute();
     const response = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
     expect(response.status).toBe(500);
-    expect(m.createClaim).not.toHaveBeenCalled();
+    // The proof is finalized inside the filing transaction, so its failure rolls the claim back with it.
+    expect(m.persistAtomicAudit).not.toHaveBeenCalled();
+    expect(m.eventEmit).not.toHaveBeenCalled();
   });
 
   it('refuses case creation when canonical contact projection cannot commit',async()=>{
@@ -345,12 +390,12 @@ describe('cases/intake route', () => {
     const { POST } = await loadRoute();
     const pending = POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
     await vi.waitFor(() => expect(m.buildUnionEvidencePack).toHaveBeenCalledOnce());
-    // Only the read-only duplicate lookup completed; the mutation transaction is open.
-    expect(committed).toBe(1);
+    // Lookup, filing and sealing share one transaction, which is still open.
+    expect(committed).toBe(0);
     expect(m.eventEmit).not.toHaveBeenCalled();
     rejectSeal(new Error('actual evidence storage unavailable'));
     expect((await pending).status).toBe(500);
-    expect(committed).toBe(1);
+    expect(committed).toBe(0);
     expect(m.eventEmit).not.toHaveBeenCalled();
   });
 

@@ -6,6 +6,7 @@ import type {
   DecisionEvaluationResult,
   DecisionOutcome,
   DecisionRecord,
+  DecisionRegistryEntry,
   EnforceDecisionRequest,
 } from './types'
 
@@ -51,7 +52,7 @@ export function isValidPolicyVersion(version: string): boolean {
   return POLICY_VERSION_RE.test(version.trim())
 }
 
-export async function enforceDecision(request: EnforceDecisionRequest): Promise<DecisionEvaluationResult> {
+function evaluate(request: EvaluateDecisionRequest): Evaluated {
   const entry = getDecisionType(request.decisionType)
   const now = request.now ?? new Date().toISOString()
   const granted = request.authorityScope ?? request.actor.authorityScope ?? []
@@ -82,12 +83,16 @@ export async function enforceDecision(request: EnforceDecisionRequest): Promise<
     }
 
     return {
-      allowed,
-      decisionType: request.decisionType,
-      decision,
-      authority: buildAuthority([], granted),
-      policyValid: false,
-      missingInputFields: [],
+      result: {
+        allowed,
+        decisionType: request.decisionType,
+        decision,
+        authority: buildAuthority([], granted),
+        policyValid: false,
+        missingInputFields: [],
+      },
+      entry: undefined,
+      enforcementLevel: unregisteredEnforcementLevel,
     }
   }
 
@@ -150,6 +155,50 @@ export async function enforceDecision(request: EnforceDecisionRequest): Promise<
     createdAt: now,
   }
 
+  return {
+    result: {
+      allowed: decision.outcome.status === 'approved' || (decision.outcome.status === 'pending' && !isBlocking(enforcementLevel)),
+      decisionType: entry.type,
+      decision,
+      authority,
+      policyValid,
+      missingInputFields,
+    },
+    entry,
+    enforcementLevel,
+  }
+}
+
+/** A policy evaluation that has not been finalized: no proof was emitted and nothing was persisted. */
+export type DecisionPolicyEvaluation = Omit<DecisionEvaluationResult, 'auditPayload'> & { readonly finalized: false }
+
+export type EvaluateDecisionRequest = Omit<
+  EnforceDecisionRequest,
+  'proofAdapter' | 'emitAuditPayload' | 'auditRecordId' | 'previousHash' | 'signature'
+>
+
+type Evaluated = {
+  result: Omit<DecisionEvaluationResult, 'auditPayload'>
+  entry: DecisionRegistryEntry | undefined
+  enforcementLevel: DecisionEnforcementLevel
+}
+
+/**
+ * Evaluate a decision against the registry and policy without emitting proof or audit evidence.
+ * Use it to gate a governed operation before its transaction commits; finalize the authoritative
+ * decision with `enforceDecision` (and its proof adapter) alongside the business mutation. The
+ * returned record carries no proof and must never be persisted or presented as a finalized decision.
+ */
+export function evaluateDecision(request: EvaluateDecisionRequest): DecisionPolicyEvaluation {
+  const { result } = evaluate(request)
+  return { ...result, finalized: false }
+}
+
+export async function enforceDecision(request: EnforceDecisionRequest): Promise<DecisionEvaluationResult> {
+  const { result, entry, enforcementLevel } = evaluate(request)
+  const { decision } = result
+  if (!entry) return result
+
   if (entry.auditRequired) {
     const approvedOutcome = decision.outcome.status === 'approved'
 
@@ -182,12 +231,8 @@ export async function enforceDecision(request: EnforceDecisionRequest): Promise<
   }
 
   return {
+    ...result,
     allowed: decision.outcome.status === 'approved' || (decision.outcome.status === 'pending' && !isBlocking(enforcementLevel)),
-    decisionType: entry.type,
-    decision,
-    authority,
-    policyValid,
-    missingInputFields,
     auditPayload: request.emitAuditPayload && entry.auditRequired
       ? {
           narCompatible: entry.narCompatible !== false,

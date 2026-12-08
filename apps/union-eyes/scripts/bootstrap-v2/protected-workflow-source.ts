@@ -52,6 +52,7 @@ export const NATIVE_QUALIFICATION_SOURCE_FILES = Object.freeze([
   'tooling/scripts/ue-native-historical-phases.mjs',
   'tooling/scripts/ue-native-historical-published-source.mjs',
   'tooling/scripts/ue-native-historical-source.mjs',
+  'tooling/scripts/ue-local-vault-fixture-server.mjs',
   'tooling/scripts/ue-runtime-up.mjs',
   'tooling/scripts/write-ue-support-policy-context.ts',
 ] as const)

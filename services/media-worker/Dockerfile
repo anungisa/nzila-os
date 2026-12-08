@@ -17,7 +17,7 @@ ENV PATH="$PNPM_HOME:$PATH"
 COPY tooling/security/patch-pnpm-cross-spawn.mjs /tmp/patch-pnpm-cross-spawn.mjs
 RUN npm install -g npm@11.13.0 --ignore-scripts && \
     npm install -g pnpm@10.33.0 --ignore-scripts && \
-    npm install --prefix /tmp/pnpm-vendor-fix --ignore-scripts --no-package-lock --no-audit --no-fund cross-spawn@7.1.0 && \
+    npm install --prefix /tmp/pnpm-vendor-fix --ignore-scripts --no-package-lock --no-audit --no-fund cross-spawn@7.1.1 && \
     node /tmp/patch-pnpm-cross-spawn.mjs /usr/local/lib/node_modules/pnpm /tmp/pnpm-vendor-fix/node_modules/cross-spawn && \
     pnpm --version && \
     rm -rf /tmp/pnpm-vendor-fix /tmp/patch-pnpm-cross-spawn.mjs

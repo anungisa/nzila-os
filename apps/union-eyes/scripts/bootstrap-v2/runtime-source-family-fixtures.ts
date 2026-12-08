@@ -12,10 +12,17 @@ import { DOCUMENT_RUNTIME_TABLES, prepareDocumentRuntimeFixtures, documentNative
 import { DEADLINE_RUNTIME_TABLES, prepareDeadlineRuntimeFixtures, deadlineNativeReportComplete, deadlineSystemReportComplete } from './runtime-deadline-fixtures'
 import { EXTERNAL_PACKET_RUNTIME_TABLES, prepareExternalPacketRuntimeFixtures, externalPacketRuntimeReportComplete } from './runtime-external-packet-fixtures'
 import { ARBITRATION_RUNTIME_TABLES, prepareArbitrationRuntimeFixtures, arbitrationRuntimeReportComplete } from './runtime-arbitration-fixtures'
+import { GOVERNED_MATTER_RUNTIME_TABLES, prepareGovernedMatterRuntimeFixtures, governedMatterRuntimeReportComplete } from './runtime-governed-matter-fixtures'
+import { INGESTION_RUNTIME_TABLES, prepareIngestionRuntimeFixtures, ingestionRuntimeReportComplete } from './runtime-ingestion-fixtures'
+import { EMERGENCY_SUPPORT_RUNTIME_TABLES, prepareEmergencySupportRuntimeFixtures, emergencySupportRuntimeReportComplete } from './runtime-emergency-support-fixtures'
+import { RETENTION_PRIVACY_RUNTIME_TABLES, prepareRetentionPrivacyRuntimeFixtures, retentionPrivacyRuntimeReportComplete } from './runtime-retention-privacy-fixtures'
+import { TENANT_EXIT_RUNTIME_TABLES, prepareTenantExitRuntimeFixtures, tenantExitRuntimeReportComplete } from './runtime-tenant-exit-fixtures'
 
 export const SOURCE_FAMILY_RUNTIME_TABLES = [...MEMBER_RUNTIME_TABLES,...OPERATIONAL_RUNTIME_TABLES,
   ...SENSITIVE_RUNTIME_TABLES,...PROCEDURE_RUNTIME_TABLES,...DOCUMENT_RUNTIME_TABLES,
-  ...DEADLINE_RUNTIME_TABLES,...EXTERNAL_PACKET_RUNTIME_TABLES,...ARBITRATION_RUNTIME_TABLES] as const
+  ...DEADLINE_RUNTIME_TABLES,...EXTERNAL_PACKET_RUNTIME_TABLES,...ARBITRATION_RUNTIME_TABLES,
+  ...GOVERNED_MATTER_RUNTIME_TABLES,...INGESTION_RUNTIME_TABLES,...EMERGENCY_SUPPORT_RUNTIME_TABLES,
+  ...RETENTION_PRIVACY_RUNTIME_TABLES,...TENANT_EXIT_RUNTIME_TABLES] as const
 export const SOURCE_FAMILY_SYSTEM_TABLES = ['document_intakes','deadline_reminders',
   'deadline_reminder_executions','deadline_reassignment_convergence'] as const
 export const isSourceFamilyRuntimeTable = (table:string) => SOURCE_FAMILY_RUNTIME_TABLES.some(value=>value===table)
@@ -24,7 +31,9 @@ export function sourceFamilyRuntimeReportComplete(report:ColumnTableReport):bool
   if(Object.hasOwn(report,'failure')||Object.hasOwn(report,'failedProof'))return false
   return [memberRuntimeReportComplete,operationalRuntimeReportComplete,sensitiveRuntimeReportComplete,
     procedureRuntimeReportComplete,documentNativeReportComplete,deadlineNativeReportComplete,
-    externalPacketRuntimeReportComplete,arbitrationRuntimeReportComplete].some(complete=>complete(report))
+    externalPacketRuntimeReportComplete,arbitrationRuntimeReportComplete,governedMatterRuntimeReportComplete,
+    ingestionRuntimeReportComplete,emergencySupportRuntimeReportComplete,retentionPrivacyRuntimeReportComplete,
+    tenantExitRuntimeReportComplete].some(complete=>complete(report))
 }
 
 export function sourceFamilySystemReportComplete(report:ColumnTableReport):boolean {
@@ -123,12 +132,30 @@ export async function prepareSourceFamilyRuntimeFixtures(input:WorkflowRuntimeIn
     stage='ARBITRATION_PREPARATION'
     const arbitration=own(await prepareArbitrationRuntimeFixtures(input,procedure.sourceForCase))
     for(const table of ARBITRATION_RUNTIME_TABLES)await record(table,()=>arbitration.qualifyTable(table))
+    stage='GOVERNED_MATTER_PREPARATION'
+    const governedMatters=own(await prepareGovernedMatterRuntimeFixtures(input))
+    for(const table of GOVERNED_MATTER_RUNTIME_TABLES)await record(table,()=>governedMatters.qualifyTable(table))
+    stage='HISTORICAL_INGESTION_PREPARATION'
+    const ingestion=own(await prepareIngestionRuntimeFixtures(input))
+    for(const table of INGESTION_RUNTIME_TABLES)await record(table,()=>ingestion.qualifyTable(table))
+    stage='EMERGENCY_SUPPORT_PREPARATION'
+    const emergencySupport=own(await prepareEmergencySupportRuntimeFixtures(input))
+    for(const table of EMERGENCY_SUPPORT_RUNTIME_TABLES)await record(table,()=>emergencySupport.qualifyTable(table))
+    stage='RETENTION_PRIVACY_PREPARATION'
+    const retentionPrivacy=own(await prepareRetentionPrivacyRuntimeFixtures(input))
+    for(const table of RETENTION_PRIVACY_RUNTIME_TABLES)await record(table,()=>retentionPrivacy.qualifyTable(table))
+    stage='TENANT_EXIT_PREPARATION'
+    const tenantExit=own(await prepareTenantExitRuntimeFixtures(input))
+    for(const table of TENANT_EXIT_RUNTIME_TABLES)await record(table,()=>tenantExit.qualifyTable(table))
     for(const table of SOURCE_FAMILY_SYSTEM_TABLES)if(table!=='document_intakes')
       await system(table,contract=>deadlines.qualifySystemTable(table,contract))
-    for(const value of [member,operational,sensitive,procedure,documents,deadlines,packets,arbitration])merge(value.seedRows)
+    for(const value of [member,operational,sensitive,procedure,documents,deadlines,packets,arbitration,
+      governedMatters,ingestion,emergencySupport,retentionPrivacy,tenantExit])merge(value.seedRows)
     provenance.procedureCommands=procedure.provenance()
     const formal=new Set<string>(['grievances','grievance_group_participants','grievance_representation_records',
-      'grievance_deadlines',...EXTERNAL_PACKET_RUNTIME_TABLES,...ARBITRATION_RUNTIME_TABLES])
+      'grievance_deadlines',...EXTERNAL_PACKET_RUNTIME_TABLES,...ARBITRATION_RUNTIME_TABLES,
+      ...GOVERNED_MATTER_RUNTIME_TABLES,...INGESTION_RUNTIME_TABLES,...EMERGENCY_SUPPORT_RUNTIME_TABLES,
+      ...RETENTION_PRIVACY_RUNTIME_TABLES,...TENANT_EXIT_RUNTIME_TABLES])
     const fields=['id','incident_id','organization_id','source_organization_id','destination_organization_id',
       'claim_id','grievance_id','document_id','version_id','member_user_id','operation_id']
     provenance.observedRowPairs=Object.entries(seedRows).map(([table,pair])=>({table,

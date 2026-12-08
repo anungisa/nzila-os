@@ -113,6 +113,7 @@ it('binds native workflow CLI programmes and immutable inputs while retaining th
  const {parse}=await import('yaml')
  const selected=protectedWorkflowSourcePaths(root)
  for(const name of NATIVE_QUALIFICATION_SOURCE_FILES)assert(selected.includes(name),'Unbound native acceptance source: '+name)
+ assert(NATIVE_QUALIFICATION_SOURCE_FILES.includes('tooling/scripts/ue-local-vault-fixture-server.mjs'))
  const workflow=parse(fs.readFileSync(path.join(root,'.github/workflows/ue-native-postgres.yml'),'utf8')) as {jobs:Record<string,{steps:Array<{run?:string}>}>}
  const commands=Object.values(workflow.jobs).flatMap(job=>job.steps.map(step=>step.run??''))
  const invoked=[...new Set(commands.flatMap(command=>[...command.matchAll(/tooling\/scripts\/[A-Za-z0-9_./-]+\.(?:json|[cm]?[jt]s)\b/g)].map(match=>match[0])))].filter(name=>!/\.(?:test|spec)\./.test(name))

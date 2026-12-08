@@ -26,7 +26,7 @@ async function main() {
   if (mode === 'check') {
     validateE2eRuntimeContract(process.env, { azuriteKey: AZURITE_FIXTURE_KEY, requireFixture: true })
     readOwnedServiceBindings(`${process.env.UE_RUNTIME_STATE_DIR}/runtime-owner.txt`)
-    await probeContractPorts()
+    await probeContractPorts(process.env)
     console.log('E2E runtime contract ready')
     return
   }
@@ -41,7 +41,7 @@ async function main() {
     publicFixture?.azurite?.clamavUrl !== 'http://127.0.0.1:18080'
   ) throw new Error('E2E runtime contract rejected azurite fixture')
   const env = contractEnvFromRuntime(runtime, canonicalOperatorDatabaseUrl(), AZURITE_FIXTURE_KEY)
-  await probeContractPorts()
+  await probeContractPorts(env)
   mask(env)
   appendFileSync(githubEnv, githubEnvLines(env))
 }

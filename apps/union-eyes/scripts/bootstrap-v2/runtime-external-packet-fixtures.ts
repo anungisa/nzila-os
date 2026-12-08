@@ -13,7 +13,7 @@ export type ExternalPacketRuntimeTable=(typeof EXTERNAL_PACKET_RUNTIME_TABLES)[n
 export interface ExternalPacketRuntimeSource {
  caseId:string; issuer:GuardedActor; internalRecipient:GuardedActor; approver:GuardedActor; member:GuardedActor
  sourceInstrument:{reference:string;sha256:string}
- issuerMandateId:string; authorizerMandateId:string; issuanceRuleId:string
+ issuerMandateId:string; authorizerMandateId:string; issuanceRuleId:string; signingDelegationId:string
 }
 export type ExternalPacketSourceAccessor=(caseId:string)=>Promise<ExternalPacketRuntimeSource>
 const perActor=['LIVE_SOURCE_CLASS_VERIFIED','TITLE_ONLY_PURPOSE_REFUSED','RAW_READ_BOUNDARY','MISSING_USER_READ_DENIED','MISSING_ORG_READ_DENIED','MISSING_BEARER_READ_DENIED','FOREIGN_ORG_CONTEXT_READ_DENIED','ROW_SECURITY_BYPASS_DENIED','RUNTIME_SYSTEM_ESCALATION_DENIED','DENIED_HISTORY_UNCHANGED'] as const
@@ -112,7 +112,10 @@ export async function prepareExternalPacketRuntimeFixtures(input:WorkflowRuntime
  async function graph(index:number):Promise<Graph>{
   const s=await source(index),signatureId=await signature(s)
   stage='FINAL_LEVEL_HANDOFF_RECORD'
-  const handoff=await scoped(s.issuer,()=>recordRepresentation(s.issuer,s.caseId,'final_level_handoff',{signedOnDay:new Date().toISOString().slice(0,10),receivingComponentRef:'owned-native-component',packetDocumentRefs:[s.sourceInstrument.reference],summary:'Owned synthetic native final-level packet metadata'},null))
+  const handoff=await scoped(s.issuer,()=>recordRepresentation(s.issuer,s.caseId,'final_level_handoff',{
+   signedOnDay:new Date().toISOString().slice(0,10),signingDelegationId:s.signingDelegationId,receivingComponentRef:'owned-native-component',
+   packetDocumentRefs:[s.sourceInstrument.reference],summary:'Owned synthetic native final-level packet metadata',
+  },null))
   stage='HANDOFF_PACKET_ASSEMBLY'
   const packet=await scoped(s.issuer,tx=>buildHandoffPacketIn(tx,s.issuer,s.caseId,{recipientUserId:s.internalRecipient.userId,handoffRecordId:handoff.recordId}))
   assert.equal(packet.manifest.documents.included.length,0,'PACKET_METADATA_COMPONENT_REQUIRES_NO_INCLUDED_DOCUMENTS')

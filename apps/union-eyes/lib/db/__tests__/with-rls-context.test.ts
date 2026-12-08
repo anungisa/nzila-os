@@ -160,7 +160,7 @@ describe('with-rls-context', () => {
 
     it('reuses the verified outer bridge in a savepoint without rebinding or leaking the transaction', async () => {
       vi.stubEnv('UE_CANONICAL_BOOTSTRAP_V2', '1')
-      const binding = { userId: 'user-1', organizationId: 'org-A', sessionToken: 'synthetic-only' }
+      const binding = { userId: 'user-1', organizationId: 'org-A', sessionToken: 'synthetic-only', expiresAt: new Date(Date.now() + 30_000) }
       mocks.mockOrgBinding.mockImplementationOnce(async (_options, callback) => callback(binding))
       const inner = { execute: mocks.mockTxExecute }
       const savepoint = vi.fn(async (callback) => callback(inner))
@@ -182,7 +182,7 @@ describe('with-rls-context', () => {
 
     it('refuses nested actor or organization changes before opening a savepoint', async () => {
       vi.stubEnv('UE_CANONICAL_BOOTSTRAP_V2', '1')
-      const binding = { userId: 'user-1', organizationId: 'org-A', sessionToken: 'synthetic-only' }
+      const binding = { userId: 'user-1', organizationId: 'org-A', sessionToken: 'synthetic-only', expiresAt: new Date(Date.now() + 30_000) }
       mocks.mockOrgBinding.mockImplementationOnce(async (_options, callback) => callback(binding))
       const savepoint = vi.fn()
       vi.mocked(db.transaction).mockImplementationOnce(async (callback) =>
@@ -228,7 +228,7 @@ describe('with-rls-context', () => {
     })
     it('validates canonical actor/membership before attaching the transaction and scopes no-arg callers', async () => {
       vi.stubEnv('UE_CANONICAL_BOOTSTRAP_V2', '1')
-      const binding = { userId: 'user-1', organizationId: 'org-A', sessionToken: 'synthetic-only' }
+      const binding = { userId: 'user-1', organizationId: 'org-A', sessionToken: 'synthetic-only', expiresAt: new Date(Date.now() + 30_000) }
       mocks.mockOrgBinding.mockImplementationOnce(async (_options, callback) => callback(binding))
       const setting = { bound: true }
       mocks.mockOrgBindingSql.mockReturnValueOnce(setting)

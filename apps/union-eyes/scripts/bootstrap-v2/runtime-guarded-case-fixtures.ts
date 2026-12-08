@@ -311,9 +311,10 @@ const guardedHistoryTables = [
 ]
 export type HistorySnapshot = Map<string, { ids: string[]; digest: string }>
 const fixtureHistoryIdentities = new Map<string, string>([
+  ['ue_ingestion_batch_manifests', 'batch_id'],
   [getTableName(healthSafetyIncidentBindings), healthSafetyIncidentBindings.incidentId.name],
 ])
-/** Exact row bytes, with the declared incident-binding key and ordinary uuid `id` keys, read by the owner. */
+/** Exact row bytes, with declared non-`id` keys and ordinary uuid `id` keys, read by the owner. */
 export async function readFixtureHistory(
   operator: pg.Client,
   tables: readonly string[],

@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({
   requireEntitlement: vi.fn(),
   requireCaseFilingCapacity: vi.fn(),
   withRLSContext: vi.fn(),
+  txLog: [] as string[],
   createClaim: vi.fn(),
   persistAtomicAudit: vi.fn(),
   logger: { error: vi.fn(), info: vi.fn() },
@@ -42,9 +43,11 @@ describe('cases/bulk-import route', () => {
     m.requireCaseFilingCapacity.mockResolvedValue(undefined);
     m.createClaim.mockResolvedValue({ claimId: 'c1', claimNumber: 'CLM-1' });
     m.persistAtomicAudit.mockResolvedValue(undefined);
+    m.txLog.length = 0;
     m.withRLSContext.mockImplementation(async (fn: any) => {
       const tx = {
-        select: vi.fn(() => ({
+        execute: vi.fn(async () => { m.txLog.push('lock'); return []; }),
+        select: vi.fn(() => (m.txLog.push('select'), {
           from: vi.fn(() => ({
             where: vi.fn(() => ({
               limit: vi.fn(async () => (m.existingQueue.shift() ?? []) as unknown[]),
@@ -110,6 +113,8 @@ describe('cases/bulk-import route', () => {
     const json = await response.json();
     expect(json.summary.created).toBe(1);
     expect(json.summary.duplicates).toBe(1);
+    // Each row takes its idempotency lock before its duplicate lookup, inside the same transaction as its creation.
+    expect(m.txLog).toEqual(['lock', 'select', 'lock', 'select']);
     expect(m.persistAtomicAudit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       action: 'case.bulk_import_row',
       resourceType: 'claims',
