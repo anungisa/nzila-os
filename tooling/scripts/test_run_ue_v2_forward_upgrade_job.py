@@ -43,7 +43,7 @@ class ForwardJobControls(unittest.TestCase):
         self.assertIn("name: ue-staging-forward-upgrade-${{ inputs.operation }}-${{ github.run_id }}", workflow.read_text())
         run = {"id": 123, "path": ".github/workflows/ue-v2-staging-forward-upgrade.yml", "head_branch": "main",
                "head_sha": source, "event": "workflow_dispatch", "status": "completed", "conclusion": "success",
-               "repository": {"full_name": "anungis437/nzila-os"}}
+               "repository": {"full_name": "anungisa/nzila-os"}}
         receipt = {"operatorSourceSha": source, "applicationSourceSha": runner.APPLICATION_SOURCE, "operation": "rehearse",
                    "executionRunId": run_id, "status": "PASS_STAGING_TRANSACTIONAL_REHEARSAL", "changesCommitted": False,
                    "fullRollbackVerified": True, "temporaryPrivilegesRemoved": True, "productionDeployment": False,
@@ -108,7 +108,7 @@ class ForwardJobControls(unittest.TestCase):
         source, plan, before, run_id = "a" * 40, "b" * 64, "c" * 64, "123"
         run = {"id": 123, "path": ".github/workflows/ue-v2-staging-forward-upgrade.yml", "head_branch": "main",
                "head_sha": source, "event": "workflow_dispatch", "status": "completed", "conclusion": "success",
-               "repository": {"full_name": "anungis437/nzila-os"}}
+               "repository": {"full_name": "anungisa/nzila-os"}}
         receipt = {"operatorSourceSha": source, "applicationSourceSha": runner.APPLICATION_SOURCE, "operation": "rehearse",
                    "executionRunId": run_id, "status": "PASS_STAGING_TRANSACTIONAL_REHEARSAL", "changesCommitted": False,
                    "fullRollbackVerified": True, "temporaryPrivilegesRemoved": True, "productionDeployment": False,
@@ -136,7 +136,7 @@ class ForwardJobControls(unittest.TestCase):
         self.assertNotIn("synthetic-private-value", json.dumps(props["template"]))
 
     def test_private_configuration_is_removed_and_never_becomes_an_argument_or_artifact(self):
-        env = {"GITHUB_REF": "refs/heads/main", "GITHUB_REPOSITORY": "anungis437/nzila-os", "GITHUB_RUN_ID": "123",
+        env = {"GITHUB_REF": "refs/heads/main", "GITHUB_REPOSITORY": "anungisa/nzila-os", "GITHUB_RUN_ID": "123",
                "GITHUB_SHA": "a" * 40, "OPERATION": "preflight", "PG_ADMIN_PASSWORD": "synthetic-private-value",
                "OPERATOR_IMAGE": "nzilaventuresacr.azurecr.io/nzila-os-union-eyes-v2@sha256:" + "b" * 64}
         manifests = []
@@ -182,7 +182,7 @@ class ForwardJobControls(unittest.TestCase):
         self.assertEqual(runner.extract_receipts('UE_UPGRADE_RECEIPT "PASS"'), [])
 
     def test_wrong_repository_branch_image_and_operation_never_contact_azure(self):
-        base = {"GITHUB_REF": "refs/heads/main", "GITHUB_REPOSITORY": "anungis437/nzila-os", "GITHUB_RUN_ID": "123",
+        base = {"GITHUB_REF": "refs/heads/main", "GITHUB_REPOSITORY": "anungisa/nzila-os", "GITHUB_RUN_ID": "123",
                 "GITHUB_SHA": "a" * 40, "OPERATION": "rehearse", "PG_ADMIN_PASSWORD": "synthetic-not-a-real-secret",
                 "OPERATOR_IMAGE": "nzilaventuresacr.azurecr.io/nzila-os-union-eyes-v2@sha256:" + "b" * 64}
         for key, value in [("GITHUB_REF", "refs/heads/production"), ("GITHUB_REPOSITORY", "another/repo"),
@@ -210,7 +210,7 @@ class ForwardJobControls(unittest.TestCase):
         self.assertNotIn(secret, str(raised.exception))
 
     def test_cleanup_refuses_unowned_job_and_persists_failure_without_secret(self):
-        env = {"GITHUB_REF": "refs/heads/main", "GITHUB_REPOSITORY": "anungis437/nzila-os", "GITHUB_RUN_ID": "123",
+        env = {"GITHUB_REF": "refs/heads/main", "GITHUB_REPOSITORY": "anungisa/nzila-os", "GITHUB_RUN_ID": "123",
                "GITHUB_SHA": "a" * 40, "OPERATION": "rehearse", "PG_ADMIN_PASSWORD": "synthetic-protected-value",
                "OPERATOR_IMAGE": "nzilaventuresacr.azurecr.io/nzila-os-union-eyes-v2@sha256:" + "b" * 64}
         for tags in ['{"runId":"another-run","scope":"staging-forward-upgrade"}', 'null', 'malformed']:

@@ -131,7 +131,7 @@ function virtualClock(step, extra = {}) {
 function liveEnv(extra = {}) {
   return {
     UE_CATALOG_JOB_LIVE: '1',
-    GITHUB_REPOSITORY: 'anungis437/nzila-os',
+    GITHUB_REPOSITORY: 'anungisa/nzila-os',
     GITHUB_REF: 'refs/heads/main',
     GITHUB_EVENT_NAME: 'workflow_dispatch',
     GITHUB_RUN_ID: RUN,

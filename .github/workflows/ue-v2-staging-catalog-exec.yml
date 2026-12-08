@@ -19,7 +19,7 @@ concurrency:
 jobs:
   catalog:
     name: Read-only staging catalog
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'anungis437/nzila-os' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'anungisa/nzila-os' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: ue-staging
     timeout-minutes: 20

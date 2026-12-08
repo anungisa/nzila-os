@@ -185,7 +185,7 @@ def validate_rehearsal(run, receipt, control, source, rehearsal_id, plan, before
     assert run.get("path") == ".github/workflows/ue-v2-staging-forward-upgrade.yml", "REHEARSAL_WORKFLOW_REFUSED"
     assert run.get("head_branch") == "main" and run.get("head_sha") == source, "REHEARSAL_SOURCE_REFUSED"
     assert run.get("event") == "workflow_dispatch" and run.get("status") == "completed" and run.get("conclusion") == "success", "REHEARSAL_RUN_NOT_SUCCESSFUL"
-    assert run.get("repository", {}).get("full_name") == "anungis437/nzila-os", "REHEARSAL_REPOSITORY_REFUSED"
+    assert run.get("repository", {}).get("full_name") == "anungisa/nzila-os", "REHEARSAL_REPOSITORY_REFUSED"
     for record in [receipt, control]:
         assert record.get("operatorSourceSha") == source and record.get("applicationSourceSha") == APPLICATION_SOURCE, "REHEARSAL_ARTIFACT_SOURCE_REFUSED"
         assert record.get("operation") == "rehearse", "REHEARSAL_OPERATION_REFUSED"
@@ -216,9 +216,9 @@ def require_rehearsal(source):
             raise AzureFailure("Rehearsal GitHub evidence retrieval failed")
         return result.stdout
     try:
-        run = json.loads(gh("api", f"repos/anungis437/nzila-os/actions/runs/{rehearsal_id}"))
+        run = json.loads(gh("api", f"repos/anungisa/nzila-os/actions/runs/{rehearsal_id}"))
         with tempfile.TemporaryDirectory(prefix="ue-rehearsal-receipt-") as private:
-            gh("run", "download", rehearsal_id, "--repo", "anungis437/nzila-os",
+            gh("run", "download", rehearsal_id, "--repo", "anungisa/nzila-os",
                "--name", f"ue-staging-forward-upgrade-rehearse-{rehearsal_id}", "--dir", private)
             receipt = json.loads((pathlib.Path(private) / "operation-receipt.json").read_text())
             control = json.loads((pathlib.Path(private) / "job-control.json").read_text())
@@ -263,7 +263,7 @@ def configure_verified_operator_binding():
 
 def main():
     assert os.environ.get("GITHUB_REF") == "refs/heads/main", "MAIN_ONLY"
-    assert os.environ.get("GITHUB_REPOSITORY") == "anungis437/nzila-os", "REPOSITORY_REFUSED"
+    assert os.environ.get("GITHUB_REPOSITORY") == "anungisa/nzila-os", "REPOSITORY_REFUSED"
     binding = configure_verified_operator_binding()
     run_id = os.environ["GITHUB_RUN_ID"]
     source = os.environ["GITHUB_SHA"]

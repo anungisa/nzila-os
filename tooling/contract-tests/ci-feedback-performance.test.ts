@@ -242,7 +242,7 @@ describe('Union Eyes E2E shard authority', () => {
   const worker = workflow.jobs['e2e-ue-pr']
   const gate = workflow.jobs['union-eyes-result']
   const head = 'a'.repeat(40)
-  const frozen = { repository: 'anungis437/nzila-os', headSha: head, headTree: 'b'.repeat(40), runId: 123, runAttempt: 2, mode: 'synthetic-pr' }
+  const frozen = { repository: 'anungisa/nzila-os', headSha: head, headTree: 'b'.repeat(40), runId: 123, runAttempt: 2, mode: 'synthetic-pr' }
   const receipts = () => [1, 2, 3, 4].map((shard) => createWorkerReceipt({ ...frozen, shard, outcomes: { job: 'success', build: 'success', playwright: 'success', performance: shard === 1 ? 'success' : 'not-required' } }))
 
   it('runs all four shards in separate runner-local databases with one browser worker', () => {
@@ -273,7 +273,10 @@ describe('Union Eyes E2E shard authority', () => {
     expect(exporter).toContain('mask(env)')
     expect(exporter).toContain('appendFileSync(githubEnv, githubEnvLines(env))')
     expect(exporter).toContain('readOwnedServiceBindings(')
-    expect(exporter).toContain('probeContractPorts()')
+    // Both paths probe the ports bound by the contract env, including the owned local vault fixture.
+    expect(exporter).toContain('await probeContractPorts(env)')
+    expect(exporter).toContain('await probeContractPorts(process.env)')
+    expect(exporter).not.toContain('probeContractPorts()')
     expect(runtimeContract).toContain('validateE2eRuntimeContract(env, { azuriteKey, requireFixture: true })')
     expect(runtimeContract).toContain("if (new Set(passwords).size !== passwords.length)")
     for (const required of [
