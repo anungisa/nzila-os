@@ -10,7 +10,11 @@
 import { recordIntakeProcedureReviewIn } from '@/lib/procedural-rules/grievance-procedure';
 import { NextResponse } from 'next/server';
 import { createPlatformNarProofAdapter } from '@/lib/audit/platform-nar-proof';
-import { authorizePlatformDecision, PlatformDecisionNotAuthorized, settlePlatformDecisionProof, settledDecision, type PlatformDecisionEnvelope } from '@/lib/audit/platform-decision-obligation';
+import { authorizePlatformDecision, inspectPlatformDecisionProof, platformDecisionCaseConflict, PlatformDecisionNotAuthorized, settlePlatformDecisionProof, settledDecision, type PlatformDecisionEnvelope } from '@/lib/audit/platform-decision-obligation';
+import { decisionProofRegistryEnabled } from '@/lib/audit/decision-proof-registry-mode';
+import { enqueueDecisionProof } from '@/lib/audit/decision-proof-registry';
+import { inspectRegisteredCaseProofs } from '@/lib/audit/decision-proof-registry-runtime';
+import { drizzleExecutor } from '@/lib/authority/store/route-adapter';
 import { INTAKE_EXPECTED_ORG_HEADER } from '@/lib/client/case-intake-response';
 import { intakeResponse } from '@/lib/cases/intake-response';
 import { auth } from '@nzila/platform-auth/entra/server';
@@ -112,6 +116,7 @@ async function handleIntake(request: Request) {
 
     const data = validation.data!;
     const canonical = currentStateContextEnabled();
+    const registry = !canonical && decisionProofRegistryEnabled();
     {
       // Self-service intake always files for the authenticated member, in every deployment mode. The client may still
       // send its verified Entra object id; a caller-supplied member id can never select another principal.
@@ -254,6 +259,9 @@ async function handleIntake(request: Request) {
           isAnonymous: data.isAnonymous,
         },
       });
+      if (registry && envelope) await enqueueDecisionProof(drizzleExecutor(tx), {
+        organizationId: orgId, claimId: newClaim.claimId, operation: 'intake', actorId: userId,
+      }, envelope);
       // Canonical sealing shares the live claim transaction; failures roll back the
       // case, decision proof and audit instead of leaving a successful orphan intake.
       if (canonical) await buildUnionEvidencePack({
@@ -289,9 +297,11 @@ async function handleIntake(request: Request) {
     }
 
     if (outcome.kind === 'replay') {
-      // Only the envelope committed with that filing is ever settled; nothing is re-authorized from this request.
-      const settlement = canonical ? null : await settlePlatformDecisionProof(
-        (outcome.existing.metadata as Record<string, unknown> | null)?.decision_proof);
+      const legacyEnvelope = (outcome.existing.metadata as Record<string, unknown> | null)?.decision_proof;
+      const registered = registry ? (await inspectRegisteredCaseProofs(orgId, outcome.existing.claimId, 'intake')).get('intake') : null;
+      const settlement = canonical ? null : registered ?? platformDecisionCaseConflict(legacyEnvelope, {
+        organizationId: orgId, claimId: outcome.existing.claimId, decisionType: 'union.grievance.intake.submitted',
+      }) ?? (registry ? await inspectPlatformDecisionProof(legacyEnvelope) : await settlePlatformDecisionProof(legacyEnvelope));
       return intakeResponse({ claimId: outcome.existing.claimId, claimNumber: outcome.existing.claimNumber,
         filing: 'recovered', decision: settlement ? settledDecision(settlement) : null, settlement, sealedInFiling: canonical });
     }
@@ -321,10 +331,10 @@ async function handleIntake(request: Request) {
       isFirst: outcome.isFirst,
     }, { organizationId: orgId, userId });
 
-    // Outside canonical mode the platform NAR ledger is a separate system. The filing committed its decision envelope;
-    // settlement seals it now, and the settlement worker (/api/cron/decision-proof-settlement) seals it if this fails.
+    // An enrolled obligation belongs to the leased worker, not this request.
     if (!canonicalDecision) {
-      const settlement = await settlePlatformDecisionProof(outcome.envelope);
+      const settlement = registry && outcome.envelope ? { status: 'pending' as const, decisionId: outcome.envelope.decisionId }
+        : await settlePlatformDecisionProof(outcome.envelope);
       return intakeResponse({ claimId: claim.claimId, claimNumber: claim.claimNumber, filing: 'committed',
         decision: settlement ? settledDecision(settlement) ?? outcome.envelope?.decision ?? null : null, settlement,
         sealedInFiling: false });

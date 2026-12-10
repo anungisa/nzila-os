@@ -19,6 +19,7 @@ import { and, gte, sql } from 'drizzle-orm'
 import { claims } from '@/db/schema/claims-schema'
 import { withSystemContext } from '@/lib/db/with-rls-context'
 import { inspectPlatformDecisionProof, readPlatformDecisionEnvelope, settlePlatformDecisionProof, type PlatformDecisionSettlement } from './platform-decision-obligation'
+import { unregisteredDecisionProofMetadata } from './decision-proof-registry'
 
 function parseBoundedInteger(name: string, value: string | undefined, fallback: number, maximum: number) {
   if (value === undefined) return fallback
@@ -46,7 +47,7 @@ export type SettlementRunReport = {
   reconciliation: Array<{ decisionId: string | null; claimId: string; reason: string }>
 }
 
-export async function runDecisionProofSettlement(now = new Date()): Promise<SettlementRunReport> {
+export async function runDecisionProofSettlement(now = new Date(), excludeRegistered = false): Promise<SettlementRunReport> {
   const windowDays = parseBoundedInteger('UE_DECISION_PROOF_SETTLEMENT_WINDOW_DAYS', process.env.UE_DECISION_PROOF_SETTLEMENT_WINDOW_DAYS, 30, 3650)
   const batch = parseBoundedInteger('UE_DECISION_PROOF_SETTLEMENT_BATCH', process.env.UE_DECISION_PROOF_SETTLEMENT_BATCH, 200, 5000)
   const report: SettlementRunReport = { skipped: false, candidates: 0, alreadySettled: 0, deferred: 0, recorded: 0, pending: [], reconciliation: [] }
@@ -56,13 +57,14 @@ export async function runDecisionProofSettlement(now = new Date()): Promise<Sett
     if (!lock?.locked) { report.skipped = true; return }
 
     const since = new Date(now.getTime() - windowDays * 86_400_000)
+    const unregistered = excludeRegistered ? unregisteredDecisionProofMetadata() : claims.metadata
     let cursor: { createdAt: Date; claimId: string } | null = null
     let attempts = 0
     while (attempts < batch) {
       const page: Array<{ claimId: string; organizationId: string | null; metadata: unknown; createdAt: Date | null }> = await tx
-        .select({ claimId: claims.claimId, organizationId: claims.organizationId, metadata: claims.metadata, createdAt: claims.createdAt }).from(claims)
+        .select({ claimId: claims.claimId, organizationId: claims.organizationId, metadata: unregistered, createdAt: claims.createdAt }).from(claims)
         .where(and(gte(claims.createdAt, since),
-          sql`(${claims.metadata} ? 'decision_proof' OR ${claims.metadata} ? 'escalationDecisionProof')`,
+          sql`(${unregistered} ? 'decision_proof' OR ${unregistered} ? 'escalationDecisionProof')`,
           cursor ? sql`(${claims.createdAt}, ${claims.claimId}) > (${cursor.createdAt}, ${cursor.claimId})` : undefined))
         .orderBy(claims.createdAt, claims.claimId).limit(DISCOVERY_PAGE)
       if (page.length === 0) break

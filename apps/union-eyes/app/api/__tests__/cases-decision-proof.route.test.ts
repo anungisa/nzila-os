@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const m = vi.hoisted(() => ({ actor: vi.fn(), find: vi.fn(), inspect: vi.fn(), settle: vi.fn(), rows: [] as unknown[] }))
+const m = vi.hoisted(() => ({ actor: vi.fn(), find: vi.fn(), inspect: vi.fn(), settle: vi.fn(), registered: vi.fn(), rows: [] as unknown[] }))
+vi.mock('@/lib/audit/decision-proof-registry-runtime', () => ({ inspectRegisteredCaseProofs: m.registered }))
 vi.mock('@/lib/cases/case-authorization', () => ({
   getCaseActor: m.actor, findReadableCase: m.find, caseAuthorizationResponse: () => null,
 }))
@@ -23,6 +24,8 @@ const call = () => GET(new Request(`http://localhost/api/cases/${caseId}/decisio
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', undefined)
+  m.registered.mockResolvedValue(new Map())
   m.actor.mockResolvedValue({ userId: 'member-1', organizationId: 'org-1', role: 'member' })
   m.find.mockResolvedValue({ claimId: caseId })
   m.rows = [{ claimId: caseId, metadata: { decision_proof: { committed: 'intake' }, escalationDecisionProof: { committed: 'escalation' } } }]
@@ -30,6 +33,7 @@ beforeEach(() => {
     committed?.committed === 'intake' ? { status: 'already_recorded', decisionId: 'd-intake' }
       : committed ? { status: 'pending', decisionId: 'd-escalation' } : null)
 })
+afterEach(() => vi.unstubAllEnvs())
 
 describe('GET /api/cases/[caseId]/decision-proof (CR-15)', () => {
   it('answers 404 without inspecting any proof when the caller cannot read the case', async () => {
@@ -55,5 +59,19 @@ describe('GET /api/cases/[caseId]/decision-proof (CR-15)', () => {
   it('reports no decisions for a case filed before envelopes existed', async () => {
     m.rows = [{ claimId: caseId, metadata: {} }]
     expect((await (await call()).json()).decisions).toEqual([])
+  })
+
+  it('prefers the scoped registration and uses only read-only fallback for an unregistered stage', async () => {
+    vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', 'dual')
+    m.registered.mockResolvedValue(new Map([['intake', { status: 'reconciliation_required', decisionId: 'registered', reason: 'private operator reason' }]]))
+    const body = await (await call()).json()
+    expect(m.registered).toHaveBeenCalledExactlyOnceWith('org-1', caseId)
+    expect(m.inspect).toHaveBeenCalledExactlyOnceWith({ committed: 'escalation' })
+    expect(body.decisions).toEqual([
+      expect.objectContaining({ stage: 'intake', state: 'reconciliation_required', decisionId: 'registered' }),
+      expect.objectContaining({ stage: 'escalation', state: 'pending' }),
+    ])
+    expect(JSON.stringify(body)).not.toContain('private operator reason')
+    expect(m.settle).not.toHaveBeenCalled()
   })
 })

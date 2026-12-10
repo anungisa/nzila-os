@@ -14,11 +14,14 @@ import { getCaseActor, findReadableCase, caseAuthorizationResponse } from '@/lib
 import { requireEntitlement } from '@/services/platform-economics/entitlement-guard'
 import { authorizationDenialResponse } from '@/lib/api/authorization-denial'
 import { currentStateContextEnabled } from '@/lib/auth/canonical-bootstrap'
-import { inspectPlatformDecisionProof, proofSettlementStatus } from '@/lib/audit/platform-decision-obligation'
+import { inspectPlatformDecisionProof, platformDecisionCaseConflict, proofSettlementStatus } from '@/lib/audit/platform-decision-obligation'
+import { decisionProofRegistryEnabled } from '@/lib/audit/decision-proof-registry-mode'
+import { inspectRegisteredCaseProofs } from '@/lib/audit/decision-proof-registry-runtime'
 
 export const dynamic = 'force-dynamic'
 
 const ENVELOPES = { intake: 'decision_proof', escalation: 'escalationDecisionProof' } as const
+const DECISIONS = { intake: 'union.grievance.intake.submitted', escalation: 'union.case.escalated' } as const
 
 export async function GET(_request: Request, { params }: { params: Promise<{ caseId: string }> }) {
   try {
@@ -37,13 +40,19 @@ export async function GET(_request: Request, { params }: { params: Promise<{ cas
     }
 
     const metadata = (found.metadata ?? {}) as Record<string, unknown>
+    const canonical = currentStateContextEnabled()
+    const registered = !canonical && decisionProofRegistryEnabled()
+      ? await inspectRegisteredCaseProofs(actor.organizationId, found.claimId) : null
     const decisions = []
-    for (const [stage, key] of Object.entries(ENVELOPES)) {
-      const settlement = await inspectPlatformDecisionProof(metadata[key])
+    for (const stage of ['intake', 'escalation'] as const) {
+      const value = metadata[ENVELOPES[stage]]
+      const settlement = registered?.get(stage) ?? platformDecisionCaseConflict(value, {
+        organizationId: actor.organizationId, claimId: found.claimId, decisionType: DECISIONS[stage],
+      }) ?? await inspectPlatformDecisionProof(value)
       if (settlement) decisions.push({ stage, ...proofSettlementStatus(settlement) })
     }
     // Canonical mode seals inside the business transaction, so a committed case's proof is verified by construction.
-    const mode = currentStateContextEnabled() ? 'sealed_in_transaction' : 'platform_ledger'
+    const mode = canonical ? 'sealed_in_transaction' : 'platform_ledger'
     return NextResponse.json({ caseId: found.claimId, mode, decisions }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     const denied = caseAuthorizationResponse(error) ?? authorizationDenialResponse(error)

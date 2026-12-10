@@ -299,6 +299,7 @@ const ENTRIES: EnvEntry[] = [
         { name: 'CRON_SECRET', kind: 'secret', required: 'optional', minLength: 32, whenMissing: 'degraded:legacy alias: unset, CRON_SECRET_KEY is the secret in use', provisionedBy: notNeeded('legacy alias of CRON_SECRET_KEY'), description: 'Legacy alias of CRON_SECRET_KEY.' },
     knob('UE_DECISION_PROOF_SETTLEMENT_WINDOW_DAYS', '30 days of pending decision-proof obligations discovered per settlement run', 'Days back the decision-proof settlement worker looks for pending obligations.', '30'),
     knob('UE_DECISION_PROOF_SETTLEMENT_BATCH', '200 obligations settled per run', 'Maximum decision-proof obligations one settlement run attempts.', '200'),
+    knob('UE_DECISION_PROOF_REGISTRY_MODE', 'legacy; durable enrollment is off until the registry is provisioned', 'Use dual only after qualifying the durable decision-proof registry and its role grants. Legacy obligations remain separate.', 'legacy'),
   ]),
   ...section('email', 'email-delivery', [
     { name: 'RESEND_API_KEY', kind: 'secret', required: 'production', minLength: 16, whenMissing: 'degraded:no email is sent: sendEmail returns success:false "Email service not configured" and the delivery is recorded as failed', provisionedBy: [bicep('resend-api-key'), workflow], description: 'API key of the Resend email provider.' },

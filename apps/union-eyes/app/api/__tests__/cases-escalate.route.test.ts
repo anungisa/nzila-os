@@ -1,4 +1,4 @@
-import {beforeEach,describe,expect,it,vi} from 'vitest'
+import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest'
 import {NextRequest} from 'next/server'
 import {PgDialect} from 'drizzle-orm/pg-core'
 import {sql,type SQL} from 'drizzle-orm'
@@ -6,7 +6,8 @@ const caseId='11111111-1111-4111-8111-111111111111',org='22222222-2222-4222-8222
 const member='33333333-3333-4333-8333-333333333333',staff='44444444-4444-4444-8444-444444444444'
 const m=vi.hoisted(()=>({actor:vi.fn(),find:vi.fn(),withRLS:vi.fn(),updateStatus:vi.fn(),proof:vi.fn(),scope:vi.fn(),mirror:vi.fn(),
  select:vi.fn(),insert:vi.fn(),update:vi.fn(),where:vi.fn(),insertValues:vi.fn(),audit:vi.fn(),executor:{query:vi.fn()},deps:{},
- evaluate:vi.fn(),settle:vi.fn(),inspect:vi.fn(),updateSet:vi.fn(),canonical:vi.fn(),readReceipt:vi.fn(),verifyReceipt:vi.fn()}))
+ evaluate:vi.fn(),settle:vi.fn(),inspect:vi.fn(),updateSet:vi.fn(),canonical:vi.fn(),readReceipt:vi.fn(),verifyReceipt:vi.fn(),
+ enqueue:vi.fn(),registered:vi.fn()}))
 vi.mock('@/lib/api/framework',()=>({withApi:(_cfg:unknown,handler:(ctx:unknown)=>Promise<unknown>)=>(request:Request,ctx:{params?:object}={})=>handler({request,userId:'44444444-4444-4444-8444-444444444444',organizationId:'22222222-2222-4222-8222-222222222222',params:ctx.params??{caseId:'11111111-1111-4111-8111-111111111111'}})}))
 vi.mock('@/lib/cases/case-authorization',()=>({
  getCaseActor:m.actor,findReadableCase:m.find,
@@ -14,6 +15,8 @@ vi.mock('@/lib/cases/case-authorization',()=>({
 }))
 vi.mock('@/lib/db/with-rls-context',()=>({withRLSContext:m.withRLS}))
 vi.mock('@/lib/auth/canonical-bootstrap',()=>({currentStateContextEnabled:m.canonical}))
+vi.mock('@/lib/audit/decision-proof-registry',()=>({enqueueDecisionProof:m.enqueue}))
+vi.mock('@/lib/audit/decision-proof-registry-runtime',()=>({inspectRegisteredCaseProofs:m.registered}))
 vi.mock('@/lib/cases/escalation-receipt',async original=>({...(await original<typeof import('@/lib/cases/escalation-receipt')>()),
  readCanonicalEscalationReceiptIn:m.readReceipt,verifyCanonicalEscalationReceipt:m.verifyReceipt}))
 vi.mock('@/lib/authority/store/route-adapter',()=>({drizzleExecutor:()=>m.executor,kernelDeps:m.deps}))
@@ -41,6 +44,7 @@ function selection(rows:unknown[]){
 const tx={select:m.select,insert:m.insert,update:m.update}
 beforeEach(()=>{
  vi.clearAllMocks();m.actor.mockResolvedValue({userId:staff,organizationId:org,role:'steward'})
+ vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', undefined);m.enqueue.mockResolvedValue(undefined);m.registered.mockResolvedValue(new Map())
  m.canonical.mockReturnValue(false);m.readReceipt.mockResolvedValue(null);m.verifyReceipt.mockResolvedValue(null)
  m.find.mockResolvedValue({claimId:caseId,organizationId:org,visibility:'internal'});m.scope.mockResolvedValue({});m.mirror.mockResolvedValue(undefined)
  m.proof.mockResolvedValue({allowed:true,decision:{id:'proof'}});m.updateStatus.mockResolvedValue({success:true});m.audit.mockResolvedValue(undefined)
@@ -53,7 +57,17 @@ beforeEach(()=>{
  m.settle.mockImplementation(async(committed?:{decisionId:string})=>committed?.decisionId?({status:'recorded',decisionId:committed.decisionId,result:{decision:{id:committed.decisionId}}}):null)
  m.inspect.mockResolvedValue(null)
 })
+afterEach(()=>vi.unstubAllEnvs())
 describe('escalation preserves one logical kernel case',()=>{
+ it('enrolls the completed escalation in dual mode without sealing it from the request',async()=>{
+  vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE','dual')
+  const response=await POST(request()) as Response
+  expect(response.status).toBe(202)
+  expect(await response.json()).toMatchObject({grievance:{id:caseId,status:'filed'},decisionProof:{state:'pending',resubmissionRequired:false}})
+  expect(m.enqueue).toHaveBeenCalledExactlyOnceWith(m.executor,{organizationId:org,claimId:caseId,operation:'escalation',actorId:staff},
+   expect.objectContaining({decisionType:'union.case.escalated'}))
+  expect(m.settle).not.toHaveBeenCalled()
+ })
  it('refuses a missing case reference',async()=>{expect((await POST(request(),{params:{}}) as Response).status).toBe(400)})
  it('refuses an unreadable case before a proof or write',async()=>{
   m.find.mockResolvedValueOnce(null);expect((await POST(request()) as Response).status).toBe(404)

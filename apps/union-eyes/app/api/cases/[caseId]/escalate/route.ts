@@ -13,7 +13,7 @@ import { CASE_HANDLER_ROLES } from '@/lib/cases/case-role-access';
 
 import { NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
-import { authorizePlatformDecision, inspectPlatformDecisionProof, PlatformDecisionNotAuthorized, readPlatformDecisionEnvelope, settlePlatformDecisionProof, settledDecision, proofSettlementStatus, type PlatformDecisionSettlement } from '@/lib/audit/platform-decision-obligation';
+import { authorizePlatformDecision, inspectPlatformDecisionProof, platformDecisionCaseConflict, PlatformDecisionNotAuthorized, settlePlatformDecisionProof, settledDecision, proofSettlementStatus, type PlatformDecisionSettlement } from '@/lib/audit/platform-decision-obligation';
 import { z } from 'zod';
 import { withApi } from '@/lib/api/framework';
 import { claims } from '@/db/schema';
@@ -29,6 +29,9 @@ import { drizzleExecutor,kernelDeps } from '@/lib/authority/store/route-adapter'
 import { ensureCaseAuthorityScope,bindCaseGrievanceMirror } from '@/lib/authority/store/case-scope';
 import { caseReferenceScope, getCaseActor, findReadableCase } from '@/lib/cases/case-authorization';
 import { ESCALATION_RECEIPT_VERSION, readCanonicalEscalationReceiptIn, verifyCanonicalEscalationReceipt } from '@/lib/cases/escalation-receipt';
+import { decisionProofRegistryEnabled } from '@/lib/audit/decision-proof-registry-mode';
+import { enqueueDecisionProof } from '@/lib/audit/decision-proof-registry';
+import { inspectRegisteredCaseProofs } from '@/lib/audit/decision-proof-registry-runtime';
 
 export const dynamic = 'force-dynamic';
 
@@ -108,6 +111,7 @@ export const POST = withApi(
     const { priority, notes, cbaArticle, agreementId, prepareForFiling, procedureBinding, procedureFacts } = parsed.data;
     const orgId = actor.organizationId;
     const canonical = currentStateContextEnabled();
+    const registry = !canonical && decisionProofRegistryEnabled();
     const escalateInTransaction = () => withRLSContext(async (tx) => {
       const [lockedClaim] = await tx.select().from(claims)
         .where(caseReferenceScope(orgId, caseId)).limit(1).for('update');
@@ -245,6 +249,9 @@ export const POST = withApi(
           } : {}),
         },
       });
+      if (registry && envelope) await enqueueDecisionProof(drizzleExecutor(tx), {
+        organizationId: orgId, claimId: lockedClaim.claimId, operation: 'escalation', actorId: actor.userId,
+      }, envelope);
 
       const canonicalDecision = canonical ? await enforceDecision({
         ...request, decisionId: canonicalDecisionId, proofAdapter: createCanonicalNarProofAdapter(tx), emitAuditPayload: true,
@@ -276,18 +283,14 @@ export const POST = withApi(
       ? await verifyCanonicalEscalationReceipt(escalationResult.readback) : null;
     let settlement: PlatformDecisionSettlement | null = null;
     if (recovered && !canonical) {
-      const proof = readPlatformDecisionEnvelope(escalationResult.envelope);
-      if (proof.kind === 'envelope' && (
-        proof.envelope.decision.organizationId !== orgId || proof.envelope.decision.resourceId !== claimId ||
-        proof.envelope.decisionType !== 'union.case.escalated'
-      )) {
-        settlement = { status: 'reconciliation_required', decisionId: null, reason: 'ESCALATION_ENVELOPE_BINDING_MISMATCH' };
-      } else {
-        settlement = await inspectPlatformDecisionProof(escalationResult.envelope)
-          ?? { status: 'reconciliation_required', decisionId: null, reason: 'ESCALATION_ENVELOPE_MISSING' };
-      }
+      if (registry) settlement = (await inspectRegisteredCaseProofs(orgId, claimId, 'escalation')).get('escalation') ?? null;
+      settlement ??= platformDecisionCaseConflict(escalationResult.envelope, {
+        organizationId: orgId, claimId, decisionType: 'union.case.escalated',
+      }) ?? await inspectPlatformDecisionProof(escalationResult.envelope)
+        ?? { status: 'reconciliation_required', decisionId: null, reason: 'ESCALATION_ENVELOPE_MISSING' };
     } else if (escalationResult.kind === 'committed' && escalationResult.envelope) {
-      settlement = await settlePlatformDecisionProof(escalationResult.envelope);
+      settlement = registry ? { status: 'pending', decisionId: escalationResult.envelope.decisionId }
+        : await settlePlatformDecisionProof(escalationResult.envelope);
     }
     const evidence = settlement ? proofSettlementStatus(settlement) : recovered && canonical
       ? escalationReceipt ? { state: 'verified', status: 'recorded', decisionId: escalationReceipt.decisionId, auditRecordId: escalationReceipt.proofAuditId }

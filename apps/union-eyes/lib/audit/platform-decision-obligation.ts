@@ -134,6 +134,17 @@ export type PlatformDecisionSettlement =
   | { status: 'pending'; decisionId: string }
   | { status: 'reconciliation_required'; decisionId: string | null; reason: string; mismatches?: readonly string[] }
 
+/** Refuse a valid-looking envelope copied into another action, case, or tenant's metadata. */
+export function platformDecisionCaseConflict(value: unknown, scope: {
+  organizationId: string; claimId: string; decisionType: string
+}): PlatformDecisionSettlement | null {
+  const read = readPlatformDecisionEnvelope(value)
+  if (read.kind !== 'envelope') return null
+  const e = read.envelope
+  if (e.decision.organizationId === scope.organizationId && e.decision.resourceId === scope.claimId && e.decisionType === scope.decisionType) return null
+  return { status: 'reconciliation_required', decisionId: null, reason: 'CASE_ENVELOPE_BINDING_MISMATCH' }
+}
+
 async function recordedProof(decisionId: string): Promise<PlatformLedgerRow | null> {
   const [row] = await platformDb.select().from(auditRecords).where(eq(auditRecords.decisionRecordId, decisionId)).limit(1)
   return row ?? null

@@ -1,15 +1,19 @@
 import { randomUUID } from 'node:crypto'
 import type { SqlExecutor } from '@/lib/authority/store/executor'
 import { z } from 'zod'
+import { sql } from 'drizzle-orm'
+import { claims } from '@/db/schema/claims-schema'
 import {
   inspectPlatformDecisionProof,
   readPlatformDecisionEnvelope,
   settlePlatformDecisionProof,
   type PlatformDecisionEnvelope,
+  type PlatformDecisionSettlement,
 } from './platform-decision-obligation'
 
 const DECISIONS = { intake: 'union.grievance.intake.submitted', escalation: 'union.case.escalated' } as const
 type Operation = keyof typeof DECISIONS
+export type PlatformProofOperation = Operation
 type WorkerTransaction = <T>(work: (executor: SqlExecutor) => Promise<T>) => Promise<T>
 type Leased = {
   decisionId: string
@@ -46,6 +50,58 @@ export async function enqueueDecisionProof(
     (decision_id, organization_id, claim_id, operation, actor_id, envelope, envelope_sha256)
     VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::jsonb, $7)`,
   [envelope.decisionId, scope.organizationId, scope.claimId, scope.operation, scope.actorId, JSON.stringify(envelope), envelope.envelopeDigest])
+}
+
+type RegisteredProof = Omit<Leased, 'attempts' | 'leaseId'> & {
+  status: 'pending' | 'processing' | 'settled' | 'quarantined'
+  auditRecordId: string | null
+}
+
+/** Call with worker authority only for an already-authorized case. No broad tenant read grant is needed. */
+export async function readDecisionProofRegistrations(tx: SqlExecutor, organizationId: string, claimId: string, operation?: PlatformProofOperation) {
+  const { rows } = await tx.query<RegisteredProof>(`SELECT
+    decision_id AS "decisionId", organization_id AS "organizationId", claim_id AS "claimId",
+    operation, actor_id AS "actorId", envelope, envelope_sha256 AS digest, status, audit_record_id AS "auditRecordId"
+    FROM public.ue_decision_proof_obligations WHERE organization_id = $1::uuid AND claim_id = $2::uuid
+      AND ($3::text IS NULL OR operation = $3::text)
+    ORDER BY operation`, [organizationId, claimId, operation ?? null])
+  return rows
+}
+
+export async function inspectDecisionProofRegistration(row: RegisteredProof): Promise<PlatformDecisionSettlement> {
+  const recon = (reason: string): PlatformDecisionSettlement =>
+    ({ status: 'reconciliation_required', decisionId: row.decisionId, reason })
+  const envelope = boundEnvelope(row.envelope, row)
+  if (!envelope) return recon('OBLIGATION_BINDING_INVALID')
+  if (row.status === 'quarantined') return recon('OBLIGATION_QUARANTINED')
+  const result = await inspectPlatformDecisionProof(envelope)
+  if (!result || result.decisionId !== row.decisionId) return recon('OBLIGATION_VERIFICATION_ID_MISMATCH')
+  if (row.status === 'settled' && (result.status !== 'already_recorded' || result.auditRecordId !== row.auditRecordId)) {
+    return recon('OBLIGATION_SETTLEMENT_RECEIPT_CONFLICT')
+  }
+  return result
+}
+
+/** Remove only registered stages; a claim can still have a different, historically unregistered obligation. */
+export function unregisteredDecisionProofMetadata() {
+  return sql<Record<string, unknown> | null>`(${claims.metadata} - ARRAY(
+    SELECT CASE o.operation WHEN 'intake' THEN 'decision_proof' ELSE 'escalationDecisionProof' END
+    FROM public.ue_decision_proof_obligations o
+    WHERE o.organization_id = ${claims.organizationId} AND o.claim_id = ${claims.claimId}
+  ))`
+}
+
+/** Age-independent inventory, not a claim that every legacy envelope is unsettled or trustworthy. */
+export async function readLegacyDecisionProofInventory(tx: SqlExecutor) {
+  const { rows: [row] } = await tx.query<{ operations: number; oldestClaimCreatedAt: string | null }>(
+    `SELECT count(*)::int AS operations, min(c.created_at)::text AS "oldestClaimCreatedAt"
+    FROM public.claims c CROSS JOIN (VALUES ('intake', 'decision_proof'), ('escalation', 'escalationDecisionProof')) AS source(operation, key)
+    WHERE c.metadata ? source.key AND NOT EXISTS (
+      SELECT 1 FROM public.ue_decision_proof_obligations o
+      WHERE o.organization_id = c.organization_id AND o.claim_id = c.claim_id AND o.operation = source.operation
+    )`)
+  if (!row) throw new Error('UE_DECISION_PROOF_LEGACY_INVENTORY_UNAVAILABLE')
+  return row
 }
 
 const MAX_ATTEMPTS = 12
@@ -97,9 +153,11 @@ async function processLeased(row: Leased, ports: ProofPorts): Promise<Outcome> {
     const result = await ports.settle(envelope)
     checked = result?.status === 'recorded' ? await ports.inspect(envelope) : result
   }
-  if (checked?.status === 'already_recorded' && checked.decisionId === row.decisionId &&
-      z.guid().safeParse(checked.auditRecordId).success) {
-    return { status: 'settled', auditRecordId: checked.auditRecordId }
+  if (checked?.status === 'already_recorded') {
+    if (checked.decisionId === row.decisionId && z.guid().safeParse(checked.auditRecordId).success) {
+      return { status: 'settled', auditRecordId: checked.auditRecordId }
+    }
+    return { status: 'quarantined', code: 'PROOF_SETTLEMENT_RECEIPT_INVALID' }
   }
   if (checked?.status === 'reconciliation_required') {
     return { status: 'quarantined', code: failureCode.safeParse(checked.reason).data ?? 'PROOF_RECONCILIATION_REQUIRED' }

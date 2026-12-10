@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
+import { sql } from 'drizzle-orm'
+import { PgDialect } from 'drizzle-orm/pg-core'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { SqlExecutor } from '@/lib/authority/store/executor'
 import type { PlatformDecisionEnvelope } from '../platform-decision-obligation'
@@ -8,7 +10,9 @@ import { CASE_DOMAIN_ROW_CURRENT_BODY } from '../../../db/auth/case-primary-doma
 
 vi.mock('@nzila/db/platform', () => ({ platformDb: {} }))
 const { authorizePlatformDecision } = await import('../platform-decision-obligation')
-const { enqueueDecisionProof, processDecisionProofRegistry } = await import('../decision-proof-registry')
+const {
+  enqueueDecisionProof, processDecisionProofRegistry, readDecisionProofRegistrations, readLegacyDecisionProofInventory, unregisteredDecisionProofMetadata,
+} = await import('../decision-proof-registry')
 
 let db: PGlite
 const org = randomUUID()
@@ -63,6 +67,7 @@ beforeEach(async () => {
     CREATE TABLE claims (claim_id uuid PRIMARY KEY, organization_id uuid NOT NULL REFERENCES organizations(id), created_at timestamptz NOT NULL,
       status text NOT NULL DEFAULT 'submitted', resolution_outcome text, metadata jsonb);
     GRANT SELECT, UPDATE ON claims TO union_eyes_runtime;
+    GRANT SELECT ON claims TO union_eyes_system;
     CREATE FUNCTION public.ue_case_domain_row_current(row_xmin xid) RETURNS boolean
       LANGUAGE plpgsql VOLATILE AS $guard$${CASE_DOMAIN_ROW_CURRENT_BODY}$guard$;
   `)
@@ -193,4 +198,22 @@ it('recovers an expired worker lease by reading the existing verified ledger rec
   expect(await processDecisionProofRegistry(system, 1, { inspect, settle })).toMatchObject({ settled: 1 })
   expect(await getRow(original.decisionId)).toMatchObject({ status: 'settled', audit_record_id: auditRecordId, attempts: 2 })
   expect(settle).not.toHaveBeenCalled()
+})
+
+it('excludes only enrolled stages from the legacy lane and inventories older unregistered operations across the window', async () => {
+  const bound = await createFixture()
+  const historical = await createFixture()
+  const original = envelope(bound.claimId)
+  await enroll(bound, original)
+  await db.query(`UPDATE public.claims SET metadata = coalesce(metadata, '{}'::jsonb) || '{"decision_proof":{"historical":true}}'::jsonb
+    WHERE claim_id IN ($1, $2)`, [bound.claimId, historical.claimId])
+  const query = new PgDialect().sqlToQuery(sql`SELECT ${unregisteredDecisionProofMetadata()} AS metadata
+    FROM public.claims WHERE claim_id = ${bound.claimId}::uuid`)
+  expect((await system((tx) => tx.query(query.sql, query.params))).rows)
+    .toEqual([{ metadata: { decision_proof: { historical: true } } }])
+  expect(await system(readLegacyDecisionProofInventory)).toMatchObject({ operations: 2, oldestClaimCreatedAt: expect.any(String) })
+  expect(await system((tx) => readDecisionProofRegistrations(tx, org, bound.claimId, 'escalation')))
+    .toMatchObject([{ decisionId: original.decisionId, organizationId: org, claimId: bound.claimId, status: 'pending' }])
+  expect(await system((tx) => readDecisionProofRegistrations(tx, org, bound.claimId, 'intake'))).toEqual([])
+  expect(await system((tx) => readDecisionProofRegistrations(tx, foreignOrg, bound.claimId))).toEqual([])
 })

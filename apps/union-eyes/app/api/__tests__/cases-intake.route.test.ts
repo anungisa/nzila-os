@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const m = vi.hoisted(() => ({
   auth: vi.fn(),
@@ -27,6 +27,8 @@ const m = vi.hoisted(() => ({
   buildUnionEvidencePack: vi.fn(),
   requireCaseFilingCapacity: vi.fn(),
   settlePlatformDecisionProof: vi.fn(),
+  enqueue: vi.fn(),
+  registered: vi.fn(),
   selectClaimRows: [] as unknown[][],
 }));
 
@@ -35,6 +37,8 @@ vi.mock('@/lib/audit/platform-decision-obligation', async (original) => ({
   ...(await original<typeof import('@/lib/audit/platform-decision-obligation')>()),
   settlePlatformDecisionProof: m.settlePlatformDecisionProof,
 }));
+vi.mock('@/lib/audit/decision-proof-registry', () => ({ enqueueDecisionProof: m.enqueue }));
+vi.mock('@/lib/audit/decision-proof-registry-runtime', () => ({ inspectRegisteredCaseProofs: m.registered }));
 
 vi.mock('@/lib/cases/case-authorization', async (original) => ({
   ...(await original<typeof import('@/lib/cases/case-authorization')>()),
@@ -102,6 +106,9 @@ async function loadRoute() {
 describe('cases/intake route', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', undefined);
+    m.enqueue.mockResolvedValue(undefined);
+    m.registered.mockResolvedValue(new Map());
     m.canonical.mockReturnValue(false);
     m.withCanonicalApiContext.mockImplementation(async (operation: () => Promise<unknown>) => operation());
     m.canonicalContact.mockImplementation(async (options) => ({ userId: options.expectedActorUserId,
@@ -152,6 +159,32 @@ describe('cases/intake route', () => {
       };
       return fn(tx);
     });
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('enrolls a new noncanonical filing before commit in dual mode and leaves proof delivery to the worker', async () => {
+    vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', 'dual');
+    const { POST } = await loadRoute();
+    const response = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+    expect(response.status).toBe(202);
+    expect(await response.json()).toMatchObject({ claimId: 'claim_1', filing: { state: 'committed' },
+      evidence: { state: 'pending', resubmissionRequired: false } });
+    expect(m.enqueue).toHaveBeenCalledExactlyOnceWith(expect.anything(),
+      { organizationId: 'org_1', claimId: 'claim_1', actorId: 'user_1', operation: 'intake' },
+      expect.objectContaining({ decisionType: 'union.grievance.intake.submitted' }));
+    expect(m.persistAtomicAudit.mock.invocationCallOrder[0]).toBeLessThan(m.enqueue.mock.invocationCallOrder[0]);
+    expect(m.enqueue.mock.invocationCallOrder[0]).toBeLessThan(m.eventEmit.mock.invocationCallOrder[0]);
+    expect(m.settlePlatformDecisionProof).not.toHaveBeenCalled();
+  });
+
+  it('does not acknowledge filing or dispatch a side effect when enrollment fails', async () => {
+    vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', 'dual');
+    m.enqueue.mockRejectedValue(new Error('registry not provisioned'));
+    const { POST } = await loadRoute();
+    const response = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+    expect(response.status).toBe(500);
+    expect(m.eventEmit).not.toHaveBeenCalled();
+    expect(m.settlePlatformDecisionProof).not.toHaveBeenCalled();
   });
 
   it('runs the whole canonical intake inside one established organization binding', async () => {
@@ -290,7 +323,7 @@ describe('cases/intake route', () => {
     m.selectClaimRows.push([]);
     await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
     const obligation = m.createClaim.mock.calls[0][0].metadata.decision_proof;
-    m.selectClaimRows.push([{ claimId: 'claim_1', claimNumber: 'CLM-1', metadata: { decision_proof: obligation } }]);
+    m.selectClaimRows.push([{ claimId: obligation.decision.resourceId, claimNumber: 'CLM-1', metadata: { decision_proof: obligation } }]);
     const replay = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
     expect(replay.status).toBe(200);
     expect((await replay.json()).proofSettlement).toMatchObject({ state: 'verified', decisionId: obligation.decisionId });

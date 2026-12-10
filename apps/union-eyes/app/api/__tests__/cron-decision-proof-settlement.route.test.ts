@@ -1,9 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const m = vi.hoisted(() => ({
   withApiConfig: undefined as unknown,
   runDecisionProofSettlement: vi.fn(),
+  runRegistry: vi.fn(),
+  inventoryLegacy: vi.fn(),
 }));
 
 vi.mock('@/lib/api/framework', () => ({
@@ -13,6 +15,9 @@ vi.mock('@/lib/api/framework', () => ({
   },
 }));
 vi.mock('@/lib/audit/platform-decision-settlement-worker', () => ({ runDecisionProofSettlement: m.runDecisionProofSettlement }));
+vi.mock('@/lib/audit/decision-proof-registry-runtime', () => ({
+  runRegisteredDecisionProofSettlement: m.runRegistry, inventoryLegacyDecisionProofs: m.inventoryLegacy,
+}));
 
 const report = (overrides: Record<string, unknown> = {}) => ({
   skipped: false, candidates: 0, alreadySettled: 0, deferred: 0, recorded: 0, pending: [], reconciliation: [], ...overrides,
@@ -25,7 +30,8 @@ async function post() {
 }
 
 describe('cron/decision-proof-settlement route', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => { vi.clearAllMocks(); vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', undefined); });
+  afterEach(() => vi.unstubAllEnvs());
 
   it('is cron-authenticated and answers 200 only when every attempted envelope was sealed', async () => {
     m.runDecisionProofSettlement.mockResolvedValue(report({ candidates: 4, alreadySettled: 1, deferred: 1, recorded: 2 }));
@@ -51,5 +57,25 @@ describe('cron/decision-proof-settlement route', () => {
     ]);
     // Claim identifiers stay out of the scheduler-visible body.
     expect(JSON.stringify(body)).not.toContain('c1');
+  });
+
+  it('runs separate registered and legacy lanes in dual mode and exposes an honest unregistered inventory', async () => {
+    vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', 'dual');
+    m.runRegistry.mockResolvedValue({ attempted: 1, settled: 0, pending: 1, quarantined: 0, leaseLost: 0,
+      backlog: { pending: 1, processing: 0, quarantined: 0, oldestUnresolvedAt: '2026-01-01' } });
+    m.inventoryLegacy.mockResolvedValue({ operations: 4, oldestClaimCreatedAt: '2021-01-01' });
+    m.runDecisionProofSettlement.mockResolvedValue(report());
+    const response = await post();
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({ success: false, registry: { attempted: 1, pending: 1 },
+      legacyInventory: { operations: 4, oldestClaimCreatedAt: '2021-01-01' } });
+    expect(m.runDecisionProofSettlement).toHaveBeenCalledExactlyOnceWith(expect.any(Date), true);
+  });
+
+  it('does not process either lane when registry mode is invalid', async () => {
+    vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', 'unreviewed');
+    await expect(post()).rejects.toThrow('UE_DECISION_PROOF_REGISTRY_MODE must be legacy or dual');
+    expect(m.runRegistry).not.toHaveBeenCalled();
+    expect(m.runDecisionProofSettlement).not.toHaveBeenCalled();
   });
 });
