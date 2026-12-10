@@ -848,7 +848,15 @@
     "submitFailedTitle": "Votre dossier n’a pas été soumis",
     "submitFailed": "Rien n’a été déposé. Vérifiez vos renseignements et votre connexion, puis réessayez.",
     "signInRequired": "Reconnectez-vous avant de soumettre un dossier.",
-    "submitUnconfirmed": "Le serveur n’a pas confirmé votre dossier. Vérifiez vos dossiers avant de soumettre à nouveau afin d’éviter un doublon."
+    "submitUnconfirmed": "Le serveur n’a pas confirmé votre dossier. Consultez vos dossiers ou renvoyez les mêmes renseignements dans cet onglet pour retrouver votre demande initiale.",
+    "intakeScopeUnavailable": "Le compte ou l’organisation en cours n’a pas pu être confirmé. Rouvrez le formulaire avant de soumettre la demande.",
+    "intakeUnconfirmedTitle": "Votre demande n’a pas été confirmée",
+    "intakeRecoveryUnavailable": "Cet onglet n’a pas pu enregistrer ou lire les renseignements de reprise. Consultez vos dossiers avant de réessayer.",
+    "intakeDifferentPayload": "Cet onglet contient une demande non confirmée dont les renseignements diffèrent. Consultez vos dossiers ou saisissez les renseignements initiaux. Une nouvelle demande n’annulera pas la précédente.",
+    "intakeStartSeparate": "Commencer une demande distincte",
+    "intakeRecoveredTitle": "Demande précédente retrouvée",
+    "intakeRecoveredAttachments": "La demande précédente a été retrouvée. Vérifiez les pièces jointes et ajoutez les fichiers manquants à partir du dossier.",
+    "intakeRecoveryCleanupFailed": "Votre dossier est confirmé, mais cet onglet n’a pas pu effacer ses renseignements de reprise."
   },
   "members": {
     "title": "Membres",

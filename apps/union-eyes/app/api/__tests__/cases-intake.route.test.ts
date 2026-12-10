@@ -163,6 +163,20 @@ describe('cases/intake route', () => {
     expect(response.status).toBe(401);
   });
 
+  it('refuses a stale browser organization binding before reading or writing any case', async () => {
+    const { POST } = await loadRoute();
+    const response = await POST(new Request('http://localhost/api/cases/intake', {
+      method: 'POST',
+      headers: { 'X-UE-Intake-Organization': 'earlier-organization', 'Idempotency-Key': 'controlled-attempt-1' },
+      body: '{}',
+    }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: 'INTAKE_ORGANIZATION_CHANGED' });
+    expect(m.requireEntitlement).not.toHaveBeenCalled();
+    expect(m.withRLSContext).not.toHaveBeenCalled();
+    expect(m.createClaim).not.toHaveBeenCalled();
+  });
+
   it('answers with the handler itself when no canonical binding can be established', async () => {
     const { POST } = await loadRoute();
     m.canonical.mockReturnValue(true);

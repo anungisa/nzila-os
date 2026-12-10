@@ -4,23 +4,33 @@
  * of the body. A refused intake is reported with the sentence, never with the code, and a success is followed by the case it created.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { webcrypto } from 'node:crypto'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 
-const h = vi.hoisted(() => ({ locale: 'en-CA', push: vi.fn(), toast: vi.fn(), trackCaseCreated: vi.fn(), incrementPilotCaseCount: vi.fn() }))
+const h = vi.hoisted(() => ({ locale: 'en-CA', actorId: 'user-1', push: vi.fn(), toast: vi.fn(), trackCaseCreated: vi.fn(), incrementPilotCaseCount: vi.fn() }))
 
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key, useLocale: () => h.locale }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: h.push }) }))
 vi.mock('@nzila/platform-auth/entra/client', () => ({ useUser: () => ({ user: { id: 'user-1' } }) }))
 vi.mock('@/components/ui/use-toast', () => ({ useToast: () => ({ toast: h.toast }) }))
 vi.mock('@/lib/hooks/use-pilot-tracking', () => ({ usePilotTracking: () => ({ trackCaseCreated: h.trackCaseCreated }) }))
+vi.mock('@/lib/hooks/use-canonical-actor-scope', async (original) => ({
+  ...(await original<typeof import('@/lib/hooks/use-canonical-actor-scope')>()),
+  useCanonicalActorScope: (organizationId: string) => ({ organizationId, actorId: h.actorId, key: `${organizationId}:${h.actorId}` }),
+}))
 vi.mock('@/components/pilot/pilot-feedback-widget', () => ({ incrementPilotCaseCount: h.incrementPilotCaseCount }))
 vi.mock('@/components/voice-disclosure-consent', () => ({
   useVoiceDisclosure: () => ({ ready: false, notice: null, appendDisclosure: () => false }),
   VoiceDisclosurePrompt: () => null,
 }))
 
-import { NewClaimForm } from './new-claim-form'
+import { NewClaimForm as BoundNewClaimForm, type NewClaimFormProps } from './new-claim-form'
+
+const identity = { organizationId: '11111111-1111-4111-8111-111111111111', userId: 'user-1' }
+function NewClaimForm(props: Omit<NewClaimFormProps, 'identity' | 'returnPath'> & Partial<Pick<NewClaimFormProps, 'identity' | 'returnPath'>>) {
+  return <BoundNewClaimForm identity={identity} returnPath="/dashboard/claims" {...props} />
+}
 
 const fetchMock = vi.fn()
 
@@ -32,9 +42,9 @@ const session = { ok: true, status: 200, json: async () => ({ user: { id: 'user-
 const intakeAnswers = (answer: unknown) => fetchMock.mockImplementation(async (url: string) => (url === '/api/auth/me' ? session : answer))
 const intakeCall = () => fetchMock.mock.calls.find(([url]) => url === '/api/cases/intake') as [string, { method: string; body: string }]
 
-function fillAndSubmit(container: HTMLElement) {
+function fillAndSubmit(container: HTMLElement, title = 'Schedule changed without notice') {
   const form = within(container)
-  fireEvent.change(form.getByLabelText('forms.caseTitle *'), { target: { value: 'Schedule changed without notice' } })
+  fireEvent.change(form.getByLabelText('forms.caseTitle *'), { target: { value: title } })
   fireEvent.change(form.getByLabelText('forms.category *'), { target: { value: 'Safety' } })
   fireEvent.change(form.getByLabelText('forms.detailedDescription *'), { target: { value: 'The schedule changed the night before.' } })
   fireEvent.change(form.getByLabelText('forms.whenOccurred *'), { target: { value: '2026-01-15' } })
@@ -43,15 +53,20 @@ function fillAndSubmit(container: HTMLElement) {
 
 beforeEach(() => {
   h.locale = 'en-CA'
+  h.actorId = 'user-1'
   h.push.mockReset()
   h.toast.mockReset()
   h.trackCaseCreated.mockReset()
+  h.incrementPilotCaseCount.mockReset()
   fetchMock.mockReset()
+  sessionStorage.clear()
   vi.stubGlobal('fetch', fetchMock)
+  vi.stubGlobal('crypto', webcrypto)
 })
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -99,7 +114,7 @@ describe('NewClaimForm', () => {
     intakeAnswers(refused(500, {}))
     const second = render(<NewClaimForm canUseVoice={false} landOnSubmittedCase returnPath="/dashboard/claims" />)
     fillAndSubmit(second.container)
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ description: 'The service is temporarily unavailable. Try again shortly.' })))
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ description: 'claims.submitUnconfirmed' })))
   })
 
   it('files the case for the signed-in member and follows the case id found at the top of the answer', async () => {
@@ -177,7 +192,67 @@ describe('NewClaimForm', () => {
     fetchMock.mockImplementation(async (url: string) => { if (url === '/api/auth/me') return session; throw new TypeError('Failed to fetch') })
     const second = render(<NewClaimForm canUseVoice={false} landOnSubmittedCase returnPath="/dashboard/claims" />)
     fillAndSubmit(second.container)
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ description: 'claims.submitFailed' })))
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ description: 'claims.submitUnconfirmed' })))
     expect(JSON.stringify(h.toast.mock.calls)).not.toMatch(/fetch/i)
+  })
+
+  it('recovers a lost response in the same tab after remount without storing case details or repeating creation telemetry', async () => {
+    fetchMock.mockImplementation(async (url: string) => { if (url === '/api/auth/me') return session; throw new TypeError('connection lost') })
+    const form = render(<NewClaimForm canUseVoice={false} landOnSubmittedCase />)
+    fillAndSubmit(form.container)
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'claims.intakeUnconfirmedTitle' })))
+    const first = fetchMock.mock.calls.find(([url]) => url === '/api/cases/intake')![1]
+    expect(first.headers['X-UE-Intake-Organization']).toBe(identity.organizationId)
+    expect(sessionStorage.length).toBe(1)
+    expect(JSON.parse(sessionStorage.getItem(sessionStorage.key(0)!)!)).toEqual({
+      key: first.headers['Idempotency-Key'], fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/),
+    })
+    expect(sessionStorage.getItem(sessionStorage.key(0)!)).not.toContain('Schedule changed')
+    form.unmount()
+    h.toast.mockReset()
+    intakeAnswers({ ...filed({ success: true, claimId: 'recovered-case', filing: { state: 'recovered' }, evidence: { state: 'pending' } }), status: 202 })
+    const resumed = render(<NewClaimForm canUseVoice={false} landOnSubmittedCase />)
+    fireEvent.change(resumed.container.querySelector('input[type="file"]')!, { target: { files: [new File(['x'], 'original.txt', { type: 'text/plain' })] } })
+    fillAndSubmit(resumed.container)
+    expect(await screen.findByText('claims.submitEvidencePending')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'claims.intakeRecoveredTitle' })).toBeInTheDocument()
+    const posts = fetchMock.mock.calls.filter(([url]) => url === '/api/cases/intake')
+    expect(posts).toHaveLength(2)
+    expect(posts[1][1].headers['Idempotency-Key']).toBe(first.headers['Idempotency-Key'])
+    expect(h.trackCaseCreated).not.toHaveBeenCalled()
+    expect(h.incrementPilotCaseCount).not.toHaveBeenCalled()
+    expect(fetchMock.mock.calls.some(([url]) => url === '/api/documents/intakes')).toBe(false)
+    expect(sessionStorage.length).toBe(0)
+  })
+
+  it('does not replace an unconfirmed identity with edited details without an explicit separate filing', async () => {
+    fetchMock.mockImplementation(async (url: string) => { if (url === '/api/auth/me') return session; throw new TypeError('connection lost') })
+    const form = render(<NewClaimForm canUseVoice={false} landOnSubmittedCase />)
+    fillAndSubmit(form.container)
+    await waitFor(() => expect(h.toast).toHaveBeenCalled())
+    intakeAnswers(filed({ success: true, claimId: 'separate-case' }))
+    fillAndSubmit(form.container, 'Different case title')
+    expect(await screen.findByText('claims.intakeDifferentPayload')).toBeInTheDocument()
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/cases/intake')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'claims.intakeStartSeparate' }))
+    fillAndSubmit(form.container, 'Different case title')
+    await waitFor(() => expect(h.trackCaseCreated).toHaveBeenCalledWith('separate-case'))
+    const posts = fetchMock.mock.calls.filter(([url]) => url === '/api/cases/intake')
+    expect(posts).toHaveLength(2)
+    expect(posts[0][1].headers['Idempotency-Key']).not.toBe(posts[1][1].headers['Idempotency-Key'])
+  })
+
+  it('refuses to send without a persisted attempt or when the signed-in actor changes', async () => {
+    intakeAnswers(filed({ success: true, claimId: 'no-filing' }))
+    const storage = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('fixture storage failure') })
+    const form = render(<NewClaimForm canUseVoice={false} landOnSubmittedCase />)
+    fillAndSubmit(form.container)
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ description: 'claims.intakeRecoveryUnavailable' })))
+    expect(fetchMock.mock.calls.some(([url]) => url === '/api/cases/intake')).toBe(false)
+    storage.mockRestore()
+    h.actorId = 'changed-actor'
+    form.rerender(<NewClaimForm canUseVoice={false} landOnSubmittedCase />)
+    expect(screen.getByText('claims.intakeScopeUnavailable')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /forms\.submitCase/ })).not.toBeInTheDocument()
   })
 })

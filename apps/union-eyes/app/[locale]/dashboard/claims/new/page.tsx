@@ -16,7 +16,7 @@ import { NewClaimForm } from '@/components/claims/new-claim-form';
 export default async function NewClaimPage() {
   const user = await requireUser();
   const surface = caseSurfaceForRoles(user.roles);
-  if (!surface) redirect('/dashboard');
+  if (!surface || !user.organizationId) redirect('/dashboard');
   const role = await getUserRole(user.userId, user.organizationId);
   const isMember = surface === 'member';
   // A case-handling role does not imply access to the operational inbox.
@@ -25,6 +25,7 @@ export default async function NewClaimPage() {
 
   return (
     <NewClaimForm
+      identity={{ organizationId: user.organizationId, userId: user.userId }}
       canUseVoice={role !== null && ROLE_HIERARCHY[normalizeRole(role)] >= ROLE_HIERARCHY.steward}
       landOnSubmittedCase={isMember}
       returnPath={isMember || !canReturnToInbox ? '/dashboard/claims' : '/dashboard/inbox?type=intake'}

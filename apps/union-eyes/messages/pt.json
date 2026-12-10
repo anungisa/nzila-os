@@ -703,7 +703,15 @@
     "submitFailedTitle": "Seu caso não foi enviado",
     "submitFailed": "Nada foi registrado. Verifique seus dados e sua conexão e tente novamente.",
     "signInRequired": "Entre novamente antes de enviar um caso.",
-    "submitUnconfirmed": "O servidor não confirmou seu caso. Verifique seus casos antes de enviar novamente para evitar duplicidade."
+    "submitUnconfirmed": "O servidor não confirmou o caso. Consulte os seus casos ou reenvie os mesmos dados nesta aba para recuperar a solicitação original.",
+    "intakeScopeUnavailable": "Não foi possível confirmar a conta ou a organização ativa. Reabra o formulário antes de enviar.",
+    "intakeUnconfirmedTitle": "A solicitação não foi confirmada",
+    "intakeRecoveryUnavailable": "Esta aba não conseguiu salvar ou ler os dados de recuperação. Consulte os seus casos antes de tentar novamente.",
+    "intakeDifferentPayload": "Esta aba tem uma solicitação não confirmada com dados diferentes. Consulte os seus casos ou informe os dados originais. Uma nova solicitação não cancelará a anterior.",
+    "intakeStartSeparate": "Iniciar uma solicitação separada",
+    "intakeRecoveredTitle": "Solicitação anterior recuperada",
+    "intakeRecoveredAttachments": "A solicitação anterior foi recuperada. Confira os anexos e adicione os arquivos que faltam a partir do caso.",
+    "intakeRecoveryCleanupFailed": "O caso foi confirmado, mas esta aba não conseguiu limpar os dados de recuperação."
   },
   "members": {
     "title": "Membros",

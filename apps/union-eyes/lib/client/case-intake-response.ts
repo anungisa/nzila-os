@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+export const INTAKE_EXPECTED_ORG_HEADER = 'X-UE-Intake-Organization'
+
 /** Self-service intake receipt (CR-15). filing/evidence are optional so an older server's receipt still parses. */
 export const caseIntakeResponse = z.object({
   success: z.literal(true),
@@ -15,11 +17,3 @@ export const caseIntakeResponse = z.object({
 /** True when the case is committed but its decision evidence is still being settled; the member must not file again. */
 export const evidenceStillSettling = (receipt: z.infer<typeof caseIntakeResponse>) =>
   receipt.evidence?.state === 'pending' || receipt.evidence?.state === 'reconciliation_required'
-
-/**
- * One Idempotency-Key per form session and payload: a retry of the same filing (for example after a lost response)
- * reuses the key and recovers the original case; an edited filing gets a new key instead of a key-reuse conflict.
- */
-export function intakeSubmissionKey(previous: { key: string; payload: string } | null, payload: string) {
-  return previous && previous.payload === payload ? previous : { key: crypto.randomUUID(), payload }
-}

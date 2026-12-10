@@ -11,6 +11,7 @@ import { recordIntakeProcedureReviewIn } from '@/lib/procedural-rules/grievance-
 import { NextResponse } from 'next/server';
 import { createPlatformNarProofAdapter } from '@/lib/audit/platform-nar-proof';
 import { authorizePlatformDecision, PlatformDecisionNotAuthorized, settlePlatformDecisionProof, settledDecision, type PlatformDecisionEnvelope } from '@/lib/audit/platform-decision-obligation';
+import { INTAKE_EXPECTED_ORG_HEADER } from '@/lib/client/case-intake-response';
 import { intakeResponse } from '@/lib/cases/intake-response';
 import { auth } from '@nzila/platform-auth/entra/server';
 import { validateIntakeRequest } from '@nzila/cupe-vocabulary';
@@ -78,6 +79,11 @@ async function handleIntake(request: Request) {
       );
     }
     const orgId = await getOrganizationIdForUser(userId);
+    const expectedOrganization = request.headers.get(INTAKE_EXPECTED_ORG_HEADER);
+    if (expectedOrganization !== null && expectedOrganization.toLowerCase() !== orgId.toLowerCase()) {
+      return NextResponse.json({ error: 'INTAKE_ORGANIZATION_CHANGED',
+        message: 'Your active organization changed. Reopen the form before filing.' }, { status: 409 });
+    }
     await requireEntitlement(orgId, 'grievance_case_suite');
 
     // 2. Parse body

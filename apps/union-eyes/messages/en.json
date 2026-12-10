@@ -812,7 +812,15 @@
     "submitFailedTitle": "Your case was not submitted",
     "submitFailed": "Nothing was filed. Check your details and connection, then try again.",
     "signInRequired": "Sign in again before submitting a case.",
-    "submitUnconfirmed": "The server did not confirm your case. Check your cases before submitting again so that a duplicate is not filed."
+    "submitUnconfirmed": "The server did not confirm your case. Check your cases, or retry the same details in this tab to recover the original filing.",
+    "intakeScopeUnavailable": "The active account or organization could not be confirmed. Reopen the form before filing.",
+    "intakeUnconfirmedTitle": "Your filing was not confirmed",
+    "intakeRecoveryUnavailable": "This tab could not save or read its filing retry information. Check your cases before trying again.",
+    "intakeDifferentPayload": "This tab has an unconfirmed filing with different details. Check your cases or re-enter the original details. Starting separately will not cancel the earlier filing.",
+    "intakeStartSeparate": "Start a separate filing",
+    "intakeRecoveredTitle": "Previous filing recovered",
+    "intakeRecoveredAttachments": "The earlier filing was found. Review its attachments and add any missing files from the case.",
+    "intakeRecoveryCleanupFailed": "Your case is confirmed, but this tab could not clear its retry information."
   },
   "members": {
     "title": "Members",

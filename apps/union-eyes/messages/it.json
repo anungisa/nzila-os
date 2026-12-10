@@ -703,7 +703,15 @@
     "submitFailedTitle": "Il tuo caso non è stato inviato",
     "submitFailed": "Non è stato registrato nulla. Controlla i dati e la connessione, poi riprova.",
     "signInRequired": "Accedi di nuovo prima di inviare un caso.",
-    "submitUnconfirmed": "Il server non ha confermato il tuo caso. Controlla i tuoi casi prima di inviare di nuovo per evitare un duplicato."
+    "submitUnconfirmed": "Il server non ha confermato la pratica. Controlla le tue pratiche oppure reinvia gli stessi dati in questa scheda per recuperare la richiesta originale.",
+    "intakeScopeUnavailable": "Impossibile confermare l’account o l’organizzazione attiva. Riapri il modulo prima dell’invio.",
+    "intakeUnconfirmedTitle": "La richiesta non è stata confermata",
+    "intakeRecoveryUnavailable": "Questa scheda non ha potuto salvare o leggere le informazioni di recupero. Controlla le tue pratiche prima di riprovare.",
+    "intakeDifferentPayload": "Questa scheda contiene una richiesta non confermata con dati diversi. Controlla le pratiche o reinserisci i dati originali. Una nuova richiesta non annullerà la precedente.",
+    "intakeStartSeparate": "Avvia una richiesta separata",
+    "intakeRecoveredTitle": "Richiesta precedente recuperata",
+    "intakeRecoveredAttachments": "La richiesta precedente è stata recuperata. Controlla gli allegati e aggiungi gli eventuali file mancanti dalla pratica.",
+    "intakeRecoveryCleanupFailed": "La pratica è confermata, ma questa scheda non ha potuto cancellare le informazioni di recupero."
   },
   "members": {
     "title": "Membri",

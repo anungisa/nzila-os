@@ -26,7 +26,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/components/ui/use-toast";
 import { usePilotTracking } from "@/lib/hooks/use-pilot-tracking";
 import { ApiFailure, ApiShapeError, failureLanguage, isRecord, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
-import { caseIntakeResponse, evidenceStillSettling, intakeSubmissionKey } from "@/lib/client/case-intake-response";
+import { caseIntakeResponse, evidenceStillSettling, INTAKE_EXPECTED_ORG_HEADER } from "@/lib/client/case-intake-response";
+import { IntakeRecoveryPayloadChanged, IntakeRecoveryUnavailable, releaseIntakeAttempt, retainIntakeAttempt, type IntakeActor } from '@/lib/client/case-intake-attempt';
+import { useCanonicalActorScope, useWorkspaceFetch } from '@/lib/hooks/use-canonical-actor-scope';
 import { dayOf } from "@/lib/client/day";
 import { incrementPilotCaseCount } from "@/components/pilot/pilot-feedback-widget";
 import Link from "next/link";
@@ -63,6 +65,7 @@ const priorityToIntakePriority: Record<CasePriority, "low" | "medium" | "high" |
 };
 
 export interface NewClaimFormProps {
+  identity: IntakeActor;
   /** Voice transcription is a steward-and-above capability on the API; members never see the control. */
   canUseVoice: boolean;
   /** Members land on the case they just filed; staff return to the intake queue. */
@@ -70,7 +73,19 @@ export interface NewClaimFormProps {
   returnPath: string;
 }
 
-export function NewClaimForm({ canUseVoice, landOnSubmittedCase, returnPath }: NewClaimFormProps) {
+export function NewClaimForm(props: NewClaimFormProps) {
+  const t = useTranslations();
+  const scope = useCanonicalActorScope(props.identity.organizationId);
+  if (scope.actorId !== props.identity.userId) return <p role="status">{t('claims.intakeScopeUnavailable')}</p>;
+  return <ScopedNewClaimForm key={scope.key} {...props} />;
+}
+
+function storageForIntake() {
+  try { return window.sessionStorage; }
+  catch { throw new IntakeRecoveryUnavailable('INTAKE_RECOVERY_STORAGE_UNAVAILABLE'); }
+}
+
+function ScopedNewClaimForm({ identity, canUseVoice, landOnSubmittedCase, returnPath }: NewClaimFormProps) {
   const t = useTranslations();
   const locale = useLocale();
   const returnHref = `/${locale}${returnPath}`;
@@ -94,8 +109,12 @@ export function NewClaimForm({ canUseVoice, landOnSubmittedCase, returnPath }: N
   const [recordingTime, setRecordingTime] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
+  const [filingRecovered, setFilingRecovered] = useState(false);
   const [evidencePending, setEvidencePending] = useState(false);
-  const submission = useRef<{ key: string; payload: string } | null>(null);
+  const submission = useRef(false);
+  const redirectTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [pendingPayloadChanged, setPendingPayloadChanged] = useState(false);
+  const workspace = useWorkspaceFetch();
   const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
   // Members are not offered voice transcription, so they never request its notice.
   const disclosure = useVoiceDisclosure(canUseVoice);
@@ -128,6 +147,7 @@ export function NewClaimForm({ canUseVoice, landOnSubmittedCase, returnPath }: N
     if (isRecording) {
       setIsRecording(false);
       if (timerRef.current) clearInterval(timerRef.current);
+      if (redirectTimer.current) clearTimeout(redirectTimer.current);
       if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
       setRecordingTime(0);
       return;
@@ -232,29 +252,13 @@ export function NewClaimForm({ canUseVoice, landOnSubmittedCase, returnPath }: N
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (!validateForm()) {
-      return;
-    }
-
+    if (submission.current || !validateForm()) return;
+    submission.current = true;
     setIsSubmitting(true);
 
     try {
-      let submittingUserId = user?.id ?? null;
-      if (!submittingUserId) {
-        const meResponse = await fetch('/api/auth/me', { cache: 'no-store' }).catch(() => null);
-        if (meResponse?.ok) {
-          const mePayload = await meResponse.json().catch(() => null) as { user?: { id?: string } } | null;
-          submittingUserId = mePayload?.user?.id ?? null;
-        }
-      }
-
-      if (!submittingUserId) {
-        throw new ApiFailure(401, "");
-      }
-
       const claimData = {
-        memberId: submittingUserId,
+        memberId: identity.userId,
         title: formData.title,
         caseType: categoryToCaseType[formData.category] || "other",
         priority: priorityToIntakePriority[formData.priority],
@@ -267,60 +271,92 @@ export function NewClaimForm({ canUseVoice, landOnSubmittedCase, returnPath }: N
       };
 
       const body = JSON.stringify(claimData);
-      submission.current = intakeSubmissionKey(submission.current, body);
-      const response = await fetch("/api/cases/intake", {
+      const storage = storageForIntake();
+      const attempt = await retainIntakeAttempt(storage, identity, body, workspace.assertCurrent);
+      setPendingPayloadChanged(false);
+      const response = await workspace.request("/api/cases/intake", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Idempotency-Key": submission.current.key,
+          "Idempotency-Key": attempt.key,
+          [INTAKE_EXPECTED_ORG_HEADER]: identity.organizationId,
         },
         body,
       });
 
       if (!response.ok) {
-        throw await readApiFailure(response);
+        const failure = await readApiFailure(response);
+        workspace.assertCurrent();
+        if (!attempt.retry && [400, 401, 403, 422].includes(response.status)) releaseIntakeAttempt(storage, identity, attempt.key);
+        throw failure;
       }
 
-      const result: unknown = await response.json();
+      const result: unknown = await response.json().catch(() => { throw new ApiShapeError("case receipt"); });
+      workspace.assertCurrent();
       const receipt = caseIntakeResponse.safeParse(result);
-      const claimId = receipt.success ? receipt.data.claimId : null;
-      setEvidencePending(receipt.success && evidenceStillSettling(receipt.data));
+      if (!receipt.success) throw new ApiShapeError("case receipt");
+      const { claimId } = receipt.data;
+      const recovered = receipt.data.filing?.state === 'recovered';
+      setFilingRecovered(recovered);
+      setEvidencePending(evidenceStillSettling(receipt.data));
 
-      if (!claimId) {
-        throw new ApiShapeError("case receipt");
+      if (!recovered) {
+        trackCaseCreated(claimId);
+        incrementPilotCaseCount();
       }
-
-      // Track for pilot observability + feedback widget
-      trackCaseCreated(claimId);
-      incrementPilotCaseCount();
 
       let failedUploads = 0;
-      if (formData.documents.length > 0) {
+      if (recovered && formData.documents.length > 0) {
+        toast({ title: t('claims.intakeRecoveredAttachments') });
+      } else if (formData.documents.length > 0) {
         const uploads = await Promise.allSettled(formData.documents.map(async (file) => {
-          await uploadCaseSubmission(file, claimId);
+          await uploadCaseSubmission(file, claimId, { fetchImpl: workspace.request });
         }));
         // The case already exists, so an upload failure must not look like a failed submission
         // (a retry would only file a duplicate).
         failedUploads = uploads.filter((u) => u.status === "rejected").length;
       }
 
-      setIsSubmitting(false);
+      workspace.assertCurrent();
+      try { releaseIntakeAttempt(storage, identity, attempt.key); }
+      catch (problem) {
+        if (!(problem instanceof IntakeRecoveryUnavailable)) throw problem;
+        toast({ title: t('claims.intakeRecoveryCleanupFailed') });
+      }
       setShowSuccess(true);
       if (failedUploads > 0) {
         toast({ variant: "destructive", title: t('claims.attachmentsPartial', { count: failedUploads }) });
       }
 
       // Redirect after success
-      setTimeout(() => {
-        router.push(landOnSubmittedCase ? `/${locale}/dashboard/claims/${claimId}` : returnHref);
+      redirectTimer.current = setTimeout(() => {
+        router.push(landOnSubmittedCase ? `/${locale}/dashboard/claims/${encodeURIComponent(claimId)}` : returnHref);
       }, failedUploads > 0 ? 4000 : 2000);
     } catch (error) {
-setIsSubmitting(false);
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      if (error instanceof IntakeRecoveryPayloadChanged) { setPendingPayloadChanged(true); return; }
+      const unconfirmed = error instanceof ApiShapeError || error instanceof TypeError ||
+        (error instanceof ApiFailure && error.status >= 500);
       toast({
         variant: "destructive",
-        title: t('claims.submitFailedTitle'),
-        description: error instanceof ApiShapeError ? t('claims.submitUnconfirmed') : userFailureText(error, t('claims.submitFailed'), failureLanguage(locale)),
+        title: t(unconfirmed ? 'claims.intakeUnconfirmedTitle' : 'claims.submitFailedTitle'),
+        description: error instanceof IntakeRecoveryUnavailable ? t('claims.intakeRecoveryUnavailable')
+          : unconfirmed ? t('claims.submitUnconfirmed') : userFailureText(error, t('claims.submitFailed'), failureLanguage(locale)),
       });
+    } finally {
+      submission.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
+  const startSeparateIntake = () => {
+    try {
+      workspace.assertCurrent();
+      releaseIntakeAttempt(storageForIntake(), identity);
+      setPendingPayloadChanged(false);
+    } catch (error) {
+      if (!(error instanceof IntakeRecoveryUnavailable)) throw error;
+      toast({ variant: 'destructive', title: t('claims.intakeRecoveryUnavailable') });
     }
   };
 
@@ -335,7 +371,7 @@ setIsSubmitting(false);
           <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-green-100 mb-6">
             <CheckCircle size={48} className="text-green-600" />
           </div>
-          <h2 className="text-3xl font-bold text-gray-900 mb-3">{t('claims.submitSuccess')}</h2>
+          <h2 className="text-3xl font-bold text-gray-900 mb-3">{t(filingRecovered ? 'claims.intakeRecoveredTitle' : 'claims.submitSuccess')}</h2>
           <p className="text-gray-600 mb-2">{t('claims.submitSuccessMessage')}</p>
           {evidencePending && <p className="text-sm text-gray-600 mb-2" role="status">{t('claims.submitEvidencePending')}</p>}
           <p className="text-sm text-gray-500">{t('claims.redirecting')}</p>
@@ -419,6 +455,12 @@ setIsSubmitting(false);
         )}
 
         {/* Case Form */}
+        {pendingPayloadChanged && <div role="alert" className="space-y-2 rounded border p-4">
+          <p>{t('claims.intakeDifferentPayload')}</p>
+          <button type="button" onClick={startSeparateIntake} disabled={isSubmitting} className="underline">
+            {t('claims.intakeStartSeparate')}
+          </button>
+        </div>}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
