@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PGlite } from '@electric-sql/pglite'
 import { drizzle } from 'drizzle-orm/pglite'
 import { sql } from 'drizzle-orm'
@@ -6,7 +6,8 @@ import type { DecisionProofAdapterRequest, DecisionRecord } from '@nzila/decisio
 import { verifyNarRecord, type NarRecord } from '@nzila/nar'
 
 const state = vi.hoisted(() => ({ execute: undefined as unknown,
-  tenant: '11111111-1111-4111-8111-111111111111', driverEnvelope: 'rows' as 'rows' | 'array' }))
+  tenant: '11111111-1111-4111-8111-111111111111', driverEnvelope: 'rows' as 'rows' | 'array',
+  getSecret: vi.fn(), signingSecret: 'test-only-canonical-nar-secret' }))
 vi.mock('@/lib/db/with-rls-context', () => ({
   withRLSContext: async (context: { organizationId: string }, operation: (tx: unknown) => unknown) => {
     if (context.organizationId !== state.tenant) throw new Error('MEMBERSHIP_REQUIRED')
@@ -15,8 +16,9 @@ vi.mock('@/lib/db/with-rls-context', () => ({
 }))
 vi.mock('@nzila/nar', async (original) => ({
   ...(await original<typeof import('@nzila/nar')>()),
-  getNarSigningSecret: async () => 'test-only-canonical-nar-secret',
+  getNarSigningSecret: async () => state.signingSecret,
 }))
+vi.mock('@nzila/os-core/secrets', () => ({ getSecret: state.getSecret }))
 
 import { canonicalNarProofAdapter, createCanonicalNarProofAdapter } from '../canonical-nar-proof'
 import type { RLSTx } from '@/lib/db/with-rls-context'
@@ -67,8 +69,13 @@ beforeAll(async () => {
 beforeEach(async () => {
   state.tenant = org
   state.driverEnvelope = 'rows'
+  state.signingSecret = 'test-only-canonical-nar-secret'
+  state.getSecret.mockReset()
+  vi.stubEnv('NAR_SIGNING_KEY_ID', 'nar-default')
+  vi.stubEnv('NAR_SIGNING_SECRET', state.signingSecret)
   await pg.exec('TRUNCATE audit_logs')
 })
+afterEach(() => vi.unstubAllEnvs())
 afterAll(async () => { await pg?.close() })
 
 describe('canonical signed decision proof persistence', () => {
@@ -101,6 +108,34 @@ describe('canonical signed decision proof persistence', () => {
     await pg.exec(`UPDATE audit_logs SET details=jsonb_set(details, '{narRecord,resourceId}', '"tampered"')`)
     await expect(canonicalNarProofAdapter.createProof(decision, context)).rejects.toThrow('UE_NAR_INVALID_CANONICAL_HEAD')
     expect((await pg.query('SELECT * FROM audit_logs')).rows).toHaveLength(1)
+  })
+
+  it('does not create a new genesis when an existing proof row has no usable record', async () => {
+    await canonicalNarProofAdapter.createProof(decision, context)
+    await pg.exec(`UPDATE audit_logs SET details = '{}'::jsonb`)
+    await expect(canonicalNarProofAdapter.createProof({ ...decision, id: 'decision-2' }, context)).rejects.toThrow('UE_NAR_INVALID_CANONICAL_HEAD')
+    expect((await pg.query('SELECT * FROM audit_logs')).rows).toHaveLength(1)
+  })
+
+  it('authenticates the exact historical predecessor across key rotation without falling back to the current key', async () => {
+    const historicalId = 'dd7fbed8882c4bcaa4c5988bb8ca6a62'
+    vi.stubEnv('NAR_SIGNING_KEY_ID', historicalId)
+    const historical = await canonicalNarProofAdapter.createProof(decision, context)
+    const historicalSecret = state.signingSecret
+    state.signingSecret = 'test-only-rotated-canonical-nar-secret'
+    vi.stubEnv('NAR_SIGNING_KEY_ID', 'rotated-test-key')
+    vi.stubEnv('NAR_SIGNING_SECRET', state.signingSecret)
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('KEY_VAULT_URI', 'https://nar-unit.invalid')
+    state.getSecret.mockRejectedValueOnce(new Error('version unavailable'))
+    await expect(canonicalNarProofAdapter.createProof({ ...decision, id: 'after-rotation' }, context))
+      .rejects.toThrow('UE_NAR_INVALID_CANONICAL_HEAD')
+    state.getSecret.mockResolvedValueOnce({ value: historicalSecret, version: historicalId })
+    const next = await canonicalNarProofAdapter.createProof({ ...decision, id: 'after-rotation' }, context)
+    expect(next.previousHash).toBe(historical.hash)
+    expect(state.getSecret.mock.calls).toEqual([
+      ['nar-signing-secret', { version: historicalId }], ['nar-signing-secret', { version: historicalId }],
+    ])
   })
 
   it('rejects a foreign organization before entering a tenant transaction', async () => {
