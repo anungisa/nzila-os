@@ -145,6 +145,15 @@ const Section = ({ id, title, children }: { id: string; title: string; children:
 )
 const human = (value: string) => value.replaceAll('_', ' ')
 const when = (value: string | null) => (value ? new Date(value).toLocaleString() : '—')
+const ParentProposal = z.object({
+  id: z.guid(),
+  approvalRequestId: z.guid().nullable(),
+  approvalStatus: z.enum(['open', 'satisfied', 'rejected', 'withdrawn', 'reconciliation_required']),
+  grantsAuthority: z.literal(false),
+  content: z.object({
+    sourceInstrument: z.string(), trusteeUserId: z.string(), effectiveAt: z.iso.datetime(), expiresAt: z.iso.datetime(),
+  }),
+})
 
 function Workspace({ organizationId, userId }: Props) {
   const t = useProcedureWords()
@@ -153,6 +162,8 @@ function Workspace({ organizationId, userId }: Props) {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [prepared, setPrepared] = useState<PreparedMandate[]>([])
   const [history, setHistory] = useState<InstrumentHistoryDisplay | null>(null)
+  const [parentProposals, setParentProposals] = useState<{ constituentId: string; rows: z.infer<typeof ParentProposal>[] } | null>(null)
+  const parentOperation = useRef<{ input: string; id: string } | null>(null)
 
   const load = useCallback(async (signal: AbortSignal): Promise<Register> => {
     const [instruments, approvals, rules, recusals, trusteeships] = await Promise.all([
@@ -194,6 +205,16 @@ function Workspace({ organizationId, userId }: Props) {
     })
   }
   const reload = () => void op.run(async (signal) => void (await load(signal)), true)
+  const parentProposalPath = (rawId: string) => {
+    const constituentId = z.guid().parse(rawId).toLowerCase()
+    return { constituentId, url: `/api/governance/parent-trusteeships/${constituentId}` }
+  }
+  async function readParentProposals(constituentId: string, url: string, signal: AbortSignal) {
+    const rows = await authorityRequest(url, z.array(ParentProposal), signal)
+    signal.throwIfAborted()
+    setParentProposals({ constituentId, rows })
+    return rows
+  }
 
   if (loadError) return <p role="alert">{loadError}</p>
   if (!register) return <p role="status">{t('Loading the governance register…', 'Chargement du registre de gouvernance…')}</p>
@@ -530,6 +551,75 @@ function Workspace({ organizationId, userId }: Props) {
           <ApprovalChoice approvals={register.approvals} />
           <Action type="submit" disabled={busy}>{t('Install successor', 'Installer le successeur')}</Action>
         </Form>
+      </Section>
+
+      <Section id="authority-parent-trusteeships" title={t('Parent trusteeship proposals', 'Propositions de tutelle par l’organisation mère')}>
+        <p className="text-sm">{t(
+          'This register is for executive review of direct constituent proposals. Recording a proposal or voting does not grant constituent access. Attachments are referenced by identifier and digest, not uploaded here.',
+          'Ce registre permet à la direction d’examiner les propositions concernant les organisations constituantes directes. Une proposition ou un vote ne donne aucun accès à l’organisation constituante. Les pièces sont référencées par identifiant et empreinte, sans téléversement.',
+        )}</p>
+        <Form busy={op.busy} onSubmit={(form) => void op.run(async (signal) => {
+          const { constituentId, url } = parentProposalPath(field(form, 'constituentId'))
+          setParentProposals(null)
+          await readParentProposals(constituentId, url, signal)
+        }, true)}>
+          <Field label={t('Constituent organization ID to review', 'Identifiant de l’organisation constituante à examiner')} name="constituentId" required />
+          <Action type="submit" disabled={op.busy}>{t('Read proposal history', 'Consulter l’historique des propositions')}</Action>
+        </Form>
+        {parentProposals && <div className="space-y-2 break-words text-sm">
+          <p>{t('Constituent organization', 'Organisation constituante')}: {parentProposals.constituentId}</p>
+          {parentProposals.rows.length === 0 && <p>{t('No proposals recorded.', 'Aucune proposition enregistrée.')}</p>}
+          {parentProposals.rows.map((row) => <div key={row.id} className="rounded border p-3">
+            <p>{row.content.sourceInstrument} · {row.content.trusteeUserId}</p>
+            <p>{when(row.content.effectiveAt)} → {when(row.content.expiresAt)}</p>
+            <p>{{
+              open: t('Awaiting independent review', 'En attente d’un examen indépendant'),
+              satisfied: t('Review satisfied; no authority granted', 'Examen satisfait; aucun pouvoir accordé'),
+              rejected: t('Rejected', 'Rejetée'), withdrawn: t('Withdrawn', 'Retirée'),
+              reconciliation_required: t('Reconciliation required', 'Rapprochement requis'),
+            }[row.approvalStatus]}</p>
+            {row.approvalRequestId && <p>{t('Approval request', 'Demande d’approbation')}: {row.approvalRequestId}</p>}
+          </div>)}
+        </div>}
+        <details>
+          <summary className="cursor-pointer text-sm font-medium">{t('Record a parent proposal', 'Enregistrer une proposition de l’organisation mère')}</summary>
+          <Form busy={busy} onSubmit={(form) => void op.run(async (signal, accepted) => {
+            const { constituentId, url } = parentProposalPath(field(form, 'constituentId'))
+            const input = {
+              trusteeUserId: field(form, 'trusteeUserId'), sourceInstrument: field(form, 'sourceInstrument'), reason: field(form, 'reason'),
+              evidence: [{ documentId: z.guid().parse(field(form, 'documentId')), sha256: z.string().regex(/^[a-f0-9]{64}$/).parse(field(form, 'sha256')) }],
+              powers: z.array(z.string()).min(1).parse(form.getAll('powers')),
+              effectiveAt: instant(field(form, 'effectiveAt')), expiresAt: instant(field(form, 'expiresAt')),
+              namedApproverIds: z.array(z.string()).min(2).parse(list(field(form, 'approvers'))),
+            }
+            const fingerprint = canonicalJson({ constituentId, input })
+            if (parentOperation.current?.input !== fingerprint) parentOperation.current = { input: fingerprint, id: crypto.randomUUID() }
+            const result = await authorityRequest(url, z.object({ versionId: z.guid(), grantsAuthority: z.literal(false) }),
+              signal, post({ ...input, operationId: parentOperation.current.id }))
+            accepted()
+            const rows = await readParentProposals(constituentId, url, signal)
+            if (!rows.some((row) => row.id === result.versionId && row.approvalStatus !== 'reconciliation_required')) {
+              throw new Error(t('The proposal could not be confirmed.', 'Impossible de confirmer la proposition.'))
+            }
+            await load(signal)
+          })}>
+            <Field name="constituentId" label={t('Direct constituent organization ID', 'Identifiant de l’organisation constituante directe')} required />
+            <MemberAccount name="trusteeUserId" label={t('Proposed trustee', 'Mandataire proposé')} organizationId={organizationId} required />
+            <MemberAccount name="approvers" label={t('Independent executive reviewers (at least two)', 'Examinateurs indépendants de la direction (au moins deux)')} organizationId={organizationId} multiple required />
+            <Field name="sourceInstrument" label={t('Governing instrument reference', 'Référence de l’instrument de gouvernance')} required />
+            <Field name="documentId" label={t('Evidence document ID', 'Identifiant de la pièce justificative')} required />
+            <Field name="sha256" label={t('Evidence SHA-256', 'Empreinte SHA-256 de la pièce')} required />
+            <Area name="reason" label={t('Reason', 'Motif')} required />
+            <Field name="effectiveAt" label={t('Effective from', 'En vigueur à compter du')} type="datetime-local" required />
+            <Field name="expiresAt" label={t('Expires at', 'Expire le')} type="datetime-local" required />
+            <fieldset className="space-y-1">
+              <legend className="text-sm">{t('Requested powers (no delegation)', 'Pouvoirs demandés (sans délégation)')}</legend>
+              <Check name="powers" value="review_governance_recovery" label={t('Review governance recovery', 'Examiner le rétablissement de la gouvernance')} />
+              <Check name="powers" value="coordinate_governance_restoration" label={t('Coordinate governance restoration', 'Coordonner le rétablissement de la gouvernance')} />
+            </fieldset>
+            <Action type="submit" disabled={busy}>{t('Submit for independent review', 'Soumettre à un examen indépendant')}</Action>
+          </Form>
+        </details>
       </Section>
 
       <Section id="authority-trusteeships" title={t('Trusteeships', 'Tutelles')}>

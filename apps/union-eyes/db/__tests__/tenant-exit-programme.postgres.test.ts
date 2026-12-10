@@ -7,13 +7,11 @@
  *   - the export reads the organization's own records and live document bytes, never another organization's, seals them into parts
  *     bound by the manifest digest, accounts for every relation it could not read or attribute, withholds credential columns, and
  *     never claims organizational completeness while a gap remains;
- *   - delivery needs the digest of every decrypted part in order (not the manifest digest); parts are insert-only;
- *   - access is revoked only on or after the effective date, only after the tenant-plane access paths are ended and every member's
- *     access is gone, and the disposal it records is held while a live legal hold exists; nothing is ever deleted;
+ *   - receipt admission reconciles the stored manifest and every decrypted part in order before checking the content digest;
+ *   - the service does not start access revocation or report disposal authorization on bounded export evidence,
+ *     and the existing storage guards still refuse direct transitions before the effective date or with live tenant access;
  *   - another organization reads none of it.
  *
- * The auth-plane member revocation is a port: production offboards each member through revokeMemberAccess (member-revocation.ts);
- * here the operator ends the fixture memberships, so that leg is not native auth-gateway evidence.
  * Skipped unless UE_AUTHORITY_COMBINED_URL points at an ADMIN connection to a disposable, fully bootstrapped database.
  */
 import { createHash, randomUUID } from 'node:crypto'
@@ -63,12 +61,6 @@ describe.skipIf(!URL)('governed tenant exit on the combined schema, as the real 
     return ATTACHMENT
   }
   const ports = { readAttachment: reader, secret: SECRET }
-  /** The operator stands in for the auth plane: it ends the fixture memberships, as revokeMemberAccess does for each member. */
-  const endMemberships = (leave = 0) => async (organizationId: string) => {
-    const live = Number((await rows(`SELECT count(*)::int n FROM user_management.organization_users WHERE organization_id = $1 AND is_active IS NOT FALSE`, [organizationId]))[0].n)
-    await admin.query(`UPDATE user_management.organization_users SET is_active = false WHERE organization_id = $1 AND user_id NOT IN (SELECT user_id FROM user_management.organization_users WHERE organization_id = $1 ORDER BY user_id LIMIT $2)`, [organizationId, leave])
-    return { live, remaining: Number((await rows(`SELECT count(*)::int n FROM user_management.organization_users WHERE organization_id = $1 AND is_active IS NOT FALSE`, [organizationId]))[0].n) }
-  }
   const proposal = (effectiveAt: Date) => ({ operationId: randomUUID(), reason: 'The institution is leaving the platform under its board resolution', effectiveAt: effectiveAt.toISOString(), namedApproverIds: [VICE, TREASURER] })
   const approve = async (approvalRequestId: string) => {
     for (const approver of [VICE, TREASURER])
@@ -87,7 +79,7 @@ describe.skipIf(!URL)('governed tenant exit on the combined schema, as the real 
     await as(ADMIN, (tx) => exit.authorizeTenantExit(tx as never, actor(ADMIN), programme.id))
     const exported = await as(ADMIN, (tx) => exit.exportTenantExit(tx as never, actor(ADMIN), programme.id, ports))
     const content = createHash('sha256').update(Buffer.concat(await download(programme.id, exported.export_parts!))).digest('hex')
-    await as(ADMIN, (tx) => exit.deliverTenantExit(tx as never, actor(ADMIN), programme.id, { recipient: 'Successor provider (synthetic)', receiptSha256: content }))
+    await as(ADMIN, (tx) => exit.deliverTenantExit(tx as never, actor(ADMIN), programme.id, { recipient: 'Successor provider (synthetic)', receiptSha256: content }, SECRET))
     return programme.id
   }
 
@@ -174,19 +166,19 @@ describe.skipIf(!URL)('governed tenant exit on the combined schema, as the real 
     expect(await as(OUTSIDER, (tx) => exit.listTenantExits(tx as never, actor(OUTSIDER, FOREIGN)), FOREIGN)).toEqual([])
     // The manifest digest, or any digest short of every part's bytes, is not a receipt.
     for (const receipt of [exported.manifest_sha256!, createHash('sha256').update(Buffer.concat(plaintexts.slice(1))).digest('hex')])
-      await expect(as(ADMIN, (tx) => exit.deliverTenantExit(tx as never, actor(ADMIN), programme.id, { recipient: 'Successor provider (synthetic)', receiptSha256: receipt }))).rejects.toMatchObject({ code: 'receipt_mismatch' })
+      await expect(as(ADMIN, (tx) => exit.deliverTenantExit(tx as never, actor(ADMIN), programme.id, { recipient: 'Successor provider (synthetic)', receiptSha256: receipt }, SECRET))).rejects.toMatchObject({ code: 'receipt_mismatch' })
     const content = createHash('sha256').update(Buffer.concat(plaintexts)).digest('hex')
-    expect((await as(ADMIN, (tx) => exit.deliverTenantExit(tx as never, actor(ADMIN), programme.id, { recipient: 'Successor provider (synthetic)', receiptSha256: content }))).phase).toBe('delivered')
+    expect((await as(ADMIN, (tx) => exit.deliverTenantExit(tx as never, actor(ADMIN), programme.id, { recipient: 'Successor provider (synthetic)', receiptSha256: content }, SECRET))).phase).toBe('delivered')
     expect((await as(ADMIN, (tx) => exit.verifyTenantExit(tx as never, actor(ADMIN), programme.id, SECRET))).export)
-      .toEqual({ parts: exported.export_parts, partsVerified: exported.export_parts, manifestBound: true, contentBound: true })
+      .toEqual({ parts: exported.export_parts, partsVerified: exported.export_parts, manifestBound: true, manifestMatchesParts: true, contentBound: true, receiptBound: true })
     expect(savepointHarness.audits.filter((a) => a.action === 'tenant_exit.part_downloaded').length).toBeGreaterThanOrEqual(exported.export_parts!)
     expect((await as(ADMIN, (tx) => exit.cancelTenantExit(tx as never, actor(ADMIN), programme.id, { reason: 'Superseded by the revocation proof programme' }))).phase).toBe('cancelled')
   })
 
-  it('revokes access only when effective and nothing remains, records disposal as held under a live legal hold, and never deletes', async () => {
+  it('refuses early revocation and does not start access changes or authorize disposal on a bounded receipt', async () => {
     // Not yet effective: neither the service nor a raw statement revokes it.
     const early = await delivered(new Date(Date.now() + 86_400_000))
-    await expect(as(ADMIN, (tx) => exit.revokeTenantExitAccess(tx as never, actor(ADMIN), early, { revokeMembers: endMemberships() }))).rejects.toMatchObject({ code: 'not_effective' })
+    await expect(as(ADMIN, (tx) => exit.revokeTenantExitAccess(tx as never, actor(ADMIN), early))).rejects.toMatchObject({ code: 'not_effective' })
     await refused(raw(ADMIN, sql`UPDATE public.ue_tenant_exit_programmes SET phase = 'access_revoked', revoked_by = ${ADMIN}, revoked_at = clock_timestamp(), revocation = '{}', disposition_state = 'authorized'
       WHERE id = ${early}::uuid`), 'UE_TENANT_EXIT_REVOCATION_REFUSED')
     await as(ADMIN, (tx) => exit.cancelTenantExit(tx as never, actor(ADMIN), early, { reason: 'Replaced by an effective programme' }))
@@ -195,25 +187,19 @@ describe.skipIf(!URL)('governed tenant exit on the combined schema, as the real 
     // An administrator cannot simply declare access revoked while an integration key, SCIM or an inbound source is still live.
     await refused(raw(ADMIN, sql`UPDATE public.ue_tenant_exit_programmes SET phase = 'access_revoked', revoked_by = ${ADMIN}, revoked_at = clock_timestamp(), revocation = '{}', disposition_state = 'authorized'
       WHERE id = ${id}::uuid`), 'UE_TENANT_EXIT_ACCESS_REMAINS')
-    const hold = await as(ADMIN, (tx) => holds.placeLegalHold(tx as never, actor(ADMIN), { dataClasses: ['case_file'], reason: 'Pending arbitration requires preservation', legalAuthority: 'Arbitration notice 2026-14' }))
-    // A member whose access could not be ended refuses the step, and the tenant-plane revocations roll back with it.
-    await expect(as(ADMIN, (tx) => exit.revokeTenantExitAccess(tx as never, actor(ADMIN), id, { revokeMembers: endMemberships(1) }))).rejects.toMatchObject({ code: 'members_remain' })
-    expect((await rows(`SELECT count(*)::int n FROM integration_api_keys WHERE organization_id = $1 AND revoked_at IS NULL`, [ORG]))[0].n).toBe(1)
-    await admin.query(`UPDATE user_management.organization_users SET is_active = true WHERE organization_id = $1`, [ORG])
-
-    const revoked = await as(ADMIN, (tx) => exit.revokeTenantExitAccess(tx as never, actor(ADMIN), id, { revokeMembers: endMemberships() }))
-    expect(revoked).toMatchObject({ phase: 'access_revoked', disposition_state: 'held', held_by: [hold.id] })
-    expect(revoked.revocation).toMatchObject({ tenantPlane: { inboundSources: 1, inboundCredentials: 1, integrationApiKeys: 1, scimConfigurations: 1 }, members: { remaining: 0 }, holdsChecked: 1 })
-    expect((await rows(`SELECT count(*)::int n FROM user_management.organization_users WHERE organization_id = $1 AND is_active IS NOT FALSE`, [ORG]))[0].n).toBe(0)
-    expect(await rows(`SELECT status FROM ue_integration_sources WHERE organization_id = $1`, [ORG])).toEqual([{ status: 'revoked' }])
-    // No member remains to open the organization's tenant context, so the residue is read by the operator.
+    await as(ADMIN, (tx) => holds.placeLegalHold(tx as never, actor(ADMIN), { dataClasses: ['case_file'], reason: 'Pending arbitration requires preservation', legalAuthority: 'Arbitration notice 2026-14' }))
+    await expect(as(ADMIN, (tx) => exit.revokeTenantExitAccess(tx as never, actor(ADMIN), id)))
+      .rejects.toMatchObject({ code: 'revocation_verification_unavailable' })
+    expect(await as(ADMIN, (tx) => exit.readTenantExit(tx as never, actor(ADMIN), id)))
+      .toMatchObject({ phase: 'delivered', revoked_at: null, disposition_state: null })
+    expect(await as(ADMIN, (tx) => exit.verifyTenantExit(tx as never, actor(ADMIN), id, SECRET)))
+      .toMatchObject({ liveHolds: 1, disposalAuthorizedNow: false, deletionExecutedByProduct: false })
+    expect((await rows(`SELECT count(*)::int n FROM user_management.organization_users WHERE organization_id = $1 AND is_active IS NOT FALSE`, [ORG]))[0].n).toBeGreaterThan(0)
+    expect(await rows(`SELECT status FROM ue_integration_sources WHERE organization_id = $1`, [ORG])).toEqual([{ status: 'active' }])
     expect(await rows(`SELECT (SELECT count(*)::int FROM ue_integration_source_credentials WHERE organization_id = $1 AND status = 'active') creds,
       (SELECT count(*)::int FROM integration_api_keys WHERE organization_id = $1 AND revoked_at IS NULL) keys,
-      (SELECT count(*)::int FROM scim_configurations WHERE organization_id = $1 AND revoked_at IS NULL) scim`, [ORG])).toEqual([{ creds: 0, keys: 0, scim: 0 }])
-    await expect(as(ADMIN, (tx) => exit.readTenantExit(tx as never, actor(ADMIN), id))).rejects.toBeDefined()
-    // Nothing of the organization was deleted, the record is final, and the disposal it states cannot be rewritten.
+      (SELECT count(*)::int FROM scim_configurations WHERE organization_id = $1 AND revoked_at IS NULL) scim`, [ORG])).toEqual([{ creds: 1, keys: 1, scim: 1 }])
     expect((await rows(`SELECT count(*)::int n FROM documents WHERE organization_id = $1`, [ORG]))[0].n).toBe(2)
-    await refused(admin.query(`UPDATE ue_tenant_exit_programmes SET disposition_state = 'authorized', held_by = NULL WHERE id = $1`, [id]), 'UE_TENANT_EXIT')
-    expect(savepointHarness.audits.map((a) => a.action)).toEqual(expect.arrayContaining(['tenant_exit.access_revoked']))
+    expect(savepointHarness.audits.map((a) => a.action)).not.toContain('tenant_exit.access_revoked')
   })
 })

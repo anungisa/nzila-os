@@ -24,3 +24,25 @@ export async function getNarSigningSecret(): Promise<string> {
     'Missing NAR signing secret. Set NAR_SIGNING_SECRET (or configure nar-signing-secret in Key Vault for production).',
   )
 }
+
+/** Resolve only the active signing credential or a provider-confirmed exact version. */
+export async function resolveNarVerificationKey(keyId: string): Promise<{
+  secret: string
+  status: 'current_key' | 'historical_key'
+} | null> {
+  if (!keyId) return null
+  try {
+    if (keyId === (process.env.NAR_SIGNING_KEY_ID ?? 'nar-default')) {
+      return { secret: await getNarSigningSecret(), status: 'current_key' }
+    }
+    if (process.env.NODE_ENV !== 'production' || !process.env.KEY_VAULT_URI) return null
+
+    // The existing resolver reads the fixed secret name, not arbitrary versions or aliases.
+    // Do not treat an env/cache fallback without provider version metadata as a historical key.
+    const { value, version } = await getSecret('nar-signing-secret')
+    return version === keyId && value.trim() ? { secret: value, status: 'historical_key' } : null
+  } catch {
+    // Provider failures may contain credential details. Callers only need the unavailable state.
+    return null
+  }
+}

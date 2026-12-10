@@ -2,16 +2,14 @@
  * API Route: one governed tenant exit programme (OPS-07)
  * GET  /api/admin/tenant-exit/programmes/[id]   the programme and its post-exit verification (parts decrypted and re-digested,
  *                                               residual tenant-plane access and live holds re-read now)
- * POST /api/admin/tenant-exit/programmes/[id]   one step: authorize | export | deliver | revoke_access | cancel. The storage guard
- *                                               decides each: the satisfied kernel request, the bound parts, the receipt equal to
- *                                               the undisclosed content digest, the effective date and no remaining access.
+ * POST /api/admin/tenant-exit/programmes/[id]   authorize | export | deliver | cancel. revoke_access returns a conflict
+ *                                               until operator-level exit verification is available.
  */
 import { withApi, ApiError, zUUID } from '@/lib/api/framework';
 import { db } from '@/db/db';
 import type { RLSTx } from '@/lib/db/with-rls-context';
 import { readBlobBounded } from '@/lib/blob-client';
 import { OrganizationExportError } from '@/lib/tenant-exit/organization-export';
-import { memberAccessRevoker } from '@/lib/tenant-exit/member-revocation';
 import {
   authorizeTenantExit, cancelTenantExit, deliverTenantExit, exportTenantExit, readTenantExit, revokeTenantExitAccess,
   tenantExitActionInput, TenantExitError, verifyTenantExit,
@@ -64,7 +62,7 @@ export const POST = withApi(
           readAttachment: (container, path, maxBytes) => readBlobBounded(path, maxBytes, container ?? undefined),
         });
         case 'deliver': return await deliverTenantExit(tx, actor, programmeId, body);
-        case 'revoke_access': return await revokeTenantExitAccess(tx, actor, programmeId, { revokeMembers: memberAccessRevoker(tx) });
+        case 'revoke_access': return await revokeTenantExitAccess(tx, actor, programmeId);
         case 'cancel': return await cancelTenantExit(tx, actor, programmeId, body);
       }
     } catch (error) { refusal(error); }

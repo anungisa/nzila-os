@@ -5,7 +5,8 @@ import type { NarProofAdapterOptions, NarRecord } from '@nzila/nar'
 const m = vi.hoisted(() => ({
   storage: vi.fn(),
   values: vi.fn(),
-  previous: vi.fn(),
+  geometry: vi.fn(),
+  signingSecret: vi.fn(async () => 'test-only-platform-nar-secret'),
   statements: [] as string[],
   records: [] as NarRecord[],
 }))
@@ -16,7 +17,7 @@ vi.mock('@nzila/db/platform', () => {
     execute: async (q: { queryChunks?: unknown[] }) => {
       const text = sqlText(q)
       m.statements.push(text)
-      return text.includes('pg_advisory_xact_lock') ? [] : m.previous()
+      return text.includes('pg_advisory_xact_lock') ? [] : m.geometry()
     },
     insert: () => ({ values: m.values }),
   }
@@ -32,7 +33,7 @@ vi.mock('@nzila/nar', async (original) => {
   const actual = await original<typeof import('@nzila/nar')>()
   return {
     ...actual,
-    getNarSigningSecret: async () => 'test-only-platform-nar-secret',
+    getNarSigningSecret: m.signingSecret,
     createNarProofAdapter: (options: NarProofAdapterOptions) =>
       actual.createNarProofAdapter({
         ...options,
@@ -46,7 +47,7 @@ vi.mock('@nzila/nar', async (original) => {
 })
 
 import { verifyNarRecord } from '@nzila/nar'
-import { createPlatformNarProofAdapter } from '../platform-nar-proof'
+import { createPlatformNarProofAdapter, NarChainReconciliationRequiredError } from '../platform-nar-proof'
 
 const decision: DecisionRecord = {
   id: 'decision-1',
@@ -75,7 +76,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   m.records = []
   m.statements = []
-  m.previous.mockResolvedValue([{ hash: 'a'.repeat(64) }])
+  m.geometry.mockResolvedValue([{ empty: false, hash: 'a'.repeat(64), issue: null }])
   m.values.mockResolvedValue(undefined)
   // The fixture models a local sandbox honestly; it supplies no immutable-store proof.
   m.storage.mockResolvedValue({
@@ -115,15 +116,32 @@ describe('platform NAR persistence service', () => {
     expect(proof.auditRecordId).toBe(record.id)
     expect(m.storage.mock.invocationCallOrder[0]).toBeLessThan(m.values.mock.invocationCallOrder[0])
   })
-  it('serializes on the organization chain lock before selecting the unreferenced chain head (CR-13)', async () => {
+  it('serializes on the organization chain lock before reading chain geometry (CR-13)', async () => {
     await createPlatformNarProofAdapter().createProof(decision, context)
     expect(m.statements[0]).toContain('pg_advisory_xact_lock')
-    expect(m.statements[1]).toMatch(/NOT EXISTS[\s\S]*previous_hash = a\.nar_hash/)
+    expect(m.geometry.mock.invocationCallOrder[0]).toBeLessThan(m.signingSecret.mock.invocationCallOrder[0])
   })
-  it('starts a genesis record when the organization has no chain head', async () => {
-    m.previous.mockResolvedValue([])
+  it('starts a genesis record when the geometry confirms an empty organization', async () => {
+    m.geometry.mockResolvedValue({ rows: [{ empty: true, hash: null, issue: null }] })
     await createPlatformNarProofAdapter().createProof(decision, context)
     expect(m.values.mock.calls[0][0].previousHash ?? null).toBeNull()
+  })
+  it('raises typed reconciliation before signing or storage even when there is an apparent tip (CR-20)', async () => {
+    m.geometry.mockResolvedValue([{ empty: false, hash: 'apparent-tip', issue: 'disconnected' }])
+    const result = createPlatformNarProofAdapter().createProof(decision, context)
+    await expect(result).rejects.toBeInstanceOf(NarChainReconciliationRequiredError)
+    await expect(result).rejects.toMatchObject({ code: 'NAR_CHAIN_RECONCILIATION_REQUIRED', issue: 'disconnected' })
+    expect(m.signingSecret).not.toHaveBeenCalled()
+    expect(m.storage).not.toHaveBeenCalled()
+    expect(m.values).not.toHaveBeenCalled()
+  })
+  it('does not assume genesis if the geometry result is missing', async () => {
+    m.geometry.mockResolvedValue([])
+    await expect(createPlatformNarProofAdapter().createProof(decision, context)).rejects.toThrow(
+      'Platform NAR chain geometry result unavailable',
+    )
+    expect(m.storage).not.toHaveBeenCalled()
+    expect(m.values).not.toHaveBeenCalled()
   })
   it('returns no proof or database acknowledgement if storage fails', async () => {
     m.storage.mockRejectedValue(new Error('storage unavailable'))

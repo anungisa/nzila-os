@@ -4,6 +4,7 @@
  */
 import { z } from 'zod'
 import { zInstant, zPrincipal } from './authority-route-support'
+import { PARENT_TRUSTEESHIP_PREFIX } from '@/lib/authority/store/governance-instruments'
 
 const CAPACITIES = ['member', 'steward', 'chief_steward', 'officer', 'executive', 'financial_officer', 'trustee', 'auditor', 'governance_reviewer', 'privacy_officer'] as const
 const RESOURCE_TYPES = ['case', 'financial_transaction', 'member_financial_record', 'approval_request', 'governance_review', 'workaid_matter', 'message_thread', 'message_retention', 'council_election'] as const
@@ -115,7 +116,7 @@ export const endStewardBody = z.object({ reason: z.string().trim().min(3).max(20
 export const ROUTE_INSTRUMENT_KINDS = ['policy', 'interpretation'] as const
 export const instrumentParams = z.object({
   kind: z.enum(ROUTE_INSTRUMENT_KINDS),
-  key: z.string().regex(/^[a-z0-9][a-z0-9_.-]{0,99}$/),
+  key: z.string().regex(/^[a-z0-9][a-z0-9_.-]{0,99}$/).refine((key) => !key.startsWith(PARENT_TRUSTEESHIP_PREFIX)),
 })
 export const appendInstrumentBody = z.object({
   content: z.record(z.string(), z.unknown()).refine((v) => JSON.stringify(v).length <= 100_000, 'content is too large'),

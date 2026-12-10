@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   buildNarExportPack,
   canonicalStringify,
@@ -7,6 +7,9 @@ import {
   verifyNarRecord,
 } from './index'
 import type { DecisionRecord } from '@nzila/decision-core'
+import { getSecret } from '@nzila/os-core/secrets'
+
+vi.mock('@nzila/os-core/secrets', () => ({ getSecret: vi.fn() }))
 
 function makeDecision(partial?: Partial<DecisionRecord>): DecisionRecord {
   return {
@@ -28,6 +31,62 @@ describe('nar record', () => {
     const first = canonicalStringify({ b: 2, a: 1, nested: { y: 2, x: 1 } })
     const second = canonicalStringify({ nested: { x: 1, y: 2 }, a: 1, b: 2 })
     expect(first).toBe(second)
+  })
+
+  describe('configured NAR verification keys', () => {
+    const historicalKey = 'dd7fbed8882c4bcaa4c5988bb8ca6a62'
+    const historicalSecret = 'nar-historical-fixture'
+
+    afterEach(() => {
+      vi.unstubAllEnvs()
+      vi.mocked(getSecret).mockReset()
+    })
+
+    async function historicalRecord() {
+      vi.stubEnv('NODE_ENV', 'production')
+      vi.stubEnv('KEY_VAULT_URI', 'https://nar-unit.invalid')
+      vi.stubEnv('NAR_SIGNING_KEY_ID', 'active-fixture')
+      vi.stubEnv('NAR_SIGNING_SECRET', 'nar-active-fixture')
+      return createNarRecord({
+        decision: makeDecision(),
+        decisionType: 'platform.workflow.executed',
+        actionType: 'workflow:execute',
+        isGenesis: true,
+        keyId: historicalKey,
+        secret: historicalSecret,
+      })
+    }
+
+    it.each([undefined, 'ffa11d8e78304a448ccfa453b0366f4a'])(
+      'does not use a resolver value whose version is %s',
+      async (version) => {
+        const record = await historicalRecord()
+        vi.mocked(getSecret).mockResolvedValue({ value: historicalSecret, version })
+        await expect(verifyNarRecord(record)).resolves.toMatchObject({
+          valid: false, keyStatus: 'unavailable', signatureValid: false,
+        })
+        expect(getSecret).toHaveBeenCalledExactlyOnceWith('nar-signing-secret')
+      },
+    )
+
+    it('still validates the signature when the provider finds an exact version', async () => {
+      const record = await historicalRecord()
+      vi.mocked(getSecret).mockResolvedValue({ value: historicalSecret, version: historicalKey })
+      await expect(verifyNarRecord(record)).resolves.toMatchObject({
+        valid: true, keyStatus: 'historical_key', signatureValid: true,
+      })
+      await expect(verifyNarRecord({ ...record, seal: { ...record.seal, signature: '0'.repeat(64) } })).resolves.toMatchObject({
+        valid: false, keyStatus: 'historical_key', errors: ['NAR signature mismatch'],
+      })
+    })
+
+    it('does not propagate provider diagnostics when the key lookup fails', async () => {
+      const record = await historicalRecord()
+      vi.mocked(getSecret).mockRejectedValue(new Error('private provider diagnostics'))
+      await expect(verifyNarRecord(record)).resolves.toMatchObject({
+        valid: false, keyStatus: 'unavailable', errors: ['NAR signing key unavailable'],
+      })
+    })
   })
 
   it('detects tampering via hash mismatch', async () => {

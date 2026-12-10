@@ -4,16 +4,19 @@
  * the exact decision authorized at business-transaction time, bound by digest. Settlement seals that envelope into the
  * platform ledger; it never re-evaluates the decision against the policy, authority or registry current at settlement
  * time (CR-12). The ledger's unique decision_record_id admits one record per envelope, and an existing record counts as
- * settlement only when it matches the envelope field for field and carries a valid seal signature.
+ * settlement only when it matches the envelope field for field and the full stored record verifies under a resolved
+ * signing key. This verifies the ledger seal; it does not read back or attest the external storage receipt.
  */
 import { createHash } from 'node:crypto'
-import { evaluateDecision, getDecisionType, type DecisionEvaluationResult, type DecisionRecord, type EvaluateDecisionRequest } from '@nzila/decision-core'
-import { canonicalStringify, getNarSigningSecret, signNarHash } from '@nzila/nar'
+import { isDeepStrictEqual } from 'node:util'
+import { DECISION_DOMAINS, evaluateDecision, getDecisionType, type DecisionEvaluationResult, type DecisionRecord, type EvaluateDecisionRequest } from '@nzila/decision-core'
+import { canonicalStringify, verifyNarRecord, type NarRecord, type NarStorageRef } from '@nzila/nar'
 import { platformDb } from '@nzila/db/platform'
 import { auditRecords } from '@nzila/db/schema'
 import { eq } from 'drizzle-orm'
+import { z } from 'zod'
 import { logger } from '@/lib/logger'
-import { createPlatformNarProofAdapter } from './platform-nar-proof'
+import { createPlatformNarProofAdapter, NarChainReconciliationRequiredError } from './platform-nar-proof'
 
 export const PLATFORM_DECISION_PROOF_SYSTEM = 'platform-nar'
 export const PLATFORM_DECISION_ENVELOPE_VERSION = 'ue.platform-decision-envelope.v1'
@@ -84,20 +87,44 @@ export type EnvelopeRead =
   | { kind: 'tampered'; decisionId: string | null; reason: string }
   | { kind: 'none' }
 
+const digest = z.string().regex(/^[0-9a-f]{64}$/)
+const identifier = z.string().min(1)
+const obligationShape = z.strictObject({ system: z.literal(PLATFORM_DECISION_PROOF_SYSTEM), decisionId: z.guid() })
+const envelopeShape = obligationShape.extend({
+  version: z.literal(PLATFORM_DECISION_ENVELOPE_VERSION), decisionType: identifier, actionType: identifier,
+  decision: z.strictObject({
+    id: z.guid(), organizationId: identifier, domain: z.enum(DECISION_DOMAINS), resourceType: identifier,
+    resourceId: identifier, createdAt: z.iso.datetime({ offset: true }),
+    actor: z.strictObject({ id: identifier, type: z.enum(['user', 'system', 'api']), role: identifier.optional(), authorityScope: z.array(identifier).optional() }),
+    input: z.record(z.string(), z.json()),
+    policy: z.strictObject({ id: identifier, version: identifier, domain: identifier }),
+    outcome: z.strictObject({
+      status: z.enum(['approved', 'rejected', 'pending', 'escalated']),
+      reasonCode: z.string().optional(), explanationTrace: z.array(z.string()).optional(),
+    }),
+  }),
+  inputDigest: digest, outcomeDigest: digest, envelopeDigest: digest,
+  provenance: z.strictObject({ operation: identifier, identity: identifier }),
+})
+
 /** Read a committed envelope and verify every digest; a mismatch is reported, never repaired or re-derived. */
 export function readPlatformDecisionEnvelope(value: unknown): EnvelopeRead {
-  const candidate = value as Partial<PlatformDecisionEnvelope> | null | undefined
-  if (candidate?.system !== PLATFORM_DECISION_PROOF_SYSTEM || typeof candidate.decisionId !== 'string') return { kind: 'none' }
-  if (candidate.version === undefined) return { kind: 'legacy', obligation: { system: PLATFORM_DECISION_PROOF_SYSTEM, decisionId: candidate.decisionId } }
-  const { decisionId } = candidate
-  if (candidate.version !== PLATFORM_DECISION_ENVELOPE_VERSION) return { kind: 'tampered', decisionId, reason: 'ENVELOPE_VERSION_UNKNOWN' }
-  const { envelopeDigest: recorded, ...body } = candidate as PlatformDecisionEnvelope
-  if (!body.decision || body.decision.id !== decisionId) return { kind: 'tampered', decisionId, reason: 'DECISION_ID_MISMATCH' }
+  if (!value || typeof value !== 'object' || !('system' in value) || value.system !== PLATFORM_DECISION_PROOF_SYSTEM) return { kind: 'none' }
+  const legacy = obligationShape.safeParse(value)
+  if (legacy.success) return { kind: 'legacy', obligation: legacy.data }
+  const decisionId = 'decisionId' in value && z.guid().safeParse(value.decisionId).success ? String(value.decisionId) : null
+  if ('version' in value && value.version !== PLATFORM_DECISION_ENVELOPE_VERSION) return { kind: 'tampered', decisionId, reason: 'ENVELOPE_VERSION_UNKNOWN' }
+  const parsed = envelopeShape.safeParse(value)
+  if (!parsed.success) return { kind: 'tampered', decisionId, reason: 'ENVELOPE_SCHEMA_INVALID' }
+  const { envelopeDigest: recorded, ...body } = parsed.data
+  if (body.decision.id !== decisionId || platformDecisionId(body.decisionType, body.provenance.identity) !== decisionId) {
+    return { kind: 'tampered', decisionId, reason: 'DECISION_ID_MISMATCH' }
+  }
   if (body.inputDigest !== sha256(body.decision.input)) return { kind: 'tampered', decisionId, reason: 'INPUT_DIGEST_MISMATCH' }
   if (body.outcomeDigest !== sha256(body.decision.outcome)) return { kind: 'tampered', decisionId, reason: 'OUTCOME_DIGEST_MISMATCH' }
   if (body.decision.outcome.status !== 'approved') return { kind: 'tampered', decisionId, reason: 'OUTCOME_NOT_APPROVED' }
   if (recorded !== envelopeDigest(body)) return { kind: 'tampered', decisionId, reason: 'ENVELOPE_DIGEST_MISMATCH' }
-  return { kind: 'envelope', envelope: candidate as PlatformDecisionEnvelope }
+  return { kind: 'envelope', envelope: parsed.data }
 }
 
 export type PlatformDecisionSettlement =
@@ -113,8 +140,15 @@ async function recordedProof(decisionId: string): Promise<LedgerRow | null> {
   return row ?? null
 }
 
-/** Compare a ledger record with the envelope it claims to settle. Returns the mismatching bindings (empty = match). */
-export async function ledgerRecordMismatches(row: LedgerRow, envelope: PlatformDecisionEnvelope): Promise<{ mismatches: string[]; keyStatus: 'current_key' | 'historical_key' }> {
+function asIsoString(date: Date | null): string | undefined {
+  return date instanceof Date && Number.isFinite(date.getTime()) ? date.toISOString() : undefined
+}
+
+/** Compare the exact committed decision, then authenticate the full canonical ledger record. */
+export async function ledgerRecordMismatches(row: LedgerRow, envelope: PlatformDecisionEnvelope): Promise<{
+  mismatches: string[]
+  keyStatus?: 'current_key' | 'historical_key' | 'unavailable'
+}> {
   const d = envelope.decision
   const expected: Record<string, unknown> = {
     decisionRecordId: envelope.decisionId, organizationId: d.organizationId, resourceType: d.resourceType,
@@ -124,21 +158,51 @@ export async function ledgerRecordMismatches(row: LedgerRow, envelope: PlatformD
   }
   const mismatches = Object.entries(expected)
     .filter(([key, value]) => (row as Record<string, unknown>)[key] !== value).map(([key]) => key)
-  const { proof: _proof, ...payloadDecision } = (row.payload ?? {}) as DecisionRecord
-  if (sha256(payloadDecision) !== sha256(d)) mismatches.push('payload')
-  const currentKeyId = process.env.NAR_SIGNING_KEY_ID ?? 'nar-default'
-  if (row.keyId !== currentKeyId) return { mismatches, keyStatus: 'historical_key' }
-  if (signNarHash(row.narHash, await getNarSigningSecret()) !== row.narSignature) mismatches.push('signature')
-  return { mismatches, keyStatus: 'current_key' }
+  if (!isDeepStrictEqual(row.payload, d)) mismatches.push('payload')
+  const createdAt = asIsoString(row.createdAt)
+  if (!createdAt) mismatches.push('createdAt')
+  const { storageType, storageUri, immutable, retentionUntil } = row
+  let storage: NarStorageRef | undefined
+  if ([storageType, storageUri, immutable, retentionUntil].some((value) => value !== null)) {
+    const retention = asIsoString(retentionUntil)
+    if ((storageType === 'azure_blob' || storageType === 'local_sandbox') &&
+        typeof storageUri === 'string' && typeof immutable === 'boolean' && retention) {
+      storage = { type: storageType, uri: storageUri, immutable, retentionUntil: retention }
+    } else {
+      mismatches.push('storage')
+    }
+  }
+  if (mismatches.length || !createdAt) return { mismatches }
+
+  // Rehydrate the on-write NAR serialization, including the fields not carried by the envelope.
+  const record: NarRecord = {
+    id: row.id, decisionRecordId: row.decisionRecordId, organizationId: row.organizationId,
+    decisionType: row.decisionType, actionType: row.actionType, actorId: row.actorId,
+    actorType: d.actor.type, resourceType: row.resourceType, resourceId: row.resourceId,
+    policyId: row.policyId, policyVersion: row.policyVersion, inputHash: row.inputHash, outcomeHash: row.outcomeHash,
+    payload: row.payload as DecisionRecord, createdAt, storage,
+    seal: {
+      algorithm: 'sha256', keyId: row.keyId, hash: row.narHash, signature: row.narSignature,
+      previousHash: row.previousHash ?? undefined, signedAt: createdAt,
+    },
+  }
+  const verification = await verifyNarRecord(record)
+  if (verification.computedHash !== row.narHash) mismatches.push('hash')
+  if (verification.keyStatus === 'unavailable') mismatches.push('keyId')
+  else if (!verification.signatureValid) mismatches.push('signature')
+  if (!verification.valid && !mismatches.length) mismatches.push('seal')
+  return { mismatches, keyStatus: verification.keyStatus }
 }
 
 async function verifiedExisting(row: LedgerRow, envelope: PlatformDecisionEnvelope): Promise<Exclude<PlatformDecisionSettlement, { status: 'pending' }>> {
   const { mismatches, keyStatus } = await ledgerRecordMismatches(row, envelope)
-  if (mismatches.length > 0) {
+  if (mismatches.length > 0 || !keyStatus || keyStatus === 'unavailable') {
     logger.error('Platform decision ledger record conflicts with its committed envelope', undefined, {
-      decisionId: envelope.decisionId, auditRecordId: row.id, mismatches,
+      decisionId: envelope.decisionId, mismatches,
     })
-    return { status: 'reconciliation_required', decisionId: envelope.decisionId, reason: 'LEDGER_RECORD_CONFLICT', mismatches }
+    const reason = keyStatus === 'unavailable' && mismatches.every((field) => field === 'keyId')
+      ? 'LEDGER_SIGNING_KEY_UNAVAILABLE' : 'LEDGER_RECORD_CONFLICT'
+    return { status: 'reconciliation_required', decisionId: envelope.decisionId, reason, mismatches }
   }
   return { status: 'already_recorded', decisionId: envelope.decisionId, auditRecordId: row.id, decision: envelope.decision, sealVerification: keyStatus }
 }
@@ -161,6 +225,9 @@ export async function ensurePlatformDecisionProof(envelope: PlatformDecisionEnve
     })
     return { status: 'recorded', decisionId: envelope.decisionId, result: { decision } }
   } catch (error) {
+    if (error instanceof NarChainReconciliationRequiredError) {
+      return { status: 'reconciliation_required', decisionId: envelope.decisionId, reason: error.code, mismatches: [error.issue] }
+    }
     // A concurrent settlement of the same envelope won the ledger's unique decision id; verify what it wrote.
     if (!isUniqueViolation(error)) throw error
     const winner = await recordedProof(envelope.decisionId)
@@ -183,9 +250,9 @@ export async function settlePlatformDecisionProof(committed: unknown): Promise<P
   }
   try {
     return await ensurePlatformDecisionProof(read.envelope)
-  } catch (error) {
-    logger.error('Platform decision proof pending after commit', error as Error, {
-      decisionId: read.envelope.decisionId, decisionType: read.envelope.decisionType, resourceId: read.envelope.decision.resourceId,
+  } catch {
+    logger.error('Platform decision proof pending after commit', undefined, {
+      decisionId: read.envelope.decisionId,
     })
     return { status: 'pending', decisionId: read.envelope.decisionId }
   }

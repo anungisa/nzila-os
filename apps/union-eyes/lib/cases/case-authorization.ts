@@ -148,12 +148,10 @@ export async function findReadableCase(
   lock = false,
   action: CaseKernelAction = 'case:read',
 ): Promise<ReadableCase | null> {
-  if (!reference || reference.length > 255) throw ApiError.badRequest('Invalid case reference')
-  const referenceScope = UUID.test(reference) ? or(eq(claims.claimId, reference), eq(claims.claimNumber, reference)) : eq(claims.claimNumber, reference)
   const query = tx
     .select({ id: claims.id, claimId: claims.claimId, organizationId: claims.organizationId, memberId: claims.memberId, assignedTo: claims.assignedTo, status: claims.status, priority: claims.priority, claimType: claims.claimType })
     .from(claims)
-    .where(and(eq(claims.organizationId, actor.organizationId), referenceScope))
+    .where(caseReferenceScope(actor.organizationId, reference))
     .limit(1)
   const [claim] = await (lock ? query.for('update') : query)
   if (!claim) return null
@@ -171,6 +169,12 @@ export async function findReadableCase(
     if (read.effect === 'allow') await denyCaseAction(actor, action, claim.claimId, decision.reasons[0]?.code ?? 'DENIED')
   }
   return null
+}
+
+export function caseReferenceScope(organizationId: string, reference: string) {
+  if (!reference || reference.length > 255) throw ApiError.badRequest('Invalid case reference')
+  const referenceScope = UUID.test(reference) ? or(eq(claims.claimId, reference), eq(claims.claimNumber, reference)) : eq(claims.claimNumber, reference)
+  return and(eq(claims.organizationId, organizationId), referenceScope)
 }
 
 /** Assessments and cost reserves that only the handlers of a case see; the member sees the case they filed. */

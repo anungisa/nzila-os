@@ -1228,6 +1228,7 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     ],
     evidence: [
       'db/__tests__/retention-and-privacy-notices.postgres.test.ts — adopted retention policy lengthens (never shortens below the floor) the period the storage guards enforce; a legal hold blocks every disposal it covers whoever writes; release by another administrator only; receipts insert-only (native PG16)',
+      'lib/retention/disposition.pglite.test.ts — matching eligible, held and expired counts, audit rollback, organization and hold isolation, no re-expiry',
     ],
     targetWave: 9,
     notes:
@@ -1238,25 +1239,25 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
   },
   {
     id: 'UE-TENANT-EXIT-ORGANIZATION',
-    title: 'Governed whole-organization tenant exit: kernel-approved programme, sealed export, receipt, access revocation and hold-aware disposal record',
+    title: 'Governed organization exit programme with sealed export and verified content receipt; revocation blocked',
     state: 'LIMITED',
     ownedBy: [
       'lib/tenant-exit/programme.ts',
       'lib/tenant-exit/organization-export.ts',
-      'lib/tenant-exit/member-revocation.ts',
+      'lib/tenant-exit/organization-export-verification.ts',
       'app/api/admin/tenant-exit/programmes/route.ts',
       'app/api/admin/tenant-exit/programmes/[id]/route.ts',
       'app/api/admin/tenant-exit/programmes/[id]/parts/[sequence]/route.ts',
     ],
     evidence: [
-      'db/__tests__/tenant-exit-programme.postgres.test.ts — kernel-only authorization (critical, two named approvers), one live programme, organization-scoped sealed export with attachment bytes and explicit gaps, receipt only on the undisclosed content digest, revocation only when effective and with no tenant-plane access left, disposal held under a live legal hold, nothing deleted, cross-organization refusal (native PG16)',
-      'app/api/__tests__/admin-tenant-exit.route.test.ts — route wiring, blob reader and auth-plane revoker ports, refusal mapping',
+      'db/__tests__/tenant-exit-programme.postgres.test.ts — kernel approval, tenant isolation, export/receipt gates, refusal to advance an incomplete programme',
+      'lib/tenant-exit/__tests__/programme-export.pglite.test.ts and app/api/__tests__/admin-tenant-exit.route.test.ts — manifest and part integrity, readback and refusal mapping',
     ],
     targetWave: 9,
     notes:
       'Export covers relations with a direct organization key or one foreign key from one, read in the tenant transaction: row visibility is bounded by RLS, unreadable and unattributed relations are listed, credential columns withheld, so organizationComplete stays false while any gap exists. ' +
-      'Member access ends through revokeMemberAccess per membership (auth plane; native test uses an operator stand-in). Webhooks, API access tokens, document and external grants and SSO sessions are not revocable by the tenant runtime and are reported as such. ' +
-      'The product never deletes organization records: disposition_state authorized/held is the recorded authority for a governed deletion executed outside it; backups keep copies. Post-revocation verification needs an operator path. Not proven on a serving revision.',
+      'The content receipt proves the recipient could reproduce the digest, not external transfer. Revocation is refused before any access side effects while complete inventory, auth-plane revocation and governed-obligation coverage are unverified. ' +
+      'Historical disposition fields are not current deletion authority. The product never deletes organization records. Not proven on a serving revision.',
   },
   {
     id: 'UE-PRIVACY-DSAR-WORKFLOW',
@@ -2496,15 +2497,18 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
       'app/api/governance/trusteeships/[id]/activate/route.ts',
       'app/api/governance/trusteeships/[id]/end-request/route.ts',
       'app/api/governance/trusteeships/[id]/end/route.ts',
+      'app/api/governance/parent-trusteeships/[constituentId]/route.ts',
       'lib/authority/store/trusteeship.ts',
+      'lib/authority/store/parent-trusteeship.ts',
       'components/governance/authority-console.tsx',
     ],
     evidence: [
       'db/__tests__/governance-trusteeship-routes.postgres.test.ts — actual route handlers on a disposable native PostgreSQL (skipped without a database URL): self-serving proposal and suspended approver refused, activation only on independent kernel approval pausing officer mandates in the same transaction, ending only on a second approval with each suspended mandate restored or revoked, database refusal of incomplete ending/rewrite/delete, wrong tenant refused',
+      'db/__tests__/governance-instrument-versions.postgres.test.ts — parent-side proposal with two independent votes, replay and audit rollback; review does not issue constituent authority',
     ],
     targetWave: 0,
     notes:
-      'Trusteeship scope itself grants no kernel power. Proposed, activated and ended from the governance authority console. No customer has adopted a trusteeship instrument. ' +
+      'Branch trusteeship is proposed, activated and ended from the governance authority console; its recorded scope itself grants no kernel power. Direct-parent trusteeship proposals have parent-only API review; their evidence references are declarations, and even a satisfied review does not issue a constituent mandate or session. No customer has adopted a trusteeship instrument. ' +
       'Not staging-proven; no served HTTP or browser run on the exact candidate.',
   },
   {

@@ -5,11 +5,11 @@
  * parts with the tenant-exit envelope and binds a manifest to the programme.
  *
  * What the manifest claims, and what it does not:
- *   - every relation is accounted for: exported (with its key and row count), unreadable (the tenant runtime holds no SELECT on it),
- *     failed (the read was refused), or unattributed (no direct or one-hop organization key, so its rows cannot be assigned);
+ *   - lists relations with captured rows (key and row count) and recorded gaps: unreadable, failed, or unattributed
+ *     (no direct or one-hop organization key). Zero visible rows do not establish that a relation is empty;
  *   - credential-like columns (secrets, tokens, hashes, ciphertext) are withheld by name and listed per relation;
- *   - rows are those the organization's own tenant transaction can see. Row-level security can narrow that view, so row
- *     visibility is not proven complete, and `organizationComplete` is true only when no gap at all is recorded.
+ *   - the tenant transaction cannot prove visibility beyond its own RLS scope, so v1 always reports
+ *     `row_visibility_bounded_by_tenant_rls` and never claims `organizationComplete`.
  */
 import { createHash, randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
@@ -147,6 +147,7 @@ export async function buildOrganizationExport(
       continue
     }
     if (!bytes.length) { failures.push({ documentId: document.id, reason: 'attachment_empty' }); continue }
+    if (bytes.length > ATTACHMENT_MAX_BYTES) { failures.push({ documentId: document.id, reason: 'attachment_too_large' }); continue }
     total += bytes.length
     if (total > EXPORT_MAX_BYTES) throw new OrganizationExportError('export_too_large')
     attachmentBytes += bytes.length
@@ -187,11 +188,11 @@ export function sealPart(organizationId: string, programmeId: string, part: Seal
   }
 }
 
-export interface StoredPart { id: string; sequence: number; relation: string; nonce: string; tag: string; ciphertext: Buffer; plaintext_sha256: string; plaintext_bytes: number }
+export interface StoredPart { id: string; sequence: number; relation: string; row_count: number; nonce: string; tag: string; ciphertext: Buffer | Uint8Array; plaintext_sha256: string; plaintext_bytes: number }
 
 export function openPart(organizationId: string, programmeId: string, row: StoredPart, secret = process.env.EVIDENCE_SEAL_KEY) {
   return openExitArtifact(
-    { version: 1, nonce: row.nonce, tag: row.tag, ciphertext: row.ciphertext, sha256: row.plaintext_sha256, bytes: row.plaintext_bytes },
+    { version: 1, nonce: row.nonce, tag: row.tag, ciphertext: Buffer.isBuffer(row.ciphertext) ? row.ciphertext : Buffer.from(row.ciphertext), sha256: row.plaintext_sha256, bytes: row.plaintext_bytes },
     partBinding(organizationId, programmeId, row.id),
     secret,
     ORGANIZATION_EXPORT_PURPOSE,

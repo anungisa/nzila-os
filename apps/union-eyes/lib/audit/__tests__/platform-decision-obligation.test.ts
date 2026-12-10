@@ -1,20 +1,26 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DecisionProofAdapterRequest, DecisionRecord } from '@nzila/decision-core'
 
-const m = vi.hoisted(() => ({ rows: [] as unknown[][], createProof: vi.fn(), logger: { error: vi.fn() } }))
+const m = vi.hoisted(() => ({ rows: [] as unknown[][], createProof: vi.fn(), getSecret: vi.fn(), logger: { error: vi.fn() } }))
 vi.mock('@nzila/db/platform', () => ({
   platformDb: { select: () => ({ from: () => ({ where: () => ({ limit: async () => m.rows.shift() ?? [] }) }) }) },
 }))
 vi.mock('@nzila/db/schema', () => ({ auditRecords: { id: 'id', decisionRecordId: 'decision_record_id' } }))
-vi.mock('../platform-nar-proof', () => ({ createPlatformNarProofAdapter: () => ({ createProof: m.createProof }) }))
+vi.mock('../platform-nar-proof', async (original) => ({
+  ...await original<typeof import('../platform-nar-proof')>(),
+  createPlatformNarProofAdapter: () => ({ createProof: m.createProof }),
+}))
+vi.mock('@nzila/os-core/secrets', () => ({ getSecret: m.getSecret }))
 vi.mock('@/lib/logger', () => ({ logger: m.logger }))
 
 import { createHash } from 'node:crypto'
-import { canonicalStringify, signNarHash } from '@nzila/nar'
+import { canonicalStringify, createNarRecord } from '@nzila/nar'
 import {
   authorizePlatformDecision, ensurePlatformDecisionProof, inspectPlatformDecisionProof, platformDecisionId,
   platformDecisionObligation, PlatformDecisionNotAuthorized, readPlatformDecisionEnvelope, settlePlatformDecisionProof,
-  settledDecision, type PlatformDecisionEnvelope,
+  proofSettlementStatus, settledDecision, type PlatformDecisionEnvelope,
 } from '../platform-decision-obligation'
+import { NarChainReconciliationRequiredError } from '../platform-nar-proof'
 
 const request = (scope = ['case:escalate']) => ({
   organizationId: 'org-1', resourceId: 'case-1', actionType: 'case:escalate',
@@ -27,26 +33,43 @@ const obligation = platformDecisionObligation('union.case.escalated', 'case-1')
 // A deliberately loose view of a decoded envelope, for tampering with fields the reader must reject.
 type Tamperable = { outcomeDigest: string; decision: { id: string; input: Record<string, unknown>; outcome: Record<string, unknown>; actor: { id: string } } }
 const sha = (v: unknown) => createHash('sha256').update(canonicalStringify(v)).digest('hex')
+const currentSecret = 'nar-unit-current-secret'
+const historicalSecret = 'nar-unit-historical-secret'
+const historicalKeyId = '760ab6579a6d4628b1b11fbb73a74dee'
 
 /** A ledger row exactly as the platform adapter would have written it for this envelope. */
-function ledgerRow(envelope: PlatformDecisionEnvelope, overrides: Record<string, unknown> = {}) {
-  const d = envelope.decision
-  const narHash = 'f'.repeat(64)
+async function ledgerRow(envelope: PlatformDecisionEnvelope, keyId = 'nar-default', secret = currentSecret) {
+  const createdAt = '2026-12-10T17:00:00.123Z'
+  const storage = { type: 'local_sandbox' as const, uri: 'file:///owned-proof-fixture.nar.json', immutable: false, retentionUntil: createdAt }
+  const record = await createNarRecord({
+    decision: envelope.decision, decisionType: envelope.decisionType, actionType: envelope.actionType,
+    recordId: 'audit-1', createdAt, previousHash: '1'.repeat(64), keyId, secret, storage,
+  })
+  const { seal, payload, storage: _storage, ...body } = record
   return {
-    id: 'audit-1', decisionRecordId: envelope.decisionId, organizationId: d.organizationId, resourceType: d.resourceType,
-    resourceId: d.resourceId, actorId: d.actor.id, actorType: d.actor.type, decisionType: envelope.decisionType,
-    actionType: envelope.actionType, policyId: d.policy.id, policyVersion: d.policy.version,
-    inputHash: sha(d.input), outcomeHash: sha(d.outcome), payload: d, narHash,
-    narSignature: signNarHash(narHash, 'nar-test-signing-secret'), keyId: 'nar-default', ...overrides,
+    ...body, payload: JSON.parse(JSON.stringify(payload)) as DecisionRecord,
+    narHash: seal.hash, narSignature: seal.signature, keyId: seal.keyId, previousHash: seal.previousHash ?? null,
+    createdAt: new Date(record.createdAt), storageType: storage.type, storageUri: storage.uri,
+    immutable: storage.immutable, retentionUntil: new Date(storage.retentionUntil),
   }
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
   m.rows = []
-  delete process.env.NAR_SIGNING_KEY_ID
-  m.createProof.mockResolvedValue({ auditRecordId: 'audit-new' })
+  m.getSecret.mockReset()
+  vi.stubEnv('NAR_SIGNING_KEY_ID', 'nar-default')
+  vi.stubEnv('NAR_SIGNING_SECRET', currentSecret)
+  m.createProof.mockImplementation(async (decision: DecisionRecord, context: DecisionProofAdapterRequest) => {
+    const { id, seal } = await createNarRecord({
+      decision, decisionType: context.decisionType, actionType: context.actionType,
+      recordId: 'audit-new', isGenesis: true, secret: currentSecret,
+    })
+    return { auditRecordId: id, hash: seal.hash, signature: seal.signature, verified: true }
+  })
 })
+
+afterEach(() => vi.unstubAllEnvs())
 
 describe('platform decision envelope (CR-12)', () => {
   it('derives one stable UUID-shaped decision id per governed act', () => {
@@ -76,12 +99,20 @@ describe('platform decision envelope (CR-12)', () => {
     ['input', (e: Tamperable) => { e.decision.input.reason = 'other' }, 'INPUT_DIGEST_MISMATCH'],
     ['outcome', (e: Tamperable) => { e.decision.outcome.status = 'rejected'; e.outcomeDigest = sha(e.decision.outcome) }, 'OUTCOME_NOT_APPROVED'],
     ['actor', (e: Tamperable) => { e.decision.actor.id = 'user-2' }, 'ENVELOPE_DIGEST_MISMATCH'],
-    ['decision id', (e: Tamperable) => { e.decision.id = 'other' }, 'DECISION_ID_MISMATCH'],
+    ['decision id', (e: Tamperable) => { e.decision.id = platformDecisionId('union.case.escalated', 'case-2') }, 'DECISION_ID_MISMATCH'],
   ])('detects a tampered %s and never settles it', async (_label, mutate, reason) => {
     const envelope = JSON.parse(JSON.stringify(authorize()))
     mutate(envelope)
     expect(readPlatformDecisionEnvelope(envelope)).toMatchObject({ kind: 'tampered', reason })
     expect(await settlePlatformDecisionProof(envelope)).toMatchObject({ status: 'reconciliation_required', reason })
+    expect(m.createProof).not.toHaveBeenCalled()
+  })
+
+  it('classifies structurally invalid JSON for reconciliation without attempting a seal', async () => {
+    const original = authorize()
+    const malformed = { ...original, decision: { ...original.decision, outcome: null } }
+    expect(readPlatformDecisionEnvelope(malformed)).toMatchObject({ kind: 'tampered', reason: 'ENVELOPE_SCHEMA_INVALID' })
+    expect(await settlePlatformDecisionProof(malformed)).toMatchObject({ status: 'reconciliation_required', reason: 'ENVELOPE_SCHEMA_INVALID' })
     expect(m.createProof).not.toHaveBeenCalled()
   })
 
@@ -113,7 +144,7 @@ describe('settlement of the committed envelope', () => {
 
   it('accepts an existing ledger record only when every binding, the payload and the signature match', async () => {
     const envelope = authorize()
-    m.rows.push([ledgerRow(envelope)])
+    m.rows.push([await ledgerRow(envelope)])
     expect(await ensurePlatformDecisionProof(envelope)).toMatchObject({
       status: 'already_recorded', auditRecordId: 'audit-1', sealVerification: 'current_key', decision: envelope.decision })
     expect(m.createProof).not.toHaveBeenCalled()
@@ -125,40 +156,83 @@ describe('settlement of the committed envelope', () => {
     ['actorId', { actorId: 'user-9' }],
     ['policyVersion', { policyVersion: '2.0.0' }],
     ['outcomeHash', { outcomeHash: '0'.repeat(64) }],
-    ['signature', { narSignature: 'forged' }],
+    ['signature', { narSignature: '0'.repeat(64) }],
+    ['hash', { id: 'wrong-audit-id' }],
+    ['hash', { previousHash: '2'.repeat(64) }],
+    ['hash', { createdAt: new Date('2026-12-10T17:00:00.124Z') }],
+    ['hash', { storageUri: 'file:///other-owned-proof-fixture.nar.json' }],
+    ['hash', { immutable: true }],
+    ['hash', { retentionUntil: new Date('2026-12-10T17:00:00.124Z') }],
+    ['storage', { storageUri: null }],
   ])('quarantines a ledger record with a conflicting %s instead of reporting it settled', async (field, overrides) => {
     const envelope = authorize()
-    m.rows.push([ledgerRow(envelope, overrides)])
+    m.rows.push([{ ...await ledgerRow(envelope), ...overrides }])
     const settled = await ensurePlatformDecisionProof(envelope)
     expect(settled).toMatchObject({ status: 'reconciliation_required', reason: 'LEDGER_RECORD_CONFLICT' })
     expect((settled as { mismatches: string[] }).mismatches).toContain(field)
+    expect(proofSettlementStatus(settled).state).toBe('reconciliation_required')
     expect(m.logger.error).toHaveBeenCalled()
   })
 
-  it('reports a record sealed under a rotated key as historical rather than verifying it with the current key', async () => {
+  it('binds the complete signed payload to the envelope rather than accepting an extra proof field', async () => {
     const envelope = authorize()
-    m.rows.push([ledgerRow(envelope, { keyId: 'nar-2025', narSignature: 'old-key-signature' })])
-    expect(await ensurePlatformDecisionProof(envelope)).toMatchObject({ status: 'already_recorded', sealVerification: 'historical_key' })
+    const row = await ledgerRow(envelope)
+    m.rows.push([{ ...row, payload: { ...row.payload, proof: { auditRecordId: 'audit-other' } } }])
+    await expect(inspectPlatformDecisionProof(envelope)).resolves.toMatchObject({
+      status: 'reconciliation_required', mismatches: ['payload'],
+    })
+  })
+
+  it('requires reconciliation for a valid historical record when the exact key is unavailable', async () => {
+    const envelope = authorize()
+    m.rows.push([await ledgerRow(envelope, historicalKeyId, historicalSecret)])
+    await expect(settlePlatformDecisionProof(envelope)).resolves.toMatchObject({
+      status: 'reconciliation_required', reason: 'LEDGER_SIGNING_KEY_UNAVAILABLE', mismatches: ['keyId'],
+    })
+    expect(m.getSecret).not.toHaveBeenCalled()
+    expect(m.createProof).not.toHaveBeenCalled()
+  })
+
+  it('accepts a valid historical record only with the exact provider-confirmed version', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('KEY_VAULT_URI', 'https://nar-unit.invalid')
+    m.getSecret.mockResolvedValue({ value: historicalSecret, version: historicalKeyId })
+    const envelope = authorize()
+    m.rows.push([await ledgerRow(envelope, historicalKeyId, historicalSecret)])
+    await expect(inspectPlatformDecisionProof(envelope)).resolves.toMatchObject({
+      status: 'already_recorded', sealVerification: 'historical_key',
+    })
+    expect(m.getSecret).toHaveBeenCalledExactlyOnceWith('nar-signing-secret')
   })
 
   it('verifies the record a concurrent settlement wrote when it wins the unique decision id', async () => {
     const envelope = authorize()
-    m.rows.push([], [ledgerRow(envelope, { id: 'audit-winner' })])
+    m.rows.push([], [await ledgerRow(envelope)])
     m.createProof.mockRejectedValueOnce(Object.assign(new Error('duplicate'), { cause: { code: '23505' } }))
-    expect(await ensurePlatformDecisionProof(envelope)).toMatchObject({ status: 'already_recorded', auditRecordId: 'audit-winner' })
+    expect(await ensurePlatformDecisionProof(envelope)).toMatchObject({ status: 'already_recorded', auditRecordId: 'audit-1' })
+  })
+
+  it('surfaces a chain admission refusal as reconciliation instead of a transport retry', async () => {
+    const envelope = authorize()
+    m.createProof.mockRejectedValueOnce(new NarChainReconciliationRequiredError('disconnected'))
+    await expect(settlePlatformDecisionProof(envelope)).resolves.toMatchObject({
+      status: 'reconciliation_required', reason: 'NAR_CHAIN_RECONCILIATION_REQUIRED', mismatches: ['disconnected'],
+    })
   })
 
   it('leaves the envelope pending, without throwing, when the platform ledger is unavailable', async () => {
     const envelope = authorize()
     m.createProof.mockRejectedValueOnce(new Error('platform ledger unavailable'))
     expect(await settlePlatformDecisionProof(envelope)).toEqual({ status: 'pending', decisionId: envelope.decisionId })
-    expect(m.logger.error).toHaveBeenCalledOnce()
+    expect(m.logger.error).toHaveBeenCalledExactlyOnceWith(
+      'Platform decision proof pending after commit', undefined, { decisionId: envelope.decisionId },
+    )
   })
 
   it('inspects evidence read-only: never seals a missing record', async () => {
     const envelope = authorize()
     expect(await inspectPlatformDecisionProof(envelope)).toEqual({ status: 'pending', decisionId: envelope.decisionId })
-    m.rows.push([ledgerRow(envelope)])
+    m.rows.push([await ledgerRow(envelope)])
     expect(await inspectPlatformDecisionProof(envelope)).toMatchObject({ status: 'already_recorded' })
     expect(m.createProof).not.toHaveBeenCalled()
   })

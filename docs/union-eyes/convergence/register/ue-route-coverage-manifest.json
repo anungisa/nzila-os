@@ -1,9 +1,9 @@
 {
  "register": "UE-CONV-K-008",
  "summary": {
-  "routes": 1183,
-  "mutating": 827,
-  "kernel": 119,
+  "routes": 1184,
+  "mutating": 828,
+  "kernel": 120,
   "byGuard": {
    "ADMIN_AUTH": 7,
    "CAPABILITY_TOKEN": 15,
@@ -16,7 +16,7 @@
    "ROLE_AUTH": 104,
    "SESSION_AUTH": 68,
    "WEBHOOK_SIGNATURE": 5,
-   "WITH_API": 557,
+   "WITH_API": 558,
    "WITH_API_PUBLIC": 2
   },
   "mutatingByGuard": {
@@ -31,10 +31,10 @@
    "ROLE_AUTH": 56,
    "SESSION_AUTH": 40,
    "WEBHOOK_SIGNATURE": 5,
-   "WITH_API": 377
+   "WITH_API": 378
   },
   "mutatingByAudit": {
-   "ATOMIC": 181,
+   "ATOMIC": 182,
    "ATOMIC_SERVICE": 250,
    "COMPUTE_ONLY": 34,
    "CRUD_ATOMIC": 80,
@@ -49,7 +49,7 @@
    "CRUD_TENANT_TX": 80,
    "NONE": 387,
    "SYSTEM_CONTEXT": 59,
-   "TENANT_TX": 300
+   "TENANT_TX": 301
   }
  },
  "routes": [
@@ -9037,6 +9037,19 @@
    "kernel": false,
    "subordinate": null,
    "data": "SYSTEM_CONTEXT",
+   "audit": "ATOMIC"
+  },
+  {
+   "route": "governance/parent-trusteeships/[constituentId]/route.ts",
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "mutating": true,
+   "guard": "WITH_API",
+   "kernel": true,
+   "subordinate": null,
+   "data": "TENANT_TX",
    "audit": "ATOMIC"
   },
   {

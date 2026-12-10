@@ -5,17 +5,15 @@
  *
  *   authorize      once the kernel request is satisfied;
  *   export         the whole-organization export (organization-export.ts), sealed into parts and bound by its manifest digest;
- *   deliver        on the recipient's receipt, which must equal the digest of the decrypted content in sequence order. The
- *                  manifest discloses only per-part digests, so the receipt is evidence that every part was actually downloaded;
- *   revoke_access  on or after the effective date: ends every tenant-plane access path the product controls (inbound sources and
- *                  their credentials, integration API keys and credential bindings, SCIM, live support grants), then every
- *                  member's access through the auth plane, and records whether disposal is authorized or held by live legal holds.
+ *   deliver        records a content receipt only after reconciling manifest, sealed parts and content digest; it does not
+ *                  establish the asserted recipient's identity, external transfer or complete organization coverage;
+ *   revoke_access  remains blocked: tenant-visible evidence is not authoritative for export, access or governed obligations.
  *
  * A retried proposal with the same operation id is the same programme; one live programme per organization; cancellable until
- * access is revoked. The product never deletes the organization's records: `disposition_state = 'authorized'` is the recorded
- * authority for a governed deletion carried out outside it, never evidence that deletion happened.
+ * access is revoked. The product never deletes the organization's records or infers current disposal authority from a historical
+ * disposition and an absence of visible holds.
  */
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { RLSTx } from '@/lib/db/with-rls-context'
@@ -23,10 +21,11 @@ import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
 import { openApprovalRequest } from '@/lib/authority/store/mutations'
 import { drizzleExecutor } from '@/lib/authority/store/route-adapter'
 import { buildOrganizationExport, contentDigest, openPart, sealPart, type AttachmentReader, type StoredPart } from './organization-export'
+import { partMatchesManifest, readOrganizationManifest, verifyOrganizationExport } from './organization-export-verification'
 
 export type TenantExitErrorCode =
   | 'not_found' | 'live_programme_exists' | 'wrong_phase' | 'approval_required' | 'not_effective' | 'receipt_mismatch'
-  | 'access_remains' | 'members_remain' | 'part_not_found'
+  | 'access_remains' | 'part_not_found' | 'export_verification_failed' | 'revocation_verification_unavailable'
 export class TenantExitError extends Error {
   constructor(readonly code: TenantExitErrorCode) { super(`Tenant exit refused: ${code}`) }
 }
@@ -48,7 +47,7 @@ export const tenantExitActionInput = z.discriminatedUnion('action', [
 export interface TenantExitActor { organizationId: string; userId: string }
 /** Ends every member's access to the organization through the auth plane; returns how many memberships were live and remain. */
 export type MemberAccessRevoker = (organizationId: string, actorUserId: string) => Promise<{ live: number; remaining: number }>
-export interface TenantExitPorts { readAttachment?: AttachmentReader | null; revokeMembers?: MemberAccessRevoker; secret?: string }
+export interface TenantExitPorts { readAttachment?: AttachmentReader | null; secret?: string }
 
 interface ProgrammeRow {
   id: string; operation_id: string; reason: string; effective_at: string; proposed_by: string; approval_request_id: string; phase: string
@@ -66,6 +65,7 @@ const COLUMNS = sql`id::text, operation_id::text, reason, effective_at::text, pr
   cancelled_by, cancelled_at::text, cancel_reason, created_at::text`
 const GUARD_CODES: Record<string, TenantExitErrorCode> = {
   UE_TENANT_EXIT_APPROVAL_REQUIRED: 'approval_required',
+  UE_TENANT_EXIT_EXPORT_REFUSED: 'export_verification_failed',
   UE_TENANT_EXIT_RECEIPT_REFUSED: 'receipt_mismatch',
   UE_TENANT_EXIT_ACCESS_REMAINS: 'access_remains',
   UE_TENANT_EXIT_REVOCATION_REFUSED: 'not_effective',
@@ -85,9 +85,10 @@ async function audit(tx: RLSTx, actor: TenantExitActor, action: string, id: stri
   await persistAtomicAudit(tx, { organizationId: actor.organizationId, userId: actor.userId, action: `tenant_exit.${action}`, resourceType: 'ue_tenant_exit_programmes', resourceId: id, details })
 }
 
-async function load(tx: RLSTx, actor: TenantExitActor, id: string, lock = false) {
+async function load(tx: RLSTx, actor: TenantExitActor, id: string, lock: 'update' | 'share') {
   const [row] = rows<ProgrammeRow>(await tx.execute(sql`SELECT ${COLUMNS} FROM public.ue_tenant_exit_programmes
-    WHERE organization_id = ${actor.organizationId}::uuid AND id = ${id}::uuid ${lock ? sql`FOR UPDATE` : sql``}`))
+    WHERE organization_id = ${actor.organizationId}::uuid AND id = ${id}::uuid
+    ${lock === 'update' ? sql`FOR UPDATE` : sql`FOR SHARE`}`))
   if (!row) throw new TenantExitError('not_found')
   return row
 }
@@ -97,7 +98,7 @@ export async function listTenantExits(tx: RLSTx, actor: TenantExitActor) {
     WHERE organization_id = ${actor.organizationId}::uuid ORDER BY created_at DESC LIMIT 50`))
 }
 
-export const readTenantExit = (tx: RLSTx, actor: TenantExitActor, id: string) => load(tx, actor, id)
+export const readTenantExit = (tx: RLSTx, actor: TenantExitActor, id: string) => load(tx, actor, id, 'share')
 
 export async function proposeTenantExit(tx: RLSTx, actor: TenantExitActor, supplied: z.infer<typeof proposeTenantExitInput>) {
   const input = proposeTenantExitInput.parse(supplied)
@@ -121,7 +122,7 @@ export async function proposeTenantExit(tx: RLSTx, actor: TenantExitActor, suppl
 }
 
 async function step(tx: RLSTx, actor: TenantExitActor, id: string, from: string, assignments: ReturnType<typeof sql>) {
-  const current = await load(tx, actor, id, true)
+  const current = await load(tx, actor, id, 'update')
   if (current.phase !== from) throw new TenantExitError('wrong_phase')
   try {
     const [row] = rows<ProgrammeRow>(await tx.execute(sql`UPDATE public.ue_tenant_exit_programmes SET ${assignments}
@@ -137,11 +138,13 @@ export async function authorizeTenantExit(tx: RLSTx, actor: TenantExitActor, id:
 }
 
 export async function exportTenantExit(tx: RLSTx, actor: TenantExitActor, id: string, ports: TenantExitPorts = {}) {
-  const current = await load(tx, actor, id, true)
+  const current = await load(tx, actor, id, 'update')
   if (current.phase !== 'authorized') throw new TenantExitError('wrong_phase')
-  const { parts, manifest } = await buildOrganizationExport(tx, actor.organizationId, id, ports.readAttachment ?? null)
+  const { parts, manifest } = await buildOrganizationExport(tx, actor.organizationId, current.id, ports.readAttachment ?? null)
+  if (!readOrganizationManifest(manifest, { organizationId: actor.organizationId, programmeId: current.id, partCount: parts.length }))
+    throw new TenantExitError('export_verification_failed')
   for (const part of parts) {
-    const sealed = sealPart(actor.organizationId, id, part, ports.secret)
+    const sealed = sealPart(actor.organizationId, current.id, part, ports.secret)
     await tx.execute(sql`INSERT INTO public.ue_tenant_exit_export_parts
       (id, organization_id, programme_id, sequence, relation, row_count, plaintext_sha256, plaintext_bytes, nonce, tag, ciphertext)
       VALUES (${part.id}::uuid, ${actor.organizationId}::uuid, ${id}::uuid, ${part.sequence}, ${part.relation}, ${part.rows},
@@ -155,19 +158,59 @@ export async function exportTenantExit(tx: RLSTx, actor: TenantExitActor, id: st
   return row
 }
 
-/** One decrypted part, for the recipient; each download is audited. Only while the export awaits or has its receipt. */
+const PART_COLUMNS = sql`id::text, sequence, relation, row_count, nonce, tag, ciphertext, plaintext_sha256, plaintext_bytes`
+
+async function loadExportBinding(tx: RLSTx, organizationId: string, programme: ProgrammeRow) {
+  const [record] = rows<{ manifest_ok: boolean; content_sha256: string | null; receipt_sha256: string | null }>(
+    await tx.execute(sql`SELECT manifest_sha256 = encode(sha256(convert_to(manifest::text, 'UTF8')), 'hex') AS manifest_ok,
+      content_sha256, receipt_sha256 FROM public.ue_tenant_exit_programmes
+      WHERE organization_id = ${organizationId}::uuid AND id = ${programme.id}::uuid`),
+  )
+  const binding = { organizationId, programmeId: programme.id, partCount: programme.export_parts }
+  return {
+    binding,
+    manifest: record?.manifest_ok === true ? readOrganizationManifest(programme.manifest, binding) : null,
+    contentSha256: record?.content_sha256 ?? null,
+    receiptSha256: record?.receipt_sha256 ?? null,
+  }
+}
+
+async function inspectExport(tx: RLSTx, organizationId: string, programme: ProgrammeRow, secret?: string) {
+  const stored = rows<StoredPart>(await tx.execute(sql`SELECT ${PART_COLUMNS}
+    FROM public.ue_tenant_exit_export_parts WHERE organization_id = ${organizationId}::uuid AND programme_id = ${programme.id}::uuid ORDER BY sequence`))
+  if (!programme.exported_at && !stored.length) return null
+  const { binding, manifest, contentSha256, receiptSha256 } = await loadExportBinding(tx, organizationId, programme)
+  const verification = verifyOrganizationExport(binding, manifest, stored, contentSha256, secret)
+  return { verification, contentSha256, receiptSha256 }
+}
+
+/** One decrypted part, released and audited only while the export awaits or has a receipt. */
 export async function readTenantExitPart(tx: RLSTx, actor: TenantExitActor, id: string, sequence: number, secret?: string) {
-  const programme = await load(tx, actor, id)
+  const programme = await load(tx, actor, id, 'share')
   if (programme.phase !== 'exported' && programme.phase !== 'delivered') throw new TenantExitError('wrong_phase')
-  const [part] = rows<StoredPart>(await tx.execute(sql`SELECT id::text, sequence, relation, nonce, tag, ciphertext, plaintext_sha256, plaintext_bytes
+  const { manifest } = await loadExportBinding(tx, actor.organizationId, programme)
+  if (!manifest) throw new TenantExitError('export_verification_failed')
+  const descriptor = manifest.parts[sequence - 1]
+  if (!descriptor) throw new TenantExitError('part_not_found')
+  const [part] = rows<StoredPart>(await tx.execute(sql`SELECT ${PART_COLUMNS}
     FROM public.ue_tenant_exit_export_parts WHERE organization_id = ${actor.organizationId}::uuid AND programme_id = ${id}::uuid AND sequence = ${sequence}`))
-  if (!part) throw new TenantExitError('part_not_found')
-  const bytes = openPart(actor.organizationId, id, { ...part, ciphertext: Buffer.from(part.ciphertext) }, secret)
+  if (!part || !partMatchesManifest(part, descriptor)) throw new TenantExitError('export_verification_failed')
+  let bytes: Buffer
+  try {
+    bytes = openPart(actor.organizationId, programme.id, part, secret)
+  } catch {
+    throw new TenantExitError('export_verification_failed')
+  }
   await audit(tx, actor, 'part_downloaded', id, { sequence, sha256: part.plaintext_sha256 })
   return { sequence: part.sequence, relation: part.relation, sha256: part.plaintext_sha256, bytes }
 }
 
-export async function deliverTenantExit(tx: RLSTx, actor: TenantExitActor, id: string, input: { recipient: string; receiptSha256: string }) {
+export async function deliverTenantExit(tx: RLSTx, actor: TenantExitActor, id: string, input: { recipient: string; receiptSha256: string }, secret?: string) {
+  const current = await load(tx, actor, id, 'update')
+  if (current.phase !== 'exported') throw new TenantExitError('wrong_phase')
+  const inspected = await inspectExport(tx, actor.organizationId, current, secret)
+  if (!inspected?.verification.contentBound) throw new TenantExitError('export_verification_failed')
+  if (input.receiptSha256 !== inspected.contentSha256) throw new TenantExitError('receipt_mismatch')
   const row = await step(tx, actor, id, 'exported', sql`phase = 'delivered', delivered_by = ${actor.userId}, delivered_at = clock_timestamp(),
     recipient = ${input.recipient}, receipt_sha256 = ${input.receiptSha256}`)
   await audit(tx, actor, 'delivered', id, { recipient: input.recipient, receiptSha256: input.receiptSha256 })
@@ -180,47 +223,16 @@ export const UNREVOCABLE_ACCESS_SURFACES = [
   'public.external_document_access_grants', 'public.external_matter_access_grants', 'public.sso_sessions',
 ] as const
 
-export async function revokeTenantExitAccess(tx: RLSTx, actor: TenantExitActor, id: string, ports: TenantExitPorts = {}) {
-  const current = await load(tx, actor, id, true)
+export async function revokeTenantExitAccess(tx: RLSTx, actor: TenantExitActor, id: string): Promise<never> {
+  const current = await load(tx, actor, id, 'update')
   if (current.phase !== 'delivered') throw new TenantExitError('wrong_phase')
   if (new Date(current.effective_at).getTime() > Date.now()) throw new TenantExitError('not_effective')
-  if (!ports.revokeMembers) throw new TypeError('Member access revoker required')
-  const org = actor.organizationId
-  const reason = `Tenant exit ${id}`
-  const count = async (statement: ReturnType<typeof sql>) => rows(await tx.execute(statement)).length
-  const tenantPlane = {
-    inboundSources: await count(sql`UPDATE public.ue_integration_sources SET status = 'revoked', revoked_by = ${actor.userId}, revoked_at = now(), revocation_reason = ${reason}
-      WHERE organization_id = ${org}::uuid AND status = 'active' RETURNING id`),
-    inboundCredentials: await count(sql`UPDATE public.ue_integration_source_credentials SET status = 'revoked', revoked_by = ${actor.userId}, revoked_at = now()
-      WHERE organization_id = ${org}::uuid AND status = 'active' RETURNING id`),
-    integrationApiKeys: await count(sql`UPDATE public.integration_api_keys SET is_active = false, revoked_at = now(), revoked_by = ${actor.userId}, updated_at = now()
-      WHERE organization_id = ${org}::uuid AND revoked_at IS NULL AND is_active IS NOT FALSE RETURNING id`),
-    credentialBindings: await count(sql`UPDATE public.integration_credential_bindings SET status = 'revoked', revoked_at = now(), revoked_by = ${actor.userId}
-      WHERE organization_id = ${org}::uuid AND revoked_at IS NULL RETURNING id`),
-    scimConfigurations: await count(sql`UPDATE public.scim_configurations SET enabled = false, revoked_at = now(), updated_at = now()
-      WHERE organization_id = ${org}::uuid AND revoked_at IS NULL RETURNING id`),
-    supportGrants: await count(sql`UPDATE public.ue_support_access_grants SET status = 'revoked', revoked_by = ${actor.userId}
-      WHERE organization_id = ${org}::uuid AND status = 'approved' AND revoked_at IS NULL AND expires_at > clock_timestamp() RETURNING id`),
-  }
-  const holds = rows<{ id: string }>(await tx.execute(sql`SELECT id::text FROM public.ue_legal_holds
-    WHERE organization_id = ${org}::uuid AND released_at IS NULL ORDER BY id`)).map((h) => h.id)
-  const [{ n: liveMembers }] = rows<{ n: number }>(await tx.execute(sql`SELECT count(*)::int AS n FROM public.organization_members
-    WHERE organization_id = ${org}::uuid AND user_id IS NOT NULL`))
-  const revocation = { tenantPlane, members: { live: liveMembers, remaining: 0 }, unrevocable: UNREVOCABLE_ACCESS_SURFACES, holdsChecked: holds.length }
-  const row = await step(tx, actor, id, 'delivered', sql`phase = 'access_revoked', revoked_by = ${actor.userId}, revoked_at = clock_timestamp(),
-    revocation = ${JSON.stringify(revocation)}::jsonb, disposition_state = ${holds.length ? 'held' : 'authorized'},
-    held_by = ${holds.length ? `{${holds.join(',')}}` : null}::uuid[]`)
-  await audit(tx, actor, 'access_revoked', id, { ...revocation, dispositionState: row.disposition_state, heldBy: holds })
-  // Members last: once the acting administrator's own membership ends, the organization's tenant transaction can no longer read
-  // or write its rows, so the record above is written first. The auth plane commits separately; if it leaves any membership live,
-  // this throws and the tenant transaction (the record and every tenant-plane revocation) rolls back, and the step can be retried.
-  const members = await ports.revokeMembers(org, actor.userId)
-  if (members.remaining !== 0) throw new TenantExitError('members_remain')
-  return row
+  // Do not start non-atomic member offboarding (or tenant-plane writes) before the missing operator proofs are available.
+  throw new TenantExitError('revocation_verification_unavailable')
 }
 
 export async function cancelTenantExit(tx: RLSTx, actor: TenantExitActor, id: string, input: { reason: string }) {
-  const current = await load(tx, actor, id, true)
+  const current = await load(tx, actor, id, 'update')
   if (!['proposed', 'authorized', 'exported', 'delivered'].includes(current.phase)) throw new TenantExitError('wrong_phase')
   const row = await step(tx, actor, id, current.phase, sql`phase = 'cancelled', cancelled_by = ${actor.userId}, cancelled_at = clock_timestamp(), cancel_reason = ${input.reason}`)
   await audit(tx, actor, 'cancelled', id, { from: current.phase })
@@ -228,25 +240,11 @@ export async function cancelTenantExit(tx: RLSTx, actor: TenantExitActor, id: st
 }
 
 /**
- * Post-exit verification: decrypts every part, recomputes each digest, the manifest digest and the content digest, and re-reads the
- * tenant-plane access paths and live holds now. It reports; it does not repair.
+ * Reconciles the sealed export and reports the tenant-visible access and holds now. It does not confer disposal authority.
  */
 export async function verifyTenantExit(tx: RLSTx, actor: TenantExitActor, id: string, secret?: string) {
-  const programme = await load(tx, actor, id)
-  const [bound] = rows<{ manifest_ok: boolean; content_sha256: string | null }>(await tx.execute(sql`SELECT
-      manifest_sha256 IS NOT DISTINCT FROM CASE WHEN manifest IS NULL THEN NULL ELSE encode(sha256(convert_to(manifest::text, 'UTF8')), 'hex') END AS manifest_ok,
-      content_sha256 FROM public.ue_tenant_exit_programmes WHERE organization_id = ${actor.organizationId}::uuid AND id = ${id}::uuid`))
-  const stored = rows<StoredPart>(await tx.execute(sql`SELECT id::text, sequence, relation, nonce, tag, ciphertext, plaintext_sha256, plaintext_bytes
-    FROM public.ue_tenant_exit_export_parts WHERE organization_id = ${actor.organizationId}::uuid AND programme_id = ${id}::uuid ORDER BY sequence`))
-  const plaintexts: Buffer[] = []
-  let partsVerified = 0
-  for (const part of stored) {
-    try {
-      const bytes = openPart(actor.organizationId, id, { ...part, ciphertext: Buffer.from(part.ciphertext) }, secret)
-      if (createHash('sha256').update(bytes).digest('hex') === part.plaintext_sha256) partsVerified++
-      plaintexts.push(bytes)
-    } catch { /* counted as unverified */ }
-  }
+  const programme = await load(tx, actor, id, 'share')
+  const inspected = await inspectExport(tx, actor.organizationId, programme, secret)
   const [residual] = rows<Record<string, number>>(await tx.execute(sql`SELECT
       (SELECT count(*)::int FROM public.ue_integration_sources WHERE organization_id = ${actor.organizationId}::uuid AND status = 'active') AS inbound_sources,
       (SELECT count(*)::int FROM public.ue_integration_source_credentials WHERE organization_id = ${actor.organizationId}::uuid AND status = 'active') AS inbound_credentials,
@@ -256,17 +254,18 @@ export async function verifyTenantExit(tx: RLSTx, actor: TenantExitActor, id: st
       (SELECT count(*)::int FROM public.ue_support_access_grants WHERE organization_id = ${actor.organizationId}::uuid AND status = 'approved' AND revoked_at IS NULL AND expires_at > clock_timestamp()) AS support_grants,
       (SELECT count(*)::int FROM public.ue_legal_holds WHERE organization_id = ${actor.organizationId}::uuid AND released_at IS NULL) AS live_holds`))
   const { live_holds: liveHolds, ...tenantPlane } = residual
-  const exported = stored.length > 0
   return {
     programmeId: id,
     phase: programme.phase,
-    export: exported
-      ? { parts: stored.length, partsVerified, manifestBound: bound.manifest_ok, contentBound: contentDigest(plaintexts) === bound.content_sha256 && partsVerified === stored.length }
+    export: inspected
+      ? { ...inspected.verification, receiptBound: inspected.verification.contentBound && inspected.receiptSha256 === inspected.contentSha256 }
       : null,
     residualTenantPlaneAccess: tenantPlane,
     unrevocable: UNREVOCABLE_ACCESS_SURFACES,
     liveHolds,
-    disposalAuthorizedNow: programme.phase === 'access_revoked' && liveHolds === 0,
+    externalTransferVerified: false,
+    revocationBlockers: ['complete_organization_export_unverified', 'organization_access_coverage_unverified', 'governed_obligations_unverified'],
+    disposalAuthorizedNow: false,
     deletionExecutedByProduct: false,
   }
 }

@@ -74,6 +74,8 @@ export type NarVerificationResult = {
   computedHash?: string
   signatureValid?: boolean
   chainValid?: boolean
+  /** Resolution status, not proof of signature validity. Omitted for an explicit caller-supplied secret. */
+  keyStatus?: 'current_key' | 'historical_key' | 'unavailable'
 }
 
 export type NarRecordInput = {

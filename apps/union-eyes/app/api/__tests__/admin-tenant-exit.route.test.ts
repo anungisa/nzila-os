@@ -12,7 +12,6 @@ const m = vi.hoisted(() => ({
   revokeTenantExitAccess: vi.fn(),
   cancelTenantExit: vi.fn(),
   readTenantExitPart: vi.fn(),
-  memberAccessRevoker: vi.fn(),
   readBlobBounded: vi.fn(),
 }));
 
@@ -21,14 +20,16 @@ class TenantExitError extends Error {
 }
 const apiError = (status: number) => (message: string) => Object.assign(new Error(message), { status });
 
-vi.mock('@/lib/api/framework', () => ({
-  withApi: m.withApi,
-  zUUID: require('zod').guid(),
-  ApiError: { badRequest: apiError(400), notFound: apiError(404), forbidden: apiError(403), conflict: apiError(409) },
-}));
+vi.mock('@/lib/api/framework', async () => {
+  const { z } = await import('zod');
+  return {
+    withApi: m.withApi,
+    zUUID: z.guid(),
+    ApiError: { badRequest: apiError(400), notFound: apiError(404), forbidden: apiError(403), conflict: apiError(409) },
+  };
+});
 vi.mock('@/db/db', () => ({ db: 'tx' }));
 vi.mock('@/lib/blob-client', () => ({ readBlobBounded: m.readBlobBounded }));
-vi.mock('@/lib/tenant-exit/member-revocation', () => ({ memberAccessRevoker: m.memberAccessRevoker }));
 vi.mock('@/lib/tenant-exit/organization-export', () => ({ OrganizationExportError: class extends Error {} }));
 vi.mock('@/lib/tenant-exit/programme', async () => {
   const { z } = await import('zod');
@@ -51,8 +52,7 @@ describe('governed tenant exit routes (OPS-07)', () => {
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
-    m.withApi.mockImplementation((_cfg: unknown, handler: (c: any) => Promise<unknown>) => (c: any = {}) => handler(c));
-    m.memberAccessRevoker.mockReturnValue('revoker');
+    m.withApi.mockImplementation((_cfg: unknown, handler: (c: Record<string, unknown>) => Promise<unknown>) => (c = {}) => handler(c));
   });
 
   it('proposes as the acting administrator and reports a second live programme as a conflict', async () => {
@@ -69,7 +69,7 @@ describe('governed tenant exit routes (OPS-07)', () => {
 
   it('dispatches each step to its service with the real ports and maps refusals', async () => {
     const { POST, GET } = await import('../admin/tenant-exit/programmes/[id]/route');
-    for (const service of [m.authorizeTenantExit, m.exportTenantExit, m.deliverTenantExit, m.revokeTenantExitAccess, m.cancelTenantExit]) service.mockResolvedValue({ id: ID });
+    for (const service of [m.authorizeTenantExit, m.exportTenantExit, m.deliverTenantExit, m.cancelTenantExit]) service.mockResolvedValue({ id: ID });
     await POST(ctx({ body: { action: 'authorize' } }));
     expect(m.authorizeTenantExit).toHaveBeenCalledWith('tx', actor, ID);
     await POST(ctx({ body: { action: 'export' } }));
@@ -78,9 +78,13 @@ describe('governed tenant exit routes (OPS-07)', () => {
     expect(m.readBlobBounded).toHaveBeenCalledWith('path/doc.pdf', 10, 'container-a');
     await POST(ctx({ body: { action: 'deliver', recipient: 'Successor', receiptSha256: 'a'.repeat(64) } }));
     expect(m.deliverTenantExit).toHaveBeenCalledWith('tx', actor, ID, { action: 'deliver', recipient: 'Successor', receiptSha256: 'a'.repeat(64) });
-    await POST(ctx({ body: { action: 'revoke_access' } }));
-    expect(m.memberAccessRevoker).toHaveBeenCalledWith('tx');
-    expect(m.revokeTenantExitAccess).toHaveBeenCalledWith('tx', actor, ID, { revokeMembers: 'revoker' });
+    m.deliverTenantExit.mockRejectedValueOnce(new TenantExitError('export_verification_failed'));
+    await expect(POST(ctx({ body: { action: 'deliver', recipient: 'Successor', receiptSha256: 'a'.repeat(64) } })))
+      .rejects.toMatchObject({ status: 409, message: 'export_verification_failed' });
+    m.revokeTenantExitAccess.mockRejectedValueOnce(new TenantExitError('revocation_verification_unavailable'));
+    await expect(POST(ctx({ body: { action: 'revoke_access' } })))
+      .rejects.toMatchObject({ status: 409, message: 'revocation_verification_unavailable' });
+    expect(m.revokeTenantExitAccess).toHaveBeenCalledWith('tx', actor, ID);
     await POST(ctx({ body: { action: 'cancel', reason: 'Board withdrew it' } }));
     expect(m.cancelTenantExit).toHaveBeenCalled();
     m.authorizeTenantExit.mockRejectedValueOnce(new TenantExitError('approval_required'));
@@ -101,5 +105,7 @@ describe('governed tenant exit routes (OPS-07)', () => {
     await expect(GET(ctx({ params: { id: ID, sequence: '0' } }))).rejects.toMatchObject({ status: 400 });
     m.readTenantExitPart.mockRejectedValueOnce(new TenantExitError('part_not_found'));
     await expect(GET(ctx({ params: { id: ID, sequence: '9' } }))).rejects.toMatchObject({ status: 404 });
+    m.readTenantExitPart.mockRejectedValueOnce(new TenantExitError('export_verification_failed'));
+    await expect(GET(ctx({ params: { id: ID, sequence: '2' } }))).rejects.toMatchObject({ status: 409, message: 'export_verification_failed' });
   });
 });

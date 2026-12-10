@@ -1,10 +1,11 @@
 /** The platform NAR connection is deliberately separate from the case tenant transaction.
  * Predecessor selection, sealing, immutable storage and the ledger insert all run inside one platform transaction that
  * holds the organization's chain lock (CR-13). The lock key is shared with the database trigger
- * (migrations/platform/20261210_nar_chain_linearity.sql), so two settlements in the same organization can never choose
- * the same predecessor, and any writer that bypasses this adapter is refused by the database instead of forking the chain.
+ * (migrations/platform/20261210_nar_chain_linearity.sql), which prevents competing appends to the same predecessor.
+ * This adapter also refuses to extend ambiguous history (CR-20).
  * Storage/signature errors propagate unchanged. Canonical case audit atomicity remains with canonical-nar-proof.ts.
  */
+import { databaseResultRows } from '@/lib/db/result-rows'
 import type { DecisionProofAdapter } from '@nzila/decision-core'
 import { createNarProofAdapter, getNarSigningSecret, type NarRecord } from '@nzila/nar'
 import { platformDb } from '@nzila/db/platform'
@@ -15,15 +16,69 @@ type PlatformTx = Parameters<Parameters<typeof platformDb.transaction>[0]>[0]
 
 export const narChainLockKey = (organizationId: string) => `nzila:nar-chain:${organizationId}`
 
-/** The organization's chain tip: the newest record no other record names as its predecessor. */
+type NarChainIssue = 'empty_hash' | 'duplicate_hash' | 'missing_predecessor' | 'fork'
+  | 'invalid_genesis_count' | 'invalid_tip_count' | 'disconnected'
+
+export class NarChainReconciliationRequiredError extends Error {
+  readonly code = 'NAR_CHAIN_RECONCILIATION_REQUIRED' as const
+
+  constructor(readonly issue: NarChainIssue) {
+    super(`Platform NAR chain requires reconciliation (${issue})`)
+    this.name = 'NarChainReconciliationRequiredError'
+  }
+}
+
+/** Accept only an empty partition or a single genesis-to-tip path covering every row. */
 async function chainHead(tx: PlatformTx, organizationId: string): Promise<string | undefined> {
-  const rows = (await tx.execute(sql`
-    SELECT a.nar_hash AS hash FROM audit_records a
-     WHERE a.organization_id = ${organizationId}
-       AND NOT EXISTS (SELECT 1 FROM audit_records b WHERE b.organization_id = a.organization_id AND b.previous_hash = a.nar_hash)
-     ORDER BY a.created_at DESC, a.id DESC LIMIT 1`)) as unknown as { hash: string }[] | { rows: { hash: string }[] }
-  const list = Array.isArray(rows) ? rows : rows.rows
-  return list[0]?.hash
+  // After the local degree checks, walking forward from genesis cannot enter a cycle.
+  // The count still has to cover the partition: a detached cycle has neither a genesis nor a tip.
+  const rows = databaseResultRows<{ empty: boolean; hash: string | null; issue: NarChainIssue | null }>(
+    await tx.execute(sql`
+      WITH RECURSIVE org_records AS NOT MATERIALIZED (
+        SELECT nar_hash, previous_hash FROM audit_records WHERE organization_id = ${organizationId}
+      ), shape AS (
+        SELECT count(*) AS records, count(*) FILTER (WHERE previous_hash IS NULL) AS roots,
+          bool_or(nar_hash = '') AS empty_hash,
+          count(*) <> count(DISTINCT nar_hash) AS duplicate_hash,
+          count(previous_hash) <> count(DISTINCT previous_hash) AS fork
+        FROM org_records
+      ), tips AS (
+        SELECT count(*) AS count, CASE WHEN count(*) = 1 THEN max(a.nar_hash) END AS hash FROM org_records a
+        WHERE NOT EXISTS (SELECT 1 FROM org_records b WHERE b.previous_hash = a.nar_hash)
+      ), checked AS (
+        SELECT shape.records, tips.hash, CASE
+          WHEN shape.records = 0 THEN NULL
+          WHEN shape.empty_hash THEN 'empty_hash'
+          WHEN shape.duplicate_hash THEN 'duplicate_hash'
+          WHEN EXISTS (
+            SELECT 1 FROM org_records a WHERE a.previous_hash IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM org_records b WHERE b.nar_hash = a.previous_hash)
+          ) THEN 'missing_predecessor'
+          WHEN shape.fork THEN 'fork'
+          WHEN shape.roots <> 1 THEN 'invalid_genesis_count'
+          WHEN tips.count <> 1 THEN 'invalid_tip_count'
+        END AS issue
+        FROM shape CROSS JOIN tips
+      ), walk(hash) AS (
+        SELECT a.nar_hash FROM org_records a CROSS JOIN checked
+        WHERE checked.issue IS NULL AND a.previous_hash IS NULL
+        UNION ALL
+        SELECT a.nar_hash FROM walk JOIN org_records a ON a.previous_hash = walk.hash
+      )
+      SELECT records = 0 AS empty, hash, CASE
+        WHEN issue IS NOT NULL THEN issue
+        WHEN (SELECT count(*) FROM walk) <> records THEN 'disconnected'
+      END AS issue FROM checked`),
+  )
+  const [row] = rows
+  if (rows.length !== 1 || !row || typeof row.empty !== 'boolean')
+    throw new Error('Platform NAR chain geometry result unavailable')
+  if (typeof row.issue === 'string') throw new NarChainReconciliationRequiredError(row.issue)
+  if (row.issue === null) {
+    if (row.empty && row.hash === null) return undefined
+    if (!row.empty && typeof row.hash === 'string' && row.hash) return row.hash
+  }
+  throw new Error('Platform NAR chain geometry result unavailable')
 }
 
 function ledgerValues(record: NarRecord) {
@@ -56,6 +111,7 @@ function ledgerValues(record: NarRecord) {
 
 export function createPlatformNarProofAdapter(): DecisionProofAdapter {
   return {
+    // Read committed gives a writer waiting on the lock a fresh snapshot after the earlier holder commits.
     createProof: (decision, context) => platformDb.transaction(async (tx) => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${narChainLockKey(decision.organizationId)}, 0))`)
       return createNarProofAdapter({
@@ -67,6 +123,6 @@ export function createPlatformNarProofAdapter(): DecisionProofAdapter {
         },
         getSigningSecret: getNarSigningSecret,
       }).createProof(decision, context)
-    }),
+    }, { isolationLevel: 'read committed' }),
   }
 }

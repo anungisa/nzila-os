@@ -8,7 +8,7 @@ import { z } from 'zod'
 import type { RLSTx } from '@/lib/db/with-rls-context'
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
 import { DATA_CLASS_IDS } from './data-classes'
-import { legalHoldSql } from './sql'
+import { legalHoldSql, lockRetentionDecision } from './sql'
 
 export class LegalHoldError extends Error {
   constructor(readonly code: 'not_found' | 'already_released' | 'same_person') {
@@ -37,6 +37,7 @@ export async function listLegalHolds(tx: RLSTx, organizationId: string) {
 
 export async function placeLegalHold(tx: RLSTx, actor: { organizationId: string; userId: string }, supplied: z.infer<typeof placeHoldInput>) {
   const input = placeHoldInput.parse(supplied)
+  await lockRetentionDecision(tx, actor.organizationId)
   const [hold] = rows<HoldRow>(await tx.execute(sql`
     INSERT INTO public.ue_legal_holds (organization_id, data_classes, resource_ids, reason, legal_authority, placed_by)
     VALUES (${actor.organizationId}::uuid, ${`{${input.dataClasses.join(',')}}`}::text[], ${input.resourceIds ? `{${input.resourceIds.join(',')}}` : null}::uuid[],
@@ -51,6 +52,7 @@ export async function placeLegalHold(tx: RLSTx, actor: { organizationId: string;
 
 export async function releaseLegalHold(tx: RLSTx, actor: { organizationId: string; userId: string }, holdId: string, supplied: z.infer<typeof releaseHoldInput>) {
   const input = releaseHoldInput.parse(supplied)
+  await lockRetentionDecision(tx, actor.organizationId)
   const [current] = rows<HoldRow>(await tx.execute(sql`SELECT ${COLUMNS} FROM public.ue_legal_holds
     WHERE organization_id = ${actor.organizationId}::uuid AND id = ${holdId}::uuid FOR UPDATE`))
   if (!current) throw new LegalHoldError('not_found')

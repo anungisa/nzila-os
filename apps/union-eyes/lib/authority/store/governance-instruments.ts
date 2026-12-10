@@ -29,6 +29,8 @@ type Row = Record<string, unknown>
 export const INSTRUMENT_KINDS = ['representation_protocol', 'policy', 'interpretation'] as const
 export type InstrumentKind = (typeof INSTRUMENT_KINDS)[number]
 export const INSTRUMENT_VERSION_SUBJECT = 'instrument_version'
+export const PARENT_TRUSTEESHIP_SUBJECT = 'parent_trusteeship'
+export const PARENT_TRUSTEESHIP_PREFIX = 'parent-trusteeship.'
 export const INSTRUMENT_KEY = /^[a-z0-9][a-z0-9_.-]{0,99}$/
 export type InstrumentApprovalMode = 'kernel' | 'independent_actor'
 
@@ -112,7 +114,8 @@ export interface AppendInstrumentVersionInput {
   key: string
   content: unknown
   sourceInstrument?: string | null
-  approval: InstrumentApprovalMode
+  approval: InstrumentApprovalMode | typeof PARENT_TRUSTEESHIP_SUBJECT
+  subjectAuthorId?: string
   /** kernel mode: named approvers (never the author). When empty, only live executive-office mandates with `approve` decide. */
   namedApproverIds?: readonly string[]
 }
@@ -126,6 +129,10 @@ export async function appendInstrumentVersion(
   requireUuids(i.organizationId)
   requirePrincipals(i.authorUserId, ...(i.namedApproverIds ?? []))
   requireInstrument(i.kind, i.key)
+  const parentTrusteeship = i.approval === PARENT_TRUSTEESHIP_SUBJECT
+  if (i.key.startsWith(PARENT_TRUSTEESHIP_PREFIX) !== parentTrusteeship || (parentTrusteeship && i.kind !== 'policy')) {
+    throw new AuthorityStoreError('PRECONDITION', 'INSTRUMENT_KIND_RESERVED')
+  }
   await bindSessionActor(exec, i.authorUserId, 'author')
   const named = [...new Set(i.namedApproverIds ?? [])]
   if (named.includes(i.authorUserId)) throw new AuthorityStoreError('DENIED', 'SELF_APPROVAL: the author cannot be a named approver')
@@ -151,7 +158,7 @@ export async function appendInstrumentVersion(
   const versionId = randomUUID()
   const contentSha256 = instrumentContentHash(i.content)
   let approvalRequestId: string | null = null
-  if (i.approval === 'kernel') approvalRequestId = randomUUID()
+  if (i.approval !== 'independent_actor') approvalRequestId = randomUUID()
   await exec.query(
     `INSERT INTO public.ue_governance_instrument_versions
        (id, organization_id, instrument_kind, instrument_key, version, content, content_sha256, source_instrument, authored_by, approval_request_id)
@@ -162,13 +169,14 @@ export async function appendInstrumentVersion(
     await openApprovalRequest(exec, {
       id: approvalRequestId,
       organizationId: i.organizationId,
-      subjectType: INSTRUMENT_VERSION_SUBJECT,
+      subjectType: parentTrusteeship ? PARENT_TRUSTEESHIP_SUBJECT : INSTRUMENT_VERSION_SUBJECT,
       subjectId: versionId,
       proposedBy: i.authorUserId,
-      subjectAuthorId: i.authorUserId,
-      requiredApprovals: 1,
-      riskClass: 'medium',
+      subjectAuthorId: parentTrusteeship ? i.subjectAuthorId : i.authorUserId,
+      requiredApprovals: parentTrusteeship ? 2 : 1,
+      riskClass: parentTrusteeship ? 'critical' : 'medium',
       namedApproverIds: named,
+      ...(parentTrusteeship ? { eligibleCapacities: ['executive'] } : {}),
     })
   }
   await audit({
@@ -191,6 +199,9 @@ export async function approveInstrumentVersion(
   requireUuids(i.organizationId, i.versionId)
   requirePrincipals(i.actorUserId)
   requireInstrument(i.kind, i.key)
+  if (i.key.startsWith(PARENT_TRUSTEESHIP_PREFIX)) {
+    throw new AuthorityStoreError('PRECONDITION', 'INSTRUMENT_KIND_RESERVED')
+  }
   await bindSessionActor(exec, i.actorUserId, 'approver')
   if (!(await activeMember(exec, deps, i.organizationId, i.actorUserId))) {
     throw new AuthorityStoreError('DENIED', 'NOT_AN_ACTIVE_MEMBER: the actor is not an active member of this organization')

@@ -1,7 +1,7 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 import type { NarExportPack, NarExportPackBuildOptions, NarRecord, NarRecordInput, NarVerificationResult } from './types'
 import { canonicalStringify, computeNarExportPackHash, computeNarHash, signNarExportPackHash, signNarHash } from './hash'
-import { getNarSigningSecret } from './secret'
+import { getNarSigningSecret, resolveNarVerificationKey } from './secret'
 
 export async function getPreviousNarHash(
   organizationId: string,
@@ -79,11 +79,15 @@ export async function verifyNarRecord(record: NarRecord, secret?: string): Promi
     errors.push('NAR hash mismatch')
   }
 
-  const signingSecret = secret ?? (await getNarSigningSecret())
-  const expectedSignature = signNarHash(expectedHash, signingSecret)
-  const signatureValid = expectedSignature === record.seal.signature
+  const resolved = secret === undefined ? await resolveNarVerificationKey(record.seal.keyId) : undefined
+  const signingSecret = secret ?? resolved?.secret
+  const signature = record.seal.signature
+  const signatureValid = signingSecret !== undefined && /^[0-9a-f]{64}$/.test(signature) &&
+    timingSafeEqual(Buffer.from(signNarHash(expectedHash, signingSecret), 'hex'), Buffer.from(signature, 'hex'))
 
-  if (!signatureValid) {
+  if (signingSecret === undefined) {
+    errors.push('NAR signing key unavailable')
+  } else if (!signatureValid) {
     errors.push('NAR signature mismatch')
   }
 
@@ -94,6 +98,7 @@ export async function verifyNarRecord(record: NarRecord, secret?: string): Promi
     computedHash,
     signatureValid,
     chainValid: true,
+    ...(secret === undefined && { keyStatus: resolved?.status ?? 'unavailable' }),
   }
 }
 

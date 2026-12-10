@@ -91,6 +91,10 @@ beforeEach(() => {
     }])
     if (url === '/api/governance/authority/recusals') return ok([])
     if (url === '/api/governance/trusteeships') return ok([])
+    if (url === `/api/governance/parent-trusteeships/${RULE}`) return ok([{
+      id: ISSUED, approvalRequestId: REQUEST, approvalStatus: 'satisfied', grantsAuthority: false,
+      content: { sourceInstrument: 'Synthetic resolution', trusteeUserId: 'proposed-trustee', effectiveAt: '2026-01-01T00:00:00Z', expiresAt: '2026-12-01T00:00:00Z' },
+    }])
     if (url.startsWith('/api/stewards')) return new Response(JSON.stringify({ success: true, data: { data: [], view: 'officer', page: 1, limit: 100 } }))
     throw new Error('Unexpected URL ' + url)
   })
@@ -105,6 +109,20 @@ const mount = () => render(<AuthorityConsole organizationId={ORG} userId="office
 const section = async (name: RegExp) => within((await screen.findByRole('heading', { name })).closest('section')!)
 
 describe('governance authority console', () => {
+  it.each([
+    ['en-CA', 'Parent trusteeship proposals', 'Constituent organization ID to review', 'Read proposal history', 'Review satisfied; no authority granted'],
+    ['fr-CA', 'Propositions de tutelle par l’organisation mère', 'Identifiant de l’organisation constituante à examiner', 'Consulter l’historique des propositions', 'Examen satisfait; aucun pouvoir accordé'],
+  ])('reviews a parent proposal without presenting it as active (%s)', async (locale, heading, label, action, status) => {
+    m.locale = locale
+    mount()
+    const panel = within((await screen.findByRole('heading', { name: heading })).closest('section')!)
+    fireEvent.change(panel.getByLabelText(label), { target: { value: RULE } })
+    fireEvent.click(panel.getByRole('button', { name: action }))
+    expect(await panel.findByText(status)).toBeInTheDocument()
+    expect(panel.getByText(/Synthetic resolution/)).toBeInTheDocument()
+    expect(calls).toEqual([])
+  })
+
   it('shows the register and records an approval decision that is read back', async () => {
     mount()
     const instruments = await section(/My mandates and delegations/)

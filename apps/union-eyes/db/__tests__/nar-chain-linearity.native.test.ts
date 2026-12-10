@@ -1,5 +1,6 @@
 /**
- * CR-13 native proof: the platform NAR chain is linear per organization under concurrent writers, whichever code path inserts.
+ * CR-13/CR-20 native proof: concurrent inserts cannot fork a healthy organization chain, and the
+ * Union Eyes adapter refuses ambiguous historical partitions before signing or storage.
  * Runs the real platform migrations (20260501, 20260502, 20261210) in a disposable PostgreSQL container this suite owns.
  *
  * Opt-in with UE_NAR_CHAIN_NATIVE_PROOF=1 (needs Docker). A skipped run is not evidence.
@@ -7,18 +8,69 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import type { DecisionProofAdapterRequest, DecisionRecord } from '@nzila/decision-core'
+import type { NarProofAdapterOptions } from '@nzila/nar'
+import { drizzle } from 'drizzle-orm/postgres-js'
 import pg from 'pg'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { narChainLockKey } from '../../lib/audit/platform-nar-proof'
+import postgres from 'postgres'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { createPlatformNarProofAdapter, NarChainReconciliationRequiredError, narChainLockKey } from '../../lib/audit/platform-nar-proof'
+
+const adapter = vi.hoisted(() => ({
+  db: undefined as ReturnType<typeof drizzle> | undefined,
+  signingSecret: vi.fn(async () => 'synthetic-native-nar-signing-secret'),
+  storage: vi.fn(async () => ({
+    type: 'azure_blob' as const, uri: 'https://example.invalid/synthetic-nar-storage',
+    immutable: true, retentionUntil: '2099-01-01T00:00:00Z',
+  })),
+}))
+
+vi.mock('@nzila/db/platform', () => ({
+  platformDb: {
+    transaction: (...args: Parameters<ReturnType<typeof drizzle>['transaction']>) => adapter.db!.transaction(...args),
+  },
+}))
+vi.mock('@nzila/nar', async (original) => {
+  const actual = await original<typeof import('@nzila/nar')>()
+  return {
+    ...actual,
+    getNarSigningSecret: adapter.signingSecret,
+    createNarProofAdapter: (options: NarProofAdapterOptions) => actual.createNarProofAdapter({
+      ...options, persistImmutableStorage: adapter.storage,
+    }),
+  }
+})
 
 const native = process.env.UE_NAR_CHAIN_NATIVE_PROOF === '1' ? describe : describe.skip
 const root = path.resolve(__dirname, '../../../..')
+
+const historicalPartitions = [
+  { org: 'org-h', issue: 'fork', links: [['h0', null], ['h1-a', 'h0'], ['h1-b', 'h0']] },
+  { org: 'org-missing', issue: 'missing_predecessor', links: [['orphan', 'foreign-tip']] },
+  { org: 'org-duplicate', issue: 'duplicate_hash', links: [['duplicate', null], ['duplicate', 'duplicate']] },
+  { org: 'org-multiple-roots', issue: 'invalid_genesis_count', links: [['first-root', null], ['second-root', null]] },
+  { org: 'org-detached', issue: 'disconnected', links: [
+    ['detached-root', null], ['apparent-tip', 'detached-root'], ['cycle-a', 'cycle-b'], ['cycle-b', 'cycle-a'],
+  ] },
+] satisfies { org: string; issue: string; links: [string, string | null][] }[]
+
+const context = {
+  decisionType: 'union.case.escalated',
+  actionType: 'escalate',
+} as DecisionProofAdapterRequest
+const proofDecision = (organizationId: string, id: string): DecisionRecord => ({
+  id, organizationId, domain: 'labour', resourceType: 'case', resourceId: 'synthetic-case',
+  actor: { id: 'synthetic-actor', type: 'user' }, input: { fixture: true },
+  policy: { id: 'synthetic-policy', version: '1', domain: 'labour' },
+  outcome: { status: 'approved' }, createdAt: '2026-12-10T12:00:00Z',
+})
 
 native('platform NAR chain linearity on disposable PostgreSQL', () => {
   const image = 'pgvector/pgvector:0.8.1-pg16@sha256:33198da2828a14c30348d2ccb4750833d5ed9a44c88d840a0e523d7417120337'
   const name = `ue-nar-chain-${process.pid}-${Date.now()}`
   let created = false
   let pool: pg.Pool
+  let adapterSql: ReturnType<typeof postgres>
   let seq = 0
 
   const record = (org: string, hash: string, previous: string | null) => {
@@ -33,6 +85,14 @@ native('platform NAR chain linearity on disposable PostgreSQL', () => {
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`
   const insert = (client: pg.Pool | pg.PoolClient, org: string, hash: string, previous: string | null) =>
     client.query(insertSql, record(org, hash, previous))
+  const insertHistorical = (org: string, hash: string, previous: string | null) =>
+    pool.query(`INSERT INTO audit_records (id, decision_record_id, organization_id, decision_type, action_type,
+      actor_id, actor_type, resource_type, resource_id, policy_id, policy_version, input_hash, outcome_hash,
+      payload, nar_hash, nar_signature, previous_hash, key_id)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+      record(org, hash, previous).slice(0, 18))
+  const partition = async (org: string) =>
+    (await pool.query('SELECT * FROM audit_records WHERE organization_id=$1 ORDER BY id', [org])).rows
 
   /** Each writer holds its transaction open until both have attempted the insert, so the trigger lock is what decides. */
   async function concurrently(writes: Array<[string, string, string | null]>) {
@@ -56,20 +116,31 @@ native('platform NAR chain linearity on disposable PostgreSQL', () => {
     execFileSync('docker', ['run', '--detach', '--name', name, '-e', 'POSTGRES_PASSWORD=synthetic-only', '-p', '127.0.0.1::5432', image], { stdio: 'pipe' })
     created = true
     const ports = JSON.parse(execFileSync('docker', ['inspect', '--format', '{{json .NetworkSettings.Ports}}', name], { encoding: 'utf8' }))
-    pool = new pg.Pool({ host: '127.0.0.1', port: Number(ports['5432/tcp'][0].HostPort), user: 'postgres', password: 'synthetic-only', database: 'postgres', max: 8 })
+    const connection = { host: '127.0.0.1', port: Number(ports['5432/tcp'][0].HostPort), password: 'synthetic-only', database: 'postgres' }
+    pool = new pg.Pool({ ...connection, user: 'postgres', max: 8 })
     for (let attempt = 0; ; attempt += 1) {
       try { await pool.query('SELECT 1'); break } catch (error) {
         if (attempt > 60) throw error
         await new Promise((resolve) => setTimeout(resolve, 250))
       }
     }
-    for (const file of ['20260501_nar_audit_records.sql', '20260502_nar_phase3_hardening.sql', '20261210_nar_chain_linearity.sql'])
-      await pool.query(readFileSync(path.join(root, 'migrations/platform', file), 'utf8'))
+    const migrate = (file: string) => pool.query(readFileSync(path.join(root, 'migrations/platform', file), 'utf8'))
+    await migrate('20260501_nar_audit_records.sql')
+    for (const { org, links } of historicalPartitions)
+      for (const [hash, previous] of links) await insertHistorical(org, hash, previous)
+    await insertHistorical('org-foreign', 'foreign-tip', null)
+    await migrate('20260502_nar_phase3_hardening.sql')
+    await migrate('20261210_nar_chain_linearity.sql')
+    adapterSql = postgres({ ...connection, username: 'postgres', max: 3 })
+    adapter.db = drizzle(adapterSql)
   }, 120_000)
 
   afterAll(async () => {
-    await pool?.end()
-    if (created) execFileSync('docker', ['rm', '--force', name], { stdio: 'pipe' })
+    try {
+      await Promise.all([adapterSql?.end({ timeout: 5 }), pool?.end()])
+    } finally {
+      if (created) execFileSync('docker', ['rm', '--force', name], { stdio: 'pipe' })
+    }
   })
 
   it('applies a lock-first linearity trigger ahead of the storage guards', async () => {
@@ -132,14 +203,37 @@ native('platform NAR chain linearity on disposable PostgreSQL', () => {
   })
 
   it('preserves a historical fork as recorded evidence and only lets an unextended tip grow', async () => {
-    await insert(pool, 'org-h', 'h0', null)
-    await pool.query('ALTER TABLE audit_records DISABLE TRIGGER trg_audit_records_chain_linearity')
-    await insert(pool, 'org-h', 'h1-a', 'h0')
-    await insert(pool, 'org-h', 'h1-b', 'h0')
-    await pool.query('ALTER TABLE audit_records ENABLE TRIGGER trg_audit_records_chain_linearity')
     expect(await successors('org-h', 'h0')).toHaveLength(2)
     await expect(insert(pool, 'org-h', 'h1-c', 'h0')).rejects.toThrow(/fork refused/)
     await insert(pool, 'org-h', 'h2', 'h1-a')
     await expect(insert(pool, 'org-h', 'h2-b', 'h1-a')).rejects.toThrow(/fork refused/)
+  })
+
+  it.each(historicalPartitions)('requires reconciliation for $issue in $org before signing or storage', async ({ org, issue }) => {
+    adapter.signingSecret.mockClear()
+    adapter.storage.mockClear()
+    const before = await partition(org)
+    const result = createPlatformNarProofAdapter().createProof(proofDecision(org, `refused-${org}`), context)
+    await expect(result).rejects.toBeInstanceOf(NarChainReconciliationRequiredError)
+    await expect(result).rejects.toMatchObject({ code: 'NAR_CHAIN_RECONCILIATION_REQUIRED', issue })
+    expect(adapter.signingSecret).not.toHaveBeenCalled()
+    expect(adapter.storage).not.toHaveBeenCalled()
+    expect(await partition(org)).toEqual(before)
+  })
+
+  it('starts genesis only for an empty organization and serializes healthy adapter appends', async () => {
+    const proof = createPlatformNarProofAdapter()
+    const extension = await proof.createProof(proofDecision('org-foreign', 'foreign-extension'), context)
+    expect(extension.previousHash).toBe('foreign-tip')
+    const genesis = await proof.createProof(proofDecision('org-adapter', 'native-genesis'), context)
+    expect(genesis.previousHash ?? null).toBeNull()
+    const [left, right] = await Promise.all([
+      proof.createProof(proofDecision('org-adapter', 'native-left'), context),
+      proof.createProof(proofDecision('org-adapter', 'native-right'), context),
+    ])
+    const [next, tip] = left.previousHash === genesis.hash ? [left, right] : [right, left]
+    expect(next.previousHash).toBe(genesis.hash)
+    expect(tip.previousHash).toBe(next.hash)
+    expect(await partition('org-adapter')).toHaveLength(3)
   })
 })

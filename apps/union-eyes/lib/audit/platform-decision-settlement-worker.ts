@@ -9,23 +9,31 @@
  *   reads only claims carrying an envelope, under the system role.
  * - One run at a time: a run that cannot take the worker lock reports itself skipped. Settlement is idempotent anyway
  *   (unique decision id, serialized organization chain), so the lock only avoids duplicated work.
- * - Envelopes already in the ledger are skipped; their binding is verified whenever they are read or settled.
+ * - A ledger row counts as settled only after complete proof verification.
  * - Pending (transport) failures are retried on the next run; the scheduler cadence is the backoff. A
  *   reconciliation_required envelope (tampered, legacy, conflicting ledger record) fails the run visibly until an operator
  *   reconciles it, and is never re-derived from current policy.
  * This is recoverable, idempotent settlement, not cross-system atomicity or exactly-once delivery.
  */
-import { and, gte, inArray, sql } from 'drizzle-orm'
-import { platformDb } from '@nzila/db/platform'
-import { auditRecords } from '@nzila/db/schema'
+import { and, gte, sql } from 'drizzle-orm'
 import { claims } from '@/db/schema/claims-schema'
 import { withSystemContext } from '@/lib/db/with-rls-context'
-import { readPlatformDecisionEnvelope, settlePlatformDecisionProof, type PlatformDecisionSettlement } from './platform-decision-obligation'
+import { inspectPlatformDecisionProof, readPlatformDecisionEnvelope, settlePlatformDecisionProof, type PlatformDecisionSettlement } from './platform-decision-obligation'
 
-export const SETTLEMENT_WINDOW_DAYS = Number(process.env.UE_DECISION_PROOF_SETTLEMENT_WINDOW_DAYS ?? 30)
-export const SETTLEMENT_BATCH = Number(process.env.UE_DECISION_PROOF_SETTLEMENT_BATCH ?? 200)
+function parseBoundedInteger(name: string, value: string | undefined, fallback: number, maximum: number) {
+  if (value === undefined) return fallback
+  if (!/^[1-9]\d*$/.test(value) || Number(value) > maximum) {
+    throw new Error(`${name} must be an integer from 1 to ${maximum}`)
+  }
+  return Number(value)
+}
+
 const DISCOVERY_PAGE = 500
 const ENVELOPE_KEYS = ['decision_proof', 'escalationDecisionProof'] as const
+const EXPECTED_DECISION = {
+  decision_proof: 'union.grievance.intake.submitted',
+  escalationDecisionProof: 'union.case.escalated',
+} as const
 
 export type SettlementRunReport = {
   skipped: boolean
@@ -38,23 +46,21 @@ export type SettlementRunReport = {
   reconciliation: Array<{ decisionId: string | null; claimId: string; reason: string }>
 }
 
-type Candidate = { claimId: string; key: (typeof ENVELOPE_KEYS)[number]; committed: unknown; decisionId: string | null }
-
 export async function runDecisionProofSettlement(now = new Date()): Promise<SettlementRunReport> {
+  const windowDays = parseBoundedInteger('UE_DECISION_PROOF_SETTLEMENT_WINDOW_DAYS', process.env.UE_DECISION_PROOF_SETTLEMENT_WINDOW_DAYS, 30, 3650)
+  const batch = parseBoundedInteger('UE_DECISION_PROOF_SETTLEMENT_BATCH', process.env.UE_DECISION_PROOF_SETTLEMENT_BATCH, 200, 5000)
   const report: SettlementRunReport = { skipped: false, candidates: 0, alreadySettled: 0, deferred: 0, recorded: 0, pending: [], reconciliation: [] }
   await withSystemContext(async (tx) => {
     const [lock] = await tx.execute<{ locked: boolean }>(
       sql`SELECT pg_try_advisory_xact_lock(hashtextextended('ue:decision-proof-settlement-worker',0)) AS locked`)
     if (!lock?.locked) { report.skipped = true; return }
 
-    const since = new Date(now.getTime() - SETTLEMENT_WINDOW_DAYS * 86_400_000)
-    // Keyset pages over the whole window: settled envelopes are skipped cheaply, so a backlog of settled claims can never
-    // hide a newer pending one. The batch bounds settlement attempts per run, not rows read.
+    const since = new Date(now.getTime() - windowDays * 86_400_000)
     let cursor: { createdAt: Date; claimId: string } | null = null
     let attempts = 0
-    while (attempts < SETTLEMENT_BATCH) {
-      const page: Array<{ claimId: string; metadata: unknown; createdAt: Date | null }> = await tx
-        .select({ claimId: claims.claimId, metadata: claims.metadata, createdAt: claims.createdAt }).from(claims)
+    while (attempts < batch) {
+      const page: Array<{ claimId: string; organizationId: string | null; metadata: unknown; createdAt: Date | null }> = await tx
+        .select({ claimId: claims.claimId, organizationId: claims.organizationId, metadata: claims.metadata, createdAt: claims.createdAt }).from(claims)
         .where(and(gte(claims.createdAt, since),
           sql`(${claims.metadata} ? 'decision_proof' OR ${claims.metadata} ? 'escalationDecisionProof')`,
           cursor ? sql`(${claims.createdAt}, ${claims.claimId}) > (${cursor.createdAt}, ${cursor.claimId})` : undefined))
@@ -63,26 +69,37 @@ export async function runDecisionProofSettlement(now = new Date()): Promise<Sett
       // gte(since) excludes null timestamps, so the last row always carries one.
       cursor = { createdAt: page[page.length - 1].createdAt ?? since, claimId: page[page.length - 1].claimId }
 
-      const candidates: Candidate[] = page.flatMap((row) => ENVELOPE_KEYS.flatMap((key) => {
+      const candidates = page.flatMap((row) => ENVELOPE_KEYS.flatMap((key) => {
         const committed = (row.metadata as Record<string, unknown> | null)?.[key]
         if (committed === undefined) return []
         const read = readPlatformDecisionEnvelope(committed)
         const decisionId = read.kind === 'envelope' ? read.envelope.decisionId
           : read.kind === 'legacy' ? read.obligation.decisionId : read.kind === 'tampered' ? read.decisionId : null
-        return [{ claimId: row.claimId, key, committed, decisionId }]
+        return [{ claimId: row.claimId, organizationId: row.organizationId, key, committed, decisionId, read }]
       }))
       report.candidates += candidates.length
 
-      const ids = candidates.map((c) => c.decisionId).filter((id): id is string => Boolean(id))
-      const settled = new Set(ids.length === 0 ? [] : (await platformDb.select({ id: auditRecords.decisionRecordId })
-        .from(auditRecords).where(inArray(auditRecords.decisionRecordId, ids))).map((r) => r.id))
-
       for (const candidate of candidates) {
-        if (candidate.decisionId && settled.has(candidate.decisionId)) { report.alreadySettled += 1; continue }
-        if (attempts >= SETTLEMENT_BATCH) { report.deferred += 1; continue }
+        if (attempts >= batch) { report.deferred += 1; continue }
+        const read = candidate.read
+        if (read.kind === 'none' || (read.kind === 'envelope' && (
+          read.envelope.decision.organizationId !== candidate.organizationId ||
+          read.envelope.decision.resourceId !== candidate.claimId ||
+          read.envelope.decisionType !== EXPECTED_DECISION[candidate.key]
+        ))) {
+          attempts += 1
+          report.reconciliation.push({ claimId: candidate.claimId, decisionId: candidate.decisionId, reason: 'OBLIGATION_BINDING_INVALID' })
+          continue
+        }
+        const inspection = await inspectPlatformDecisionProof(candidate.committed)
+        if (inspection?.status === 'already_recorded') { report.alreadySettled += 1; continue }
         attempts += 1
-        const result: PlatformDecisionSettlement | null = await settlePlatformDecisionProof(candidate.committed)
-        if (!result) continue
+        const result: PlatformDecisionSettlement | null = inspection?.status === 'reconciliation_required'
+          ? inspection : await settlePlatformDecisionProof(candidate.committed)
+        if (!result) {
+          report.reconciliation.push({ claimId: candidate.claimId, decisionId: candidate.decisionId, reason: 'OBLIGATION_MISSING' })
+          continue
+        }
         if (result.status === 'recorded' || result.status === 'already_recorded') report.recorded += 1
         else if (result.status === 'pending') report.pending.push({ decisionId: result.decisionId, claimId: candidate.claimId })
         else report.reconciliation.push({ decisionId: result.decisionId, claimId: candidate.claimId, reason: result.reason })

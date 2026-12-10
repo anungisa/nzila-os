@@ -31,6 +31,7 @@ const routes = URL
       approve: (await import('@/app/api/governance/instruments/[kind]/[key]/versions/[versionId]/approve/route')) as unknown as Record<string, Handler>,
       decisions: (await import('@/app/api/governance/authority/approvals/[id]/decisions/route')) as unknown as Record<string, Handler>,
       protocol: (await import('@/app/api/admin/representation-protocol/route')) as unknown as Record<string, Handler>,
+      parentTrusteeship: (await import('@/app/api/governance/parent-trusteeships/[constituentId]/route')) as unknown as Record<string, Handler>,
     }
   : null
 
@@ -47,6 +48,10 @@ describe.skipIf(!URL)('versioned governance instruments on the combined schema',
   const adminA = who('admin')
   const adminB = who('admin')
   const parentAdmin = who('admin', PARENT)
+  const parentPresident = who('president', PARENT)
+  const parentVicePresident = who('vice_president', PARENT)
+  const parentTreasurer = who('secretary_treasurer', PARENT)
+  const parentNominee = who('member', PARENT)
   const foreignPres = who('president', OTHER)
   let admin: pg.Client
   const KEY = { kind: 'policy', key: `leave-policy-${tag.slice(3)}` }
@@ -82,7 +87,10 @@ describe.skipIf(!URL)('versioned governance instruments on the combined schema',
     await newOrganization(BRANCH, `Branch ${tag}`)
     await newOrganization(PARENT, `Parent ${tag}`)
     await newOrganization(OTHER, `Other ${tag}`)
-    for (const a of [author, pres, vp, treas, adminA, adminB, parentAdmin, foreignPres]) await harness.setRole(a.id, a.organizationId, a.role)
+    await admin.query(`UPDATE organizations SET parent_id = $1::uuid, hierarchy_path = ARRAY[$1::uuid::text], hierarchy_level = 1 WHERE id = $2`, [PARENT, BRANCH])
+    for (const a of [author, pres, vp, treas, adminA, adminB, parentAdmin, parentPresident, parentVicePresident, parentTreasurer, parentNominee, foreignPres]) {
+      await harness.setRole(a.id, a.organizationId, a.role)
+    }
   }, 120_000)
 
   afterAll(async () => {
@@ -159,6 +167,46 @@ describe.skipIf(!URL)('versioned governance instruments on the combined schema',
     harness.failNextAudit()
     await expect(append(author, { text: 'lost' }, [vp.id])).rejects.toThrow(/audit sink unavailable/)
     expect((await history(author)).data.versions).toHaveLength(3)
+  })
+
+  it('records a scoped parent proposal with two independent votes without issuing constituent authority', async () => {
+    const constituentId = BRANCH
+    const params = { constituentId }
+    const body = {
+      operationId: randomUUID(), trusteeUserId: parentNominee.id, sourceInstrument: 'Synthetic parent instrument section 25',
+      evidence: [{ documentId: randomUUID(), sha256: 'a'.repeat(64) }], reason: 'Synthetic institutional recovery proposal',
+      powers: ['review_governance_recovery'], effectiveAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 86_400_000).toISOString(), namedApproverIds: [parentVicePresident.id, parentTreasurer.id],
+    }
+    const propose = (actor: Actor, payload = body, target = constituentId) =>
+      call('parentTrusteeship', 'POST', actor, { body: payload, params: { constituentId: target } })
+    expect((await propose(parentPresident, body, OTHER)).status).toBe(404)
+    expect((await propose(parentNominee)).status).toBe(403)
+    expect((await propose(parentPresident, { ...body, namedApproverIds: [parentPresident.id, parentVicePresident.id] })).status).toBe(403)
+    expect((await propose(parentPresident, { ...body, powers: ['case:read_privileged'] })).status).toBe(400)
+
+    harness.failNextAudit()
+    await expect(propose(parentPresident)).rejects.toThrow(/audit sink unavailable/)
+    expect((await call('parentTrusteeship', 'GET', parentPresident, { params })).data).toEqual([])
+
+    const saved = await propose(parentPresident)
+    expect(saved.status).toBe(201)
+    expect(saved.data).toMatchObject({ version: 1, replayed: false, grantsAuthority: false })
+    expect((await propose(parentPresident)).data).toMatchObject({ versionId: saved.data.versionId, replayed: true })
+    expect((await propose(parentPresident, { ...body, reason: 'A materially different reason for the mandate' })).status).toBe(409)
+    expect((await propose(parentPresident, { ...body, operationId: randomUUID() })).status).toBe(409)
+
+    const id = saved.data.approvalRequestId
+    expect((await vote(parentNominee, id)).status).toBe(403)
+    expect((await vote(parentVicePresident, id)).status).toBe(201)
+    expect((await call('parentTrusteeship', 'GET', parentPresident, { params })).data).toMatchObject([{ approvalStatus: 'open' }])
+    expect((await vote(parentTreasurer, id)).status).toBe(201)
+    expect((await call('parentTrusteeship', 'GET', parentPresident, { params })).data).toMatchObject([{
+      approvalStatus: 'satisfied', grantsAuthority: false, content: { parentOrganizationId: PARENT, constituentOrganizationId: BRANCH, delegation: 'prohibited' },
+    }])
+    expect((await call('parentTrusteeship', 'GET', foreignPres, { params })).data).toEqual([])
+    expect((await call('approve', 'POST', parentPresident, { params: { kind: 'policy', key: `parent-trusteeship.${BRANCH}`, versionId: saved.data.versionId } })).status).toBe(400)
+    expect((await admin.query(`SELECT 1 FROM public.ue_authority_mandates WHERE organization_id = $1 AND principal_user_id = $2`, [BRANCH, parentNominee.id])).rowCount).toBe(0)
   })
 
   it('the database alone refuses rewriting, deleting, pre-approved or out-of-order versions', async () => {

@@ -4,17 +4,17 @@
   "scope": "app/api mutation exports (POST/PUT/PATCH/DELETE)",
   "proxyAuthenticatesApi": false,
   "summary": {
-    "mutationExports": 1037,
+    "mutationExports": 1038,
     "byClass": {
       "CAPABILITY_TOKEN": 22,
-      "GUARDED_SESSION": 724,
+      "GUARDED_SESSION": 725,
       "PUBLIC_INTAKE_GUARDED": 4,
       "PUBLIC_REGISTRY": 3,
       "REFUSAL_STUB": 281,
       "SIGNED_OR_SECRET": 1,
       "UNCLASSIFIED": 2
     },
-    "guardedWithRouteTest": 620,
+    "guardedWithRouteTest": 621,
     "guardedWithoutRouteTest": 104,
     "unclassified": [],
     "reviewedUnclassified": [
@@ -3759,6 +3759,12 @@
     },
     {
       "route": "/api/governance/mission-audits",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
+      "testFiles": 1
+    },
+    {
+      "route": "/api/governance/parent-trusteeships/[constituentId]",
       "method": "POST",
       "class": "GUARDED_SESSION",
       "testFiles": 1

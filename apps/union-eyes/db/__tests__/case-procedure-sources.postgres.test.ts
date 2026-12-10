@@ -492,6 +492,19 @@ it('refuses primary reopening or a misleading second closure while the governed 
   expect((await operator.query('SELECT status FROM grievances WHERE id=$1',[caseId])).rows[0].status).toBe('filed')
 })
 
+it('recovers the committed formal referral without a second decision or authoritative audit',async()=>{
+  const auditRows=()=>operator.query("SELECT id FROM audit_logs WHERE action='case.escalate_to_grievance' AND resource_id=$1",[caseId])
+  const before=(await auditRows()).rows
+  expect(before).toHaveLength(1)
+  const result=await referral()
+  expect(result instanceof Response?result.status:200).toBe(200)
+  expect(result instanceof Response?await result.json():result).toMatchObject({replayed:true,claim:{claimId:caseId},grievance:{id:caseId,status:'filed'}})
+  expect((await auditRows()).rows).toEqual(before)
+  const denied=await referral('outsider')
+  expect(denied).toBeInstanceOf(Response)
+  expect([403,404]).toContain((denied as Response).status)
+})
+
 it('keeps archived primary dates read-only while the formal deadline endpoint addresses the actual formal table',async()=>{
   const primary=await as('handler',()=>primaryDeadlines(new Request('https://app.example.test'),{params:Promise.resolve({caseId})}))
   expect(primary.status).toBe(200);expect(await primary.json()).toMatchObject({sourceKind:'claim',canManage:false,remindersAvailable:false})

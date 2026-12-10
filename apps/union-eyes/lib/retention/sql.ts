@@ -4,6 +4,12 @@
  * covers a record. Application queries use these so that what a run selects is exactly what the guards then admit.
  */
 import { sql, type SQL } from 'drizzle-orm'
+import type { RLSTx } from '@/lib/db/with-rls-context'
+
+/** Serialize application holds and expiry so a hold cannot commit between admission and disposition. */
+export async function lockRetentionDecision(tx: RLSTx, organizationId: string): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('ue:retention:' || ${organizationId}::uuid::text, 0))`)
+}
 
 export function retentionDaysSql(organizationColumn: SQL, dataClass: string, floorDays: number): SQL {
   return sql`greatest(${floorDays}::int, coalesce((SELECT CASE WHEN jsonb_typeof(v.content->'classes'->${dataClass}->'retainDays') = 'number'

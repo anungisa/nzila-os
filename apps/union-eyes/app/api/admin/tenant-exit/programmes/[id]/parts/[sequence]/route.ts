@@ -2,8 +2,8 @@
  * API Route: one decrypted part of a tenant exit export (OPS-07)
  * GET /api/admin/tenant-exit/programmes/[id]/parts/[sequence]
  *
- * Served only while the export awaits or has its receipt; every download is audited. The bytes are returned base64-encoded with
- * the part's digest; the recipient's receipt is the digest of all parts' bytes concatenated in sequence order.
+ * Served only while the export awaits or has its receipt, after matching the opened part to the manifest. Every download
+ * is audited. A content receipt is the digest of all parts' bytes concatenated in sequence order.
  */
 import { withApi, ApiError, zUUID } from '@/lib/api/framework';
 import { db } from '@/db/db';

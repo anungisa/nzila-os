@@ -28,7 +28,7 @@ const SERVED_FAMILIES: Readonly<Record<string, readonly string[]>> = {
     'app/api/stewards/[id]/activate',
     'app/api/stewards/[id]/end',
   ],
-  trusteeships: ['app/api/governance/trusteeships'],
+  trusteeships: ['app/api/governance/trusteeships', 'app/api/governance/parent-trusteeships'],
   'governance instruments': ['app/api/governance/instruments'],
   'support access': ['app/api/admin/support-access', 'app/api/platform/support-access'],
   'inbound integration': ['app/api/admin/integrations/inbound', 'app/api/integrations/inbound'],
