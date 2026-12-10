@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-18T00:05:31.454Z",
-  "workflowCount": 72,
+  "generatedAt": "2026-12-08T10:36:28.175Z",
+  "workflowCount": 77,
   "inventoryAppCount": 27,
   "canonical": [
     "gitops-deploy.yml",

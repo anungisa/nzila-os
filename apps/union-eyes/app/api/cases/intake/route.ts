@@ -7,13 +7,16 @@
  * PR-020: Intake Hardening + Validation + Audit Completion
  */
 
+import { recordIntakeProcedureReviewIn } from '@/lib/procedural-rules/grievance-procedure';
 import { NextResponse } from 'next/server';
 import { createPlatformNarProofAdapter } from '@/lib/audit/platform-nar-proof';
+import { authorizePlatformDecision, PlatformDecisionNotAuthorized, settlePlatformDecisionProof, settledDecision, type PlatformDecisionEnvelope } from '@/lib/audit/platform-decision-obligation';
+import { intakeResponse } from '@/lib/cases/intake-response';
 import { auth } from '@nzila/platform-auth/entra/server';
 import { validateIntakeRequest } from '@nzila/cupe-vocabulary';
 import { getCaseTypeById } from '@nzila/cupe-vocabulary';
 import { withRLSContext } from '@/lib/db/with-rls-context';
-import { createClaim, getClaimsByMember } from '@/db/queries/claims-queries';
+import { createClaim } from '@/db/queries/claims-queries';
 import { requireCaseFilingCapacity, caseAuthorizationResponse } from '@/lib/cases/case-authorization';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
 import { logger } from '@/lib/logger';
@@ -21,12 +24,13 @@ import { requireEntitlement } from '@/services/platform-economics/entitlement-gu
 import { buildUnionEvidencePack } from '@/lib/evidence';
 import { eventBus, AppEvents } from '@/lib/events';
 import '@/lib/events/pilot-event-listeners';
-import { createHash } from 'crypto';
 import { claims } from '@/db/schema/claims-schema';
 import { eq, and } from 'drizzle-orm';
 import { getOrganizationIdForUser } from '@/lib/organization-utils';
 import { incidentInstant } from '@/lib/cases/incident-instant';
-import { enforceDecision, type DecisionProofAdapter } from '@nzila/decision-core';
+import { enforceDecision, evaluateDecision, type DecisionPolicyEvaluation, type DecisionProofAdapter } from '@nzila/decision-core';
+import { intakeIdempotencyHash, intakeRequestIdentityHash, legacyIntakeIdempotencyHash, legacyIntakeMatches, lockClaimIdempotency, parseIntakeIdempotencyKey } from '@/lib/cases/claim-idempotency';
+import { randomUUID } from 'node:crypto';
 import { currentStateContextEnabled } from '@/lib/auth/canonical-bootstrap';
 import { canonicalNarProofAdapter, createCanonicalNarProofAdapter } from '@/lib/audit/canonical-nar-proof';
 import { getCanonicalOrganizationContext } from '@/lib/auth/canonical-context';
@@ -35,6 +39,11 @@ import { ensureOwnDirectoryProfile } from '@/lib/members/own-directory-profile';
 export const dynamic = 'force-dynamic';
 
 const narProofAdapter = createPlatformNarProofAdapter();
+
+/** Rolls the filing transaction back when the verified-authority policy evaluation refuses the intake. */
+class IntakeDecisionRefused extends Error {
+  constructor(readonly evaluation: DecisionPolicyEvaluation) { super('UE_INTAKE_DECISION_REFUSED'); }
+}
 
 /**
  * One canonical organization binding for the whole intake. The filing transaction takes the member's per-principal case-mail
@@ -109,15 +118,21 @@ async function handleIntake(request: Request) {
       data.memberId = userId;
     }
     const proofAdapter = canonical ? canonicalNarProofAdapter : narProofAdapter;
-    const decideIntake = (resourceId: string, adapter: DecisionProofAdapter = proofAdapter) => enforceDecision({
+    // The decision is only ever evaluated with the authority the filing transaction has verified for this actor
+    // (requireCaseFilingCapacity). No proof is written before that verification: the approved proof is finalized inside
+    // the filing transaction (canonical), or the filing commits a proof obligation that is settled idempotently in the
+    // separate platform NAR ledger (non-canonical). A refusal is recorded as a refusal.
+    const decisionRequest = (resourceId: string, grantedScope: readonly string[]) => ({
       decisionType: 'union.grievance.intake.submitted', organizationId: orgId, resourceId,
-      actor: { id: userId, type: 'user', authorityScope: ['grievance:create'] },
-      authorityScope: ['grievance:create'],
+      actor: { id: userId, type: 'user' as const, authorityScope: grantedScope },
+      authorityScope: grantedScope,
       input: { memberId: data.memberId, caseType: data.caseType, incidentDate: data.incidentDate,
         title: data.title, priority: data.priority },
-      policy: { id: 'labour.grievance.intake', version: '1.0.0', domain: 'labour' },
-      actionType: 'claim:intake', proofAdapter: adapter, emitAuditPayload: true,
+      policy: { id: 'labour.grievance.intake', version: '1.0.0', domain: 'labour' as const },
+      actionType: 'claim:intake',
     });
+    const finalizeIntake = (resourceId: string, grantedScope: readonly string[], adapter: DecisionProofAdapter = proofAdapter) =>
+      enforceDecision({ ...decisionRequest(resourceId, grantedScope), proofAdapter: adapter, emitAuditPayload: true });
 
     // 4. Auto-set severity from case type defaults if not provided
     let severity = data.severity;
@@ -126,67 +141,65 @@ async function handleIntake(request: Request) {
       severity = caseType?.defaultSeverity ?? 'moderate';
     }
 
-    // 4b. Idempotency: org-scoped content-hash deduplication
-    // orgId is included in the hash to prevent cross-org hash collisions
-    const idempotencyHash = createHash('sha256')
-      .update(`${orgId}|${data.memberId}|${data.caseType}|${data.incidentDate}|${data.title}`)
-      .digest('hex');
+    // 4b. Request identity (CR-14): a client-named request (Idempotency-Key) or, without one, the version 2 content
+    // identity; a keyless submission also recovers an identical filing committed under the version 1 hash.
+    const parsedKey = parseIntakeIdempotencyKey(request.headers.get('idempotency-key'));
+    if ('invalid' in parsedKey) {
+      return NextResponse.json({ error: 'INVALID_IDEMPOTENCY_KEY',
+        message: 'Idempotency-Key must be 8-128 characters of letters, digits, ".", "_", ":" or "-".' }, { status: 400 });
+    }
+    const requestKey = parsedKey.key;
+    const payloadHash = intakeIdempotencyHash(orgId, { ...data, severity: data.severity });
+    const idempotencyHash = requestKey ? intakeRequestIdentityHash(orgId, userId, requestKey) : payloadHash;
+    const legacyHash = requestKey ? null : legacyIntakeIdempotencyHash(orgId, data);
     const directoryContact = canonical
       ? await getCanonicalOrganizationContext({ expectedActorUserId: userId, organizationId: orgId }) : null;
 
-    // 4c. Org-scoped duplicate check — runs inside withRLSContext to ensure
-    //     RLS policies are active and cross-org leakage is impossible.
-    const existingCheck = await withRLSContext(async (tx) => {
-      const [found] = await tx
-        .select({ claimId: claims.claimId, claimNumber: claims.claimNumber })
-        .from(claims)
-        .where(
-          and(
-            eq(claims.idempotencyHash, idempotencyHash),
-            eq(claims.organizationId, orgId),
-          ),
-        )
-        .limit(1);
-      if (found && directoryContact) await ensureOwnDirectoryProfile(tx, directoryContact);
-      return found ?? null;
-    });
-
-    if (existingCheck) {
-      const duplicateDecision = await decideIntake(existingCheck.claimId);
-
-      return NextResponse.json(
-        {
-          success: true,
-          claimId: existingCheck.claimId,
-          claimNumber: existingCheck.claimNumber,
-          status: 'duplicate',
-          message: 'A case with identical details already exists.',
-          decision: duplicateDecision.decision,
-        },
-        { status: 200 },
-      );
-    }
-
-    const preflightDecision = await decideIntake('pending');
-
-    if (!preflightDecision.allowed) {
-      return NextResponse.json(
-        {
-          error: 'DECISION_VALIDATION_FAILED',
-          message: 'Decision validation failed before case creation.',
-          decision: preflightDecision.decision,
-        },
-        { status: 422 },
-      );
-    }
-
-    // 5. Create claim with RLS context (audit inside transaction for atomicity)
-    const { claim, canonicalDecision } = await withRLSContext(async (tx) => {
+    // 5. One transaction: verify filing capacity, serialize identical submissions, replay or create, and seal.
+    const outcome = await withRLSContext(async (tx) => {
       // Filing is open to any active member of the organization; it opens a case for themselves and grants nothing else.
       await requireCaseFilingCapacity(tx, { userId, organizationId: orgId }, 'member');
+      const grantedScope = ['grievance:create'] as const;
       if (directoryContact) await ensureOwnDirectoryProfile(tx, directoryContact);
+      for (const hash of [idempotencyHash, legacyHash].filter((h): h is string => Boolean(h)).sort()) {
+        await lockClaimIdempotency(tx, hash);
+      }
+      const replayColumns = { claimId: claims.claimId, claimNumber: claims.claimNumber, metadata: claims.metadata };
+      const [existing] = await tx.select(replayColumns).from(claims)
+        .where(and(eq(claims.idempotencyHash, idempotencyHash), eq(claims.organizationId, orgId))).limit(1);
+      // A replay returns the original filing and never re-emits its decision.
+      if (existing) {
+        const storedPayload = (existing.metadata as Record<string, unknown> | null)?.payload_hash;
+        if (requestKey && storedPayload !== payloadHash) return { kind: 'conflict' as const };
+        return { kind: 'replay' as const, existing };
+      }
+      if (legacyHash) {
+        const [legacy] = await tx.select({ ...replayColumns, description: claims.description, location: claims.location,
+          desiredOutcome: claims.desiredOutcome, isAnonymous: claims.isAnonymous, priority: claims.priority,
+          witnessDetails: claims.witnessDetails }).from(claims)
+          .where(and(eq(claims.idempotencyHash, legacyHash), eq(claims.organizationId, orgId))).limit(1);
+        if (legacy && legacyIntakeMatches(legacy, data, severity)) return { kind: 'replay' as const, existing: legacy };
+      }
+
+      // The claim id is chosen here so the decision is evaluated, and its envelope frozen, against the real resource.
+      const claimId = randomUUID();
+      let envelope: PlatformDecisionEnvelope | null = null;
+      if (canonical) {
+        const evaluation = evaluateDecision(decisionRequest(claimId, grantedScope));
+        if (!evaluation.allowed) throw new IntakeDecisionRefused(evaluation);
+      } else {
+        try {
+          envelope = authorizePlatformDecision('union.grievance.intake.submitted', idempotencyHash,
+            decisionRequest(claimId, grantedScope), { operation: 'POST /api/cases/intake' });
+        } catch (error) {
+          if (error instanceof PlatformDecisionNotAuthorized) throw new IntakeDecisionRefused(error.evaluation);
+          throw error;
+        }
+      }
+
       const newClaim = await createClaim(
         {
+          claimId,
           organizationId: orgId,
           memberId: data.memberId,
           claimType: mapCaseTypeToClaimType(data.caseType),
@@ -205,12 +218,17 @@ async function handleIntake(request: Request) {
             severity,
             intake_validated: true,
             intake_version: '2.0',
+            idempotency_version: requestKey ? 3 : 2,
+            request_identity: requestKey ? 'client_key' : 'content',
+            payload_hash: payloadHash,
+            ...(envelope ? { decision_proof: envelope } : {}),
           },
         },
         tx,
       );
+      await recordIntakeProcedureReviewIn(tx, { organizationId: orgId, userId, caseKind: 'claim' }, newClaim.claimId);
       const canonicalDecision = canonical
-        ? await decideIntake(newClaim.claimId, createCanonicalNarProofAdapter(tx)) : null;
+        ? await finalizeIntake(newClaim.claimId, grantedScope, createCanonicalNarProofAdapter(tx)) : null;
       if (canonicalDecision && !canonicalDecision.allowed) throw new Error('UE_INTAKE_DECISION_REJECTED');
       // The claim and this record commit together. A failed audit rolls the intake back.
       await persistAtomicAudit(tx, {
@@ -237,9 +255,42 @@ async function handleIntake(request: Request) {
         artifacts: [{ type: 'case_intake', data: { claimId: newClaim.claimId,
           claimNumber: newClaim.claimNumber, caseType: data.caseType, severity } }],
       });
-      return { claim: newClaim, canonicalDecision };
+      // Bounded: whether this is the member's first case needs at most two ids, read in the filing's own snapshot.
+      const memberCases = await tx.select({ claimId: claims.claimId }).from(claims)
+        .where(and(eq(claims.memberId, data.memberId), eq(claims.organizationId, orgId))).limit(2);
+      return { kind: 'created' as const, claim: newClaim, canonicalDecision, envelope, isFirst: memberCases.length <= 1 };
+    }).catch(async (error: unknown) => {
+      if (!(error instanceof IntakeDecisionRefused)) throw error;
+      // The refusal is recorded under its own semantics (a rejected outcome), never as an approval.
+      const refusal = await finalizeIntake('pending', error.evaluation.authority.granted);
+      return { kind: 'refused' as const, refusal };
     });
 
+    if (outcome.kind === 'refused') {
+      return NextResponse.json(
+        {
+          error: 'DECISION_VALIDATION_FAILED',
+          message: 'Decision validation failed before case creation.',
+          decision: outcome.refusal.decision,
+        },
+        { status: 422 },
+      );
+    }
+
+    if (outcome.kind === 'conflict') {
+      return NextResponse.json({ error: 'IDEMPOTENCY_KEY_REUSED',
+        message: 'This Idempotency-Key was already used for a different submission.' }, { status: 409 });
+    }
+
+    if (outcome.kind === 'replay') {
+      // Only the envelope committed with that filing is ever settled; nothing is re-authorized from this request.
+      const settlement = canonical ? null : await settlePlatformDecisionProof(
+        (outcome.existing.metadata as Record<string, unknown> | null)?.decision_proof);
+      return intakeResponse({ claimId: outcome.existing.claimId, claimNumber: outcome.existing.claimNumber,
+        filing: 'recovered', decision: settlement ? settledDecision(settlement) : null, settlement, sealedInFiling: canonical });
+    }
+
+    const { claim, canonicalDecision } = outcome;
     logger.info('Case intake submitted', {
       claimId: claim.claimId,
       claimNumber: claim.claimNumber,
@@ -256,27 +307,25 @@ async function handleIntake(request: Request) {
     }).catch((err) => logger.warn('Evidence pack failed', { error: String(err), actionType: 'CASE_INTAKE_SUBMITTED' }))
 
     // 7. Pilot observability: emit case-created event
-    const memberClaims = await getClaimsByMember(data.memberId, orgId).catch(() => []);
     eventBus.emit(AppEvents.CLAIM_CREATED, {
       claimId: claim.claimId,
       organizationId: orgId,
       createdBy: userId,
       type: data.caseType,
-      isFirst: memberClaims.length <= 1,
+      isFirst: outcome.isFirst,
     }, { organizationId: orgId, userId });
 
-    const recordedDecision = canonicalDecision ?? await decideIntake(claim.claimId);
+    // Outside canonical mode the platform NAR ledger is a separate system. The filing committed its decision envelope;
+    // settlement seals it now, and the settlement worker (/api/cron/decision-proof-settlement) seals it if this fails.
+    if (!canonicalDecision) {
+      const settlement = await settlePlatformDecisionProof(outcome.envelope);
+      return intakeResponse({ claimId: claim.claimId, claimNumber: claim.claimNumber, filing: 'committed',
+        decision: settlement ? settledDecision(settlement) ?? outcome.envelope?.decision ?? null : null, settlement,
+        sealedInFiling: false });
+    }
 
-    return NextResponse.json(
-      {
-        success: true,
-        claimId: claim.claimId,
-        claimNumber: claim.claimNumber,
-        status: 'submitted',
-        decision: recordedDecision.decision,
-      },
-      { status: 201 },
-    );
+    return intakeResponse({ claimId: claim.claimId, claimNumber: claim.claimNumber, filing: 'committed',
+      decision: canonicalDecision.decision, settlement: null, sealedInFiling: true });
   } catch (error) {
     const refused = caseAuthorizationResponse(error);
     if (refused) return refused;

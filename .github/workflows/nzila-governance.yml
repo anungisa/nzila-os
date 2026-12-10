@@ -6,7 +6,7 @@ name: Nzila Governance Gate
 # Usage in app repos:
 #   jobs:
 #     governance:
-#       uses: anungis437/nzila-os/.github/workflows/nzila-governance.yml@main
+#       uses: anungisa/nzila-os/.github/workflows/nzila-governance.yml@main
 #       secrets: inherit
 
 on:

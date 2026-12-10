@@ -10,7 +10,7 @@ const ROOT = resolve(__dirname, '../..')
 const INPUT = resolve(ROOT, 'ops/inputs/onboarding-metrics.json')
 const OUTPUT = resolve(ROOT, 'ops/outputs/onboarding-kpis.json')
 
-const GITHUB_REPO = process.env.ONBOARDING_GITHUB_REPO ?? 'anungis437/nzila-os'
+const GITHUB_REPO = process.env.ONBOARDING_GITHUB_REPO ?? 'anungisa/nzila-os'
 const WINDOW_DAYS = Number(process.env.ONBOARDING_GITHUB_WINDOW_DAYS ?? 90)
 
 function safeNumber(value, fallback = 0) {

@@ -32,7 +32,7 @@ vi.mock('@/lib/db/with-rls-context',async()=>{
 })
 vi.mock('@/lib/email-service',()=>({getFromEmail:()=> 'sender@example.invalid',sendResendEmail:h.send}))
 vi.mock('@/lib/api/framework',()=>({withApi:(_config:unknown,handler:unknown)=>handler}))
-vi.mock('@nzila/decision-core',()=>({enforceDecision:async()=>({allowed:true,decision:{id:'synthetic-native-proof'}})}))
+vi.mock('@nzila/decision-core',()=>({evaluateDecision:()=>({allowed:true,decision:{id:'synthetic-native-evaluation'}}),enforceDecision:async()=>({allowed:true,decision:{id:'synthetic-native-proof'}})}))
 vi.mock('@nzila/nar',()=>({createNarProofAdapter:()=>({}),getNarSigningSecret:()=> 'synthetic-native-proof-key'}))
 vi.mock('@nzila/db/platform',()=>({platformDb:{}}))
 import { createClaim } from '../../db/queries/claims-queries'

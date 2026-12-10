@@ -5,6 +5,8 @@
  * - Upload documents for AI processing
  * - Parse PDF, DOCX, CSV, TXT, JSON, Email
  * - Extract orgs and add to RAG
+ * - Admitted only against a named case or agreement, on that target's document write authority (lib/ai/ingest-target.ts);
+ *   the officer floor, the feature flag and the entitlement remain additional gates
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -20,6 +22,9 @@ import { dataIngestion } from '@/lib/ai/data-ingestion';
 import { entityExtraction, ExtractionResult } from '@/lib/ai/entity-extraction';
 import { indexIngestedDocument, IngestTooLargeToIndexError, type DurableIndexResult } from '@/lib/ai/durable-ingest-index';
 import { operationAuditResponse } from '@/lib/audit/operation-audit';
+import { ApiError } from '@/lib/api/errors';
+import { standardErrorResponse } from '@/lib/api/standardized-responses';
+import { ingestTargetSchema, requireIngestTargetWrite, type IngestTarget } from '@/lib/ai/ingest-target';
 import {
   IngestionCapacityError,
   IngestionTooLargeError,
@@ -30,14 +35,22 @@ import {
   uploadBudget,
 } from '@/lib/ai/ingestion-limits';
 
-// Validation schema
+// Validation schema. The target is required: an ingest is admitted against a case or an agreement on that target's document write authority
+// (lib/ai/ingest-target.ts), never against the organization alone.
 const ingestSchema = z.object({
   source: z.string().min(1, 'Source is required'),
+  target: ingestTargetSchema,
   jurisdiction: z.string().optional(),
   tags: z.array(z.string()).optional(),
   extractEntities: z.boolean().default(true),
   addToRAG: z.boolean().default(true),
-});
+  // A source enters retrieval only with its licence, approved purpose and attribution (SRC-03); nothing is presumed.
+  sourceGovernance: z.object({
+    licence: z.string().trim().min(2).max(200),
+    approvedPurpose: z.string().trim().min(2).max(200),
+    attribution: z.string().trim().min(2).max(400),
+  }).strict().optional(),
+}).refine((v) => !v.addToRAG || v.sourceGovernance, { path: ['sourceGovernance'], message: 'A document added to retrieval names its licence, approved purpose and attribution' });
 
 // Fixed, non-sensitive bodies for resource-limit failures.
 function limitResponse(error: unknown): NextResponse | null {
@@ -104,10 +117,12 @@ export const POST = withRoleAuth('officer', async (request: NextRequest, context
     // Parse metadata
     let metadata: {
       source: string;
+      target?: IngestTarget;
       jurisdiction?: string;
       tags?: string[];
       extractEntities?: boolean;
       addToRAG?: boolean;
+      sourceGovernance?: { licence: string; approvedPurpose: string; attribution: string };
     } = {
       source: 'manual-upload',
     };
@@ -129,19 +144,12 @@ export const POST = withRoleAuth('officer', async (request: NextRequest, context
         { status: 400 }
       );
     }
+    const target = validation.data.target;
 
     // Enforce the advertised ceiling before the file is copied into memory
     if (file.size > MAX_INGEST_FILE_BYTES) {
       return limitResponse(new IngestionTooLargeError())!;
     }
-
-    // Convert file to buffer
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-
-    // Determine content type
-    const contentType = file.type || 'application/octet-stream';
-    const filename = file.name || 'unknown';
 
     // AuthUser has typed `id` and `organizationId` properties
     const userId = context.userId;
@@ -153,6 +161,17 @@ export const POST = withRoleAuth('officer', async (request: NextRequest, context
         { status: 403 }
       );
     }
+
+    // The target's write authority is decided before the file is copied or parsed (and again where the rows are written).
+    await requireIngestTargetWrite({ organizationId: orgId, userId }, target);
+
+    // Convert file to buffer
+    const arrayBuffer = await file.arrayBuffer();
+    const buffer = Buffer.from(arrayBuffer);
+
+    // Determine content type
+    const contentType = file.type || 'application/octet-stream';
+    const filename = file.name || 'unknown';
 
     logger.info('Processing document for AI ingestion', {
       filename,
@@ -197,6 +216,8 @@ export const POST = withRoleAuth('officer', async (request: NextRequest, context
         content: document.content,
         source: metadata.source,
         tags: metadata.tags,
+        target,
+        sourceGovernance: validation.data.sourceGovernance!,
       });
 
       logger.info('Document added to the knowledge index', {
@@ -224,6 +245,7 @@ export const POST = withRoleAuth('officer', async (request: NextRequest, context
     }, { status: 201 });
 
   } catch (error) {
+    if (error instanceof ApiError) return standardErrorResponse(error.code, error.message);
     const limited = limitResponse(error);
     if (limited) return limited;
     if (error instanceof IngestTooLargeToIndexError) {
@@ -268,7 +290,7 @@ export const GET = withRoleAuth('officer', async (_request: NextRequest, context
           description: 'Upload and process document',
           body: {
             file: 'File (required)',
-            data: 'JSON string with metadata (optional)',
+            data: 'JSON string with metadata (required): { source, target: { type: "case" | "grievance" | "collective_agreement", id } }',
           },
         },
         GET: {

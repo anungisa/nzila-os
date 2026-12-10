@@ -10,6 +10,12 @@
       "baseOperationalCadenceMinutes": 5
     },
     {
+      "code": "ntfq",
+      "path": "/api/cron/process-notifications",
+      "schedule": "*/5 * * * *",
+      "timeoutSeconds": 100
+    },
+    {
       "code": "dlovd",
       "path": "/api/cron/deadline-overdue",
       "schedule": "*/15 * * * *",
@@ -42,6 +48,12 @@
       "schedule": "*/30 * * * *",
       "timeoutSeconds": 100,
       "baseOperationalCadenceMinutes": 30
+    },
+    {
+      "code": "proofs",
+      "path": "/api/cron/decision-proof-settlement",
+      "schedule": "*/10 * * * *",
+      "timeoutSeconds": 300
     },
     {
       "code": "sigexp",

@@ -32,6 +32,7 @@ export {
   registerDecisionType,
   verifyDecisionRegistry,
 } from './registry'
-export { enforceDecision } from './enforceDecision'
+export { enforceDecision, evaluateDecision } from './enforceDecision'
+export type { DecisionPolicyEvaluation, EvaluateDecisionRequest } from './enforceDecision'
 export { evaluateStrictCoverageFailures } from './coverage-gate'
 export { replayDecision, detectDecisionDrift } from './replay'

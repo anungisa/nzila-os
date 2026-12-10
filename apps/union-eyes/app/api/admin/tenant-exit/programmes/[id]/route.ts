@@ -1,0 +1,72 @@
+/**
+ * API Route: one governed tenant exit programme (OPS-07)
+ * GET  /api/admin/tenant-exit/programmes/[id]   the programme and its post-exit verification (parts decrypted and re-digested,
+ *                                               residual tenant-plane access and live holds re-read now)
+ * POST /api/admin/tenant-exit/programmes/[id]   one step: authorize | export | deliver | revoke_access | cancel. The storage guard
+ *                                               decides each: the satisfied kernel request, the bound parts, the receipt equal to
+ *                                               the undisclosed content digest, the effective date and no remaining access.
+ */
+import { withApi, ApiError, zUUID } from '@/lib/api/framework';
+import { db } from '@/db/db';
+import type { RLSTx } from '@/lib/db/with-rls-context';
+import { readBlobBounded } from '@/lib/blob-client';
+import { OrganizationExportError } from '@/lib/tenant-exit/organization-export';
+import { memberAccessRevoker } from '@/lib/tenant-exit/member-revocation';
+import {
+  authorizeTenantExit, cancelTenantExit, deliverTenantExit, exportTenantExit, readTenantExit, revokeTenantExitAccess,
+  tenantExitActionInput, TenantExitError, verifyTenantExit,
+} from '@/lib/tenant-exit/programme';
+
+export const dynamic = 'force-dynamic';
+
+const id = (params: Record<string, string | undefined>) => {
+  if (!params.id || !zUUID.safeParse(params.id).success) throw ApiError.badRequest('Programme ID must be a UUID');
+  return params.id;
+};
+
+function refusal(error: unknown): never {
+  if (error instanceof TenantExitError) {
+    if (error.code === 'not_found') throw ApiError.notFound('Tenant exit not found');
+    throw ApiError.conflict(error.code);
+  }
+  if (error instanceof OrganizationExportError) throw ApiError.conflict(error.code);
+  throw error;
+}
+
+export const GET = withApi(
+  { rlsOrgContext: true, auth: { minRole: 'admin' }, openapi: { tags: ['Admin', 'Tenant exit'], summary: 'Read and verify a tenant exit' } },
+  async ({ params, organizationId, userId }) => {
+    if (!organizationId || !userId) throw ApiError.badRequest('Organization context required');
+    const tx = db as unknown as RLSTx;
+    const actor = { organizationId, userId };
+    try {
+      return { programme: await readTenantExit(tx, actor, id(params)), verification: await verifyTenantExit(tx, actor, id(params)) };
+    } catch (error) { refusal(error); }
+  },
+);
+
+export const POST = withApi(
+  {
+    rlsOrgContext: true,
+    auth: { minRole: 'admin' },
+    body: tenantExitActionInput,
+    openapi: { tags: ['Admin', 'Tenant exit'], summary: 'Take the next step of a tenant exit' },
+  },
+  async ({ params, body, organizationId, userId }) => {
+    if (!organizationId || !userId) throw ApiError.badRequest('Organization context required');
+    const tx = db as unknown as RLSTx;
+    const actor = { organizationId, userId };
+    const programmeId = id(params);
+    try {
+      switch (body.action) {
+        case 'authorize': return await authorizeTenantExit(tx, actor, programmeId);
+        case 'export': return await exportTenantExit(tx, actor, programmeId, {
+          readAttachment: (container, path, maxBytes) => readBlobBounded(path, maxBytes, container ?? undefined),
+        });
+        case 'deliver': return await deliverTenantExit(tx, actor, programmeId, body);
+        case 'revoke_access': return await revokeTenantExitAccess(tx, actor, programmeId, { revokeMembers: memberAccessRevoker(tx) });
+        case 'cancel': return await cancelTenantExit(tx, actor, programmeId, body);
+      }
+    } catch (error) { refusal(error); }
+  },
+);

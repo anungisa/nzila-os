@@ -8,11 +8,19 @@
  * - Timeline events ordered correctly
  * - All ingestion_records resolved (no stuck 'processing')
  * - Entity counts match expectations
+ * - The batch exists in this organization's scope and completed
+ *
+ * Every finding is an error: a batch with an orphan document, a stuck record, unreconciled counts, a partial outcome, no batch record
+ * in scope (a foreign or unknown id is invisible under row-level security), no sealed batch manifest, no expected source manifest or
+ * cases that do not reconcile with it, or a document whose bytes were never verified against its declared digest does not pass. Passing is transport integrity only; it is not
+ * migration acceptance, which also needs the source manifest reconciled and an authorized acceptance decision.
  */
 
 import { db } from '@/db/db';
 import { sql } from 'drizzle-orm';
 import { logger } from '@/lib/logger';
+import { sourceAdmissionExists } from './document-admission-contract';
+import { batchOutcomeDigest, settledRecordIndexesSql } from './batch-ingest';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -34,6 +42,18 @@ export interface VerificationResult {
     documentsLinked: number;
     orphanDocuments: number;
     stuckRecords: number;
+    /** Imported documents with a clean, source-matching version admitted through the canonical intake lifecycle. */
+    documentsContentVerified: number;
+    documentsReferenceOnly: number;
+    sourceManifestId: string | null;
+    predecessorBatchId: string | null;
+    successorBatchId: string | null;
+    /** Records refused because a member or representative did not resolve through governed identity (MIG-06). */
+    quarantinedRecords: number;
+    /** Records held for review (platform 0124), by state: an open or decided item is not yet settled. */
+    reconciliation: { open: number; decided: number; resolved: number };
+    /** Historical artefacts the batch kept beside its cases (documentary history and governed transformations). */
+    historicalArtefacts: number;
   };
 }
 
@@ -76,7 +96,7 @@ export async function verifyImportBatch(batchId: string): Promise<VerificationRe
   const orphans = await db.execute(sql`
     SELECT d.id, d.name, dl.linked_entity_id AS linked_case_id
     FROM documents d
-    LEFT JOIN document_links dl ON dl.document_id = d.id AND dl.linked_entity_type = 'grievance'
+    LEFT JOIN document_links dl ON dl.document_id = d.id AND dl.linked_entity_type IN ('case', 'grievance')
     WHERE d.import_batch_id = ${batchId}::uuid
       AND (
         dl.id IS NULL
@@ -87,7 +107,7 @@ export async function verifyImportBatch(batchId: string): Promise<VerificationRe
   if (orphans.length > 0) {
     checks.push({
       check: 'orphan_documents',
-      severity: 'warning',
+      severity: 'error',
       message: `${orphans.length} document(s) not linked to an existing grievance`,
       count: orphans.length,
       details: orphans.slice(0, 10),
@@ -122,7 +142,7 @@ export async function verifyImportBatch(batchId: string): Promise<VerificationRe
   if (stuckCount > 0) {
     checks.push({
       check: 'stuck_records',
-      severity: 'warning',
+      severity: 'error',
       message: `${stuckCount} ingestion record(s) still in 'processing' state`,
       count: stuckCount,
     });
@@ -149,22 +169,160 @@ export async function verifyImportBatch(batchId: string): Promise<VerificationRe
 
   // §12.8: Batch record counts match
   const batchMeta = await db.execute(sql`
-    SELECT total_records, succeeded, failed, skipped
+    SELECT total_records, succeeded, failed, skipped, status
     FROM ingestion_batches
     WHERE id = ${batchId}::uuid
-  `) as Array<{ total_records: number; succeeded: number; failed: number; skipped: number }>;
+  `) as Array<{ total_records: number; succeeded: number; failed: number; skipped: number; status?: string }>;
 
-  if (batchMeta.length > 0) {
+  if (batchMeta.length === 0) {
+    checks.push({
+      check: 'batch_not_found',
+      severity: 'error',
+      message: `No ingestion batch '${batchId}' in this organization's scope`,
+    });
+  } else {
     const meta = batchMeta[0];
     const processedSum = meta.succeeded + meta.failed + meta.skipped;
     if (processedSum !== meta.total_records) {
       checks.push({
         check: 'batch_count_mismatch',
-        severity: 'warning',
+        severity: 'error',
         message: `Batch total_records (${meta.total_records}) != succeeded+failed+skipped (${processedSum})`,
       });
     }
+    if (meta.status !== 'completed') {
+      checks.push({
+        check: 'batch_incomplete',
+        severity: 'error',
+        message: `Batch status is '${meta.status ?? 'unknown'}', not 'completed'`,
+      });
+    }
   }
+
+  // §12.9: The batch's own manifest (MIG-11): present, sealed, and agreeing with the batch's counts.
+  const [manifest] = await db.execute(sql`
+    SELECT m.source_system, m.source_manifest_id::text AS source_manifest_id, m.predecessor_batch_id::text AS predecessor_batch_id,
+      m.record_count, m.succeeded, m.failed, m.sealed_at IS NOT NULL AS sealed, m.outcome_digest, m.kind,
+      (SELECT s.batch_id::text FROM ue_ingestion_batch_manifests s WHERE s.predecessor_batch_id = m.batch_id) AS successor_batch_id
+    FROM ue_ingestion_batch_manifests m
+    WHERE m.batch_id = ${batchId}::uuid
+  `) as Array<{ source_system: string; source_manifest_id: string | null; predecessor_batch_id: string | null; record_count: number;
+    succeeded: number | null; failed: number | null; sealed: boolean; successor_batch_id: string | null; outcome_digest: string | null; kind: string }>;
+  if (!manifest) {
+    checks.push({ check: 'batch_manifest_missing', severity: 'error', message: 'The batch has no manifest in this organization\'s scope' });
+  } else {
+    if (!manifest.sealed) {
+      checks.push({ check: 'batch_manifest_unsealed', severity: 'error', message: 'The batch manifest was never sealed with its outcome' });
+    } else if (batchMeta[0] && (manifest.record_count !== batchMeta[0].total_records || manifest.succeeded !== batchMeta[0].succeeded || manifest.failed !== batchMeta[0].failed)) {
+      checks.push({ check: 'batch_manifest_mismatch', severity: 'error', message: 'The sealed batch manifest and the batch record disagree on counts' });
+    }
+
+    // §12.10: The tenant-bound expected source manifest (MIG-07). Without one there is nothing to reconcile, so the batch cannot pass.
+    if (!manifest.source_manifest_id) {
+      checks.push({ check: 'source_manifest_missing', severity: 'error', message: 'No expected source manifest: what the source holds was never declared, so the import cannot be reconciled' });
+    } else {
+      const [expected] = await db.execute(sql`
+        SELECT source_system, expected_case_ids, expected_document_count FROM ue_ingestion_source_manifests
+        WHERE id = ${manifest.source_manifest_id}::uuid
+      `) as Array<{ source_system: string; expected_case_ids: string[]; expected_document_count: number }>;
+      if (!expected || expected.source_system !== manifest.source_system) {
+        checks.push({ check: 'source_manifest_mismatch', severity: 'error', message: 'The source manifest is not this organization\'s declaration for this source system' });
+      } else {
+        const imported = await db.execute(sql`
+          SELECT external_case_id FROM ue_ingestion_record_provenance WHERE batch_id = ${batchId}::uuid
+        `) as Array<{ external_case_id: string }>;
+        const got = new Set(imported.map((row) => row.external_case_id));
+        const want = new Set(expected.expected_case_ids);
+        const missing = [...want].filter((id) => !got.has(id));
+        const unexpected = [...got].filter((id) => !want.has(id));
+        if (missing.length) {
+          checks.push({ check: 'source_manifest_missing_cases', severity: 'error', message: `${missing.length} case(s) the source manifest declares were not imported`, count: missing.length, details: missing.slice(0, 10) });
+        }
+        if (unexpected.length) {
+          checks.push({ check: 'source_manifest_unexpected_cases', severity: 'error', message: `${unexpected.length} imported case(s) are not in the source manifest`, count: unexpected.length, details: unexpected.slice(0, 10) });
+        }
+        if (documentsLinked !== expected.expected_document_count) {
+          checks.push({ check: 'source_manifest_document_count', severity: 'error', message: `The source manifest declares ${expected.expected_document_count} document(s); the batch holds ${documentsLinked}` });
+        }
+      }
+    }
+  }
+
+  // §12.11: Digest comparison does not establish scan or storage admission (MIG-05).
+  const [evidence] = await db.execute(sql`
+    SELECT
+      count(*) FILTER (WHERE e.verification_state = 'digest_verified' AND e.scan_state = 'clean' AND ${sourceAdmissionExists})::int AS verified,
+      count(*) FILTER (WHERE e.verification_state = 'digest_verified' AND (e.scan_state <> 'clean' OR NOT ${sourceAdmissionExists}))::int AS not_admitted,
+      count(*) FILTER (WHERE e.verification_state = 'reference_only')::int AS reference_only,
+      count(*) FILTER (WHERE e.verification_state = 'digest_mismatch')::int AS mismatched,
+      count(*) FILTER (WHERE e.id IS NULL)::int AS without_evidence
+    FROM documents d
+    LEFT JOIN ue_imported_document_evidence e ON e.document_id = d.id
+    WHERE d.import_batch_id = ${batchId}::uuid
+  `) as Array<{ verified: number; not_admitted: number; reference_only: number; mismatched: number; without_evidence: number }>;
+  const documentsContentVerified = evidence?.verified ?? 0;
+  const documentsReferenceOnly = evidence?.reference_only ?? 0;
+  if (documentsReferenceOnly > 0) {
+    checks.push({ check: 'document_content_unverified', severity: 'error', message: `${documentsReferenceOnly} document(s) are references whose bytes were never verified against a declared digest`, count: documentsReferenceOnly });
+  }
+  if ((evidence?.not_admitted ?? 0) > 0) {
+    checks.push({ check: 'document_content_not_admitted', severity: 'error', message: `${evidence!.not_admitted} document(s) have a matching digest but no clean source content admitted through an authorized intake`, count: evidence!.not_admitted });
+  }
+  if ((evidence?.mismatched ?? 0) > 0) {
+    checks.push({ check: 'document_digest_mismatch', severity: 'error', message: `${evidence!.mismatched} document(s) do not match the digest the source declared`, count: evidence!.mismatched });
+  }
+  if ((evidence?.without_evidence ?? 0) > 0) {
+    checks.push({ check: 'document_evidence_missing', severity: 'error', message: `${evidence!.without_evidence} document(s) have no content evidence record`, count: evidence!.without_evidence });
+  }
+
+  // §12.12: People that did not resolve through governed identity (MIG-06). Their records were not imported.
+  const [quarantine] = await db.execute(sql`
+    SELECT count(DISTINCT record_index)::int AS n FROM ue_ingestion_quarantined_records WHERE batch_id = ${batchId}::uuid
+  `) as Array<{ n: number }>;
+  const quarantinedRecords = quarantine?.n ?? 0;
+  if (quarantinedRecords > 0) {
+    checks.push({ check: 'records_quarantined', severity: 'error', message: `${quarantinedRecords} record(s) were quarantined because a member or representative did not resolve to exactly one active member`, count: quarantinedRecords });
+  }
+
+  // §12.13: Every source record has an accountable disposition (platform 0124): it succeeded, or it is held for review, in this
+  // batch or a resume of it. A record with neither (an interrupted batch) is unaccounted until a resume accounts for it. Items not yet resolved keep the batch open.
+  const [reconciliation] = await db.execute(sql`
+    SELECT count(*) FILTER (WHERE state = 'open')::int AS open, count(*) FILTER (WHERE state = 'decided')::int AS decided,
+      count(*) FILTER (WHERE state = 'resolved')::int AS resolved
+    FROM ue_ingestion_reconciliation_items WHERE batch_id = ${batchId}::uuid
+  `) as Array<{ open: number; decided: number; resolved: number }>;
+  const reconciliationCounts = reconciliation ?? { open: 0, decided: 0, resolved: 0 };
+  if (reconciliationCounts.open + reconciliationCounts.decided > 0) {
+    checks.push({ check: 'reconciliation_unresolved', severity: 'error', message: `${reconciliationCounts.open + reconciliationCounts.decided} record(s) are held for review and not yet resolved`, count: reconciliationCounts.open + reconciliationCounts.decided });
+  }
+  if (manifest && manifest.kind !== 'reversal') {
+    const [accounted] = await db.execute(sql`
+      SELECT count(*)::int AS n FROM (${settledRecordIndexesSql(batchId)}) settled
+    `) as Array<{ n: number }>;
+    const unaccounted = manifest.record_count - (accounted?.n ?? 0);
+    if (unaccounted > 0) {
+      checks.push({ check: 'records_unaccounted', severity: 'error', message: `${unaccounted} record(s) neither imported nor held for review`, count: unaccounted });
+    }
+  }
+  // A reversal that needed a case transition its administrator holds no case authority for is not complete until that case's own
+  // authorized handler has withdrawn it through the governed transition: the reversal never forces it (case-domain guard).
+  if (manifest?.kind === 'reversal') {
+    const [awaiting] = await db.execute(sql`
+      SELECT count(*)::int AS n FROM ingestion_records r JOIN grievances g ON g.id = r.entity_id
+      WHERE r.batch_id = ${batchId}::uuid AND r.error_message IN ('CASE_TRANSITION_AUTHORITY_REQUIRED', 'PRIMARY_CASE_HANDLER_REQUIRED')
+        AND g.status NOT IN ('withdrawn', 'closed', 'rejected', 'denied', 'closed_no_case')
+    `) as Array<{ n: number }>;
+    if ((awaiting?.n ?? 0) > 0) {
+      checks.push({ check: 'reversal_awaiting_case_authority', severity: 'error', message: `${awaiting!.n} case(s) the reversal could not withdraw await their authorized case handler`, count: awaiting!.n });
+    }
+  }
+  // The sealed per-record outcomes still read as they were sealed: nothing rewrote a record's outcome since.
+  if (manifest?.outcome_digest && manifest.outcome_digest !== await batchOutcomeDigest(batchId)) {
+    checks.push({ check: 'batch_outcome_digest_mismatch', severity: 'error', message: 'The per-record outcomes no longer match the digest sealed into the batch manifest' });
+  }
+  const [artefacts] = await db.execute(sql`
+    SELECT count(*)::int AS n FROM ue_ingestion_historical_artefacts WHERE batch_id = ${batchId}::uuid
+  `) as Array<{ n: number }>;
 
   const passed = !checks.some((c) => c.severity === 'error');
 
@@ -178,6 +336,14 @@ export async function verifyImportBatch(batchId: string): Promise<VerificationRe
       documentsLinked,
       orphanDocuments: orphans.length,
       stuckRecords: stuckCount,
+      documentsContentVerified,
+      documentsReferenceOnly,
+      sourceManifestId: manifest?.source_manifest_id ?? null,
+      predecessorBatchId: manifest?.predecessor_batch_id ?? null,
+      successorBatchId: manifest?.successor_batch_id ?? null,
+      quarantinedRecords,
+      reconciliation: reconciliationCounts,
+      historicalArtefacts: artefacts?.n ?? 0,
     },
   };
 

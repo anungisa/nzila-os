@@ -1,7 +1,7 @@
 name: Union Eyes V2 — Staging read-only inventory
 
 # Manual control-plane inventory for the Union Eyes V2 staging Container App.
-# It runs only from main in anungis437/nzila-os, through the existing
+# It runs only from main in anungisa/nzila-os, through the existing
 # ue-staging-plan OIDC identity. main is already the environment's only
 # deployment branch, so this workflow needs no environment-policy exception.
 # Pull requests cannot start it. It does not deploy, change traffic, open
@@ -21,7 +21,7 @@ concurrency:
 jobs:
   inventory:
     name: Read-only staging inventory
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'anungis437/nzila-os' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'anungisa/nzila-os' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: ue-staging-plan
     timeout-minutes: 20

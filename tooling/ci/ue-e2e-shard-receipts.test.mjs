@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { artifactName,createWorkerReceipt,validateShardReceipts,readShardReceipts,requireMatrixSuccess } from './ue-e2e-shard-receipts.mjs'
 
-const expected={repository:'anungis437/nzila-os',headSha:'a'.repeat(40),headTree:'b'.repeat(40),runId:39797129559,runAttempt:3,mode:'synthetic-pr'}
+const expected={repository:'anungisa/nzila-os',headSha:'a'.repeat(40),headTree:'b'.repeat(40),runId:39797129559,runAttempt:3,mode:'synthetic-pr'}
 const receipt=(shard,mode=expected.mode)=>createWorkerReceipt({...expected,mode,shard,outcomes:{job:'success',build:'success',playwright:'success',performance:mode==='synthetic-pr'&&shard===1?'success':'not-required'}})
 const all=()=>[1,2,3,4].map(shard=>receipt(shard))
 test('four unique successful shards pass without jobs API metadata',()=>{const result=validateShardReceipts(all().reverse(),expected);assert.equal(result.status,'success');assert.deepEqual(result.workers.map(r=>r.shard),[1,2,3,4])})

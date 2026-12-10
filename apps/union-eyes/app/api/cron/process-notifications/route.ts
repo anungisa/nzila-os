@@ -1,28 +1,28 @@
 /**
- * Process Notifications Cron Job — NOT_IMPLEMENTED
+ * Process Notifications Cron — the notification queue worker (C17).
  *
- * Reality-remediation Wave 0: converted from HTTP 200 no-op to HTTP 501.
+ * Sends the queued and deferred notifications whose instant has come (quiet-hours deferrals wait in the queue, never
+ * dropped), then combines the due digest items into one delivery per member, channel and digest instant. Every database
+ * step runs as the system role in its own short transaction; no transaction is open while a provider is called. The
+ * delivery ledger keys make a rerun or an overlapping run send nothing twice.
  *
- * Capability: UE-CRON-PROCESS-NOTIFICATIONS (state: NOT_IMPLEMENTED)
- * Owner: platform-eng
- * Runbook: docs/union-eyes/reality-remediation/04_FINDINGS_AND_DISPOSITIONS.md
+ * Capability: UE-CRON-PROCESS-NOTIFICATIONS.
+ * Auth: `withApi({ auth: { cron: true } })` requires `x-cron-secret` or a `Bearer <CRON_SECRET_KEY>` header.
  */
+import { NextResponse } from 'next/server';
 import { withApi } from '@/lib/api/framework';
-import { ApiError } from '@/lib/api/errors';
+import { runNotificationQueue } from '@/lib/services/notification-service';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 100;
 
 export const POST = withApi(
   {
     auth: { cron: true },
     openapi: {
       tags: ['Cron'],
-      summary: 'Process notifications — NOT_IMPLEMENTED (returns HTTP 501)',
+      summary: 'Send due queued, deferred and digest notifications',
     },
   },
-  async () => {
-    throw ApiError.notImplemented(
-      'Process-notifications cron is not implemented. Capability UE-CRON-PROCESS-NOTIFICATIONS is registered as NOT_IMPLEMENTED pending Wave 4 (queue/worker convergence) and Wave 5 (communications truth).',
-    );
-  },
+  async () => NextResponse.json(await runNotificationQueue()),
 );

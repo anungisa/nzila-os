@@ -6,7 +6,7 @@ import type { DecisionProofAdapterRequest, DecisionRecord } from '@nzila/decisio
 import { verifyNarRecord, type NarRecord } from '@nzila/nar'
 
 const state = vi.hoisted(() => ({ execute: undefined as unknown,
-  tenant: '11111111-1111-4111-8111-111111111111' }))
+  tenant: '11111111-1111-4111-8111-111111111111', driverEnvelope: 'rows' as 'rows' | 'array' }))
 vi.mock('@/lib/db/with-rls-context', () => ({
   withRLSContext: async (context: { organizationId: string }, operation: (tx: unknown) => unknown) => {
     if (context.organizationId !== state.tenant) throw new Error('MEMBERSHIP_REQUIRED')
@@ -36,28 +36,28 @@ beforeAll(async () => {
   pg = new PGlite()
   // Isolated PostgreSQL fixture: tenant filtering and append-only runtime grants.
   // Live signed-binding policies are separately exercised by the staging verifier.
-  await pg.exec(`CREATE ROLE nar_runtime;
+  await pg.exec(`CREATE ROLE union_eyes_runtime;
     CREATE TABLE audit_logs (id uuid PRIMARY KEY, audit_id uuid NOT NULL UNIQUE,
       created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL, organization_id uuid NOT NULL,
       action text, resource_type text, resource_id text, user_id text, ip_address inet,
       user_agent text, details jsonb, changes jsonb, content_hash text, previous_hash text);
     ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
-    GRANT SELECT, INSERT ON audit_logs TO nar_runtime;
+    GRANT SELECT, INSERT ON audit_logs TO union_eyes_runtime;
     CREATE POLICY tenant ON audit_logs USING
-      (organization_id::text = current_setting('test.tenant', true))
-      WITH CHECK (organization_id::text = current_setting('test.tenant', true));
+      (organization_id::text = current_setting('app.current_org_id', true))
+      WITH CHECK (organization_id::text = current_setting('app.current_org_id', true));
     CREATE TABLE business_write_fixture (id text);
-    GRANT INSERT ON business_write_fixture TO nar_runtime;`)
+    GRANT INSERT ON business_write_fixture TO union_eyes_runtime;`)
   const db = drizzle(pg)
   state.execute = (operation: Parameters<typeof db.transaction>[0]) => db.transaction(async (tx) => {
-    await tx.execute(sql`SET LOCAL ROLE nar_runtime`)
-    await tx.execute(sql`SELECT set_config('test.tenant', ${state.tenant}, true)`)
-    // Production uses postgres-js row arrays; PGlite's driver wraps them in { rows }.
-    // Adapt only that driver result envelope, retaining real SQL and transaction errors.
+    await tx.execute(sql`SET LOCAL ROLE union_eyes_runtime`)
+    await tx.execute(sql`SELECT set_config('app.current_org_id', ${state.tenant}, true)`)
+    // Exercise the real wrapped driver result by default; also retain the
+    // postgres-js array contract without masking wrapped-result regressions.
     const postgresJsTx = new Proxy(tx, {
       get(target, property) {
         if (property === 'execute') return async (query: Parameters<typeof tx.execute>[0]) =>
-          (await target.execute(query)).rows
+          state.driverEnvelope === 'array' ? (await target.execute(query)).rows : target.execute(query)
         return Reflect.get(target, property)
       },
     })
@@ -66,6 +66,7 @@ beforeAll(async () => {
 })
 beforeEach(async () => {
   state.tenant = org
+  state.driverEnvelope = 'rows'
   await pg.exec('TRUNCATE audit_logs')
 })
 afterAll(async () => { await pg?.close() })
@@ -87,6 +88,14 @@ describe('canonical signed decision proof persistence', () => {
     }
   })
 
+  it('retains postgres-js array compatibility for signed proof readback and chaining', async () => {
+    state.driverEnvelope = 'array'
+    const first = await canonicalNarProofAdapter.createProof(decision, context)
+    const second = await canonicalNarProofAdapter.createProof({ ...decision, id: 'decision-array-2' }, context)
+    expect(second.previousHash).toBe(first.hash)
+    expect((await pg.query('SELECT id FROM audit_logs')).rows).toHaveLength(2)
+  })
+
   it('refuses a tampered head and rolls back without appending', async () => {
     await canonicalNarProofAdapter.createProof(decision, context)
     await pg.exec(`UPDATE audit_logs SET details=jsonb_set(details, '{narRecord,resourceId}', '"tampered"')`)
@@ -102,15 +111,15 @@ describe('canonical signed decision proof persistence', () => {
 
   it('preserves tenant boundaries and denies runtime updates/deletes of proofs', async () => {
     await canonicalNarProofAdapter.createProof(decision, context)
-    await pg.exec(`BEGIN; SET LOCAL ROLE nar_runtime; SET LOCAL test.tenant='${otherOrg}'`)
+    await pg.exec(`BEGIN; SET LOCAL ROLE union_eyes_runtime; SET LOCAL app.current_org_id='${otherOrg}'`)
     expect((await pg.query('SELECT * FROM audit_logs')).rows).toHaveLength(0)
     await pg.exec('ROLLBACK')
     for (const mutation of ['UPDATE audit_logs SET action=\'changed\'', 'DELETE FROM audit_logs']) {
-      await pg.exec(`BEGIN; SET LOCAL ROLE nar_runtime; SET LOCAL test.tenant='${org}'`)
+      await pg.exec(`BEGIN; SET LOCAL ROLE union_eyes_runtime; SET LOCAL app.current_org_id='${org}'`)
       await expect(pg.exec(mutation)).rejects.toMatchObject({ code: '42501' })
       await pg.exec('ROLLBACK')
     }
-    await pg.exec('BEGIN; SET LOCAL ROLE nar_runtime')
+    await pg.exec('BEGIN; SET LOCAL ROLE union_eyes_runtime')
     expect((await pg.query('SELECT * FROM audit_logs')).rows).toHaveLength(0)
     await pg.exec('ROLLBACK')
   })
@@ -128,5 +137,26 @@ describe('canonical signed decision proof persistence', () => {
       expect((await pg.query('SELECT * FROM audit_logs')).rows).toHaveLength(0)
       expect((await pg.query('SELECT * FROM business_write_fixture')).rows).toHaveLength(0)
     } finally { await pg.exec('DROP TRIGGER alter_nar_fixture ON audit_logs; DROP FUNCTION alter_nar_fixture()') }
+  })
+
+  it.each([
+    ['a caller whose RLS view of the partition is not verified complete', `SET LOCAL ROLE nar_partial_reader`, 'UE_NAR_CHAIN_VISIBILITY_UNVERIFIED'],
+    ['a runtime binding to a different organization', `SELECT set_config('app.current_org_id', '${otherOrg}', true)`, 'UE_NAR_ORGANIZATION_BINDING_MISMATCH'],
+  ])('refuses to chain or append for %s', async (_label, statement, code) => {
+    await canonicalNarProofAdapter.createProof(decision, context)
+    await pg.exec(`DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='nar_partial_reader') THEN
+      CREATE ROLE nar_partial_reader; END IF; END $$; GRANT SELECT, INSERT ON audit_logs TO nar_partial_reader;`)
+    const transaction = state.execute as (operation: (tx: RLSTx) => Promise<unknown>) => Promise<unknown>
+    await expect(transaction(async (tx) => {
+      await tx.execute(sql.raw(statement))
+      return createCanonicalNarProofAdapter(tx).createProof({ ...decision, id: 'decision-refused' }, context)
+    })).rejects.toThrow(code)
+    expect((await pg.query('SELECT * FROM audit_logs')).rows).toHaveLength(1)
+  })
+
+  it('refuses decisions on a resource type hidden from the chain by a restrictive policy', async () => {
+    await expect(canonicalNarProofAdapter.createProof({ ...decision, resourceType: 'ue_authority_reviews' }, context))
+      .rejects.toThrow('UE_NAR_RESTRICTED_RESOURCE_TYPE')
+    expect((await pg.query('SELECT * FROM audit_logs')).rows).toHaveLength(0)
   })
 })

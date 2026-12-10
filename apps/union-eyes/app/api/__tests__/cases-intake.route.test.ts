@@ -6,7 +6,7 @@ const m = vi.hoisted(() => ({
   getCaseTypeById: vi.fn(),
   withRLSContext: vi.fn(),
   createClaim: vi.fn(),
-  getClaimsByMember: vi.fn(),
+  txLog: [] as string[],
   persistAtomicAudit: vi.fn(),
   requireEntitlement: vi.fn(),
   getOrganizationIdForUser: vi.fn(),
@@ -26,7 +26,14 @@ const m = vi.hoisted(() => ({
   eventEmit: vi.fn(),
   buildUnionEvidencePack: vi.fn(),
   requireCaseFilingCapacity: vi.fn(),
+  settlePlatformDecisionProof: vi.fn(),
   selectClaimRows: [] as unknown[][],
+}));
+
+// The obligation identity is real; only its settlement against the separate platform ledger is observed here.
+vi.mock('@/lib/audit/platform-decision-obligation', async (original) => ({
+  ...(await original<typeof import('@/lib/audit/platform-decision-obligation')>()),
+  settlePlatformDecisionProof: m.settlePlatformDecisionProof,
 }));
 
 vi.mock('@/lib/cases/case-authorization', async (original) => ({
@@ -46,10 +53,11 @@ vi.mock('@nzila/cupe-vocabulary', () => ({
   validateIntakeRequest: m.validateIntakeRequest,
   getCaseTypeById: m.getCaseTypeById,
 }));
+// Intake procedural recording has its own real SQL/audit coverage; this suite isolates route serialization.
+vi.mock('@/lib/procedural-rules/grievance-procedure',()=>({recordIntakeProcedureReviewIn:vi.fn(async()=>undefined)}));
 vi.mock('@/lib/db/with-rls-context', () => ({ withRLSContext: m.withRLSContext }));
 vi.mock('@/db/queries/claims-queries', () => ({
   createClaim: m.createClaim,
-  getClaimsByMember: m.getClaimsByMember,
 }));
 vi.mock('@/lib/audit/atomic-audit', () => ({ persistAtomicAudit: m.persistAtomicAudit }));
 vi.mock('@/services/platform-economics/entitlement-guard', () => ({ requireEntitlement: m.requireEntitlement }));
@@ -60,8 +68,13 @@ vi.mock('@/lib/events', () => ({
 }));
 vi.mock('@/lib/events/pilot-event-listeners', () => ({}));
 vi.mock('@/lib/organization-utils', () => ({ getOrganizationIdForUser: m.getOrganizationIdForUser }));
-vi.mock('@nzila/decision-core', () => ({ enforceDecision: m.enforceDecision }));
-vi.mock('@nzila/nar', () => ({
+// Policy evaluation is the real nonmutating evaluator; only proof finalization is observed.
+vi.mock('@nzila/decision-core', async (original) => ({
+  ...(await original<typeof import('@nzila/decision-core')>()),
+  enforceDecision: m.enforceDecision,
+}));
+vi.mock('@nzila/nar', async (original) => ({
+  ...(await original<typeof import('@nzila/nar')>()),
   createNarProofAdapter: m.createNarProofAdapter,
   getNarSigningSecret: vi.fn(),
 }));
@@ -118,13 +131,18 @@ describe('cases/intake route', () => {
       },
     });
     m.enforceDecision.mockResolvedValue({ allowed: true, decision: { id: 'decision_1' } });
+    m.settlePlatformDecisionProof.mockImplementation(async (committed?: { decisionId: string }) => committed?.decisionId ? ({
+      status: 'recorded', decisionId: committed.decisionId, result: { decision: { id: committed.decisionId } } }) : null);
     m.createClaim.mockResolvedValue({ claimId: 'claim_1', claimNumber: 'CLM-1' });
-    m.getClaimsByMember.mockResolvedValue([{ claimId: 'claim_1' }]);
+    m.txLog.length = 0;
+    m.requireCaseFilingCapacity.mockImplementation(async () => { m.txLog.push('capacity'); });
+    m.createClaim.mockImplementation(async () => { m.txLog.push('create'); return { claimId: 'claim_1', claimNumber: 'CLM-1' }; });
     m.persistAtomicAudit.mockResolvedValue(undefined);
 
     m.withRLSContext.mockImplementation(async (fn: (tx: any) => Promise<unknown>) => {
       const tx = {
-        select: vi.fn(() => ({
+        execute: vi.fn(async () => { m.txLog.push('lock'); return []; }),
+        select: vi.fn(() => (m.txLog.push('select'), {
           from: vi.fn(() => ({
             where: vi.fn(() => ({
               limit: vi.fn(async () => (m.selectClaimRows.shift() ?? []) as unknown[]),
@@ -185,7 +203,7 @@ describe('cases/intake route', () => {
     expect(response.status).toBe(400);
   });
 
-  it('returns duplicate response when idempotency match exists', async () => {
+  it('replays an identical filing after verifying capacity, under the idempotency lock, without re-emitting proof', async () => {
     const { POST } = await loadRoute();
     m.selectClaimRows.push([{ claimId: 'claim_dup', claimNumber: 'CLM-DUP' }]);
 
@@ -197,7 +215,171 @@ describe('cases/intake route', () => {
     const payload = await response.json();
 
     expect(response.status).toBe(200);
-    expect(payload.status).toBe('duplicate');
+    expect(payload).toMatchObject({ status: 'duplicate', replayed: true, claimId: 'claim_dup',
+      filing: { state: 'recovered' }, evidence: { state: 'not_tracked', resubmissionRequired: false } });
+    expect(payload.decision).toBeNull();
+    // Both the content identity and the version 1 identity are locked before the lookup.
+    expect(m.txLog).toEqual(['capacity', 'lock', 'lock', 'select']);
+    expect(m.withRLSContext).toHaveBeenCalledOnce();
+    expect(m.enforceDecision).not.toHaveBeenCalled();
+    expect(m.settlePlatformDecisionProof).toHaveBeenCalledWith(undefined);
+    expect(m.createClaim).not.toHaveBeenCalled();
+    expect(m.persistAtomicAudit).not.toHaveBeenCalled();
+  });
+
+  it('commits the authorized decision envelope with the filing, bound to the real claim id, and settles exactly it', async () => {
+    const { POST } = await loadRoute();
+    m.selectClaimRows.push([]);
+    const response = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+    const payload = await response.json();
+    const created = m.createClaim.mock.calls[0][0];
+    const envelope = created.metadata.decision_proof;
+    expect(envelope).toMatchObject({ system: 'platform-nar', version: 'ue.platform-decision-envelope.v1',
+      decisionId: expect.stringMatching(/^[0-9a-f-]{36}$/), decisionType: 'union.grievance.intake.submitted',
+      provenance: { operation: 'POST /api/cases/intake' },
+      decision: { resourceId: created.claimId, actor: { id: 'user_1', authorityScope: ['grievance:create'] },
+        outcome: { status: 'approved' } } });
+    const { readPlatformDecisionEnvelope } = await import('@/lib/audit/platform-decision-obligation');
+    expect(readPlatformDecisionEnvelope(envelope).kind).toBe('envelope');
+    expect(m.settlePlatformDecisionProof).toHaveBeenCalledWith(envelope);
+    expect(response.status).toBe(201);
+    expect(payload).toMatchObject({ filing: { state: 'committed' },
+      evidence: { state: 'verified', decisionId: envelope.decisionId, statusUrl: '/api/cases/claim_1/decision-proof' },
+      proofSettlement: { state: 'verified', status: 'recorded', decisionId: envelope.decisionId } });
+    expect(m.enforceDecision).not.toHaveBeenCalled();
+  });
+
+  it('never returns a null decision for a verified filing whose proof another settlement already wrote', async () => {
+    const { POST } = await loadRoute();
+    m.selectClaimRows.push([]);
+    m.settlePlatformDecisionProof.mockImplementationOnce(async (e: any) => ({ status: 'already_recorded',
+      decisionId: e.decisionId, auditRecordId: 'audit-1', decision: e.decision, sealVerification: 'current_key' }));
+    const response = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+    const payload = await response.json();
+    expect(response.status).toBe(201);
+    expect(payload.decision).toMatchObject({ id: payload.evidence.decisionId, outcome: { status: 'approved' } });
+  });
+
+  it('reports a committed filing whose platform proof is unsettled as 202 pending, never as a failure', async () => {
+    const { POST } = await loadRoute();
+    m.selectClaimRows.push([]);
+    m.settlePlatformDecisionProof.mockImplementationOnce(async (obligation: { decisionId: string }) => ({ status: 'pending', decisionId: obligation.decisionId }));
+    const response = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+    const payload = await response.json();
+    expect(response.status).toBe(202);
+    expect(payload).toMatchObject({ success: true, claimId: 'claim_1', status: 'submitted', filing: { state: 'committed' },
+      evidence: { state: 'pending', resubmissionRequired: false }, proofSettlement: { state: 'pending' } });
+  });
+
+  it('settles an unsettled obligation when the identical filing is resubmitted, without filing again', async () => {
+    const { POST } = await loadRoute();
+    m.selectClaimRows.push([]);
+    await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+    const obligation = m.createClaim.mock.calls[0][0].metadata.decision_proof;
+    m.selectClaimRows.push([{ claimId: 'claim_1', claimNumber: 'CLM-1', metadata: { decision_proof: obligation } }]);
+    const replay = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+    expect(replay.status).toBe(200);
+    expect((await replay.json()).proofSettlement).toMatchObject({ state: 'verified', decisionId: obligation.decisionId });
+    // Only the committed envelope is settled; nothing is re-authorized from the retried request.
+    expect(m.settlePlatformDecisionProof).toHaveBeenLastCalledWith(obligation);
+    expect(m.createClaim).toHaveBeenCalledOnce();
+  });
+
+  it('does not reveal an existing filing or write proof when filing capacity is refused', async () => {
+    const { ApiError } = await import('@/lib/api/errors');
+    const { POST } = await loadRoute();
+    m.selectClaimRows.push([{ claimId: 'claim_dup', claimNumber: 'CLM-DUP' }]);
+    m.requireCaseFilingCapacity.mockRejectedValueOnce(ApiError.forbidden());
+    const response = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+    expect(response.status).toBe(403);
+    expect(m.txLog).toEqual([]);
+    expect(m.enforceDecision).not.toHaveBeenCalled();
+  });
+
+  it('gives materially different submissions different idempotency identities', async () => {
+    const { POST } = await loadRoute();
+    await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+    m.validateIntakeRequest().data.description = 'A different account of the same incident';
+    await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+    const [first, second] = m.createClaim.mock.calls.map(([claim]) => claim.idempotencyHash);
+    expect(first).toMatch(/^[a-f0-9]{64}$/);
+    expect(second).toMatch(/^[a-f0-9]{64}$/);
+    expect(second).not.toBe(first);
+  });
+
+  describe('request identity contract (CR-14)', () => {
+    const keyed = (key: string) => new Request('http://localhost/api/cases/intake',
+      { method: 'POST', body: '{}', headers: { 'idempotency-key': key } });
+
+    it('rejects a malformed Idempotency-Key before any database work', async () => {
+      const { POST } = await loadRoute();
+      const response = await POST(keyed('bad key!'));
+      expect(response.status).toBe(400);
+      expect((await response.json()).error).toBe('INVALID_IDEMPOTENCY_KEY');
+      expect(m.withRLSContext).not.toHaveBeenCalled();
+    });
+
+    it('files two deliberately separate identical submissions under different keys', async () => {
+      const { POST } = await loadRoute();
+      await POST(keyed('form-session-aaaa'));
+      await POST(keyed('form-session-bbbb'));
+      const [first, second] = m.createClaim.mock.calls.map(([claim]) => claim);
+      expect(first.idempotencyHash).not.toBe(second.idempotencyHash);
+      expect(first.metadata.payload_hash).toBe(second.metadata.payload_hash);
+      expect(first.metadata).toMatchObject({ idempotency_version: 3, request_identity: 'client_key' });
+      // A keyed request locks only its own identity: no version 1 lookup.
+      expect(m.txLog.slice(0, 3)).toEqual(['capacity', 'lock', 'select']);
+    });
+
+    it('recovers the original filing when a keyed request is retried with the same payload', async () => {
+      const { POST } = await loadRoute();
+      await POST(keyed('form-session-aaaa'));
+      const created = m.createClaim.mock.calls[0][0];
+      m.selectClaimRows.push([{ claimId: created.claimId, claimNumber: 'CLM-1', metadata: created.metadata }]);
+      const retry = await POST(keyed('form-session-aaaa'));
+      expect(retry.status).toBe(200);
+      expect(await retry.json()).toMatchObject({ claimId: created.claimId, replayed: true, filing: { state: 'recovered' } });
+      expect(m.createClaim).toHaveBeenCalledOnce();
+    });
+
+    it('refuses the same key with a different payload as 409, filing nothing', async () => {
+      const { POST } = await loadRoute();
+      await POST(keyed('form-session-aaaa'));
+      const created = m.createClaim.mock.calls[0][0];
+      m.selectClaimRows.push([{ claimId: created.claimId, claimNumber: 'CLM-1', metadata: created.metadata }]);
+      m.validateIntakeRequest().data.description = 'A materially different account';
+      const conflict = await POST(keyed('form-session-aaaa'));
+      expect(conflict.status).toBe(409);
+      expect((await conflict.json()).error).toBe('IDEMPOTENCY_KEY_REUSED');
+      expect(m.createClaim).toHaveBeenCalledOnce();
+    });
+
+    const legacyRow = (overrides: Record<string, unknown> = {}) => ({
+      claimId: 'claim_v1', claimNumber: 'CLM-V1', description: 'Detailed description', location: 'site',
+      desiredOutcome: 'outcome', isAnonymous: false, priority: 'medium', witnessDetails: null,
+      metadata: { title: 'Discipline concern title', severity: 'moderate' }, ...overrides,
+    });
+
+    it('recovers an identical filing committed under the version 1 hash after the upgrade', async () => {
+      const { POST } = await loadRoute();
+      m.selectClaimRows.push([], [legacyRow()]);
+      const response = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ claimId: 'claim_v1', replayed: true, filing: { state: 'recovered' } });
+      expect(m.createClaim).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['description', { description: 'A different account' }],
+      ['severity', { metadata: { title: 'Discipline concern title', severity: 'high' } }],
+      ['a version 2 filing', { metadata: { title: 'Discipline concern title', severity: 'moderate', idempotency_version: 2 } }],
+    ])('files anew when the version 1 filing differs (%s)', async (_label, overrides) => {
+      const { POST } = await loadRoute();
+      m.selectClaimRows.push([], [legacyRow(overrides)]);
+      const response = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+      expect(response.status).toBe(201);
+      expect(m.createClaim).toHaveBeenCalledOnce();
+    });
   });
 
   it('returns 403 when entitlement check fails', async () => {
@@ -213,10 +395,12 @@ describe('cases/intake route', () => {
     expect([400, 403, 500]).toContain(response.status);
   });
 
-  it('returns 422 when preflight decision denies intake', async () => {
+  it('returns 422, files nothing and records only a refusal when the verified-authority evaluation refuses', async () => {
     const { POST } = await loadRoute();
     m.selectClaimRows.push([]);
-    m.enforceDecision.mockResolvedValueOnce({ allowed: false, decision: { id: 'denied' } });
+    m.validateIntakeRequest().data.title = '';
+    m.enforceDecision.mockImplementationOnce(async (request) => ({ allowed: false,
+      decision: { id: 'refusal', outcome: { status: 'rejected' }, input: request.input } }));
 
     const response = await POST(new Request('http://localhost/api/cases/intake', {
       method: 'POST',
@@ -224,6 +408,11 @@ describe('cases/intake route', () => {
       body: JSON.stringify({ any: 'thing' }),
     }));
     expect(response.status).toBe(422);
+    expect((await response.json()).decision.outcome.status).toBe('rejected');
+    expect(m.txLog).toEqual(['capacity', 'lock', 'lock', 'select', 'select']);
+    expect(m.createClaim).not.toHaveBeenCalled();
+    expect(m.persistAtomicAudit).not.toHaveBeenCalled();
+    expect(m.enforceDecision).toHaveBeenCalledOnce();
   });
 
   it('creates intake successfully and returns submitted status', async () => {
@@ -236,7 +425,6 @@ describe('cases/intake route', () => {
       body: JSON.stringify({ any: 'thing' }),
     }));
     const payload = await response.json();
-
     expect(response.status).toBe(201);
     expect(payload).toMatchObject({ success: true, status: 'submitted', claimId: 'claim_1' });
     expect(m.persistAtomicAudit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
@@ -261,8 +449,10 @@ describe('cases/intake route', () => {
       expect(decision.input.memberId).toBe('platform-uuid');
       expect(decision.actor.id).toBe('platform-uuid');
       expect(decision.proofAdapter).toBe(m.canonicalProof);
+      expect(decision.authorityScope).toEqual(['grievance:create']);
     }
-    expect(m.getClaimsByMember).toHaveBeenCalledWith('platform-uuid', 'org_1');
+    expect(m.enforceDecision).toHaveBeenCalledOnce();
+    expect(m.txLog).toEqual(['capacity', 'lock', 'lock', 'select', 'select', 'create', 'select']);
   });
 
   it.each([
@@ -287,7 +477,9 @@ describe('cases/intake route', () => {
     const { POST } = await loadRoute();
     const response = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
     expect(response.status).toBe(500);
-    expect(m.createClaim).not.toHaveBeenCalled();
+    // The proof is finalized inside the filing transaction, so its failure rolls the claim back with it.
+    expect(m.persistAtomicAudit).not.toHaveBeenCalled();
+    expect(m.eventEmit).not.toHaveBeenCalled();
   });
 
   it('refuses case creation when canonical contact projection cannot commit',async()=>{
@@ -343,12 +535,12 @@ describe('cases/intake route', () => {
     const { POST } = await loadRoute();
     const pending = POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
     await vi.waitFor(() => expect(m.buildUnionEvidencePack).toHaveBeenCalledOnce());
-    // Only the read-only duplicate lookup completed; the mutation transaction is open.
-    expect(committed).toBe(1);
+    // Lookup, filing and sealing share one transaction, which is still open.
+    expect(committed).toBe(0);
     expect(m.eventEmit).not.toHaveBeenCalled();
     rejectSeal(new Error('actual evidence storage unavailable'));
     expect((await pending).status).toBe(500);
-    expect(committed).toBe(1);
+    expect(committed).toBe(0);
     expect(m.eventEmit).not.toHaveBeenCalled();
   });
 

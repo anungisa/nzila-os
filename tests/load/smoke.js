@@ -21,6 +21,10 @@ const errorRate = new Rate('errors');
 const claimLatency = new Trend('claim_list_latency', true);
 const memberSearchLatency = new Trend('member_search_latency', true);
 const dashboardLatency = new Trend('dashboard_latency', true);
+// Diagnose the original public-path aggregate without changing its thresholds or excluding any request.
+const publicHealthLatency = new Trend('public_health_latency', true);
+const publicRootLatency = new Trend('public_root_latency', true);
+const publicFaviconLatency = new Trend('public_favicon_latency', true);
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -28,6 +32,8 @@ const dashboardLatency = new Trend('dashboard_latency', true);
 
 const BASE_URL = __ENV.BASE_URL || 'https://nzila-os-union-eyes-staging.jollydune-88c1e97f.canadacentral.azurecontainerapps.io';
 const AUTH_TOKEN = __ENV.AUTH_TOKEN || '';
+// A synthetic build of the current candidate ships /favicon.ico; a deployed environment may predate it.
+const FAVICON_REQUIRED = __ENV.FAVICON_REQUIRED === '1';
 const configuredMaxRetries = Number.parseInt(__ENV.MAX_RETRIES || '', 10);
 
 const profiles = {
@@ -80,11 +86,14 @@ function get(path, latencyMetric, opts = {}) {
     requireBody = true,
   } = opts;
 
-  let res = http.get(`${BASE_URL}${path}`, { headers, tags: { endpoint: path } });
+  // http_req_failed classifies each response by the statuses this request declares as intended, so it agrees with the checks:
+  // an intended redirect or optional-asset 404 is not a failure, and any other status (including retried 5xx) still is.
+  const params = { headers, tags: { endpoint: path }, responseCallback: http.expectedStatuses(...okStatuses) };
+  let res = http.get(`${BASE_URL}${path}`, params);
   let attempts = 0;
   while (!okStatuses.includes(res.status) && attempts < effectiveMaxRetries && isRetryableStatus(res.status)) {
     sleep(0.15 * (attempts + 1));
-    res = http.get(`${BASE_URL}${path}`, { headers, tags: { endpoint: path } });
+    res = http.get(`${BASE_URL}${path}`, params);
     attempts += 1;
   }
 
@@ -103,8 +112,8 @@ function get(path, latencyMetric, opts = {}) {
 
 export default function () {
   // Always test public health path and root path.
-  get('/api/health', null);
-  get('/', null, { okStatuses: [200, 301, 302, 307, 308] });
+  get('/api/health', publicHealthLatency);
+  get('/', publicRootLatency, { okStatuses: [200, 301, 302, 307, 308] });
   sleep(0.4);
 
   // Protected pilot/prod API paths are tested when AUTH_TOKEN is provided.
@@ -121,6 +130,6 @@ export default function () {
   }
 
   // Avoid hardcoded chunk names that change between builds.
-  get('/favicon.ico', null, { okStatuses: [200, 304, 404], requireBody: false });
+  get('/favicon.ico', publicFaviconLatency, { okStatuses: FAVICON_REQUIRED ? [200, 304] : [200, 304, 404], requireBody: false });
   sleep(0.5);
 }

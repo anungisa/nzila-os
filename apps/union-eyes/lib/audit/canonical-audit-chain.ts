@@ -1,7 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { isIP } from 'node:net'
 import { sql } from 'drizzle-orm'
+import { currentStateContextEnabled } from '@/lib/auth/canonical-bootstrap'
 import type { RLSTx } from '@/lib/db/with-rls-context'
+import { databaseResultRows } from '@/lib/db/result-rows'
 
 export interface CanonicalAuditEntry {
   organizationId: string
@@ -32,6 +34,25 @@ function pythonJson(value: unknown): string {
     return `{${entries.map(([key, item]) => `${pythonString(key)}: ${pythonJson(item)}`).join(', ')}}`
   }
   throw new Error('UE_AUDIT_UNSERIALIZABLE_VALUE')
+}
+
+/**
+ * Numbers whose encoding here equals what backend/core/services.py#verify_audit_chain recomputes after the value has
+ * round-tripped through PostgreSQL jsonb into Python: integers below 1e21 and non-integers of magnitude at least 1e-4.
+ * Outside it the two disagree (PostgreSQL expands 1e+21 to its digits, Python prints 1.5e-05 where this prints
+ * 0.000015), so a new record would be unverifiable by the authoritative verifier. Encoding stays unchanged for
+ * recomputing existing records; new chain records refuse such values instead of being sealed divergently.
+ */
+export function crossLanguageCanonicalNumber(value: number): boolean {
+  if (!Number.isFinite(value)) return false
+  return Number.isInteger(value) ? Math.abs(value) < 1e21 : Math.abs(value) >= 1e-4
+}
+
+function requireCrossLanguageCanonicalNumbers(value: unknown): void {
+  if (typeof value === 'number') {
+    if (!crossLanguageCanonicalNumber(value)) throw new Error('UE_AUDIT_NUMBER_OUTSIDE_CROSS_LANGUAGE_DOMAIN')
+  } else if (Array.isArray(value)) value.forEach(requireCrossLanguageCanonicalNumbers)
+  else if (value && typeof value === 'object') Object.values(value).forEach(requireCrossLanguageCanonicalNumbers)
 }
 
 // Canonical Django evidence models use the same Python JSON encoding for their
@@ -120,6 +141,7 @@ async function appendPartitionAuditLog(
     throw new Error('UE_AUDIT_RECORD_ID_INVALID')
   }
   const details = JSON.parse(JSON.stringify(entry.details)) as Record<string, unknown>
+  requireCrossLanguageCanonicalNumbers(details)
   const resourceId = entry.resourceId ?? null
   const userId = entry.userId ?? null
   const action = entry.action.slice(0, 100)
@@ -132,11 +154,20 @@ async function appendPartitionAuditLog(
   const partition = entry.organizationId === null
     ? sql`organization_id IS NULL`
     : sql`organization_id = ${entry.organizationId}::uuid`
-  const latest = (await tx.execute(
-    sql`SELECT content_hash FROM public.audit_logs
+  // Confidential audit rows remain hidden from the caller. The source-owned
+  // bounded reader exposes only the partition hash; the advisory lock above
+  // and the audit INSERT below stay in this same transaction.
+  const canonical = currentStateContextEnabled()
+  const latest = databaseResultRows<{ content_hash: string | null }>(await tx.execute(canonical
+    ? sql`SELECT public.ue_canonical_audit_chain_head(${entry.organizationId}::uuid) AS content_hash`
+    : sql`SELECT content_hash FROM public.audit_logs
         WHERE ${partition}
         ORDER BY created_at DESC, id DESC LIMIT 1`,
-  )) as unknown as { content_hash: string | null }[]
+  ))
+  if (latest.length > 1 || (canonical && latest.length !== 1) || latest.some(row =>
+    !Object.hasOwn(row, 'content_hash') || (row.content_hash !== null &&
+      (typeof row.content_hash !== 'string' || !/^[0-9a-f]{64}$/.test(row.content_hash)))))
+    throw new Error('UE_AUDIT_CHAIN_HEAD_INVALID')
   const previousHash = latest[0]?.content_hash ?? null
   const contentHash = canonicalAuditContentHash({
     action,
