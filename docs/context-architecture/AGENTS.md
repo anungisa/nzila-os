@@ -32,4 +32,4 @@ Use [agent continuity contract](workstreams/agent-continuity-contract.md) and th
 
 ## Consolidated qualification
 
-Use [Batch 05 execution protocol](batch05-qualification-execution.md) and `node tooling/scripts/context-qualification.mjs` in a clean authorized checkout. Use `--repo-checks` for the existing required repository checks with approved dependencies. The local private receipt records command outcomes only; consult the canonical qualification register and independent authority/evidence requirements before acceptance.
+Use [Batch 05 execution protocol](batch05-qualification-execution.md) and `node tooling/scripts/context-qualification.mjs`, which qualifies the committed candidate in its own verified disposable checkout (`--in-place` is diagnostic only and never passes). Use `--repo-checks` for the existing required repository checks with approved dependencies. The local private receipt records command outcomes only; consult the canonical qualification register and independent authority/evidence requirements before acceptance.

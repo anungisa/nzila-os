@@ -71,6 +71,14 @@ const IV_LENGTH = 16; // 128 bits for AES-GCM
 const _AUTH_TAG_LENGTH = 16; // 128 bits authentication tag
 const KEY_LENGTH = 32; // 256 bits for AES-256
 
+const ENCRYPTION_INIT_RETRY_BASE_MS = Math.max(0, parseInt(process.env.ENCRYPTION_INIT_RETRY_BASE_MS || '1000', 10));
+const ENCRYPTION_INIT_RETRY_MAX_MS = Math.max(
+  ENCRYPTION_INIT_RETRY_BASE_MS,
+  parseInt(process.env.ENCRYPTION_INIT_RETRY_MAX_MS || '60000', 10),
+);
+
+export type EncryptionInitializationState = 'idle' | 'initializing' | 'ready' | 'failed';
+
 /**
  * Key metadata for rotation tracking
  */
@@ -117,14 +125,70 @@ class EncryptionService {
     if (process.env.NEXT_PHASE !== 'phase-production-build') this.startInitialization();
   }
 
+  private initializationFailures = 0;
+  private initializationRetryAt = 0;
+  private initializationState: EncryptionInitializationState = 'idle';
+
+  /**
+   * Single-flight initialisation with bounded recovery (CR-17). A rejected
+   * attempt is held only until its backoff window expires; the next caller
+   * after that starts exactly one fresh attempt. Failure never installs a
+   * substitute key: production stays fail-closed until real key material loads.
+   */
   private startInitialization(): Promise<void> {
+    if (this.initialization && this.initializationState === 'failed' && Date.now() >= this.initializationRetryAt) {
+      this.initialization = null;
+    }
     if (!this.initialization) {
-      this.initialization = this.initialize();
-      this.initialization.catch(error => {
-        logger.error('Failed to initialize encryption service', error as Error);
-      });
+      this.initializationState = 'initializing';
+      this.resetVaultClients();
+      const attempt = this.initialize().then(
+        () => {
+          this.initializationFailures = 0;
+          this.initializationRetryAt = 0;
+          this.initializationState = this.initialized ? 'ready' : 'failed';
+          if (!this.initialized) this.scheduleInitializationRetry();
+        },
+        (error: unknown) => {
+          this.initialized = false;
+          this.initializationState = 'failed';
+          this.scheduleInitializationRetry();
+          logger.error('Failed to initialize encryption service', error as Error, {
+            consecutiveFailures: this.initializationFailures,
+            retryAt: new Date(this.initializationRetryAt).toISOString(),
+          });
+          throw error;
+        },
+      );
+      attempt.catch(() => undefined);
+      this.initialization = attempt;
     }
     return this.initialization;
+  }
+
+  private scheduleInitializationRetry(): void {
+    this.initializationFailures += 1;
+    const backoff = Math.min(
+      ENCRYPTION_INIT_RETRY_BASE_MS * 2 ** (this.initializationFailures - 1),
+      ENCRYPTION_INIT_RETRY_MAX_MS,
+    );
+    this.initializationRetryAt = Date.now() + backoff;
+  }
+
+  private resetVaultClients(): void {
+    this.keyClient = null;
+    this.cryptoClient = null;
+    this.vaultKeyId = null;
+    this.credential = null;
+  }
+
+  /** Observable readiness transition for health surfaces; contains no key material. */
+  initializationStatus(): { state: EncryptionInitializationState; consecutiveFailures: number; retryAt: string | null } {
+    return {
+      state: this.initializationState,
+      consecutiveFailures: this.initializationFailures,
+      retryAt: this.initializationRetryAt ? new Date(this.initializationRetryAt).toISOString() : null,
+    };
   }
 
   /** Readiness probe: true only when key material is initialised. Never rotates keys or throws. */

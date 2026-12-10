@@ -256,6 +256,7 @@ jobs:
           mkdir -p "${RUNNER_TEMP}/ue-k6"
           k6 run \
             --env PROFILE=ci \
+            --env FAVICON_REQUIRED=1 \
             --env BASE_URL="http://127.0.0.1:${{ matrix.port }}" \
             --summary-export="${RUNNER_TEMP}/ue-k6/k6-summary.json" \
             tests/load/smoke.js

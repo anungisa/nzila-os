@@ -402,6 +402,8 @@ async function up() {
     psqlFile(PLATFORM_DB, join(ROOT, 'migrations/platform/20260502_nar_phase3_hardening.sql'))
     psqlFile(PLATFORM_DB, join(ROOT, 'tooling/sql/ue-runtime-sandbox-nar-relax.sql'))
   }
+  // Idempotent; also brings a reused platform database up to the linear-chain guard.
+  psqlFile(PLATFORM_DB, join(ROOT, 'migrations/platform/20261210_nar_chain_linearity.sql'))
 
   await provisionNarLogin()
 

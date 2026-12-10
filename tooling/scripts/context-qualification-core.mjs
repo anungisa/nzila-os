@@ -4,7 +4,23 @@ export const REQUIRED_CHECKS = Object.freeze(['skills','regression','assurance',
 // check after it, and no other required check may be lost behind it.
 export const REPO_CHECKS = Object.freeze(['lint','typecheck','test-fast','governance-audit','validate-docs'])
 /** Why a check did not pass. A timeout or a missing tool is an environment finding, not evidence that the candidate is defective. */
-export const CHECK_OUTCOMES = Object.freeze(['PASSED','COMMAND_FAILED','TIMED_OUT','ENVIRONMENT_ERROR','GENERATED_ARTIFACTS','UNEXPECTED_MUTATION','UNBOUND_OUTPUT','NOT_RUN'])
+export const CHECK_OUTCOMES = Object.freeze(['PASSED','COMMAND_FAILED','TIMED_OUT','ENVIRONMENT_ERROR','GENERATED_ARTIFACTS','UNEXPECTED_MUTATION','UNBOUND_OUTPUT','TEST_COUNT_UNPROVEN','NOT_RUN'])
+/**
+ * Checks whose pass must be backed by an executed-test denominator parsed from their own output, not exit status alone.
+ * `minimum` is the floor of executed tests: a suite silently dropped from the run lowers the count below it.
+ */
+export const TEST_DENOMINATORS = Object.freeze({ regression: Object.freeze({ format: 'tap', minimum: 91 }) })
+/** Parses the node:test TAP summary. Returns null when the summary is absent or incomplete. */
+export function parseTapSummary(output) {
+  const field = name => { const m = new RegExp('^# ' + name + ' (\\d+)$', 'm').exec(output); return m ? Number(m[1]) : null }
+  const counts = Object.fromEntries(['tests','pass','fail','cancelled','skipped','todo'].map(n => [n, field(n)]))
+  return Object.values(counts).every(v => v !== null) ? counts : null
+}
+/** A denominator proves the run only when every counted test executed and passed, at or above the declared floor. */
+export function denominatorProven(counts, minimum) {
+  return Boolean(counts) && counts.tests >= minimum && counts.pass === counts.tests &&
+    counts.fail === 0 && counts.cancelled === 0 && counts.skipped === 0 && counts.todo === 0
+}
 /**
  * Tracked outputs a repository check is known to regenerate, with the generator that writes them. A change confined to its own
  * check's declared outputs is recorded and reconciled (the candidate's committed copies are stale; the check does not pass);
@@ -28,12 +44,13 @@ export function reconcileGenerated(check, changes) {
   return {generated, unexpected, rerunnable: declared.some(g => g.rerun)}
 }
 /** Classifies one finished command: exit status, spawn error, signal, output binding and worktree effect. */
-export function classifyCheck({exitCode, errorCode = null, signal = null, bound = true, changedPaths = [], unexpectedPaths = changedPaths}) {
+export function classifyCheck({exitCode, errorCode = null, signal = null, bound = true, changedPaths = [], unexpectedPaths = changedPaths, counted = true}) {
   if (errorCode === 'ETIMEDOUT' || signal === 'SIGKILL' && exitCode === null) return 'TIMED_OUT'
   if (errorCode) return 'ENVIRONMENT_ERROR'
   if (unexpectedPaths.length) return 'UNEXPECTED_MUTATION'
   if (exitCode !== 0) return 'COMMAND_FAILED'
   if (!bound) return 'UNBOUND_OUTPUT'
+  if (!counted) return 'TEST_COUNT_UNPROVEN'
   if (changedPaths.length) return 'GENERATED_ARTIFACTS'
   return 'PASSED'
 }
@@ -61,6 +78,7 @@ export function summarizeQualification({candidate, finalHead, initialClean, fina
   if (outcomes.GENERATED_ARTIFACTS) reasons.push('GENERATED_ARTIFACTS_CHANGED')
   if (outcomes.UNEXPECTED_MUTATION) reasons.push('UNEXPECTED_WORKTREE_MUTATION')
   if (outcomes.UNBOUND_OUTPUT) reasons.push('OUTPUT_NOT_CANDIDATE_BOUND')
+  if (outcomes.TEST_COUNT_UNPROVEN) reasons.push('TEST_DENOMINATOR_NOT_PROVEN')
   if (missing.length) reasons.push('CHECK_NOT_RUN')
   const localExecution = reasons.length ? failed.length || !initialClean || !finalClean || candidate !== finalHead ? 'FAIL' : 'INCOMPLETE' : 'PASS'
   return {candidate, finalHead, initialClean, finalClean, localExecution, qualification:'NOT_PROVEN', authority:'discovery-only', executionAllowed:false, missing, failed, reasons, outcomes,

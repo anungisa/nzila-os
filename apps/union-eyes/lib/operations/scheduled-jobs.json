@@ -50,6 +50,12 @@
       "baseOperationalCadenceMinutes": 30
     },
     {
+      "code": "proofs",
+      "path": "/api/cron/decision-proof-settlement",
+      "schedule": "*/10 * * * *",
+      "timeoutSeconds": 300
+    },
+    {
       "code": "sigexp",
       "path": "/api/cron/signature-expiry",
       "schedule": "*/30 * * * *",

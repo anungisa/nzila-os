@@ -697,6 +697,7 @@
     "contactSteward": "Contacter le représentant",
     "submitSuccess": "Dossier créé avec succès !",
     "submitSuccessMessage": "Votre dossier a été reçu et attribué à un représentant syndical.",
+    "submitEvidencePending": "Votre dossier est déposé. Sa vérification est toujours en cours; vous n’avez pas à le soumettre de nouveau.",
     "redirecting": "Redirection vers vos dossiers...",
     "transcriptionFailed": "Nous n'avons pas pu transcrire cet enregistrement. Veuillez saisir votre description.",
     "microphoneAccessDenied": "Impossible d'accéder au microphone. Veuillez autoriser l'accès au microphone et réessayer.",

@@ -1,11 +1,14 @@
 /**
  * Platform NAR decision proofs live in a separate database from the case transaction, so they cannot commit
- * atomically with it. Each governed mutation instead records a proof obligation (a deterministic decision id) in its
- * own transaction; the proof is then settled idempotently: the platform ledger's unique decision_record_id admits
- * one record per obligation, and a failed or interrupted settlement is repaired by any later settlement attempt.
+ * atomically with it. Each governed mutation instead commits, in its own transaction, an immutable decision envelope:
+ * the exact decision authorized at business-transaction time, bound by digest. Settlement seals that envelope into the
+ * platform ledger; it never re-evaluates the decision against the policy, authority or registry current at settlement
+ * time (CR-12). The ledger's unique decision_record_id admits one record per envelope, and an existing record counts as
+ * settlement only when it matches the envelope field for field and carries a valid seal signature.
  */
 import { createHash } from 'node:crypto'
-import { enforceDecision, type DecisionEvaluationResult, type EnforceDecisionRequest } from '@nzila/decision-core'
+import { evaluateDecision, getDecisionType, type DecisionEvaluationResult, type DecisionRecord, type EvaluateDecisionRequest } from '@nzila/decision-core'
+import { canonicalStringify, getNarSigningSecret, signNarHash } from '@nzila/nar'
 import { platformDb } from '@nzila/db/platform'
 import { auditRecords } from '@nzila/db/schema'
 import { eq } from 'drizzle-orm'
@@ -13,8 +16,23 @@ import { logger } from '@/lib/logger'
 import { createPlatformNarProofAdapter } from './platform-nar-proof'
 
 export const PLATFORM_DECISION_PROOF_SYSTEM = 'platform-nar'
+export const PLATFORM_DECISION_ENVELOPE_VERSION = 'ue.platform-decision-envelope.v1'
 
 export type PlatformDecisionObligation = { system: typeof PLATFORM_DECISION_PROOF_SYSTEM; decisionId: string }
+
+export type PlatformDecisionEnvelope = PlatformDecisionObligation & {
+  version: typeof PLATFORM_DECISION_ENVELOPE_VERSION
+  decisionType: string
+  actionType: string
+  /** The authorized decision exactly as evaluated inside the business transaction; carries no proof. */
+  decision: DecisionRecord
+  /** sha256(canonicalStringify(decision.input)) — identical to the NAR record's inputHash. */
+  inputDigest: string
+  /** sha256(canonicalStringify(decision.outcome)) — identical to the NAR record's outcomeHash. */
+  outcomeDigest: string
+  provenance: { operation: string; identity: string }
+  envelopeDigest: string
+}
 
 /** A stable UUID-shaped decision id for one governed act; the same act always yields the same id. */
 export function platformDecisionId(decisionType: string, identity: string): string {
@@ -27,23 +45,102 @@ export function platformDecisionObligation(decisionType: string, identity: strin
   return { system: PLATFORM_DECISION_PROOF_SYSTEM, decisionId: platformDecisionId(decisionType, identity) }
 }
 
-export function readPlatformDecisionObligation(value: unknown): PlatformDecisionObligation | null {
-  const candidate = value as Partial<PlatformDecisionObligation> | null | undefined
-  return candidate?.system === PLATFORM_DECISION_PROOF_SYSTEM && typeof candidate.decisionId === 'string'
-    ? { system: PLATFORM_DECISION_PROOF_SYSTEM, decisionId: candidate.decisionId } : null
+const sha256 = (value: unknown) => createHash('sha256').update(canonicalStringify(value)).digest('hex')
+
+function envelopeDigest(envelope: Omit<PlatformDecisionEnvelope, 'envelopeDigest'>): string {
+  return createHash('sha256').update(`${PLATFORM_DECISION_ENVELOPE_VERSION}|${canonicalStringify(envelope)}`).digest('hex')
+}
+
+export class PlatformDecisionNotAuthorized extends Error {
+  constructor(readonly evaluation: ReturnType<typeof evaluateDecision>) { super('UE_PLATFORM_DECISION_NOT_AUTHORIZED') }
+}
+
+/**
+ * Evaluate the governed act with the authority the caller's transaction has verified and, only when approved, freeze
+ * the resulting decision into an envelope the caller commits with its business mutation. A refusal throws with the
+ * non-finalized evaluation so the caller can roll back and record the refusal under its own semantics.
+ */
+export function authorizePlatformDecision(
+  decisionType: string,
+  identity: string,
+  request: Omit<EvaluateDecisionRequest, 'decisionId' | 'decisionType'> & { actionType: string },
+  provenance: { operation: string },
+): PlatformDecisionEnvelope {
+  const obligation = platformDecisionObligation(decisionType, identity)
+  const evaluation = evaluateDecision({ ...request, decisionType, decisionId: obligation.decisionId })
+  if (!evaluation.allowed || evaluation.decision.outcome.status !== 'approved') throw new PlatformDecisionNotAuthorized(evaluation)
+  const decision = JSON.parse(JSON.stringify(evaluation.decision)) as DecisionRecord
+  const body: Omit<PlatformDecisionEnvelope, 'envelopeDigest'> = {
+    ...obligation, version: PLATFORM_DECISION_ENVELOPE_VERSION, decisionType: evaluation.decisionType,
+    actionType: request.actionType, decision, inputDigest: sha256(decision.input), outcomeDigest: sha256(decision.outcome),
+    provenance: { operation: provenance.operation, identity },
+  }
+  return { ...body, envelopeDigest: envelopeDigest(body) }
+}
+
+export type EnvelopeRead =
+  | { kind: 'envelope'; envelope: PlatformDecisionEnvelope }
+  | { kind: 'legacy'; obligation: PlatformDecisionObligation }
+  | { kind: 'tampered'; decisionId: string | null; reason: string }
+  | { kind: 'none' }
+
+/** Read a committed envelope and verify every digest; a mismatch is reported, never repaired or re-derived. */
+export function readPlatformDecisionEnvelope(value: unknown): EnvelopeRead {
+  const candidate = value as Partial<PlatformDecisionEnvelope> | null | undefined
+  if (candidate?.system !== PLATFORM_DECISION_PROOF_SYSTEM || typeof candidate.decisionId !== 'string') return { kind: 'none' }
+  if (candidate.version === undefined) return { kind: 'legacy', obligation: { system: PLATFORM_DECISION_PROOF_SYSTEM, decisionId: candidate.decisionId } }
+  const { decisionId } = candidate
+  if (candidate.version !== PLATFORM_DECISION_ENVELOPE_VERSION) return { kind: 'tampered', decisionId, reason: 'ENVELOPE_VERSION_UNKNOWN' }
+  const { envelopeDigest: recorded, ...body } = candidate as PlatformDecisionEnvelope
+  if (!body.decision || body.decision.id !== decisionId) return { kind: 'tampered', decisionId, reason: 'DECISION_ID_MISMATCH' }
+  if (body.inputDigest !== sha256(body.decision.input)) return { kind: 'tampered', decisionId, reason: 'INPUT_DIGEST_MISMATCH' }
+  if (body.outcomeDigest !== sha256(body.decision.outcome)) return { kind: 'tampered', decisionId, reason: 'OUTCOME_DIGEST_MISMATCH' }
+  if (body.decision.outcome.status !== 'approved') return { kind: 'tampered', decisionId, reason: 'OUTCOME_NOT_APPROVED' }
+  if (recorded !== envelopeDigest(body)) return { kind: 'tampered', decisionId, reason: 'ENVELOPE_DIGEST_MISMATCH' }
+  return { kind: 'envelope', envelope: candidate as PlatformDecisionEnvelope }
 }
 
 export type PlatformDecisionSettlement =
-  | { status: 'recorded'; decisionId: string; result: DecisionEvaluationResult }
-  | { status: 'already_recorded'; decisionId: string; auditRecordId: string }
+  | { status: 'recorded'; decisionId: string; result: Pick<DecisionEvaluationResult, 'decision'> }
+  | { status: 'already_recorded'; decisionId: string; auditRecordId: string; decision: DecisionRecord; sealVerification: 'current_key' | 'historical_key' }
   | { status: 'pending'; decisionId: string }
+  | { status: 'reconciliation_required'; decisionId: string | null; reason: string; mismatches?: readonly string[] }
 
-type SettlementRequest = Omit<EnforceDecisionRequest, 'proofAdapter' | 'decisionId' | 'emitAuditPayload'>
+type LedgerRow = typeof auditRecords.$inferSelect
 
-async function recordedProof(decisionId: string): Promise<string | null> {
-  const [row] = await platformDb.select({ id: auditRecords.id }).from(auditRecords)
-    .where(eq(auditRecords.decisionRecordId, decisionId)).limit(1)
-  return row?.id ?? null
+async function recordedProof(decisionId: string): Promise<LedgerRow | null> {
+  const [row] = await platformDb.select().from(auditRecords).where(eq(auditRecords.decisionRecordId, decisionId)).limit(1)
+  return row ?? null
+}
+
+/** Compare a ledger record with the envelope it claims to settle. Returns the mismatching bindings (empty = match). */
+export async function ledgerRecordMismatches(row: LedgerRow, envelope: PlatformDecisionEnvelope): Promise<{ mismatches: string[]; keyStatus: 'current_key' | 'historical_key' }> {
+  const d = envelope.decision
+  const expected: Record<string, unknown> = {
+    decisionRecordId: envelope.decisionId, organizationId: d.organizationId, resourceType: d.resourceType,
+    resourceId: d.resourceId, actorId: d.actor.id, actorType: d.actor.type, decisionType: envelope.decisionType,
+    actionType: envelope.actionType, policyId: d.policy.id, policyVersion: d.policy.version,
+    inputHash: envelope.inputDigest, outcomeHash: envelope.outcomeDigest,
+  }
+  const mismatches = Object.entries(expected)
+    .filter(([key, value]) => (row as Record<string, unknown>)[key] !== value).map(([key]) => key)
+  const { proof: _proof, ...payloadDecision } = (row.payload ?? {}) as DecisionRecord
+  if (sha256(payloadDecision) !== sha256(d)) mismatches.push('payload')
+  const currentKeyId = process.env.NAR_SIGNING_KEY_ID ?? 'nar-default'
+  if (row.keyId !== currentKeyId) return { mismatches, keyStatus: 'historical_key' }
+  if (signNarHash(row.narHash, await getNarSigningSecret()) !== row.narSignature) mismatches.push('signature')
+  return { mismatches, keyStatus: 'current_key' }
+}
+
+async function verifiedExisting(row: LedgerRow, envelope: PlatformDecisionEnvelope): Promise<Exclude<PlatformDecisionSettlement, { status: 'pending' }>> {
+  const { mismatches, keyStatus } = await ledgerRecordMismatches(row, envelope)
+  if (mismatches.length > 0) {
+    logger.error('Platform decision ledger record conflicts with its committed envelope', undefined, {
+      decisionId: envelope.decisionId, auditRecordId: row.id, mismatches,
+    })
+    return { status: 'reconciliation_required', decisionId: envelope.decisionId, reason: 'LEDGER_RECORD_CONFLICT', mismatches }
+  }
+  return { status: 'already_recorded', decisionId: envelope.decisionId, auditRecordId: row.id, decision: envelope.decision, sealVerification: keyStatus }
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -51,41 +148,82 @@ function isUniqueViolation(error: unknown): boolean {
   return e?.code === '23505' || e?.cause?.code === '23505'
 }
 
-/** Record the obligation's proof at most once. Throws when the proof cannot be recorded. */
-export async function ensurePlatformDecisionProof(
-  obligation: PlatformDecisionObligation, request: SettlementRequest,
-): Promise<Exclude<PlatformDecisionSettlement, { status: 'pending' }>> {
-  const { decisionId } = obligation
-  const existing = await recordedProof(decisionId)
-  if (existing) return { status: 'already_recorded', decisionId, auditRecordId: existing }
+/** Seal the committed envelope at most once. Throws when the ledger cannot be reached; never re-authorizes. */
+export async function ensurePlatformDecisionProof(envelope: PlatformDecisionEnvelope): Promise<Exclude<PlatformDecisionSettlement, { status: 'pending' }>> {
+  const existing = await recordedProof(envelope.decisionId)
+  if (existing) return verifiedExisting(existing, envelope)
+  const entry = getDecisionType(envelope.decisionType)
+  if (!entry) return { status: 'reconciliation_required', decisionId: envelope.decisionId, reason: 'DECISION_TYPE_UNREGISTERED' }
+  const decision = JSON.parse(JSON.stringify(envelope.decision)) as DecisionRecord
   try {
-    const result = await enforceDecision({ ...request, decisionId, proofAdapter: createPlatformNarProofAdapter(), emitAuditPayload: true })
-    return { status: 'recorded', decisionId, result }
+    decision.proof = await createPlatformNarProofAdapter().createProof(decision, {
+      decisionType: envelope.decisionType, actionType: envelope.actionType, entry,
+    })
+    return { status: 'recorded', decisionId: envelope.decisionId, result: { decision } }
   } catch (error) {
-    // A concurrent settlement of the same obligation won the ledger's unique decision id.
+    // A concurrent settlement of the same envelope won the ledger's unique decision id; verify what it wrote.
     if (!isUniqueViolation(error)) throw error
-    const winner = await recordedProof(decisionId)
+    const winner = await recordedProof(envelope.decisionId)
     if (!winner) throw error
-    return { status: 'already_recorded', decisionId, auditRecordId: winner }
+    return verifiedExisting(winner, envelope)
   }
 }
 
-/** Settle after the business commit: a failure leaves the durable obligation pending for a later settlement. */
-export async function settlePlatformDecisionProof(
-  obligation: PlatformDecisionObligation, request: SettlementRequest,
-): Promise<PlatformDecisionSettlement> {
+/**
+ * Settle a committed obligation. A transport failure leaves it pending for the settlement worker; a tampered or
+ * pre-envelope obligation is surfaced for operator reconciliation and is never re-derived from a current request.
+ */
+export async function settlePlatformDecisionProof(committed: unknown): Promise<PlatformDecisionSettlement | null> {
+  const read = readPlatformDecisionEnvelope(committed)
+  if (read.kind === 'none') return null
+  if (read.kind === 'legacy') return { status: 'reconciliation_required', decisionId: read.obligation.decisionId, reason: 'LEGACY_OBLIGATION_WITHOUT_ENVELOPE' }
+  if (read.kind === 'tampered') {
+    logger.error('Committed platform decision envelope failed verification', undefined, { decisionId: read.decisionId, reason: read.reason })
+    return { status: 'reconciliation_required', decisionId: read.decisionId, reason: read.reason }
+  }
   try {
-    return await ensurePlatformDecisionProof(obligation, request)
+    return await ensurePlatformDecisionProof(read.envelope)
   } catch (error) {
     logger.error('Platform decision proof pending after commit', error as Error, {
-      decisionId: obligation.decisionId, decisionType: request.decisionType, resourceId: request.resourceId,
+      decisionId: read.envelope.decisionId, decisionType: read.envelope.decisionType, resourceId: read.envelope.decision.resourceId,
     })
-    return { status: 'pending', decisionId: obligation.decisionId }
+    return { status: 'pending', decisionId: read.envelope.decisionId }
   }
 }
 
-/** The client-facing settlement state; a pending obligation is retryable by resubmitting the same act. */
+export type EvidenceState = 'verified' | 'pending' | 'reconciliation_required'
+
+/** The client-facing evidence state. Neither non-verified state ever asks the member to resubmit. */
 export function proofSettlementStatus(settlement: PlatformDecisionSettlement) {
-  return { status: settlement.status === 'pending' ? 'pending' as const : 'recorded' as const, decisionId: settlement.decisionId,
-    ...(settlement.status === 'pending' ? { retryable: true } : {}) }
+  const state: EvidenceState = settlement.status === 'recorded' || settlement.status === 'already_recorded' ? 'verified'
+    : settlement.status === 'pending' ? 'pending' : 'reconciliation_required'
+  return {
+    state, status: state === 'verified' ? 'recorded' as const : state, decisionId: settlement.decisionId,
+    ...(settlement.status === 'already_recorded' ? { auditRecordId: settlement.auditRecordId } : {}),
+    ...(state === 'verified' ? {} : { resubmissionRequired: false }),
+  }
+}
+
+/** The authorized decision behind a settlement, whichever settlement attempt wrote the ledger record. */
+export function settledDecision(settlement: PlatformDecisionSettlement): DecisionRecord | null {
+  if (settlement.status === 'recorded') return settlement.result.decision
+  if (settlement.status === 'already_recorded') return settlement.decision
+  return null
+}
+
+/**
+ * Read-only evidence status of a committed envelope: never seals, never re-authorizes. A ledger record found for the
+ * decision is still verified against the envelope before it is reported as verified.
+ */
+export async function inspectPlatformDecisionProof(committed: unknown): Promise<PlatformDecisionSettlement | null> {
+  const read = readPlatformDecisionEnvelope(committed)
+  if (read.kind === 'none') return null
+  if (read.kind === 'legacy') return { status: 'reconciliation_required', decisionId: read.obligation.decisionId, reason: 'LEGACY_OBLIGATION_WITHOUT_ENVELOPE' }
+  if (read.kind === 'tampered') return { status: 'reconciliation_required', decisionId: read.decisionId, reason: read.reason }
+  try {
+    const row = await recordedProof(read.envelope.decisionId)
+    return row ? await verifiedExisting(row, read.envelope) : { status: 'pending', decisionId: read.envelope.decisionId }
+  } catch {
+    return { status: 'pending', decisionId: read.envelope.decisionId }
+  }
 }

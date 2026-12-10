@@ -594,6 +594,7 @@
     "contactSteward": "Contact Representative",
     "submitSuccess": "Caso Creato con Successo!",
     "submitSuccessMessage": "Il tuo caso è stato ricevuto e assegnato a un rappresentante sindacale.",
+    "submitEvidencePending": "Il tuo caso è stato registrato. La verifica è ancora in corso; non è necessario inviarlo di nuovo.",
     "redirecting": "Reindirizzamento ai tuoi casi...",
     "transcriptionFailed": "Non è stato possibile trascrivere la registrazione. Inserisci la descrizione manualmente.",
     "microphoneAccessDenied": "Impossibile accedere al microfono. Consenti l'accesso al microfono e riprova.",

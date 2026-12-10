@@ -18,10 +18,12 @@ vi.mock('@/lib/procedural-rules/case-workflow',()=>({prepareGrievanceWorkflowIn:
 vi.mock('@/lib/cases/formalization',()=>({completePrimaryFormalizationIn:vi.fn(async()=>undefined)}));
 vi.mock('@/lib/workflow-engine',()=>({updateClaimStatusById:m.updateStatus}))
 vi.mock('@/lib/audit/atomic-audit',()=>({persistAtomicAudit:m.audit}))
-vi.mock('@nzila/decision-core',()=>({enforceDecision:m.proof,evaluateDecision:m.evaluate}))
+// The real nonmutating evaluator, observed; only proof finalization is replaced.
+vi.mock('@nzila/decision-core',async original=>({...(await original<typeof import('@nzila/decision-core')>()),enforceDecision:m.proof,evaluateDecision:m.evaluate}))
 vi.mock('@/lib/audit/platform-decision-obligation',async original=>({...(await original<typeof import('@/lib/audit/platform-decision-obligation')>()),settlePlatformDecisionProof:m.settle}))
-vi.mock('@nzila/nar',()=>({createNarProofAdapter:vi.fn(),getNarSigningSecret:vi.fn()}))
+vi.mock('@nzila/nar',async original=>({...(await original<typeof import('@nzila/nar')>()),createNarProofAdapter:vi.fn(),getNarSigningSecret:vi.fn()}))
 vi.mock('@nzila/db/platform',()=>({platformDb:{}}))
+const realDecisionCore=await vi.importActual<typeof import('@nzila/decision-core')>('@nzila/decision-core')
 const {POST}=await import('../cases/[caseId]/escalate/route')
 const request=()=>new NextRequest(`http://localhost/api/cases/${caseId}/escalate`,{method:'POST',body:JSON.stringify({notes:'private legal reason',priority:'high'})})
 const baseClaim={claimId:caseId,id:'internal',organizationId:org,status:'investigation',claimType:'grievance_pay',
@@ -40,8 +42,8 @@ beforeEach(()=>{
  m.withRLS.mockImplementation(async fn=>fn(tx))
  m.insert.mockImplementation(()=>({values:(value:unknown)=>{m.insertValues(value);return {returning:async()=>[{id:caseId,grievanceNumber:'GRV-1'}],then:(yes:(v:unknown)=>unknown)=>Promise.resolve(undefined).then(yes)}}}))
  m.update.mockReturnValue({set:(value:unknown)=>{m.updateSet(value);return {where:async()=>[]}}})
- m.evaluate.mockReturnValue({allowed:true,decision:{id:'evaluation'}})
- m.settle.mockImplementation(async(obligation:{decisionId:string})=>({status:'recorded',decisionId:obligation.decisionId,result:{allowed:true,decision:{id:obligation.decisionId}}}))
+ m.evaluate.mockImplementation(realDecisionCore.evaluateDecision)
+ m.settle.mockImplementation(async(committed?:{decisionId:string})=>committed?.decisionId?({status:'recorded',decisionId:committed.decisionId,result:{decision:{id:committed.decisionId}}}):null)
 })
 describe('escalation preserves one logical kernel case',()=>{
  it('refuses a missing case reference',async()=>{expect((await POST(request(),{params:{}}) as Response).status).toBe(400)})
@@ -101,28 +103,34 @@ describe('escalation preserves one logical kernel case',()=>{
   const response=await POST(request()) as {decision:{id:string},decisionProof:{status:string,decisionId:string}}
   expect(m.proof).not.toHaveBeenCalled()
   expect(m.evaluate.mock.invocationCallOrder[0]).toBeLessThan(m.insert.mock.invocationCallOrder[0])
-  const obligation=m.updateSet.mock.calls[0][0].metadata.escalationDecisionProof
-  expect(obligation).toEqual({system:'platform-nar',decisionId:expect.stringMatching(/^[0-9a-f-]{36}$/),reason:'private legal reason'})
-  expect(m.settle).toHaveBeenCalledOnce()
-  expect(m.settle).toHaveBeenCalledWith({system:'platform-nar',decisionId:obligation.decisionId},expect.objectContaining({resourceId:caseId,input:{caseId,reason:'private legal reason'}}))
-  expect(m.audit.mock.invocationCallOrder.at(-1)).toBeLessThan(m.settle.mock.invocationCallOrder[0])
-  expect(response.decisionProof).toEqual({status:'recorded',decisionId:obligation.decisionId})
+  const envelope=m.updateSet.mock.calls[0][0].metadata.escalationDecisionProof
+  expect(envelope).toMatchObject({system:'platform-nar',version:'ue.platform-decision-envelope.v1',decisionId:expect.stringMatching(/^[0-9a-f-]{36}$/),
+   decision:{resourceId:caseId,input:{caseId,reason:'private legal reason'},actor:{id:staff},outcome:{status:'approved'}}})
+  // The committed envelope is settled exactly; there is no second evaluation from the request.
+  expect(m.settle.mock.calls.at(-1)).toEqual([envelope])
+  expect(m.evaluate).toHaveBeenCalledOnce()
+  expect(m.audit.mock.invocationCallOrder.at(-1)).toBeLessThan(m.settle.mock.invocationCallOrder.at(-1)!)
+  expect(response.decisionProof).toMatchObject({state:'verified',status:'recorded',decisionId:envelope.decisionId})
+  expect(response.decision).toMatchObject({id:envelope.decisionId})
  })
  it('reports a committed escalation with an unsettled proof as 202 pending',async()=>{
-  m.settle.mockImplementationOnce(async(obligation:{decisionId:string})=>({status:'pending',decisionId:obligation.decisionId}))
+  m.settle.mockImplementation(async(committed?:{decisionId:string})=>committed?.decisionId?({status:'pending',decisionId:committed.decisionId}):null)
   const response=await POST(request()) as Response
   expect(response.status).toBe(202)
-  expect(await response.json()).toMatchObject({grievance:{id:caseId},decision:null,decisionProof:{status:'pending',retryable:true}})
+  expect(await response.json()).toMatchObject({grievance:{id:caseId},decisionProof:{state:'pending',resubmissionRequired:false}})
  })
  it('settles a committed escalation obligation with its committed reason when the escalation is retried',async()=>{
-  const {platformDecisionObligation}=await import('@/lib/audit/platform-decision-obligation')
-  const committed={...baseClaim,metadata:{escalationDecisionProof:{...platformDecisionObligation('union.case.escalated',caseId),reason:'original reason'}}}
+  const {authorizePlatformDecision}=await import('@/lib/audit/platform-decision-obligation')
+  const original=authorizePlatformDecision('union.case.escalated',caseId,{organizationId:org,resourceId:caseId,actionType:'case:escalate',
+   actor:{id:staff,type:'user',authorityScope:['case:escalate']},authorityScope:['case:escalate'],input:{caseId,reason:'original reason'},
+   policy:{id:'labour.case.escalation',version:'1.0.0',domain:'labour'}},{operation:'POST /api/cases/[caseId]/escalate'})
+  const committed={...baseClaim,metadata:{escalationDecisionProof:original}}
   m.select.mockReset();const rows=[[committed],[committed],[{id:caseId}]];m.select.mockImplementation(()=>selection(rows.shift()??[]))
   const response=await POST(request()) as Response
   expect(response.status).toBe(422)
-  expect((await response.json()).decisionProof).toMatchObject({status:'recorded'})
+  expect((await response.json()).decisionProof).toMatchObject({state:'verified',status:'recorded'})
   expect(m.settle).toHaveBeenCalledOnce()
-  expect(m.settle.mock.calls[0][1]).toMatchObject({input:{caseId,reason:'original reason'}})
+  expect(m.settle.mock.calls[0][0]).toBe(original)
   expect(m.insert).not.toHaveBeenCalled()
  })
 })

@@ -12,7 +12,7 @@ import { CASE_HANDLER_ROLES } from '@/lib/cases/case-role-access';
  */
 
 import { NextResponse } from 'next/server';
-import { platformDecisionObligation, readPlatformDecisionObligation, settlePlatformDecisionProof, proofSettlementStatus } from '@/lib/audit/platform-decision-obligation';
+import { authorizePlatformDecision, PlatformDecisionNotAuthorized, settlePlatformDecisionProof, settledDecision, proofSettlementStatus, type PlatformDecisionEnvelope } from '@/lib/audit/platform-decision-obligation';
 import { z } from 'zod';
 import { withApi } from '@/lib/api/framework';
 import { claims } from '@/db/schema';
@@ -158,23 +158,26 @@ export const POST = withApi(
     const escalationReason = notes ?? 'escalated_to_grievance';
     const decideEscalation = (resourceId: string, proofAdapter: DecisionProofAdapter) =>
       enforceDecision({ ...escalationRequest(resourceId, escalationReason), proofAdapter, emitAuditPayload: true });
-    // Outside canonical mode the escalation commits a proof obligation for the separate platform NAR ledger, settled
-    // idempotently under one decision id per case after the commit.
-    const proofObligation = canonical ? null : platformDecisionObligation('union.case.escalated', claim.claimId);
-    const settleProof = (reason: string) =>
-      settlePlatformDecisionProof(proofObligation!, escalationRequest(claim.claimId, reason));
-
-    // A retry of a committed escalation settles its still-unsettled obligation with the reason it committed.
-    const committedObligation = (claim.metadata as Record<string, unknown> | null)?.escalationDecisionProof as
-      { reason?: unknown } | undefined;
-    const repaired = proofObligation && readPlatformDecisionObligation(committedObligation)?.decisionId === proofObligation.decisionId
-      ? await settleProof(typeof committedObligation?.reason === 'string' ? committedObligation.reason : escalationReason)
-      : null;
+    // A retry of a committed escalation settles the envelope that escalation committed; nothing is re-authorized.
+    const repaired = canonical ? null
+      : await settlePlatformDecisionProof((claim.metadata as Record<string, unknown> | null)?.escalationDecisionProof);
 
     // Policy is evaluated without emitting proof: the approved decision is only finalized with the governed mutation.
-    const preflightDecision = evaluateDecision(escalationRequest(claim.claimId, escalationReason));
+    // Outside canonical mode the evaluated decision is frozen into an immutable envelope (CR-12) that commits with the
+    // escalation and is the only thing ever sealed into the separate platform NAR ledger.
+    let envelope: PlatformDecisionEnvelope | null = null;
+    let preflightDecision = canonical ? evaluateDecision(escalationRequest(claim.claimId, escalationReason)) : null;
+    if (!canonical) {
+      try {
+        envelope = authorizePlatformDecision('union.case.escalated', claim.claimId,
+          escalationRequest(claim.claimId, escalationReason), { operation: 'POST /api/cases/[caseId]/escalate' });
+      } catch (error) {
+        if (!(error instanceof PlatformDecisionNotAuthorized)) throw error;
+        preflightDecision = error.evaluation;
+      }
+    }
 
-    if (!preflightDecision.allowed) {
+    if (preflightDecision && !preflightDecision.allowed) {
       return NextResponse.json(
         { success: false, error: 'Decision validation failed', decision: preflightDecision.decision },
         { status: 422 },
@@ -230,7 +233,7 @@ export const POST = withApi(
             escalatedGrievanceId: g.id,
             escalatedGrievanceNumber: g.grievanceNumber,
             escalationKernelIdentity: lockedClaim.claimId,
-            ...(proofObligation ? { escalationDecisionProof: { ...proofObligation, reason: escalationReason } } : {}),
+            ...(envelope ? { escalationDecisionProof: envelope } : {}),
           },
         })
         .where(and(eq(claims.claimId, lockedClaim.claimId), eq(claims.organizationId, orgId)));
@@ -290,7 +293,7 @@ export const POST = withApi(
 
     const grievance = escalationResult.grievance;
 
-    const settlement = escalationResult.canonicalDecision ? null : await settleProof(escalationReason);
+    const settlement = escalationResult.canonicalDecision ? null : await settlePlatformDecisionProof(envelope);
     const response = {
       claim: { claimId: claim.claimId, status: 'resolved', resolutionOutcome: 'escalated_to_grievance' },
       grievance: {
@@ -300,10 +303,10 @@ export const POST = withApi(
         type: grievance.type,
       },
       decision: escalationResult.canonicalDecision?.decision
-        ?? (settlement?.status === 'recorded' ? settlement.result.decision : null),
+        ?? (settlement ? settledDecision(settlement) ?? envelope?.decision ?? null : null),
       ...(settlement ? { decisionProof: proofSettlementStatus(settlement) } : {}),
     };
     // The escalation committed; an unsettled proof is reported as pending, never as a failed escalation.
-    return settlement?.status === 'pending' ? NextResponse.json(response, { status: 202 }) : response;
+    return settlement && proofSettlementStatus(settlement).state !== 'verified' ? NextResponse.json(response, { status: 202 }) : response;
   },
 );

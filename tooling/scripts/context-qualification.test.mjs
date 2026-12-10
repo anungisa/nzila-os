@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {REQUIRED_CHECKS, REPO_CHECKS, classifyCheck, summarizeQualification} from './context-qualification-core.mjs'
+const FIXTURE_FLOOR={regression:{format:'tap',minimum:11}}
 const candidate='a'.repeat(40), other='b'.repeat(40)
 const fixture=()=>({candidate,finalHead:candidate,initialClean:true,finalClean:true,checks:REQUIRED_CHECKS.map(id=>({id,status:'PASS',exitCode:0,candidate}))})
 test('all local checks pass but never qualify or grant execution',()=>{const r=summarizeQualification(fixture());assert.equal(r.localExecution,'PASS');assert.equal(r.qualification,'NOT_PROVEN');assert.equal(r.executionAllowed,false)})
@@ -51,7 +52,7 @@ test('qualify runs every check end to end in a synthetic repository and classifi
   const {tmpdir}=await import('node:os')
   const {join}=await import('node:path')
   const {execFileSync}=await import('node:child_process')
-  const {qualify}=await import('./context-qualification.mjs')
+  const {qualifyIsolated:qualify}=await import('./context-qualification.mjs')
   const root=realpathSync(mkdtempSync(join(tmpdir(),'nzila-qualify-')))
   try{
     const g=(...a)=>execFileSync('git',a,{cwd:root,encoding:'utf8'})
@@ -66,13 +67,14 @@ test('qualify runs every check end to end in a synthetic repository and classifi
     writeFileSync(join(root,'tooling/scripts/context-knowledge.mjs'),bound+'\n')
     writeFileSync(join(root,'report.md'),'original\n')
     g('add','-A');g('commit','-qm','fixture')
-    const passed=await qualify(root)
-    assert.equal(passed.report.localExecution,'PASS')
+    const passed=await qualify(root,{denominators:FIXTURE_FLOOR})
+    assert.equal(passed.report.localExecution,'PASS');assert.equal(passed.report.isolation.mode,'DISPOSABLE_CHECKOUT')
     assert.deepEqual(passed.report.checks.map(c=>c.outcome),['PASSED','PASSED','PASSED','PASSED','PASSED'])
+    assert.deepEqual(passed.report.checks.find(c=>c.id==='regression').testDenominator.counts,{tests:11,pass:11,fail:0,cancelled:0,skipped:0,todo:0})
     // The last discovery check rewrites a tracked report it does not declare: an unexplained mutation, never a pass.
     writeFileSync(join(root,'tooling/scripts/context-knowledge.mjs'),"import {writeFileSync} from 'node:fs';writeFileSync('report.md','rewritten\\n');"+bound+'\n')
     g('commit','-qam','rewrite')
-    const generated=await qualify(root)
+    const generated=await qualify(root,{denominators:FIXTURE_FLOOR})
     const knowledge=generated.report.checks.find(c=>c.id==='knowledge')
     assert.equal(knowledge.outcome,'UNEXPECTED_MUTATION')
     assert.deepEqual(knowledge.changedPaths,['report.md'])
@@ -136,7 +138,7 @@ test('declared generated outputs are kept as evidence, tested for a fixed point 
     // A package-manager stand-in outside the repository that runs the named package.json script, so no host tool is assumed.
     const shim=join(mkdtempSync(join(tmpdir(),'nzila-pm-')),'pm.mjs')
     writeFileSync(shim,"import {execSync} from 'node:child_process';import {readFileSync} from 'node:fs';execSync(JSON.parse(readFileSync('package.json','utf8')).scripts[process.argv[2]],{stdio:'inherit'})\n")
-    const {report,evidenceDir}=await qualify(root,{repoChecks:true,packageManager:[process.execPath,shim]})
+    const {report,evidenceDir}=await qualify(root,{denominators:FIXTURE_FLOOR,repoChecks:true,packageManager:[process.execPath,shim]})
     const byId=Object.fromEntries(report.checks.map(c=>[c.id,c]))
     assert.equal(byId['test-fast'].outcome,'GENERATED_ARTIFACTS');assert.equal(byId['test-fast'].reconciliation.fixedPoint,'NOT_EVALUATED');assert.equal(byId['test-fast'].reconciliation.restored,true)
     assert.equal(byId['test-fast'].reconciliation.generated[0].before,g('rev-parse',candidate+':artifacts/ue-v2-local-vault-accepted.json').trim())
@@ -177,8 +179,10 @@ test('ignored source refuses admission, a held worktree refuses a second qualifi
     const lock=join(root,'.git/nzila-icm-qualification.lock');writeFileSync(lock,'{"owner":"other"}\n')
     await assert.rejects(qualify(root),/owned by another qualification/);assert.equal(readFileSync(lock,'utf8'),'{"owner":"other"}\n');rmSync(lock)
     const probe=join(mkdtempSync(join(tmpdir(),'nzila-env-')),'probe')
-    const {report,evidenceDir}=await qualify(root,{env:{...process.env,NZILA_ENV_PROBE:probe}})
-    assert.equal(report.checks[0].outcome,'PASSED');assert.equal(readFileSync(probe,'utf8'),'seen');assert.equal(report.localExecution,'PASS')
+    const {report,evidenceDir}=await qualify(root,{denominators:FIXTURE_FLOOR,env:{...process.env,NZILA_ENV_PROBE:probe}})
+    assert.equal(report.checks[0].outcome,'PASSED');assert.equal(readFileSync(probe,'utf8'),'seen')
+    // The cooperative lock is a safeguard, not isolation: an in-place run can never report a local pass.
+    assert.equal(report.localExecution,'INCOMPLETE');assert.ok(report.reasons.includes('NOT_ISOLATED'));assert.equal(report.isolation.mode,'IN_PLACE_COOPERATIVE_LOCK')
     assert.throws(()=>readFileSync(lock),/ENOENT/)
     rmSync(evidenceDir,{recursive:true,force:true})
   }finally{rmSync(root,{recursive:true,force:true})}
@@ -197,17 +201,89 @@ test('declared outputs are not restored when anything else changed the worktree 
     for(const s of ['inventory','plan','drift','contracts','assurance','retrieve','cache','structure','knowledge','handoff','qualification'])writeFileSync(join(root,`tooling/scripts/context-${s}.test.mjs`),"import test from 'node:test';test('ok',()=>{})\n")
     for(const s of ['assurance','structure','knowledge'])writeFileSync(join(root,`tooling/scripts/context-${s}.mjs`),bound+'\n')
     // The second (fixed-point) run also writes an undeclared file: a stand-in for a concurrent writer.
-    writeFileSync(join(root,'docs.mjs'),"import {writeFileSync,existsSync} from 'node:fs';writeFileSync('reports/doc-consistency.md','current');if(existsSync('.ran'))writeFileSync('stray.txt','concurrent');else writeFileSync('.ran','')\n")
-    writeFileSync(join(root,'.gitignore'),'.ran\n');writeFileSync(join(root,'reports/doc-consistency.md'),'old\n')
+    writeFileSync(join(root,'docs.mjs'),"import {writeFileSync,existsSync,mkdirSync} from 'node:fs';writeFileSync('reports/doc-consistency.md','current');if(existsSync('.cache/ran'))writeFileSync('stray.txt','concurrent');else{mkdirSync('.cache',{recursive:true});writeFileSync('.cache/ran','')}\n")
+    writeFileSync(join(root,'.gitignore'),'.cache/\n');writeFileSync(join(root,'reports/doc-consistency.md'),'old\n')
     writeFileSync(join(root,'package.json'),JSON.stringify({scripts:{lint:'node -e 0',typecheck:'node -e 0','test:fast':'node -e 0','governance:audit':'node -e 0','validate:docs':'node docs.mjs'}}))
     g('add','-A');g('commit','-qm','fixture')
     const shim=join(mkdtempSync(join(tmpdir(),'nzila-pm-')),'pm.mjs')
     writeFileSync(shim,"import {execSync} from 'node:child_process';import {readFileSync} from 'node:fs';execSync(JSON.parse(readFileSync('package.json','utf8')).scripts[process.argv[2]],{stdio:'inherit'})\n")
-    const {report,evidenceDir}=await qualify(root,{repoChecks:true,packageManager:[process.execPath,shim]})
+    const {report,evidenceDir}=await qualify(root,{denominators:FIXTURE_FLOOR,repoChecks:true,packageManager:[process.execPath,shim]})
     const docs=report.checks.find(c=>c.id==='validate-docs')
     assert.equal(docs.reconciliation.restored,false);assert.equal(docs.reconciliation.restoreRefused,'WORKTREE_CHANGED_OUTSIDE_CHECK')
     assert.equal(readFileSync(join(root,'reports/doc-consistency.md'),'utf8'),'current');assert.equal(readFileSync(join(root,'stray.txt'),'utf8'),'concurrent')
     assert.notEqual(report.localExecution,'PASS')
+    rmSync(evidenceDir,{recursive:true,force:true})
+  }finally{rmSync(root,{recursive:true,force:true})}
+})
+
+const fixtureRepo=async(prefix,extra=()=>{})=>{
+  const {mkdtempSync,mkdirSync,writeFileSync,realpathSync}=await import('node:fs'),{tmpdir}=await import('node:os'),{join}=await import('node:path'),{execFileSync}=await import('node:child_process')
+  const root=realpathSync(mkdtempSync(join(tmpdir(),prefix))),g=(...a)=>execFileSync('git',a,{cwd:root,encoding:'utf8'})
+  g('init','-q');g('config','user.email','qualify@example.test');g('config','user.name','Qualify Fixture')
+  mkdirSync(join(root,'tooling/scripts'),{recursive:true})
+  const bound='const c=process.argv[2];console.log(JSON.stringify({commit:c,qualification:"NOT_PROVEN",authority:"discovery-only"}))'
+  writeFileSync(join(root,'tooling/scripts/check-agent-skills.mjs'),'process.exit(0)\n')
+  for(const s of ['inventory','plan','drift','contracts','assurance','retrieve','cache','structure','knowledge','handoff','qualification'])writeFileSync(join(root,`tooling/scripts/context-${s}.test.mjs`),"import test from 'node:test';test('ok',()=>{})\n")
+  for(const s of ['assurance','structure','knowledge'])writeFileSync(join(root,`tooling/scripts/context-${s}.mjs`),bound+'\n')
+  extra(root,join,writeFileSync,mkdirSync);g('add','-A');g('commit','-qm','fixture')
+  return {root,g}
+}
+test('CR-16: the default run qualifies the committed candidate in a verified disposable checkout, untouched by the source worktree',async()=>{
+  const {rmSync,writeFileSync,existsSync}=await import('node:fs'),{join}=await import('node:path')
+  const {qualifyIsolated}=await import('./context-qualification.mjs')
+  const {root,g}=await fixtureRepo('nzila-iso-')
+  try{
+    // Another agent's uncommitted edit in the source worktree would fail the suite; the disposable checkout never sees it.
+    writeFileSync(join(root,'tooling/scripts/context-plan.test.mjs'),"import test from 'node:test';test('edited',()=>{throw Error('uncommitted')})\n")
+    const {report,evidenceDir}=await qualifyIsolated(root,{denominators:FIXTURE_FLOOR,keepCheckout:false})
+    assert.equal(report.localExecution,'PASS')
+    assert.equal(report.isolation.candidate,g('rev-parse','HEAD').trim());assert.equal(report.isolation.checkoutTree,g('rev-parse','HEAD^{tree}').trim())
+    assert.equal(report.isolation.sourceWorktreeClean,false);assert.equal(report.isolation.checkoutHead,report.candidate)
+    assert.ok(!existsSync(join(evidenceDir,'..','candidate')))
+    rmSync(evidenceDir,{recursive:true,force:true})
+  }finally{rmSync(root,{recursive:true,force:true})}
+})
+test('CR-16: an ignored file of any type introduced during a check is caught by the per-check rescan',async()=>{
+  const {rmSync}=await import('node:fs'),{qualifyIsolated,isIgnoredSourcePath}=await import('./context-qualification.mjs')
+  for(const p of ['config/local.yaml','deploy/values.json','db/seed.sql','.github/workflows/x.yml','Dockerfile'])assert.equal(isIgnoredSourcePath(p),true,p)
+  for(const p of ['.env.local','node_modules/a/b.json','.turbo/x.json','apps/a/.next/x.json','x/.vscode/settings.json','debug.log','tsconfig.tsbuildinfo'])assert.equal(isIgnoredSourcePath(p),false,p)
+  const bound='const c=process.argv[2];console.log(JSON.stringify({commit:c,qualification:"NOT_PROVEN",authority:"discovery-only"}))'
+  const {root}=await fixtureRepo('nzila-ign-',(r,join,write)=>{write(join(r,'.gitignore'),'config/\n')
+    write(join(r,'tooling/scripts/context-structure.mjs'),"import {mkdirSync,writeFileSync} from 'node:fs';mkdirSync('config',{recursive:true});writeFileSync('config/override.json','{}');"+bound+'\n')})
+  try{
+    const {report,evidenceDir}=await qualifyIsolated(root,{denominators:FIXTURE_FLOOR})
+    const structure=report.checks.find(c=>c.id==='structure')
+    assert.equal(structure.outcome,'UNEXPECTED_MUTATION');assert.deepEqual(structure.unexpectedChanges.map(c=>[c.path,c.ignored]),[['config/override.json',true]])
+    assert.equal(report.checks.find(c=>c.id==='knowledge').outcome,'NOT_RUN');assert.notEqual(report.localExecution,'PASS')
+    rmSync(evidenceDir,{recursive:true,force:true})
+  }finally{rmSync(root,{recursive:true,force:true})}
+})
+test('CR-16: a regression pass needs a complete executed-test denominator at or above its floor',async()=>{
+  const {parseTapSummary,denominatorProven,classifyCheck}=await import('./context-qualification-core.mjs')
+  const tap=(tests,pass,skipped=0)=>`# tests ${tests}\n# suites 0\n# pass ${pass}\n# fail 0\n# cancelled 0\n# skipped ${skipped}\n# todo 0\n`
+  assert.equal(denominatorProven(parseTapSummary(tap(84,84)),84),true)
+  assert.equal(denominatorProven(parseTapSummary(tap(83,83)),84),false,'a dropped suite lowers the count below the floor')
+  assert.equal(denominatorProven(parseTapSummary(tap(85,84,1)),84),false,'a skipped test is not an executed pass')
+  assert.equal(parseTapSummary('all good\n'),null);assert.equal(denominatorProven(null,1),false)
+  assert.equal(classifyCheck({exitCode:0,counted:false}),'TEST_COUNT_UNPROVEN')
+  const {rmSync}=await import('node:fs'),{qualifyIsolated}=await import('./context-qualification.mjs')
+  const {root}=await fixtureRepo('nzila-den-')
+  try{
+    const {report,evidenceDir}=await qualifyIsolated(root,{denominators:{regression:{format:'tap',minimum:12}}})
+    const regression=report.checks.find(c=>c.id==='regression')
+    assert.equal(regression.outcome,'TEST_COUNT_UNPROVEN');assert.equal(regression.testDenominator.counts.tests,11)
+    assert.ok(report.reasons.includes('TEST_DENOMINATOR_NOT_PROVEN'));assert.notEqual(report.localExecution,'PASS')
+    rmSync(evidenceDir,{recursive:true,force:true})
+  }finally{rmSync(root,{recursive:true,force:true})}
+})
+test('CR-16: repository checks do not run on unverified dependencies',async()=>{
+  const {rmSync}=await import('node:fs'),{qualifyIsolated}=await import('./context-qualification.mjs')
+  const {root}=await fixtureRepo('nzila-dep-',(r,join,write)=>write(join(r,'pnpm-lock.yaml'),'lockfileVersion: 9.0\n'))
+  try{
+    const {report,evidenceDir}=await qualifyIsolated(root,{denominators:FIXTURE_FLOOR,repoChecks:true,install:[process.execPath,'-e','process.exit(3)']})
+    assert.equal(report.dependencies.verified,false);assert.equal(report.dependencies.exitCode,3);assert.match(report.dependencies.lockfileSha256,/^[a-f0-9]{64}$/)
+    for(const id of REPO_CHECKS)assert.equal(report.checks.find(c=>c.id===id).reason,'DEPENDENCIES_NOT_VERIFIED')
+    assert.equal(report.localExecution,'INCOMPLETE')
     rmSync(evidenceDir,{recursive:true,force:true})
   }finally{rmSync(root,{recursive:true,force:true})}
 })

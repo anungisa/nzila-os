@@ -6,14 +6,22 @@ const m = vi.hoisted(() => ({
   storage: vi.fn(),
   values: vi.fn(),
   previous: vi.fn(),
+  statements: [] as string[],
   records: [] as NarRecord[],
 }))
-vi.mock('@nzila/db/platform', () => ({
-  platformDb: {
-    select: () => ({ from: () => ({ where: () => ({ orderBy: () => ({ limit: m.previous }) }) }) }),
+const sqlText = (q: { queryChunks?: unknown[] }) =>
+  (q.queryChunks ?? []).map((c) => (typeof c === 'object' && c && 'value' in c ? (c as { value: string[] }).value.join('') : '?')).join('')
+vi.mock('@nzila/db/platform', () => {
+  const tx = {
+    execute: async (q: { queryChunks?: unknown[] }) => {
+      const text = sqlText(q)
+      m.statements.push(text)
+      return text.includes('pg_advisory_xact_lock') ? [] : m.previous()
+    },
     insert: () => ({ values: m.values }),
-  },
-}))
+  }
+  return { platformDb: { transaction: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx) } }
+})
 vi.mock('@nzila/db/schema', () => ({
   auditRecords: { narHash: 'nar_hash', organizationId: 'organization_id', createdAt: 'created_at' },
 }))
@@ -66,6 +74,7 @@ const context = {
 beforeEach(() => {
   vi.clearAllMocks()
   m.records = []
+  m.statements = []
   m.previous.mockResolvedValue([{ hash: 'a'.repeat(64) }])
   m.values.mockResolvedValue(undefined)
   // The fixture models a local sandbox honestly; it supplies no immutable-store proof.
@@ -105,6 +114,16 @@ describe('platform NAR persistence service', () => {
     )
     expect(proof.auditRecordId).toBe(record.id)
     expect(m.storage.mock.invocationCallOrder[0]).toBeLessThan(m.values.mock.invocationCallOrder[0])
+  })
+  it('serializes on the organization chain lock before selecting the unreferenced chain head (CR-13)', async () => {
+    await createPlatformNarProofAdapter().createProof(decision, context)
+    expect(m.statements[0]).toContain('pg_advisory_xact_lock')
+    expect(m.statements[1]).toMatch(/NOT EXISTS[\s\S]*previous_hash = a\.nar_hash/)
+  })
+  it('starts a genesis record when the organization has no chain head', async () => {
+    m.previous.mockResolvedValue([])
+    await createPlatformNarProofAdapter().createProof(decision, context)
+    expect(m.values.mock.calls[0][0].previousHash ?? null).toBeNull()
   })
   it('returns no proof or database acknowledgement if storage fails', async () => {
     m.storage.mockRejectedValue(new Error('storage unavailable'))

@@ -14,7 +14,8 @@ export type SelectClaim = typeof claims.$inferSelect;
  * Create a new claim
  */
 export const createClaim = async (
-  data: Omit<InsertClaim, 'claimId' | 'claimNumber' | 'createdAt' | 'updatedAt'>,
+  // claimId is optional: a caller that binds a decision to the case before insert chooses it.
+  data: Omit<InsertClaim, 'claimNumber' | 'createdAt' | 'updatedAt'>,
    
   tx?: RLSTx
 ) => {

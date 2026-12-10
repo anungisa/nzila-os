@@ -26,7 +26,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/components/ui/use-toast";
 import { usePilotTracking } from "@/lib/hooks/use-pilot-tracking";
 import { ApiFailure, ApiShapeError, failureLanguage, isRecord, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
-import { caseIntakeResponse } from "@/lib/client/case-intake-response";
+import { caseIntakeResponse, evidenceStillSettling, intakeSubmissionKey } from "@/lib/client/case-intake-response";
 import { dayOf } from "@/lib/client/day";
 import { incrementPilotCaseCount } from "@/components/pilot/pilot-feedback-widget";
 import Link from "next/link";
@@ -94,6 +94,8 @@ export function NewClaimForm({ canUseVoice, landOnSubmittedCase, returnPath }: N
   const [recordingTime, setRecordingTime] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
+  const [evidencePending, setEvidencePending] = useState(false);
+  const submission = useRef<{ key: string; payload: string } | null>(null);
   const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
   // Members are not offered voice transcription, so they never request its notice.
   const disclosure = useVoiceDisclosure(canUseVoice);
@@ -264,12 +266,15 @@ export function NewClaimForm({ canUseVoice, landOnSubmittedCase, returnPath }: N
         isAnonymous: formData.isAnonymous,
       };
 
+      const body = JSON.stringify(claimData);
+      submission.current = intakeSubmissionKey(submission.current, body);
       const response = await fetch("/api/cases/intake", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "Idempotency-Key": submission.current.key,
         },
-        body: JSON.stringify(claimData),
+        body,
       });
 
       if (!response.ok) {
@@ -279,6 +284,7 @@ export function NewClaimForm({ canUseVoice, landOnSubmittedCase, returnPath }: N
       const result: unknown = await response.json();
       const receipt = caseIntakeResponse.safeParse(result);
       const claimId = receipt.success ? receipt.data.claimId : null;
+      setEvidencePending(receipt.success && evidenceStillSettling(receipt.data));
 
       if (!claimId) {
         throw new ApiShapeError("case receipt");
@@ -331,6 +337,7 @@ setIsSubmitting(false);
           </div>
           <h2 className="text-3xl font-bold text-gray-900 mb-3">{t('claims.submitSuccess')}</h2>
           <p className="text-gray-600 mb-2">{t('claims.submitSuccessMessage')}</p>
+          {evidencePending && <p className="text-sm text-gray-600 mb-2" role="status">{t('claims.submitEvidencePending')}</p>}
           <p className="text-sm text-gray-500">{t('claims.redirecting')}</p>
         </motion.div>
       </div>

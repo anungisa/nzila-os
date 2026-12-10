@@ -703,6 +703,7 @@
     "contactSteward": "Contact Representative",
     "submitSuccess": "Case Created Successfully!",
     "submitSuccessMessage": "Your case has been received and assigned to a union representative.",
+    "submitEvidencePending": "Your case is filed. Its record is still being verified; you do not need to submit it again.",
     "redirecting": "Redirecting to your cases...",
     "transcriptionFailed": "We could not transcribe that recording. Please type your description instead.",
     "microphoneAccessDenied": "Unable to access the microphone. Please allow microphone access and try again.",
