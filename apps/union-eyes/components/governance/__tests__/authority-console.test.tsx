@@ -24,6 +24,8 @@ let mandate: Record<string, unknown>
 let approval: Record<string, unknown>
 let nomineeCanAccept = false
 let nomineeAcceptance: { id: string; acceptedAt: string } | null
+let parentProposalStatus: 'current' | 'expired'
+let loseParentProposalResponse: boolean
 let ignoreSuspend = false
 let calls: Array<{ url: string; body: unknown }>
 let issuedPowers: string[] | null
@@ -39,6 +41,8 @@ beforeEach(() => {
   ignoreSuspend = false
   nomineeCanAccept = false
   nomineeAcceptance = null
+  parentProposalStatus = 'current'
+  loseParentProposalResponse = false
   calls = []
   issuedPowers = null
   sessionStorage.clear()
@@ -67,6 +71,14 @@ beforeEach(() => {
     if (init?.method === 'POST') {
       const body = JSON.parse(String(init.body))
       calls.push({ url, body })
+      if (url === `/api/governance/parent-trusteeships/${RULE}`) {
+        if (loseParentProposalResponse) {
+          loseParentProposalResponse = false
+          parentProposalStatus = 'expired'
+          throw new Error('Controlled lost proposal response')
+        }
+        return ok({ versionId: ISSUED, contentSha256: 'a'.repeat(64), replayed: true, grantsAuthority: false }, 201)
+      }
       if (url.endsWith(`/approvals/${REQUEST}/decisions`)) {
         approval = { ...approval, myDecision: body.decision, approvals: 1 }
         return ok({ decisionId: '55555555-5555-4555-8555-555555555555' }, 201)
@@ -101,7 +113,7 @@ beforeEach(() => {
     if (url === '/api/governance/authority/recusals') return ok([])
     if (url === '/api/governance/trusteeships') return ok([])
     if (url === `/api/governance/parent-trusteeships/${RULE}`) return ok([{
-      id: ISSUED, contentSha256: 'a'.repeat(64), approvalRequestId: REQUEST, approvalStatus: 'satisfied',
+      id: ISSUED, contentSha256: 'a'.repeat(64), approvalRequestId: REQUEST, approvalStatus: 'satisfied', proposalStatus: parentProposalStatus,
       grantsAuthority: false, acceptance: nomineeAcceptance, canAccept: nomineeCanAccept && !nomineeAcceptance,
       content: {
         sourceInstrument: 'Synthetic resolution', trusteeUserId: 'proposed-trustee',
@@ -141,17 +153,52 @@ describe('governance authority console', () => {
   })
 
   it.each([
-    ['en-CA', 'Parent trusteeship proposals', 'Constituent organization ID to review', 'Read proposal history', 'Review satisfied; no authority granted'],
-    ['fr-CA', 'Propositions de tutelle par l’organisation mère', 'Identifiant de l’organisation constituante à examiner', 'Consulter l’historique des propositions', 'Examen satisfait; aucun pouvoir accordé'],
-  ])('reviews a parent proposal without presenting it as active (%s)', async (locale, heading, label, action, status) => {
+    ['en-CA', 'Parent trusteeship proposals', 'Constituent organization ID to review', 'Read proposal history',
+      'Proposal expired; retained for the record. No authority granted.', 'Nominee accepted; no authority granted', 'Accept this reviewed proposal'],
+    ['fr-CA', 'Propositions de tutelle par l’organisation mère', 'Identifiant de l’organisation constituante à examiner', 'Consulter l’historique des propositions',
+      'Proposition expirée; conservée au registre. Aucun pouvoir accordé.', 'La personne proposée a accepté; aucun pouvoir accordé', 'Accepter cette proposition examinée'],
+  ])('shows expired proposals and retained receipts without presenting them as active (%s)', async (locale, heading, label, action, status, receipt, accept) => {
     m.locale = locale
+    parentProposalStatus = 'expired'
+    nomineeAcceptance = { id: MANDATE, acceptedAt: '2026-01-02T00:00:00Z' }
     mount()
     const panel = within((await screen.findByRole('heading', { name: heading })).closest('section')!)
     fireEvent.change(panel.getByLabelText(label), { target: { value: RULE } })
     fireEvent.click(panel.getByRole('button', { name: action }))
     expect(await panel.findByText(status)).toBeInTheDocument()
+    expect(panel.getByText(new RegExp(receipt))).toBeInTheDocument()
+    expect(panel.queryByRole('button', { name: accept })).not.toBeInTheDocument()
     expect(panel.getByText(/Synthetic resolution/)).toBeInTheDocument()
     expect(calls).toEqual([])
+  })
+
+  it('reuses the operation after a lost response and confirms historical replay without claiming another write', async () => {
+    loseParentProposalResponse = true
+    mount()
+    const panel = await section(/Parent trusteeship proposals/)
+    for (const [label, value] of [
+      ['Direct constituent organization ID', RULE],
+      ['Proposed trustee', 'proposed-trustee'],
+      ['Independent executive reviewers (at least two)', 'reviewer-a, reviewer-b'],
+      ['Governing instrument reference', 'Synthetic resolution'],
+      ['Evidence document ID', RULE],
+      ['Evidence SHA-256', 'b'.repeat(64)],
+      ['Reason', 'Synthetic proposal reason'],
+      ['Effective from', '2026-01-01T00:00'],
+      ['Expires at', '2026-12-01T00:00'],
+    ]) fireEvent.change(panel.getByLabelText(label), { target: { value } })
+    fireEvent.click(panel.getByRole('checkbox', { name: 'Review governance recovery' }))
+    const submit = panel.getByRole('button', { name: 'Submit for independent review' })
+    fireEvent.click(submit)
+    expect(await screen.findByText(/The change could not be fully confirmed/)).toBeInTheDocument()
+    expect(submit).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Reload register' }))
+    await waitFor(() => expect(submit).toBeEnabled())
+    fireEvent.click(submit)
+    expect(await screen.findByText('Existing proposal confirmed; no new proposal was created.')).toBeInTheDocument()
+    expect(await panel.findByText(/Proposal expired; retained for the record/)).toBeInTheDocument()
+    expect(calls).toHaveLength(2)
+    expect(calls[1]).toEqual(calls[0])
   })
 
   it('shows the register and records an approval decision that is read back', async () => {

@@ -5,10 +5,11 @@
  */
 import { sql, type SQL } from 'drizzle-orm'
 import type { RLSTx } from '@/lib/db/with-rls-context'
+import { RETENTION_DECISION_LOCK_PREFIX } from '@/db/auth/retention-decision-fence'
 
 /** Serialize application holds and expiry so a hold cannot commit between admission and disposition. */
 export async function lockRetentionDecision(tx: Pick<RLSTx, 'execute'>, organizationId: string): Promise<void> {
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('ue:retention:' || ${organizationId}::uuid::text, 0))`)
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${RETENTION_DECISION_LOCK_PREFIX} || ${organizationId}::uuid::text, 0))`)
 }
 
 export function retentionDaysSql(organizationColumn: SQL, dataClass: string, floorDays: number): SQL {

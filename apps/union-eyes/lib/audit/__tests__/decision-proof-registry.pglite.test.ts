@@ -5,13 +5,14 @@ import { sql } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { SqlExecutor } from '@/lib/authority/store/executor'
-import type { PlatformDecisionEnvelope } from '../platform-decision-obligation'
+import type { PlatformDecisionEnvelope, PlatformDecisionSettlement } from '../platform-decision-obligation'
 import { CASE_DOMAIN_ROW_CURRENT_BODY } from '../../../db/auth/case-primary-domain-guards'
 
 vi.mock('@nzila/db/platform', () => ({ platformDb: {} }))
 const { authorizePlatformDecision } = await import('../platform-decision-obligation')
 const {
-  enqueueDecisionProof, processDecisionProofRegistry, readDecisionProofRegistrations, readLegacyDecisionProofInventory, unregisteredDecisionProofMetadata,
+  enqueueDecisionProof, inspectLegacyDecisionProofEvidence, processDecisionProofRegistry, readDecisionProofRegistrations,
+  readLegacyDecisionProofInventory, readLegacyDecisionProofPage, readOrganizationDecisionProofExitInventory, unregisteredDecisionProofMetadata,
 } = await import('../decision-proof-registry')
 
 let db: PGlite
@@ -151,6 +152,39 @@ it('persists quarantine, and distinguishes an earlier seal from a newly acknowle
     .rejects.toThrow('UE_DECISION_PROOF_OBLIGATION_ROLLBACK_REFUSES_RETAINED_ROWS')
 })
 
+it.each([
+  ['LEDGER_SIGNING_KEY_UNAVAILABLE', 'HISTORICAL_SIGNING_KEY_UNAVAILABLE'],
+  ['PROVIDER_OBJECT_UNAVAILABLE', 'PROVIDER_OBJECT_UNAVAILABLE'],
+])('backs off on %s without attempting to replace the seal', async (reason, failureCode) => {
+  const bound = await createFixture()
+  const original = envelope(bound.claimId)
+  await enroll(bound, original)
+  const inspect = vi.fn(async () => ({
+    status: 'reconciliation_required' as const, decisionId: original.decisionId, reason,
+  }))
+  const settle = vi.fn()
+  const report = await processDecisionProofRegistry(system, 2, { inspect, settle })
+  expect(report).toMatchObject({ attempted: 1, pending: 1, settled: 0, quarantined: 0 })
+  expect(await getRow(original.decisionId)).toMatchObject({
+    status: 'pending', attempts: 1, failure_code: failureCode, audit_record_id: null,
+  })
+  expect(settle).not.toHaveBeenCalled()
+})
+
+it('requires readback even when settlement acknowledges an existing receipt from another worker', async () => {
+  const bound = await createFixture()
+  const original = envelope(bound.claimId)
+  await enroll(bound, original)
+  const inspect = vi.fn(async () => ({ status: 'pending' as const, decisionId: original.decisionId }))
+  const settle = vi.fn(async () => ({
+    status: 'already_recorded' as const, decisionId: original.decisionId, auditRecordId: randomUUID(),
+    decision: original.decision, sealVerification: 'current_key' as const,
+  }))
+  expect(await processDecisionProofRegistry(system, 1, { inspect, settle })).toMatchObject({ pending: 1, settled: 0 })
+  expect(await getRow(original.decisionId)).toMatchObject({ status: 'pending', audit_record_id: null })
+  expect(inspect).toHaveBeenCalledTimes(2)
+})
+
 it('keeps an in-flight lease exclusive to its worker while the database is available to other work', async () => {
   const bound = await createFixture()
   const original = envelope(bound.claimId)
@@ -216,4 +250,98 @@ it('excludes only enrolled stages from the legacy lane and inventories older unr
     .toMatchObject([{ decisionId: original.decisionId, organizationId: org, claimId: bound.claimId, status: 'pending' }])
   expect(await system((tx) => readDecisionProofRegistrations(tx, org, bound.claimId, 'intake'))).toEqual([])
   expect(await system((tx) => readDecisionProofRegistrations(tx, foreignOrg, bound.claimId))).toEqual([])
+})
+
+it('pages every observed historical stage without age filtering, including explicit nulls and excluding enrolled stages', async () => {
+  const bound = await createFixture()
+  const historical = await createFixture()
+  const queued = envelope(bound.claimId)
+  const old = envelope(historical.claimId)
+  await enroll(bound, queued)
+  await inRole('runtime', org, (tx) => markEscalated(tx, historical, old))
+  await db.query(`UPDATE public.claims SET metadata = coalesce(metadata, '{}'::jsonb) || '{"decision_proof":null}'::jsonb
+    WHERE claim_id IN ($1, $2)`, [bound.claimId, historical.claimId])
+
+  const observed = []
+  let next: { claimId: string; operation: 'intake' | 'escalation' } | null = null
+  for (let index = 0; index < 3; index++) {
+    const page = await system((tx) => readLegacyDecisionProofPage(tx, next, 1))
+    expect(page.rows).toHaveLength(1)
+    observed.push(page.rows[0])
+    next = page.next
+  }
+  expect(next).toBeNull()
+  expect(observed.map(({ claimId, operation }) => [claimId, operation])).toEqual(expect.arrayContaining([
+    [bound.claimId, 'intake'], [historical.claimId, 'intake'], [historical.claimId, 'escalation'],
+  ]))
+  expect(observed.filter((row) => row.committed === null)).toHaveLength(2)
+  expect(observed.every(({ inputDigest }) => /^[a-f0-9]{64}$/.test(inputDigest))).toBe(true)
+  expect((await system(readLegacyDecisionProofInventory)).operations).toBe(observed.length)
+})
+
+it('does not treat mutable historical metadata as proof of authorization or expose its payload', async () => {
+  const claim = await createFixture()
+  const original = envelope(claim.claimId)
+  await inRole('runtime', org, (tx) => markEscalated(tx, claim, original))
+  const page = await system((tx) => readLegacyDecisionProofPage(tx, null, 1))
+  const row = page.rows[0]
+  const inspect = vi.fn(async (): Promise<PlatformDecisionSettlement> => ({ status: 'pending', decisionId: original.decisionId }))
+  const unresolved = await inspectLegacyDecisionProofEvidence(row, inspect)
+  expect(unresolved).toMatchObject({ outcome: 'missing_original_authorization', admitsEnrollment: false, decisionId: original.decisionId,
+    reason: 'UNAUTHENTICATED_METADATA_WITHOUT_LEDGER_RECORD', inputDigest: row.inputDigest })
+  expect(unresolved).not.toHaveProperty('committed')
+  expect(inspect).toHaveBeenCalledExactlyOnceWith(original, { requireProviderObject: true })
+  inspect.mockClear()
+  expect(await inspectLegacyDecisionProofEvidence({ ...row, organizationId: foreignOrg }, inspect))
+    .toMatchObject({ outcome: 'invalid_envelope', reason: 'OBLIGATION_BINDING_INVALID', admitsEnrollment: false })
+  expect(inspect).not.toHaveBeenCalled()
+
+  await db.query(`UPDATE public.claims SET metadata=jsonb_set(metadata, '{escalationDecisionProof}', 'null') WHERE claim_id=$1`, [claim.claimId])
+  const changed = (await system((tx) => readLegacyDecisionProofPage(tx, null, 1))).rows[0]
+  expect(changed.inputDigest).not.toBe(row.inputDigest)
+  expect(await inspectLegacyDecisionProofEvidence(changed, inspect)).toMatchObject({ outcome: 'invalid_envelope' })
+  expect(await getRow(original.decisionId)).toBeUndefined()
+})
+
+it('separates historical provider, signing-key and integrity outcomes from verified settlement', async () => {
+  const claim = await createFixture()
+  const original = envelope(claim.claimId)
+  await inRole('runtime', org, (tx) => markEscalated(tx, claim, original))
+  const [row] = (await system((tx) => readLegacyDecisionProofPage(tx, null, 1))).rows
+  for (const [reason, outcome] of [
+    ['LEDGER_SIGNING_KEY_UNAVAILABLE', 'verification_material_unavailable'],
+    ['LEDGER_READ_UNAVAILABLE', 'ledger_verification_unresolved'],
+    ['PROVIDER_OBJECT_MISSING', 'provider_verification_unresolved'],
+    ['LEDGER_RECORD_CONFLICT', 'ledger_record_conflict'],
+  ]) {
+    expect(await inspectLegacyDecisionProofEvidence(row, async () => ({
+      status: 'reconciliation_required', decisionId: original.decisionId, reason,
+    }))).toMatchObject({ outcome, reason, admitsEnrollment: false, auditRecordId: null })
+  }
+  const auditRecordId = randomUUID()
+  expect(await inspectLegacyDecisionProofEvidence(row, async () => ({
+    status: 'already_recorded', decisionId: original.decisionId, decision: original.decision, auditRecordId, sealVerification: 'historical_key',
+  }))).toMatchObject({ outcome: 'verified_existing_settlement', auditRecordId, admitsEnrollment: false })
+  expect(await getRow(original.decisionId)).toBeUndefined()
+})
+
+it('reports only unresolved proof counts for the requested exit organization across the historical window', async () => {
+  const rejected = await createFixture()
+  const conflicted = envelope(rejected.claimId)
+  await enroll(rejected, conflicted)
+  await processDecisionProofRegistry(system, 1, {
+    inspect: vi.fn(async () => ({ status: 'reconciliation_required' as const, decisionId: conflicted.decisionId, reason: 'LEDGER_RECORD_CONFLICT' })),
+    settle: vi.fn(),
+  })
+  const pending = await createFixture()
+  await enroll(pending, envelope(pending.claimId))
+  const foreign = await createFixture(foreignOrg)
+  await db.query(`UPDATE public.claims SET metadata=coalesce(metadata,'{}'::jsonb)||'{"decision_proof":null}'::jsonb
+    WHERE claim_id IN ($1, $2)`, [rejected.claimId, foreign.claimId])
+  expect(await system(tx => readOrganizationDecisionProofExitInventory(tx, org))).toEqual({
+    registeredPending: 1, registeredProcessing: 0, registeredQuarantined: 1, legacyReferences: 1,
+  })
+  expect(await system(tx => readOrganizationDecisionProofExitInventory(tx, foreignOrg))).toEqual({
+    registeredPending: 0, registeredProcessing: 0, registeredQuarantined: 0, legacyReferences: 1,
+  })
 })

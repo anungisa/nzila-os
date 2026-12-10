@@ -90,7 +90,7 @@ function useOperation() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   useEffect(() => () => current.current?.abort(), [])
-  async function run(task: (signal: AbortSignal, accepted: () => void) => Promise<void>, readOnly = false) {
+  async function run(task: (signal: AbortSignal, accepted: () => void) => Promise<void | string>, readOnly = false) {
     if (running.current || (requiresReload && !readOnly)) return
     const controller = new AbortController()
     current.current = controller
@@ -100,14 +100,14 @@ function useOperation() {
     setNotice(null)
     let written = false
     try {
-      await task(controller.signal, () => {
+      const readbackNotice = await task(controller.signal, () => {
         written = true
       })
       if (!controller.signal.aborted) {
         if (readOnly) setRequiresReload(false)
-        setNotice(readOnly
+        setNotice(readbackNotice ?? (readOnly
           ? t('Records reloaded from the server.', 'Données rechargées depuis le serveur.')
-          : t('Saved and read back from the server.', 'Enregistré et relu depuis le serveur.'))
+          : t('Saved and read back from the server.', 'Enregistré et relu depuis le serveur.')))
       }
     } catch (problem) {
       if (controller.signal.aborted) return
@@ -150,6 +150,7 @@ const ParentProposal = z.object({
   contentSha256: z.string().regex(/^[a-f0-9]{64}$/),
   approvalRequestId: z.guid().nullable(),
   approvalStatus: z.enum(['open', 'satisfied', 'rejected', 'withdrawn', 'reconciliation_required']),
+  proposalStatus: z.enum(['current', 'expired', 'closed', 'reconciliation_required']),
   acceptance: z.object({ id: z.guid(), acceptedAt: z.iso.datetime() }).nullable(),
   canAccept: z.boolean(),
   grantsAuthority: z.literal(false),
@@ -157,7 +158,7 @@ const ParentProposal = z.object({
     sourceInstrument: z.string(), trusteeUserId: z.string(), effectiveAt: z.iso.datetime(), expiresAt: z.iso.datetime(),
     reason: z.string(), requestedPowers: z.array(z.enum(['review_governance_recovery', 'coordinate_governance_restoration'])),
     evidenceReferences: z.array(z.object({ documentId: z.guid(), sha256: z.string().regex(/^[a-f0-9]{64}$/) })),
-  }),
+  }).nullable(),
 })
 
 function Workspace({ organizationId, userId }: Props) {
@@ -560,8 +561,8 @@ function Workspace({ organizationId, userId }: Props) {
 
       <Section id="authority-parent-trusteeships" title={t('Parent trusteeship proposals', 'Propositions de tutelle par l’organisation mère')}>
         <p className="text-sm">{t(
-          'This register is for executive review of direct constituent proposals. Recording a proposal or voting does not grant constituent access. Attachments are referenced by identifier and digest, not uploaded here.',
-          'Ce registre permet à la direction d’examiner les propositions concernant les organisations constituantes directes. Une proposition ou un vote ne donne aucun accès à l’organisation constituante. Les pièces sont référencées par identifiant et empreinte, sans téléversement.',
+          'This register is for executive review of direct constituent proposals. Proposals, votes and nominee acceptance do not grant constituent access. A new proposal after expiry requires its own review. Evidence references are declarations, not verified attachments.',
+          'Ce registre permet à la direction d’examiner les propositions concernant les organisations constituantes directes. Une proposition, un vote ou l’acceptation par la personne proposée ne donne aucun accès à l’organisation constituante. Toute nouvelle proposition après expiration exige son propre examen. Les références des pièces sont déclarées, et non vérifiées.',
         )}</p>
         <Form busy={op.busy} onSubmit={(form) => void op.run(async (signal) => {
           const { constituentId, url } = parentProposalPath(field(form, 'constituentId'))
@@ -575,23 +576,30 @@ function Workspace({ organizationId, userId }: Props) {
           <p>{t('Constituent organization', 'Organisation constituante')}: {parentProposals.constituentId}</p>
           {parentProposals.rows.length === 0 && <p>{t('No proposals recorded.', 'Aucune proposition enregistrée.')}</p>}
           {parentProposals.rows.map((row) => <div key={row.id} className="rounded border p-3">
-            <p>{row.content.sourceInstrument} · {row.content.trusteeUserId}</p>
-            <p>{when(row.content.effectiveAt)} → {when(row.content.expiresAt)}</p>
-            <p>{t('Reason', 'Motif')}: {row.content.reason}</p>
-            <p>{t('Requested powers (no delegation)', 'Pouvoirs demandés (sans délégation)')}: {row.content.requestedPowers.map((power) => power === 'review_governance_recovery'
-              ? t('Review governance recovery', 'Examiner le rétablissement de la gouvernance')
-              : t('Coordinate governance restoration', 'Coordonner le rétablissement de la gouvernance')).join(', ')}</p>
-            <ul aria-label={t('Declared evidence references', 'Références déclarées des pièces justificatives')} className="break-all">
-              {row.content.evidenceReferences.map(({ documentId, sha256 }) => <li key={documentId}>{documentId} · SHA-256 {sha256}</li>)}
-            </ul>
+            {row.content && <>
+              <p>{row.content.sourceInstrument} · {row.content.trusteeUserId}</p>
+              <p>{when(row.content.effectiveAt)} → {when(row.content.expiresAt)}</p>
+              <p>{t('Reason', 'Motif')}: {row.content.reason}</p>
+              <p>{t('Requested powers (no delegation)', 'Pouvoirs demandés (sans délégation)')}: {row.content.requestedPowers.map((power) => power === 'review_governance_recovery'
+                ? t('Review governance recovery', 'Examiner le rétablissement de la gouvernance')
+                : t('Coordinate governance restoration', 'Coordonner le rétablissement de la gouvernance')).join(', ')}</p>
+              <ul aria-label={t('Declared evidence references', 'Références déclarées des pièces justificatives')} className="break-all">
+                {row.content.evidenceReferences.map(({ documentId, sha256 }) => <li key={documentId}>{documentId} · SHA-256 {sha256}</li>)}
+              </ul>
+            </>}
+            {row.proposalStatus === 'expired' && <p>{t(
+              'Proposal expired; retained for the record. No authority granted.',
+              'Proposition expirée; conservée au registre. Aucun pouvoir accordé.',
+            )}</p>}
             <p>{{
-              open: t('Awaiting independent review', 'En attente d’un examen indépendant'),
-              satisfied: t('Review satisfied; no authority granted', 'Examen satisfait; aucun pouvoir accordé'),
+              open: row.proposalStatus === 'expired' ? t('Review remains open in the historical record', 'L’examen demeure ouvert au registre historique')
+                : t('Awaiting independent review', 'En attente d’un examen indépendant'),
+              satisfied: t('Independent review requirement met; no authority granted', 'Exigence d’examen indépendant satisfaite; aucun pouvoir accordé'),
               rejected: t('Rejected', 'Rejetée'), withdrawn: t('Withdrawn', 'Retirée'),
-              reconciliation_required: t('Reconciliation required', 'Rapprochement requis'),
-            }[row.approvalStatus]}</p>
-            {row.acceptance && <p>{t('Nominee accepted; no authority granted', 'Le mandataire a accepté; aucun pouvoir accordé')} · {when(row.acceptance.acceptedAt)}</p>}
-            {row.canAccept && <Action disabled={busy} onClick={() => void op.run(async (signal, accepted) => {
+              reconciliation_required: t('Proposal records must be reconciled before proceeding', 'Les dossiers de proposition doivent être rapprochés avant de poursuivre'),
+            }[row.proposalStatus === 'reconciliation_required' ? row.proposalStatus : row.approvalStatus]}</p>
+            {row.acceptance && <p>{t('Nominee accepted; no authority granted', 'La personne proposée a accepté; aucun pouvoir accordé')} · {when(row.acceptance.acceptedAt)}</p>}
+            {row.proposalStatus === 'current' && row.canAccept && <Action disabled={busy} onClick={() => void op.run(async (signal, accepted) => {
               const { constituentId, url } = parentProposalPath(parentProposals.constituentId)
               const receipt = await authorityRequest(url, z.object({ id: z.guid(), grantsAuthority: z.literal(false) }),
                 signal, { ...post({ proposalId: row.id, proposalContentSha256: row.contentSha256 }), method: 'PUT' })
@@ -617,14 +625,17 @@ function Workspace({ organizationId, userId }: Props) {
             }
             const fingerprint = canonicalJson({ constituentId, input })
             if (parentOperation.current?.input !== fingerprint) parentOperation.current = { input: fingerprint, id: crypto.randomUUID() }
-            const result = await authorityRequest(url, z.object({ versionId: z.guid(), grantsAuthority: z.literal(false) }),
+            const result = await authorityRequest(url, z.object({ versionId: z.guid(), contentSha256: z.string().regex(/^[a-f0-9]{64}$/), replayed: z.boolean(), grantsAuthority: z.literal(false) }),
               signal, post({ ...input, operationId: parentOperation.current.id }))
             accepted()
             const rows = await readParentProposals(constituentId, url, signal)
-            if (!rows.some((row) => row.id === result.versionId && row.approvalStatus !== 'reconciliation_required')) {
+            if (!rows.some((row) => row.id === result.versionId && row.contentSha256 === result.contentSha256 && row.proposalStatus !== 'reconciliation_required')) {
               throw new Error(t('The proposal could not be confirmed.', 'Impossible de confirmer la proposition.'))
             }
             await load(signal)
+            signal.throwIfAborted()
+            parentOperation.current = null
+            if (result.replayed) return t('Existing proposal confirmed; no new proposal was created.', 'Proposition existante confirmée; aucune nouvelle proposition n’a été créée.')
           })}>
             <Field name="constituentId" label={t('Direct constituent organization ID', 'Identifiant de l’organisation constituante directe')} required />
             <MemberAccount name="trusteeUserId" label={t('Proposed trustee', 'Mandataire proposé')} organizationId={organizationId} required />

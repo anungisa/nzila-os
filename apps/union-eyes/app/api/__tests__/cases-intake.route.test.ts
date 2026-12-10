@@ -29,6 +29,9 @@ const m = vi.hoisted(() => ({
   settlePlatformDecisionProof: vi.fn(),
   enqueue: vi.fn(),
   registered: vi.fn(),
+  registryPresent: vi.fn(),
+  canonicalRead: vi.fn(),
+  canonicalInspect: vi.fn(),
   selectClaimRows: [] as unknown[][],
 }));
 
@@ -38,7 +41,12 @@ vi.mock('@/lib/audit/platform-decision-obligation', async (original) => ({
   settlePlatformDecisionProof: m.settlePlatformDecisionProof,
 }));
 vi.mock('@/lib/audit/decision-proof-registry', () => ({ enqueueDecisionProof: m.enqueue }));
-vi.mock('@/lib/audit/decision-proof-registry-runtime', () => ({ inspectRegisteredCaseProofs: m.registered }));
+vi.mock('@/lib/audit/decision-proof-registry-runtime', () => ({
+  decisionProofRegistryPresentIn: m.registryPresent, inspectRegisteredCaseProofs: m.registered,
+}));
+vi.mock('@/lib/audit/canonical-case-proof-status', () => ({
+  readCanonicalCaseProofsIn: m.canonicalRead, inspectCanonicalCaseProof: m.canonicalInspect,
+}));
 
 vi.mock('@/lib/cases/case-authorization', async (original) => ({
   ...(await original<typeof import('@/lib/cases/case-authorization')>()),
@@ -109,6 +117,9 @@ describe('cases/intake route', () => {
     vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', undefined);
     m.enqueue.mockResolvedValue(undefined);
     m.registered.mockResolvedValue(new Map());
+    m.registryPresent.mockResolvedValue(false);
+    m.canonicalRead.mockResolvedValue([]);
+    m.canonicalInspect.mockResolvedValue(null);
     m.canonical.mockReturnValue(false);
     m.withCanonicalApiContext.mockImplementation(async (operation: () => Promise<unknown>) => operation());
     m.canonicalContact.mockImplementation(async (options) => ({ userId: options.expectedActorUserId,
@@ -273,6 +284,35 @@ describe('cases/intake route', () => {
     expect(m.createClaim).not.toHaveBeenCalled();
     expect(m.persistAtomicAudit).not.toHaveBeenCalled();
   });
+
+  it('recovers a registered filing without synchronous settlement after reverting to legacy writes', async () => {
+    const { POST } = await loadRoute();
+    m.registryPresent.mockResolvedValue(true);
+    m.selectClaimRows.push([{ claimId: 'claim_dup', claimNumber: 'CLM-DUP', metadata: {} }]);
+    m.registered.mockResolvedValue(new Map([['intake', { status: 'pending', decisionId: 'registered-proof' }]]));
+    const response = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+    expect(response.status).toBe(202);
+    expect(await response.json()).toMatchObject({ filing: { state: 'recovered' },
+      evidence: { state: 'pending', decisionId: 'registered-proof', resubmissionRequired: false } });
+    expect(m.settlePlatformDecisionProof).not.toHaveBeenCalled();
+    expect(m.persistAtomicAudit).not.toHaveBeenCalled();
+  });
+
+  it.each([null, { state: 'verified', decisionId: 'canonical-proof' }])(
+    'reports canonical recovery from observed evidence %j rather than write configuration', async (canonicalProof) => {
+      const { POST } = await loadRoute();
+      m.canonical.mockReturnValue(true);
+      m.canonicalInspect.mockResolvedValue(canonicalProof);
+      m.selectClaimRows.push([{ claimId: 'claim_dup', claimNumber: 'CLM-DUP', metadata: {} }]);
+      const response = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+      expect(response.status).toBe(canonicalProof ? 200 : 202);
+      expect(await response.json()).toMatchObject({ filing: { state: 'recovered' }, evidence: {
+        state: canonicalProof?.state ?? 'reconciliation_required', decisionId: canonicalProof?.decisionId ?? null,
+        resubmissionRequired: false,
+      } });
+      expect(m.enforceDecision).not.toHaveBeenCalled();
+    },
+  );
 
   it('commits the authorized decision envelope with the filing, bound to the real claim id, and settles exactly it', async () => {
     const { POST } = await loadRoute();

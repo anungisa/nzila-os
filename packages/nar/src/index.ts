@@ -16,5 +16,5 @@ export { canonicalStringify, computeNarExportPackHash, computeNarHash, signNarEx
 export { getNarSigningSecret } from './secret'
 export { buildNarExportPack, createNarRecord, getPreviousNarHash, sealNarRecord, verifyNarRecord } from './record'
 export { detectTampering, verifyFullChain } from './chain-verify'
-export { uploadNarToAzureImmutableBlob } from './storage/azure-blob'
+export { uploadNarToAzureImmutableBlob, verifyNarAzureObject } from './storage/azure-blob'
 export { createNarProofAdapter } from './adapter'

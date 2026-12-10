@@ -13,14 +13,18 @@ import { PACKET_LIFECYCLE_GUARDS } from './packet-lifecycle-guards'
 import { FORMAL_PERSON_IDENTITY_GUARDS } from './formal-person-identity-guards'
 import { CASE_PERSON_REVIEW_GUARDS } from './case-person-review-guards'
 import { INSTITUTION_EXIT_GUARDS, INSTITUTION_EXIT_AUDIT_RETENTION } from './institution-exit-guards'
+import { DECISION_PROOF_OBLIGATION_GUARDS } from './decision-proof-obligation-guards'
+import { RETENTION_DECISION_FENCE } from './retention-decision-fence'
 
 export const ENTERPRISE_WORKFLOW_GUARDS: readonly PhysicalGuardContract[] = [
+  RETENTION_DECISION_FENCE,
   SUPPORT_GRANT_PREDECESSOR_INCIDENT_GUARD,
   SUPPORT_GRANT_FINAL_PREAUTH_GUARDS,
   PACKET_LIFECYCLE_GUARDS,
   CASE_DECISION_GUARDS,
   FORMAL_PERSON_IDENTITY_GUARDS,
   CASE_PERSON_REVIEW_GUARDS,
+  DECISION_PROOF_OBLIGATION_GUARDS,
   ...[INSTITUTION_EXIT_GUARDS, INSTITUTION_EXIT_AUDIT_RETENTION].map(contract => ({ ...contract, references: [{ path: 'apps/union-eyes/db/migrations-platform/0119_institution_exit_metadata_protocol.sql', sha256: '6004988670fd2813150c11b65a4cbf6a1b4c7f1a89af7ac57bcb813b9481f968' }] })),
   ...[TENANT_EXIT_GUARDS, TENANT_EXIT_AUDIT_RETENTION_GUARDS].map(contract => ({...contract,references:[{path:'apps/union-eyes/db/migrations-platform/0116_tenant_exit_selected_case_artifacts.sql',sha256:'e344ad0fc20911e1447709bc9bc8878c9a8aa726443e186154713221cc7c8e84'}]})),
   ...RETAINED_EVIDENCE_GUARDS,
@@ -1279,6 +1283,7 @@ export const ENTERPRISE_WORKFLOW_GUARDS: readonly PhysicalGuardContract[] = [
 export function currentEnterpriseWorkflowGuards(tables: readonly { name: string }[]): readonly PhysicalGuardContract[] {
   const names = new Set(tables.map(table => table.name))
   return ENTERPRISE_WORKFLOW_GUARDS.filter(contract => {
+    if (contract === RETENTION_DECISION_FENCE && !names.has('ue_legal_holds')) return false
     if (!contract.tables.some(table => names.has(table))) return false
     const missing = contract.tables.filter(table => !names.has(table))
     if (missing.length) throw new Error('UE_ENTERPRISE_WORKFLOW_GUARD_RELATIONS_MISSING:' + missing.join(','))

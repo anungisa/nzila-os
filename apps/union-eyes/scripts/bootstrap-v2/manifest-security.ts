@@ -186,7 +186,8 @@ export async function qualifyNativePrivileges(client: pg.Client, plan: V2Plan, o
     if (entry.schema === 'user_management') continue
     const predicateColumns = Boolean(rule && (entry.role === 'union_eyes_runtime'
       ? rule.runtimeColumnPrivileges?.some(contract => contract.privilege === entry.privilege && contract.columns.length)
-      : entry.privilege === 'SELECT' && rule.systemSelectColumns?.length))
+      : (entry.privilege === 'SELECT' && rule.systemSelectColumns?.length) ||
+        (entry.privilege === 'UPDATE' && rule.systemUpdateColumns?.length)))
     if (
       entry.allowed !== Boolean(declared) ||
       (!declared && entry.columnAllowed !== Boolean(predicateColumns))
@@ -220,6 +221,7 @@ export async function qualifyNativePrivileges(client: pg.Client, plan: V2Plan, o
         : rule.systemPrivileges
       ).includes(entry.privilege) ||
         (entry.role === 'union_eyes_system' && entry.privilege === 'SELECT' && rule.systemSelectColumns?.includes(entry.column)) ||
+        (entry.role === 'union_eyes_system' && entry.privilege === 'UPDATE' && rule.systemUpdateColumns?.includes(entry.column)) ||
         (entry.role === 'union_eyes_runtime' && rule.runtimeColumnPrivileges?.some(contract =>
           contract.privilege === entry.privilege && contract.columns.includes(entry.column)))),
     )

@@ -17,6 +17,13 @@ const programme = z.object({
   manifest: z.object({ gaps: z.array(z.string()) }).nullable(),
 })
 const programmes = z.object({ programmes: z.array(programme) })
+const decisionProofs = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('registry_unavailable') }),
+  z.object({
+    state: z.literal('observed'), registeredPending: z.int().nonnegative(), registeredProcessing: z.int().nonnegative(),
+    registeredQuarantined: z.int().nonnegative(), legacyReferences: z.int().nonnegative(),
+  }),
+])
 const detail = z.object({
   programme,
   verification: z.object({
@@ -31,6 +38,7 @@ const detail = z.object({
     deletionExecutedByProduct: z.literal(false),
     revocationBlockers: z.array(z.string()),
     residualTenantPlaneAccess: z.record(z.string(), z.int().nonnegative()),
+    decisionProofs: decisionProofs.optional(),
   }),
 }).refine((value) => value.programme.id === value.verification.programmeId && value.programme.phase === value.verification.phase)
 
@@ -44,6 +52,9 @@ const COPY = {
     receiptVerified: 'Content acknowledgment verified; external transfer not verified',
     receiptUnverified: 'No verified content acknowledgment', noExport: 'No export evidence was recorded.',
     gaps: 'Recorded export gaps', blockers: 'Open revocation requirements', access: 'Tenant-visible remaining access',
+    proofInventory: 'Decision proof inventory', proofUnavailable: 'Decision proof registry was not available for review.',
+    proofPending: 'Pending proofs', proofProcessing: 'Proofs being processed', proofQuarantined: 'Quarantined proofs',
+    proofLegacy: 'Historical references not in the registry', proofBoundary: 'These counts do not establish that all historical obligations were reconciled.',
     phase: { proposed: 'Proposed', authorized: 'Authorized for preparation', exported: 'Export recorded', delivered: 'Acknowledgment recorded', access_revoked: 'Historical access-revocation entry', cancelled: 'Cancelled' },
   },
   fr: {
@@ -55,6 +66,9 @@ const COPY = {
     receiptVerified: 'Accusé de réception du contenu vérifié; transfert externe non vérifié',
     receiptUnverified: 'Aucun accusé de réception du contenu vérifié', noExport: 'Aucune preuve d’exportation n’a été enregistrée.',
     gaps: 'Lacunes consignées de l’exportation', blockers: 'Exigences de révocation en suspens', access: 'Accès restants visibles pour l’organisation',
+    proofInventory: 'Inventaire des preuves de décision', proofUnavailable: 'Le registre des preuves de décision n’était pas accessible pour cet examen.',
+    proofPending: 'Preuves en attente', proofProcessing: 'Preuves en cours de traitement', proofQuarantined: 'Preuves mises en quarantaine',
+    proofLegacy: 'Références historiques non inscrites au registre', proofBoundary: 'Ces nombres ne confirment pas que toutes les obligations historiques ont été rapprochées.',
     phase: { proposed: 'Proposé', authorized: 'Préparation autorisée', exported: 'Exportation enregistrée', delivered: 'Accusé de réception enregistré', access_revoked: 'Inscription historique de révocation des accès', cancelled: 'Annulé' },
   },
 } as const
@@ -126,6 +140,7 @@ function Review({ locale }: Pick<Props, 'locale'>) {
   }
 
   const label = (code: string) => KNOWN_DETAILS[code]?.[locale] ?? code
+  const proofInventory = selected?.verification.decisionProofs
   return (
     <section className="space-y-4 rounded border p-4" aria-labelledby="tenant-exit-programme-review">
       <h2 id="tenant-exit-programme-review" className="text-lg font-semibold">{t.heading}</h2>
@@ -155,6 +170,16 @@ function Review({ locale }: Pick<Props, 'locale'>) {
         </>}
         <h4 className="font-medium">{t.blockers}</h4>
         <ul>{selected.verification.revocationBlockers.map((blocker) => <li key={blocker}>{label(blocker)}</li>)}</ul>
+        <h4 className="font-medium">{t.proofInventory}</h4>
+        {proofInventory?.state === 'observed' ? <>
+          <dl>
+            <div className="flex flex-wrap gap-1"><dt>{t.proofPending}:</dt><dd>{proofInventory.registeredPending}</dd></div>
+            <div className="flex flex-wrap gap-1"><dt>{t.proofProcessing}:</dt><dd>{proofInventory.registeredProcessing}</dd></div>
+            <div className="flex flex-wrap gap-1"><dt>{t.proofQuarantined}:</dt><dd>{proofInventory.registeredQuarantined}</dd></div>
+            <div className="flex flex-wrap gap-1"><dt>{t.proofLegacy}:</dt><dd>{proofInventory.legacyReferences}</dd></div>
+          </dl>
+          <p>{t.proofBoundary}</p>
+        </> : <p>{t.proofUnavailable}</p>}
         <h4 className="font-medium">{t.access}</h4>
         <dl>{Object.entries(selected.verification.residualTenantPlaneAccess).map(([key, count]) =>
           <div className="flex flex-wrap gap-1" key={key}><dt>{label(key)}:</dt><dd>{count}</dd></div>)}</dl>

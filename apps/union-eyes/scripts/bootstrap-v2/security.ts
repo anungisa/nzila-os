@@ -22,6 +22,8 @@ import { institutionExitParentPurpose } from './institution-exit-storage-contrac
 import { supportGrantSystemReadColumns } from './support-grant-storage-contract'
 import { compileBusinessSessionPolicy } from '../../db/auth/business-session-policy'
 import { compileContainedParentPolicy, type ContainedParentPolicy } from './contained-parent-policies'
+import { DECISION_PROOF_OBLIGATION_COLUMNS, DECISION_PROOF_OBLIGATION_TABLE } from '../../db/rls-storage-authority/decision-proof-obligations'
+import { DECISION_PROOF_OBLIGATION_PRODUCER_PREDICATE } from '../../db/auth/decision-proof-obligation-storage'
 
 const ref = (table: string) => `public.${quote(table)}`
 const org = "nullif(current_setting('app.current_org_id', true), '')"
@@ -43,6 +45,7 @@ export interface SecurityRule {
   runtimeColumnPrivileges?: { privilege: 'SELECT' | 'INSERT'; columns: string[] }[]
   systemPrivileges: string[]
   systemSelectColumns?: string[]
+  systemUpdateColumns?: string[]
   source: string
   status: 'COMPLETE' | 'DENY_UNRESOLVED'
 }
@@ -179,6 +182,39 @@ export function compileSecurity(plan: V2Plan) {
     }
     const authority = table.authority
     const classification = authority?.classification ?? 'UNOWNED_CURRENT_SOURCE'
+    if (table.name === DECISION_PROOF_OBLIGATION_TABLE) {
+      const columns = DECISION_PROOF_OBLIGATION_COLUMNS
+      const parent = plan.tables.find(source => source.name === 'claims')
+      if (!plan.authExecution || table.source !== 'apps/union-eyes/db/schema/decision-proof-obligations-schema.ts'
+        || classification !== 'TENANT_RLS_REQUIRED' || authority?.dbExecutionPrincipal !== 'MIXED'
+        || authority.requiredRuntimePrivileges.length !== 0 || authority.requiredSystemPrivileges.length !== 0
+        || Object.values(columns).some(names => names.some(name => !table.columns.some(column => column.name === name)))
+        || !['organization_id', 'claim_id', 'status', 'metadata', 'resolution_outcome'].every(name => parent?.columns.some(column => column.name === name)))
+        throw new Error('UE_V2_CANONICAL_DECISION_PROOF_STORAGE_REQUIRED')
+      const relation = ref(table.name)
+      const allColumns = table.columns.map(column => quote(column.name)).join(', ')
+      const grant = (role: string, privilege: string, names: readonly string[]) =>
+        `GRANT ${privilege} (${names.map(quote).join(', ')}) ON TABLE ${relation} TO ${role};`
+      statements.push(
+        `ALTER TABLE ${relation} ENABLE ROW LEVEL SECURITY;`,
+        `ALTER TABLE ${relation} FORCE ROW LEVEL SECURITY;`,
+        `REVOKE ALL ON TABLE ${relation} FROM PUBLIC, union_eyes_runtime, union_eyes_system;`,
+        ...['SELECT', 'INSERT', 'UPDATE', 'REFERENCES'].map(privilege =>
+          `REVOKE ${privilege} (${allColumns}) ON TABLE ${relation} FROM PUBLIC, union_eyes_runtime, union_eyes_system;`),
+        grant('union_eyes_runtime', 'INSERT', columns.runtimeInsert),
+        grant('union_eyes_system', 'SELECT', columns.systemSelect),
+        grant('union_eyes_system', 'UPDATE', columns.systemUpdate),
+      )
+      rules.push({
+        table: table.name, classification, status: 'COMPLETE', source: authority.reason,
+        predicate: null, writePredicate: DECISION_PROOF_OBLIGATION_PRODUCER_PREDICATE,
+        checkPredicate: DECISION_PROOF_OBLIGATION_PRODUCER_PREDICATE,
+        runtimePrivileges: [], systemPrivileges: [],
+        runtimeColumnPrivileges: [{ privilege: 'INSERT', columns: [...columns.runtimeInsert] }],
+        systemSelectColumns: [...columns.systemSelect], systemUpdateColumns: [...columns.systemUpdate],
+      })
+      continue
+    }
     let predicate: string | null = null
     let writePredicate: string | null = null
     let complete =

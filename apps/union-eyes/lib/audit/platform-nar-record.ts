@@ -26,6 +26,7 @@ const iso = (value: Date | null): string | undefined =>
 export async function authenticatePlatformNarRow(row: PlatformLedgerRow): Promise<{
   mismatches: string[]
   keyStatus?: 'current_key' | 'historical_key' | 'unavailable'
+  record?: NarRecord
 }> {
   const payload = proofPayload.safeParse(row.payload)
   const createdAt = iso(row.createdAt)
@@ -66,5 +67,5 @@ export async function authenticatePlatformNarRow(row: PlatformLedgerRow): Promis
   if (verification.keyStatus === 'unavailable') mismatches.push('keyId')
   else if (!verification.signatureValid) mismatches.push('signature')
   if (!verification.valid && !mismatches.length) mismatches.push('seal')
-  return { mismatches, keyStatus: verification.keyStatus }
+  return { mismatches, keyStatus: verification.keyStatus, ...(verification.valid && { record }) }
 }

@@ -31,7 +31,7 @@ import { caseReferenceScope, getCaseActor, findReadableCase } from '@/lib/cases/
 import { ESCALATION_RECEIPT_VERSION, readCanonicalEscalationReceiptIn, verifyCanonicalEscalationReceipt } from '@/lib/cases/escalation-receipt';
 import { decisionProofRegistryEnabled } from '@/lib/audit/decision-proof-registry-mode';
 import { enqueueDecisionProof } from '@/lib/audit/decision-proof-registry';
-import { inspectRegisteredCaseProofs } from '@/lib/audit/decision-proof-registry-runtime';
+import { decisionProofRegistryPresentIn, inspectRegisteredCaseProofs } from '@/lib/audit/decision-proof-registry-runtime';
 
 export const dynamic = 'force-dynamic';
 
@@ -130,8 +130,11 @@ export const POST = withApi(
               AND grievance_id IS NULL AND grievance_mirror_id = case_id AND mirror_recorded_at IS NOT NULL)`,
         )).limit(1);
         if (!mirror) throw new EscalationRefused('The committed continuation requires reconciliation.');
+        const registryPresent = await decisionProofRegistryPresentIn(tx);
+        if (registry && !registryPresent) throw new Error('UE_DECISION_PROOF_REGISTRY_NOT_INSTALLED');
         const readback = canonical ? await readCanonicalEscalationReceiptIn(tx, { organizationId: orgId, claimId: lockedClaim.claimId }) : null;
-        return { kind: 'recovered' as const, claimId: lockedClaim.claimId, grievance: mirror, envelope: existingMeta.escalationDecisionProof, readback };
+        return { kind: 'recovered' as const, claimId: lockedClaim.claimId, grievance: mirror, envelope: existingMeta.escalationDecisionProof,
+          registryPresent, readback };
       }
       const authorized = await findReadableCase(tx, actor, lockedClaim.claimId, false, 'case:transition');
       if (!authorized) return { kind: 'not_found' as const };
@@ -279,15 +282,23 @@ export const POST = withApi(
     if (escalationResult.kind === 'closed') return NextResponse.json({ success: false, error: 'Claim is already resolved or closed' }, { status: 400 });
     const { claimId, grievance } = escalationResult;
     const recovered = escalationResult.kind === 'recovered';
-    const escalationReceipt = escalationResult.kind === 'recovered' && canonical
+    let escalationReceipt = escalationResult.kind === 'recovered' && canonical
       ? await verifyCanonicalEscalationReceipt(escalationResult.readback) : null;
     let settlement: PlatformDecisionSettlement | null = null;
-    if (recovered && !canonical) {
-      if (registry) settlement = (await inspectRegisteredCaseProofs(orgId, claimId, 'escalation')).get('escalation') ?? null;
+    if (escalationResult.kind === 'recovered') {
+      if (escalationResult.registryPresent) {
+        settlement = (await inspectRegisteredCaseProofs(orgId, claimId, 'escalation')).get('escalation') ?? null;
+      }
       settlement ??= platformDecisionCaseConflict(escalationResult.envelope, {
         organizationId: orgId, claimId, decisionType: 'union.case.escalated',
-      }) ?? await inspectPlatformDecisionProof(escalationResult.envelope)
-        ?? { status: 'reconciliation_required', decisionId: null, reason: 'ESCALATION_ENVELOPE_MISSING' };
+      }) ?? await inspectPlatformDecisionProof(escalationResult.envelope);
+      if (escalationReceipt && settlement) {
+        escalationReceipt = null;
+        settlement = { status: 'reconciliation_required', decisionId: null, reason: 'ESCALATION_PROOF_SOURCES_CONFLICT' };
+      }
+      if (!canonical && !settlement) {
+        settlement = { status: 'reconciliation_required', decisionId: null, reason: 'ESCALATION_ENVELOPE_MISSING' };
+      }
     } else if (escalationResult.kind === 'committed' && escalationResult.envelope) {
       settlement = registry ? { status: 'pending', decisionId: escalationResult.envelope.decisionId }
         : await settlePlatformDecisionProof(escalationResult.envelope);

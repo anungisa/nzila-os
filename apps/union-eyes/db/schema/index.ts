@@ -187,6 +187,7 @@ export * from "./governance-trusteeships-schema";  // Trusteeships: temporary au
 // Requester-private, explicitly partial selected-case export workflow.
 export * from "./tenant-exit-schema";
 export * from "./institution-exit-schema";
+export * from "./decision-proof-obligations-schema";
 export * from "./health-safety-workflows";
 
 export * from './external-packet-schema';

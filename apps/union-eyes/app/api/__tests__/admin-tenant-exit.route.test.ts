@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
   cancelTenantExit: vi.fn(),
   readTenantExitPart: vi.fn(),
   readBlobBounded: vi.fn(),
+  inspectDecisionProofExitInventory: vi.fn(),
 }));
 
 class TenantExitError extends Error {
@@ -30,6 +31,9 @@ vi.mock('@/lib/api/framework', async () => {
 });
 vi.mock('@/db/db', () => ({ db: 'tx' }));
 vi.mock('@/lib/blob-client', () => ({ readBlobBounded: m.readBlobBounded }));
+vi.mock('@/lib/audit/decision-proof-registry-runtime', () => ({
+  inspectDecisionProofExitInventory: m.inspectDecisionProofExitInventory,
+}));
 vi.mock('@/lib/tenant-exit/organization-export', () => ({ OrganizationExportError: class extends Error {} }));
 vi.mock('@/lib/tenant-exit/programme', async () => {
   const { z } = await import('zod');
@@ -94,7 +98,17 @@ describe('governed tenant exit routes (OPS-07)', () => {
     await expect(POST(ctx({ params: { id: 'nope' }, body: { action: 'authorize' } }))).rejects.toMatchObject({ status: 400 });
     m.readTenantExit.mockResolvedValueOnce({ id: ID });
     m.verifyTenantExit.mockResolvedValueOnce({ deletionExecutedByProduct: false });
-    expect(await GET(ctx())).toEqual({ programme: { id: ID }, verification: { deletionExecutedByProduct: false } });
+    m.inspectDecisionProofExitInventory.mockResolvedValueOnce({ state: 'registry_unavailable' });
+    expect(await GET(ctx())).toEqual({ programme: { id: ID },
+      verification: { deletionExecutedByProduct: false, decisionProofs: { state: 'registry_unavailable' } } });
+    expect(m.inspectDecisionProofExitInventory).toHaveBeenCalledExactlyOnceWith(actor.organizationId);
+  });
+
+  it('does not query proof inventory for a programme outside the bound organization', async () => {
+    const { GET } = await import('../admin/tenant-exit/programmes/[id]/route');
+    m.readTenantExit.mockRejectedValueOnce(new TenantExitError('not_found'));
+    await expect(GET(ctx())).rejects.toMatchObject({ status: 404 });
+    expect(m.inspectDecisionProofExitInventory).not.toHaveBeenCalled();
   });
 
   it('serves one decrypted part base64-encoded, refusing a bad sequence and a missing part', async () => {

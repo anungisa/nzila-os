@@ -20,10 +20,11 @@ export function intakeResponse(input: {
   decision: DecisionRecord | null;
   /** null when no platform obligation applies; then `sealedInFiling` says whether the filing transaction sealed the proof. */
   settlement: PlatformDecisionSettlement | null;
+  canonicalProof?: Pick<ReturnType<typeof proofSettlementStatus>, 'state' | 'decisionId'> | null;
   sealedInFiling: boolean;
 }) {
   const proof = input.settlement ? proofSettlementStatus(input.settlement) : null;
-  const evidenceState = proof?.state ?? (input.sealedInFiling ? 'verified' : 'not_tracked');
+  const evidenceState = (proof ?? input.canonicalProof)?.state ?? (input.sealedInFiling ? 'verified' : 'not_tracked');
   const replayed = input.filing === 'recovered';
   const status = evidenceState === 'pending' || evidenceState === 'reconciliation_required' ? 202 : replayed ? 200 : 201;
   return NextResponse.json(
@@ -36,7 +37,7 @@ export function intakeResponse(input: {
       filing: { state: input.filing },
       evidence: {
         state: evidenceState,
-        decisionId: proof?.decisionId ?? input.decision?.id ?? null,
+        decisionId: (proof ?? input.canonicalProof)?.decisionId ?? input.decision?.id ?? null,
         statusUrl: `/api/cases/${input.claimId}/decision-proof`,
         resubmissionRequired: false,
       },

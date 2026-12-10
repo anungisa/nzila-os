@@ -13,7 +13,8 @@ import { createPlatformNarProofAdapter } from '@/lib/audit/platform-nar-proof';
 import { authorizePlatformDecision, inspectPlatformDecisionProof, platformDecisionCaseConflict, PlatformDecisionNotAuthorized, settlePlatformDecisionProof, settledDecision, type PlatformDecisionEnvelope } from '@/lib/audit/platform-decision-obligation';
 import { decisionProofRegistryEnabled } from '@/lib/audit/decision-proof-registry-mode';
 import { enqueueDecisionProof } from '@/lib/audit/decision-proof-registry';
-import { inspectRegisteredCaseProofs } from '@/lib/audit/decision-proof-registry-runtime';
+import { decisionProofRegistryPresentIn, inspectRegisteredCaseProofs } from '@/lib/audit/decision-proof-registry-runtime';
+import { inspectCanonicalCaseProof, readCanonicalCaseProofsIn } from '@/lib/audit/canonical-case-proof-status';
 import { drizzleExecutor } from '@/lib/authority/store/route-adapter';
 import { INTAKE_EXPECTED_ORG_HEADER } from '@/lib/client/case-intake-response';
 import { intakeResponse } from '@/lib/cases/intake-response';
@@ -176,20 +177,27 @@ async function handleIntake(request: Request) {
         await lockClaimIdempotency(tx, hash);
       }
       const replayColumns = { claimId: claims.claimId, claimNumber: claims.claimNumber, metadata: claims.metadata };
+      const recover = async (existing: Pick<typeof claims.$inferSelect, 'claimId' | 'claimNumber' | 'metadata'>) => {
+        const scope = { organizationId: orgId, claimId: existing.claimId };
+        const registryPresent = await decisionProofRegistryPresentIn(tx);
+        if (registry && !registryPresent) throw new Error('UE_DECISION_PROOF_REGISTRY_NOT_INSTALLED');
+        const canonicalProofs = canonical ? await readCanonicalCaseProofsIn(tx, scope) : [];
+        return { kind: 'replay' as const, existing, registryPresent, canonicalProofs };
+      };
       const [existing] = await tx.select(replayColumns).from(claims)
         .where(and(eq(claims.idempotencyHash, idempotencyHash), eq(claims.organizationId, orgId))).limit(1);
       // A replay returns the original filing and never re-emits its decision.
       if (existing) {
         const storedPayload = (existing.metadata as Record<string, unknown> | null)?.payload_hash;
         if (requestKey && storedPayload !== payloadHash) return { kind: 'conflict' as const };
-        return { kind: 'replay' as const, existing };
+        return recover(existing);
       }
       if (legacyHash) {
         const [legacy] = await tx.select({ ...replayColumns, description: claims.description, location: claims.location,
           desiredOutcome: claims.desiredOutcome, isAnonymous: claims.isAnonymous, priority: claims.priority,
           witnessDetails: claims.witnessDetails }).from(claims)
           .where(and(eq(claims.idempotencyHash, legacyHash), eq(claims.organizationId, orgId))).limit(1);
-        if (legacy && legacyIntakeMatches(legacy, data, severity)) return { kind: 'replay' as const, existing: legacy };
+        if (legacy && legacyIntakeMatches(legacy, data, severity)) return recover(legacy);
       }
 
       // The claim id is chosen here so the decision is evaluated, and its envelope frozen, against the real resource.
@@ -298,12 +306,21 @@ async function handleIntake(request: Request) {
 
     if (outcome.kind === 'replay') {
       const legacyEnvelope = (outcome.existing.metadata as Record<string, unknown> | null)?.decision_proof;
-      const registered = registry ? (await inspectRegisteredCaseProofs(orgId, outcome.existing.claimId, 'intake')).get('intake') : null;
-      const settlement = canonical ? null : registered ?? platformDecisionCaseConflict(legacyEnvelope, {
+      const registered = outcome.registryPresent
+        ? (await inspectRegisteredCaseProofs(orgId, outcome.existing.claimId, 'intake')).get('intake') : null;
+      const platformProof = registered ?? platformDecisionCaseConflict(legacyEnvelope, {
         organizationId: orgId, claimId: outcome.existing.claimId, decisionType: 'union.grievance.intake.submitted',
-      }) ?? (registry ? await inspectPlatformDecisionProof(legacyEnvelope) : await settlePlatformDecisionProof(legacyEnvelope));
+      }) ?? (canonical || outcome.registryPresent
+        ? await inspectPlatformDecisionProof(legacyEnvelope) : await settlePlatformDecisionProof(legacyEnvelope));
+      const canonicalProof = await inspectCanonicalCaseProof(outcome.canonicalProofs, 'intake', {
+        organizationId: orgId, claimId: outcome.existing.claimId,
+      });
+      const settlement = (canonicalProof && platformProof) || (!canonicalProof && !platformProof && canonical)
+        ? { status: 'reconciliation_required' as const, decisionId: null, reason: 'CANONICAL_INTAKE_PROOF_UNRESOLVED' }
+        : platformProof;
       return intakeResponse({ claimId: outcome.existing.claimId, claimNumber: outcome.existing.claimNumber,
-        filing: 'recovered', decision: settlement ? settledDecision(settlement) : null, settlement, sealedInFiling: canonical });
+        filing: 'recovered', decision: settlement ? settledDecision(settlement) : null, settlement,
+        canonicalProof: settlement ? null : canonicalProof, sealedInFiling: false });
     }
 
     const { claim, canonicalDecision } = outcome;

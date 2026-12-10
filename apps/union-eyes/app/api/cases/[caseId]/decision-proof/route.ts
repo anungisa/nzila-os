@@ -2,8 +2,8 @@
  * Case decision-proof status — GET /api/cases/[caseId]/decision-proof (CR-15)
  *
  * Lets a client that received HTTP 202 follow its filing's evidence without filing again. Read-only: it reports whether
- * each committed decision envelope of a case the caller may read is verified in the platform NAR ledger, pending, or
- * awaiting operator reconciliation. It never seals or re-authorizes a decision.
+ * the persisted case decision is verified in the canonical audit or platform NAR ledger, pending, or awaiting
+ * operator reconciliation. It never seals or re-authorizes a decision.
  */
 import { NextResponse } from 'next/server'
 import { and, eq } from 'drizzle-orm'
@@ -13,15 +13,14 @@ import { logger } from '@/lib/logger'
 import { getCaseActor, findReadableCase, caseAuthorizationResponse } from '@/lib/cases/case-authorization'
 import { requireEntitlement } from '@/services/platform-economics/entitlement-guard'
 import { authorizationDenialResponse } from '@/lib/api/authorization-denial'
-import { currentStateContextEnabled } from '@/lib/auth/canonical-bootstrap'
 import { inspectPlatformDecisionProof, platformDecisionCaseConflict, proofSettlementStatus } from '@/lib/audit/platform-decision-obligation'
 import { decisionProofRegistryEnabled } from '@/lib/audit/decision-proof-registry-mode'
-import { inspectRegisteredCaseProofs } from '@/lib/audit/decision-proof-registry-runtime'
+import { decisionProofRegistryPresentIn, inspectRegisteredCaseProofs } from '@/lib/audit/decision-proof-registry-runtime'
+import { CASE_PROOF_STAGES, CASE_PROOF_TYPES, inspectCanonicalCaseProof, readCanonicalCaseProofsIn } from '@/lib/audit/canonical-case-proof-status'
 
 export const dynamic = 'force-dynamic'
 
 const ENVELOPES = { intake: 'decision_proof', escalation: 'escalationDecisionProof' } as const
-const DECISIONS = { intake: 'union.grievance.intake.submitted', escalation: 'union.case.escalated' } as const
 
 export async function GET(_request: Request, { params }: { params: Promise<{ caseId: string }> }) {
   try {
@@ -33,26 +32,41 @@ export async function GET(_request: Request, { params }: { params: Promise<{ cas
       if (!readable) return null
       const [row] = await tx.select({ claimId: claims.claimId, metadata: claims.metadata }).from(claims)
         .where(and(eq(claims.claimId, readable.claimId), eq(claims.organizationId, actor.organizationId))).limit(1)
-      return row ?? null
+      if (!row) return null
+      const canonicalProofs = await readCanonicalCaseProofsIn(tx, { organizationId: actor.organizationId, claimId: row.claimId })
+      const registryPresent = await decisionProofRegistryPresentIn(tx)
+      return { ...row, canonicalProofs, registryPresent }
     })
     if (!found) {
       return NextResponse.json({ error: 'NOT_FOUND', message: `Case '${caseId}' not found.` }, { status: 404 })
     }
 
     const metadata = (found.metadata ?? {}) as Record<string, unknown>
-    const canonical = currentStateContextEnabled()
-    const registered = !canonical && decisionProofRegistryEnabled()
+    const scope = { organizationId: actor.organizationId, claimId: found.claimId }
+    if (decisionProofRegistryEnabled() && !found.registryPresent) {
+      throw new Error('UE_DECISION_PROOF_REGISTRY_NOT_INSTALLED')
+    }
+    const registered = found.registryPresent
       ? await inspectRegisteredCaseProofs(actor.organizationId, found.claimId) : null
     const decisions = []
-    for (const stage of ['intake', 'escalation'] as const) {
+    for (const stage of CASE_PROOF_STAGES) {
       const value = metadata[ENVELOPES[stage]]
       const settlement = registered?.get(stage) ?? platformDecisionCaseConflict(value, {
-        organizationId: actor.organizationId, claimId: found.claimId, decisionType: DECISIONS[stage],
+        ...scope, decisionType: CASE_PROOF_TYPES[stage],
       }) ?? await inspectPlatformDecisionProof(value)
-      if (settlement) decisions.push({ stage, ...proofSettlementStatus(settlement) })
+      const canonical = await inspectCanonicalCaseProof(found.canonicalProofs, stage, scope)
+      if (canonical && settlement) {
+        decisions.push({ stage, storage: 'conflicting', state: 'reconciliation_required', status: 'reconciliation_required', decisionId: null, resubmissionRequired: false })
+      } else if (canonical) {
+        decisions.push({ stage, storage: 'canonical_audit', ...canonical })
+      } else if (settlement) {
+        decisions.push({ stage, storage: 'platform_ledger', ...proofSettlementStatus(settlement) })
+      }
     }
-    // Canonical mode seals inside the business transaction, so a committed case's proof is verified by construction.
-    const mode = canonical ? 'sealed_in_transaction' : 'platform_ledger'
+    const sources = new Set(decisions.map(({ storage }) => storage))
+    const mode = sources.size === 0 ? 'no_persisted_proof'
+      : sources.size > 1 || sources.has('conflicting') ? 'mixed'
+      : sources.has('canonical_audit') ? 'canonical_audit' : 'platform_ledger'
     return NextResponse.json({ caseId: found.claimId, mode, decisions }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     const denied = caseAuthorizationResponse(error) ?? authorizationDenialResponse(error)

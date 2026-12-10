@@ -10,7 +10,7 @@
 import { createHash } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { DECISION_DOMAINS, evaluateDecision, getDecisionType, type DecisionEvaluationResult, type DecisionRecord, type EvaluateDecisionRequest } from '@nzila/decision-core'
-import { canonicalStringify } from '@nzila/nar'
+import { canonicalStringify, verifyNarAzureObject } from '@nzila/nar'
 import { platformDb } from '@nzila/db/platform'
 import { auditRecords } from '@nzila/db/schema'
 import { eq } from 'drizzle-orm'
@@ -151,10 +151,9 @@ async function recordedProof(decisionId: string): Promise<PlatformLedgerRow | nu
 }
 
 /** Compare the exact committed decision, then authenticate the full canonical ledger record. */
-export async function ledgerRecordMismatches(row: PlatformLedgerRow, envelope: PlatformDecisionEnvelope): Promise<{
-  mismatches: string[]
-  keyStatus?: 'current_key' | 'historical_key' | 'unavailable'
-}> {
+export async function ledgerRecordMismatches(
+  row: PlatformLedgerRow, envelope: PlatformDecisionEnvelope,
+): ReturnType<typeof authenticatePlatformNarRow> {
   const d = envelope.decision
   const expected: Record<string, unknown> = {
     decisionRecordId: envelope.decisionId, organizationId: d.organizationId, resourceType: d.resourceType,
@@ -168,8 +167,10 @@ export async function ledgerRecordMismatches(row: PlatformLedgerRow, envelope: P
   return mismatches.length ? { mismatches } : authenticatePlatformNarRow(row)
 }
 
-async function verifiedExisting(row: PlatformLedgerRow, envelope: PlatformDecisionEnvelope): Promise<Exclude<PlatformDecisionSettlement, { status: 'pending' }>> {
-  const { mismatches, keyStatus } = await ledgerRecordMismatches(row, envelope)
+async function verifiedExisting(
+  row: PlatformLedgerRow, envelope: PlatformDecisionEnvelope, requireProviderObject = false,
+): Promise<Exclude<PlatformDecisionSettlement, { status: 'pending' }>> {
+  const { mismatches, keyStatus, record } = await ledgerRecordMismatches(row, envelope)
   if (mismatches.length > 0 || !keyStatus || keyStatus === 'unavailable') {
     logger.error('Platform decision ledger record conflicts with its committed envelope', undefined, {
       decisionId: envelope.decisionId, mismatches,
@@ -177,6 +178,16 @@ async function verifiedExisting(row: PlatformLedgerRow, envelope: PlatformDecisi
     const reason = keyStatus === 'unavailable' && mismatches.every((field) => field === 'keyId')
       ? 'LEDGER_SIGNING_KEY_UNAVAILABLE' : 'LEDGER_RECORD_CONFLICT'
     return { status: 'reconciliation_required', decisionId: envelope.decisionId, reason, mismatches }
+  }
+  if (requireProviderObject) {
+    if (!record) throw new Error('UE_NAR_AUTHENTICATED_RECORD_REQUIRED')
+    const storage = await verifyNarAzureObject(record)
+    if (storage.status !== 'verified') {
+      logger.error('Registered proof provider verification did not pass', undefined, { decisionId: envelope.decisionId, reason: storage.reason })
+      const reason = storage.status === 'unavailable' && storage.reason !== 'LEDGER_SIGNING_KEY_UNAVAILABLE'
+        ? 'PROVIDER_OBJECT_UNAVAILABLE' : storage.reason
+      return { status: 'reconciliation_required', decisionId: envelope.decisionId, reason }
+    }
   }
   return { status: 'already_recorded', decisionId: envelope.decisionId, auditRecordId: row.id, decision: envelope.decision, sealVerification: keyStatus }
 }
@@ -254,17 +265,24 @@ export function settledDecision(settlement: PlatformDecisionSettlement): Decisio
 
 /**
  * Read-only evidence status of a committed envelope: never seals, never re-authorizes. A ledger record found for the
- * decision is still verified against the envelope before it is reported as verified.
+ * decision is still verified against the envelope. Durable registry readback additionally requires the provider object.
  */
-export async function inspectPlatformDecisionProof(committed: unknown): Promise<PlatformDecisionSettlement | null> {
+export async function inspectPlatformDecisionProof(
+  committed: unknown, options?: { requireProviderObject: boolean },
+): Promise<PlatformDecisionSettlement | null> {
   const read = readPlatformDecisionEnvelope(committed)
   if (read.kind === 'none') return null
   if (read.kind === 'legacy') return { status: 'reconciliation_required', decisionId: read.obligation.decisionId, reason: 'LEGACY_OBLIGATION_WITHOUT_ENVELOPE' }
   if (read.kind === 'tampered') return { status: 'reconciliation_required', decisionId: read.decisionId, reason: read.reason }
+  const { decisionId } = read.envelope
+  let row: PlatformLedgerRow | null
   try {
-    const row = await recordedProof(read.envelope.decisionId)
-    return row ? await verifiedExisting(row, read.envelope) : { status: 'pending', decisionId: read.envelope.decisionId }
-  } catch {
-    return { status: 'pending', decisionId: read.envelope.decisionId }
+    row = await recordedProof(decisionId)
+  } catch (error) {
+    logger.error('Platform decision ledger read unavailable', error, { decisionId })
+    return options?.requireProviderObject
+      ? { status: 'reconciliation_required', decisionId, reason: 'LEDGER_READ_UNAVAILABLE' }
+      : { status: 'pending', decisionId }
   }
+  return row ? verifiedExisting(row, read.envelope, options?.requireProviderObject) : { status: 'pending', decisionId }
 }

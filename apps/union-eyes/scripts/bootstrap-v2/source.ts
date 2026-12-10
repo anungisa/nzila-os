@@ -24,6 +24,7 @@ import {
 import { sourceForeignKeyColumns, type SourceForeignKey } from './foreign-key-groups'
 import { assertDrizzleFamilyReachability, assertDrizzleFamilyForeignKeys } from './declared-family-projection'
 import { tenantExitRequests,tenantExitArtifacts } from '../../db/schema/tenant-exit-schema'
+import { decisionProofObligations } from '../../db/schema/decision-proof-obligations-schema'
 import { MEMBER_LIFECYCLE_TABLE_DECLARATIONS } from './member-lifecycle-storage-contract'
 import { GOVERNED_MATTER_TABLE_DECLARATIONS } from './governed-matter-storage-contract'
 import { assertOperationalSchemaFamily } from './operational-schema-family'
@@ -38,6 +39,8 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const folder = path.join(root, 'docs', 'union-eyes', 'bootstrap-v2')
 export const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 export const quote = (value: string) => `"${value.replaceAll('"', '""')}"`
+export const canonicalDeclarationIndexName = (table: string, index: { name: string }) =>
+  `ue_v2_${table.slice(0, 20)}_${index.name.slice(0, 15)}_${hash(`${table}:${JSON.stringify(index)}`).slice(0, 12)}`
 /** Python module commitments are verified by the hash-locked collector/plan check. */
 export function assertCurrentSourceCommitments(plan: Pick<V2Plan, 'sourceCommitments'>): void {
   for (const [source, digest] of Object.entries(plan.sourceCommitments)) {
@@ -764,6 +767,7 @@ export async function buildPlan(wheelhouse: string): Promise<V2Plan> {
   // reachability and declaration convergence confer no runtime authority.
   const workflowDeclarationNames = new Set<string>(CURRENT_WORKFLOW_STORE_FAMILIES.flatMap(family => family.declarations.map(table => getTableConfig(table).name)))
   assertDrizzleFamilyReachability('tenant-exit', [tenantExitRequests,tenantExitArtifacts], applicationSchema)
+  assertDrizzleFamilyReachability('decision-proof-obligations', [decisionProofObligations], applicationSchema)
   assertDrizzleFamilyReachability('member-lifecycle', MEMBER_LIFECYCLE_TABLE_DECLARATIONS, applicationSchema)
   assertDrizzleFamilyReachability('governed-matter', GOVERNED_MATTER_TABLE_DECLARATIONS, applicationSchema)
   const currentModels = collectModels(wheelhouse)
@@ -899,6 +903,9 @@ export async function buildPlan(wheelhouse: string): Promise<V2Plan> {
     'apps/union-eyes/db/migrations-cache/0089_retention_and_privacy_notices_rls.sql',
     'apps/union-eyes/db/migrations-platform/0129_governed_tenant_exit.sql',
     'apps/union-eyes/db/migrations-cache/0090_tenant_exit_programmes_rls.sql',
+    'apps/union-eyes/db/migrations-platform/0130_decision_proof_obligations.sql',
+    'apps/union-eyes/db/migrations-platform/0130_decision_proof_obligations.rollback.sql',
+    'apps/union-eyes/db/migrations-cache/0091_decision_proof_obligations_rls.sql',
     'apps/union-eyes/db/migrations-cache/0086_governed_matters_rls.sql',
     'apps/union-eyes/lib/import/strict-csv.ts',
     'apps/union-eyes/lib/membership/lifecycle/api.ts',
@@ -930,6 +937,9 @@ export async function buildPlan(wheelhouse: string): Promise<V2Plan> {
     'apps/union-eyes/db/auth/document-admission-guards.ts',
     'apps/union-eyes/db/auth/notification-provider-identity.ts',
     'apps/union-eyes/db/auth/security-companions.ts',
+    'apps/union-eyes/db/auth/decision-proof-obligation-guards.ts',
+    'apps/union-eyes/db/auth/decision-proof-obligation-storage.ts',
+    'apps/union-eyes/db/rls-storage-authority/decision-proof-obligations.ts',
     'apps/union-eyes/db/auth/external-packet-companion.ts',
     'apps/union-eyes/db/auth/catalog-installed-profile-source.ts',
     'apps/union-eyes/scripts/bootstrap-v2/external-packet-installer-bridge.ts',
@@ -957,6 +967,7 @@ export async function buildPlan(wheelhouse: string): Promise<V2Plan> {
     'tooling/scripts/lib/union-eyes-base-integrity-upgrade.ts',
     'apps/union-eyes/db/auth/case-scope-physical-guards.ts',
     'apps/union-eyes/db/auth/case-primary-domain-guards.ts',
+    'apps/union-eyes/db/auth/retention-decision-fence.ts',
     'apps/union-eyes/db/auth/reward-nomination-guards.ts',
     'apps/union-eyes/db/auth/case-authority-reader-schema.ts',
     'apps/union-eyes/lib/external-resource-read/source.ts',
@@ -1589,7 +1600,7 @@ export async function buildPlan(wheelhouse: string): Promise<V2Plan> {
         })
         continue
       }
-      const canonicalName = `ue_v2_${config.name.slice(0, 20)}_${index.name.slice(0, 15)}_${hash(`${config.name}:${JSON.stringify(index)}`).slice(0, 12)}`
+      const canonicalName = canonicalDeclarationIndexName(config.name, index)
       definition.indexes[canonicalName] = { ...index, name: canonicalName }
     }
     for (const [name, fk] of Object.entries(definition.foreignKeys))
@@ -1852,6 +1863,7 @@ export async function buildPlan(wheelhouse: string): Promise<V2Plan> {
   assertOperationalSchemaFamily(applicationSchema,tables)
   assertWorkflowFamilyForeignKeys(tables)
   assertDrizzleFamilyForeignKeys('tenant-exit', [tenantExitRequests,tenantExitArtifacts], tables)
+  assertDrizzleFamilyForeignKeys('decision-proof-obligations', [decisionProofObligations], tables)
   assertDrizzleFamilyForeignKeys('member-lifecycle', MEMBER_LIFECYCLE_TABLE_DECLARATIONS, tables)
   assertDrizzleFamilyForeignKeys('governed-matter', GOVERNED_MATTER_TABLE_DECLARATIONS, tables)
 

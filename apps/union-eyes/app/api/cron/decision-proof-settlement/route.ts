@@ -7,7 +7,9 @@ import { withApi } from '@/lib/api/framework';
 import { jobResponse } from '@/lib/operations/job-result';
 import { runDecisionProofSettlement } from '@/lib/audit/platform-decision-settlement-worker';
 import { decisionProofRegistryEnabled } from '@/lib/audit/decision-proof-registry-mode';
-import { inventoryLegacyDecisionProofs, runRegisteredDecisionProofSettlement } from '@/lib/audit/decision-proof-registry-runtime';
+import {
+  decisionProofRegistryPresentForWorker, inventoryLegacyDecisionProofs, runRegisteredDecisionProofSettlement,
+} from '@/lib/audit/decision-proof-registry-runtime';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -19,9 +21,11 @@ const handler = withApi(
   },
   async () => {
     const dual = decisionProofRegistryEnabled();
-    const registry = dual ? await runRegisteredDecisionProofSettlement() : null;
+    const installed = await decisionProofRegistryPresentForWorker();
+    if (dual && !installed) throw new Error('UE_DECISION_PROOF_REGISTRY_NOT_INSTALLED');
+    const registry = installed ? await runRegisteredDecisionProofSettlement(dual) : null;
     const legacyInventory = dual ? await inventoryLegacyDecisionProofs() : null;
-    const report = dual ? await runDecisionProofSettlement(new Date(), true) : await runDecisionProofSettlement();
+    const report = installed ? await runDecisionProofSettlement(new Date(), true) : await runDecisionProofSettlement();
     const registryNeedsAttention = registry && (registry.pending || registry.leaseLost || registry.quarantined || registry.backlog.quarantined);
     return jobResponse({
       job: 'decision-proof-settlement',
@@ -33,7 +37,7 @@ const handler = withApi(
         ...(registryNeedsAttention ? [{ scope: 'decision-proof-registry', reason: 'registered obligations require retry or reconciliation' }] : []),
       ],
       details: { skipped: report.skipped, candidates: report.candidates, alreadySettled: report.alreadySettled, deferred: report.deferred,
-        ...(registry ? { registry, legacyInventory } : {}) },
+        ...(registry ? { registry } : {}), ...(legacyInventory ? { legacyInventory } : {}) },
     });
   },
 );

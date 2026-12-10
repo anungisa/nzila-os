@@ -5,6 +5,7 @@ const m = vi.hoisted(() => ({
   withApiConfig: undefined as unknown,
   runDecisionProofSettlement: vi.fn(),
   runRegistry: vi.fn(),
+  registryPresent: vi.fn(),
   inventoryLegacy: vi.fn(),
 }));
 
@@ -16,6 +17,7 @@ vi.mock('@/lib/api/framework', () => ({
 }));
 vi.mock('@/lib/audit/platform-decision-settlement-worker', () => ({ runDecisionProofSettlement: m.runDecisionProofSettlement }));
 vi.mock('@/lib/audit/decision-proof-registry-runtime', () => ({
+  decisionProofRegistryPresentForWorker: m.registryPresent,
   runRegisteredDecisionProofSettlement: m.runRegistry, inventoryLegacyDecisionProofs: m.inventoryLegacy,
 }));
 
@@ -30,7 +32,11 @@ async function post() {
 }
 
 describe('cron/decision-proof-settlement route', () => {
-  beforeEach(() => { vi.clearAllMocks(); vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', undefined); });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', undefined);
+    m.registryPresent.mockResolvedValue(false);
+  });
   afterEach(() => vi.unstubAllEnvs());
 
   it('is cron-authenticated and answers 200 only when every attempted envelope was sealed', async () => {
@@ -39,6 +45,8 @@ describe('cron/decision-proof-settlement route', () => {
     expect((m.withApiConfig as { auth: unknown }).auth).toEqual({ cron: true });
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ success: true, job: 'decision-proof-settlement', attempted: 2, succeeded: 2, failed: 0, alreadySettled: 1, deferred: 1 });
+    expect(m.runDecisionProofSettlement).toHaveBeenCalledExactlyOnceWith();
+    expect(m.runRegistry).not.toHaveBeenCalled();
   });
 
   it('fails the run visibly while settlement is pending or an envelope needs reconciliation', async () => {
@@ -61,6 +69,7 @@ describe('cron/decision-proof-settlement route', () => {
 
   it('runs separate registered and legacy lanes in dual mode and exposes an honest unregistered inventory', async () => {
     vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', 'dual');
+    m.registryPresent.mockResolvedValue(true);
     m.runRegistry.mockResolvedValue({ attempted: 1, settled: 0, pending: 1, quarantined: 0, leaseLost: 0,
       backlog: { pending: 1, processing: 0, quarantined: 0, oldestUnresolvedAt: '2026-01-01' } });
     m.inventoryLegacy.mockResolvedValue({ operations: 4, oldestClaimCreatedAt: '2021-01-01' });
@@ -70,11 +79,33 @@ describe('cron/decision-proof-settlement route', () => {
     expect(await response.json()).toMatchObject({ success: false, registry: { attempted: 1, pending: 1 },
       legacyInventory: { operations: 4, oldestClaimCreatedAt: '2021-01-01' } });
     expect(m.runDecisionProofSettlement).toHaveBeenCalledExactlyOnceWith(expect.any(Date), true);
+    expect(m.runRegistry).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('continues to settle already registered work in legacy mode without legacy reprocessing', async () => {
+    m.registryPresent.mockResolvedValue(true);
+    m.runRegistry.mockResolvedValue({ attempted: 1, settled: 1, pending: 0, quarantined: 0, leaseLost: 0,
+      backlog: { pending: 0, processing: 0, quarantined: 0, oldestUnresolvedAt: null } });
+    m.runDecisionProofSettlement.mockResolvedValue(report());
+    const response = await post();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ success: true, registry: { attempted: 1, settled: 1 } });
+    expect(m.runRegistry).toHaveBeenCalledExactlyOnceWith(false);
+    expect(m.runDecisionProofSettlement).toHaveBeenCalledExactlyOnceWith(expect.any(Date), true);
+    expect(m.inventoryLegacy).not.toHaveBeenCalled();
+  });
+
+  it('refuses to settle through the wrong lane when dual mode requires a missing registry', async () => {
+    vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', 'dual');
+    await expect(post()).rejects.toThrow('UE_DECISION_PROOF_REGISTRY_NOT_INSTALLED');
+    expect(m.runRegistry).not.toHaveBeenCalled();
+    expect(m.runDecisionProofSettlement).not.toHaveBeenCalled();
   });
 
   it('does not process either lane when registry mode is invalid', async () => {
     vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', 'unreviewed');
     await expect(post()).rejects.toThrow('UE_DECISION_PROOF_REGISTRY_MODE must be legacy or dual');
+    expect(m.registryPresent).not.toHaveBeenCalled();
     expect(m.runRegistry).not.toHaveBeenCalled();
     expect(m.runDecisionProofSettlement).not.toHaveBeenCalled();
   });

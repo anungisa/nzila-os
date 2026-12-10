@@ -22,6 +22,7 @@ import { baseline0108Entries } from './baseline-0108'
 import { claimsContinuityEntries } from './claims-continuity'
 import { caseScopeEntries } from './case-scope'
 import { communicationsNotificationsEntries } from './communications-notifications'
+import { decisionProofObligationEntry } from './decision-proof-obligations'
 import { documentsEvidenceEntries } from './documents-evidence'
 import { financeEntries } from './finance'
 import { financialServiceLatentEntries } from './financial-service-latent'
@@ -46,6 +47,7 @@ export const storageAuthorityManifest: StorageAuthorityEntry[] = [
   ...caseScopeEntries,
   ...claimsContinuityEntries,
   ...communicationsNotificationsEntries,
+  decisionProofObligationEntry,
   ...documentsEvidenceEntries,
   ...financeEntries,
   ...financialServiceLatentEntries,

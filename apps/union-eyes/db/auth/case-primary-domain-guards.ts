@@ -129,8 +129,20 @@ END;
 `
 
 export const CASE_CLOSURE_WRITE_BODY=`
-DECLARE target uuid; actor text:=NULLIF(current_setting('app.current_user_id',true),''); closed_statuses text[]:=ARRAY['closed','rejected','withdrawn','denied','closed_no_case']; sensitive boolean;
+DECLARE target uuid; actor text:=NULLIF(current_setting('app.current_user_id',true),''); closed_statuses text[]:=ARRAY['closed','rejected','withdrawn','denied','closed_no_case']; sensitive boolean; proof_key text;
 BEGIN
+  IF TG_TABLE_NAME='claims' AND TG_OP<>'INSERT' THEN
+    FOREACH proof_key IN ARRAY ARRAY['decision_proof','escalationDecisionProof'] LOOP
+      IF NOT COALESCE(OLD.metadata ? proof_key,false) THEN CONTINUE; END IF;
+      IF TG_OP='DELETE' THEN RAISE EXCEPTION 'CASE_DECISION_PROOF_SOURCE_RETAINED' USING ERRCODE='42501'; END IF;
+      IF OLD.id IS DISTINCT FROM NEW.id OR OLD.claim_id IS DISTINCT FROM NEW.claim_id OR OLD.organization_id IS DISTINCT FROM NEW.organization_id
+        OR NOT COALESCE(NEW.metadata ? proof_key,false)
+        OR OLD.metadata->proof_key IS DISTINCT FROM NEW.metadata->proof_key
+        OR (jsonb_typeof(OLD.metadata) IS DISTINCT FROM 'object' AND OLD.metadata IS DISTINCT FROM NEW.metadata)
+        THEN RAISE EXCEPTION 'CASE_DECISION_PROOF_SOURCE_RETAINED' USING ERRCODE='42501'; END IF;
+    END LOOP;
+    IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+  END IF;
   IF ${trustedOwner} THEN RETURN NEW; END IF;
   IF TG_TABLE_NAME='claims' THEN target:=NEW.claim_id;
     IF TG_OP='UPDATE' AND (NEW.id IS DISTINCT FROM OLD.id OR NEW.claim_id IS DISTINCT FROM OLD.claim_id OR NEW.organization_id IS DISTINCT FROM OLD.organization_id OR NEW.member_id IS DISTINCT FROM OLD.member_id) THEN RAISE EXCEPTION 'CASE_IDENTITY_IMMUTABLE' USING ERRCODE='42501'; END IF;
@@ -297,7 +309,7 @@ export const CASE_PRIMARY_DOMAIN_GUARDS:PhysicalGuardContract={
   functions:[functionSpec('ue_guard_case_closure_write',CASE_CLOSURE_WRITE_BODY),functionSpec('ue_claims_stamp_status_changed',CLAIM_STATUS_STAMP_BODY),
     functionSpec('ue_guard_case_disclosure_write',CASE_DISCLOSURE_WRITE_BODY),functionSpec('ue_guard_claim_journal_immutable',CLAIM_JOURNAL_IMMUTABLE_BODY)],
   constraints:[],triggers:[
-    trigger('claims','ue_case_primary_closure','ue_guard_case_closure_write','INSERT OR UPDATE'),
+    trigger('claims','ue_case_primary_closure','ue_guard_case_closure_write','INSERT OR DELETE OR UPDATE'),
     trigger('grievances','ue_case_primary_closure','ue_guard_case_closure_write','INSERT OR UPDATE'),
     trigger('claims','ue_claims_stamp_status_changed','ue_claims_stamp_status_changed','INSERT OR UPDATE'),
     {...trigger('claims','ue_claims_record_status_transition','ue_claims_record_status_transition','INSERT OR UPDATE'),tgtype:21,

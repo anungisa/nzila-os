@@ -23,7 +23,7 @@ export const GET = withApi(
 )
 
 export const POST = withApi(
-  { auth: GOVERNANCE_AUTHORITY_AUTH, rlsOrgContext: false, openapi: { tags: ['Governance'], summary: 'Propose parent trusteeship for independent kernel review without granting authority' } },
+  { auth: GOVERNANCE_AUTHORITY_AUTH, rlsOrgContext: false, openapi: { tags: ['Governance'], summary: 'Record or replay a parent trusteeship proposal without granting authority; replacement after expiry requires a new review' } },
   async ({ organizationId, userId, params, body }) => {
     const actor = requireActor({ organizationId, userId })
     const constituentId = requireRouteId(params, 'constituentId')

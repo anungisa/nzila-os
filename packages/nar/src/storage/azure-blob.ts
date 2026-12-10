@@ -1,5 +1,7 @@
+import { isDeepStrictEqual } from 'node:util'
 import { BlobServiceClient, BlockBlobClient, StorageSharedKeyCredential } from '@azure/storage-blob'
 import type { NarRecord, NarStorageRef } from '../types'
+import { verifyNarRecord } from '../record'
 
 const DEFAULT_RETENTION_YEARS = 7
 
@@ -29,7 +31,8 @@ function toRetentionUntil(createdAtIso: string, retentionYears: number): string 
   const createdAt = new Date(createdAtIso)
   const retention = new Date(createdAt)
   retention.setUTCFullYear(retention.getUTCFullYear() + retentionYears)
-  return retention.toISOString()
+  // Azure sends the deadline at HTTP-date precision; never round retention down.
+  return new Date(Math.ceil(retention.getTime() / 1000) * 1000).toISOString()
 }
 
 function getBlobPath(record: NarRecord): string {
@@ -102,4 +105,64 @@ export async function uploadNarToAzureImmutableBlob(record: NarRecord, retention
     immutable: true,
     retentionUntil,
   }
+}
+
+type ObjectVerification =
+  | { status: 'verified' }
+  | { status: 'unavailable' | 'conflict'; reason: string }
+
+/** Read back the original pre-storage object for an already authenticated ledger record. */
+export async function verifyNarAzureObject(record: NarRecord): Promise<ObjectVerification> {
+  const { storage, ...original } = record
+  if (storage?.type !== 'azure_blob' || storage.immutable !== true) {
+    return { status: 'conflict', reason: 'PROVIDER_OBJECT_IMMUTABLE_REFERENCE_REQUIRED' }
+  }
+  const requiredUntil = Date.parse(storage.retentionUntil)
+  if (!Number.isFinite(requiredUntil)) return { status: 'conflict', reason: 'PROVIDER_OBJECT_RETENTION_INVALID' }
+
+  let bytes: Buffer
+  try {
+    const container = getContainerName()
+    const path = getBlobPath(record)
+    const expectedUri = `https://${getAccountNameForUri()}.blob.core.windows.net/${container}/${path}`
+    // An authenticated historical reference for a different account still needs the correct provider configuration.
+    if (storage.uri !== expectedUri) return { status: 'unavailable', reason: 'PROVIDER_OBJECT_LOCATION_UNAVAILABLE' }
+    const blob = getBlobServiceClient().getContainerClient(container).getBlockBlobClient(path)
+    const props = await blob.getProperties()
+    const expires = props.immutabilityPolicyExpiresOn?.getTime()
+    if (props.immutabilityPolicyMode !== 'Locked' || !expires || expires < requiredUntil || expires <= Date.now() ||
+        ((process.env.NAR_LEGAL_HOLD ?? 'true').toLowerCase() === 'true' && props.legalHold !== true)) {
+      return { status: 'conflict', reason: 'PROVIDER_OBJECT_RETENTION_UNVERIFIED' }
+    }
+    if (!props.etag) return { status: 'unavailable', reason: 'PROVIDER_OBJECT_ETAG_UNAVAILABLE' }
+    const expectedLength = Buffer.byteLength(JSON.stringify(original), 'utf8')
+    if (props.contentLength !== expectedLength) return { status: 'conflict', reason: 'PROVIDER_OBJECT_CONTENT_MISMATCH' }
+    bytes = await blob.downloadToBuffer(0, expectedLength, { conditions: { ifMatch: props.etag } })
+    if (bytes.length !== expectedLength) return { status: 'conflict', reason: 'PROVIDER_OBJECT_CONTENT_MISMATCH' }
+  } catch (error) {
+    const statusCode = error && typeof error === 'object' && 'statusCode' in error ? error.statusCode : undefined
+    return statusCode === 404
+      ? { status: 'conflict', reason: 'PROVIDER_OBJECT_MISSING' }
+      : { status: 'unavailable', reason: 'PROVIDER_OBJECT_READ_UNAVAILABLE' }
+  }
+
+  let candidate: unknown
+  try {
+    candidate = JSON.parse(bytes.toString('utf8'))
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error
+    return { status: 'conflict', reason: 'PROVIDER_OBJECT_CONTENT_MISMATCH' }
+  }
+  const seal = candidate && typeof candidate === 'object' && 'seal' in candidate ? candidate.seal : null
+  if (!seal || typeof seal !== 'object' || !('hash' in seal) || !('signature' in seal) ||
+      typeof seal.hash !== 'string' || typeof seal.signature !== 'string') {
+    return { status: 'conflict', reason: 'PROVIDER_OBJECT_CONTENT_MISMATCH' }
+  }
+  const expected: NarRecord = { ...original, seal: { ...original.seal, hash: seal.hash, signature: seal.signature } }
+  if (!isDeepStrictEqual(candidate, JSON.parse(JSON.stringify(expected)))) {
+    return { status: 'conflict', reason: 'PROVIDER_OBJECT_CONTENT_MISMATCH' }
+  }
+  const verification = await verifyNarRecord(expected)
+  if (verification.keyStatus === 'unavailable') return { status: 'unavailable', reason: 'LEDGER_SIGNING_KEY_UNAVAILABLE' }
+  return verification.valid ? { status: 'verified' } : { status: 'conflict', reason: 'PROVIDER_OBJECT_SEAL_INVALID' }
 }

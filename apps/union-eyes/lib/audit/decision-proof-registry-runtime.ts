@@ -1,26 +1,63 @@
+import { sql } from 'drizzle-orm'
 import { drizzleExecutor } from '@/lib/authority/store/route-adapter'
-import { withSystemContext } from '@/lib/db/with-rls-context'
+import { databaseResultRows } from '@/lib/db/result-rows'
+import { withSystemContext, type RLSTx } from '@/lib/db/with-rls-context'
 import { getActiveSystemDb } from '@/db/system-context-storage'
 import type { SqlExecutor } from '@/lib/authority/store/executor'
 import {
-  inspectDecisionProofRegistration, processDecisionProofRegistry, readDecisionProofRegistrations, readLegacyDecisionProofInventory, type PlatformProofOperation,
+  inspectDecisionProofRegistration, inspectLegacyDecisionProofEvidence, processDecisionProofRegistry, readDecisionProofRegistrations,
+  readLegacyDecisionProofInventory, readLegacyDecisionProofPage, readOrganizationDecisionProofExitInventory, type PlatformProofOperation,
 } from './decision-proof-registry'
 import type { PlatformDecisionSettlement } from './platform-decision-obligation'
 
 const withWorkerTransaction = <T>(work: (executor: SqlExecutor) => Promise<T>): Promise<T> =>
   withSystemContext((tx) => work(drizzleExecutor(tx)))
 
-export function runRegisteredDecisionProofSettlement() {
+export function runRegisteredDecisionProofSettlement(dual: boolean) {
   if (getActiveSystemDb()) throw new Error('UE_DECISION_PROOF_WORKER_REQUIRES_OWN_TRANSACTIONS')
   const raw = process.env.UE_DECISION_PROOF_SETTLEMENT_BATCH ?? '200'
-  if (!/^[1-9]\d*$/.test(raw) || Number(raw) > 200) {
-    throw new Error('UE_DECISION_PROOF_SETTLEMENT_BATCH must be an integer from 1 to 200 in dual registry mode')
+  const max = dual ? 200 : 5000
+  if (!/^[1-9]\d*$/.test(raw) || Number(raw) > max) {
+    throw new Error(`UE_DECISION_PROOF_SETTLEMENT_BATCH must be an integer from 1 to ${max}`)
   }
-  return processDecisionProofRegistry(withWorkerTransaction, Number(raw))
+  return processDecisionProofRegistry(withWorkerTransaction, Math.min(Number(raw), 200))
 }
 
 export function inventoryLegacyDecisionProofs() {
   return withWorkerTransaction(readLegacyDecisionProofInventory)
+}
+
+/** Operator-side readback only. Never expose the source envelopes or hold the application transaction during provider I/O. */
+export async function inspectHistoricalDecisionProofPage(
+  after: Parameters<typeof readLegacyDecisionProofPage>[1], limit: number,
+) {
+  if (getActiveSystemDb()) throw new Error('UE_DECISION_PROOF_CENSUS_REQUIRES_OWN_TRANSACTION')
+  const page = await withWorkerTransaction((tx) => readLegacyDecisionProofPage(tx, after, limit))
+  const observations = []
+  for (const row of page.rows) observations.push(await inspectLegacyDecisionProofEvidence(row))
+  return { observations, next: page.next }
+}
+
+/** Test presence only; actual reads still require the worker's grants and RLS. */
+export async function decisionProofRegistryPresentIn(tx: Pick<RLSTx, 'execute'>): Promise<boolean> {
+  const [row] = databaseResultRows<{ present: boolean }>(await tx.execute(sql`
+    SELECT pg_catalog.to_regclass('public.ue_decision_proof_obligations') IS NOT NULL AS present
+  `))
+  if (typeof row?.present !== 'boolean') throw new Error('UE_DECISION_PROOF_REGISTRY_PRESENCE_UNKNOWN')
+  return row.present
+}
+
+export function decisionProofRegistryPresentForWorker() {
+  return withSystemContext(decisionProofRegistryPresentIn)
+}
+
+/** The caller must first authorize the exit programme in the tenant transaction. This never admits revocation. */
+export async function inspectDecisionProofExitInventory(organizationId: string) {
+  return withSystemContext(async (tx) => {
+    if (!await decisionProofRegistryPresentIn(tx)) return { state: 'registry_unavailable' as const }
+    return { state: 'observed' as const,
+      ...await readOrganizationDecisionProofExitInventory(drizzleExecutor(tx), organizationId) }
+  })
 }
 
 /** The caller supplies the canonical organization and the case ID after its own live case admission. */

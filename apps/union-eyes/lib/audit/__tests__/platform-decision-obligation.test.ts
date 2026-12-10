@@ -150,6 +150,17 @@ describe('settlement of the committed envelope', () => {
     expect(m.createProof).not.toHaveBeenCalled()
   })
 
+  it('does not count a valid ledger seal over a local sandbox object as durable provider verification', async () => {
+    const envelope = authorize()
+    const row = await ledgerRow(envelope)
+    m.rows.push([row], [row])
+    await expect(inspectPlatformDecisionProof(envelope)).resolves.toMatchObject({ status: 'already_recorded' })
+    await expect(inspectPlatformDecisionProof(envelope, { requireProviderObject: true })).resolves.toMatchObject({
+      status: 'reconciliation_required', reason: 'PROVIDER_OBJECT_IMMUTABLE_REFERENCE_REQUIRED',
+    })
+    expect(m.createProof).not.toHaveBeenCalled()
+  })
+
   it.each([
     ['organizationId', { organizationId: 'org-2' }],
     ['resourceId', { resourceId: 'case-9' }],

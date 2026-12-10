@@ -16,7 +16,10 @@ vi.mock('@/lib/cases/case-authorization',()=>({
 vi.mock('@/lib/db/with-rls-context',()=>({withRLSContext:m.withRLS}))
 vi.mock('@/lib/auth/canonical-bootstrap',()=>({currentStateContextEnabled:m.canonical}))
 vi.mock('@/lib/audit/decision-proof-registry',()=>({enqueueDecisionProof:m.enqueue}))
-vi.mock('@/lib/audit/decision-proof-registry-runtime',()=>({inspectRegisteredCaseProofs:m.registered}))
+const registryPresent = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/audit/decision-proof-registry-runtime',()=>({
+ decisionProofRegistryPresentIn:registryPresent,inspectRegisteredCaseProofs:m.registered,
+}))
 vi.mock('@/lib/cases/escalation-receipt',async original=>({...(await original<typeof import('@/lib/cases/escalation-receipt')>()),
  readCanonicalEscalationReceiptIn:m.readReceipt,verifyCanonicalEscalationReceipt:m.verifyReceipt}))
 vi.mock('@/lib/authority/store/route-adapter',()=>({drizzleExecutor:()=>m.executor,kernelDeps:m.deps}))
@@ -45,6 +48,7 @@ const tx={select:m.select,insert:m.insert,update:m.update}
 beforeEach(()=>{
  vi.clearAllMocks();m.actor.mockResolvedValue({userId:staff,organizationId:org,role:'steward'})
  vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', undefined);m.enqueue.mockResolvedValue(undefined);m.registered.mockResolvedValue(new Map())
+ registryPresent.mockResolvedValue(false)
  m.canonical.mockReturnValue(false);m.readReceipt.mockResolvedValue(null);m.verifyReceipt.mockResolvedValue(null)
  m.find.mockResolvedValue({claimId:caseId,organizationId:org,visibility:'internal'});m.scope.mockResolvedValue({});m.mirror.mockResolvedValue(undefined)
  m.proof.mockResolvedValue({allowed:true,decision:{id:'proof'}});m.updateStatus.mockResolvedValue({success:true});m.audit.mockResolvedValue(undefined)
@@ -175,6 +179,18 @@ describe('escalation preserves one logical kernel case',()=>{
   })}))
   expect(m.proof.mock.calls[0][0].input).toMatchObject({grievanceId:caseId,grievanceNumber:'GRV-1',formalStatus:'filed'})
   expect(m.settle).not.toHaveBeenCalled()
+ })
+ it('recovers a registered escalation on a replica configured for legacy writes',async()=>{
+  const committed={...baseClaim,status:'resolved',resolutionOutcome:'escalated_to_grievance'}
+  const rows=[[committed],[{id:caseId,grievanceNumber:'GRV-1',status:'filed',type:'individual'}]]
+  m.select.mockImplementation(()=>selection(rows.shift()??[]))
+  registryPresent.mockResolvedValue(true)
+  m.registered.mockResolvedValue(new Map([['escalation',{status:'pending',decisionId:'registered-proof'}]]))
+  const response=await POST(request()) as Response
+  expect(response.status).toBe(202)
+  expect(await response.json()).toMatchObject({replayed:true,decisionProof:{state:'pending',decisionId:'registered-proof'}})
+  expect(m.registered).toHaveBeenCalledExactlyOnceWith(org,caseId,'escalation')
+  expect(m.settle).not.toHaveBeenCalled();expect(m.inspect).not.toHaveBeenCalled();expect(m.update).not.toHaveBeenCalled()
  })
  it('returns the original canonical receipt alongside the current grievance without starting a new action',async()=>{
   m.canonical.mockReturnValue(true)

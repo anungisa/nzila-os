@@ -10,6 +10,7 @@ import { db } from '@/db/db';
 import type { RLSTx } from '@/lib/db/with-rls-context';
 import { readBlobBounded } from '@/lib/blob-client';
 import { OrganizationExportError } from '@/lib/tenant-exit/organization-export';
+import { inspectDecisionProofExitInventory } from '@/lib/audit/decision-proof-registry-runtime';
 import {
   authorizeTenantExit, cancelTenantExit, deliverTenantExit, exportTenantExit, readTenantExit, revokeTenantExitAccess,
   tenantExitActionInput, TenantExitError, verifyTenantExit,
@@ -38,7 +39,11 @@ export const GET = withApi(
     const tx = db as unknown as RLSTx;
     const actor = { organizationId, userId };
     try {
-      return { programme: await readTenantExit(tx, actor, id(params)), verification: await verifyTenantExit(tx, actor, id(params)) };
+      const programmeId = id(params);
+      const programme = await readTenantExit(tx, actor, programmeId);
+      const verification = await verifyTenantExit(tx, actor, programmeId);
+      const decisionProofs = await inspectDecisionProofExitInventory(organizationId);
+      return { programme, verification: { ...verification, decisionProofs } };
     } catch (error) { refusal(error); }
   },
 );

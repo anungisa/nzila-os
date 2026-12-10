@@ -22,6 +22,7 @@ vi.mock('@nzila/os-core/secrets', () => ({ getSecret: state.getSecret }))
 
 import { canonicalNarProofAdapter, createCanonicalNarProofAdapter } from '../canonical-nar-proof'
 import { appendCanonicalAuditLog } from '../canonical-audit-chain'
+import { inspectCanonicalCaseProof, readCanonicalCaseProofsIn } from '../canonical-case-proof-status'
 import { ESCALATION_RECEIPT_VERSION, readCanonicalEscalationReceiptIn, verifyCanonicalEscalationReceipt } from '@/lib/cases/escalation-receipt'
 import type { RLSTx } from '@/lib/db/with-rls-context'
 
@@ -81,6 +82,28 @@ afterEach(() => vi.unstubAllEnvs())
 afterAll(async () => { await pg?.close() })
 
 describe('canonical signed decision proof persistence', () => {
+  it('verifies case proof status from scoped stored rows and refuses a mismatched or duplicate seal', async () => {
+    const claimId = '33333333-3333-4333-8333-333333333333'
+    const decisionId = '44444444-4444-4444-8444-444444444444'
+    const tx = state.execute as <T>(work: (transaction: RLSTx) => Promise<T>) => Promise<T>
+    const scope = { organizationId: org, claimId }
+    const record = { ...decision, id: decisionId, resourceType: 'grievance', resourceId: claimId }
+    const read = () => tx((transaction) => readCanonicalCaseProofsIn(transaction, scope))
+    expect(await inspectCanonicalCaseProof(await read(), 'intake', scope)).toBeNull()
+
+    const proof = await canonicalNarProofAdapter.createProof(record, context)
+    const initial = await read()
+    expect(await inspectCanonicalCaseProof(initial, 'intake', scope)).toEqual({
+      state: 'verified', status: 'recorded', decisionId, auditRecordId: proof.auditRecordId,
+    })
+    expect(await inspectCanonicalCaseProof(initial, 'escalation', scope)).toBeNull()
+    expect(await tx((transaction) => readCanonicalCaseProofsIn(transaction, { organizationId: otherOrg, claimId }))).toEqual([])
+
+    await pg.exec(`UPDATE audit_logs SET details = jsonb_set(details, '{narRecord,seal,signature}', to_jsonb(repeat('0', 64)))`)
+    expect(await inspectCanonicalCaseProof(await read(), 'intake', scope)).toMatchObject({ state: 'reconciliation_required', decisionId: null })
+    expect(await inspectCanonicalCaseProof([...initial, ...initial], 'intake', scope)).toMatchObject({ state: 'reconciliation_required' })
+  })
+
   it('reads back a real signed record and chains subsequent decisions without audit_records or blob storage', async () => {
     const first = await canonicalNarProofAdapter.createProof(decision, context)
     const second = await canonicalNarProofAdapter.createProof({ ...decision, id: 'decision-2' }, context)

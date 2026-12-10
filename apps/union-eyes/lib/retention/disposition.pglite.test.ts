@@ -1,10 +1,13 @@
-import { PGlite } from '@electric-sql/pglite'
+import { PGlite, type Transaction } from '@electric-sql/pglite'
 import { drizzle } from 'drizzle-orm/pglite'
-import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { RLSTx } from '@/lib/db/with-rls-context'
 import { runRetention } from './disposition'
 import { expireRetainedInboundPayloads } from '@/lib/integrations/inbound/inbound-source-admin'
 import { expireRetainedImportSources } from '@/lib/ingestion/reconciliation'
+import { RETENTION_DECISION_FENCE, RETENTION_DECISION_LOCK_PREFIX } from '@/db/auth/retention-decision-fence'
+import { currentEnterpriseWorkflowGuards } from '@/db/auth/enterprise-workflow-guards'
+import { compileGuardFunction } from '@/db/auth/physical-guard-catalog'
 
 const audit = vi.hoisted(() => vi.fn())
 const ambient = vi.hoisted(() => ({ execute: vi.fn() }))
@@ -20,6 +23,8 @@ let pg: PGlite
 beforeAll(async () => {
   pg = new PGlite()
   await pg.exec(`
+    CREATE ROLE union_eyes_runtime NOLOGIN;
+    CREATE ROLE union_eyes_system NOLOGIN;
     CREATE TABLE ue_governance_instrument_versions (organization_id uuid, instrument_kind text, instrument_key text, version int, content jsonb, approved_at timestamptz);
     CREATE TABLE ue_legal_holds (organization_id uuid, data_classes text[], resource_ids uuid[], released_at timestamptz);
     CREATE TABLE ue_ingestion_reconciliation_items (id uuid PRIMARY KEY, organization_id uuid, batch_id uuid, state text,
@@ -30,6 +35,15 @@ beforeAll(async () => {
     CREATE TABLE ue_retention_dispositions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid, data_class text,
       policy_source text, retain_days int, eligible int, disposed int, held int, run_by text);
   `)
+  const tables = [
+    ...RETENTION_DECISION_FENCE.tables, 'ue_retention_dispositions', 'ue_privacy_incident_notices',
+    'ue_ingestion_historical_artefacts', 'ue_integration_mapping_adoptions', 'ue_integration_quarantine_resolutions',
+    'ue_integration_source_credentials',
+  ].map(name => ({ name }))
+  const fence = currentEnterpriseWorkflowGuards(tables).find(contract => contract === RETENTION_DECISION_FENCE)
+  if (!fence) throw new Error('Canonical retention decision fence not registered')
+  for (const statement of [...fence.functions.flatMap(compileGuardFunction), ...fence.triggers.map(trigger => trigger.definition)])
+    await pg.exec(statement)
   await pg.query(`
     INSERT INTO ue_integration_inbound_deliveries (organization_id, source_id, status, executed_at, payload)
     VALUES ($1, $2, 'executed', now() - '300 days'::interval, '{"synthetic":"held"}'),
@@ -91,4 +105,49 @@ it('receipts the adopted period on per-source expiry and preserves rows that are
     .toEqual([{ payload: { age: 300 } }])
   expect((await pg.query('SELECT source_ciphertext FROM ue_ingestion_reconciliation_items WHERE organization_id = $1 AND source_expired_at IS NULL', [org])).rows)
     .toEqual([{ source_ciphertext: 'synthetic-young' }])
+})
+
+describe('canonical retention fence', () => {
+  it('locks the exact organization fence for direct hold placement and retention policy adoption', async () => {
+    const org = '66666666-6666-4666-8666-666666666666'
+    const locked = async (tx: Transaction) => (await tx.query<{ locked: boolean }>(`
+      SELECT EXISTS(SELECT FROM pg_locks WHERE locktype='advisory' AND pid=pg_backend_pid() AND granted
+        AND ((classid::bigint << 32) | objid::bigint)=hashtextextended($1,0)) AS locked`, [`${RETENTION_DECISION_LOCK_PREFIX}${org}`])).rows[0].locked
+    await pg.transaction(async (tx) => {
+      expect(await locked(tx)).toBe(false)
+      await tx.query(`INSERT INTO ue_legal_holds VALUES ($1, ARRAY['inbound_payload'], NULL, NULL)`, [org])
+      expect(await locked(tx)).toBe(true)
+    })
+    await pg.transaction(async (tx) => {
+      await tx.query(`INSERT INTO ue_governance_instrument_versions VALUES ($1, 'policy', 'retention', 1, '{}', null)`, [org])
+      expect(await locked(tx)).toBe(false)
+      await tx.query(`UPDATE ue_governance_instrument_versions SET approved_at=clock_timestamp() WHERE organization_id=$1`, [org])
+      expect(await locked(tx)).toBe(true)
+    })
+  })
+
+  it('rejects disposal at a fixed snapshot without blocking unrelated updates on that snapshot', async () => {
+    const org = '77777777-7777-4777-8777-777777777777'
+    await pg.query(`INSERT INTO ue_integration_inbound_deliveries (organization_id, source_id, status, executed_at, payload)
+      VALUES ($1, gen_random_uuid(), 'executed', now() - '500 days'::interval, '{"age":500}')`, [org])
+    await pg.query(`INSERT INTO ue_ingestion_reconciliation_items (id, organization_id, batch_id, state, resolved_at, source_ciphertext)
+      VALUES (gen_random_uuid(), $1, gen_random_uuid(), 'resolved', now() - '500 days'::interval, 'synthetic-retained')`, [org])
+    for (const statement of [
+      'UPDATE ue_integration_inbound_deliveries SET payload_expired_at=clock_timestamp() WHERE organization_id=$1',
+      'UPDATE ue_ingestion_reconciliation_items SET source_expired_at=clock_timestamp() WHERE organization_id=$1',
+    ]) {
+      await expect(pg.transaction(async (tx) => {
+        await tx.exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
+        await tx.query(statement, [org])
+      })).rejects.toMatchObject({ code: '25001' })
+    }
+    await pg.transaction(async (tx) => {
+      await tx.exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
+      await tx.query(`UPDATE ue_integration_inbound_deliveries SET payload=payload WHERE organization_id=$1`, [org])
+    })
+    expect((await pg.query('SELECT payload_expired_at FROM ue_integration_inbound_deliveries WHERE organization_id=$1', [org])).rows)
+      .toEqual([{ payload_expired_at: null }])
+    expect((await pg.query('SELECT source_expired_at FROM ue_ingestion_reconciliation_items WHERE organization_id=$1', [org])).rows)
+      .toEqual([{ source_expired_at: null }])
+  })
 })
