@@ -272,6 +272,8 @@ const ENTRIES: EnvEntry[] = [
     knob('KEY_ROTATION_ENABLED', 'enabled; only the value false turns rotation off', 'false disables the scheduled encryption-key rotation check.', 'true'),
     knob('KEY_MAX_AGE_DAYS', '90 days before the key is due for rotation', 'Days before the encryption key is due for rotation.', '90'),
     knob('KEY_ROTATION_GRACE_PERIOD_DAYS', '30 days during which the previous key still decrypts', 'Days the previous key stays valid for decryption after a rotation.', '30'),
+    knob('ENCRYPTION_INIT_RETRY_BASE_MS', '1000 ms first backoff after a failed key-material initialization; readiness stays failed (fail-closed) until it succeeds', 'Milliseconds before the first retry of a failed encryption initialization; doubles per failure.', '1000'),
+    knob('ENCRYPTION_INIT_RETRY_MAX_MS', '60000 ms ceiling on the encryption initialization backoff', 'Maximum milliseconds between encryption initialization retries.', '60000'),
     knob('MAX_KEY_VERSIONS_RETAINED', '3 retained key versions', 'Number of encryption key versions kept for decryption.', '3'),
     { name: 'FALLBACK_ENCRYPTION_KEY', kind: 'secret', required: 'dev-only', whenMissing: 'fail-closed', provisionedBy: notNeeded('development only: setting it in production blocks startup (lib/encryption.ts)'), productionProof: 'lib/__tests__/encryption.test.ts', description: 'Development only: base64 32-byte key used when no Key Vault is configured. A deployed environment refuses to start with it set.' },
     { name: 'TEST_ENCRYPTION_KEY', kind: 'secret', required: 'test-only', whenMissing: 'fail-closed', provisionedBy: notNeeded('tests only: honoured only under NODE_ENV=test on a non-deployed runtime'), productionProof: 'lib/__tests__/encryption-deployed.test.ts', description: 'Tests only: base64 32-byte key of the unit-test encryption service.' },
@@ -295,6 +297,8 @@ const ENTRIES: EnvEntry[] = [
   ...section('cron', 'cron-jobs', [
     { name: 'CRON_SECRET_KEY', kind: 'secret', required: 'production', minLength: 32, whenMissing: 'fail-closed',     provisionedBy: bicep('cron-secret'), description: 'Bearer secret every scheduled-job route requires: at least 32 characters, not a placeholder. Unset, every cron route answers 401.' },
         { name: 'CRON_SECRET', kind: 'secret', required: 'optional', minLength: 32, whenMissing: 'degraded:legacy alias: unset, CRON_SECRET_KEY is the secret in use', provisionedBy: notNeeded('legacy alias of CRON_SECRET_KEY'), description: 'Legacy alias of CRON_SECRET_KEY.' },
+    knob('UE_DECISION_PROOF_SETTLEMENT_WINDOW_DAYS', '30 days of pending decision-proof obligations discovered per settlement run', 'Days back the decision-proof settlement worker looks for pending obligations.', '30'),
+    knob('UE_DECISION_PROOF_SETTLEMENT_BATCH', '200 obligations settled per run', 'Maximum decision-proof obligations one settlement run attempts.', '200'),
   ]),
   ...section('email', 'email-delivery', [
     { name: 'RESEND_API_KEY', kind: 'secret', required: 'production', minLength: 16, whenMissing: 'degraded:no email is sent: sendEmail returns success:false "Email service not configured" and the delivery is recorded as failed', provisionedBy: [bicep('resend-api-key'), workflow], description: 'API key of the Resend email provider.' },
