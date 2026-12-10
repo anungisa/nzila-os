@@ -21,6 +21,8 @@ vi.mock('@nzila/nar', async (original) => ({
 vi.mock('@nzila/os-core/secrets', () => ({ getSecret: state.getSecret }))
 
 import { canonicalNarProofAdapter, createCanonicalNarProofAdapter } from '../canonical-nar-proof'
+import { appendCanonicalAuditLog } from '../canonical-audit-chain'
+import { ESCALATION_RECEIPT_VERSION, readCanonicalEscalationReceiptIn, verifyCanonicalEscalationReceipt } from '@/lib/cases/escalation-receipt'
 import type { RLSTx } from '@/lib/db/with-rls-context'
 
 const org = '11111111-1111-4111-8111-111111111111'
@@ -93,6 +95,40 @@ describe('canonical signed decision proof persistence', () => {
       expect((await verifyNarRecord(row.details.narRecord, 'test-only-canonical-nar-secret')).valid).toBe(true)
       expect(row.details.narRecord.storage).toBeUndefined()
     }
+  })
+
+  it('reads and authenticates the original committed escalation receipt without exposing proof payload or writing another audit row', async () => {
+    const claimId = '33333333-3333-4333-8333-333333333333'
+    const id = '44444444-4444-4444-8444-444444444444'
+    const grievanceNumber = 'GRV-controlled'
+    const transaction = state.execute as <T>(operation: (tx: RLSTx) => Promise<T>) => Promise<T>
+    const scope = { organizationId: org, claimId }
+    const referral = { organizationId: org, action: 'case.escalate_to_grievance', resourceType: 'claims',
+      resourceId: claimId, userId: decision.actor.id, details: {
+        receiptVersion: ESCALATION_RECEIPT_VERSION, escalationDecisionId: id,
+        grievanceId: claimId, grievanceNumber, formalStatus: 'draft',
+      } }
+    await transaction(async (tx) => {
+      await appendCanonicalAuditLog(tx, referral)
+      await createCanonicalNarProofAdapter(tx).createProof({
+        ...decision, id, resourceId: claimId, resourceType: 'case',
+        policy: { id: 'labour.case.escalation', version: '1.0.0', domain: 'labour' },
+        input: { caseId: claimId, grievanceId: claimId, grievanceNumber, formalStatus: 'draft', confidential: 'restricted fixture payload' },
+      }, { ...context, decisionType: 'union.case.escalated', actionType: 'case:escalate' })
+    })
+    const before = (await pg.query('SELECT id, content_hash FROM audit_logs ORDER BY id')).rows
+    const read = async () => verifyCanonicalEscalationReceipt(await transaction((tx) => readCanonicalEscalationReceiptIn(tx, scope)))
+    const receipt = await read()
+    expect(receipt).toMatchObject({ decisionId: id, grievanceId: claimId, grievanceNumber, formalStatus: 'draft',
+      auditId: expect.any(String), proofAuditId: expect.any(String), recordedAt: expect.any(String) })
+    expect(JSON.stringify(receipt)).not.toContain('restricted fixture payload')
+    expect((await pg.query('SELECT id, content_hash FROM audit_logs ORDER BY id')).rows).toEqual(before)
+    expect(await transaction((tx) => readCanonicalEscalationReceiptIn(tx, { ...scope, organizationId: otherOrg }))).toBeNull()
+
+    // A receipt must still agree with the signed outcome. Tamper only in this owned database fixture.
+    await pg.exec(`UPDATE audit_logs SET details = jsonb_set(details, '{formalStatus}', '"filed"')
+      WHERE action = 'case.escalate_to_grievance'`)
+    expect(await read()).toBeNull()
   })
 
   it('retains postgres-js array compatibility for signed proof readback and chaining', async () => {

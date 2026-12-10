@@ -28,6 +28,7 @@ import { canonicalStringify } from '@nzila/nar';
 import { drizzleExecutor,kernelDeps } from '@/lib/authority/store/route-adapter';
 import { ensureCaseAuthorityScope,bindCaseGrievanceMirror } from '@/lib/authority/store/case-scope';
 import { caseReferenceScope, getCaseActor, findReadableCase } from '@/lib/cases/case-authorization';
+import { ESCALATION_RECEIPT_VERSION, readCanonicalEscalationReceiptIn, verifyCanonicalEscalationReceipt } from '@/lib/cases/escalation-receipt';
 
 export const dynamic = 'force-dynamic';
 
@@ -125,7 +126,8 @@ export const POST = withApi(
               AND grievance_id IS NULL AND grievance_mirror_id = case_id AND mirror_recorded_at IS NOT NULL)`,
         )).limit(1);
         if (!mirror) throw new EscalationRefused('The committed continuation requires reconciliation.');
-        return { kind: 'recovered' as const, claimId: lockedClaim.claimId, grievance: mirror, envelope: existingMeta.escalationDecisionProof };
+        const readback = canonical ? await readCanonicalEscalationReceiptIn(tx, { organizationId: orgId, claimId: lockedClaim.claimId }) : null;
+        return { kind: 'recovered' as const, claimId: lockedClaim.claimId, grievance: mirror, envelope: existingMeta.escalationDecisionProof, readback };
       }
       const authorized = await findReadableCase(tx, actor, lockedClaim.claimId, false, 'case:transition');
       if (!authorized) return { kind: 'not_found' as const };
@@ -205,6 +207,7 @@ export const POST = withApi(
           requestDigest: createHash('sha256').update(canonicalStringify(parsed.data)).digest('hex'),
           sourceStatus: lockedClaim.status,
           grievanceId: g.id,
+          grievanceNumber: g.grievanceNumber,
           agreementId: g.cbaId,
           procedureBindingId: procedure?.bindingId ?? null,
           priority: g.priority,
@@ -215,6 +218,7 @@ export const POST = withApi(
       };
       const envelope = canonical ? null
         : authorizePlatformDecision(request.decisionType, lockedClaim.claimId, request, { operation });
+      const canonicalDecisionId = canonical ? crypto.randomUUID() : undefined;
       if (envelope) {
         await tx.update(claims).set({
           metadata: sql`coalesce(${claims.metadata}, '{}'::jsonb) || ${JSON.stringify({ escalationDecisionProof: envelope })}::jsonb`,
@@ -236,13 +240,18 @@ export const POST = withApi(
           kernelIdentity: lockedClaim.claimId,
           reason: notes ?? null,
           ...(envelope ? { escalationDecisionId: envelope.decisionId } : {}),
+          ...(canonicalDecisionId ? {
+            escalationDecisionId: canonicalDecisionId, receiptVersion: ESCALATION_RECEIPT_VERSION, formalStatus: g.status,
+          } : {}),
         },
       });
 
       const canonicalDecision = canonical ? await enforceDecision({
-        ...request, proofAdapter: createCanonicalNarProofAdapter(tx), emitAuditPayload: true,
+        ...request, decisionId: canonicalDecisionId, proofAdapter: createCanonicalNarProofAdapter(tx), emitAuditPayload: true,
       }) : null;
-      if (canonicalDecision && !canonicalDecision.allowed) throw new EscalationRefused('The escalation decision proof was refused.');
+      if (canonicalDecision && (!canonicalDecision.allowed || canonicalDecision.decision.id !== canonicalDecisionId || !canonicalDecision.decision.proof?.verified)) {
+        throw new EscalationRefused('The escalation decision proof was refused.');
+      }
       return { kind: 'committed' as const, claimId: lockedClaim.claimId, grievance: g, canonicalDecision, envelope };
     });
 
@@ -263,6 +272,8 @@ export const POST = withApi(
     if (escalationResult.kind === 'closed') return NextResponse.json({ success: false, error: 'Claim is already resolved or closed' }, { status: 400 });
     const { claimId, grievance } = escalationResult;
     const recovered = escalationResult.kind === 'recovered';
+    const escalationReceipt = escalationResult.kind === 'recovered' && canonical
+      ? await verifyCanonicalEscalationReceipt(escalationResult.readback) : null;
     let settlement: PlatformDecisionSettlement | null = null;
     if (recovered && !canonical) {
       const proof = readPlatformDecisionEnvelope(escalationResult.envelope);
@@ -278,6 +289,10 @@ export const POST = withApi(
     } else if (escalationResult.kind === 'committed' && escalationResult.envelope) {
       settlement = await settlePlatformDecisionProof(escalationResult.envelope);
     }
+    const evidence = settlement ? proofSettlementStatus(settlement) : recovered && canonical
+      ? escalationReceipt ? { state: 'verified', status: 'recorded', decisionId: escalationReceipt.decisionId, auditRecordId: escalationReceipt.proofAuditId }
+        : { state: 'reconciliation_required', status: 'reconciliation_required', decisionId: null, resubmissionRequired: false }
+      : null;
     const response = {
       claim: { claimId, status: 'resolved', resolutionOutcome: 'escalated_to_grievance' },
       grievance: {
@@ -289,9 +304,10 @@ export const POST = withApi(
       decision: escalationResult.kind !== 'committed' ? null : escalationResult.canonicalDecision?.decision
         ?? (settlement ? settledDecision(settlement) ?? escalationResult.envelope?.decision ?? null : null),
       ...(recovered ? { replayed: true } : {}),
-      ...(settlement ? { decisionProof: proofSettlementStatus(settlement) } : {}),
+      ...(escalationReceipt ? { escalationReceipt } : {}),
+      ...(evidence ? { decisionProof: evidence } : {}),
     };
     // The escalation committed; an unsettled proof is reported as pending, never as a failed escalation.
-    return settlement && proofSettlementStatus(settlement).state !== 'verified' ? NextResponse.json(response, { status: 202 }) : response;
+    return evidence && evidence.state !== 'verified' ? NextResponse.json(response, { status: 202 }) : response;
   },
 );
