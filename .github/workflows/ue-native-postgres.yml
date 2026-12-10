@@ -291,6 +291,7 @@ jobs:
           UE_AUTHORITY_DJANGO: '1'
           UE_OWNERSHIP_NATIVE_PROOF: '1'
           UE_ELECTION_SUCCESSION_NATIVE_PROOF: '1'
+          UE_NAR_CHAIN_NATIVE_PROOF: '1'
           UE_AUTHORITY_IDENTITY_NATIVE: '1'
           UE_NATIVE_REQUIRE_PGVECTOR: '1'
           UE_AUTHORITY_NATIVE_IMAGE: postgres:${{ matrix.pg }}-alpine
