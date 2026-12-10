@@ -7,7 +7,7 @@ import { sql, type SQL } from 'drizzle-orm'
 import type { RLSTx } from '@/lib/db/with-rls-context'
 
 /** Serialize application holds and expiry so a hold cannot commit between admission and disposition. */
-export async function lockRetentionDecision(tx: RLSTx, organizationId: string): Promise<void> {
+export async function lockRetentionDecision(tx: Pick<RLSTx, 'execute'>, organizationId: string): Promise<void> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('ue:retention:' || ${organizationId}::uuid::text, 0))`)
 }
 

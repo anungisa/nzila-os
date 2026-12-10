@@ -6,7 +6,7 @@
  * ingest at the database (the receipt guard refuses a claim on a revoked source); cases, links and receipts that already
  * exist are kept. A mapping version is immutable: a change is a new version, and a receipt keeps the version it ran.
  */
-import { legalHoldSql, retentionDaysSql } from '@/lib/retention/sql';
+import { legalHoldSql, lockRetentionDecision, retentionDaysSql } from '@/lib/retention/sql';
 import { sql } from 'drizzle-orm'
 import type { MappingRuleDefinition } from './inbound-mapping'
 import type { RLSTx } from '@/lib/db/with-rls-context'
@@ -150,21 +150,27 @@ export async function expireRetainedInboundPayloads(
   tx: RLSTx,
   input: { organizationId: string; sourceKey: string; actorId: string },
 ): Promise<{ expired: number }> {
-  const expired = rowsOf<{ id: string }>(await tx.execute(sql`
-    UPDATE ue_integration_inbound_deliveries d
-    SET payload = '{}'::jsonb, payload_expired_at = clock_timestamp(), payload_expired_by = ${input.actorId}
-    FROM ue_integration_sources s
-    WHERE s.organization_id = ${input.organizationId}::uuid AND s.source_key = ${input.sourceKey}
-      AND d.organization_id = s.organization_id AND d.source_id = s.id
-      AND d.status = 'executed' AND d.payload_expired_at IS NULL
-      AND d.executed_at <= clock_timestamp() - make_interval(days => ${retentionDaysSql(sql`d.organization_id`, 'inbound_payload', INBOUND_PAYLOAD_RETENTION_DAYS)})
-      AND NOT ${legalHoldSql(sql`d.organization_id`, 'inbound_payload', sql`d.source_id`)}
-    RETURNING d.id::text`))
-  if (expired.length > 0)
+  await lockRetentionDecision(tx, input.organizationId)
+  const [result] = rowsOf<{ expired: number; retentionDays: number }>(await tx.execute(sql`
+    WITH policy AS MATERIALIZED (
+      SELECT ${retentionDaysSql(sql`${input.organizationId}::uuid`, 'inbound_payload', INBOUND_PAYLOAD_RETENTION_DAYS)} AS days
+    ), disposition AS (
+      UPDATE ue_integration_inbound_deliveries d
+      SET payload = '{}'::jsonb, payload_expired_at = statement_timestamp(), payload_expired_by = ${input.actorId}
+      FROM ue_integration_sources s, policy
+      WHERE s.organization_id = ${input.organizationId}::uuid AND s.source_key = ${input.sourceKey}
+        AND d.organization_id = s.organization_id AND d.source_id = s.id
+        AND d.status = 'executed' AND d.payload_expired_at IS NULL
+        AND d.executed_at <= statement_timestamp() - make_interval(days => policy.days)
+        AND NOT ${legalHoldSql(sql`d.organization_id`, 'inbound_payload', sql`d.source_id`)}
+      RETURNING d.id
+    ) SELECT count(*)::int AS expired, (SELECT days FROM policy) AS "retentionDays" FROM disposition`))
+  if (!result) throw new Error('UE_RETENTION_INBOUND_COUNTS_UNAVAILABLE')
+  if (result.expired > 0)
     await persistAtomicAudit(tx, {
       organizationId: input.organizationId, action: 'integration.inbound_payload.expired', resourceType: 'integration_source',
       resourceId: input.sourceKey, userId: input.actorId,
-      details: { sourceKey: input.sourceKey, expired: expired.length, retentionDays: INBOUND_PAYLOAD_RETENTION_DAYS },
+      details: { sourceKey: input.sourceKey, ...result },
     })
-  return { expired: expired.length }
+  return { expired: result.expired }
 }

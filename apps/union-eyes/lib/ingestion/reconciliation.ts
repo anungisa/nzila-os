@@ -26,7 +26,7 @@ import { ingestionBatches } from '@/db/schema/ingestion-schema';
 import { ingestGrievanceBatch, batchOutcomeDigest, recordStatusTransition, settledRecordIndexesSql, caseAuthorityRefusal, type IngestionOptions, type IngestionResult } from './batch-ingest';
 import { canonicalImportJson, computeRecordFingerprint, importMappingDigest, IMPORT_PRIVACY_LABELS, type ImportValueMapping, type IngestionGrievanceRecord } from './validation-pipeline';
 import type { ReconciliationReason } from './historical-accounting';
-import { legalHoldSql, retentionDaysSql } from '@/lib/retention/sql';
+import { legalHoldSql, lockRetentionDecision, retentionDaysSql } from '@/lib/retention/sql';
 
 export type ReconciliationDecision = 'replay' | 'keep_platform' | 'reject';
 
@@ -130,22 +130,29 @@ const EXPIRED_SOURCE = 'expired:retention-v1';
  * the same transaction, when anything expired.
  */
 export async function expireRetainedImportSources(input: { organizationId: string; batchId: string; actorId: string }): Promise<{ expired: number; retentionDays: number }> {
-  const expired = (await db.execute(sql`
-    UPDATE ue_ingestion_reconciliation_items
-    SET source_ciphertext = ${EXPIRED_SOURCE}, source_expired_at = clock_timestamp(), source_expired_by = ${input.actorId}
-    WHERE organization_id = ${input.organizationId}::uuid AND batch_id = ${input.batchId}::uuid
-      AND state = 'resolved' AND source_expired_at IS NULL
-      AND resolved_at <= clock_timestamp() - make_interval(days => ${retentionDaysSql(sql`organization_id`, 'import_held_source', IMPORT_SOURCE_RETENTION_DAYS)})
-      AND NOT ${legalHoldSql(sql`organization_id`, 'import_held_source', sql`batch_id`)}
-    RETURNING id::text AS id
-  `)) as unknown as Array<{ id: string }>;
-  if (expired.length > 0)
+  await lockRetentionDecision(db, input.organizationId);
+  const [result] = await db.execute<{ expired: number; retentionDays: number }>(sql`
+    WITH policy AS MATERIALIZED (
+      SELECT ${retentionDaysSql(sql`${input.organizationId}::uuid`, 'import_held_source', IMPORT_SOURCE_RETENTION_DAYS)} AS days
+    ), disposition AS (
+      UPDATE ue_ingestion_reconciliation_items
+      SET source_ciphertext = ${EXPIRED_SOURCE}, source_expired_at = statement_timestamp(), source_expired_by = ${input.actorId}
+      FROM policy
+      WHERE organization_id = ${input.organizationId}::uuid AND batch_id = ${input.batchId}::uuid
+        AND state = 'resolved' AND source_expired_at IS NULL
+        AND resolved_at <= statement_timestamp() - make_interval(days => policy.days)
+        AND NOT ${legalHoldSql(sql`organization_id`, 'import_held_source', sql`batch_id`)}
+      RETURNING id
+    ) SELECT count(*)::int AS expired, (SELECT days FROM policy) AS "retentionDays" FROM disposition
+  `);
+  if (!result) throw new Error('UE_RETENTION_IMPORT_COUNTS_UNAVAILABLE');
+  if (result.expired > 0)
     await persistAtomicAudit(db, {
       organizationId: input.organizationId, userId: input.actorId, action: 'ingestion.reconciliation.source_expired',
       resourceType: 'ingestion_batch', resourceId: input.batchId,
-      details: { batchId: input.batchId, expired: expired.length, retentionDays: IMPORT_SOURCE_RETENTION_DAYS },
+      details: { batchId: input.batchId, ...result },
     });
-  return { expired: expired.length, retentionDays: IMPORT_SOURCE_RETENTION_DAYS };
+  return result;
 }
 
 const REPLAYABLE: ReadonlySet<ReconciliationReason> = new Set([

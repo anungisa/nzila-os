@@ -1,0 +1,164 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import { z } from 'zod'
+import { Button } from '@/components/ui/button'
+import { envelopeData, readApiFailure, userFailureText } from '@/lib/client/api-envelope'
+import { useCanonicalActorScope } from '@/lib/hooks/use-canonical-actor-scope'
+
+const PHASES = ['proposed', 'authorized', 'exported', 'delivered', 'access_revoked', 'cancelled'] as const
+const timestamp = z.string().transform((value) => value.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00'))
+  .refine((value) => Number.isFinite(Date.parse(value)))
+const programme = z.object({
+  id: z.guid(),
+  reason: z.string(),
+  effective_at: timestamp,
+  phase: z.enum(PHASES),
+  manifest: z.object({ gaps: z.array(z.string()) }).nullable(),
+})
+const programmes = z.object({ programmes: z.array(programme) })
+const detail = z.object({
+  programme,
+  verification: z.object({
+    programmeId: z.guid(),
+    phase: z.enum(PHASES),
+    export: z.object({
+      parts: z.int().nonnegative(), partsVerified: z.int().nonnegative(), contentBound: z.boolean(), receiptBound: z.boolean(),
+    }).refine((value) => value.partsVerified <= value.parts && (!value.receiptBound || value.contentBound)).nullable(),
+    liveHolds: z.int().nonnegative(),
+    externalTransferVerified: z.literal(false),
+    disposalAuthorizedNow: z.literal(false),
+    deletionExecutedByProduct: z.literal(false),
+    revocationBlockers: z.array(z.string()),
+    residualTenantPlaneAccess: z.record(z.string(), z.int().nonnegative()),
+  }),
+}).refine((value) => value.programme.id === value.verification.programmeId && value.programme.phase === value.verification.phase)
+
+const COPY = {
+  en: {
+    heading: 'Organization exit review', load: 'Load exit programmes', verify: 'Verify programme', loading: 'Reading exit records…',
+    none: 'No exit programmes were recorded for this organization.', failed: 'The exit records could not be verified.',
+    boundary: 'This review does not authorize external transfer, access revocation or deletion.',
+    detail: 'Programme verification', effective: 'Scheduled effective date', holds: 'Live legal holds', parts: 'Verified export parts',
+    contentVerified: 'Export content digest verified', contentUnverified: 'Export content digest not verified',
+    receiptVerified: 'Content acknowledgment verified; external transfer not verified',
+    receiptUnverified: 'No verified content acknowledgment', noExport: 'No export evidence was recorded.',
+    gaps: 'Recorded export gaps', blockers: 'Open revocation requirements', access: 'Tenant-visible remaining access',
+    phase: { proposed: 'Proposed', authorized: 'Authorized for preparation', exported: 'Export recorded', delivered: 'Acknowledgment recorded', access_revoked: 'Historical access-revocation entry', cancelled: 'Cancelled' },
+  },
+  fr: {
+    heading: 'Examen de la sortie de l’organisation', load: 'Charger les programmes de sortie', verify: 'Vérifier le programme', loading: 'Lecture des dossiers de sortie…',
+    none: 'Aucun programme de sortie n’a été enregistré pour cette organisation.', failed: 'Impossible de vérifier les dossiers de sortie.',
+    boundary: 'Cet examen n’autorise ni le transfert externe, ni la révocation des accès, ni la suppression.',
+    detail: 'Vérification du programme', effective: 'Date d’effet prévue', holds: 'Blocages juridiques en cours', parts: 'Parties vérifiées de l’exportation',
+    contentVerified: 'Empreinte du contenu de l’exportation vérifiée', contentUnverified: 'Empreinte du contenu de l’exportation non vérifiée',
+    receiptVerified: 'Accusé de réception du contenu vérifié; transfert externe non vérifié',
+    receiptUnverified: 'Aucun accusé de réception du contenu vérifié', noExport: 'Aucune preuve d’exportation n’a été enregistrée.',
+    gaps: 'Lacunes consignées de l’exportation', blockers: 'Exigences de révocation en suspens', access: 'Accès restants visibles pour l’organisation',
+    phase: { proposed: 'Proposé', authorized: 'Préparation autorisée', exported: 'Exportation enregistrée', delivered: 'Accusé de réception enregistré', access_revoked: 'Inscription historique de révocation des accès', cancelled: 'Annulé' },
+  },
+} as const
+
+const KNOWN_DETAILS: Record<string, { en: string; fr: string }> = {
+  row_visibility_bounded_by_tenant_rls: { en: 'Row coverage is limited by tenant access policies', fr: 'Les règles d’accès limitent la couverture des lignes' },
+  unreadable_relations: { en: 'Unreadable relations', fr: 'Relations illisibles' },
+  failed_relations: { en: 'Relations that failed to export', fr: 'Relations non exportées en raison d’une erreur' },
+  unattributed_relations: { en: 'Relations not attributable to the organization', fr: 'Relations non attribuables à l’organisation' },
+  attachment_failures: { en: 'Unavailable attachments', fr: 'Pièces jointes indisponibles' },
+  complete_organization_export_unverified: { en: 'Complete organization export unverified', fr: 'Exportation complète de l’organisation non vérifiée' },
+  organization_access_coverage_unverified: { en: 'Organization access coverage unverified', fr: 'Couverture des accès à l’organisation non vérifiée' },
+  governed_obligations_unverified: { en: 'Governed obligations unverified', fr: 'Obligations régies non vérifiées' },
+  inbound_sources: { en: 'Inbound sources', fr: 'Sources entrantes' },
+  inbound_credentials: { en: 'Inbound credentials', fr: 'Identifiants des sources entrantes' },
+  integration_api_keys: { en: 'Integration API keys', fr: 'Clés API des intégrations' },
+  credential_bindings: { en: 'Credential bindings', fr: 'Liaisons des identifiants' },
+  scim_configurations: { en: 'SCIM configurations', fr: 'Configurations SCIM' },
+  support_grants: { en: 'Support grants', fr: 'Autorisations de soutien' },
+}
+
+const endpoint = '/api/admin/tenant-exit/programmes'
+
+async function fetchProgrammeData<S extends z.ZodType>(path: string, schema: S, signal: AbortSignal): Promise<z.output<S>> {
+  const response = await fetch(path, { credentials: 'same-origin', cache: 'no-store', signal })
+  if (!response.ok) throw await readApiFailure(response)
+  return schema.parse(envelopeData(await response.json()))
+}
+
+type Props = { identity: { organizationId: string; userId: string }; locale: 'en' | 'fr' }
+
+export function ProgrammeReviewPanel({ identity, locale }: Props) {
+  const scope = useCanonicalActorScope(identity.organizationId)
+  if (scope.organizationId !== identity.organizationId || scope.actorId !== identity.userId) return null
+  return <Review key={scope.key} locale={locale} />
+}
+
+function Review({ locale }: Pick<Props, 'locale'>) {
+  const t = COPY[locale]
+  const [rows, setRows] = useState<z.output<typeof programmes>['programmes'] | null>(null)
+  const [selected, setSelected] = useState<z.output<typeof detail> | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const request = useRef<AbortController | null>(null)
+  useEffect(() => () => request.current?.abort(), [])
+
+  async function read(id?: string) {
+    request.current?.abort()
+    const next = new AbortController()
+    request.current = next
+    setError('')
+    setSelected(null)
+    if (!id) setRows(null)
+    setBusy(true)
+    try {
+      if (id) {
+        const record = await fetchProgrammeData(`${endpoint}/${id}`, detail, next.signal)
+        if (record.programme.id !== id) throw new Error('PROGRAMME_VERIFICATION_SUBJECT_CHANGED')
+        if (!next.signal.aborted) setSelected(record)
+      } else {
+        const result = await fetchProgrammeData(endpoint, programmes, next.signal)
+        if (!next.signal.aborted) setRows(result.programmes)
+      }
+    } catch (problem) {
+      if (!next.signal.aborted) setError(userFailureText(problem, t.failed, locale))
+    } finally {
+      if (!next.signal.aborted) setBusy(false)
+    }
+  }
+
+  const label = (code: string) => KNOWN_DETAILS[code]?.[locale] ?? code
+  return (
+    <section className="space-y-4 rounded border p-4" aria-labelledby="tenant-exit-programme-review">
+      <h2 id="tenant-exit-programme-review" className="text-lg font-semibold">{t.heading}</h2>
+      <p>{t.boundary}</p>
+      <Button type="button" onClick={() => void read()} disabled={busy}>{t.load}</Button>
+      {busy && <p role="status">{t.loading}</p>}
+      {error && <p role="alert">{error}</p>}
+      {rows?.length === 0 && <p>{t.none}</p>}
+      {!!rows?.length && <ul className="space-y-2">
+        {rows.map((row) => <li key={row.id} className="space-y-1 break-words border-b pb-2">
+          <p>{row.reason} · {t.phase[row.phase]}</p>
+          <p>{t.effective}: {new Date(row.effective_at).toLocaleString(locale)}</p>
+          <Button type="button" onClick={() => void read(row.id)} disabled={busy} aria-label={`${t.verify}: ${row.reason}`}>{t.verify}</Button>
+        </li>)}
+      </ul>}
+      {selected && <div className="space-y-2 break-words">
+        <h3 className="font-semibold">{t.detail}: {selected.programme.reason}</h3>
+        <p>{t.holds}: {selected.verification.liveHolds}</p>
+        {selected.verification.export ? <>
+          <p>{t.parts}: {selected.verification.export.partsVerified}/{selected.verification.export.parts}</p>
+          <p>{selected.verification.export.contentBound ? t.contentVerified : t.contentUnverified}</p>
+          <p>{selected.verification.export.receiptBound ? t.receiptVerified : t.receiptUnverified}</p>
+        </> : <p>{t.noExport}</p>}
+        {!!selected.programme.manifest?.gaps.length && <>
+          <h4 className="font-medium">{t.gaps}</h4>
+          <ul>{selected.programme.manifest.gaps.map((gap) => <li key={gap}>{label(gap)}</li>)}</ul>
+        </>}
+        <h4 className="font-medium">{t.blockers}</h4>
+        <ul>{selected.verification.revocationBlockers.map((blocker) => <li key={blocker}>{label(blocker)}</li>)}</ul>
+        <h4 className="font-medium">{t.access}</h4>
+        <dl>{Object.entries(selected.verification.residualTenantPlaneAccess).map(([key, count]) =>
+          <div className="flex flex-wrap gap-1" key={key}><dt>{label(key)}:</dt><dd>{count}</dd></div>)}</dl>
+      </div>}
+    </section>
+  )
+}

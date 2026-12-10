@@ -1228,7 +1228,7 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     ],
     evidence: [
       'db/__tests__/retention-and-privacy-notices.postgres.test.ts — adopted retention policy lengthens (never shortens below the floor) the period the storage guards enforce; a legal hold blocks every disposal it covers whoever writes; release by another administrator only; receipts insert-only (native PG16)',
-      'lib/retention/disposition.pglite.test.ts — matching eligible, held and expired counts, audit rollback, organization and hold isolation, no re-expiry',
+      'lib/retention/disposition.pglite.test.ts — matching eligible, held and expired counts, audit rollback, organization and hold isolation, no re-expiry, and actual adopted period in source-scoped receipts',
     ],
     targetWave: 9,
     notes:
@@ -1248,10 +1248,12 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
       'app/api/admin/tenant-exit/programmes/route.ts',
       'app/api/admin/tenant-exit/programmes/[id]/route.ts',
       'app/api/admin/tenant-exit/programmes/[id]/parts/[sequence]/route.ts',
+      'components/tenant-exit/programme-review-panel.tsx',
     ],
     evidence: [
       'db/__tests__/tenant-exit-programme.postgres.test.ts — kernel approval, tenant isolation, export/receipt gates, refusal to advance an incomplete programme',
       'lib/tenant-exit/__tests__/programme-export.pglite.test.ts and app/api/__tests__/admin-tenant-exit.route.test.ts — manifest and part integrity, readback and refusal mapping',
+      'components/tenant-exit/programme-review-panel.test.tsx — bilingual bounded export review, pending obligations and authenticated actor-scope invalidation',
     ],
     targetWave: 9,
     notes:

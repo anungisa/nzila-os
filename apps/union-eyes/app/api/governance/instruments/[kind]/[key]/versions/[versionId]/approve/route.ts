@@ -12,6 +12,8 @@ import { approveInstrumentVersion } from '@/lib/authority/store/governance-instr
 import { kernelDeps } from '@/lib/authority/store/route-adapter'
 import { GOVERNANCE_AUTHORITY_AUTH, requireActor, requireRouteId, runAuthority } from '@/lib/governance/authority-route-support'
 import { instrumentParams } from '@/lib/governance/authority-route-schemas'
+import { RETENTION_POLICY_KEY } from '@/lib/retention/policy'
+import { lockRetentionDecision } from '@/lib/retention/sql'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,9 +24,13 @@ export const POST = withApi(
     const instrument = instrumentParams.safeParse(params)
     if (!instrument.success) return NextResponse.json({ success: false, error: 'VALIDATION_ERROR' }, { status: 400 })
     const versionId = requireRouteId(params, 'versionId')
-    return runAuthority(actor, (exec, tx) =>
-      approveInstrumentVersion(exec, kernelDeps, {
+    return runAuthority(actor, async (exec, tx) => {
+      if (instrument.data.kind === 'policy' && instrument.data.key === RETENTION_POLICY_KEY) {
+        await lockRetentionDecision(tx, actor.organizationId)
+      }
+      return approveInstrumentVersion(exec, kernelDeps, {
         organizationId: actor.organizationId, actorUserId: actor.userId, ...instrument.data, versionId, approval: 'kernel',
-      }, (entry) => persistAtomicAudit(tx, entry)))
+      }, (entry) => persistAtomicAudit(tx, entry))
+    })
   },
 )
