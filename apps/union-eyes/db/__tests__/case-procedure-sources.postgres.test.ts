@@ -174,6 +174,46 @@ it('lets the actual Clerk submit and reopen their own case through the real hand
   const stored=(await operator.query('SELECT member_id,assigned_to,status FROM claims WHERE claim_id=$1',[ownId])).rows[0]
   expect(stored).toEqual({member_id:people.clerk,assigned_to:null,status:'submitted'})
 })
+
+it('CR-14: the actual intake route keeps the request identity contract on the canonical schema, and its advisory lock serializes concurrent writers',async()=>{
+  const body=(title:string)=>JSON.stringify({memberId:people.clerk,caseType:'safety',priority:'medium',title,description:'Controlled synthetic CR-14 request identity qualification.',incidentDate:new Date(Date.now()-86400000).toISOString().slice(0,10),location:'Synthetic fixture location',isAnonymous:false})
+  const file=(payload:string,key?:string)=>as('clerk',()=>intake(new Request('https://app.example.test/api/cases/intake',{method:'POST',headers:{'content-type':'application/json',...(key?{'idempotency-key':key}:{})},body:payload}))) as Promise<Response>
+  const answer=async(r:Response)=>({...(await r.json()) as {claimId?:string;replayed?:boolean;filing?:{state:string};evidence?:{resubmissionRequired:boolean}},status:r.status})
+  const count=async(ids:string[])=>Number((await operator.query('SELECT count(*) FROM claims WHERE claim_id = ANY($1::uuid[])',[ids])).rows[0].count)
+  const same=body('Synthetic CR-14 identical content '+randomUUID())
+  const key='cr14-'+randomUUID()
+
+  // A named request is committed once; its retry recovers the same filing instead of creating another case.
+  const first=await answer(await file(same,key));expect([201,202]).toContain(first.status);expect(first.filing?.state).toBe('committed')
+  const retry=await answer(await file(same,key));expect([200,202]).toContain(retry.status)
+  expect(retry).toMatchObject({claimId:first.claimId,replayed:true,filing:{state:'recovered'},evidence:{resubmissionRequired:false}})
+  // The same key naming a different submission is a conflict and writes nothing.
+  const before=Number((await operator.query('SELECT count(*) FROM claims WHERE member_id=$1',[people.clerk])).rows[0].count)
+  expect((await file(body('Synthetic CR-14 different payload'),key)).status).toBe(409)
+  expect(Number((await operator.query('SELECT count(*) FROM claims WHERE member_id=$1',[people.clerk])).rows[0].count)).toBe(before)
+  // A new key is a deliberately separate filing even with identical content.
+  const separate=await answer(await file(same,'cr14-'+randomUUID()));expect(separate.filing?.state).toBe('committed');expect(separate.claimId).not.toBe(first.claimId)
+  // A keyless retry keeps version 2 content identity.
+  const keyless=body('Synthetic CR-14 keyless '+randomUUID())
+  const k1=await answer(await file(keyless)),k2=await answer(await file(keyless))
+  expect(k1.filing?.state).toBe('committed');expect(k2).toMatchObject({claimId:k1.claimId,replayed:true})
+  expect(await count([first.claimId!,separate.claimId!,k1.claimId!])).toBe(3)
+
+  // The route takes lockClaimIdempotency before its duplicate lookup. Two runtime-role transactions on separate
+  // connections: the second blocks on the first's lock (observed in pg_locks) until the first commits.
+  const {lockClaimIdempotency}=await import('@/lib/cases/claim-idempotency')
+  const hash=createHash('sha256').update('cr14-native-lock-'+randomUUID()).digest('hex')
+  let release!:()=>void;const held=new Promise<void>(r=>{release=r});let acquired!:()=>void;const firstHolds=new Promise<void>(r=>{acquired=r})
+  const order:string[]=[]
+  const holder=drizzle(runtime).transaction(async tx=>{await tx.execute(sql`SET LOCAL ROLE union_eyes_runtime`);await lockClaimIdempotency(tx,hash);order.push('first-locked');acquired();await held;order.push('first-commit')})
+  await firstHolds
+  const waiter=drizzle(runtime).transaction(async tx=>{await tx.execute(sql`SET LOCAL ROLE union_eyes_runtime`);await lockClaimIdempotency(tx,hash);order.push('second-locked')})
+  let waiting=0
+  for(let i=0;i<50&&waiting===0;i++){waiting=Number((await operator.query("SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND NOT granted")).rows[0].count);if(!waiting)await delay(50)}
+  expect(waiting).toBeGreaterThan(0);expect(order).toEqual(['first-locked'])
+  release();await Promise.all([holder,waiter])
+  expect(order).toEqual(['first-locked','first-commit','second-locked'])
+})
 it('accepts actual primary member intake, keeps distinct public/internal ids and records unknown applicability without a deadline',async()=>{
   const response=await as('member',()=>intake(new Request('https://app.example.test/api/cases/intake',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({memberId:people.member,caseType:'safety',priority:'medium',title:'Synthetic primary procedural qualification',description:'Controlled synthetic case used only to exercise actual primary intake integration.',incidentDate:new Date(Date.now()-86400000).toISOString(),location:'Synthetic fixture location',isAnonymous:false})})))
   expect(response.status).toBe(201);const body=await response.json();caseId=body.claimId;expect(caseId).toBeTruthy()

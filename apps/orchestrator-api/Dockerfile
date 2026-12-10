@@ -45,6 +45,11 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack 
     node --version && \
     test ! -e /usr/local/lib/node_modules/npm
 
+# Lefthook is a developer git-hook runner the bundle carries as a dev dependency. Its Go binary
+# ships HIGH golang stdlib / x/net findings and is never executed in the container.
+RUN find /app -name 'lefthook*' -prune -exec rm -rf {} + && \
+    test -z "$(find /app -name 'lefthook*' -print -quit)"
+
 # Non-root user
 RUN addgroup --system --gid 1001 nzila && \
     adduser --system --uid 1001 orchestrator && \
