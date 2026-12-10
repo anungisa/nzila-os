@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DecisionProofAdapterRequest, DecisionRecord } from '@nzila/decision-core'
 import type { NarProofAdapterOptions, NarRecord } from '@nzila/nar'
 
@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({
   storage: vi.fn(),
   values: vi.fn(),
   geometry: vi.fn(),
+  tip: vi.fn(),
   signingSecret: vi.fn(async () => 'test-only-platform-nar-secret'),
   statements: [] as string[],
   records: [] as NarRecord[],
@@ -19,6 +20,7 @@ vi.mock('@nzila/db/platform', () => {
       m.statements.push(text)
       return text.includes('pg_advisory_xact_lock') ? [] : m.geometry()
     },
+    select: () => ({ from: () => ({ where: () => ({ limit: m.tip }) }) }),
     insert: () => ({ values: m.values }),
   }
   return { platformDb: { transaction: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx) } }
@@ -46,7 +48,7 @@ vi.mock('@nzila/nar', async (original) => {
   }
 })
 
-import { verifyNarRecord } from '@nzila/nar'
+import { createNarRecord, verifyNarRecord } from '@nzila/nar'
 import { createPlatformNarProofAdapter, NarChainReconciliationRequiredError } from '../platform-nar-proof'
 
 const decision: DecisionRecord = {
@@ -72,11 +74,24 @@ const context = {
   },
 } satisfies DecisionProofAdapterRequest
 
-beforeEach(() => {
+const signingSecret = 'test-only-platform-nar-secret'
+let tip: NarRecord
+
+beforeEach(async () => {
   vi.clearAllMocks()
+  vi.stubEnv('NAR_SIGNING_KEY_ID', 'nar-default')
+  vi.stubEnv('NAR_SIGNING_SECRET', signingSecret)
   m.records = []
   m.statements = []
-  m.geometry.mockResolvedValue([{ empty: false, hash: 'a'.repeat(64), issue: null }])
+  tip = await createNarRecord({
+    decision: { ...decision, id: 'tip-decision' }, decisionType: context.decisionType, actionType: context.actionType,
+    isGenesis: true, keyId: 'nar-default', secret: signingSecret,
+  })
+  m.tip.mockResolvedValue([{
+    ...tip, narHash: tip.seal.hash, narSignature: tip.seal.signature, previousHash: null, keyId: tip.seal.keyId,
+    createdAt: new Date(tip.createdAt), storageType: null, storageUri: null, immutable: null, retentionUntil: null,
+  }])
+  m.geometry.mockResolvedValue([{ empty: false, hash: tip.seal.hash, issue: null }])
   m.values.mockResolvedValue(undefined)
   // The fixture models a local sandbox honestly; it supplies no immutable-store proof.
   m.storage.mockResolvedValue({
@@ -85,13 +100,14 @@ beforeEach(() => {
     immutable: false,
     retentionUntil: '2033-11-17T00:00:00Z',
   })
+  afterEach(() => vi.unstubAllEnvs())
 })
 
 describe('platform NAR persistence service', () => {
   it('persists the exact real signed record on the separate platform connection before acknowledging its proof', async () => {
     const proof = await createPlatformNarProofAdapter().createProof(decision, context)
     const record = m.records[0]
-    expect((await verifyNarRecord(record, 'test-only-platform-nar-secret')).valid).toBe(true)
+    expect((await verifyNarRecord(record, signingSecret)).valid).toBe(true)
     expect(m.values).toHaveBeenCalledWith(
       expect.objectContaining({
         id: record.id,
@@ -104,7 +120,7 @@ describe('platform NAR persistence service', () => {
         outcomeHash: record.outcomeHash,
         narHash: proof.hash,
         narSignature: proof.signature,
-        previousHash: 'a'.repeat(64),
+        previousHash: tip.seal.hash,
         keyId: record.seal.keyId,
         storageType: 'local_sandbox',
         storageUri: 'sandbox://owned-platform-nar-fixture',
@@ -142,6 +158,24 @@ describe('platform NAR persistence service', () => {
     )
     expect(m.storage).not.toHaveBeenCalled()
     expect(m.values).not.toHaveBeenCalled()
+  })
+
+  it('refuses an unauthenticated predecessor even when the partition is linear', async () => {
+    const [row] = await m.tip()
+    m.tip.mockResolvedValue([{ ...row, narSignature: '0'.repeat(64) }])
+    await expect(createPlatformNarProofAdapter().createProof(decision, context))
+      .rejects.toMatchObject({ code: 'NAR_CHAIN_RECONCILIATION_REQUIRED', issue: 'tip_unverified' })
+    expect(m.signingSecret).not.toHaveBeenCalled()
+    expect(m.storage).not.toHaveBeenCalled()
+    expect(m.values).not.toHaveBeenCalled()
+  })
+
+  it('requires reconciliation rather than substituting the active key for an unavailable predecessor key', async () => {
+    const [row] = await m.tip()
+    m.tip.mockResolvedValue([{ ...row, keyId: 'retired-unresolvable-version' }])
+    await expect(createPlatformNarProofAdapter().createProof(decision, context))
+      .rejects.toMatchObject({ code: 'NAR_CHAIN_RECONCILIATION_REQUIRED', issue: 'tip_key_unavailable' })
+    expect(m.storage).not.toHaveBeenCalled()
   })
   it('returns no proof or database acknowledgement if storage fails', async () => {
     m.storage.mockRejectedValue(new Error('storage unavailable'))

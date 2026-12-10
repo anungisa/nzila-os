@@ -1,7 +1,7 @@
 /**
  * CR-13/CR-20 native proof: concurrent inserts cannot fork a healthy organization chain, and the
  * Union Eyes adapter refuses ambiguous historical partitions before signing or storage.
- * Runs the real platform migrations (20260501, 20260502, 20261210) in a disposable PostgreSQL container this suite owns.
+ * Runs the real platform migrations in a disposable PostgreSQL container this suite owns.
  *
  * Opt-in with UE_NAR_CHAIN_NATIVE_PROOF=1 (needs Docker). A skipped run is not evidence.
  */
@@ -113,6 +113,8 @@ native('platform NAR chain linearity on disposable PostgreSQL', () => {
     (await pool.query('SELECT nar_hash FROM audit_records WHERE organization_id=$1 AND previous_hash=$2', [org, previous])).rows
 
   beforeAll(async () => {
+    vi.stubEnv('NAR_SIGNING_KEY_ID', 'nar-default')
+    vi.stubEnv('NAR_SIGNING_SECRET', 'synthetic-native-nar-signing-secret')
     execFileSync('docker', ['run', '--detach', '--name', name, '-e', 'POSTGRES_PASSWORD=synthetic-only', '-p', '127.0.0.1::5432', image], { stdio: 'pipe' })
     created = true
     const ports = JSON.parse(execFileSync('docker', ['inspect', '--format', '{{json .NetworkSettings.Ports}}', name], { encoding: 'utf8' }))
@@ -131,6 +133,8 @@ native('platform NAR chain linearity on disposable PostgreSQL', () => {
     await insertHistorical('org-foreign', 'foreign-tip', null)
     await migrate('20260502_nar_phase3_hardening.sql')
     await migrate('20261210_nar_chain_linearity.sql')
+    await migrate('20261211_nar_chain_slots.sql')
+    await pool.query('CREATE ROLE test_nar_insert_only NOLOGIN; GRANT SELECT, INSERT ON audit_records TO test_nar_insert_only')
     adapterSql = postgres({ ...connection, username: 'postgres', max: 3 })
     adapter.db = drizzle(adapterSql)
   }, 120_000)
@@ -139,7 +143,11 @@ native('platform NAR chain linearity on disposable PostgreSQL', () => {
     try {
       await Promise.all([adapterSql?.end({ timeout: 5 }), pool?.end()])
     } finally {
-      if (created) execFileSync('docker', ['rm', '--force', name], { stdio: 'pipe' })
+      try {
+        if (created) execFileSync('docker', ['rm', '--force', name], { stdio: 'pipe' })
+      } finally {
+        vi.unstubAllEnvs()
+      }
     }
   })
 
@@ -147,7 +155,7 @@ native('platform NAR chain linearity on disposable PostgreSQL', () => {
     // PostgreSQL fires same-timing row triggers in name order; the append-only update/delete guards stay in place.
     const { rows } = await pool.query(`SELECT tgname FROM pg_trigger WHERE tgrelid='audit_records'::regclass AND NOT tgisinternal
       AND tgtype & 2 = 2 AND tgtype & 4 = 4 ORDER BY tgname`)
-    expect(rows.map((r) => r.tgname)).toEqual(['trg_audit_records_chain_linearity', 'trg_audit_records_insert_guards'])
+    expect(rows.map((r) => r.tgname)).toEqual(['trg_audit_records_chain_linearity', 'trg_audit_records_chain_slots', 'trg_audit_records_insert_guards'])
   })
 
   it('admits exactly one of two concurrent genesis records', async () => {
@@ -179,6 +187,28 @@ native('platform NAR chain linearity on disposable PostgreSQL', () => {
     expect(results.map((r) => r.status)).toEqual(['fulfilled', 'fulfilled'])
   })
 
+  it('conserves one successor when a second non-owner writer holds an older repeatable-read snapshot', async () => {
+    const org = 'org-isolation'
+    await insert(pool, org, 'base', null)
+    const left = await pool.connect()
+    const right = await pool.connect()
+    try {
+      for (const client of [left, right]) {
+        await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ')
+        await client.query('SET LOCAL ROLE test_nar_insert_only')
+        expect((await client.query('SELECT count(*)::int AS n FROM audit_records WHERE organization_id = $1', [org])).rows[0].n).toBe(1)
+      }
+      await insert(left, org, 'left', 'base')
+      await left.query('COMMIT')
+      await expect(insert(right, org, 'right', 'base')).rejects.toMatchObject({ code: '23505', constraint: 'audit_nar_chain_slots_key' })
+    } finally {
+      await Promise.all([left.query('ROLLBACK'), right.query('ROLLBACK')])
+      left.release()
+      right.release()
+    }
+    expect(await successors(org, 'base')).toEqual([{ nar_hash: 'left' }])
+  })
+
   it("refuses another organization's record or an unknown hash as predecessor", async () => {
     await expect(insert(pool, 'org-b', 'b-cross', 'c1')).rejects.toThrow(/predecessor is not a record of this organization/)
     await expect(insert(pool, 'org-b', 'b-ghost', 'never-written')).rejects.toThrow(/predecessor is not a record of this organization/)
@@ -202,11 +232,13 @@ native('platform NAR chain linearity on disposable PostgreSQL', () => {
     }
   })
 
-  it('preserves a historical fork as recorded evidence and only lets an unextended tip grow', async () => {
+  it('preserves a historical fork as recorded evidence without continuing either branch', async () => {
+    const before = await partition('org-h')
     expect(await successors('org-h', 'h0')).toHaveLength(2)
     await expect(insert(pool, 'org-h', 'h1-c', 'h0')).rejects.toThrow(/fork refused/)
-    await insert(pool, 'org-h', 'h2', 'h1-a')
-    await expect(insert(pool, 'org-h', 'h2-b', 'h1-a')).rejects.toThrow(/fork refused/)
+    await expect(insert(pool, 'org-h', 'h2-a', 'h1-a')).rejects.toThrow('NAR_CHAIN_PARTITION_QUARANTINED')
+    await expect(insert(pool, 'org-h', 'h2-b', 'h1-b')).rejects.toThrow('NAR_CHAIN_PARTITION_QUARANTINED')
+    expect(await partition('org-h')).toEqual(before)
   })
 
   it.each(historicalPartitions)('requires reconciliation for $issue in $org before signing or storage', async ({ org, issue }) => {
@@ -221,10 +253,12 @@ native('platform NAR chain linearity on disposable PostgreSQL', () => {
     expect(await partition(org)).toEqual(before)
   })
 
-  it('starts genesis only for an empty organization and serializes healthy adapter appends', async () => {
+  it('refuses an unsupported historical tip and serializes healthy authenticated appends', async () => {
     const proof = createPlatformNarProofAdapter()
-    const extension = await proof.createProof(proofDecision('org-foreign', 'foreign-extension'), context)
-    expect(extension.previousHash).toBe('foreign-tip')
+    const historical = await partition('org-foreign')
+    await expect(proof.createProof(proofDecision('org-foreign', 'foreign-extension'), context))
+      .rejects.toMatchObject({ code: 'NAR_CHAIN_RECONCILIATION_REQUIRED', issue: 'tip_unverified' })
+    expect(await partition('org-foreign')).toEqual(historical)
     const genesis = await proof.createProof(proofDecision('org-adapter', 'native-genesis'), context)
     expect(genesis.previousHash ?? null).toBeNull()
     const [left, right] = await Promise.all([

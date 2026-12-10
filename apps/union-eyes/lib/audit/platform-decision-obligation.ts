@@ -10,13 +10,14 @@
 import { createHash } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { DECISION_DOMAINS, evaluateDecision, getDecisionType, type DecisionEvaluationResult, type DecisionRecord, type EvaluateDecisionRequest } from '@nzila/decision-core'
-import { canonicalStringify, verifyNarRecord, type NarRecord, type NarStorageRef } from '@nzila/nar'
+import { canonicalStringify } from '@nzila/nar'
 import { platformDb } from '@nzila/db/platform'
 import { auditRecords } from '@nzila/db/schema'
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { logger } from '@/lib/logger'
 import { createPlatformNarProofAdapter, NarChainReconciliationRequiredError } from './platform-nar-proof'
+import { authenticatePlatformNarRow, type PlatformLedgerRow } from './platform-nar-record'
 
 export const PLATFORM_DECISION_PROOF_SYSTEM = 'platform-nar'
 export const PLATFORM_DECISION_ENVELOPE_VERSION = 'ue.platform-decision-envelope.v1'
@@ -133,19 +134,13 @@ export type PlatformDecisionSettlement =
   | { status: 'pending'; decisionId: string }
   | { status: 'reconciliation_required'; decisionId: string | null; reason: string; mismatches?: readonly string[] }
 
-type LedgerRow = typeof auditRecords.$inferSelect
-
-async function recordedProof(decisionId: string): Promise<LedgerRow | null> {
+async function recordedProof(decisionId: string): Promise<PlatformLedgerRow | null> {
   const [row] = await platformDb.select().from(auditRecords).where(eq(auditRecords.decisionRecordId, decisionId)).limit(1)
   return row ?? null
 }
 
-function asIsoString(date: Date | null): string | undefined {
-  return date instanceof Date && Number.isFinite(date.getTime()) ? date.toISOString() : undefined
-}
-
 /** Compare the exact committed decision, then authenticate the full canonical ledger record. */
-export async function ledgerRecordMismatches(row: LedgerRow, envelope: PlatformDecisionEnvelope): Promise<{
+export async function ledgerRecordMismatches(row: PlatformLedgerRow, envelope: PlatformDecisionEnvelope): Promise<{
   mismatches: string[]
   keyStatus?: 'current_key' | 'historical_key' | 'unavailable'
 }> {
@@ -159,42 +154,10 @@ export async function ledgerRecordMismatches(row: LedgerRow, envelope: PlatformD
   const mismatches = Object.entries(expected)
     .filter(([key, value]) => (row as Record<string, unknown>)[key] !== value).map(([key]) => key)
   if (!isDeepStrictEqual(row.payload, d)) mismatches.push('payload')
-  const createdAt = asIsoString(row.createdAt)
-  if (!createdAt) mismatches.push('createdAt')
-  const { storageType, storageUri, immutable, retentionUntil } = row
-  let storage: NarStorageRef | undefined
-  if ([storageType, storageUri, immutable, retentionUntil].some((value) => value !== null)) {
-    const retention = asIsoString(retentionUntil)
-    if ((storageType === 'azure_blob' || storageType === 'local_sandbox') &&
-        typeof storageUri === 'string' && typeof immutable === 'boolean' && retention) {
-      storage = { type: storageType, uri: storageUri, immutable, retentionUntil: retention }
-    } else {
-      mismatches.push('storage')
-    }
-  }
-  if (mismatches.length || !createdAt) return { mismatches }
-
-  // Rehydrate the on-write NAR serialization, including the fields not carried by the envelope.
-  const record: NarRecord = {
-    id: row.id, decisionRecordId: row.decisionRecordId, organizationId: row.organizationId,
-    decisionType: row.decisionType, actionType: row.actionType, actorId: row.actorId,
-    actorType: d.actor.type, resourceType: row.resourceType, resourceId: row.resourceId,
-    policyId: row.policyId, policyVersion: row.policyVersion, inputHash: row.inputHash, outcomeHash: row.outcomeHash,
-    payload: row.payload as DecisionRecord, createdAt, storage,
-    seal: {
-      algorithm: 'sha256', keyId: row.keyId, hash: row.narHash, signature: row.narSignature,
-      previousHash: row.previousHash ?? undefined, signedAt: createdAt,
-    },
-  }
-  const verification = await verifyNarRecord(record)
-  if (verification.computedHash !== row.narHash) mismatches.push('hash')
-  if (verification.keyStatus === 'unavailable') mismatches.push('keyId')
-  else if (!verification.signatureValid) mismatches.push('signature')
-  if (!verification.valid && !mismatches.length) mismatches.push('seal')
-  return { mismatches, keyStatus: verification.keyStatus }
+  return mismatches.length ? { mismatches } : authenticatePlatformNarRow(row)
 }
 
-async function verifiedExisting(row: LedgerRow, envelope: PlatformDecisionEnvelope): Promise<Exclude<PlatformDecisionSettlement, { status: 'pending' }>> {
+async function verifiedExisting(row: PlatformLedgerRow, envelope: PlatformDecisionEnvelope): Promise<Exclude<PlatformDecisionSettlement, { status: 'pending' }>> {
   const { mismatches, keyStatus } = await ledgerRecordMismatches(row, envelope)
   if (mismatches.length > 0 || !keyStatus || keyStatus === 'unavailable') {
     logger.error('Platform decision ledger record conflicts with its committed envelope', undefined, {

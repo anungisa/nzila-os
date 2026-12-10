@@ -2,7 +2,7 @@
  * Predecessor selection, sealing, immutable storage and the ledger insert all run inside one platform transaction that
  * holds the organization's chain lock (CR-13). The lock key is shared with the database trigger
  * (migrations/platform/20261210_nar_chain_linearity.sql), which prevents competing appends to the same predecessor.
- * This adapter also refuses to extend ambiguous history (CR-20).
+ * This adapter also refuses to extend ambiguous history or an unauthenticated tip (CR-20).
  * Storage/signature errors propagate unchanged. Canonical case audit atomicity remains with canonical-nar-proof.ts.
  */
 import { databaseResultRows } from '@/lib/db/result-rows'
@@ -10,14 +10,15 @@ import type { DecisionProofAdapter } from '@nzila/decision-core'
 import { createNarProofAdapter, getNarSigningSecret, type NarRecord } from '@nzila/nar'
 import { platformDb } from '@nzila/db/platform'
 import { auditRecords } from '@nzila/db/schema'
-import { sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
+import { authenticatePlatformNarRow } from './platform-nar-record'
 
 type PlatformTx = Parameters<Parameters<typeof platformDb.transaction>[0]>[0]
 
 export const narChainLockKey = (organizationId: string) => `nzila:nar-chain:${organizationId}`
 
 type NarChainIssue = 'empty_hash' | 'duplicate_hash' | 'missing_predecessor' | 'fork'
-  | 'invalid_genesis_count' | 'invalid_tip_count' | 'disconnected'
+  | 'invalid_genesis_count' | 'invalid_tip_count' | 'disconnected' | 'tip_changed' | 'tip_unverified' | 'tip_key_unavailable'
 
 export class NarChainReconciliationRequiredError extends Error {
   readonly code = 'NAR_CHAIN_RECONCILIATION_REQUIRED' as const
@@ -76,7 +77,20 @@ async function chainHead(tx: PlatformTx, organizationId: string): Promise<string
   if (typeof row.issue === 'string') throw new NarChainReconciliationRequiredError(row.issue)
   if (row.issue === null) {
     if (row.empty && row.hash === null) return undefined
-    if (!row.empty && typeof row.hash === 'string' && row.hash) return row.hash
+    if (!row.empty && typeof row.hash === 'string' && row.hash) {
+      const candidates = await tx.select().from(auditRecords).where(and(
+        eq(auditRecords.organizationId, organizationId), eq(auditRecords.narHash, row.hash),
+      )).limit(2)
+      const [tip] = candidates
+      if (candidates.length !== 1 || !tip || tip.organizationId !== organizationId || tip.narHash !== row.hash) {
+        throw new NarChainReconciliationRequiredError('tip_changed')
+      }
+      const result = await authenticatePlatformNarRow(tip)
+      if (result.mismatches.length || !result.keyStatus || result.keyStatus === 'unavailable') {
+        throw new NarChainReconciliationRequiredError(result.keyStatus === 'unavailable' ? 'tip_key_unavailable' : 'tip_unverified')
+      }
+      return row.hash
+    }
   }
   throw new Error('Platform NAR chain geometry result unavailable')
 }
