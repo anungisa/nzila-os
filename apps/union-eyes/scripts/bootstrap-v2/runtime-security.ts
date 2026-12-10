@@ -17,6 +17,7 @@ import {
 } from './system-mutation-contracts'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import { authenticatedOrgBindingSql } from '../../../../packages/platform-auth/src/org-binding'
+import { DECISION_PROOF_OBLIGATION_TABLE } from '../../db/rls-storage-authority/decision-proof-obligations'
 import { prepareRuntimeColumnActors, type RuntimeSessionFactory } from './runtime-column-fixtures'
 import {
   COLUMN_ACTOR_CLASSES,
@@ -98,12 +99,23 @@ const relation = (name: string) =>
   name.includes('.') ? name.split('.').map(quote).join('.') : `public.${quote(name)}`
 const failureText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 const code = (error: unknown) => (error instanceof pg.DatabaseError ? error.code : undefined)
+const proofRegistryRuntimeCases = [
+  'TENANT_REGISTRY_ENVELOPE_READ_REFUSED',
+  'TENANT_REGISTRY_TRANSITION_REFUSED',
+  'TENANT_REGISTRY_DELETE_REFUSED',
+  'TENANT_REGISTRY_UNATTESTED_PARENT_REFUSED',
+  'SYSTEM_REGISTRY_ENVELOPE_REPLACEMENT_REFUSED',
+] as const
+
 /** Summary qualification follows the actual source-specific proof family. */
 export function runtimeActorClassReportComplete(
   rule: Pick<SecurityRule, 'table' | 'runtimePrivileges'>,
   report: ColumnTableReport | undefined,
 ) {
   if (!report || report.table !== rule.table || report.status !== 'PASS') return false
+  if (rule.table === DECISION_PROOF_OBLIGATION_TABLE)
+    return report.cases.length === proofRegistryRuntimeCases.length &&
+      proofRegistryRuntimeCases.every((name) => report.cases.includes(name))
   if (GUARDED_CASE_RUNTIME_TABLES.some((table) => table === rule.table))
     return guardedCaseReportComplete(report)
   if (isWorkflowRuntimeTable(rule.table)) return workflowReportComplete(report)
@@ -882,6 +894,46 @@ export async function* iterateRuntimeSecurityReports(
     assertRuntimeQualificationActive(control?.signal)
     const cases: string[] = []
     try {
+      if (!systemContracts && rule.table === DECISION_PROOF_OBLIGATION_TABLE) {
+        assert(runtimeSessions && plan.authExecution, 'DECISION_PROOF_REGISTRY_AUTHENTICATED_RUNTIME_REQUIRED')
+        assert.equal(rule.status, 'COMPLETE', 'DECISION_PROOF_REGISTRY_STORAGE_AUTHORITY_REQUIRED')
+        const registry = relation(rule.table)
+        const refused = (role: 'union_eyes_runtime' | 'union_eyes_system', statement: string, values: unknown[] = []) =>
+          assert.rejects(
+            scoped(role === 'union_eyes_runtime' ? runtimeClient : systemClient, role, 0, () =>
+              (role === 'union_eyes_runtime' ? runtimeClient : systemClient).query(statement, values)),
+            (error: unknown) => code(error) === '42501',
+          )
+        await refused('union_eyes_runtime', `SELECT envelope FROM ${registry}`)
+        cases.push(proofRegistryRuntimeCases[0])
+        await refused('union_eyes_runtime', `UPDATE ${registry} SET status='settled'`)
+        cases.push(proofRegistryRuntimeCases[1])
+        await refused('union_eyes_runtime', `DELETE FROM ${registry}`)
+        cases.push(proofRegistryRuntimeCases[2])
+        const decisionId = randomUUID()
+        const claimId = randomUUID()
+        const digest = 'a'.repeat(64)
+        const envelope = {
+          system: 'platform-nar', version: 'ue.platform-decision-envelope.v1', decisionId,
+          decisionType: 'union.grievance.intake.submitted', envelopeDigest: digest,
+          decision: {
+            id: decisionId, organizationId: actorOrganizations[0], resourceId: claimId,
+            actor: { id: actorUsers[0], type: 'user' }, outcome: { status: 'approved' },
+          },
+        }
+        await refused('union_eyes_runtime', `INSERT INTO ${registry}
+          (decision_id,organization_id,claim_id,operation,actor_id,envelope,envelope_sha256)
+          VALUES ($1,$2,$3,'intake',$4,$5,$6)`, [
+          decisionId, actorOrganizations[0], claimId, actorUsers[0], JSON.stringify(envelope), digest,
+        ])
+        cases.push(proofRegistryRuntimeCases[3])
+        await refused('union_eyes_system', `UPDATE ${registry} SET envelope='{}'`)
+        cases.push(proofRegistryRuntimeCases[4])
+        const report = { table: rule.table, status: 'PASS' as const, cases }
+        reports.push(report)
+        yield report
+        continue
+      }
       // Prepare source-owned guarded parents before an ordinary child's seed
       // transaction starts. The six protected tables have no generic fallback.
       if (guardedCaseFixtureDependency(plan, rule.table)) {

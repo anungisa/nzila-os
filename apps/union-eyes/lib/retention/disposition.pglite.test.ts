@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/pglite'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { RLSTx } from '@/lib/db/with-rls-context'
 import { runRetention } from './disposition'
+import { retentionPolicySchema } from './policy'
 import { expireRetainedInboundPayloads } from '@/lib/integrations/inbound/inbound-source-admin'
 import { expireRetainedImportSources } from '@/lib/ingestion/reconciliation'
 import { RETENTION_DECISION_FENCE, RETENTION_DECISION_LOCK_PREFIX } from '@/db/auth/retention-decision-fence'
@@ -108,6 +109,14 @@ it('receipts the adopted period on per-source expiry and preserves rows that are
 })
 
 describe('canonical retention fence', () => {
+  it('admits a scheduled source only with an explicitly adopted valid inbound payload period', () => {
+    const policy = { schema: 'ue.retention.v1', basis: 'Synthetic approved retention' }
+    expect(retentionPolicySchema.safeParse({ ...policy, classes: {}, scheduledInboundSourceId: sourceId }).success).toBe(false)
+    expect(retentionPolicySchema.safeParse({ ...policy, classes: { inbound_payload: { retainDays: 179 } }, scheduledInboundSourceId: sourceId }).success).toBe(false)
+    expect(retentionPolicySchema.parse({ ...policy, classes: { inbound_payload: { retainDays: 400 } }, scheduledInboundSourceId: sourceId }))
+      .toMatchObject({ scheduledInboundSourceId: sourceId, classes: { inbound_payload: { retainDays: 400 } } })
+  })
+
   it('locks the exact organization fence for direct hold placement and retention policy adoption', async () => {
     const org = '66666666-6666-4666-8666-666666666666'
     const locked = async (tx: Transaction) => (await tx.query<{ locked: boolean }>(`

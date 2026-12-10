@@ -104,6 +104,7 @@
       "public.ue_authority_workaid_document_auths",
       "public.ue_authority_workaid_matters",
       "public.ue_authority_workaid_shares",
+      "public.ue_decision_proof_obligations",
       "public.ue_external_packet_events",
       "public.ue_external_packet_requests",
       "public.ue_external_read_consents",
@@ -152,10 +153,10 @@
       "public.user_signatures",
       "public.workplace_incidents"
     ],
-    "programmesSha256": "007ac0de87a9893a51e841af29c5485b3d0e9a4e317f41ed0f2f19ad2f5b1d94",
-    "sourceSha256": "f1cd74253fd44ea06e9466b979bd9e9be4f59784ec1c515ade54e158fe93a692",
-    "schemaTypesSha256": "48f47e7d8f706fb219497f3bd3c4caaf072297e420f6481f2fbc211a22ef3258",
-    "physicalSourceSha256": "9b9fe2162628a11790872e8bd049c6828fa7b992176a69475e8e8d5c80729378"
+    "programmesSha256": "451f43ffe5c4655a921390de8858cd1d38c5d9a0c1798e38ed6b28bc4ae79108",
+    "sourceSha256": "300d18e53d3d1490696b3fea4c50f9b983db4fc55cf059f7558c6652df8e98ab",
+    "schemaTypesSha256": "674f13a288ebd60f1bc05ee8d0c1740f9cddb260be3756a3233bbd34251233c5",
+    "physicalSourceSha256": "9bbe48077c820879e2139f91bd71f9bb7496d141c0d1f2f8949c0da145fe5ce0"
   },
   "ownerTopology": {
     "acl": [

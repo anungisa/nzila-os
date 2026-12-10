@@ -21,11 +21,15 @@ export const retentionPolicySchema = z.object({
   /** The obligation the schedule implements (statute, agreement or bylaw), as the organization records it. */
   basis: z.string().trim().min(3).max(500),
   classes: z.record(z.string(), z.object({ retainDays: z.number().int().min(1).max(36500) }).strict()),
+  scheduledInboundSourceId: z.uuid().optional(),
 }).strict().superRefine((policy, ctx) => {
   for (const [id, rule] of Object.entries(policy.classes)) {
     const known = DISPOSABLE.find((c) => c.id === id)
     if (!known) ctx.addIssue({ code: 'custom', message: `${id} is not a data class with a retention disposition` })
     else if (rule.retainDays < known.floorDays!) ctx.addIssue({ code: 'custom', message: `${id} cannot be retained for less than ${known.floorDays} days` })
+  }
+  if (policy.scheduledInboundSourceId && !policy.classes.inbound_payload) {
+    ctx.addIssue({ code: 'custom', path: ['scheduledInboundSourceId'], message: 'Scheduled expiry requires an explicit inbound payload retention period' })
   }
 })
 

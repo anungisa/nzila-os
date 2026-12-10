@@ -18,6 +18,12 @@ Install these before cloning:
 
 Recommended VS Code extensions: ESLint, Prettier, Tailwind CSS IntelliSense, GitLens.
 
+### Check storage before qualification
+
+From the repository root, run `node tooling/scripts/development-storage-health.mjs --workload full-qualification . "${TMPDIR:-/tmp}"`. Include the container engine's actual data filesystem when it is visible. The check is read-only and defaults to a 20 GiB engineering floor for full qualification; raise it with `--floor-gib` for larger workloads. `--workload native-minimum` enforces the absolute 8 GiB floor. These disk checks do not replace Docker, workload, or evidence admission checks.
+
+Record the worktree's owner, Git SHA and scope before removing any artifacts. Preserve untracked source, unique commits, evidence, and shared dependency stores. Only clean resources whose ownership, idle status, and reproducibility are verified; use the tool's supported cleanup mechanism and record observed free bytes before and after. Do not assume that allocated cache bytes equal reclaimable bytes on a shared or copy-on-write filesystem.
+
 ## Ramp-Up Success Metrics
 
 Onboarding quality is measured monthly from merge and CI telemetry:

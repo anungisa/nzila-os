@@ -234,6 +234,12 @@ native('current tenant positive writes with genuine restricted execution', () =>
       // checked before institution exit; either code is the same refusal.
       await expect(
         qualifyNativePrivileges(seed, { ...plan, authExecution: undefined }),
+      ).rejects.toThrow(/^UE_V2_CANONICAL_DECISION_PROOF_STORAGE_REQUIRED$/)
+      await expect(
+        qualifyNativePrivileges(seed, {
+          ...plan, authExecution: undefined,
+          tables: plan.tables.filter(table => table.name !== 'ue_decision_proof_obligations'),
+        }),
       ).rejects.toThrow(/^(UE_V2_GOVERNED_MATTER_CANONICAL_CONTEXT_REQUIRED|UE_INSTITUTION_EXIT_CANONICAL_SOURCE_REQUIRED)$/)
       const overload = await qualifyNativePrivileges(seed, plan)
       expect(overload.mismatches).toContain(
@@ -1011,6 +1017,16 @@ native('current tenant positive writes with genuine restricted execution', () =>
         // audit/rollback/history and negative observations. Generic raw INSERT or
         // mutation-marker expectations cannot replace those real command proofs.
         expect(sourceFamilyRuntimeReportComplete(report), rule.table).toBe(true)
+        return
+      }
+      if (rule.table === 'ue_decision_proof_obligations') {
+        expect(report.cases).toEqual([
+          'TENANT_REGISTRY_ENVELOPE_READ_REFUSED',
+          'TENANT_REGISTRY_TRANSITION_REFUSED',
+          'TENANT_REGISTRY_DELETE_REFUSED',
+          'TENANT_REGISTRY_UNATTESTED_PARENT_REFUSED',
+          'SYSTEM_REGISTRY_ENVELOPE_REPLACEMENT_REFUSED',
+        ])
         return
       }
       for (const actorClass of ['MEMBER', 'ORG_ADMIN', 'PLATFORM_ADMIN']) {

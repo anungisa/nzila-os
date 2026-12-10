@@ -1,8 +1,8 @@
 {
   "version": "UE_COMPLETE_SOURCE_POLICIES_PG16/1",
   "postgresMajor": 16,
-  "sourceSha256": "f1cd74253fd44ea06e9466b979bd9e9be4f59784ec1c515ade54e158fe93a692",
-  "schemaTypesSha256": "48f47e7d8f706fb219497f3bd3c4caaf072297e420f6481f2fbc211a22ef3258",
+  "sourceSha256": "300d18e53d3d1490696b3fea4c50f9b983db4fc55cf059f7558c6652df8e98ab",
+  "schemaTypesSha256": "674f13a288ebd60f1bc05ee8d0c1740f9cddb260be3756a3233bbd34251233c5",
   "policies": [
     {
       "schema": "public",
@@ -5996,6 +5996,54 @@
     {
       "schema": "public",
       "table": "ue_authority_workaid_shares",
+      "name": "ue_v2_verified_business_session",
+      "command": "*",
+      "permissive": false,
+      "roles": [
+        "union_eyes_runtime"
+      ],
+      "using": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+      "check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)"
+    },
+    {
+      "schema": "public",
+      "table": "ue_decision_proof_obligations",
+      "name": "ue_decision_proof_obligation_producer",
+      "command": "a",
+      "permissive": true,
+      "roles": [
+        "union_eyes_runtime"
+      ],
+      "using": null,
+      "check": "(((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND (actor_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND (EXISTS ( SELECT 1\n   FROM claims c\n  WHERE ((c.claim_id = ue_decision_proof_obligations.claim_id) AND (c.organization_id = ue_decision_proof_obligations.organization_id) AND ue_case_domain_row_current(c.xmin) AND\n        CASE ue_decision_proof_obligations.operation\n            WHEN 'intake'::text THEN (((c.status)::text = 'submitted'::text) AND ((c.metadata -> 'decision_proof'::text) = ue_decision_proof_obligations.envelope))\n            WHEN 'escalation'::text THEN (((c.status)::text = 'resolved'::text) AND ((c.resolution_outcome)::text = 'escalated_to_grievance'::text) AND ((c.metadata -> 'escalationDecisionProof'::text) = ue_decision_proof_obligations.envelope))\n            ELSE false\n        END))))"
+    },
+    {
+      "schema": "public",
+      "table": "ue_decision_proof_obligations",
+      "name": "ue_decision_proof_obligation_worker_read",
+      "command": "r",
+      "permissive": true,
+      "roles": [
+        "union_eyes_system"
+      ],
+      "using": "true",
+      "check": null
+    },
+    {
+      "schema": "public",
+      "table": "ue_decision_proof_obligations",
+      "name": "ue_decision_proof_obligation_worker_transition",
+      "command": "w",
+      "permissive": true,
+      "roles": [
+        "union_eyes_system"
+      ],
+      "using": "true",
+      "check": "true"
+    },
+    {
+      "schema": "public",
+      "table": "ue_decision_proof_obligations",
       "name": "ue_v2_verified_business_session",
       "command": "*",
       "permissive": false,
