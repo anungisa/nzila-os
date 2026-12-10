@@ -4,17 +4,17 @@
   "scope": "app/api mutation exports (POST/PUT/PATCH/DELETE)",
   "proxyAuthenticatesApi": false,
   "summary": {
-    "mutationExports": 1036,
+    "mutationExports": 1037,
     "byClass": {
       "CAPABILITY_TOKEN": 22,
-      "GUARDED_SESSION": 723,
+      "GUARDED_SESSION": 724,
       "PUBLIC_INTAKE_GUARDED": 4,
       "PUBLIC_REGISTRY": 3,
       "REFUSAL_STUB": 281,
       "SIGNED_OR_SECRET": 1,
       "UNCLASSIFIED": 2
     },
-    "guardedWithRouteTest": 619,
+    "guardedWithRouteTest": 620,
     "guardedWithoutRouteTest": 104,
     "unclassified": [],
     "reviewedUnclassified": [
@@ -2490,6 +2490,12 @@
       "method": "POST",
       "class": "GUARDED_SESSION",
       "testFiles": 0
+    },
+    {
+      "route": "/api/cron/decision-proof-settlement",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
+      "testFiles": 1
     },
     {
       "route": "/api/cron/document-intake-reaper",
