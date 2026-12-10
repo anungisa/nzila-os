@@ -31,6 +31,8 @@ export type InstrumentKind = (typeof INSTRUMENT_KINDS)[number]
 export const INSTRUMENT_VERSION_SUBJECT = 'instrument_version'
 export const PARENT_TRUSTEESHIP_SUBJECT = 'parent_trusteeship'
 export const PARENT_TRUSTEESHIP_PREFIX = 'parent-trusteeship.'
+export const PARENT_TRUSTEESHIP_ACCEPTANCE = 'parent_trusteeship_acceptance'
+export const PARENT_TRUSTEESHIP_ACCEPTANCE_PREFIX = `${PARENT_TRUSTEESHIP_PREFIX}acceptance.`
 export const INSTRUMENT_KEY = /^[a-z0-9][a-z0-9_.-]{0,99}$/
 export type InstrumentApprovalMode = 'kernel' | 'independent_actor'
 
@@ -114,7 +116,7 @@ export interface AppendInstrumentVersionInput {
   key: string
   content: unknown
   sourceInstrument?: string | null
-  approval: InstrumentApprovalMode | typeof PARENT_TRUSTEESHIP_SUBJECT
+  approval: InstrumentApprovalMode | typeof PARENT_TRUSTEESHIP_SUBJECT | typeof PARENT_TRUSTEESHIP_ACCEPTANCE
   subjectAuthorId?: string
   /** kernel mode: named approvers (never the author). When empty, only live executive-office mandates with `approve` decide. */
   namedApproverIds?: readonly string[]
@@ -130,7 +132,10 @@ export async function appendInstrumentVersion(
   requirePrincipals(i.authorUserId, ...(i.namedApproverIds ?? []))
   requireInstrument(i.kind, i.key)
   const parentTrusteeship = i.approval === PARENT_TRUSTEESHIP_SUBJECT
-  if (i.key.startsWith(PARENT_TRUSTEESHIP_PREFIX) !== parentTrusteeship || (parentTrusteeship && i.kind !== 'policy')) {
+  const parentAcceptance = i.approval === PARENT_TRUSTEESHIP_ACCEPTANCE
+  const reserved = i.key.startsWith(PARENT_TRUSTEESHIP_PREFIX)
+  if (reserved !== (parentTrusteeship || parentAcceptance) ||
+      (reserved && (i.kind !== 'policy' || i.key.startsWith(PARENT_TRUSTEESHIP_ACCEPTANCE_PREFIX) !== parentAcceptance))) {
     throw new AuthorityStoreError('PRECONDITION', 'INSTRUMENT_KIND_RESERVED')
   }
   await bindSessionActor(exec, i.authorUserId, 'author')
@@ -158,7 +163,7 @@ export async function appendInstrumentVersion(
   const versionId = randomUUID()
   const contentSha256 = instrumentContentHash(i.content)
   let approvalRequestId: string | null = null
-  if (i.approval !== 'independent_actor') approvalRequestId = randomUUID()
+  if (i.approval === 'kernel' || parentTrusteeship) approvalRequestId = randomUUID()
   await exec.query(
     `INSERT INTO public.ue_governance_instrument_versions
        (id, organization_id, instrument_kind, instrument_key, version, content, content_sha256, source_instrument, authored_by, approval_request_id)
@@ -182,7 +187,7 @@ export async function appendInstrumentVersion(
   await audit({
     organizationId: i.organizationId,
     userId: i.authorUserId,
-    action: `governance_instrument.${i.kind}.append`,
+    action: parentAcceptance ? 'governance.parent_trusteeship.accept' : `governance_instrument.${i.kind}.append`,
     resourceType: 'ue_governance_instrument_versions',
     resourceId: versionId,
     details: { kind: i.kind, key: i.key, version, contentSha256, approvalRequestId },

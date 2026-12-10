@@ -2505,10 +2505,11 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     evidence: [
       'db/__tests__/governance-trusteeship-routes.postgres.test.ts — actual route handlers on a disposable native PostgreSQL (skipped without a database URL): self-serving proposal and suspended approver refused, activation only on independent kernel approval pausing officer mandates in the same transaction, ending only on a second approval with each suspended mandate restored or revoked, database refusal of incomplete ending/rewrite/delete, wrong tenant refused',
       'db/__tests__/governance-instrument-versions.postgres.test.ts — parent-side proposal with two independent votes, replay and audit rollback; review does not issue constituent authority',
+      'db/__tests__/parent-trusteeship-acceptance.pglite.test.ts — scoped nominee acceptance, active independent reviewers, exact proposal digest, mandatory-audit rollback and replay',
     ],
     targetWave: 0,
     notes:
-      'Branch trusteeship is proposed, activated and ended from the governance authority console; its recorded scope itself grants no kernel power. Direct-parent trusteeship proposals have parent-only API review; their evidence references are declarations, and even a satisfied review does not issue a constituent mandate or session. No customer has adopted a trusteeship instrument. ' +
+      'Branch trusteeship is proposed, activated and ended from the governance authority console; its recorded scope itself grants no kernel power. Direct-parent proposals and nominee acceptance stay in the parent organization. Evidence references are declarations. Review and acceptance do not issue a constituent mandate or session. No customer has adopted a trusteeship instrument. ' +
       'Not staging-proven; no served HTTP or browser run on the exact candidate.',
   },
   {

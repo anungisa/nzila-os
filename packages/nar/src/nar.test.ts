@@ -8,6 +8,7 @@ import {
 } from './index'
 import type { DecisionRecord } from '@nzila/decision-core'
 import { getSecret } from '@nzila/os-core/secrets'
+import { getNarSigningSecret } from './secret'
 
 vi.mock('@nzila/os-core/secrets', () => ({ getSecret: vi.fn() }))
 
@@ -65,7 +66,7 @@ describe('nar record', () => {
         await expect(verifyNarRecord(record)).resolves.toMatchObject({
           valid: false, keyStatus: 'unavailable', signatureValid: false,
         })
-        expect(getSecret).toHaveBeenCalledExactlyOnceWith('nar-signing-secret')
+        expect(getSecret).toHaveBeenCalledExactlyOnceWith('nar-signing-secret', { version: historicalKey })
       },
     )
 
@@ -86,6 +87,16 @@ describe('nar record', () => {
       await expect(verifyNarRecord(record)).resolves.toMatchObject({
         valid: false, keyStatus: 'unavailable', errors: ['NAR signing key unavailable'],
       })
+    })
+
+    it('pins configured provider-version signing to its exact credential', async () => {
+      vi.stubEnv('NODE_ENV', 'production')
+      vi.stubEnv('KEY_VAULT_URI', 'https://nar-unit.invalid')
+      vi.stubEnv('NAR_SIGNING_KEY_ID', historicalKey)
+      vi.stubEnv('NAR_SIGNING_SECRET', undefined)
+      vi.mocked(getSecret).mockResolvedValue({ value: historicalSecret, version: historicalKey })
+      await expect(getNarSigningSecret()).resolves.toBe(historicalSecret)
+      expect(getSecret).toHaveBeenCalledExactlyOnceWith('nar-signing-secret', { version: historicalKey })
     })
   })
 

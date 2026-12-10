@@ -9043,7 +9043,8 @@
    "route": "governance/parent-trusteeships/[constituentId]/route.ts",
    "methods": [
     "GET",
-    "POST"
+    "POST",
+    "PUT"
    ],
    "mutating": true,
    "guard": "WITH_API",

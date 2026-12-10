@@ -22,6 +22,8 @@ const refused = (status: number, code: string, message: string) => new Response(
 
 let mandate: Record<string, unknown>
 let approval: Record<string, unknown>
+let nomineeCanAccept = false
+let nomineeAcceptance: { id: string; acceptedAt: string } | null
 let ignoreSuspend = false
 let calls: Array<{ url: string; body: unknown }>
 let issuedPowers: string[] | null
@@ -35,6 +37,8 @@ beforeEach(() => {
   m.org = ORG
   m.actor = 'officer-a'
   ignoreSuspend = false
+  nomineeCanAccept = false
+  nomineeAcceptance = null
   calls = []
   issuedPowers = null
   sessionStorage.clear()
@@ -55,6 +59,11 @@ beforeEach(() => {
     myDecision: null, canDecide: true, denialReasons: [],
   }
   m.fetch.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (init?.method === 'PUT' && url === `/api/governance/parent-trusteeships/${RULE}`) {
+      calls.push({ url, body: JSON.parse(String(init.body)) })
+      nomineeAcceptance = { id: MANDATE, acceptedAt: '2026-01-02T00:00:00Z' }
+      return ok({ ...nomineeAcceptance, grantsAuthority: false })
+    }
     if (init?.method === 'POST') {
       const body = JSON.parse(String(init.body))
       calls.push({ url, body })
@@ -92,8 +101,14 @@ beforeEach(() => {
     if (url === '/api/governance/authority/recusals') return ok([])
     if (url === '/api/governance/trusteeships') return ok([])
     if (url === `/api/governance/parent-trusteeships/${RULE}`) return ok([{
-      id: ISSUED, approvalRequestId: REQUEST, approvalStatus: 'satisfied', grantsAuthority: false,
-      content: { sourceInstrument: 'Synthetic resolution', trusteeUserId: 'proposed-trustee', effectiveAt: '2026-01-01T00:00:00Z', expiresAt: '2026-12-01T00:00:00Z' },
+      id: ISSUED, contentSha256: 'a'.repeat(64), approvalRequestId: REQUEST, approvalStatus: 'satisfied',
+      grantsAuthority: false, acceptance: nomineeAcceptance, canAccept: nomineeCanAccept && !nomineeAcceptance,
+      content: {
+        sourceInstrument: 'Synthetic resolution', trusteeUserId: 'proposed-trustee',
+        effectiveAt: '2026-01-01T00:00:00Z', expiresAt: '2026-12-01T00:00:00Z',
+        reason: 'Synthetic proposal reason', requestedPowers: ['review_governance_recovery'],
+        evidenceReferences: [{ documentId: RULE, sha256: 'b'.repeat(64) }],
+      },
     }])
     if (url.startsWith('/api/stewards')) return new Response(JSON.stringify({ success: true, data: { data: [], view: 'officer', page: 1, limit: 100 } }))
     throw new Error('Unexpected URL ' + url)
@@ -109,6 +124,22 @@ const mount = () => render(<AuthorityConsole organizationId={ORG} userId="office
 const section = async (name: RegExp) => within((await screen.findByRole('heading', { name })).closest('section')!)
 
 describe('governance authority console', () => {
+  it('accepts the reviewed content digest and displays the receipt only after independent readback', async () => {
+    nomineeCanAccept = true
+    mount()
+    const panel = await section(/Parent trusteeship proposals/)
+    fireEvent.change(panel.getByLabelText('Constituent organization ID to review'), { target: { value: RULE } })
+    fireEvent.click(panel.getByRole('button', { name: 'Read proposal history' }))
+    expect(await panel.findByText(/Synthetic proposal reason/)).toBeInTheDocument()
+    fireEvent.click(await panel.findByRole('button', { name: 'Accept this reviewed proposal' }))
+    expect(await panel.findByText(/Nominee accepted; no authority granted/)).toBeInTheDocument()
+    expect(calls).toEqual([{
+      url: `/api/governance/parent-trusteeships/${RULE}`,
+      body: { proposalId: ISSUED, proposalContentSha256: 'a'.repeat(64) },
+    }])
+    expect(panel.queryByRole('button', { name: 'Accept this reviewed proposal' })).not.toBeInTheDocument()
+  })
+
   it.each([
     ['en-CA', 'Parent trusteeship proposals', 'Constituent organization ID to review', 'Read proposal history', 'Review satisfied; no authority granted'],
     ['fr-CA', 'Propositions de tutelle par l’organisation mère', 'Identifiant de l’organisation constituante à examiner', 'Consulter l’historique des propositions', 'Examen satisfait; aucun pouvoir accordé'],

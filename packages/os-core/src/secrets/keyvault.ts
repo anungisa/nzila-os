@@ -30,16 +30,22 @@ function envFallback(name: string): string | undefined {
 
 /**
  * Retrieve a secret by name.
- * Throws if the secret is not found and no env fallback exists.
+ * Exact versions require Key Vault, skip the cache and never use an env fallback.
  */
-export async function getSecret(name: string): Promise<SecretValue> {
+export async function getSecret(name: string, options?: { version: string }): Promise<SecretValue> {
+  const vaultUri = process.env.KEY_VAULT_URI
+  if (options) {
+    if (!options.version || !vaultUri || process.env.NODE_ENV !== 'production') {
+      throw new Error('Exact secret-version retrieval requires a configured production Key Vault.')
+    }
+    // A disabled or replaced version must not be hidden by the latest-value or prewarm cache.
+    return fetchFromKeyVault(vaultUri, name, options.version)
+  }
   // Cache hit
   const cached = SECRET_CACHE.get(name)
   if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
     return cached.value
   }
-
-  const vaultUri = process.env.KEY_VAULT_URI
 
   if (vaultUri && process.env.NODE_ENV === 'production') {
     return fetchFromKeyVault(vaultUri, name)
@@ -59,15 +65,15 @@ export async function getSecret(name: string): Promise<SecretValue> {
   )
 }
 
-async function fetchFromKeyVault(vaultUri: string, name: string): Promise<SecretValue> {
+async function fetchFromKeyVault(vaultUri: string, name: string, version?: string): Promise<SecretValue> {
   // Dynamic import keeps the package optional at install time
   let SecretClient: new (
     vaultUrl: string,
     credential: unknown,
   ) => {
-    getSecret: (secretName: string) => Promise<{
+    getSecret: (secretName: string, options?: { version: string }) => Promise<{
       value?: string
-      properties: { expiresOn?: Date; version?: string }
+      properties: { expiresOn?: Date; version?: string; enabled?: boolean; notBefore?: Date }
     }>
   }
   try {
@@ -87,7 +93,13 @@ async function fetchFromKeyVault(vaultUri: string, name: string): Promise<Secret
   }
   const client = new SecretClient(vaultUri, new DefaultAzureCredential())
 
-  const response = await client.getSecret(name)
+  const response = version ? await client.getSecret(name, { version }) : await client.getSecret(name)
+  const now = Date.now()
+  if (version && (response.properties.version !== version || response.properties.enabled === false ||
+      (response.properties.notBefore && response.properties.notBefore.getTime() > now) ||
+      (response.properties.expiresOn && response.properties.expiresOn.getTime() <= now))) {
+    throw new Error('The requested secret version is unavailable for verification.')
+  }
   if (!response.value) {
     throw new Error(`Secret "${name}" exists in Key Vault but has no value.`)
   }
@@ -98,7 +110,7 @@ async function fetchFromKeyVault(vaultUri: string, name: string): Promise<Secret
     version: response.properties.version,
   }
 
-  SECRET_CACHE.set(name, { value: secret, fetchedAt: Date.now() })
+  if (!version) SECRET_CACHE.set(name, { value: secret, fetchedAt: now })
   return secret
 }
 

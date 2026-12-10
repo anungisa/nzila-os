@@ -147,11 +147,16 @@ const human = (value: string) => value.replaceAll('_', ' ')
 const when = (value: string | null) => (value ? new Date(value).toLocaleString() : '—')
 const ParentProposal = z.object({
   id: z.guid(),
+  contentSha256: z.string().regex(/^[a-f0-9]{64}$/),
   approvalRequestId: z.guid().nullable(),
   approvalStatus: z.enum(['open', 'satisfied', 'rejected', 'withdrawn', 'reconciliation_required']),
+  acceptance: z.object({ id: z.guid(), acceptedAt: z.iso.datetime() }).nullable(),
+  canAccept: z.boolean(),
   grantsAuthority: z.literal(false),
   content: z.object({
     sourceInstrument: z.string(), trusteeUserId: z.string(), effectiveAt: z.iso.datetime(), expiresAt: z.iso.datetime(),
+    reason: z.string(), requestedPowers: z.array(z.enum(['review_governance_recovery', 'coordinate_governance_restoration'])),
+    evidenceReferences: z.array(z.object({ documentId: z.guid(), sha256: z.string().regex(/^[a-f0-9]{64}$/) })),
   }),
 })
 
@@ -572,12 +577,30 @@ function Workspace({ organizationId, userId }: Props) {
           {parentProposals.rows.map((row) => <div key={row.id} className="rounded border p-3">
             <p>{row.content.sourceInstrument} · {row.content.trusteeUserId}</p>
             <p>{when(row.content.effectiveAt)} → {when(row.content.expiresAt)}</p>
+            <p>{t('Reason', 'Motif')}: {row.content.reason}</p>
+            <p>{t('Requested powers (no delegation)', 'Pouvoirs demandés (sans délégation)')}: {row.content.requestedPowers.map((power) => power === 'review_governance_recovery'
+              ? t('Review governance recovery', 'Examiner le rétablissement de la gouvernance')
+              : t('Coordinate governance restoration', 'Coordonner le rétablissement de la gouvernance')).join(', ')}</p>
+            <ul aria-label={t('Declared evidence references', 'Références déclarées des pièces justificatives')} className="break-all">
+              {row.content.evidenceReferences.map(({ documentId, sha256 }) => <li key={documentId}>{documentId} · SHA-256 {sha256}</li>)}
+            </ul>
             <p>{{
               open: t('Awaiting independent review', 'En attente d’un examen indépendant'),
               satisfied: t('Review satisfied; no authority granted', 'Examen satisfait; aucun pouvoir accordé'),
               rejected: t('Rejected', 'Rejetée'), withdrawn: t('Withdrawn', 'Retirée'),
               reconciliation_required: t('Reconciliation required', 'Rapprochement requis'),
             }[row.approvalStatus]}</p>
+            {row.acceptance && <p>{t('Nominee accepted; no authority granted', 'Le mandataire a accepté; aucun pouvoir accordé')} · {when(row.acceptance.acceptedAt)}</p>}
+            {row.canAccept && <Action disabled={busy} onClick={() => void op.run(async (signal, accepted) => {
+              const { constituentId, url } = parentProposalPath(parentProposals.constituentId)
+              const receipt = await authorityRequest(url, z.object({ id: z.guid(), grantsAuthority: z.literal(false) }),
+                signal, { ...post({ proposalId: row.id, proposalContentSha256: row.contentSha256 }), method: 'PUT' })
+              accepted()
+              const rows = await readParentProposals(constituentId, url, signal)
+              if (!rows.some((item) => item.id === row.id && item.acceptance?.id === receipt.id)) {
+                throw new Error(t('The acceptance could not be confirmed.', 'Impossible de confirmer l’acceptation.'))
+              }
+            })}>{t('Accept this reviewed proposal', 'Accepter cette proposition examinée')}</Action>}
             {row.approvalRequestId && <p>{t('Approval request', 'Demande d’approbation')}: {row.approvalRequestId}</p>}
           </div>)}
         </div>}

@@ -1,6 +1,8 @@
 import { withApi } from '@/lib/api/framework'
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
 import {
+  acceptParentTrusteeship,
+  parentTrusteeshipAcceptanceBody,
   parentTrusteeshipProposalBody,
   proposeParentTrusteeship,
   readParentTrusteeshipProposals,
@@ -29,5 +31,17 @@ export const POST = withApi(
     if (!parsed.ok) return parsed.response
     return runAuthority(actor, (exec, tx) =>
       proposeParentTrusteeship(exec, kernelDeps, actor, constituentId, parsed.data, verifiedParentOf, (entry) => persistAtomicAudit(tx, entry)), 201)
+  },
+)
+
+export const PUT = withApi(
+  { auth: GOVERNANCE_AUTHORITY_AUTH, rlsOrgContext: false, openapi: { tags: ['Governance'], summary: 'Record the nominee’s acceptance of a reviewed proposal without granting authority' } },
+  async ({ organizationId, userId, params, body }) => {
+    const actor = requireActor({ organizationId, userId })
+    const constituentId = requireRouteId(params, 'constituentId')
+    const parsed = parseBody(body, parentTrusteeshipAcceptanceBody)
+    if (!parsed.ok) return parsed.response
+    return runAuthority(actor, (exec, tx) =>
+      acceptParentTrusteeship(exec, kernelDeps, actor, constituentId, parsed.data, verifiedParentOf, (entry) => persistAtomicAudit(tx, entry)))
   },
 )

@@ -202,7 +202,7 @@ describe('settlement of the committed envelope', () => {
     await expect(inspectPlatformDecisionProof(envelope)).resolves.toMatchObject({
       status: 'already_recorded', sealVerification: 'historical_key',
     })
-    expect(m.getSecret).toHaveBeenCalledExactlyOnceWith('nar-signing-secret')
+    expect(m.getSecret).toHaveBeenCalledExactlyOnceWith('nar-signing-secret', { version: historicalKeyId })
   })
 
   it('verifies the record a concurrent settlement wrote when it wins the unique decision id', async () => {

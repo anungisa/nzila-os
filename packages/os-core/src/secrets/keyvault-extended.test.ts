@@ -97,6 +97,29 @@ describe('keyvault extended', () => {
   })
 
   describe('getSecret with Key Vault', () => {
+    it('fetches the exact version without using or overwriting the latest cache, and rechecks disablement', async () => {
+      ;(process.env as Record<string, string | undefined>).NODE_ENV = 'production'
+      process.env.KEY_VAULT_URI = 'https://my-vault.vault.azure.net/'
+      const read = vi.fn()
+        .mockResolvedValueOnce({ value: 'old-version-fixture', properties: { version: 'old', enabled: true } })
+        .mockResolvedValueOnce({ value: 'old-version-fixture', properties: { version: 'old', enabled: false } })
+      vi.doMock('@azure/keyvault-secrets', () => ({ SecretClient: class { getSecret = read } }))
+      vi.doMock('@azure/identity', () => ({ DefaultAzureCredential: class {} }))
+      const { getSecret, prewarmSecret } = await loadModule()
+      prewarmSecret('rotation-fixture', 'latest-value')
+      await expect(getSecret('rotation-fixture', { version: 'old' })).resolves.toMatchObject({ version: 'old', value: 'old-version-fixture' })
+      await expect(getSecret('rotation-fixture')).resolves.toMatchObject({ value: 'latest-value' })
+      await expect(getSecret('rotation-fixture', { version: 'old' })).rejects.toThrow('unavailable for verification')
+      expect(read.mock.calls).toEqual([['rotation-fixture', { version: 'old' }], ['rotation-fixture', { version: 'old' }]])
+    })
+
+    it('refuses an exact version instead of using a local secret fallback', async () => {
+      ;(process.env as Record<string, string | undefined>).NODE_ENV = 'test'
+      process.env.ROTATION_FIXTURE = 'unversioned-value'
+      const { getSecret } = await loadModule()
+      await expect(getSecret('rotation-fixture', { version: 'old' })).rejects.toThrow('configured production Key Vault')
+    })
+
     it('fetches from Key Vault in production when KEY_VAULT_URI is set', async () => {
       ;(process.env as Record<string, string | undefined>).NODE_ENV = 'production'
       process.env.KEY_VAULT_URI = 'https://my-vault.vault.azure.net/'
