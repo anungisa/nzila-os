@@ -154,3 +154,63 @@ it('refuses missing version evidence before reading provider content', async () 
   await expect(uploadNarToAzureImmutableBlob(original)).rejects.toThrow('NAR_IMMUTABLE_STORAGE_CONTENT_UNVERIFIED')
   expect(m.downloadToBuffer).not.toHaveBeenCalled()
 })
+
+it.each([
+  { statusCode: 409, code: 'BlobAlreadyExists' },
+  { statusCode: 412, code: 'ConditionNotMet' },
+])('recovers a prior locked upload after lost readback with exact conditional bytes: %j', async (conflict) => {
+  m.downloadToBuffer.mockRejectedValueOnce(new Error('readback interrupted'))
+  await expect(uploadNarToAzureImmutableBlob(original)).rejects.toThrow('readback interrupted')
+  m.uploadData.mockRejectedValueOnce(Object.assign(new Error('already created'), conflict))
+  const recovered = await uploadNarToAzureImmutableBlob(original)
+  expect(recovered).toMatchObject({ type: 'azure_blob', immutable: true })
+  expect(m.uploadData).toHaveBeenCalledTimes(2)
+  expect(m.uploadData.mock.calls.every(([, options]) => options.conditions.ifNoneMatch === '*')).toBe(true)
+  expect(m.setImmutabilityPolicy).toHaveBeenCalledTimes(2)
+  expect(m.setLegalHold).toHaveBeenCalledTimes(1)
+  expect(m.downloadToBuffer).toHaveBeenLastCalledWith(
+    0, Buffer.byteLength(JSON.stringify(original)), { conditions: { ifMatch: '"generation-7"' } },
+  )
+})
+
+it('does not alter an existing conflicting object or claim a receipt for different bytes', async () => {
+  m.uploadData.mockRejectedValueOnce(Object.assign(new Error('already created'), { statusCode: 409, code: 'BlobAlreadyExists' }))
+  const altered = Buffer.from(JSON.stringify(original))
+  altered[0] ^= 1
+  m.downloadToBuffer.mockResolvedValueOnce(altered)
+  await expect(uploadNarToAzureImmutableBlob(original)).rejects.toThrow('NAR_IMMUTABLE_STORAGE_CONTENT_UNVERIFIED')
+  expect(m.setImmutabilityPolicy).not.toHaveBeenCalled()
+  expect(m.setLegalHold).not.toHaveBeenCalled()
+})
+
+it('requires reconciliation for an existing object without the locked retention policy', async () => {
+  m.uploadData.mockRejectedValueOnce(Object.assign(new Error('already created'), { statusCode: 409, code: 'BlobAlreadyExists' }))
+  m.getProperties.mockResolvedValueOnce({
+    etag: '"generation-7"', contentLength: Buffer.byteLength(JSON.stringify(original)),
+    immutabilityPolicyMode: 'Unlocked', immutabilityPolicyExpiresOn: new Date(until), legalHold: true,
+  })
+  await expect(uploadNarToAzureImmutableBlob(original)).rejects.toThrow('NAR_IMMUTABLE_STORAGE_RETENTION_UNVERIFIED')
+  expect(m.setImmutabilityPolicy).not.toHaveBeenCalled()
+  expect(m.downloadToBuffer).not.toHaveBeenCalled()
+})
+
+it.each([
+  { statusCode: 503, code: 'ServerBusy' },
+  { statusCode: 409, code: 'ContainerBeingDeleted' },
+  { statusCode: 412, code: 'LeaseIdMismatchWithBlobOperation' },
+  { code: 'BlobAlreadyExists' },
+])('does not mistake another provider failure for a recoverable upload conflict: %j', async (failure) => {
+  const error = Object.assign(new Error('provider failure'), failure)
+  m.uploadData.mockRejectedValueOnce(error)
+  await expect(uploadNarToAzureImmutableBlob(original)).rejects.toBe(error)
+  expect(m.getProperties).not.toHaveBeenCalled()
+  expect(m.setImmutabilityPolicy).not.toHaveBeenCalled()
+})
+
+it('keeps an existing upload pending when conditional readback is unavailable', async () => {
+  m.uploadData.mockRejectedValueOnce(Object.assign(new Error('already created'), { statusCode: 409, code: 'BlobAlreadyExists' }))
+  const error = Object.assign(new Error('generation changed'), { statusCode: 412 })
+  m.downloadToBuffer.mockRejectedValueOnce(error)
+  await expect(uploadNarToAzureImmutableBlob(original)).rejects.toBe(error)
+  expect(m.setImmutabilityPolicy).not.toHaveBeenCalled()
+})

@@ -96,12 +96,20 @@ export async function uploadNarToAzureImmutableBlob(record: NarRecord, retention
   const blob = container.getBlockBlobClient(blobPath)
 
   const payload = Buffer.from(JSON.stringify(record), 'utf8')
-  await blob.uploadData(payload, {
-    blobHTTPHeaders: { blobContentType: 'application/json; charset=utf-8' },
-    conditions: { ifNoneMatch: '*' },
-  })
+  let uploaded = false
+  try {
+    await blob.uploadData(payload, {
+      blobHTTPHeaders: { blobContentType: 'application/json; charset=utf-8' },
+      conditions: { ifNoneMatch: '*' },
+    })
+    uploaded = true
+  } catch (error) {
+    // A previous attempt may have completed remotely before its readback failed.
+    // Only an explicit create-only conflict permits readback; never overwrite it.
+    if (!isExistingBlobConflict(error)) throw error
+  }
 
-  await enforceImmutability(blob, new Date(retentionUntil))
+  if (uploaded) await enforceImmutability(blob, new Date(retentionUntil))
 
   // A provider write acknowledgement is not proof of immutability or of content.
   // Read back the live policy and the exact uploaded bytes before issuing a receipt.
@@ -126,6 +134,12 @@ export async function uploadNarToAzureImmutableBlob(record: NarRecord, retention
     immutable: true,
     retentionUntil,
   }
+}
+
+function isExistingBlobConflict(error: unknown): boolean {
+  if (!error || typeof error !== 'object' || !('statusCode' in error) || !('code' in error)) return false
+  return (error.statusCode === 409 && error.code === 'BlobAlreadyExists') ||
+    (error.statusCode === 412 && error.code === 'ConditionNotMet')
 }
 
 function hasRequiredRetention(props: {
