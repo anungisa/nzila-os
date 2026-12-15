@@ -66,20 +66,28 @@ async function enforceImmutability(
     policyMode: 'Unlocked',
   })
 
-  const lock = (process.env.NAR_IMMUTABILITY_LOCK_MODE ?? 'locked').toLowerCase()
-  if (lock === 'locked') {
-    await blob.setImmutabilityPolicy({
-      expiriesOn: expiresOn,
-      policyMode: 'Locked',
-    })
-  }
+  await blob.setImmutabilityPolicy({
+    expiriesOn: expiresOn,
+    policyMode: 'Locked',
+  })
 
   if ((process.env.NAR_LEGAL_HOLD ?? 'true').toLowerCase() === 'true') {
     await blob.setLegalHold(true)
   }
 }
 
+/** The immutable writer may not downgrade to an unlocked Azure policy. */
 export async function uploadNarToAzureImmutableBlob(record: NarRecord, retentionYears = DEFAULT_RETENTION_YEARS): Promise<NarStorageRef> {
+  if ((process.env.NAR_IMMUTABILITY_LOCK_MODE ?? 'locked').toLowerCase() !== 'locked') {
+    throw new Error('NAR_IMMUTABLE_STORAGE_REQUIRES_LOCKED_POLICY')
+  }
+  if (!Number.isSafeInteger(retentionYears) || retentionYears < 1) {
+    throw new Error('NAR_IMMUTABLE_STORAGE_RETENTION_INVALID')
+  }
+  const retentionUntil = toRetentionUntil(record.createdAt, retentionYears)
+  if (Date.parse(retentionUntil) <= Date.now()) {
+    throw new Error('NAR_IMMUTABLE_STORAGE_RETENTION_INVALID')
+  }
   const service = getBlobServiceClient()
   const container = service.getContainerClient(getContainerName())
   await container.createIfNotExists()
@@ -93,8 +101,21 @@ export async function uploadNarToAzureImmutableBlob(record: NarRecord, retention
     conditions: { ifNoneMatch: '*' },
   })
 
-  const retentionUntil = toRetentionUntil(record.createdAt, retentionYears)
   await enforceImmutability(blob, new Date(retentionUntil))
+
+  // A provider write acknowledgement is not proof of immutability or of content.
+  // Read back the live policy and the exact uploaded bytes before issuing a receipt.
+  const props = await blob.getProperties()
+  if (!hasRequiredRetention(props, Date.parse(retentionUntil))) {
+    throw new Error('NAR_IMMUTABLE_STORAGE_RETENTION_UNVERIFIED')
+  }
+  if (!props.etag || props.contentLength !== payload.length) {
+    throw new Error('NAR_IMMUTABLE_STORAGE_CONTENT_UNVERIFIED')
+  }
+  const observed = await blob.downloadToBuffer(0, payload.length, { conditions: { ifMatch: props.etag } })
+  if (!payload.equals(observed)) {
+    throw new Error('NAR_IMMUTABLE_STORAGE_CONTENT_UNVERIFIED')
+  }
 
   const account = getAccountNameForUri()
   const uri = `https://${account}.blob.core.windows.net/${container.containerName}/${blobPath}`
@@ -105,6 +126,17 @@ export async function uploadNarToAzureImmutableBlob(record: NarRecord, retention
     immutable: true,
     retentionUntil,
   }
+}
+
+function hasRequiredRetention(props: {
+  immutabilityPolicyMode?: string
+  immutabilityPolicyExpiresOn?: Date
+  legalHold?: boolean
+}, requiredUntil: number): boolean {
+  const expires = props.immutabilityPolicyExpiresOn?.getTime()
+  return props.immutabilityPolicyMode === 'Locked' && expires !== undefined &&
+    Number.isFinite(expires) && expires >= requiredUntil && expires > Date.now() &&
+    ((process.env.NAR_LEGAL_HOLD ?? 'true').toLowerCase() !== 'true' || props.legalHold === true)
 }
 
 type ObjectVerification =
@@ -129,9 +161,7 @@ export async function verifyNarAzureObject(record: NarRecord): Promise<ObjectVer
     if (storage.uri !== expectedUri) return { status: 'unavailable', reason: 'PROVIDER_OBJECT_LOCATION_UNAVAILABLE' }
     const blob = getBlobServiceClient().getContainerClient(container).getBlockBlobClient(path)
     const props = await blob.getProperties()
-    const expires = props.immutabilityPolicyExpiresOn?.getTime()
-    if (props.immutabilityPolicyMode !== 'Locked' || !expires || expires < requiredUntil || expires <= Date.now() ||
-        ((process.env.NAR_LEGAL_HOLD ?? 'true').toLowerCase() === 'true' && props.legalHold !== true)) {
+    if (!hasRequiredRetention(props, requiredUntil)) {
       return { status: 'conflict', reason: 'PROVIDER_OBJECT_RETENTION_UNVERIFIED' }
     }
     if (!props.etag) return { status: 'unavailable', reason: 'PROVIDER_OBJECT_ETAG_UNAVAILABLE' }
