@@ -26,7 +26,7 @@ vi.mock('../platform-decision-obligation', async (original) => ({
   inspectPlatformDecisionProof: m.inspect,
 }))
 
-const { authorizePlatformDecision } = await import('../platform-decision-obligation')
+const { authorizePlatformDecision, readPlatformDecisionEnvelope } = await import('../platform-decision-obligation')
 const { runDecisionProofSettlement } = await import('../platform-decision-settlement-worker')
 
 const org = '22222222-2222-4222-8222-222222222222'
@@ -48,9 +48,12 @@ beforeEach(() => {
   m.settle.mockReset()
   m.settle.mockImplementation(async (committed: { decisionId: string }) => ({ status: 'recorded', decisionId: committed.decisionId }))
 })
-afterEach(() => vi.unstubAllEnvs())
+afterEach(() => {
+  expect(m.settle).not.toHaveBeenCalled()
+  vi.unstubAllEnvs()
+})
 
-describe('platform decision-proof settlement worker (A4)', () => {
+describe('historical platform decision-proof reconciliation (CR-23)', () => {
   it('reports a skipped run and reads nothing while another run holds the worker lock', async () => {
     m.locked = false
     const report = await runDecisionProofSettlement()
@@ -59,23 +62,57 @@ describe('platform decision-proof settlement worker (A4)', () => {
     expect(m.settle).not.toHaveBeenCalled()
   })
 
-  it('settles only unsettled committed envelopes, exactly as committed, and classifies every outcome', async () => {
-    const done = envelope('case-done'), ok = envelope('case-ok'), waiting = envelope('case-wait')
-    const tampered = { ...envelope('case-bad'), decision: { ...envelope('case-bad').decision, input: { caseId: 'case-bad', reason: 'rewritten' } } }
+  it('preserves verified settlements but never signs self-hashed historical metadata without a ledger', async () => {
+    const done = envelope('case-done'), unsigned = envelope('case-unsigned')
     m.settledIds = [done.decisionId]
-    m.pages = [[row('case-done', { escalationDecisionProof: done }), row('case-ok', { escalationDecisionProof: ok }),
-      row('case-wait', { escalationDecisionProof: waiting }), row('case-bad', { escalationDecisionProof: tampered })]]
-    m.settle.mockImplementation(async (committed: { decisionId: string }) =>
-      committed === waiting ? { status: 'pending', decisionId: waiting.decisionId }
-        : committed === tampered ? { status: 'reconciliation_required', decisionId: tampered.decisionId, reason: 'ENVELOPE_DIGEST_MISMATCH' }
-          : { status: 'recorded', decisionId: committed.decisionId })
+    m.pages = [[row('case-done', { escalationDecisionProof: done }), row('case-unsigned', { escalationDecisionProof: unsigned })]]
     const report = await runDecisionProofSettlement()
-    expect(m.settle.mock.calls.map(([c]) => c)).toEqual([ok, waiting, tampered])
+    expect(m.inspect.mock.calls).toEqual([[done, { requireProviderObject: true }], [unsigned, { requireProviderObject: true }]])
     expect(report).toMatchObject({
-      skipped: false, candidates: 4, alreadySettled: 1, recorded: 1, deferred: 0,
-      pending: [{ decisionId: waiting.decisionId, claimId: 'case-wait' }],
-      reconciliation: [{ decisionId: tampered.decisionId, claimId: 'case-bad', reason: 'ENVELOPE_DIGEST_MISMATCH' }],
+      skipped: false, candidates: 2, alreadySettled: 1, recorded: 0, deferred: 0, pending: [],
+      reconciliation: [{ decisionId: unsigned.decisionId, claimId: 'case-unsigned', reason: 'UNAUTHENTICATED_METADATA_WITHOUT_LEDGER_RECORD' }],
     })
+  })
+
+  it.each(['LEDGER_READ_UNAVAILABLE', 'PROVIDER_OBJECT_UNAVAILABLE', 'LEDGER_SIGNING_KEY_UNAVAILABLE'])(
+    'keeps %s distinct from absent historical authority and creates no proof', async (reason) => {
+      const original = envelope('case-unavailable')
+      m.pages = [[row('case-unavailable', { escalationDecisionProof: original })]]
+      m.inspect.mockResolvedValue({ status: 'reconciliation_required', decisionId: original.decisionId, reason })
+      const report = await runDecisionProofSettlement()
+      expect(report).toMatchObject({ recorded: 0, alreadySettled: 0, pending: [],
+        reconciliation: [{ decisionId: original.decisionId, claimId: 'case-unavailable', reason }] })
+    },
+  )
+
+  it('retains tampered historical metadata as reconciliation without requesting a signature', async () => {
+    const original = envelope('case-tampered')
+    const tampered = { ...original, decision: { ...original.decision, input: { caseId: 'case-tampered', reason: 'rewritten' } } }
+    const parsed = readPlatformDecisionEnvelope(tampered)
+    expect(parsed.kind).toBe('tampered')
+    if (parsed.kind !== 'tampered') throw new Error('Expected tampered fixture')
+    m.pages = [[row('case-tampered', { escalationDecisionProof: tampered })]]
+    m.inspect.mockResolvedValue({ status: 'reconciliation_required', decisionId: parsed.decisionId, reason: parsed.reason })
+    const report = await runDecisionProofSettlement()
+    expect(report).toMatchObject({ recorded: 0, alreadySettled: 0,
+      reconciliation: [{ claimId: 'case-tampered', decisionId: original.decisionId, reason: 'INPUT_DIGEST_MISMATCH' }] })
+  })
+
+  it('also refuses unsigned unregistered metadata when the registered lane is installed', async () => {
+    const original = envelope('case-unregistered')
+    m.pages = [[row('case-unregistered', { escalationDecisionProof: original })]]
+    const report = await runDecisionProofSettlement(new Date(), true)
+    expect(report.reconciliation).toEqual([{ decisionId: original.decisionId, claimId: 'case-unregistered',
+      reason: 'UNAUTHENTICATED_METADATA_WITHOUT_LEDGER_RECORD' }])
+  })
+
+  it('refuses a verification receipt for a different decision', async () => {
+    const original = envelope('case-original')
+    m.pages = [[row('case-original', { escalationDecisionProof: original })]]
+    m.inspect.mockResolvedValue({ status: 'already_recorded', decisionId: envelope('case-other').decisionId })
+    const report = await runDecisionProofSettlement()
+    expect(report.alreadySettled).toBe(0)
+    expect(report.reconciliation[0]?.reason).toBe('OBLIGATION_VERIFICATION_ID_MISMATCH')
   })
 
   it('pages past a backlog of settled envelopes so a newer pending one is reached, deferring beyond the batch', async () => {
@@ -88,8 +125,8 @@ describe('platform decision-proof settlement worker (A4)', () => {
     const fresh = ['a', 'b', 'c', 'd'].map((k) => envelope(`case-${k}`))
     m.pages = [backlog, fresh.map((e, i) => row(`case-${'abcd'[i]}`, { escalationDecisionProof: e }))]
     const report = await runDecisionProofSettlement()
-    expect(report).toMatchObject({ alreadySettled: 500, recorded: 3, deferred: 1, candidates: 504 })
-    expect(m.settle.mock.calls.map(([x]) => x)).toEqual(fresh.slice(0, 3))
+    expect(report).toMatchObject({ alreadySettled: 500, recorded: 0, deferred: 1, candidates: 504 })
+    expect(report.reconciliation.map(({ decisionId }) => decisionId)).toEqual(fresh.slice(0, 3).map(({ decisionId }) => decisionId))
   })
 
   it('reports inconsistent verification for reconciliation instead of counting a ledger ID match', async () => {
@@ -99,7 +136,7 @@ describe('platform decision-proof settlement worker (A4)', () => {
     const report = await runDecisionProofSettlement()
     expect(report.alreadySettled).toBe(0)
     expect(report.reconciliation.map(({ reason }) => reason)).toEqual(['LEDGER_RECORD_CONFLICT', 'OBLIGATION_BINDING_INVALID'])
-    expect(m.inspect).toHaveBeenCalledExactlyOnceWith(original)
+    expect(m.inspect).toHaveBeenCalledExactlyOnceWith(original, { requireProviderObject: true })
     expect(m.settle).not.toHaveBeenCalled()
   })
 

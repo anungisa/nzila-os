@@ -1,24 +1,18 @@
 /**
- * Autonomous settlement of committed platform decision envelopes (CR-12 / workstream A4).
+ * Read-only reconciliation of historical platform decision metadata (CR-23).
  *
- * A filing or escalation commits its decision envelope with the business mutation. The request settles it at once; when
- * that fails (ledger or storage unavailable) the envelope stays committed and this worker seals it later, so a member never
- * has to file again to repair an internal evidence obligation.
+ * Historical envelopes have unkeyed digests, which cannot establish original authorization. This lane may verify an
+ * existing ledger and immutable provider object, but must never create a new signature or enroll historical metadata.
+ * New transaction-bound obligations are settled separately through the durable decision-proof registry.
  *
- * - Discovery is bounded by the window and pages through it by keyset; the batch bounds settlement attempts per run. It
- *   reads only claims carrying an envelope, under the system role.
- * - One run at a time: a run that cannot take the worker lock reports itself skipped. Settlement is idempotent anyway
- *   (unique decision id, serialized organization chain), so the lock only avoids duplicated work.
- * - A ledger row counts as settled only after complete proof verification.
- * - Pending (transport) failures are retried on the next run; the scheduler cadence is the backoff. A
- *   reconciliation_required envelope (tampered, legacy, conflicting ledger record) fails the run visibly until an operator
- *   reconciles it, and is never re-derived from current policy.
- * This is recoverable, idempotent settlement, not cross-system atomicity or exactly-once delivery.
+ * Discovery retains the legacy window, keyset paging and batch bounds; durable age-independent historical progression
+ * remains a separate obligation. The advisory lock prevents overlapping discovery runs. Missing authorization,
+ * unavailable verification material and conflicting evidence are reported distinctly for operator reconciliation.
  */
 import { and, gte, sql } from 'drizzle-orm'
 import { claims } from '@/db/schema/claims-schema'
 import { withSystemContext } from '@/lib/db/with-rls-context'
-import { inspectPlatformDecisionProof, readPlatformDecisionEnvelope, settlePlatformDecisionProof, type PlatformDecisionSettlement } from './platform-decision-obligation'
+import { inspectPlatformDecisionProof, readPlatformDecisionEnvelope } from './platform-decision-obligation'
 import { unregisteredDecisionProofMetadata } from './decision-proof-registry'
 
 function parseBoundedInteger(name: string, value: string | undefined, fallback: number, maximum: number) {
@@ -40,7 +34,7 @@ export type SettlementRunReport = {
   skipped: boolean
   candidates: number
   alreadySettled: number
-  /** Unsettled envelopes beyond this run's batch; the next run reaches them. */
+  /** Unverified envelopes beyond this run's batch; durable progression is not established by this count. */
   deferred: number
   recorded: number
   pending: Array<{ decisionId: string; claimId: string }>
@@ -93,18 +87,17 @@ export async function runDecisionProofSettlement(now = new Date(), excludeRegist
           report.reconciliation.push({ claimId: candidate.claimId, decisionId: candidate.decisionId, reason: 'OBLIGATION_BINDING_INVALID' })
           continue
         }
-        const inspection = await inspectPlatformDecisionProof(candidate.committed)
-        if (inspection?.status === 'already_recorded') { report.alreadySettled += 1; continue }
-        attempts += 1
-        const result: PlatformDecisionSettlement | null = inspection?.status === 'reconciliation_required'
-          ? inspection : await settlePlatformDecisionProof(candidate.committed)
-        if (!result) {
-          report.reconciliation.push({ claimId: candidate.claimId, decisionId: candidate.decisionId, reason: 'OBLIGATION_MISSING' })
+        const inspection = await inspectPlatformDecisionProof(candidate.committed, { requireProviderObject: true })
+        if (inspection?.status === 'already_recorded' && inspection.decisionId === candidate.decisionId) {
+          report.alreadySettled += 1
           continue
         }
-        if (result.status === 'recorded' || result.status === 'already_recorded') report.recorded += 1
-        else if (result.status === 'pending') report.pending.push({ decisionId: result.decisionId, claimId: candidate.claimId })
-        else report.reconciliation.push({ decisionId: result.decisionId, claimId: candidate.claimId, reason: result.reason })
+        attempts += 1
+        const reason = !inspection ? 'OBLIGATION_MISSING'
+          : inspection.decisionId !== candidate.decisionId ? 'OBLIGATION_VERIFICATION_ID_MISMATCH'
+            : inspection.status === 'pending' ? 'UNAUTHENTICATED_METADATA_WITHOUT_LEDGER_RECORD'
+              : inspection.status === 'reconciliation_required' ? inspection.reason : 'PROOF_INSPECTION_RESULT_INVALID'
+        report.reconciliation.push({ claimId: candidate.claimId, decisionId: candidate.decisionId, reason })
       }
       if (page.length < DISCOVERY_PAGE) break
     }
