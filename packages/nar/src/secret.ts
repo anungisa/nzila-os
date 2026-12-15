@@ -4,6 +4,16 @@ const SIGNING_SECRET_ENV = 'NAR_SIGNING_SECRET'
 const PROVIDER_VERSION_ID = /^[0-9a-f]{32}$/
 
 export async function getNarSigningSecret(): Promise<string> {
+  const keyId = process.env.NAR_SIGNING_KEY_ID
+  // An exact provider version is an identity contract, not an alias for the
+  // current environment secret or latest provider value. Never silently fall back.
+  if (process.env.NODE_ENV === 'production' && keyId && PROVIDER_VERSION_ID.test(keyId)) {
+    if (!process.env.KEY_VAULT_URI) throw new Error('NAR_EXACT_SIGNING_KEY_PROVIDER_REQUIRED')
+    const { value, version } = await getSecret('nar-signing-secret', { version: keyId })
+    if (version !== keyId || !value.trim()) throw new Error('NAR_EXACT_SIGNING_KEY_UNAVAILABLE')
+    return value
+  }
+
   const envSecret = process.env[SIGNING_SECRET_ENV]
   if (envSecret && envSecret.trim().length > 0) {
     return envSecret
@@ -14,10 +24,7 @@ export async function getNarSigningSecret(): Promise<string> {
   }
 
   if (process.env.NODE_ENV === 'production' && process.env.KEY_VAULT_URI) {
-    const keyId = process.env.NAR_SIGNING_KEY_ID
-    const secret = keyId && PROVIDER_VERSION_ID.test(keyId)
-      ? await getSecret('nar-signing-secret', { version: keyId })
-      : await getSecret('nar-signing-secret')
+    const secret = await getSecret('nar-signing-secret')
     if (secret.value.trim().length > 0) {
       return secret.value
     }
