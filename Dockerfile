@@ -21,6 +21,12 @@ RUN npm install -g npm@11.13.0 --ignore-scripts && \
     node /tmp/patch-pnpm-cross-spawn.mjs /usr/local/lib/node_modules/pnpm /tmp/pnpm-vendor-fix/node_modules/cross-spawn && \
     pnpm --version && \
     rm -rf /tmp/pnpm-vendor-fix /tmp/patch-pnpm-cross-spawn.mjs
+# npm and corepack only bootstrap pnpm; keep the patched pnpm CLI for build stages.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack && \
+    test ! -e /usr/local/lib/node_modules/npm && \
+    test ! -e /usr/local/lib/node_modules/corepack && \
+    test "$(pnpm --version)" = '10.33.0'
 
 # Runtime image identity. Every final app stage inherits from base, so these
 # values remain available to dynamic /api/version handlers after the builder
