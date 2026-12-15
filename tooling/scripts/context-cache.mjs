@@ -25,7 +25,7 @@ export function toolDigest(files) {
 export function candidateCache({ commit, namespace, tool, root = cacheRoot() }) {
   if (!hex.test(commit ?? '') || !name.test(namespace ?? '') || !hex.test(tool ?? '')) throw Error('Invalid cache identity')
   const stats = { hits: 0, misses: 0, rejected: 0 }
-  if (!root) return { stats, get: () => undefined, set: () => undefined, enabled: false }
+  if (!root) return { stats, get: () => undefined, set: value => value, enabled: false }
   const dir = join(root, namespace)
   const file = join(dir, commit + '-' + tool.slice(0, 16) + '.json')
   return {

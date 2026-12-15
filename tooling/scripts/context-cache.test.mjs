@@ -19,6 +19,6 @@ test('an entry is reused only for its exact commit, namespace and tool digest, v
     writeFileSync(file,readFileSync(file,'utf8').replace('"paths":3','"paths":4'));const tampered=candidateCache({commit,namespace:'inventory',tool,root})
     assert.equal(tampered.get(),undefined);assert.equal(tampered.stats.rejected,1)
     assert.throws(()=>candidateCache({commit:'HEAD',namespace:'inventory',tool,root}));assert.throws(()=>candidateCache({commit,namespace:'../x',tool,root}))
-    assert.equal(cacheRoot({NZILA_ICM_CACHE:'off'}),null);const off=candidateCache({commit,namespace:'inventory',tool,root:null});off.set({paths:1});assert.equal(off.get(),undefined)
+    assert.equal(cacheRoot({NZILA_ICM_CACHE:'off'}),null);const off=candidateCache({commit,namespace:'inventory',tool,root:null});const value={paths:1};assert.equal(off.set(value),value);assert.equal(off.get(),undefined)
   } finally { rmSync(root,{recursive:true,force:true}) }
 })

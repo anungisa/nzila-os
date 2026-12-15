@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { assess } from './context-assurance.mjs'
 import { inspect } from './context-drift.mjs'
 
@@ -47,5 +48,20 @@ test('dynamic product drift detects dependency impact and local policies; missin
     assert.ok((await inspect(f.root,'product:a',second,third,'claude')).changes.some(c=>c.path==='apps/a/CLAUDE.md'))
     await assert.rejects(inspect(f.root,'product:missing',f.first,f.first),/Unresolved product binding/)
     await assert.rejects(inspect(f.root,'product:unknown',f.first,f.first),/Unknown catalog product/)
+  } finally {f.close()}
+})
+
+test('product discovery without a cache preserves candidate identity and writes no cache',()=>{
+  const f=fixture()
+  try {
+    const cacheDir=join(f.root,'unused-cache')
+    const report=JSON.parse(execFileSync(process.execPath,[fileURLToPath(new URL('./context-contracts.mjs',import.meta.url)),'a',f.first],{
+      cwd:f.root,encoding:'utf8',env:{...process.env,NZILA_ICM_CACHE:'off',NZILA_ICM_CACHE_DIR:cacheDir},
+    }))
+    assert.equal(report.commit,f.first)
+    assert.equal(report.contract.binding,'MANIFEST_OBSERVED')
+    assert.equal(report.authority,'discovery-only')
+    assert.equal(report.qualification,'NOT_PROVEN')
+    assert.equal(existsSync(cacheDir),false)
   } finally {f.close()}
 })
