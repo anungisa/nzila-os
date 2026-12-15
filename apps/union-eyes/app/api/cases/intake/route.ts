@@ -308,10 +308,14 @@ async function handleIntake(request: Request) {
       const legacyEnvelope = (outcome.existing.metadata as Record<string, unknown> | null)?.decision_proof;
       const registered = outcome.registryPresent
         ? (await inspectRegisteredCaseProofs(orgId, outcome.existing.claimId, 'intake')).get('intake') : null;
-      const platformProof = registered ?? platformDecisionCaseConflict(legacyEnvelope, {
+      // Persisted metadata does not establish original authorization. Replays only verify existing evidence;
+      // new transaction-bound obligations are settled by the registered lane or their original committing request.
+      const historical = registered ? null : platformDecisionCaseConflict(legacyEnvelope, {
         organizationId: orgId, claimId: outcome.existing.claimId, decisionType: 'union.grievance.intake.submitted',
-      }) ?? (canonical || outcome.registryPresent
-        ? await inspectPlatformDecisionProof(legacyEnvelope) : await settlePlatformDecisionProof(legacyEnvelope));
+      }) ?? await inspectPlatformDecisionProof(legacyEnvelope, { requireProviderObject: true });
+      const platformProof = registered ?? (historical?.status === 'pending'
+        ? { status: 'reconciliation_required' as const, decisionId: historical.decisionId,
+          reason: 'UNAUTHENTICATED_METADATA_WITHOUT_LEDGER_RECORD' } : historical);
       const canonicalProof = await inspectCanonicalCaseProof(outcome.canonicalProofs, 'intake', {
         organizationId: orgId, claimId: outcome.existing.claimId,
       });

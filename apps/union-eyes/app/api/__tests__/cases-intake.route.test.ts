@@ -27,6 +27,7 @@ const m = vi.hoisted(() => ({
   buildUnionEvidencePack: vi.fn(),
   requireCaseFilingCapacity: vi.fn(),
   settlePlatformDecisionProof: vi.fn(),
+  inspectPlatformDecisionProof: vi.fn(),
   enqueue: vi.fn(),
   registered: vi.fn(),
   registryPresent: vi.fn(),
@@ -39,6 +40,7 @@ const m = vi.hoisted(() => ({
 vi.mock('@/lib/audit/platform-decision-obligation', async (original) => ({
   ...(await original<typeof import('@/lib/audit/platform-decision-obligation')>()),
   settlePlatformDecisionProof: m.settlePlatformDecisionProof,
+  inspectPlatformDecisionProof: m.inspectPlatformDecisionProof,
 }));
 vi.mock('@/lib/audit/decision-proof-registry', () => ({ enqueueDecisionProof: m.enqueue }));
 vi.mock('@/lib/audit/decision-proof-registry-runtime', () => ({
@@ -151,6 +153,8 @@ describe('cases/intake route', () => {
     m.enforceDecision.mockResolvedValue({ allowed: true, decision: { id: 'decision_1' } });
     m.settlePlatformDecisionProof.mockImplementation(async (committed?: { decisionId: string }) => committed?.decisionId ? ({
       status: 'recorded', decisionId: committed.decisionId, result: { decision: { id: committed.decisionId } } }) : null);
+    m.inspectPlatformDecisionProof.mockImplementation(async (committed?: { decisionId: string }) =>
+      committed?.decisionId ? { status: 'pending', decisionId: committed.decisionId } : null);
     m.createClaim.mockResolvedValue({ claimId: 'claim_1', claimNumber: 'CLM-1' });
     m.txLog.length = 0;
     m.requireCaseFilingCapacity.mockImplementation(async () => { m.txLog.push('capacity'); });
@@ -280,7 +284,8 @@ describe('cases/intake route', () => {
     expect(m.txLog).toEqual(['capacity', 'lock', 'lock', 'select']);
     expect(m.withRLSContext).toHaveBeenCalledOnce();
     expect(m.enforceDecision).not.toHaveBeenCalled();
-    expect(m.settlePlatformDecisionProof).toHaveBeenCalledWith(undefined);
+    expect(m.settlePlatformDecisionProof).not.toHaveBeenCalled();
+    expect(m.inspectPlatformDecisionProof).toHaveBeenCalledWith(undefined, { requireProviderObject: true });
     expect(m.createClaim).not.toHaveBeenCalled();
     expect(m.persistAtomicAudit).not.toHaveBeenCalled();
   });
@@ -358,19 +363,60 @@ describe('cases/intake route', () => {
       evidence: { state: 'pending', resubmissionRequired: false }, proofSettlement: { state: 'pending' } });
   });
 
-  it('settles an unsettled obligation when the identical filing is resubmitted, without filing again', async () => {
+  it('recovers a verified historical obligation read-only when the identical filing is resubmitted', async () => {
     const { POST } = await loadRoute();
     m.selectClaimRows.push([]);
     await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
     const obligation = m.createClaim.mock.calls[0][0].metadata.decision_proof;
     m.selectClaimRows.push([{ claimId: obligation.decision.resourceId, claimNumber: 'CLM-1', metadata: { decision_proof: obligation } }]);
+    m.inspectPlatformDecisionProof.mockResolvedValueOnce({ status: 'already_recorded', decisionId: obligation.decisionId,
+      auditRecordId: 'audit-original', decision: obligation.decision, sealVerification: 'historical_key' });
     const replay = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
     expect(replay.status).toBe(200);
     expect((await replay.json()).proofSettlement).toMatchObject({ state: 'verified', decisionId: obligation.decisionId });
-    // Only the committed envelope is settled; nothing is re-authorized from the retried request.
-    expect(m.settlePlatformDecisionProof).toHaveBeenLastCalledWith(obligation);
+    // The original committing request settled once; replay only verifies the persisted historical receipt.
+    expect(m.settlePlatformDecisionProof).toHaveBeenCalledOnce();
+    expect(m.inspectPlatformDecisionProof).toHaveBeenCalledWith(obligation, { requireProviderObject: true });
     expect(m.createClaim).toHaveBeenCalledOnce();
   });
+
+  it.each([false, true])('refuses to sign self-hashed historical metadata without ledger proof (registry present: %s)', async (registryPresent) => {
+    const { POST } = await loadRoute();
+    const { authorizePlatformDecision } = await import('@/lib/audit/platform-decision-obligation');
+    const historical = authorizePlatformDecision('union.grievance.intake.submitted', 'historical-input', {
+      organizationId: 'org_1', resourceId: 'claim_old', actionType: 'claim:intake',
+      actor: { id: 'user_1', type: 'user', authorityScope: ['grievance:create'] }, authorityScope: ['grievance:create'],
+      input: { memberId: 'user_1', caseType: 'discipline', incidentDate: '2026-01-01', title: 'Discipline concern title', priority: 'medium' }, policy: { id: 'labour.grievance.intake', version: '1.0.0', domain: 'labour' },
+    }, { operation: 'POST /api/cases/intake' });
+    // Round-trip stored data carries all valid unkeyed digests but has no independently authenticated original proof.
+    const stored = JSON.parse(JSON.stringify(historical));
+    m.registryPresent.mockResolvedValue(registryPresent);
+    m.selectClaimRows.push([{ claimId: 'claim_old', claimNumber: 'CLM-OLD', metadata: { decision_proof: stored } }]);
+    const response = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+    expect(response.status).toBe(202);
+    expect(await response.json()).toMatchObject({ filing: { state: 'recovered' },
+      evidence: { state: 'reconciliation_required', decisionId: stored.decisionId, resubmissionRequired: false } });
+    expect(m.inspectPlatformDecisionProof).toHaveBeenCalledExactlyOnceWith(stored, { requireProviderObject: true });
+    expect(m.settlePlatformDecisionProof).not.toHaveBeenCalled();
+    expect(m.enforceDecision).not.toHaveBeenCalled();
+    expect(m.createClaim).not.toHaveBeenCalled();
+    expect(m.persistAtomicAudit).not.toHaveBeenCalled();
+    expect(m.eventEmit).not.toHaveBeenCalled();
+  });
+
+  it.each(['LEDGER_READ_UNAVAILABLE', 'PROVIDER_OBJECT_UNAVAILABLE', 'LEDGER_SIGNING_KEY_UNAVAILABLE'])(
+    'keeps unavailable historical verification %s in reconciliation without signing', async (reason) => {
+      const { POST } = await loadRoute();
+      // Schema/binding refusal has its own coverage; this fixture isolates the provider inspection outcome.
+      const legacy = { system: 'platform-nar', decisionId: '11111111-1111-4111-8111-111111111111' };
+      m.selectClaimRows.push([{ claimId: 'claim_old', claimNumber: 'CLM-OLD', metadata: { decision_proof: legacy } }]);
+      m.inspectPlatformDecisionProof.mockResolvedValueOnce({ status: 'reconciliation_required', decisionId: legacy.decisionId, reason });
+      const response = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+      expect(response.status).toBe(202);
+      expect(await response.json()).toMatchObject({ evidence: { state: 'reconciliation_required', resubmissionRequired: false } });
+      expect(m.settlePlatformDecisionProof).not.toHaveBeenCalled();
+    },
+  );
 
   it('does not reveal an existing filing or write proof when filing capacity is refused', async () => {
     const { ApiError } = await import('@/lib/api/errors');
@@ -423,6 +469,9 @@ describe('cases/intake route', () => {
       await POST(keyed('form-session-aaaa'));
       const created = m.createClaim.mock.calls[0][0];
       m.selectClaimRows.push([{ claimId: created.claimId, claimNumber: 'CLM-1', metadata: created.metadata }]);
+      const original = created.metadata.decision_proof;
+      m.inspectPlatformDecisionProof.mockResolvedValueOnce({ status: 'already_recorded', decisionId: original.decisionId,
+        auditRecordId: 'audit-original', decision: original.decision, sealVerification: 'historical_key' });
       const retry = await POST(keyed('form-session-aaaa'));
       expect(retry.status).toBe(200);
       expect(await retry.json()).toMatchObject({ claimId: created.claimId, replayed: true, filing: { state: 'recovered' } });
