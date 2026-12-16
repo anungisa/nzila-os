@@ -71,6 +71,7 @@ export async function assertInterventionSuccessorAdmission(exec: SqlExecutor, de
     instrumentContentHash(parsed.data.successor) !== instrumentContentHash(input.successor)) return refuse('INTERVENTION_SUCCESSOR_PLAN_REQUIRED')
   const prior = await priorIntervention(exec,input.organizationId,input.previous,clock(deps))
   const successor = await adopted(exec,input.organizationId,interventionInstrumentKey(input.organizationId),input.successor.policyVersionId)
+  if((await adopted(exec,input.organizationId,interventionInstrumentKey(input.organizationId))).id!==successor.id)return refuse('INTERVENTION_SUCCESSOR_POLICY_STALE')
   const policy = institutionalInterventionSchema.safeParse(successor.content)
   if (!policy.success || successor.digest !== input.successor.policyContentSha256 || policy.data.targetMandate?.id !== input.successor.mandateId ||
     policy.data.targetMandate.trusteeUserId === prior.row.holder) return refuse('INTERVENTION_SUCCESSOR_IDENTITY_REQUIRED')
@@ -121,6 +122,7 @@ export async function recordInterventionTransition(exec:SqlExecutor,deps:Enforce
   if(!rawOld||[rawOld.issuer,oldPolicy.targetMandate?.trusteeUserId].includes(input.actorUserId))return refuse('INTERVENTION_TRANSITION_INDEPENDENT_RECORDER_REQUIRED')
   const nextVersion=plan.successor?await adopted(exec,input.organizationId,interventionInstrumentKey(input.organizationId),plan.successor.policyVersionId):null
   const nextTarget=nextVersion?institutionalInterventionSchema.parse(nextVersion.content).targetMandate:null
+  if(nextTarget?.trusteeUserId===input.actorUserId)return refuse('INTERVENTION_TRANSITION_INDEPENDENT_RECORDER_REQUIRED')
   await lockAuthorityReadSet(exec,{organizationId:input.organizationId,principalUserId:input.actorUserId,
     relatedPrincipalIds:[version.author,version.approver,rawOld.issuer,oldPolicy.targetMandate!.trusteeUserId,...(nextTarget?[nextTarget.trusteeUserId]:[]),...plan.officeMandates.map(row=>row.holderUserId)],
     resourceIds:[plan.recorderMandateId,version.id,...(nextTarget?[nextTarget.id]:[]),...plan.reviewDispositions.map(row=>row.reviewId),plan.predecessor.mandateId,...plan.officeMandates.map(row=>row.mandateId)]})
@@ -141,6 +143,7 @@ export async function recordInterventionTransition(exec:SqlExecutor,deps:Enforce
   const parent=(await exec.query<{parent:string|null}>('SELECT parent_id::text AS parent FROM public.organizations WHERE id=$1 FOR SHARE',[input.organizationId])).rows[0]?.parent
   if(parent!==prior.policy.parentOrganizationId)return refuse('INTERVENTION_TRANSITION_PARENT_CHANGED')
   let nextIds:string[]=[]
+  let successorFacts:{id:string;holder:string;acceptedAt:string;sourceInstrument:string;scope:unknown;powers:readonly string[]}|null=null
   if(plan.successor){
     await assertInterventionSuccessorAdmission(exec,deps,{organizationId:input.organizationId,actorUserId:input.actorUserId,previous:plan.predecessor,successor:plan.successor})
     const next=await adopted(exec,input.organizationId,interventionInstrumentKey(input.organizationId),plan.successor.policyVersionId)
@@ -149,16 +152,33 @@ export async function recordInterventionTransition(exec:SqlExecutor,deps:Enforce
     if(!issued||!assessMandate(issued,input.organizationId,now).effective||!issued.acceptedAt||issued.kind!=='governance_review'||issued.sourceInstrument!==source(plan.successor)||instrumentContentHash(issued.scope)!==instrumentContentHash({resourceIds:successor.reviewIds})||instrumentContentHash(issued.powers)!==instrumentContentHash(successor.powers))return refuse('INTERVENTION_SUCCESSOR_ACCEPTANCE_REQUIRED')
     const members=(await deps.memberships(exec,input.organizationId,[successor.trusteeUserId])).filter(m=>m.userId===successor.trusteeUserId&&m.organizationId===input.organizationId)
     if(members.length!==1||members[0].status!=='active')return refuse('INTERVENTION_SUCCESSOR_ACCEPTANCE_REQUIRED')
+    successorFacts={id:issued.id,holder:issued.principalUserId,acceptedAt:issued.acceptedAt!.toISOString(),sourceInstrument:issued.sourceInstrument,scope:issued.scope,powers:issued.powers}
     nextIds=successor.reviewIds
   }
   const reviews=await reviewDispositions(exec,input.organizationId,plan.reviewDispositions,prior.policy.targetMandate!.reviewIds,now,nextIds)
-  const {rows:trusteeships}=await exec.query<{status:string;suspended:string[];restored:string[];revoked:string[]}>(`SELECT status,
+  const {rows:trusteeships}=await exec.query<{id:string;status:string;trustee:string;endRequest:string|null;ended:string|null;suspended:string[];restored:string[];revoked:string[]}>(`SELECT id::text,status,trustee_user_id AS trustee,end_approval_request_id::text AS "endRequest",ended_at::text AS ended,
     suspended_mandate_ids::text[] AS suspended,restored_mandate_ids::text[] AS restored,revoked_mandate_ids::text[] AS revoked
     FROM public.ue_governance_trusteeships WHERE organization_id=$1 AND (status IN ('pending','active') OR source_instrument=$2) ORDER BY id FOR SHARE`,[input.organizationId,source(plan.predecessor)])
   if(trusteeships.some(row=>row.status!=='ended'))return refuse('INTERVENTION_TRUSTEESHIP_ENDING_REQUIRED')
   const suspended=[...new Set(trusteeships.flatMap(row=>row.suspended))].sort()
   if(instrumentContentHash(suspended)!==instrumentContentHash([...plan.suspendedMandateIds].sort())||
     trusteeships.some(row=>instrumentContentHash([...new Set([...row.restored,...row.revoked])].sort())!==instrumentContentHash([...row.suspended].sort())))return refuse('INTERVENTION_SUSPENDED_MANDATE_RECONCILIATION_REQUIRED')
+  if(trusteeships.length){
+    const restored=[...new Set(trusteeships.flatMap(row=>row.restored))].sort()
+    const revoked=[...new Set(trusteeships.flatMap(row=>row.revoked))].sort()
+    if(restored.some(id=>revoked.includes(id))||instrumentContentHash(restored)!==instrumentContentHash(plan.officeMandates.map(row=>row.mandateId).sort()))
+      return refuse('INTERVENTION_RESTORED_OFFICE_COVERAGE_REQUIRED')
+    for(const trusteeship of trusteeships){
+      const ending=trusteeship.endRequest?await loadIssuanceApproval(exec,input.organizationId,trusteeship.endRequest):null
+      if(!trusteeship.ended||!Number.isFinite(Date.parse(trusteeship.ended))||Date.parse(trusteeship.ended)>now.getTime()||!ending||ending.status!=='satisfied'||
+        ending.subjectType!=='trusteeship_end'||ending.subjectId!==trusteeship.id||!ending.approvingLines.some(line=>line!==trusteeship.trustee))
+        return refuse('INTERVENTION_TRUSTEESHIP_ENDING_AUTHORITY_REQUIRED')
+    }
+    const ended=(await exec.query<{id:string;status:string;revoked:string|null;revoker:string|null}>(`SELECT id::text,status,revoked_at::text AS revoked,revoked_by AS revoker
+      FROM public.ue_authority_mandates WHERE organization_id=$1 AND id=ANY($2::uuid[]) ORDER BY id FOR SHARE`,[input.organizationId,revoked])).rows
+    if(ended.length!==revoked.length||ended.some(row=>row.status!=='revoked'||!row.revoker||!row.revoked||!Number.isFinite(Date.parse(row.revoked))||Date.parse(row.revoked)>now.getTime()))
+      return refuse('INTERVENTION_REVOKED_MANDATE_FACTS_REQUIRED')
+  }
   const offices=[]
   for(const expected of plan.officeMandates){
     const office=(await loadHolderMandates(exec,input.organizationId,expected.holderUserId)).find(m=>m.id===expected.mandateId)
@@ -167,7 +187,7 @@ export async function recordInterventionTransition(exec:SqlExecutor,deps:Enforce
       (members.length!==1||members[0].status!=='active'))return refuse('INTERVENTION_RESTORED_OFFICE_ACCEPTANCE_REQUIRED')
     offices.push({id:office.id,holder:office.principalUserId,acceptedAt:office.acceptedAt.toISOString()})
   }
-  const facts=instrumentContentHash({recorder:{id:recorder.id,scope:recorder.scope,acceptedAt:recorder.acceptedAt!.toISOString()},predecessor:plan.predecessor,closedBy:prior.closedBy,reviews,trusteeships,offices,successor:plan.successor??null})
+  const facts=instrumentContentHash({recorder:{id:recorder.id,scope:recorder.scope,acceptedAt:recorder.acceptedAt!.toISOString()},predecessor:plan.predecessor,closedBy:prior.closedBy,reviews,trusteeships,offices,successor:plan.successor??null,successorFacts})
   const key=`${RESTORATION_RECEIPT_PREFIX}${plan.predecessor.mandateId}`
   const history=await readInstrumentHistory(exec,{organizationId:input.organizationId,kind:'policy',key})
   if(history.versions.length){

@@ -1,0 +1,64 @@
+{
+  "schema": "ue.proof-recovery-responsive-execution-recipes.v1",
+  "status": "NOT_RUN",
+  "sourceScenarioDefinitions": 4,
+  "plannedProfileInstances": 12,
+  "executionRule": "Run one selected profile per invocation on its own fresh qualified owned clone and server, four distinct preserved producer fixtures, new private manifest and private output namespace. Never reset or reuse a consumed namespace, producer, approval, generation or history.",
+  "qualificationLimits": ["No browser or served pass from discovery", "No real-device evidence", "No provider settlement qualification", "Automated checks do not establish accessibility conformance"],
+  "recipes": [
+    {
+      "profile": "desktop",
+      "project": "enabled-desktop",
+      "viewport": "Existing experience desktop 1440x1000 with Desktop Chrome",
+      "requiredOwnedEnvironmentFile": "/absolute/private/fresh-desktop/qualified-host.env",
+      "requiredProducerInput": "/absolute/private/fresh-desktop/preserved-producers.json",
+      "expectedScenarios": 4,
+      "executionStatus": "NOT_RUN",
+      "commandsFromAppDirectory": [
+        ". /absolute/private/fresh-desktop/qualified-host.env",
+        "export UE_PROOF_RECOVERY_VIEWPORT_PROFILE=desktop",
+        "export UE_PROOF_RECOVERY_SERVED_FIXTURE=/absolute/private/fresh-desktop/served-manifest.json",
+        "export UE_PROOF_RECOVERY_SERVED_REPORT=/absolute/private/fresh-desktop/playwright.json",
+        "export UE_PROOF_RECOVERY_SERVED_ARTIFACTS=/absolute/private/fresh-desktop/browser-artifacts",
+        "pnpm exec tsx e2e/proof-recovery-enabled/prepare-manifest.ts /absolute/private/fresh-desktop/preserved-producers.json /absolute/private/fresh-desktop/served-manifest.json",
+        "pnpm exec playwright test --config playwright.proof-recovery-enabled.config.ts --project enabled-desktop"
+      ]
+    },
+    {
+      "profile": "tablet",
+      "project": "enabled-tablet",
+      "viewport": "Existing iPad (gen 7) target using Chromium",
+      "requiredOwnedEnvironmentFile": "/absolute/private/fresh-tablet/qualified-host.env",
+      "requiredProducerInput": "/absolute/private/fresh-tablet/preserved-producers.json",
+      "expectedScenarios": 4,
+      "executionStatus": "NOT_RUN",
+      "commandsFromAppDirectory": [
+        ". /absolute/private/fresh-tablet/qualified-host.env",
+        "export UE_PROOF_RECOVERY_VIEWPORT_PROFILE=tablet",
+        "export UE_PROOF_RECOVERY_SERVED_FIXTURE=/absolute/private/fresh-tablet/served-manifest.json",
+        "export UE_PROOF_RECOVERY_SERVED_REPORT=/absolute/private/fresh-tablet/playwright.json",
+        "export UE_PROOF_RECOVERY_SERVED_ARTIFACTS=/absolute/private/fresh-tablet/browser-artifacts",
+        "pnpm exec tsx e2e/proof-recovery-enabled/prepare-manifest.ts /absolute/private/fresh-tablet/preserved-producers.json /absolute/private/fresh-tablet/served-manifest.json",
+        "pnpm exec playwright test --config playwright.proof-recovery-enabled.config.ts --project enabled-tablet"
+      ]
+    },
+    {
+      "profile": "mobile",
+      "project": "enabled-mobile",
+      "viewport": "Existing Pixel 7 target using Chromium",
+      "requiredOwnedEnvironmentFile": "/absolute/private/fresh-mobile/qualified-host.env",
+      "requiredProducerInput": "/absolute/private/fresh-mobile/preserved-producers.json",
+      "expectedScenarios": 4,
+      "executionStatus": "NOT_RUN",
+      "commandsFromAppDirectory": [
+        ". /absolute/private/fresh-mobile/qualified-host.env",
+        "export UE_PROOF_RECOVERY_VIEWPORT_PROFILE=mobile",
+        "export UE_PROOF_RECOVERY_SERVED_FIXTURE=/absolute/private/fresh-mobile/served-manifest.json",
+        "export UE_PROOF_RECOVERY_SERVED_REPORT=/absolute/private/fresh-mobile/playwright.json",
+        "export UE_PROOF_RECOVERY_SERVED_ARTIFACTS=/absolute/private/fresh-mobile/browser-artifacts",
+        "pnpm exec tsx e2e/proof-recovery-enabled/prepare-manifest.ts /absolute/private/fresh-mobile/preserved-producers.json /absolute/private/fresh-mobile/served-manifest.json",
+        "pnpm exec playwright test --config playwright.proof-recovery-enabled.config.ts --project enabled-mobile"
+      ]
+    }
+  ]
+}

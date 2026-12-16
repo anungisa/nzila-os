@@ -13,7 +13,9 @@ import { COMMUNICATION_POLICY_KEY, communicationPolicySchema } from '@/lib/notif
 import { RETENTION_POLICY_KEY, retentionPolicySchema } from '@/lib/retention/policy'
 import { INFORMATION_INVENTORY_KEY, informationInventorySchema } from '@/lib/retention/information-inventory-contract'
 import { RETENTION_EXECUTION_PLAN_KEY, retentionExecutionPlanSchema } from '@/lib/retention/retention-execution-plan-contract'
+import { NAR_SIGNING_IDENTITY_PREFIX, narSigningIdentityContentProblem } from '@/lib/audit/nar-signing-identity-contract'
 import { PROOF_RECOVERY_POLICY_KEY, proofRecoveryPolicySchema } from '@/lib/audit/decision-proof-recovery-contract'
+import { EXIT_PORTABILITY_PREFIX, portabilityClassificationPolicyProblem } from '@/lib/tenant-exit/portability-contract'
 import { EXIT_CLOSURE_PLAN_PREFIX, tenantExitClosurePolicyProblem } from '@/lib/tenant-exit/closure-plan-contract'
 import { TRANSFER_ENROLLMENT_PREFIX, transferEnrollmentPolicyProblem } from '@/lib/tenant-exit/transfer-enrollment-contract'
 
@@ -29,11 +31,16 @@ const POLICY_CONTENT: Readonly<Record<string, z.ZodTypeAny>> = {
 
 /** The reason a policy version's content would be unreadable, or null when it is readable (or its key has no platform reader). */
 export function instrumentContentProblem(kind: string, key: string, content: unknown): string | null {
+  if (key.startsWith(NAR_SIGNING_IDENTITY_PREFIX)) return narSigningIdentityContentProblem(kind, key, content)
   if (key.startsWith(RESTORATION_RECEIPT_PREFIX)) return 'Restoration receipts are reserved for verified transition recording.'
   if (key.startsWith(RESTORATION_POLICY_PREFIX)) {
     const plan = institutionalRestorationSchema.safeParse(content)
     if (kind !== 'policy' || !plan.success || restorationPolicyKey(plan.data.organizationId) !== key) return 'Restoration requires an exact target-owned predecessor, successor or accepted office plan.'
     return null
+  }
+  if (key.startsWith(EXIT_PORTABILITY_PREFIX)) {
+    if (kind !== 'policy') return 'Exit portability classification is a reserved policy instrument.'
+    return portabilityClassificationPolicyProblem(key, content)
   }
   if (key.startsWith(EXIT_CLOSURE_PLAN_PREFIX)) {
     if (kind !== 'policy') return 'Exit closure planning is a reserved policy instrument.'

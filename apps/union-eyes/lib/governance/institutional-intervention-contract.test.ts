@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect, it } from 'vitest'
-import { institutionalInterventionSchema, interventionScopeProblem, interventionInstrumentKey } from './institutional-intervention-contract'
+import { institutionalInterventionSchema, interventionScopeProblem, interventionInstrumentKey, targetReviewPowers } from './institutional-intervention-contract'
 import { instrumentContentProblem } from './instrument-content'
 
 const parent = randomUUID(), child = randomUUID(), documentId = randomUUID()
@@ -29,7 +29,15 @@ it('refuses invalid clocks, expired instruments, arbitrary trustee powers and de
   expect(interventionScopeProblem(policy, proposal, Number.NaN)).not.toBeNull()
   expect(interventionScopeProblem(policy, proposal, Date.parse(policy.expiresAt))).not.toBeNull()
   for (const over of [{ delegation: 'permitted' }, { allowedPowers: ['case:read'] }, { maximumTermDays: 731 },
-    { targetMandate: { id: randomUUID(), trusteeUserId: 'trustee', reviewIds: [randomUUID()], powers: ['enforce'] } }]) {
+    { targetMandate: { id: randomUUID(), trusteeUserId: 'trustee', reviewIds: [randomUUID()], powers: ['administer_branch'] } }]) {
     expect(institutionalInterventionSchema.safeParse({ ...policy, ...over }).success).toBe(false)
+  }
+})
+
+it('permits explicitly enumerated existing review powers without supplying defaults or broader authority',()=>{
+  const target={id:randomUUID(),trusteeUserId:'independent-trustee',reviewIds:[randomUUID()],powers:[...targetReviewPowers]}
+  expect(institutionalInterventionSchema.safeParse({...policy,targetMandate:target}).success).toBe(true)
+  for(const powers of [[],['monitor','monitor'],['place_legal_hold'],['case:read'],undefined]){
+    expect(institutionalInterventionSchema.safeParse({...policy,targetMandate:{...target,powers}}).success).toBe(false)
   }
 })

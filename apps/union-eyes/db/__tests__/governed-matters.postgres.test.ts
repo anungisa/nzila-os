@@ -119,6 +119,32 @@ describe.skipIf(!URL)('governed matters on the canonical schema', () => {
     await harness.stop()
   })
 
+  it('keeps staffing and classification deadlines/referrals in independent matters without creating an employer grievance', async () => {
+    const businessRows = async () => (await admin.query(`SELECT
+      (SELECT count(*)::int FROM claims WHERE organization_id=$1) AS claims,
+      (SELECT count(*)::int FROM grievances WHERE organization_id=$1) AS grievances`, [BRANCH])).rows
+    const before = await businessRows()
+    expect((await open(pres, { matterType: 'staffing_recourse', title: 'Impossible deadline', subjectMemberUserId: mem.id,
+      opening: { recourseKind: 'staffing', deadlineDay: '2027-02-31', summary: 'Synthetic independent recourse' } })).code).toBe('INVALID_OPENING')
+    for (const recourseKind of ['staffing', 'classification']) {
+      const opening = { recourseKind, deadlineDay: '2028-02-29', summary: 'Synthetic independent recourse' }
+      const opened = await open(pres, { matterType: 'staffing_recourse', title: `Synthetic ${recourseKind}`, subjectMemberUserId: mem.id, opening })
+      expect(opened.status).toBe(201)
+      const id = String(opened.data.id), revision = Number(opened.data.revision)
+      const referral = { act: 'referred', payload: { forumRef: 'institution-approved-forum', referenceRef: 'recourse-0007' } }
+      expect((await act(pres, id, revision, referral)).code).toBe('EVIDENCE_REQUIRED')
+      expect((await act(pres, id, revision, { ...referral, evidenceRef: 'owned:recourse/referral' })).status).toBe(201)
+      const matter = await read(mem, id)
+      expect(matter.data.matterType).toBe('staffing_recourse')
+      expect(matter.data.acts[0]).toMatchObject({ act: 'opened', payload: opening })
+      expect(matter.data.acts.at(-1)).toMatchObject({ act: 'referred', payload: referral.payload, evidenceRef: 'owned:recourse/referral' })
+      expect((await act(pres, id, Number(matter.data.revision), { act: 'grievance_filed' })).code).toBe('UNKNOWN_ACT')
+      expect((await read(other, id)).status).toBe(404)
+      expect((await read(foreignPres, id)).status).toBe(404)
+    }
+    expect(await businessRows()).toEqual(before)
+  }, 120_000)
+
   it('a decision is refused until the organization adopts who decides it', async () => {
     const opened = await open(pres, { matterType: 'internal_discipline', title: 'Conduct complaint', subjectMemberUserId: mem.id, opening: { charges: 'Breach of the code of conduct', constitutionalRefs: ['Art. 12'] } })
     expect(opened.status).toBe(201)

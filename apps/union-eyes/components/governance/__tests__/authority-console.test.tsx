@@ -352,3 +352,60 @@ it('does not report restoration when its independent receipt readback fails',asy
   expect(await screen.findByRole('alert')).toHaveTextContent('The change could not be fully confirmed')
   expect(panel.queryByText(/Transition observation read back/)).not.toBeInTheDocument()
 })
+
+function explicitlyAdoptedInterventionHistory() {
+  const powers=['monitor','issue_finding']
+  const key=`institutional-intervention.${ORG}`
+  const row={id:RULE,version:1,contentSha256:'a'.repeat(64),sourceInstrument:null,authoredBy:'independent-policy-author',authoredAt:'2026-12-16T12:00:00Z',
+    approvalRequestId:REQUEST,approvedBy:'independent-policy-approver',approvedAt:'2026-12-16T12:00:00Z',
+    content:{schema:'ue.institutional-intervention.v1',parentOrganizationId:REQUEST,constituentOrganizationId:ORG,
+      governingInstrument:'Synthetic explicitly adopted target review instrument',evidenceReferences:[{documentId:MANDATE,sha256:'b'.repeat(64)}],
+      targetMandate:{id:ISSUED,trusteeUserId:'officer-d',reviewIds:[MANDATE],powers},allowedPowers:['review_governance_recovery'],
+      effectiveAt:'2026-01-01T00:00:00Z',expiresAt:'2027-01-01T00:00:00Z',maximumTermDays:730,delegation:'prohibited',
+      constituentAdmission:'independent_target_kernel_required',restoration:'review_each_suspended_mandate'}}
+  return{key,powers,row,history:{kind:'policy',key,current:row,pending:[],versions:[row]}}
+}
+
+it.each([false,true])('confirms trustee issuance only against the independently read exact adopted powers; altered readback=%s',async altered=>{
+  const original=m.fetch.getMockImplementation()!
+  const policy=explicitlyAdoptedInterventionHistory()
+  let issued=false
+  m.fetch.mockImplementation(async(url:string,init?:RequestInit)=>{
+    if(url===`/api/governance/instruments/policy/${policy.key}/versions`)return ok(policy.history)
+    if(url==='/api/governance/institutional-interventions'&&init?.method==='POST'){
+      issued=true
+      calls.push({url,body:JSON.parse(String(init.body))})
+      return ok({mandateId:ISSUED})
+    }
+    if(url==='/api/governance/authority/mandates'&&issued)return ok([mandate,{...mandate,id:ISSUED,kind:'governance_review',holderUserId:'officer-d',powers:altered?['monitor']:policy.powers}])
+    return original(url,init)
+  })
+  mount()
+  const panel=await section(/Constituent intervention mandate/)
+  fireEvent.change(panel.getByLabelText('Reviewed policy version ID'),{target:{value:RULE}})
+  fireEvent.change(panel.getByLabelText('Reviewed policy content hash'),{target:{value:'a'.repeat(64)}})
+  fireEvent.change(panel.getByLabelText('Satisfied mandate approval request ID'),{target:{value:REQUEST}})
+  fireEvent.click(panel.getByRole('button',{name:'Issue reviewed intervention mandate'}))
+  if(altered){
+    expect(await screen.findByRole('alert')).toHaveTextContent('The change could not be fully confirmed')
+    expect(screen.queryByText('Saved and read back from the server.')).not.toBeInTheDocument()
+  }else expect(await screen.findByText('Saved and read back from the server.')).toBeInTheDocument()
+  expect(calls).toContainEqual({url:'/api/governance/institutional-interventions',body:{action:'issue',policyVersionId:RULE,policyContentSha256:'a'.repeat(64),approvalRequestId:REQUEST}})
+})
+
+it('refuses trustee issuance when the current adopted policy hash does not match the reviewed commitment',async()=>{
+  const original=m.fetch.getMockImplementation()!
+  const policy=explicitlyAdoptedInterventionHistory()
+  m.fetch.mockImplementation(async(url:string,init?:RequestInit)=>{
+    if(url===`/api/governance/instruments/policy/${policy.key}/versions`)return ok({...policy.history,current:{...policy.row,contentSha256:'b'.repeat(64)}})
+    return original(url,init)
+  })
+  mount()
+  const panel=await section(/Constituent intervention mandate/)
+  fireEvent.change(panel.getByLabelText('Reviewed policy version ID'),{target:{value:RULE}})
+  fireEvent.change(panel.getByLabelText('Reviewed policy content hash'),{target:{value:'a'.repeat(64)}})
+  fireEvent.change(panel.getByLabelText('Satisfied mandate approval request ID'),{target:{value:REQUEST}})
+  fireEvent.click(panel.getByRole('button',{name:'Issue reviewed intervention mandate'}))
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
+  expect(calls).toEqual([])
+})

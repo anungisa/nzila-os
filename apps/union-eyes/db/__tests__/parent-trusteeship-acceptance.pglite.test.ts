@@ -1,3 +1,4 @@
+import { compileTrusteeshipApprovalAuthoritySql } from '../auth/trusteeship-approval-authority'
 import { closeInterventionReview, recordInterventionTransition } from '../../lib/authority/store/institutional-restoration'
 import { instrumentContentHash } from '../../lib/authority/store/governance-instruments'
 import { registerReview } from '../../lib/authority/store/workflow'
@@ -8,7 +9,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { PGlite } from '@electric-sql/pglite'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { ORG, ORG_B, U } from './authority-kernel-harness'
+import { ORG, ORG_B, U, seedMembership } from './authority-kernel-harness'
 import { freshDb, kit } from './authority-kernel-testkit'
 import { acceptParentTrusteeship, parentTrusteeshipProposalBody, proposeParentTrusteeship, readParentTrusteeshipProposals } from '../../lib/authority/store/parent-trusteeship'
 import { appendInstrumentVersion, approveInstrumentVersion, PARENT_TRUSTEESHIP_SUBJECT } from '../../lib/authority/store/governance-instruments'
@@ -46,10 +47,7 @@ const review = async (approvalRequestId: string) => {
   }
 }
 
-beforeEach(async () => {
-  audit.mockClear()
-  db = await freshDb()
-  k = kit(db)
+async function installGoverningFixture(){
   await k.asAdmin(async () => {
     await db.exec('CREATE TABLE public.organizations (id uuid PRIMARY KEY, parent_id uuid)')
     await db.query('INSERT INTO public.organizations (id) VALUES ($1), ($2)', [ORG, ORG_B])
@@ -62,6 +60,12 @@ beforeEach(async () => {
       GRANT SELECT, INSERT ON public.ue_governance_instrument_versions TO union_eyes_runtime;
       GRANT UPDATE(approved_by, approved_at) ON public.ue_governance_instrument_versions TO union_eyes_runtime;`)
   })
+}
+beforeEach(async () => {
+  audit.mockClear()
+  db=await freshDb()
+  k=kit(db)
+  await installGoverningFixture()
 })
 afterEach(async () => { await db?.close() })
 
@@ -302,6 +306,11 @@ it('admits target-owned monitor-only mandate through existing kernel approvals, 
 
 // These are SQL/kernel component cases. The document proof seam above stays controlled.
 async function transitionFixture() {
+  // Transition consumption uses the actual canonical hashed-session reader; earlier legacy component cases retain their original fixture.
+  await db.close()
+  db=await freshDb({canonicalAudit:true})
+  k=kit(db)
+  await installGoverningFixture()
   await k.asAdmin(async()=>{
     await db.query('UPDATE organizations SET parent_id=$1 WHERE id=$2',[ORG_B,ORG])
     await db.exec(readFileSync(new URL('../migrations-platform/0099_governance_trusteeships.sql',import.meta.url),'utf8'))
@@ -309,7 +318,8 @@ async function transitionFixture() {
       ALTER TABLE public.ue_governance_trusteeships FORCE ROW LEVEL SECURITY;
       CREATE POLICY transition_fixture_tenant ON public.ue_governance_trusteeships TO union_eyes_runtime
         USING(organization_id::text=current_setting('app.current_org_id',true));
-      GRANT SELECT,UPDATE(status) ON public.ue_governance_trusteeships TO union_eyes_runtime;`)
+      GRANT SELECT,INSERT,UPDATE(status,activated_at,activated_by,end_approval_request_id,ended_at,ended_by,end_reason,restored_mandate_ids,revoked_mandate_ids) ON public.ue_governance_trusteeships TO union_eyes_runtime;`)
+    await db.exec(compileTrusteeshipApprovalAuthoritySql())
   })
   await k.adoptDefaultRules(ORG,domain=>domain==='governance_review'||domain==='executive_office'||domain==='recusal')
   const recorderMandateId=await k.grantOffice(U.treasurer,U.president,U.vp)
@@ -401,4 +411,167 @@ it('refuses generic receipt append and approval so transition observations canno
   const key=`institutional-restoration-receipt.${randomUUID()}`
   await expect(k.as(U.president)(tx=>appendInstrumentVersion(tx,k.deps,{organizationId:ORG,authorUserId:U.president,kind:'policy',key,content:{grantsAuthority:false},approval:'kernel'},audit))).rejects.toThrow('INSTRUMENT_KIND_RESERVED')
   await expect(k.as(U.vp)(tx=>approveInstrumentVersion(tx,k.deps,{organizationId:ORG,actorUserId:U.vp,kind:'policy',key,versionId:randomUUID(),approval:'kernel'},audit))).rejects.toThrow('INSTRUMENT_KIND_RESERVED')
+})
+
+
+it('settles an accepted successor through the actual kernel, refuses unaccepted or revoked authority and preserves review confidentiality',async()=>{
+  const f=await transitionFixture()
+  const content={...f.content,targetMandate:{...f.content.targetMandate,id:randomUUID(),trusteeUserId:U.steward}}
+  const next=await f.adopt(`institutional-intervention.${ORG}`,content)
+  const successor={policyVersionId:next.versionId,policyContentSha256:next.contentSha256,mandateId:content.targetMandate.id}
+  const plan={...f.plan,purpose:'successor',successor,officeMandates:[],reviewDispositions:[{reviewId:f.reviewId,disposition:'transfer_to_successor'}]}
+  const transition=await f.adopt(`institutional-restoration.${ORG}`,plan)
+  const input={organizationId:ORG,actorUserId:U.treasurer,transitionVersionId:transition.versionId,transitionContentSha256:transition.contentSha256}
+  const record=()=>k.as(U.treasurer)(tx=>recordInterventionTransition(tx,k.deps,input,audit))
+  const monitor=()=>k.as(U.steward)(tx=>enforceAuthority(tx,k.deps,{principalUserId:U.steward,organizationId:ORG,action:'review:monitor',
+    resource:{type:'governance_review',id:f.reviewId,organizationId:ORG}},{authenticated:true}))
+  await f.revoke()
+  await expect(record()).rejects.toThrow('INTERVENTION_SUCCESSOR_ACCEPTANCE_REQUIRED')
+  const i={...f.input,policyVersionId:next.versionId,policyContentSha256:next.contentSha256}
+  const request=await k.as(U.president)(tx=>requestTargetInterventionMandate(tx,k.deps,{...i,namedApproverIds:[U.treasurer]}))
+  await k.as(U.treasurer)(tx=>recordApprovalDecision(tx,k.deps,{organizationId:ORG,approvalRequestId:request.approvalRequestId,approverUserId:U.treasurer,decision:'approved'}))
+  await k.as(U.president)(tx=>issueTargetInterventionMandate(tx,k.deps,{...i,approvalRequestId:request.approvalRequestId}))
+  expect((await monitor()).effect).toBe('deny')
+  await expect(record()).rejects.toThrow('INTERVENTION_SUCCESSOR_ACCEPTANCE_REQUIRED')
+  await k.as(U.steward)(tx=>acceptInstrument(tx,{organizationId:ORG,instrumentType:'mandate',instrumentId:successor.mandateId,holderUserId:U.steward}))
+  expect((await monitor()).effect).toBe('allow')
+  const hiddenRecorder='synthetic-office-without-review-visibility'
+  await k.asAdmin(()=>seedMembership(db,hiddenRecorder,ORG,'vice_president'))
+  const hiddenRecorderOffice=await k.grantOffice(hiddenRecorder)
+  const hiddenPlan=await f.adopt(`institutional-restoration.${ORG}`,{...plan,recorderUserId:hiddenRecorder,recorderMandateId:hiddenRecorderOffice})
+  await expect(k.as(hiddenRecorder)(tx=>recordInterventionTransition(tx,k.deps,{...input,actorUserId:hiddenRecorder,
+    transitionVersionId:hiddenPlan.versionId,transitionContentSha256:hiddenPlan.contentSha256},audit))).rejects.toThrow('INTERVENTION_REVIEW_DISPOSITION_UNVERIFIED')
+  const currentPlan=await f.adopt(`institutional-restoration.${ORG}`,plan)
+  Object.assign(input,{transitionVersionId:currentPlan.versionId,transitionContentSha256:currentPlan.contentSha256})
+  await expect(k.as(U.treasurer)(tx=>recordInterventionTransition(tx,{...k.deps,memberships:async(...args)=>(await k.deps.memberships(...args))
+    .map(m=>m.userId===U.steward?{...m,status:'inactive' as const}:m)},input,audit))).rejects.toThrow('INTERVENTION_SUCCESSOR_ACCEPTANCE_REQUIRED')
+  audit.mockRejectedValueOnce(new Error('Controlled successor receipt audit failure'))
+  await expect(record()).rejects.toThrow('Controlled successor receipt audit failure')
+  const saved=await record()
+  expect(saved).toMatchObject({replayed:false,grantsAuthority:false})
+  expect(await record()).toEqual({...saved,replayed:true})
+  const receipt=await k.as(U.treasurer)(tx=>tx.query<{approved_at:string|null;approval_request_id:string|null;content:Record<string,unknown>}>(
+    'SELECT approved_at,approval_request_id,content FROM ue_governance_instrument_versions WHERE id=$1',[saved.receiptId]))
+  expect(receipt.rows).toMatchObject([{approved_at:null,approval_request_id:null,content:{purpose:'successor',grantsAuthority:false,transitionVersionId:input.transitionVersionId}}])
+  await k.asAdmin(()=>db.query('UPDATE organizations SET parent_id=NULL WHERE id=$1',[ORG]))
+  await expect(record()).rejects.toThrow('INTERVENTION_TRANSITION_PARENT_CHANGED')
+  await k.asAdmin(()=>db.query('UPDATE organizations SET parent_id=$1 WHERE id=$2',[ORG_B,ORG]))
+  await k.as(U.president)(tx=>revokeTargetInterventionMandate(tx,k.deps,{organizationId:ORG,actorUserId:U.president,mandateId:successor.mandateId}))
+  expect((await monitor()).effect).toBe('deny')
+  await expect(record()).rejects.toThrow('INTERVENTION_SUCCESSOR_ACCEPTANCE_REQUIRED')
+  expect((await k.as(U.steward2)(tx=>tx.query('SELECT id FROM ue_authority_reviews WHERE id=$1',[f.reviewId]))).rows).toEqual([])
+  await f.adopt(`institutional-intervention.${ORG}`,{...content,targetMandate:{...content.targetMandate,id:randomUUID(),trusteeUserId:U.steward2}})
+  await expect(record()).rejects.toThrow('INTERVENTION_SUCCESSOR_POLICY_STALE')
+})
+
+it('reconciles an actual trusteeship ending through kernel-approved restoration and revocation before issuing a restoration observation',async()=>{
+  const f=await transitionFixture()
+  const removed='synthetic-removed-office-holder'
+  await k.asAdmin(()=>seedMembership(db,removed,ORG,'vice_president'))
+  const removedOffice=await k.grantOffice(removed)
+  const {proposeTrusteeship,activateTrusteeship,requestTrusteeshipEnd,endTrusteeship}=await import('../../lib/authority/store/trusteeship')
+  const trusteeship=await k.as(U.president)(tx=>proposeTrusteeship(tx,k.deps,{organizationId:ORG,proposerUserId:U.president,trusteeUserId:U.member,
+    scope:{powers:['coordinate_governance_restoration']},sourceInstrument:`institutional-intervention:${f.policy.versionId}:${f.policy.contentSha256}`,
+    reason:'Synthetic target-owned suspension and ending lifecycle',effectiveAt:new Date(Date.now()-60000),expiresAt:new Date(Date.now()+86400000),
+    suspendMandateIds:[f.officeMandateId,removedOffice],namedApproverIds:[U.treasurer]},audit))
+  await k.as(U.treasurer)(tx=>recordApprovalDecision(tx,k.deps,{organizationId:ORG,approvalRequestId:trusteeship.approvalRequestId,approverUserId:U.treasurer,decision:'approved'}))
+  await k.as(U.president)(tx=>activateTrusteeship(tx,k.deps,{organizationId:ORG,actorUserId:U.president,trusteeshipId:trusteeship.trusteeshipId},audit))
+  const status=async(id:string)=>(await k.as(U.treasurer)(tx=>tx.query<{status:string}>('SELECT status FROM ue_authority_mandates WHERE id=$1',[id]))).rows[0].status
+  expect(await status(f.officeMandateId)).toBe('suspended')
+  expect(await status(removedOffice)).toBe('suspended')
+  await f.revoke()
+  const {draftIssuanceRule}=await import('../../lib/authority/store/lifecycle')
+  const rule=await k.as(U.president)(tx=>draftIssuanceRule(tx,k.deps,{organizationId:ORG,draftedBy:U.president,domain:'governance_review',operation:'issue',issuerCapacities:['executive'],allowedPowers:['enforce'],maxTermDays:365,requiresAcceptance:true,requiredIndependentApprovals:1}))
+  await k.adoptRule(rule,'Synthetic independently adopted trusteeship review closure rule')
+  await k.grantMandate('governance_review',U.reviewer,['enforce'],{scope:{resourceIds:[f.reviewId]},issuer:U.president,approver:U.vp})
+  await k.as(U.reviewer)(tx=>closeInterventionReview(tx,k.deps,{organizationId:ORG,actorUserId:U.reviewer,reviewId:f.reviewId,evidence:'Synthetic independently governed trustee review closure'}))
+  const plan={...f.plan,suspendedMandateIds:[f.officeMandateId,removedOffice]}
+  const transition=await f.adopt(`institutional-restoration.${ORG}`,plan)
+  const input={organizationId:ORG,actorUserId:U.treasurer,transitionVersionId:transition.versionId,transitionContentSha256:transition.contentSha256}
+  const record=()=>k.as(U.treasurer)(tx=>recordInterventionTransition(tx,k.deps,input,audit))
+  await expect(record()).rejects.toThrow('INTERVENTION_TRUSTEESHIP_ENDING_REQUIRED')
+  const request=await k.as(U.president)(tx=>requestTrusteeshipEnd(tx,k.deps,{organizationId:ORG,actorUserId:U.president,trusteeshipId:trusteeship.trusteeshipId,namedApproverIds:[U.treasurer]}))
+  const end=()=>k.as(U.president)(tx=>endTrusteeship(tx,k.deps,{organizationId:ORG,actorUserId:U.president,trusteeshipId:trusteeship.trusteeshipId,
+    approvalRequestId:request.approvalRequestId,restore:[f.officeMandateId],revoke:[removedOffice],reason:'Synthetic verified office restoration and removal'},audit))
+  await expect(end()).rejects.toThrow('APPROVAL_NOT_SATISFIED')
+  await k.as(U.treasurer)(tx=>recordApprovalDecision(tx,k.deps,{organizationId:ORG,approvalRequestId:request.approvalRequestId,approverUserId:U.treasurer,decision:'approved'}))
+  const falseEnding=async(approvalRequestId:string)=>k.as(U.treasurer)(async tx=>{
+    // The retained row and matching IDs alone cannot manufacture verified ending authority or actual mandate disposition.
+    await tx.query(`UPDATE ue_governance_trusteeships SET status='ended',end_approval_request_id=$2,ended_at=statement_timestamp(),ended_by=$3,
+      end_reason='Synthetic adversarial metadata-only ending',restored_mandate_ids=$4::uuid[],revoked_mandate_ids=$5::uuid[] WHERE id=$1`,
+      [trusteeship.trusteeshipId,approvalRequestId,U.treasurer,[f.officeMandateId],[removedOffice]])
+    return recordInterventionTransition(tx,k.deps,input,audit)
+  })
+  await expect(falseEnding(trusteeship.approvalRequestId)).rejects.toThrow('INTERVENTION_TRUSTEESHIP_ENDING_AUTHORITY_REQUIRED')
+  await expect(falseEnding(request.approvalRequestId)).rejects.toThrow('INTERVENTION_REVOKED_MANDATE_FACTS_REQUIRED')
+  expect(await status(f.officeMandateId)).toBe('suspended')
+  expect(await status(removedOffice)).toBe('suspended')
+  audit.mockRejectedValueOnce(new Error('Controlled trusteeship ending audit failure'))
+  await expect(end()).rejects.toThrow('Controlled trusteeship ending audit failure')
+  expect(await status(f.officeMandateId)).toBe('suspended')
+  expect(await status(removedOffice)).toBe('suspended')
+  await expect(record()).rejects.toThrow('INTERVENTION_TRUSTEESHIP_ENDING_REQUIRED')
+  expect(await end()).toMatchObject({status:'ended',restored:[f.officeMandateId],revoked:[removedOffice]})
+  expect(await status(f.officeMandateId)).toBe('active')
+  expect(await status(removedOffice)).toBe('revoked')
+  const incomplete=await f.adopt(`institutional-restoration.${ORG}`,{...plan,officeMandates:[...plan.officeMandates,
+    {mandateId:removedOffice,holderUserId:removed,scopeSha256:instrumentContentHash({})}]})
+  await expect(k.as(U.treasurer)(tx=>recordInterventionTransition(tx,k.deps,{...input,transitionVersionId:incomplete.versionId,
+    transitionContentSha256:incomplete.contentSha256},audit))).rejects.toThrow('INTERVENTION_RESTORED_OFFICE_COVERAGE_REQUIRED')
+  const currentPlan=await f.adopt(`institutional-restoration.${ORG}`,plan)
+  Object.assign(input,{transitionVersionId:currentPlan.versionId,transitionContentSha256:currentPlan.contentSha256})
+  const saved=await record()
+  expect(saved).toMatchObject({grantsAuthority:false,replayed:false})
+  expect(await record()).toEqual({...saved,replayed:true})
+  const {changeMandate}=await import('../../lib/authority/store/lifecycle')
+  await k.as(U.president)(tx=>changeMandate(tx,k.deps,{organizationId:ORG,issuerUserId:U.president,mandateId:f.officeMandateId,change:'revoke'}))
+  await expect(record()).rejects.toThrow('INTERVENTION_RESTORED_OFFICE_ACCEPTANCE_REQUIRED')
+})
+
+
+it('admits only explicitly adopted existing trustee review powers within the current kernel rule and exact review scope',async()=>{
+  const f=await transitionFixture()
+  const privileged=await k.as(U.president)(tx=>registerReview(tx,k.deps,{organizationId:ORG,openedBy:U.president,reviewType:'synthetic privileged review',classification:'privileged'}))
+  const adverse=await k.as(U.president)(tx=>registerReview(tx,k.deps,{organizationId:ORG,openedBy:U.president,reviewType:'synthetic adverse review',adverseUserIds:[U.steward]}))
+  const outside=await k.as(U.president)(tx=>registerReview(tx,k.deps,{organizationId:ORG,openedBy:U.president,reviewType:'synthetic outside-scope review'}))
+  const powers=['monitor','access_evidence','issue_finding','request_corrective_action','enforce']
+  const content={...f.content,targetMandate:{id:randomUUID(),trusteeUserId:U.steward,reviewIds:[f.reviewId,privileged,adverse],powers}}
+  const unadopted=await k.as(U.president)(tx=>appendInstrumentVersion(tx,k.deps,{organizationId:ORG,authorUserId:U.president,kind:'policy',
+    key:`institutional-intervention.${ORG}`,content,approval:'kernel',namedApproverIds:[U.vp]},audit))
+  const i={...f.input,policyVersionId:unadopted.versionId,policyContentSha256:unadopted.contentSha256}
+  const request=()=>k.as(U.president)(tx=>requestTargetInterventionMandate(tx,k.deps,{...i,namedApproverIds:[U.treasurer]}))
+  await expect(request()).rejects.toThrow('INTERVENTION_TARGET_POLICY_STALE_OR_MISSING')
+  await k.as(U.vp)(tx=>recordApprovalDecision(tx,k.deps,{organizationId:ORG,approvalRequestId:unadopted.approvalRequestId!,approverUserId:U.vp,decision:'approved'}))
+  await k.as(U.vp)(tx=>approveInstrumentVersion(tx,k.deps,{organizationId:ORG,actorUserId:U.vp,kind:'policy',key:`institutional-intervention.${ORG}`,versionId:unadopted.versionId,approval:'kernel'},audit))
+  await f.adopt(`institutional-restoration.${ORG}`,{...f.plan,purpose:'successor',officeMandates:[],
+    successor:{policyVersionId:unadopted.versionId,policyContentSha256:unadopted.contentSha256,mandateId:content.targetMandate.id},
+    reviewDispositions:[{reviewId:f.reviewId,disposition:'transfer_to_successor'}]})
+  await f.revoke()
+  await expect(request()).rejects.toThrow('EXCEEDS_RULE_CEILING')
+  const {draftIssuanceRule}=await import('../../lib/authority/store/lifecycle')
+  const rule=await k.as(U.president)(tx=>draftIssuanceRule(tx,k.deps,{organizationId:ORG,draftedBy:U.president,domain:'governance_review',operation:'issue',
+    issuerCapacities:['executive'],allowedPowers:powers,maxTermDays:365,requiresAcceptance:true,requiredIndependentApprovals:1}))
+  await expect(request()).rejects.toThrow('EXCEEDS_RULE_CEILING')
+  await k.adoptRule(rule,'Synthetic independently adopted exact trustee review power ceiling')
+  const approval=await request()
+  await expect(k.as(U.president)(tx=>issueTargetInterventionMandate(tx,k.deps,{...i,approvalRequestId:approval.approvalRequestId}))).rejects.toThrow('INTERVENTION_INDEPENDENT_APPROVAL_REQUIRED')
+  await k.as(U.treasurer)(tx=>recordApprovalDecision(tx,k.deps,{organizationId:ORG,approvalRequestId:approval.approvalRequestId,approverUserId:U.treasurer,decision:'approved'}))
+  await k.as(U.president)(tx=>issueTargetInterventionMandate(tx,k.deps,{...i,approvalRequestId:approval.approvalRequestId}))
+  const review=(action:import('../../lib/authority/ontology').Action,id=f.reviewId)=>k.as(U.steward)(tx=>enforceAuthority(tx,k.deps,
+    {principalUserId:U.steward,organizationId:ORG,action,resource:{type:'governance_review',id,organizationId:ORG}},{authenticated:true}))
+  expect((await review('review:enforce')).effect).toBe('deny')
+  await k.as(U.steward)(tx=>acceptInstrument(tx,{organizationId:ORG,instrumentType:'mandate',instrumentId:content.targetMandate.id,holderUserId:U.steward}))
+  for(const action of ['review:monitor','review:access_evidence','review:issue_finding','review:request_corrective_action','review:enforce','review:verify_remediation'] as const){
+    expect((await review(action)).effect).toBe('allow')
+    expect((await review(action,outside)).effect).toBe('deny')
+    expect((await review(action,adverse)).effect).toBe('deny')
+  }
+  expect((await review('review:access_evidence',privileged)).effect).toBe('deny')
+  const recusal=await k.as(U.steward)(tx=>insertRecusal(tx,{organizationId:ORG,principalUserId:U.steward,resourceType:'governance_review',resourceId:f.reviewId,reason:'Synthetic post-acceptance trustee conflict'}))
+  expect((await review('review:enforce')).effect).toBe('deny')
+  await k.as(U.vp)(tx=>liftRecusal(tx,k.deps,{organizationId:ORG,issuerUserId:U.vp,recusalId:recusal}))
+  expect((await review('review:enforce')).effect).toBe('allow')
+  await k.as(U.steward)(tx=>closeInterventionReview(tx,k.deps,{organizationId:ORG,actorUserId:U.steward,reviewId:f.reviewId,evidence:'Synthetic closure through the explicitly adopted scoped trustee enforcement power'}))
+  await k.as(U.president)(tx=>revokeTargetInterventionMandate(tx,k.deps,{organizationId:ORG,actorUserId:U.president,mandateId:content.targetMandate.id}))
+  expect((await review('review:enforce')).effect).toBe('deny')
 })

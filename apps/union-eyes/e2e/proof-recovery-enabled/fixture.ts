@@ -1,0 +1,140 @@
+/** Owned served acceptance plumbing. Never creates historical envelopes, resets
+ * terminal rows, installs authority by SQL, contacts a provider or starts jobs.
+ * Four genuine retained producer fixtures must be supplied by the qualified host.
+ */
+import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
+import {createHash,randomUUID} from 'node:crypto'
+import {readFileSync,statSync} from 'node:fs'
+import path from 'node:path'
+import pg from 'pg'
+import {z} from 'zod'
+import {type APIRequestContext} from '@playwright/test'
+import {runtimeRequestAs} from '../helpers/runtime-auth'
+import {ownedRuntimeOperatorUrl,readRuntimeFixtureAuth} from '../../scripts/runtime/fixture-auth'
+import {UE_TEST_USERS as U} from '../../tests/fixtures/test-users'
+import {manifestShape,ORG,assertEnabledOrigin,assertOwnedContainer,assertCurrentBindings,assertRetainedProducerBinding,assertApplicationTransports,applicationTransportKeys,type Producer} from './contract'
+import {RUNTIME_LOGIN_BINDINGS} from '../../../../tooling/scripts/lib/ue-runtime-canonical-auth.mjs'
+import {requireViewportProfile,claimFreshProfileNamespace} from './viewport-profile'
+export {manifestShape,ORG}
+export type {Producer}
+export const BASE='/api/admin/operations/proof-obligations'
+export const PEOPLE={issuer:U.executivePrimary,first:U.governanceApprover,second:U.financePreparer,
+ actor:U.officerPrimary,foreign:U.memberSecondary}as const
+type Person=keyof typeof PEOPLE
+type Row=Record<string,unknown>
+const record=(value:unknown):Row=>{assert.ok(value&&typeof value==='object'&&!Array.isArray(value));return value as Row}
+const uuid=(value:unknown)=>z.guid().parse(value)
+const hash=(bytes:string|Buffer)=>createHash('sha256').update(bytes).digest('hex')
+const privateJson=(file:string)=>{
+ assert.ok(path.isAbsolute(file));assert.equal(statSync(file).mode&0o077,0,'PRIVATE_FIXTURE_MANIFEST_REQUIRED')
+ const bytes=readFileSync(file)
+ return{value:JSON.parse(bytes.toString('utf8'))as unknown,sha256:hash(bytes)}
+}
+
+export async function openEnabledProofFixture(){
+ assert.equal(process.env.UE_PROOF_RECOVERY_SERVED_ACCEPTANCE,'owned-enabled-v1')
+ assert.equal(process.env.UE_DECISION_PROOF_RECOVERY_ENABLED,'true','ENABLE_ONLY_IN_THE_OWNED_SERVER_START_ENVIRONMENT')
+ assert.equal(process.env.PLAYWRIGHT_TEST_AUTH,'false','REAL_PASSWORD_MFA_AND_SESSION_AUTHENTICATION_REQUIRED')
+ const profile=requireViewportProfile(process.env.UE_PROOF_RECOVERY_VIEWPORT_PROFILE)
+ assert.equal(process.env.QA_TEST_ENV,'true');assert.equal(process.env.UE_ENVIRONMENT,'local');assert.equal(process.env.UE_CANONICAL_BOOTSTRAP_V2,'1')
+ const origin=assertEnabledOrigin(process.env.PLAYWRIGHT_BASE_URL??'')
+ const manifestPath=process.env.UE_PROOF_RECOVERY_SERVED_FIXTURE??'',document=privateJson(manifestPath)
+ const manifest=manifestShape.parse(document.value)
+ const app=path.resolve(__dirname,'../..'),repo=path.resolve(app,'../..')
+ assert.equal(execFileSync('git',['rev-parse','HEAD'],{cwd:repo,encoding:'utf8'}).trim(),manifest.gitSha)
+ assert.equal(readFileSync(path.join(app,'.next/BUILD_ID'),'utf8').trim(),manifest.buildId,'EXACT_FROZEN_LOCAL_BUILD_REQUIRED')
+ const planBytes=readFileSync(path.join(repo,'docs/union-eyes/bootstrap-v2/UE_CANONICAL_SCHEMA_V2_SOURCE_PLAN.json'))
+ assert.equal(hash(planBytes),manifest.sourcePlanSha256)
+ const {assertCurrentSourceCommitments}=await import('../../scripts/bootstrap-v2/source')
+ assertCurrentSourceCommitments(JSON.parse(planBytes.toString()))
+ const tokenFile=manifest.ownerTokenPath;assert.ok(path.isAbsolute(tokenFile));assert.equal(statSync(tokenFile).mode&0o077,0)
+ const token=readFileSync(tokenFile,'utf8').trim()
+ const [container]=JSON.parse(execFileSync('docker',['inspect',manifest.containerId],{encoding:'utf8'}))
+ const operator=ownedRuntimeOperatorUrl(),auth=readRuntimeFixtureAuth(operator)
+ assertOwnedContainer(container,manifest.containerId,token,operator)
+ assert.equal(auth?.databaseFingerprint,manifest.databaseFingerprint)
+ assertApplicationTransports(process.env,operator)
+ const version=await fetch(origin.origin+'/api/version',{redirect:'manual',cache:'no-store'});assert.equal(version.status,200)
+ const identity=record(await version.json())
+ assert.equal(identity.gitSha,manifest.gitSha,'SAME_BUILD_HTTP_IDENTITY_REQUIRED')
+ assert.notEqual(manifest.artifactId,'unknown');assert.equal(identity.artifactId,manifest.artifactId,'EXACT_SERVED_ARTIFACT_REQUIRED')
+ assertCurrentBindings(manifest,{viewportProfile:profile,gitSha:identity.gitSha,buildId:readFileSync(path.join(app,'.next/BUILD_ID'),'utf8').trim(),
+  artifactId:identity.artifactId,sourcePlanSha256:hash(planBytes),databaseFingerprint:auth!.databaseFingerprint})
+ const health=await fetch(origin.origin+'/api/health',{redirect:'manual',cache:'no-store'});assert.equal(health.status,200)
+ const healthy=record(await health.json());assert.equal(healthy.ok,true)
+ for(const key of ['database','auth','catalogAuthority'])assert.equal(record(record(healthy.checks)[key]).status,'ok')
+ const db=new pg.Client({connectionString:operator});await db.connect()
+ const clients=new Map<Person,APIRequestContext>(),mandates:string[]=[],rules:string[]=[]
+ const rows=async<T=Row>(sql:string,params:unknown[]=[]) => (await db.query(sql,params)).rows as T[]
+ const api=async(who:Person)=>{let client=clients.get(who);if(!client){const actor=PEOPLE[who];client=await runtimeRequestAs(actor.userId,actor.orgId,{'x-ue-expected-organization':actor.orgId});clients.set(who,client)}return client}
+ const call=async(who:Person,url:string,body:unknown={},status=200)=>{
+  const response=await(await api(who)).post(url,{data:body});assert.equal(response.status(),status,await response.text())
+  const json=record(await response.json());assert.equal(json.success,true);return record(json.data)
+ }
+ const vote=async(who:'first'|'second',id:string)=>call(who,`/api/governance/authority/approvals/${id}/decisions`,{decision:'approved'},201)
+ const baseline=async(p:Producer)=>({
+  claim:await rows("SELECT encode(sha256(convert_to(to_jsonb(c)::text,'UTF8')),'hex') AS hash FROM claims c WHERE organization_id=$1 AND claim_id=$2",[ORG,p.claimId]),
+  original:await rows("SELECT encode(sha256(convert_to(to_jsonb(o)::text,'UTF8')),'hex') AS hash FROM ue_decision_proof_obligations o WHERE organization_id=$1 AND decision_id=$2",[ORG,p.decisionId]),
+ })
+ try{
+  const versionNumber=Number((await rows('SHOW server_version_num'))[0].server_version_num)
+  assert.ok(versionNumber>=160000&&versionNumber<170000,'OWNED_NATIVE_PG16_REQUIRED')
+  await db.query('BEGIN READ ONLY');assert.equal((await rows("SELECT current_setting('transaction_read_only') AS mode"))[0].mode,'on')
+  for(const[name,key]of Object.entries(applicationTransportKeys)){
+   const binding=RUNTIME_LOGIN_BINDINGS.find(value=>value.key===key);assert.ok(binding)
+   const restricted=new pg.Client({connectionString:process.env[name]});await restricted.connect()
+   try{
+    await restricted.query('BEGIN READ ONLY')
+    assert.deepEqual((await restricted.query('SELECT session_user AS name,rolcanlogin,rolsuper,rolbypassrls,rolinherit,rolcreatedb,rolcreaterole,rolreplication FROM pg_roles WHERE rolname=session_user')).rows,
+     [{name:binding.role,rolcanlogin:true,rolsuper:false,rolbypassrls:false,rolinherit:false,rolcreatedb:false,rolcreaterole:false,rolreplication:false}])
+    assert.deepEqual((await restricted.query('SELECT parent.rolname AS target,m.admin_option,m.inherit_option,m.set_option FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member JOIN pg_roles parent ON parent.oid=m.roleid WHERE member.rolname=session_user')).rows,
+     [{target:binding.target,admin_option:false,inherit_option:false,set_option:true}])
+   }finally{await restricted.query('ROLLBACK').catch(()=>undefined);await restricted.end()}
+  }
+  // No write-capable inspection connection is retained. Source materialization is
+  // an explicit host prerequisite; this browser harness refuses to invent it.
+  const {boundEnvelope}=await import('../../lib/audit/decision-proof-registry')
+  for(const p of Object.values(manifest.producerFixtures)){
+   assert.ok(path.isAbsolute(p.producerEvidencePath));assert.equal(statSync(p.producerEvidencePath).mode&0o077,0)
+   assert.equal(hash(readFileSync(p.producerEvidencePath)),p.producerEvidenceSha256,'PRESERVED_PRODUCER_EVIDENCE_REQUIRED')
+   const [original]=await rows('SELECT decision_id AS "decisionId",organization_id AS "organizationId",claim_id AS "claimId",operation,actor_id AS "actorId",envelope,envelope_sha256 AS digest,status,attempts,failure_code FROM ue_decision_proof_obligations WHERE decision_id=$1 AND organization_id=$2',[p.decisionId,ORG])
+   assert.ok(original);assertRetainedProducerBinding(p,original)
+   assert.ok(boundEnvelope(original.envelope,original as Parameters<typeof boundEnvelope>[1]),'ORIGINAL_IMMUTABLE_ENVELOPE_BINDING_REQUIRED')
+   assert.equal((await rows("SELECT id FROM audit_logs WHERE id=$1 AND organization_id=$2 AND resource_type='claims' AND resource_id=$3 AND content_hash ~ '^[a-f0-9]{64}$'",[p.producerAuditId,ORG,p.claimId])).length,1)
+   assert.equal((await rows('SELECT id FROM ue_decision_proof_recovery_attempts WHERE decision_id=$1',[p.decisionId])).length,0)
+  }
+  assert.deepEqual(await rows("SELECT id FROM ue_governance_instrument_versions WHERE organization_id=$1 AND instrument_key='proof-recovery' AND approved_at IS NOT NULL",[ORG]),[],'FRESH_OWNED_POLICY_NAMESPACE_REQUIRED')
+  assert.deepEqual(await rows("SELECT id FROM ue_authority_issuance_rules WHERE organization_id=$1 AND domain='governance_review' AND operation IN('issue','revoke') AND status='active'",[ORG]),[],'DO_NOT_REPLACE_EXISTING_AUTHORITY_RULES')
+  assert.equal(hash(readFileSync(manifestPath)),document.sha256,'FROZEN_MANIFEST_CHANGED_DURING_PREFLIGHT')
+  const consumptionMarker=claimFreshProfileNamespace({stateDirectory:process.env.UE_RUNTIME_STATE_DIR??'',viewportProfile:profile,
+   containerId:manifest.containerId,databaseFingerprint:manifest.databaseFingerprint,manifestSha256:document.sha256})
+  for(const operation of ['issue','revoke']){
+   const draft=await call('issuer','/api/governance/authority/rules',{domain:'governance_review',operation,issuerCapacities:['executive'],allowedPowers:operation==='issue'?['recover_proof']:[],maxTermDays:operation==='issue'?1:null,requiresAcceptance:operation==='issue',requiredIndependentApprovals:operation==='issue'?1:0},201)
+   const id=uuid((draft.ruleIds as unknown[])[0]);rules.push(id)
+   const adoption=await call('issuer',`/api/governance/authority/rules/${id}/adoption`,{sourceInstrument:'Owned synthetic served proof recovery acceptance; not institutional adoption',namedApproverIds:[PEOPLE.first.userId,PEOPLE.second.userId]},201)
+   const approvalId=uuid(adoption.approvalRequestId);await vote('first',approvalId);await vote('second',approvalId)
+   await call('first',`/api/governance/authority/rules/${id}/activate`,{approvalRequestId:approvalId})
+  }
+  const policy=await call('issuer','/api/governance/instruments/policy/proof-recovery/versions',{content:{schema:'ue.proof-recovery-policy.v1',organizationId:ORG,allowedFailureClasses:['transient_provider'],maxRecoveryGenerations:1,maxAttemptsPerRecovery:1,authorizationMinutes:60,approverIds:[PEOPLE.first.userId,PEOPLE.second.userId].sort()},sourceInstrument:'Owned synthetic served recovery policy; not institutional adoption',namedApproverIds:[PEOPLE.first.userId]},201)
+  const policyVersionId=uuid(policy.versionId);await vote('first',uuid(policy.approvalRequestId))
+  await call('first',`/api/governance/instruments/policy/proof-recovery/versions/${policyVersionId}/approve`)
+  const list=await(await api('actor')).get(BASE);assert.equal(list.status(),200)
+  assert.equal(record(record(await list.json()).data).recoveryEnabled,true,'ACTUAL_SERVED_ENABLED_CONFIGURATION_REQUIRED')
+  const grant=async(p:Producer)=>{
+   const now=(await rows<{now:Date}>('SELECT clock_timestamp() AS now'))[0].now,id=randomUUID()
+   const fields={holderUserId:PEOPLE.actor.userId,kind:'governance_review',powers:['recover_proof'],scope:{resourceIds:[p.decisionId]},sourceInstrument:'Owned synthetic exact proof recovery mandate',effectiveAt:new Date(now.getTime()-1000).toISOString(),expiresAt:new Date(now.getTime()+3600000).toISOString()}
+   const q=await call('issuer',`/api/governance/authority/mandates/${id}/approval-request`,{...fields,namedApproverIds:[PEOPLE.first.userId]},201)
+   await vote('first',uuid(q.approvalRequestId))
+   await call('issuer','/api/governance/authority/mandates',{...fields,id,approvalRequestId:q.approvalRequestId},201);mandates.push(id)
+   await call('actor',`/api/governance/authority/mandates/${id}/accept`)
+   const [stored]=await rows("SELECT m.id FROM ue_authority_mandates m JOIN ue_authority_acceptances a ON a.organization_id=m.organization_id AND a.instrument_id=m.id AND a.accepted_by=m.principal_user_id WHERE m.id=$1 AND m.organization_id=$2 AND m.status='active' AND m.powers=ARRAY['recover_proof']::text[] AND m.scope=$3",[id,ORG,fields.scope]);assert.ok(stored)
+   return id
+  }
+  const revoke=async(id:string)=>call('issuer',`/api/governance/authority/mandates/${id}/state`,{change:'revoke'})
+  const body=(p:Producer)=>({operationId:randomUUID(),envelopeDigest:p.envelopeDigest,baseGeneration:0,expectedFailureCode:'PROVIDER_OBJECT_UNAVAILABLE_RETRY_EXHAUSTED',policyVersionId,purpose:'provider_restored',evidenceReference:'owned-served:provider-remediation-fixture'})
+  const close=async()=>{try{for(const id of mandates){if((await rows('SELECT status FROM ue_authority_mandates WHERE id=$1',[id]))[0]?.status==='active')await revoke(id)}for(const id of rules)await call('issuer',`/api/governance/authority/rules/${id}/retire`)}finally{await Promise.all([...clients.values()].map(client=>client.dispose()));await db.query('ROLLBACK');await db.end()}}
+  return{manifest,profile,consumptionMarker,api,call,vote,rows,grant,revoke,body,baseline,close,policyVersionId}
+ }catch(error){await Promise.all([...clients.values()].map(client=>client.dispose()));await db.query('ROLLBACK').catch(()=>undefined);await db.end();throw error}
+}
+export type EnabledFixture=Awaited<ReturnType<typeof openEnabledProofFixture>>

@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { z } from 'zod'
+import { institutionalInterventionSchema, interventionInstrumentKey } from '@/lib/governance/institutional-intervention-contract'
 import { institutionalRestorationReceiptSchema, RESTORATION_RECEIPT_PREFIX } from '@/lib/governance/institutional-restoration-contract'
 import { useOrganizationId } from '@/lib/hooks/use-organization'
 import { useCanonicalActorScope } from '@/lib/hooks/use-canonical-actor-scope'
@@ -563,7 +564,7 @@ function Workspace({ organizationId, userId }: Props) {
       </Section>
 
       <Section id="authority-target-intervention" title={t('Constituent intervention mandate', 'Mandat d’intervention de l’organisation constituante')}>
-        <p className="text-sm">{t('The constituent must independently adopt its exact policy and issuance rule. This action can request only the named review mandate; a parent proposal grants no access. The holder must accept before use. Existing mandate actions govern revocation.', 'L’organisation constituante doit adopter indépendamment sa politique exacte et sa règle d’émission. Cette action ne peut demander que le mandat d’examen nommé; une proposition de l’organisation mère ne donne aucun accès. Le titulaire doit accepter avant utilisation. Les actions existantes sur les mandats régissent la révocation.')}</p>
+        <p className="text-sm">{t('The constituent must independently adopt its exact policy and issuance rule. This action can request only the exact adopted review powers within the current issuance rule; a parent proposal grants no access. The holder must accept before use. Existing mandate actions govern revocation.', 'L’organisation constituante doit adopter indépendamment sa politique exacte et sa règle d’émission. Cette action ne peut demander que les pouvoirs d’examen exacts adoptés dans les limites de la règle d’émission actuelle; une proposition de l’organisation mère ne donne aucun accès. Le titulaire doit accepter avant utilisation. Les actions existantes sur les mandats régissent la révocation.')}</p>
         <Form busy={busy} onSubmit={form => write('/api/governance/institutional-interventions', {
           action: 'request', policyVersionId: field(form, 'policyVersionId'), policyContentSha256: field(form, 'policyContentSha256'),
           namedApproverIds: list(field(form, 'approvers')),
@@ -573,10 +574,25 @@ function Workspace({ organizationId, userId }: Props) {
           <MemberAccount label={t('Independent mandate approvers', 'Approbateurs indépendants du mandat')} name="approvers" organizationId={organizationId} multiple required />
           <Action type="submit" disabled={busy}>{t('Request scoped intervention mandate', 'Demander le mandat d’intervention limité')}</Action>
         </Form>
-        <Form busy={busy} onSubmit={form => write('/api/governance/institutional-interventions', {
-          action: 'issue', policyVersionId: field(form, 'policyVersionId'), policyContentSha256: field(form, 'policyContentSha256'),
-          approvalRequestId: field(form, 'approvalRequestId'),
-        }, (r, answer) => r.instruments.some(row => row.id === answer.mandateId && row.kind === 'governance_review' && row.role === 'issuer' && sameMembers(row.powers, ['monitor'])))}>
+        <Form busy={busy} onSubmit={form => void op.run(async(signal,accepted)=>{
+          const policyVersionId=z.guid().parse(field(form,'policyVersionId'))
+          const policyContentSha256=z.string().regex(/^[a-f0-9]{64}$/).parse(field(form,'policyContentSha256'))
+          const approvalRequestId=z.guid().parse(field(form,'approvalRequestId'))
+          const key=interventionInstrumentKey(organizationId)
+          const adopted=await authorityRequest(`/api/governance/instruments/policy/${key}/versions`,InstrumentHistoryView,signal)
+          const version=adopted.current
+          if(adopted.kind!=='policy'||adopted.key!==key||!version||version.id!==policyVersionId||version.contentSha256!==policyContentSha256)throw new Error('INTERVENTION_TARGET_POLICY_STALE_OR_MISSING')
+          const policy=institutionalInterventionSchema.parse(version.content)
+          if(policy.constituentOrganizationId!==organizationId||!policy.targetMandate)throw new Error('INTERVENTION_TARGET_SCOPE_REQUIRED')
+          const target=policy.targetMandate
+          const answer=await authorityRequest('/api/governance/institutional-interventions',WrittenIds,signal,
+            post({action:'issue',policyVersionId,policyContentSha256,approvalRequestId}))
+          accepted()
+          const next=await load(signal)
+          if(answer.mandateId!==target.id||!next.instruments.some(row=>row.id===target.id&&row.kind==='governance_review'&&row.role==='issuer'&&
+            row.holderUserId===target.trusteeUserId&&sameMembers(row.powers,target.powers)))
+            throw new Error('INTERVENTION_MANDATE_NOT_READ_BACK')
+        })}>
           <Field label={t('Reviewed policy version ID', 'Identifiant de la version de politique examinée')} name="policyVersionId" required />
           <Field label={t('Reviewed policy content hash', 'Empreinte du contenu de la politique examinée')} name="policyContentSha256" required />
           <Field label={t('Satisfied mandate approval request ID', 'Identifiant de la demande d’approbation du mandat satisfaite')} name="approvalRequestId" required />

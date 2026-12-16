@@ -9,7 +9,10 @@ import { z } from 'zod'
 
 const ref = z.string().trim().min(1).max(200)
 const text = z.string().trim().min(3).max(4000)
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be a calendar day (YYYY-MM-DD)')
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be a calendar day (YYYY-MM-DD)').refine(value => {
+  const parsed = new Date(`${value}T00:00:00.000Z`)
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+}, 'must be an actual calendar day')
 const none = z.object({}).strict()
 const count = z.string().regex(/^\d{1,6}$/, 'must be a whole number')
 const instant = z.string().refine((v) => !Number.isNaN(new Date(v).getTime()), 'must be a date and time')

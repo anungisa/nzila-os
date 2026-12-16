@@ -2,6 +2,8 @@ import { z } from 'zod'
 
 export const INSTITUTIONAL_INTERVENTION_PREFIX = 'institutional-intervention.'
 export const interventionInstrumentKey = (constituent: string) => `${INSTITUTIONAL_INTERVENTION_PREFIX}${constituent}`
+/** Existing governance-review powers only. Adoption never changes an issuance-rule ceiling. */
+export const targetReviewPowers = ['monitor','access_evidence','issue_finding','request_corrective_action','enforce'] as const
 export const interventionPowers = ['review_governance_recovery', 'coordinate_governance_restoration'] as const
 const digest = z.string().regex(/^[a-f0-9]{64}$/)
 const evidence = z.array(z.strictObject({ documentId: z.guid(), sha256: digest })).min(1).max(10)
@@ -16,7 +18,7 @@ export const institutionalInterventionSchema = z.strictObject({
   evidenceReferences: evidence,
   targetMandate: z.strictObject({ id: z.guid(), trusteeUserId: z.string().min(1).max(255),
     reviewIds: z.array(z.guid()).min(1).max(100).refine(ids => new Set(ids).size === ids.length),
-    powers: z.tuple([z.literal('monitor')]),
+    powers: z.array(z.enum(targetReviewPowers)).min(1).max(targetReviewPowers.length).refine(powers=>new Set(powers).size===powers.length,'Review powers must be unique'),
   }).optional(),
   allowedPowers: z.array(z.enum(interventionPowers)).min(1).max(2)
     .refine(powers => new Set(powers).size === powers.length, 'Powers must be unique'),

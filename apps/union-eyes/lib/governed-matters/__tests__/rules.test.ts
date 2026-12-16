@@ -23,6 +23,26 @@ const base = {
 }
 
 describe('governed matter act admission', () => {
+  it.each(['staffing', 'classification'])('keeps %s recourse deadline and evidence-bound referral separate from grievance acts', recourseKind => {
+    const type = MATTER_TYPES.staffing_recourse
+    const opening = { recourseKind, deadlineDay: '2028-02-29', summary: 'Synthetic independent recourse' }
+    expect(type.opening.parse(opening)).toEqual(opening)
+    const history = [opened(opening)]
+    const referral = { ...base, type, history, openingPayload: opening,
+      act: 'referred', payload: { forumRef: 'institution-approved-forum', referenceRef: 'recourse-0007' } }
+    expect(admitAct(referral)).toMatchObject({ ok: false, refusal: 'EVIDENCE_REQUIRED' })
+    expect(admitAct({ ...referral, evidenceRef: 'owned:recourse/referral' })).toMatchObject({ ok: true, decision: null })
+    expect(admitAct({ ...referral, act: 'grievance_filed', evidenceRef: 'owned:recourse/referral' }))
+      .toMatchObject({ ok: false, refusal: 'UNKNOWN_ACT' })
+    expect(admitAct({ ...referral, act: 'decided', payload: { outcome: 'upheld', reasons: 'Synthetic disposition' }, decisionMandateId: 'office' }))
+      .toMatchObject({ ok: false, refusal: 'DECISION_AUTHORITY_NOT_ADOPTED' })
+  })
+
+  it.each(['2027-02-29', '2028-02-30', '2027-04-31', '2027-00-01', '2027-13-01', '2027-01-00', 'not-a-day'])
+    ('refuses an impossible recourse deadline %s before any matter may be opened', deadlineDay => {
+      expect(MATTER_TYPES.staffing_recourse.opening.safeParse({ recourseKind: 'classification', deadlineDay, summary: 'Synthetic recourse' }).success).toBe(false)
+    })
+
   it('defines each governed matter type once, bound to the requirement it serves', () => {
     expect(MATTER_TYPE_KEYS.length).toBe(21)
     for (const key of MATTER_TYPE_KEYS) expect(MATTER_TYPES[key].requirement).toMatch(/^UEQ-/)

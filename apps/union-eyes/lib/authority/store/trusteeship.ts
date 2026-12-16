@@ -22,6 +22,7 @@ import type { EnforcementDeps } from './enforce'
 import { AuthorityStoreError, bindSessionActor, parsePgTextArray, type SqlExecutor } from './executor'
 import { loadIssuanceApproval } from './facts'
 import { changeMandate } from './lifecycle'
+import { lockAuthorityReadSet } from './read-lock'
 import { openApprovalRequest, requirePrincipals, requireUuids } from './mutations'
 import type { AppointmentAudit } from './steward-appointment'
 
@@ -117,6 +118,30 @@ async function loadForUpdate(exec: SqlExecutor, org: string, id: string): Promis
   return row
 }
 
+/** Preliminary rows select only the complete lock census; they grant no authority. Final facts are loaded after the fences. */
+async function lockTrusteeshipConsumption(exec:SqlExecutor,org:string,actor:string,id:string,requestId?:string){
+  const row=(await exec.query<Row>('SELECT trustee_user_id,proposed_by,approval_request_id,suspended_mandate_ids FROM public.ue_governance_trusteeships WHERE organization_id=$1 AND id=$2',[org,id])).rows[0]
+  if(!row)throw new AuthorityStoreError('NOT_FOUND','trusteeship not found in this organization')
+  const approval=requestId??String(row.approval_request_id)
+  const affected=uuids(row.suspended_mandate_ids)
+  if(affected.length>500)throw new AuthorityStoreError('PRECONDITION','TRUSTEESHIP_PARTICIPANT_BOUND_EXCEEDED')
+  const request=(await exec.query<Row>('SELECT proposed_by,subject_author_id,named_approver_ids FROM public.ue_authority_approval_requests WHERE organization_id=$1 AND id=$2',[org,approval])).rows[0]
+  const votes=(await exec.query<{approver_user_id:string;authority_line_user_id:string;delegation_id:string|null}>(`SELECT approver_user_id,authority_line_user_id,delegation_id FROM public.ue_authority_approval_decisions
+    WHERE organization_id=$1 AND approval_request_id=$2 LIMIT 501`,[org,approval])).rows
+  const holders=(await exec.query<{principal_user_id:string}>('SELECT principal_user_id FROM public.ue_authority_mandates WHERE organization_id=$1 AND id=ANY($2::uuid[])',[org,affected])).rows
+  const people=[String(row.trustee_user_id),String(row.proposed_by),...votes.flatMap(v=>[v.approver_user_id,v.authority_line_user_id]),...holders.map(v=>v.principal_user_id),
+    ...(request?[String(request.proposed_by),...(request.subject_author_id?[String(request.subject_author_id)]:[]),...parsePgTextArray(request.named_approver_ids)]:[])]
+  if(votes.length>500||new Set(people).size>500)throw new AuthorityStoreError('PRECONDITION','TRUSTEESHIP_PARTICIPANT_BOUND_EXCEEDED')
+  await lockAuthorityReadSet(exec,{organizationId:org,principalUserId:actor,relatedPrincipalIds:people,resourceIds:[id,approval,...affected,...votes.flatMap(v=>v.delegation_id?[v.delegation_id]:[])]})
+}
+
+/** A closed source-owned reader can see relevant restrictions even when runtime RLS hides them. */
+async function currentApproval(exec:SqlExecutor,org:string,id:string,request:string,phase:'activate'|'end',line:string|null):Promise<boolean>{
+  const installed=(await exec.query<{installed:boolean}>("SELECT to_regprocedure('public.ue_trusteeship_approval_current(uuid,uuid,uuid,text,text)') IS NOT NULL AS installed")).rows[0]
+  if(installed?.installed!==true)throw new AuthorityStoreError('PRECONDITION','STORE_UNAPPLIED: trusteeship approval authority reader is unavailable')
+  return(await exec.query<{allowed:boolean}>('SELECT public.ue_trusteeship_approval_current($1,$2,$3,$4,$5) AS allowed',[org,id,request,phase,line])).rows[0]?.allowed===true
+}
+
 /** Approving lines of a satisfied request bound to this subject that are still active members and independent of `excluded`. */
 async function independentApprovers(
   exec: SqlExecutor, deps: EnforcementDeps, org: string, requestId: string | null, subjectType: string, subjectId: string, excluded: readonly string[],
@@ -124,10 +149,13 @@ async function independentApprovers(
   if (!requestId) return []
   const approval = await loadIssuanceApproval(exec, org, requestId)
   if (!approval || approval.status !== 'satisfied' || approval.subjectType !== subjectType || approval.subjectId !== subjectId) return []
+  const phase=subjectType===TRUSTEESHIP_SUBJECT?'activate':subjectType===TRUSTEESHIP_END_SUBJECT?'end':null
+  if(!phase||!(await currentApproval(exec,org,subjectId,requestId,phase,null)))return []
   const out: string[] = []
   for (const line of new Set(approval.approvingLines)) {
-    if (!excluded.includes(line) && (await activeMember(exec, deps, org, line))) out.push(line)
+    if (!excluded.includes(line) && (await activeMember(exec, deps, org, line)) && await currentApproval(exec,org,subjectId,requestId,phase,line)) out.push(line)
   }
+  if(!(await currentApproval(exec,org,subjectId,requestId,phase,null)))return []
   return out.sort()
 }
 
@@ -198,6 +226,7 @@ export async function activateTrusteeship(exec: SqlExecutor, deps: EnforcementDe
   requireUuids(i.organizationId, i.trusteeshipId)
   requirePrincipals(i.actorUserId)
   await bindSessionActor(exec, i.actorUserId, 'activator')
+  await lockTrusteeshipConsumption(exec,i.organizationId,i.actorUserId,i.trusteeshipId)
   if (!(await activeMember(exec, deps, i.organizationId, i.actorUserId))) throw new AuthorityStoreError('DENIED', 'NOT_AN_ACTIVE_MEMBER: the activator is not an active member of this organization')
   const t = view(await loadForUpdate(exec, i.organizationId, i.trusteeshipId), now(deps))
   if (t.status !== 'pending') throw new AuthorityStoreError('ALREADY_TERMINAL', `the trusteeship is ${t.status}, not pending`)
@@ -251,6 +280,7 @@ export async function endTrusteeship(
   requireUuids(i.organizationId, i.trusteeshipId, i.approvalRequestId, ...i.restore, ...i.revoke)
   requirePrincipals(i.actorUserId)
   await bindSessionActor(exec, i.actorUserId, 'ending actor')
+  await lockTrusteeshipConsumption(exec,i.organizationId,i.actorUserId,i.trusteeshipId,i.approvalRequestId)
   if (!(await activeMember(exec, deps, i.organizationId, i.actorUserId))) throw new AuthorityStoreError('DENIED', 'NOT_AN_ACTIVE_MEMBER: the actor is not an active member of this organization')
   if (typeof i.reason !== 'string' || i.reason.trim().length < 3) throw new AuthorityStoreError('PRECONDITION', 'a reason is required')
   const t = view(await loadForUpdate(exec, i.organizationId, i.trusteeshipId), now(deps))
