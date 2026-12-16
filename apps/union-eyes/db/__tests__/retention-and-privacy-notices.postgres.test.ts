@@ -33,6 +33,10 @@ const notices = await import('@/lib/operations/privacy-notices')
 const holds = await import('@/lib/retention/legal-holds')
 const disposition = await import('@/lib/retention/disposition')
 const { instrumentContentProblem } = await import('@/lib/governance/instrument-content')
+const { appendInstrumentVersion, approveInstrumentVersion } = await import('@/lib/authority/store/governance-instruments')
+const { recordApprovalDecision } = await import('@/lib/authority/store/mutations')
+const { drizzleExecutor, kernelDeps } = await import('@/lib/authority/store/route-adapter')
+const { persistAtomicAudit } = await import('@/lib/audit/atomic-audit')
 
 describe.skipIf(!URL)('privacy notification and legal holds on the combined schema, as the real roles', () => {
   const tag = `rt${randomUUID().slice(0, 8)}`
@@ -57,6 +61,25 @@ describe.skipIf(!URL)('privacy notification and legal holds on the combined sche
       action: 'review_privacy', expectedVersion: version++, decision, applicableLaw: 'Human review reference', evidence: 'No legal period invented here',
     }))
     return { id: incident.id, version }
+  }
+  // Real kernel-backed adoption, as the two declared tenant actors; no operator-inserted approval rows.
+  const adoptNotificationInventory = async (id: string) => {
+    const [{ privacy_review: review }] = await rows('SELECT privacy_review FROM ue_operational_incidents WHERE id=$1', [id])
+    const key = `privacy-notification.${id}`
+    const content = { schema: 'ue.privacy-notification.v1', incidentId: id, review,
+      requiredRecipients: ['supervisory_authority', 'affected_individuals'].map(recipientKind => ({ recipientKind, recipientScope: 'Synthetic recipients' })) }
+    expect(instrumentContentProblem('policy', key, content)).toBeNull()
+    const appended = await as(ADMIN, tx => appendInstrumentVersion(drizzleExecutor(tx as never), kernelDeps, {
+      organizationId: ORG, authorUserId: ADMIN, kind: 'policy', key, content, approval: 'kernel',
+      sourceInstrument: 'Controlled synthetic notification assessment', namedApproverIds: [SECOND],
+    }, entry => persistAtomicAudit(tx as never, entry)))
+    expect(appended.approvalRequestId).not.toBeNull()
+    await as(SECOND, tx => recordApprovalDecision(drizzleExecutor(tx as never), kernelDeps, {
+      organizationId: ORG, approvalRequestId: appended.approvalRequestId!, approverUserId: SECOND, decision: 'approved',
+    }))
+    await as(ADMIN, tx => approveInstrumentVersion(drizzleExecutor(tx as never), kernelDeps, {
+      organizationId: ORG, actorUserId: ADMIN, kind: 'policy', key, versionId: appended.versionId, approval: 'kernel',
+    }, entry => persistAtomicAudit(tx as never, entry)))
   }
   const close = (id: string, version: number) => as(ADMIN, (tx) => incidents.changeOperationalIncident(tx as never, actor(ADMIN), id, { action: 'close', expectedVersion: version, evidence: 'Closure attempted with recorded notices' }))
   const prepare = (incidentId: string, recipientKind: (typeof notices.NOTICE_RECIPIENT_KINDS)[number], who = ADMIN) =>
@@ -90,10 +113,12 @@ describe.skipIf(!URL)('privacy notification and legal holds on the combined sche
     savepointHarness.audits.length = 0
   })
 
-  it('closes a privacy incident that requires notification only once every notice is resolved with a delivered one per recipient kind', async () => {
+  it('closes a privacy incident that requires notification only once every notice is resolved with a delivered notice for every adopted exact recipient scope', async () => {
     const incident = await reviewedIncident('notification_required')
     await expect(close(incident.id, incident.version)).rejects.toMatchObject({ code: 'privacy_notices_unresolved' })
 
+    await expect(prepare(incident.id, 'supervisory_authority')).rejects.toMatchObject({ code: 'privacy_review_required' })
+    await adoptNotificationInventory(incident.id)
     const authority = await prepare(incident.id, 'supervisory_authority')
     expect(authority).toMatchObject({ state: 'prepared', prepared_by: ADMIN, content_digest: expect.stringMatching(/^[0-9a-f]{64}$/) })
     expect(JSON.stringify(authority)).not.toContain(content)

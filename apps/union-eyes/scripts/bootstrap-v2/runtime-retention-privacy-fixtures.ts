@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict'
+import { appendInstrumentVersion, approveInstrumentVersion } from '../../lib/authority/store/governance-instruments'
+import { recordApprovalDecision } from '../../lib/authority/store/mutations'
+import { drizzleExecutor, kernelDeps } from '../../lib/authority/store/route-adapter'
+import { persistAtomicAudit } from '../../lib/audit/atomic-audit'
 import { randomUUID } from 'node:crypto'
 import type { WorkflowRuntimeInput } from './runtime-workflow-fixtures'
 import type { ColumnTableReport } from './runtime-column-security'
@@ -98,9 +102,9 @@ export async function prepareRetentionPrivacyRuntimeFixtures(input: WorkflowRunt
         'RETENTION_ACTIVE_HOLD_REQUIRED',
       )
 
-    const created = await createPrivacySource(harness, admin, adminContext)
-    incidentIds[index] = created.incidentId
     const president = party.party.executives[0]
+    const created = await createPrivacySource(harness, admin, adminContext, president)
+    incidentIds[index] = created.incidentId
     const approved = await harness.withinRequest(
       president,
       (tx) =>
@@ -220,7 +224,10 @@ export async function prepareRetentionPrivacyRuntimeFixtures(input: WorkflowRunt
           { actorClass: GUARDED_CASE_ACTOR_CLASSES[1], rollback: true },
         )
       } else {
-        await createPrivacySource(harness, admin, context, true)
+        await harness.withinRequest(admin, tx => preparePrivacyNotice(tx, context, incidentIds[0], {
+          recipientKind: 'supervisory_authority', recipientScope: 'Synthetic QA recipient only',
+          content: 'Synthetic privacy-notice source operation that must roll back atomically.',
+        }), { actorClass: GUARDED_CASE_ACTOR_CLASSES[1], rollback: true })
       }
       await verifyHoldReleaseSeparation()
       await assertFixtureHistory(
@@ -275,10 +282,10 @@ async function createPrivacySource(
   harness: ReturnType<typeof openGuardedSessionHarness>,
   admin: Actor,
   actor: Actor,
-  rollback = false,
+  approver: Actor,
 ) {
   assert.equal(admin.userId, actor.userId, 'PRIVACY_FIXTURE_ACTOR_CONTEXT_MISMATCH')
-  return harness.withinRequest(
+  const created = await harness.withinRequest(
     admin,
     async (tx) => {
       const incidentResult = await createOperationalIncident(tx, actor, {
@@ -305,14 +312,33 @@ async function createPrivacySource(
         decision: 'notification_required',
         evidence: 'Synthetic review receipt used only to exercise the governed notice workflow.',
       })
-      const notice = await preparePrivacyNotice(tx, actor, incidentId, {
-        recipientKind: 'supervisory_authority',
-        recipientScope: 'Synthetic QA recipient only',
-        content: 'Synthetic privacy-notice content for internal workflow qualification only.',
-      })
-      assert.equal(notice.state, 'prepared', 'PRIVACY_NOTICE_PREPARATION_REQUIRED')
-      return { incidentId, noticeId: notice.id }
+      return { incidentId, review: {
+        reviewerUserId: actor.userId, applicableLaw: 'Synthetic QA-only scenario; not a legal determination.',
+        decision: 'notification_required', evidence: 'Synthetic review receipt used only to exercise the governed notice workflow.',
+      } }
     },
-    { actorClass: GUARDED_CASE_ACTOR_CLASSES[1], rollback },
+    { actorClass: GUARDED_CASE_ACTOR_CLASSES[1] },
   )
+  const key = `privacy-notification.${created.incidentId}`
+  const content = { schema: 'ue.privacy-notification.v1', incidentId: created.incidentId, review: created.review,
+    requiredRecipients: [{ recipientKind: 'supervisory_authority', recipientScope: 'Synthetic QA recipient only' }] }
+  const appended = await harness.withinRequest(admin, tx => appendInstrumentVersion(drizzleExecutor(tx), kernelDeps, {
+    organizationId: actor.organizationId, authorUserId: actor.userId, kind: 'policy', key, content,
+    approval: 'kernel', namedApproverIds: [approver.userId], sourceInstrument: 'Synthetic QA-only adopted inventory',
+  }, entry => persistAtomicAudit(tx, entry)), { actorClass: GUARDED_CASE_ACTOR_CLASSES[1] })
+  assert(appended.approvalRequestId, 'PRIVACY_NOTIFICATION_KERNEL_APPROVAL_REQUIRED')
+  await harness.withinRequest(approver, tx => recordApprovalDecision(drizzleExecutor(tx), kernelDeps, {
+    organizationId: actor.organizationId, approverUserId: approver.userId,
+    approvalRequestId: appended.approvalRequestId!, decision: 'approved',
+  }))
+  await harness.withinRequest(admin, tx => approveInstrumentVersion(drizzleExecutor(tx), kernelDeps, {
+    organizationId: actor.organizationId, actorUserId: actor.userId, kind: 'policy', key,
+    versionId: appended.versionId, approval: 'kernel',
+  }, entry => persistAtomicAudit(tx, entry)), { actorClass: GUARDED_CASE_ACTOR_CLASSES[1] })
+  const notice = await harness.withinRequest(admin, tx => preparePrivacyNotice(tx, actor, created.incidentId, {
+    recipientKind: 'supervisory_authority', recipientScope: 'Synthetic QA recipient only',
+    content: 'Synthetic privacy-notice content for internal workflow qualification only.',
+  }), { actorClass: GUARDED_CASE_ACTOR_CLASSES[1] })
+  assert.equal(notice.state, 'prepared', 'PRIVACY_NOTICE_PREPARATION_REQUIRED')
+  return { incidentId: created.incidentId, noticeId: notice.id }
 }

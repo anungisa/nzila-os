@@ -167,11 +167,9 @@ export async function changeOperationalIncident(
   }
   if (input.action === 'close') {
     if (status !== 'remediated' || !remediation) return fail('invalid_transition')
-    // A privacy incident closes when its review found no notification required, or when it requires notification and every
-    // notice prepared for it is resolved with a delivered one per recipient kind (lib/operations/privacy-notices.ts; the
-    // closure guard of platform 0128 decides the same at commit). An undetermined review never closes.
-    if (current.kind === 'privacy' && review?.decision !== 'notification_not_required') {
-      if (review?.decision !== 'notification_required') return fail('privacy_review_required')
+    // Every privacy outcome needs an independently adopted assessment, including an explicit empty inventory.
+    if (current.kind === 'privacy') {
+      if (!review || !['notification_required', 'notification_not_required'].includes(review.decision)) return fail('privacy_review_required')
       if (!(await privacyNoticesResolved(tx, actor.organizationId, id))) return fail('privacy_notices_unresolved')
     }
     status = 'closed'

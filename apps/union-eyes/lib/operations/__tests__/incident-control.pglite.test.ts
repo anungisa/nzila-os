@@ -24,6 +24,8 @@ vi.mock('@/lib/audit/atomic-audit', () => ({
   },
 }))
 const service = await import('../incident-control')
+const noticesService = await import('../privacy-notices')
+const { instrumentContentHash } = await import('@/lib/authority/store/governance-instruments')
 const org = '11111111-1111-4111-8111-111111111111',
   actor = { organizationId: org, userId: 'admin-one' }
 let pg: PGlite, db: ReturnType<typeof drizzle>
@@ -43,6 +45,27 @@ const create = (kind: 'operational' | 'privacy' = 'operational', nonce = randomU
       severity: 'high',
     }),
   )
+async function adoptAssessment(id: string, requiredRecipients: Array<{ recipientKind: string; recipientScope: string }>) {
+  const incident = (await pg.query<{ privacy_review: unknown }>('SELECT privacy_review FROM ue_operational_incidents WHERE id=$1', [id])).rows[0]
+  const content = { schema: 'ue.privacy-notification.v1', incidentId: id, review: incident.privacy_review, requiredRecipients }
+  const versionId = randomUUID(), requestId = randomUUID()
+  await pg.query(`INSERT INTO ue_governance_instrument_versions VALUES ($1,$2,'policy',$3,
+    (SELECT coalesce(max(version),0)+1 FROM ue_governance_instrument_versions WHERE instrument_key=$3),
+    $4::jsonb,$5,'admin-one','admin-two',clock_timestamp(),$6)`,
+    [versionId, org, `privacy-notification.${id}`, JSON.stringify(content), instrumentContentHash(content), requestId])
+  await pg.query("INSERT INTO ue_authority_approval_requests VALUES ($1,$2,'instrument_version',$3,'satisfied')", [requestId, org, versionId])
+  await pg.query("INSERT INTO ue_authority_approval_decisions VALUES ($1,$2,'approved','admin-two','admin-two')", [org, requestId])
+  return versionId
+}
+async function preparedIncident() {
+  const { incident } = await create('privacy')
+  for (const [index, input] of [
+    { action: 'contain', evidence: 'Synthetic containment' },
+    { action: 'remediate', evidence: 'Synthetic remediation' },
+    { action: 'review_privacy', decision: 'notification_required', applicableLaw: 'Human supplied law', evidence: 'Reviewed documentary facts' },
+  ].entries()) await run(tx => service.changeOperationalIncident(tx, actor, incident.id, { ...input, expectedVersion: index + 1 } as never))
+  return incident.id
+}
 beforeAll(async () => {
   pg = new PGlite()
   db = drizzle(pg)
@@ -64,14 +87,28 @@ beforeAll(async () => {
   )
   const start = notices.indexOf('CREATE TABLE IF NOT EXISTS public.ue_privacy_incident_notices')
   await pg.exec(notices.slice(start, notices.indexOf('--> statement-breakpoint', start)))
+  // Controlled authority fixtures, not proof of kernel issuance or RLS.
+  await pg.exec(`CREATE ROLE union_eyes_runtime; CREATE ROLE union_eyes_system;
+    CREATE TABLE ue_governance_instrument_versions(id uuid PRIMARY KEY, organization_id uuid, instrument_kind text, instrument_key text,
+      version int, content jsonb, content_sha256 text, authored_by text, approved_by text, approved_at timestamptz, approval_request_id uuid);
+    CREATE TABLE ue_authority_approval_requests(id uuid PRIMARY KEY, organization_id uuid, subject_type text, subject_id uuid, status text);
+    CREATE TABLE ue_authority_approval_decisions(organization_id uuid, approval_request_id uuid, decision text, authority_line_user_id text, approver_user_id text);
+    ALTER TABLE ue_operational_incidents DROP CONSTRAINT ue_operational_incidents_privacy_close_check;
+    ALTER TABLE ue_operational_incidents ADD CONSTRAINT ue_operational_incidents_privacy_close_check CHECK
+      (status <> 'closed' OR kind <> 'privacy' OR privacy_review->>'decision' IN ('notification_required','notification_not_required'));`)
+  await pg.exec(readFileSync(resolve(__dirname, '../../../db/migrations-platform/0131_privacy_notification_inventory.sql'), 'utf8'))
+  await pg.exec(`CREATE TRIGGER ue_privacy_incident_closure_guard BEFORE UPDATE ON ue_operational_incidents
+    FOR EACH ROW EXECUTE FUNCTION ue_privacy_incident_closure_guard()`)
+
 })
 afterAll(async () => pg.close())
 beforeEach(async () => {
-  await pg.exec('TRUNCATE ue_privacy_incident_notices, ue_operational_incidents')
+  await pg.exec('TRUNCATE ue_privacy_incident_notices, ue_operational_incidents, ue_governance_instrument_versions, ue_authority_approval_requests, ue_authority_approval_decisions')
   state.roles = new Map([
     ['admin-one', 'admin'],
     ['admin-two', 'admin'],
   ])
+  await pg.query("SELECT set_config('app.current_user_id',$1,false)", [actor.userId])
   state.failAudit = false
   state.audit.mockClear()
 })
@@ -234,6 +271,10 @@ describe('actual incident service SQL and transition controls', () => {
         evidence: 'Corrected review reference',
       }),
     )
+    await expect(run(tx => service.changeOperationalIncident(tx, actor, id, {
+      action: 'close', expectedVersion: 5, evidence: 'Owner assertion cannot close',
+    }))).rejects.toMatchObject({ code: 'privacy_notices_unresolved' })
+    await adoptAssessment(id, [])
     expect(
       await run((tx) =>
         service.changeOperationalIncident(tx, actor, id, {
@@ -247,6 +288,60 @@ describe('actual incident service SQL and transition controls', () => {
       externalNotificationDispatched: false,
       legalDeadlineCalculated: false,
     })
+  })
+  it('requires independently adopted exact scopes, including multiple scopes of one kind', async () => {
+    const id = await preparedIncident()
+    const versionId = await adoptAssessment(id, [{ recipientKind: 'affected_individuals', recipientScope: 'cohort alpha' }, { recipientKind: 'affected_individuals', recipientScope: 'cohort beta' }])
+    const deliver = async (scope: string) => pg.query(`INSERT INTO ue_privacy_incident_notices
+      (organization_id,incident_id,assessment_version_id,recipient_kind,recipient_scope,content_digest,prepared_by,approved_by,approved_at,delivered_by,delivered_at,delivery_method,delivery_evidence)
+      VALUES ($1,$2,$5,'affected_individuals',$3,$4,'admin-one','admin-two',clock_timestamp(),'admin-two',clock_timestamp(),'recorded channel','Human recorded delivery reference')`, [org, id, scope, 'a'.repeat(64), versionId])
+    await deliver('cohort alpha')
+    expect(await run(tx => noticesService.privacyNoticesResolved(tx, org, id))).toBe(false)
+    await expect(pg.query("UPDATE ue_operational_incidents SET status='closed', version=version+1 WHERE id=$1", [id])).rejects.toThrow('UNRESOLVED')
+    await deliver('cohort beta')
+    expect(await run(tx => noticesService.privacyNoticesResolved(tx, org, id))).toBe(true)
+    await expect(run(tx => noticesService.preparePrivacyNotice(tx, actor, id, { recipientKind: 'other_organization', recipientScope: 'unapproved recipient', content: 'Notice content for unrelated recipient' }))).rejects.toMatchObject({ code: 'invalid_transition' })
+    await run(tx => service.changeOperationalIncident(tx, actor, id, { action: 'close', expectedVersion: 4, evidence: 'Exact inventory reconciled' }))
+  })
+  it.each(['superseded', 'historical'])('does not reuse %s notice delivery for a later exact assessment', async scenario => {
+    const id = await preparedIncident()
+    const population = [{ recipientKind: 'affected_individuals', recipientScope: 'all impacted people' }]
+    const first = await adoptAssessment(id, population)
+    const deliver = async (versionId: string | null) => pg.query(`INSERT INTO ue_privacy_incident_notices
+      (organization_id,incident_id,assessment_version_id,recipient_kind,recipient_scope,content_digest,prepared_by,approved_by,approved_at,delivered_by,delivered_at,delivery_method,delivery_evidence)
+      VALUES ($1,$2,$3,'affected_individuals','all impacted people',$4,'admin-one','admin-two',clock_timestamp(),'admin-two',clock_timestamp(),'recorded channel','Human recorded delivery reference')`, [org, id, versionId, 'd'.repeat(64)])
+    await deliver(scenario === 'historical' ? null : first)
+    const current = await adoptAssessment(id, population)
+    expect(await run(tx => noticesService.privacyNoticesResolved(tx, org, id))).toBe(false)
+    await expect(pg.query("UPDATE ue_operational_incidents SET status='closed', version=version+1 WHERE id=$1", [id])).rejects.toThrow('UNRESOLVED')
+    await deliver(current)
+    expect(await run(tx => noticesService.privacyNoticesResolved(tx, org, id))).toBe(true)
+  })
+  it.each(['approve', 'deliver'] as const)('refuses %s of a notice bound to a superseded assessment', async action => {
+    const id = await preparedIncident()
+    const population = [{ recipientKind: 'affected_individuals', recipientScope: 'all impacted people' }]
+    await adoptAssessment(id, population)
+    const notice = await run(tx => noticesService.preparePrivacyNotice(tx, actor, id, {
+      ...population[0], recipientKind: 'affected_individuals', content: 'Synthetic required notification content',
+    }))
+    const reviewer = { ...actor, userId: 'admin-two' }
+    if (action === 'deliver') await run(tx => noticesService.changePrivacyNotice(tx, reviewer, id, notice.id, { action: 'approve' }), reviewer.userId)
+    await adoptAssessment(id, population)
+    const input = action === 'approve' ? { action } : { action, method: 'recorded channel', evidence: 'Human recorded delivery reference' }
+    await expect(run(tx => noticesService.changePrivacyNotice(tx, reviewer, id, notice.id, input), reviewer.userId)).rejects.toMatchObject({ code: 'privacy_review_required' })
+  })
+  it.each(['missing approval', 'changed review', 'failed required notice', 'pending extra attempt'])('refuses closure for %s', async scenario => {
+    const id = await preparedIncident()
+    const versionId = await adoptAssessment(id, [{ recipientKind: 'affected_individuals', recipientScope: 'all impacted people' }])
+    await pg.query(`INSERT INTO ue_privacy_incident_notices
+      (organization_id,incident_id,assessment_version_id,recipient_kind,recipient_scope,content_digest,prepared_by,approved_by,approved_at,delivered_by,delivered_at,delivery_method,delivery_evidence)
+      VALUES ($1,$2,$4,'affected_individuals','all impacted people',$3,'admin-one','admin-two',clock_timestamp(),'admin-two',clock_timestamp(),'recorded channel','Human recorded delivery reference')`, [org,id,'b'.repeat(64),versionId])
+    if (scenario === 'missing approval') await pg.exec('DELETE FROM ue_authority_approval_decisions')
+    if (scenario === 'changed review') await pg.query(`UPDATE ue_operational_incidents SET version=version+1, privacy_review = privacy_review || '{"evidence":"Changed evidence invalidates approval"}'::jsonb WHERE id=$1`,[id])
+    if (scenario === 'failed required notice') await pg.exec("UPDATE ue_privacy_incident_notices SET delivered_at=NULL,delivered_by=NULL,delivery_method=NULL,delivery_evidence=NULL,failed_at=clock_timestamp(),failure_reason='Provider refused this attempt'")
+    if (scenario === 'pending extra attempt') await pg.query(`INSERT INTO ue_privacy_incident_notices (organization_id,incident_id,recipient_kind,recipient_scope,content_digest,prepared_by) VALUES ($1,$2,'affected_individuals','all impacted people',$3,'admin-one')`,[org,id,'c'.repeat(64)])
+    expect(await run(tx => noticesService.privacyNoticesResolved(tx,org,id))).toBe(false)
+    await expect(pg.query("UPDATE ue_operational_incidents SET status='closed', version=version+1 WHERE id=$1",[id])).rejects.toBeTruthy()
   })
   it('denies customer platform titles as actors or incident owners even when canonical profile eligibility would pass a numeric floor', async () => {
     const { incident } = await create()

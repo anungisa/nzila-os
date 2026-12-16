@@ -1203,13 +1203,14 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     ownedBy: ['app/api/privacy/breach/route.ts', 'lib/operations/incident-control.ts', 'components/operations/operational-controls.tsx', 'lib/operations/privacy-notices.ts', 'app/api/admin/operations/incidents/[id]/notices/route.ts', 'app/api/admin/operations/incidents/[id]/notices/[noticeId]/route.ts'],
     evidence: [
       'lib/operations/__tests__/incident-control.pglite.test.ts — local accountable ownership, containment/remediation, version conflicts, review-required notice decisions, audit rollback and constrained closure',
-      'db/__tests__/retention-and-privacy-notices.postgres.test.ts — notices prepared, approved by another administrator, delivered with evidence or failed, acknowledged; closure refused until every notice is resolved with a delivered one per recipient kind (closure guard, platform 0128)',
+      'lib/operations/__tests__/incident-control.pglite.test.ts; privacy-notification-assessment.test.ts — component exact required-scope inventory, independent kernel-approval bindings, changed review, missing vote, superseded or unbound notice, failed/pending attempt and empty non-required inventory refusals; authority fixtures are controlled, not native issuance proof',
+      'db/__tests__/retention-and-privacy-notices.postgres.test.ts — native exact-inventory adoption and notice lifecycle scenario prepared for platform 0131; current-source native execution pending',
       'app/api/privacy/__tests__/data-classification-policy-writerole.test.ts — dedicated incident service, tenant context and administrator boundary; no classification-policy CRUD',
     ],
     targetWave: 9,
     notes:
       'Bounded internal privacy-incident intake and accountable owner workflow with a human-recorded applicable-law and notice decision. ' +
-      'A required notification is a governed notice workflow (platform 0128): prepared, approved by a second administrator, delivered with recorded evidence or failed, acknowledged; the incident closes only when every notice is resolved with a delivered one per recipient kind. An undetermined review never closes. The product does not send notices or verify external delivery: the evidence is what the organization records. No automated jurisdiction/legal determination, ' +
+      'Source correction (platform 0131, prospective/unregistered; canonical regeneration and native execution pending): a kernel-adopted policy binds the exact accountable review and required recipient kind/scope inventory; closure requires every exact obligation delivered and no pending attempt, including independently adopted empty inventory for a non-required decision. Notice preparation/approval/delivery is refused without current matching adoption. The product does not send notices or verify external delivery: the evidence is what the organization records. No automated jurisdiction/legal determination, ' +
       'reporting-period calculation, notice/provider dispatch or compliance certification. Prospective source and local focused tests ' +
       'do not establish canonical migration activation, CI, deployed authentication, staging acceptance or enterprise readiness.',
   },

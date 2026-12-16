@@ -49,6 +49,8 @@ export const uePrivacyIncidentNotices = pgTable('ue_privacy_incident_notices', {
   id: uuid('id').primaryKey().defaultRandom(),
   organizationId: uuid('organization_id').notNull(),
   incidentId: uuid('incident_id').notNull(),
+  // Immutable notice provenance. Null historical rows do not satisfy a newly adopted assessment.
+  assessmentVersionId: uuid('assessment_version_id'),
   recipientKind: varchar('recipient_kind', { length: 30 }).notNull(),
   recipientScope: varchar('recipient_scope', { length: 500 }).notNull(),
   contentDigest: varchar('content_digest', { length: 64 }).notNull(),
