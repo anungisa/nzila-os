@@ -123,7 +123,7 @@ it('processes new obligations behind failing ones, including an escalation on a 
   expect(await getRow(oldProof.decisionId)).toMatchObject({ status: 'pending', attempts: 1, failure_code: 'PROOF_PENDING' })
   expect(await getRow(newProof.decisionId)).toMatchObject({ status: 'settled', audit_record_id: auditRecordId })
   expect(await processDecisionProofRegistry(system, 1, { inspect, settle })).toMatchObject({ attempted: 0 })
-  expect(settle).toHaveBeenCalledExactlyOnceWith(oldProof)
+  expect(settle).toHaveBeenCalledExactlyOnceWith(oldProof, { decisionId: oldProof.decisionId, leaseId: expect.any(String) })
 })
 
 it('persists quarantine, and distinguishes an earlier seal from a newly acknowledged ledger receipt', async () => {
@@ -146,7 +146,7 @@ it('persists quarantine, and distinguishes an earlier seal from a newly acknowle
   expect(outcome).toMatchObject({ quarantined: 1, settled: 1 })
   expect(await getRow(bad.decisionId)).toMatchObject({ status: 'quarantined', failure_code: 'LEDGER_RECORD_CONFLICT' })
   expect(await getRow(good.decisionId)).toMatchObject({ status: 'settled', audit_record_id: auditRecordId })
-  expect(settle).toHaveBeenCalledExactlyOnceWith(good)
+  expect(settle).toHaveBeenCalledExactlyOnceWith(good, { decisionId: good.decisionId, leaseId: expect.any(String) })
   await expect(db.query("DELETE FROM ue_decision_proof_obligations WHERE decision_id = $1", [bad.decisionId])).rejects.toThrow('UE_DECISION_PROOF_OBLIGATION_RETAINED')
   await expect(db.exec(readFileSync(new URL('../../../db/migrations-platform/0130_decision_proof_obligations.rollback.sql', import.meta.url), 'utf8')))
     .rejects.toThrow('UE_DECISION_PROOF_OBLIGATION_ROLLBACK_REFUSES_RETAINED_ROWS')

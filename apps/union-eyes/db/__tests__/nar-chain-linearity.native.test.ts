@@ -5,10 +5,13 @@
  *
  * Opt-in with UE_NAR_CHAIN_NATIVE_PROOF=1 (needs Docker). A skipped run is not evidence.
  */
+import { createHash, randomUUID } from 'node:crypto'
+import { authorizePlatformDecision } from '../../lib/audit/platform-decision-obligation'
+import { getDecisionType } from '@nzila/decision-core'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import type { DecisionProofAdapterRequest, DecisionRecord } from '@nzila/decision-core'
+import type { DecisionProofAdapterRequest } from '@nzila/decision-core'
 import type { NarProofAdapterOptions } from '@nzila/nar'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import pg from 'pg'
@@ -18,6 +21,7 @@ import { createPlatformNarProofAdapter, NarChainReconciliationRequiredError, nar
 
 const adapter = vi.hoisted(() => ({
   db: undefined as ReturnType<typeof drizzle> | undefined,
+  workerDb: undefined as ReturnType<typeof drizzle> | undefined,
   signingSecret: vi.fn(async () => 'synthetic-native-nar-signing-secret'),
   storage: vi.fn(async () => ({
     type: 'azure_blob' as const, uri: 'https://example.invalid/synthetic-nar-storage',
@@ -29,6 +33,11 @@ vi.mock('@nzila/db/platform', () => ({
   platformDb: {
     transaction: (...args: Parameters<ReturnType<typeof drizzle>['transaction']>) => adapter.db!.transaction(...args),
   },
+}))
+// Dedicated owned native worker transport; the signing admission implementation and SQL remain real.
+vi.mock('@/db/system-context-storage', () => ({ getActiveSystemDb: () => undefined }))
+vi.mock('@/lib/db/system-transaction-scope', () => ({
+ withSystemContext: (work: (tx: unknown) => Promise<unknown>) => adapter.workerDb!.transaction(work),
 }))
 vi.mock('@nzila/nar', async (original) => {
   const actual = await original<typeof import('@nzila/nar')>()
@@ -44,6 +53,9 @@ vi.mock('@nzila/nar', async (original) => {
 const native = process.env.UE_NAR_CHAIN_NATIVE_PROOF === '1' ? describe : describe.skip
 const root = path.resolve(__dirname, '../../../..')
 
+const fixtureUuid = (value: string) => {
+ const hash=createHash('sha256').update(value).digest('hex');return `${hash.slice(0,8)}-${hash.slice(8,12)}-4${hash.slice(13,16)}-8${hash.slice(17,20)}-${hash.slice(20,32)}`
+}
 const historicalPartitions = [
   { org: 'org-h', issue: 'fork', links: [['h0', null], ['h1-a', 'h0'], ['h1-b', 'h0']] },
   { org: 'org-missing', issue: 'missing_predecessor', links: [['orphan', 'foreign-tip']] },
@@ -54,16 +66,7 @@ const historicalPartitions = [
   ] },
 ] satisfies { org: string; issue: string; links: [string, string | null][] }[]
 
-const context = {
-  decisionType: 'union.case.escalated',
-  actionType: 'escalate',
-} as DecisionProofAdapterRequest
-const proofDecision = (organizationId: string, id: string): DecisionRecord => ({
-  id, organizationId, domain: 'labour', resourceType: 'case', resourceId: 'synthetic-case',
-  actor: { id: 'synthetic-actor', type: 'user' }, input: { fixture: true },
-  policy: { id: 'synthetic-policy', version: '1', domain: 'labour' },
-  outcome: { status: 'approved' }, createdAt: '2026-12-10T12:00:00Z',
-})
+const context = { decisionType: 'union.case.escalated', actionType: 'case:escalate', entry: getDecisionType('union.case.escalated')! } satisfies DecisionProofAdapterRequest
 
 native('platform NAR chain linearity on disposable PostgreSQL', () => {
   const image = 'pgvector/pgvector:0.8.1-pg16@sha256:33198da2828a14c30348d2ccb4750833d5ed9a44c88d840a0e523d7417120337'
@@ -71,6 +74,7 @@ native('platform NAR chain linearity on disposable PostgreSQL', () => {
   let created = false
   let pool: pg.Pool
   let adapterSql: ReturnType<typeof postgres>
+  let workerSql: ReturnType<typeof postgres>
   let seq = 0
 
   const record = (org: string, hash: string, previous: string | null) => {
@@ -112,6 +116,32 @@ native('platform NAR chain linearity on disposable PostgreSQL', () => {
   const successors = async (org: string, previous: string) =>
     (await pool.query('SELECT nar_hash FROM audit_records WHERE organization_id=$1 AND previous_hash=$2', [org, previous])).rows
 
+  async function admitted(orgLabel: string, identity: string) {
+    const organizationId=fixtureUuid(orgLabel), claimId=fixtureUuid(identity)
+    const envelope=authorizePlatformDecision('union.case.escalated',identity,{
+      organizationId, resourceId:claimId, actionType:context.actionType,
+      actor:{id:'synthetic-actor',type:'user',authorityScope:['case:escalate']},authorityScope:['case:escalate'],
+      input:{caseId:claimId,reason:'synthetic-native-escalation'},
+      policy:{id:'labour.case.escalation',version:'1.0.0',domain:'labour'},
+    },{operation:'POST /native-fixture'})
+    const client=await pool.connect()
+    try {
+      await client.query('BEGIN')
+      await client.query('INSERT INTO organizations VALUES($1) ON CONFLICT DO NOTHING',[organizationId])
+      await client.query("INSERT INTO claims VALUES($1,$2,'resolved','escalated_to_grievance',$3)",
+        [claimId,organizationId,JSON.stringify({escalationDecisionProof:envelope})])
+      await client.query('SET LOCAL ROLE union_eyes_runtime')
+      await client.query("SELECT set_config('app.current_org_id',$1,true),set_config('app.current_user_id','synthetic-actor',true)",[organizationId])
+      await client.query(`INSERT INTO ue_decision_proof_obligations(decision_id,organization_id,claim_id,operation,actor_id,envelope,envelope_sha256)
+        VALUES($1,$2,$3,'escalation','synthetic-actor',$4,$5)`,[envelope.decisionId,organizationId,claimId,envelope,envelope.envelopeDigest])
+      await client.query('COMMIT')
+    } finally {await client.query('ROLLBACK');client.release()}
+    const lease={decisionId:envelope.decisionId,leaseId:randomUUID()}
+    await pool.query(`UPDATE ue_decision_proof_obligations SET status='processing',attempts=1,lease_id=$2,
+      lease_expires_at=statement_timestamp()+interval '5 minutes' WHERE decision_id=$1`,[lease.decisionId,lease.leaseId])
+    return {envelope,lease,proof:createPlatformNarProofAdapter(lease)}
+  }
+
   beforeAll(async () => {
     vi.stubEnv('NAR_SIGNING_KEY_ID', 'nar-default')
     vi.stubEnv('NAR_SIGNING_SECRET', 'synthetic-native-nar-signing-secret')
@@ -129,19 +159,31 @@ native('platform NAR chain linearity on disposable PostgreSQL', () => {
     const migrate = (file: string) => pool.query(readFileSync(path.join(root, 'migrations/platform', file), 'utf8'))
     await migrate('20260501_nar_audit_records.sql')
     for (const { org, links } of historicalPartitions)
-      for (const [hash, previous] of links) await insertHistorical(org, hash, previous)
+      for (const [hash, previous] of links) { await insertHistorical(org, hash, previous); await insertHistorical(fixtureUuid(org), `${org}-${hash}`, previous ? `${org}-${previous}` : null) }
     await insertHistorical('org-foreign', 'foreign-tip', null)
+    await insertHistorical(fixtureUuid('org-foreign'), 'foreign-admission-tip', null)
     await migrate('20260502_nar_phase3_hardening.sql')
     await migrate('20261210_nar_chain_linearity.sql')
     await migrate('20261211_nar_chain_slots.sql')
     await pool.query('CREATE ROLE test_nar_insert_only NOLOGIN; GRANT SELECT, INSERT ON audit_records TO test_nar_insert_only')
     adapterSql = postgres({ ...connection, username: 'postgres', max: 3 })
     adapter.db = drizzle(adapterSql)
+    // Minimal source-parent fixture, not canonical bootstrap qualification. Real0130 guards, RLS and role grants apply.
+    await pool.query(`CREATE ROLE union_eyes_runtime NOLOGIN; CREATE ROLE union_eyes_system LOGIN PASSWORD 'synthetic-only';
+      CREATE TABLE public.organizations(id uuid PRIMARY KEY);
+      CREATE TABLE public.claims(claim_id uuid PRIMARY KEY, organization_id uuid NOT NULL REFERENCES organizations,
+        status text NOT NULL, resolution_outcome text, metadata jsonb NOT NULL);
+      CREATE FUNCTION public.ue_case_domain_row_current(xid) RETURNS boolean LANGUAGE SQL
+        AS 'SELECT $1::text = pg_current_xact_id()::text';
+      GRANT SELECT ON public.claims TO union_eyes_runtime`)
+    await pool.query(readFileSync(path.join(root, 'apps/union-eyes/db/migrations-platform/0130_decision_proof_obligations.sql'), 'utf8'))
+    workerSql=postgres({ ...connection, username:'union_eyes_system', max:3 })
+    adapter.workerDb=drizzle(workerSql)
   }, 120_000)
 
   afterAll(async () => {
     try {
-      await Promise.all([adapterSql?.end({ timeout: 5 }), pool?.end()])
+      await Promise.all([adapterSql?.end({ timeout: 5 }), workerSql?.end({ timeout: 5 }), pool?.end()])
     } finally {
       try {
         if (created) execFileSync('docker', ['rm', '--force', name], { stdio: 'pipe' })
@@ -244,30 +286,41 @@ native('platform NAR chain linearity on disposable PostgreSQL', () => {
   it.each(historicalPartitions)('requires reconciliation for $issue in $org before signing or storage', async ({ org, issue }) => {
     adapter.signingSecret.mockClear()
     adapter.storage.mockClear()
-    const before = await partition(org)
-    const result = createPlatformNarProofAdapter().createProof(proofDecision(org, `refused-${org}`), context)
+    const before = await partition(fixtureUuid(org))
+    const fixture=await admitted(org, `refused-${org}`)
+    const result = fixture.proof.createProof(fixture.envelope.decision, context)
     await expect(result).rejects.toBeInstanceOf(NarChainReconciliationRequiredError)
     await expect(result).rejects.toMatchObject({ code: 'NAR_CHAIN_RECONCILIATION_REQUIRED', issue })
     expect(adapter.signingSecret).not.toHaveBeenCalled()
     expect(adapter.storage).not.toHaveBeenCalled()
-    expect(await partition(org)).toEqual(before)
+    expect(await partition(fixtureUuid(org))).toEqual(before)
+  })
+
+  it('refuses a forged lease or changed decision through the actual restricted worker connection',async()=>{
+    const fixture=await admitted('org-admission-negative','native-admission-negative')
+    adapter.signingSecret.mockClear();adapter.storage.mockClear()
+    await expect(createPlatformNarProofAdapter({...fixture.lease,leaseId:randomUUID()})
+      .createProof(fixture.envelope.decision,context)).rejects.toThrow('LEASE_NOT_CURRENT')
+    await expect(fixture.proof.createProof({...fixture.envelope.decision,input:{caseId:'manufactured-history'}},context))
+      .rejects.toThrow('BINDING_INVALID')
+    expect(adapter.signingSecret).not.toHaveBeenCalled();expect(adapter.storage).not.toHaveBeenCalled()
+    expect(await partition(fixtureUuid('org-admission-negative'))).toHaveLength(0)
   })
 
   it('refuses an unsupported historical tip and serializes healthy authenticated appends', async () => {
-    const proof = createPlatformNarProofAdapter()
-    const historical = await partition('org-foreign')
-    await expect(proof.createProof(proofDecision('org-foreign', 'foreign-extension'), context))
+    const historical = await partition(fixtureUuid('org-foreign'))
+    const foreign=await admitted('org-foreign','foreign-extension')
+    await expect(foreign.proof.createProof(foreign.envelope.decision, context))
       .rejects.toMatchObject({ code: 'NAR_CHAIN_RECONCILIATION_REQUIRED', issue: 'tip_unverified' })
-    expect(await partition('org-foreign')).toEqual(historical)
-    const genesis = await proof.createProof(proofDecision('org-adapter', 'native-genesis'), context)
+    expect(await partition(fixtureUuid('org-foreign'))).toEqual(historical)
+    const admittedGenesis=await admitted('org-adapter','native-genesis')
+    const genesis=await admittedGenesis.proof.createProof(admittedGenesis.envelope.decision,context)
     expect(genesis.previousHash ?? null).toBeNull()
-    const [left, right] = await Promise.all([
-      proof.createProof(proofDecision('org-adapter', 'native-left'), context),
-      proof.createProof(proofDecision('org-adapter', 'native-right'), context),
-    ])
+    const [a,b]=await Promise.all([admitted('org-adapter','native-left'),admitted('org-adapter','native-right')])
+    const [left,right]=await Promise.all([a.proof.createProof(a.envelope.decision,context),b.proof.createProof(b.envelope.decision,context)])
     const [next, tip] = left.previousHash === genesis.hash ? [left, right] : [right, left]
     expect(next.previousHash).toBe(genesis.hash)
     expect(tip.previousHash).toBe(next.hash)
-    expect(await partition('org-adapter')).toHaveLength(3)
+    expect(await partition(fixtureUuid('org-adapter'))).toHaveLength(3)
   })
 })

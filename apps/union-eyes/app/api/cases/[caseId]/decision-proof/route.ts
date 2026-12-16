@@ -53,7 +53,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ cas
       const value = metadata[ENVELOPES[stage]]
       const settlement = registered?.get(stage) ?? platformDecisionCaseConflict(value, {
         ...scope, decisionType: CASE_PROOF_TYPES[stage],
-      }) ?? await inspectPlatformDecisionProof(value)
+      }) ?? await inspectPlatformDecisionProof(value, { requireProviderObject: true })
       const canonical = await inspectCanonicalCaseProof(found.canonicalProofs, stage, scope)
       if (canonical && settlement) {
         decisions.push({ stage, storage: 'conflicting', state: 'reconciliation_required', status: 'reconciliation_required', decisionId: null, resubmissionRequired: false })

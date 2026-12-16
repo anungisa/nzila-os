@@ -9,8 +9,7 @@
 
 import { recordIntakeProcedureReviewIn } from '@/lib/procedural-rules/grievance-procedure';
 import { NextResponse } from 'next/server';
-import { createPlatformNarProofAdapter } from '@/lib/audit/platform-nar-proof';
-import { authorizePlatformDecision, inspectPlatformDecisionProof, platformDecisionCaseConflict, PlatformDecisionNotAuthorized, settlePlatformDecisionProof, settledDecision, type PlatformDecisionEnvelope } from '@/lib/audit/platform-decision-obligation';
+import { authorizePlatformDecision, inspectPlatformDecisionProof, platformDecisionCaseConflict, PlatformDecisionNotAuthorized, settledDecision, type PlatformDecisionEnvelope } from '@/lib/audit/platform-decision-obligation';
 import { decisionProofRegistryEnabled } from '@/lib/audit/decision-proof-registry-mode';
 import { enqueueDecisionProof } from '@/lib/audit/decision-proof-registry';
 import { decisionProofRegistryPresentIn, inspectRegisteredCaseProofs } from '@/lib/audit/decision-proof-registry-runtime';
@@ -44,7 +43,6 @@ import { ensureOwnDirectoryProfile } from '@/lib/members/own-directory-profile';
 
 export const dynamic = 'force-dynamic';
 
-const narProofAdapter = createPlatformNarProofAdapter();
 
 /** Rolls the filing transaction back when the verified-authority policy evaluation refuses the intake. */
 class IntakeDecisionRefused extends Error {
@@ -129,7 +127,7 @@ async function handleIntake(request: Request) {
       }
       data.memberId = userId;
     }
-    const proofAdapter = canonical ? canonicalNarProofAdapter : narProofAdapter;
+    const proofAdapter = canonicalNarProofAdapter;
     // The decision is only ever evaluated with the authority the filing transaction has verified for this actor
     // (requireCaseFilingCapacity). No proof is written before that verification: the approved proof is finalized inside
     // the filing transaction (canonical), or the filing commits a proof obligation that is settled idempotently in the
@@ -180,7 +178,6 @@ async function handleIntake(request: Request) {
       const recover = async (existing: Pick<typeof claims.$inferSelect, 'claimId' | 'claimNumber' | 'metadata'>) => {
         const scope = { organizationId: orgId, claimId: existing.claimId };
         const registryPresent = await decisionProofRegistryPresentIn(tx);
-        if (registry && !registryPresent) throw new Error('UE_DECISION_PROOF_REGISTRY_NOT_INSTALLED');
         const canonicalProofs = canonical ? await readCanonicalCaseProofsIn(tx, scope) : [];
         return { kind: 'replay' as const, existing, registryPresent, canonicalProofs };
       };
@@ -198,6 +195,10 @@ async function handleIntake(request: Request) {
           witnessDetails: claims.witnessDetails }).from(claims)
           .where(and(eq(claims.idempotencyHash, legacyHash), eq(claims.organizationId, orgId))).limit(1);
         if (legacy && legacyIntakeMatches(legacy, data, severity)) return recover(legacy);
+      }
+
+      if (!canonical && (!registry || !await decisionProofRegistryPresentIn(tx))) {
+        throw new Error('UE_DECISION_PROOF_DURABLE_ENROLLMENT_NOT_ADMITTED');
       }
 
       // The claim id is chosen here so the decision is evaluated, and its envelope frozen, against the real resource.
@@ -283,8 +284,9 @@ async function handleIntake(request: Request) {
       return { kind: 'created' as const, claim: newClaim, canonicalDecision, envelope, isFirst: memberCases.length <= 1 };
     }).catch(async (error: unknown) => {
       if (!(error instanceof IntakeDecisionRefused)) throw error;
-      // The refusal is recorded under its own semantics (a rejected outcome), never as an approval.
-      const refusal = await finalizeIntake('pending', error.evaluation.authority.granted);
+      // A noncanonical refusal is an unfinalized evaluation, not authority to mint historical proof.
+      // Canonical refusal recording keeps its existing governed adapter and does not create a case.
+      const refusal = canonical ? await finalizeIntake('pending', error.evaluation.authority.granted) : error.evaluation;
       return { kind: 'refused' as const, refusal };
     });
 
@@ -294,6 +296,7 @@ async function handleIntake(request: Request) {
           error: 'DECISION_VALIDATION_FAILED',
           message: 'Decision validation failed before case creation.',
           decision: outcome.refusal.decision,
+          ...('finalized' in outcome.refusal ? { finalized: false } : {}),
         },
         { status: 422 },
       );
@@ -354,8 +357,8 @@ async function handleIntake(request: Request) {
 
     // An enrolled obligation belongs to the leased worker, not this request.
     if (!canonicalDecision) {
-      const settlement = registry && outcome.envelope ? { status: 'pending' as const, decisionId: outcome.envelope.decisionId }
-        : await settlePlatformDecisionProof(outcome.envelope);
+      if (!outcome.envelope) throw new Error('UE_DECISION_PROOF_ENVELOPE_REQUIRED');
+      const settlement = { status: 'pending' as const, decisionId: outcome.envelope.decisionId };
       return intakeResponse({ claimId: claim.claimId, claimNumber: claim.claimNumber, filing: 'committed',
         decision: settlement ? settledDecision(settlement) ?? outcome.envelope?.decision ?? null : null, settlement,
         sealedInFiling: false });

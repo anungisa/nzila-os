@@ -99,7 +99,7 @@ describe('GET /api/cases/[caseId]/decision-proof (CR-15)', () => {
     m.registered.mockResolvedValue(new Map([['intake', { status: 'reconciliation_required', decisionId: 'registered', reason: 'private operator reason' }]]))
     const body = await (await call()).json()
     expect(m.registered).toHaveBeenCalledExactlyOnceWith('org-1', caseId)
-    expect(m.inspect).toHaveBeenCalledExactlyOnceWith({ committed: 'escalation' })
+    expect(m.inspect).toHaveBeenCalledExactlyOnceWith({ committed: 'escalation' }, { requireProviderObject: true })
     expect(body.decisions).toEqual([
       expect.objectContaining({ stage: 'intake', state: 'reconciliation_required', decisionId: 'registered' }),
       expect.objectContaining({ stage: 'escalation', state: 'pending' }),

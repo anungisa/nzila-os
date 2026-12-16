@@ -16,7 +16,7 @@ vi.mock('@/lib/logger', () => ({ logger: m.logger }))
 import { createHash } from 'node:crypto'
 import { canonicalStringify, createNarRecord } from '@nzila/nar'
 import {
-  authorizePlatformDecision, ensurePlatformDecisionProof, inspectPlatformDecisionProof, platformDecisionId,
+  authorizePlatformDecision, inspectPlatformDecisionProof, platformDecisionId,
   platformDecisionObligation, PlatformDecisionNotAuthorized, readPlatformDecisionEnvelope, settlePlatformDecisionProof,
   proofSettlementStatus, settledDecision, type PlatformDecisionEnvelope,
 } from '../platform-decision-obligation'
@@ -29,6 +29,9 @@ const request = (scope = ['case:escalate']) => ({
   policy: { id: 'labour.case.escalation', version: '1.0.0', domain: 'labour' as const },
 })
 const authorize = () => authorizePlatformDecision('union.case.escalated', 'case-1', request(), { operation: 'POST /test' })
+const lease = { decisionId: 'fixture-decision', leaseId: 'fixture-lease' }
+// This suite mocks the platform adapter; independent DB-current admission is tested separately.
+const ensurePlatformDecisionProof = (envelope: PlatformDecisionEnvelope) => settlePlatformDecisionProof(envelope, lease)
 const obligation = platformDecisionObligation('union.case.escalated', 'case-1')
 // A deliberately loose view of a decoded envelope, for tampering with fields the reader must reject.
 type Tamperable = { outcomeDigest: string; decision: { id: string; input: Record<string, unknown>; outcome: Record<string, unknown>; actor: { id: string } } }
@@ -104,7 +107,7 @@ describe('platform decision envelope (CR-12)', () => {
     const envelope = JSON.parse(JSON.stringify(authorize()))
     mutate(envelope)
     expect(readPlatformDecisionEnvelope(envelope)).toMatchObject({ kind: 'tampered', reason })
-    expect(await settlePlatformDecisionProof(envelope)).toMatchObject({ status: 'reconciliation_required', reason })
+    expect(await settlePlatformDecisionProof(envelope, lease)).toMatchObject({ status: 'reconciliation_required', reason })
     expect(m.createProof).not.toHaveBeenCalled()
   })
 
@@ -142,10 +145,10 @@ describe('settlement of the committed envelope', () => {
     expect(m.createProof.mock.calls[0][0].actor.authorityScope).toEqual(['case:escalate'])
   })
 
-  it('accepts an existing ledger record only when every binding, the payload and the signature match', async () => {
+  it('inspects an existing ledger seal only when every binding, the payload and the signature match', async () => {
     const envelope = authorize()
     m.rows.push([await ledgerRow(envelope)])
-    expect(await ensurePlatformDecisionProof(envelope)).toMatchObject({
+    expect(await inspectPlatformDecisionProof(envelope)).toMatchObject({
       status: 'already_recorded', auditRecordId: 'audit-1', sealVerification: 'current_key', decision: envelope.decision })
     expect(m.createProof).not.toHaveBeenCalled()
   })
@@ -197,7 +200,7 @@ describe('settlement of the committed envelope', () => {
   it('requires reconciliation for a valid historical record when the exact key is unavailable', async () => {
     const envelope = authorize()
     m.rows.push([await ledgerRow(envelope, historicalKeyId, historicalSecret)])
-    await expect(settlePlatformDecisionProof(envelope)).resolves.toMatchObject({
+    await expect(settlePlatformDecisionProof(envelope, lease)).resolves.toMatchObject({
       status: 'reconciliation_required', reason: 'LEDGER_SIGNING_KEY_UNAVAILABLE', mismatches: ['keyId'],
     })
     expect(m.getSecret).not.toHaveBeenCalled()
@@ -216,17 +219,17 @@ describe('settlement of the committed envelope', () => {
     expect(m.getSecret).toHaveBeenCalledExactlyOnceWith('nar-signing-secret', { version: historicalKeyId })
   })
 
-  it('verifies the record a concurrent settlement wrote when it wins the unique decision id', async () => {
+  it('refuses a concurrent winner that has a valid ledger seal but no immutable provider reference', async () => {
     const envelope = authorize()
     m.rows.push([], [await ledgerRow(envelope)])
     m.createProof.mockRejectedValueOnce(Object.assign(new Error('duplicate'), { cause: { code: '23505' } }))
-    expect(await ensurePlatformDecisionProof(envelope)).toMatchObject({ status: 'already_recorded', auditRecordId: 'audit-1' })
+    expect(await ensurePlatformDecisionProof(envelope)).toMatchObject({ status: 'reconciliation_required', reason: 'PROVIDER_OBJECT_IMMUTABLE_REFERENCE_REQUIRED' })
   })
 
   it('surfaces a chain admission refusal as reconciliation instead of a transport retry', async () => {
     const envelope = authorize()
     m.createProof.mockRejectedValueOnce(new NarChainReconciliationRequiredError('disconnected'))
-    await expect(settlePlatformDecisionProof(envelope)).resolves.toMatchObject({
+    await expect(settlePlatformDecisionProof(envelope, lease)).resolves.toMatchObject({
       status: 'reconciliation_required', reason: 'NAR_CHAIN_RECONCILIATION_REQUIRED', mismatches: ['disconnected'],
     })
   })
@@ -234,7 +237,7 @@ describe('settlement of the committed envelope', () => {
   it('leaves the envelope pending, without throwing, when the platform ledger is unavailable', async () => {
     const envelope = authorize()
     m.createProof.mockRejectedValueOnce(new Error('platform ledger unavailable'))
-    expect(await settlePlatformDecisionProof(envelope)).toEqual({ status: 'pending', decisionId: envelope.decisionId })
+    expect(await settlePlatformDecisionProof(envelope, lease)).toEqual({ status: 'pending', decisionId: envelope.decisionId })
     expect(m.logger.error).toHaveBeenCalledExactlyOnceWith(
       'Platform decision proof pending after commit', undefined, { decisionId: envelope.decisionId },
     )
@@ -247,4 +250,17 @@ describe('settlement of the committed envelope', () => {
     expect(await inspectPlatformDecisionProof(envelope)).toMatchObject({ status: 'already_recorded' })
     expect(m.createProof).not.toHaveBeenCalled()
   })
+})
+
+it('never signs a complete self-hashed envelope without a committed lease', async () => {
+  const envelope = authorize()
+  expect(await settlePlatformDecisionProof(envelope)).toMatchObject({ status: 'reconciliation_required', reason: 'UNAUTHENTICATED_METADATA_WITHOUT_LEDGER_RECORD' })
+  expect(m.createProof).not.toHaveBeenCalled()
+})
+
+it('requires provider verification for a leased existing-ledger receipt', async () => {
+ const envelope=authorize()
+ m.rows.push([await ledgerRow(envelope)])
+ expect(await settlePlatformDecisionProof(envelope, lease)).toMatchObject({ status:'reconciliation_required', reason:'PROVIDER_OBJECT_IMMUTABLE_REFERENCE_REQUIRED' })
+ expect(m.createProof).not.toHaveBeenCalled()
 })

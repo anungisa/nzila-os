@@ -13,7 +13,7 @@ import { CASE_HANDLER_ROLES } from '@/lib/cases/case-role-access';
 
 import { NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
-import { authorizePlatformDecision, inspectPlatformDecisionProof, platformDecisionCaseConflict, PlatformDecisionNotAuthorized, settlePlatformDecisionProof, settledDecision, proofSettlementStatus, type PlatformDecisionSettlement } from '@/lib/audit/platform-decision-obligation';
+import { authorizePlatformDecision, inspectPlatformDecisionProof, platformDecisionCaseConflict, PlatformDecisionNotAuthorized, settledDecision, proofSettlementStatus, type PlatformDecisionSettlement } from '@/lib/audit/platform-decision-obligation';
 import { z } from 'zod';
 import { withApi } from '@/lib/api/framework';
 import { claims } from '@/db/schema';
@@ -131,7 +131,6 @@ export const POST = withApi(
         )).limit(1);
         if (!mirror) throw new EscalationRefused('The committed continuation requires reconciliation.');
         const registryPresent = await decisionProofRegistryPresentIn(tx);
-        if (registry && !registryPresent) throw new Error('UE_DECISION_PROOF_REGISTRY_NOT_INSTALLED');
         const readback = canonical ? await readCanonicalEscalationReceiptIn(tx, { organizationId: orgId, claimId: lockedClaim.claimId }) : null;
         return { kind: 'recovered' as const, claimId: lockedClaim.claimId, grievance: mirror, envelope: existingMeta.escalationDecisionProof,
           registryPresent, readback };
@@ -140,6 +139,9 @@ export const POST = withApi(
       if (!authorized) return { kind: 'not_found' as const };
       const [existing]=await tx.select({id:grievances.id}).from(grievances).where(eq(grievances.id,lockedClaim.claimId)).limit(1);
       if(existing)throw new EscalationRefused('A grievance already uses this case identity. Reconcile it before escalating.');
+      if (!canonical && (!registry || !await decisionProofRegistryPresentIn(tx))) {
+        throw new Error('UE_DECISION_PROOF_DURABLE_ENROLLMENT_NOT_ADMITTED');
+      }
       // The canonical parent stays the original claim. This empty binding grants no
       // jurisdiction or party powers and cannot overwrite an adopted scope.
       await ensureCaseAuthorityScope(drizzleExecutor(tx),kernelDeps,{organizationId:actor.organizationId,caseId:lockedClaim.claimId,actorUserId:actor.userId});
@@ -291,7 +293,10 @@ export const POST = withApi(
       }
       settlement ??= platformDecisionCaseConflict(escalationResult.envelope, {
         organizationId: orgId, claimId, decisionType: 'union.case.escalated',
-      }) ?? await inspectPlatformDecisionProof(escalationResult.envelope);
+      }) ?? await inspectPlatformDecisionProof(escalationResult.envelope, { requireProviderObject: true });
+      if (settlement?.status === 'pending' && !escalationResult.registryPresent) {
+        settlement = { status: 'reconciliation_required', decisionId: settlement.decisionId, reason: 'UNAUTHENTICATED_METADATA_WITHOUT_LEDGER_RECORD' };
+      }
       if (escalationReceipt && settlement) {
         escalationReceipt = null;
         settlement = { status: 'reconciliation_required', decisionId: null, reason: 'ESCALATION_PROOF_SOURCES_CONFLICT' };
@@ -300,8 +305,7 @@ export const POST = withApi(
         settlement = { status: 'reconciliation_required', decisionId: null, reason: 'ESCALATION_ENVELOPE_MISSING' };
       }
     } else if (escalationResult.kind === 'committed' && escalationResult.envelope) {
-      settlement = registry ? { status: 'pending', decisionId: escalationResult.envelope.decisionId }
-        : await settlePlatformDecisionProof(escalationResult.envelope);
+      settlement = { status: 'pending', decisionId: escalationResult.envelope.decisionId };
     }
     const evidence = settlement ? proofSettlementStatus(settlement) : recovered && canonical
       ? escalationReceipt ? { state: 'verified', status: 'recorded', decisionId: escalationReceipt.decisionId, auditRecordId: escalationReceipt.proofAuditId }

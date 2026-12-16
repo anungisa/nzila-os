@@ -116,10 +116,10 @@ async function loadRoute() {
 describe('cases/intake route', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', undefined);
+    vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', 'dual');
     m.enqueue.mockResolvedValue(undefined);
     m.registered.mockResolvedValue(new Map());
-    m.registryPresent.mockResolvedValue(false);
+    m.registryPresent.mockResolvedValue(true);
     m.canonicalRead.mockResolvedValue([]);
     m.canonicalInspect.mockResolvedValue(null);
     m.canonical.mockReturnValue(false);
@@ -333,11 +333,12 @@ describe('cases/intake route', () => {
         outcome: { status: 'approved' } } });
     const { readPlatformDecisionEnvelope } = await import('@/lib/audit/platform-decision-obligation');
     expect(readPlatformDecisionEnvelope(envelope).kind).toBe('envelope');
-    expect(m.settlePlatformDecisionProof).toHaveBeenCalledWith(envelope);
-    expect(response.status).toBe(201);
+    expect(m.enqueue).toHaveBeenCalledWith(expect.anything(), expect.anything(), envelope);
+    expect(m.settlePlatformDecisionProof).not.toHaveBeenCalled();
+    expect(response.status).toBe(202);
     expect(payload).toMatchObject({ filing: { state: 'committed' },
-      evidence: { state: 'verified', decisionId: envelope.decisionId, statusUrl: '/api/cases/claim_1/decision-proof' },
-      proofSettlement: { state: 'verified', status: 'recorded', decisionId: envelope.decisionId } });
+      evidence: { state: 'pending', decisionId: envelope.decisionId, statusUrl: '/api/cases/claim_1/decision-proof' },
+      proofSettlement: { state: 'pending', status: 'pending', decisionId: envelope.decisionId } });
     expect(m.enforceDecision).not.toHaveBeenCalled();
   });
 
@@ -348,7 +349,7 @@ describe('cases/intake route', () => {
       decisionId: e.decisionId, auditRecordId: 'audit-1', decision: e.decision, sealVerification: 'current_key' }));
     const response = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
     const payload = await response.json();
-    expect(response.status).toBe(201);
+    expect(response.status).toBe(202);
     expect(payload.decision).toMatchObject({ id: payload.evidence.decisionId, outcome: { status: 'approved' } });
   });
 
@@ -375,7 +376,7 @@ describe('cases/intake route', () => {
     expect(replay.status).toBe(200);
     expect((await replay.json()).proofSettlement).toMatchObject({ state: 'verified', decisionId: obligation.decisionId });
     // The original committing request settled once; replay only verifies the persisted historical receipt.
-    expect(m.settlePlatformDecisionProof).toHaveBeenCalledOnce();
+    expect(m.settlePlatformDecisionProof).not.toHaveBeenCalled();
     expect(m.inspectPlatformDecisionProof).toHaveBeenCalledWith(obligation, { requireProviderObject: true });
     expect(m.createClaim).toHaveBeenCalledOnce();
   });
@@ -513,9 +514,20 @@ describe('cases/intake route', () => {
       const { POST } = await loadRoute();
       m.selectClaimRows.push([], [legacyRow(overrides)]);
       const response = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
-      expect(response.status).toBe(201);
+      expect(response.status).toBe(202);
       expect(m.createClaim).toHaveBeenCalledOnce();
     });
+  });
+
+  it.each(['legacy', 'dual'])('refuses a new filing without durable enrollment (%s)', async mode => {
+    vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', mode);
+    m.registryPresent.mockResolvedValue(mode === 'legacy');
+    const { POST } = await loadRoute();
+    const response = await POST(new Request('http://localhost/api/cases/intake', { method: 'POST', body: '{}' }));
+    expect(response.status).toBe(500);
+    expect(m.createClaim).not.toHaveBeenCalled();
+    expect(m.enqueue).not.toHaveBeenCalled();
+    expect(m.settlePlatformDecisionProof).not.toHaveBeenCalled();
   });
 
   it('returns 403 when entitlement check fails', async () => {
@@ -531,12 +543,10 @@ describe('cases/intake route', () => {
     expect([400, 403, 500]).toContain(response.status);
   });
 
-  it('returns 422, files nothing and records only a refusal when the verified-authority evaluation refuses', async () => {
+  it('returns an unfinalized 422 without signing history when the verified-authority evaluation refuses', async () => {
     const { POST } = await loadRoute();
     m.selectClaimRows.push([]);
     m.validateIntakeRequest().data.title = '';
-    m.enforceDecision.mockImplementationOnce(async (request) => ({ allowed: false,
-      decision: { id: 'refusal', outcome: { status: 'rejected' }, input: request.input } }));
 
     const response = await POST(new Request('http://localhost/api/cases/intake', {
       method: 'POST',
@@ -548,7 +558,7 @@ describe('cases/intake route', () => {
     expect(m.txLog).toEqual(['capacity', 'lock', 'lock', 'select', 'select']);
     expect(m.createClaim).not.toHaveBeenCalled();
     expect(m.persistAtomicAudit).not.toHaveBeenCalled();
-    expect(m.enforceDecision).toHaveBeenCalledOnce();
+    expect(m.enforceDecision).not.toHaveBeenCalled();
   });
 
   it('creates intake successfully and returns submitted status', async () => {
@@ -561,7 +571,7 @@ describe('cases/intake route', () => {
       body: JSON.stringify({ any: 'thing' }),
     }));
     const payload = await response.json();
-    expect(response.status).toBe(201);
+    expect(response.status).toBe(202);
     expect(payload).toMatchObject({ success: true, status: 'submitted', claimId: 'claim_1' });
     expect(m.persistAtomicAudit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       action: 'claim.create',

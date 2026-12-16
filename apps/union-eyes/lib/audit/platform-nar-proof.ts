@@ -11,6 +11,7 @@ import { createNarProofAdapter, getNarSigningSecret, type NarRecord } from '@nzi
 import { platformDb } from '@nzila/db/platform'
 import { auditRecords } from '@nzila/db/schema'
 import { and, eq, sql } from 'drizzle-orm'
+import type { DecisionProofSigningLease } from './decision-proof-signing-admission'
 import { authenticatePlatformNarRow } from './platform-nar-record'
 
 type PlatformTx = Parameters<Parameters<typeof platformDb.transaction>[0]>[0]
@@ -123,20 +124,29 @@ function ledgerValues(record: NarRecord) {
   }
 }
 
-export function createPlatformNarProofAdapter(): DecisionProofAdapter {
+export function createPlatformNarProofAdapter(lease?: DecisionProofSigningLease): DecisionProofAdapter {
   return {
     // Read committed gives a writer waiting on the lock a fresh snapshot after the earlier holder commits.
-    createProof: (decision, context) => platformDb.transaction(async (tx) => {
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${narChainLockKey(decision.organizationId)}, 0))`)
-      return createNarProofAdapter({
-        keyId: process.env.NAR_SIGNING_KEY_ID,
-        getPreviousHash: (organizationId) => chainHead(tx, organizationId),
-        persistRecord: async (record) => {
-          await tx.insert(auditRecords).values(ledgerValues(record))
-          return { auditRecordId: record.id }
-        },
-        getSigningSecret: getNarSigningSecret,
-      }).createProof(decision, context)
-    }, { isolationLevel: 'read committed' }),
+    createProof: async (inputDecision, inputContext) => {
+      const decision = structuredClone(inputDecision)
+      const context = structuredClone(inputContext)
+      const { assertDecisionProofSigningAdmission } = await import('./decision-proof-signing-admission')
+      const admit = () => assertDecisionProofSigningAdmission(lease, decision, context)
+      await admit()
+      return platformDb.transaction(async (tx) => {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${narChainLockKey(decision.organizationId)}, 0))`)
+        return createNarProofAdapter({
+          keyId: process.env.NAR_SIGNING_KEY_ID,
+          beforePersistImmutableStorage: admit,
+          getPreviousHash: (organizationId) => chainHead(tx, organizationId),
+          persistRecord: async (record) => {
+            await admit()
+            await tx.insert(auditRecords).values(ledgerValues(record))
+            return { auditRecordId: record.id }
+          },
+          getSigningSecret: async () => { await admit(); return getNarSigningSecret() },
+        }).createProof(decision, context)
+      }, { isolationLevel: 'read committed' })
+    },
   }
 }

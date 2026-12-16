@@ -251,7 +251,7 @@ async function processLeased(row: Leased, ports: ProofPorts): Promise<Outcome> {
   if (!envelope) return { status: 'quarantined', code: 'OBLIGATION_BINDING_INVALID' }
   let checked = await ports.inspect(envelope)
   if (checked?.status === 'pending' && checked.decisionId === row.decisionId) {
-    const result = await ports.settle(envelope)
+    const result = await ports.settle(envelope, { decisionId: row.decisionId, leaseId: row.leaseId })
     if (result?.decisionId !== row.decisionId) return { status: 'quarantined', code: 'PROOF_SETTLEMENT_RECEIPT_INVALID' }
     checked = result.status === 'recorded' || result.status === 'already_recorded'
       ? await ports.inspect(envelope) : result

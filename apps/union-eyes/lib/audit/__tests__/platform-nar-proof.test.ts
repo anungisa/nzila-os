@@ -3,6 +3,7 @@ import type { DecisionProofAdapterRequest, DecisionRecord } from '@nzila/decisio
 import type { NarProofAdapterOptions, NarRecord } from '@nzila/nar'
 
 const m = vi.hoisted(() => ({
+  admission: vi.fn(),
   storage: vi.fn(),
   values: vi.fn(),
   geometry: vi.fn(),
@@ -11,6 +12,7 @@ const m = vi.hoisted(() => ({
   statements: [] as string[],
   records: [] as NarRecord[],
 }))
+vi.mock('../decision-proof-signing-admission', () => ({ assertDecisionProofSigningAdmission: m.admission }))
 const sqlText = (q: { queryChunks?: unknown[] }) =>
   (q.queryChunks ?? []).map((c) => (typeof c === 'object' && c && 'value' in c ? (c as { value: string[] }).value.join('') : '?')).join('')
 vi.mock('@nzila/db/platform', () => {
@@ -81,6 +83,7 @@ beforeEach(async () => {
   vi.clearAllMocks()
   vi.stubEnv('NAR_SIGNING_KEY_ID', 'nar-default')
   vi.stubEnv('NAR_SIGNING_SECRET', signingSecret)
+  m.admission.mockResolvedValue(undefined)
   m.records = []
   m.statements = []
   tip = await createNarRecord({
@@ -191,4 +194,28 @@ describe('platform NAR persistence service', () => {
     )
     expect(m.values).toHaveBeenCalledTimes(1)
   })
+})
+
+it('refuses signing before the chain or provider when trusted admission fails', async () => {
+ m.admission.mockRejectedValue(new Error('lease refused'))
+ await expect(createPlatformNarProofAdapter().createProof(decision, context)).rejects.toThrow('lease refused')
+ expect(m.geometry).not.toHaveBeenCalled()
+ expect(m.signingSecret).not.toHaveBeenCalled()
+ expect(m.storage).not.toHaveBeenCalled()
+ expect(m.values).not.toHaveBeenCalled()
+})
+
+it('rechecks a revoked or expired lease immediately before providerwrite', async () => {
+ m.admission.mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('lease expired'))
+ await expect(createPlatformNarProofAdapter().createProof(decision, context)).rejects.toThrow('lease expired')
+ expect(m.storage).not.toHaveBeenCalled()
+ expect(m.values).not.toHaveBeenCalled()
+})
+
+it('refuses ledger persistence when admission expires after providerwrite; leaves reconciliation outstanding', async () => {
+ m.admission.mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined)
+  .mockRejectedValueOnce(new Error('lease expired'))
+ await expect(createPlatformNarProofAdapter().createProof(decision, context)).rejects.toThrow('lease expired')
+ expect(m.storage).toHaveBeenCalledOnce()
+ expect(m.values).not.toHaveBeenCalled()
 })

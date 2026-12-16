@@ -47,8 +47,8 @@ function selection(rows:unknown[]){
 const tx={select:m.select,insert:m.insert,update:m.update}
 beforeEach(()=>{
  vi.clearAllMocks();m.actor.mockResolvedValue({userId:staff,organizationId:org,role:'steward'})
- vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', undefined);m.enqueue.mockResolvedValue(undefined);m.registered.mockResolvedValue(new Map())
- registryPresent.mockResolvedValue(false)
+ vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', 'dual');m.enqueue.mockResolvedValue(undefined);m.registered.mockResolvedValue(new Map())
+ registryPresent.mockResolvedValue(true)
  m.canonical.mockReturnValue(false);m.readReceipt.mockResolvedValue(null);m.verifyReceipt.mockResolvedValue(null)
  m.find.mockResolvedValue({claimId:caseId,organizationId:org,visibility:'internal'});m.scope.mockResolvedValue({});m.mirror.mockResolvedValue(undefined)
  m.proof.mockResolvedValue({allowed:true,decision:{id:'proof'}});m.updateStatus.mockResolvedValue({success:true});m.audit.mockResolvedValue(undefined)
@@ -72,13 +72,19 @@ describe('escalation preserves one logical kernel case',()=>{
    expect.objectContaining({decisionType:'union.case.escalated'}))
   expect(m.settle).not.toHaveBeenCalled()
  })
+ it.each(['legacy', 'dual'])('refuses new escalation without durable enrollment (%s)',async mode=>{
+  vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE',mode)
+  registryPresent.mockResolvedValue(mode==='legacy')
+  await expect(POST(request())).rejects.toThrow('DURABLE_ENROLLMENT_NOT_ADMITTED')
+  expect(m.scope).not.toHaveBeenCalled();expect(m.insert).not.toHaveBeenCalled();expect(m.settle).not.toHaveBeenCalled()
+ })
  it('refuses a missing case reference',async()=>{expect((await POST(request(),{params:{}}) as Response).status).toBe(400)})
  it('refuses an unreadable case before a proof or write',async()=>{
   m.find.mockResolvedValueOnce(null);expect((await POST(request()) as Response).status).toBe(404)
   expect(m.proof).not.toHaveBeenCalled();expect(m.insert).not.toHaveBeenCalled()
  })
  it('binds canonical parent before creating a same-ID mirror, preserving actual member identity and restricted reasons',async()=>{
-  const response=await POST(request())
+  const response=await (await POST(request()) as Response).json()
   expect(response).toMatchObject({claim:{claimId:caseId},grievance:{id:caseId}})
   expect(m.find).toHaveBeenCalledWith(tx,expect.objectContaining({userId:staff,organizationId:org}),caseId,false,'case:transition')
   expect(m.scope).toHaveBeenCalledWith(m.executor,m.deps,{organizationId:org,caseId,actorUserId:staff})
@@ -127,7 +133,7 @@ describe('escalation preserves one logical kernel case',()=>{
 
  it('binds one decision to the locked case and the formal procedure outcome, then settles after commit',async()=>{
   m.find.mockResolvedValueOnce({claimId:caseId,authority:[{kind:'assignment',id:'verified-assignment'}]})
-  const response=await POST(request()) as {decision:{id:string},decisionProof:{status:string,decisionId:string}}
+  const response=await (await POST(request()) as Response).json()
   expect(m.proof).not.toHaveBeenCalled()
   expect(m.evaluate.mock.invocationCallOrder[0]).toBeGreaterThan(m.insert.mock.invocationCallOrder[0])
   const [serialized]=new PgDialect().sqlToQuery(m.updateSet.mock.calls.at(-1)![0].metadata as SQL).params
@@ -138,10 +144,11 @@ describe('escalation preserves one logical kernel case',()=>{
      actor:{id:staff},outcome:{status:'approved'}}})
   expect(JSON.stringify(envelope)).not.toContain('private legal reason')
   // The committed envelope is settled exactly; there is no second evaluation from the request.
-  expect(m.settle.mock.calls.at(-1)).toEqual([envelope])
+  expect(m.settle).not.toHaveBeenCalled()
+  expect(m.enqueue.mock.calls.at(-1)?.[2]).toEqual(envelope)
   expect(m.evaluate).toHaveBeenCalledOnce()
-  expect(m.audit.mock.invocationCallOrder.at(-1)).toBeLessThan(m.settle.mock.invocationCallOrder.at(-1)!)
-  expect(response.decisionProof).toMatchObject({state:'verified',status:'recorded',decisionId:envelope.decisionId})
+  expect(m.enqueue).toHaveBeenCalledOnce()
+  expect(response.decisionProof).toMatchObject({state:'pending',status:'pending',decisionId:envelope.decisionId})
   expect(response.decision).toMatchObject({id:envelope.decisionId})
  })
  it('reports a committed escalation with an unsettled proof as 202 pending',async()=>{
@@ -161,7 +168,7 @@ describe('escalation preserves one logical kernel case',()=>{
   const response=await POST(request()) as Response
   expect(response.status).toBe(202)
   expect(await response.json()).toMatchObject({replayed:true,grievance:{id:caseId},decisionProof:{state:'pending',resubmissionRequired:false}})
-  expect(m.inspect).toHaveBeenCalledExactlyOnceWith(original)
+  expect(m.inspect).toHaveBeenCalledExactlyOnceWith(original, { requireProviderObject: true })
   expect(m.settle).not.toHaveBeenCalled()
   expect(m.find).not.toHaveBeenCalledWith(expect.anything(),expect.anything(),expect.anything(),expect.anything(),'case:transition')
   expect(m.insert).not.toHaveBeenCalled()

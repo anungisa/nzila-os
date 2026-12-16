@@ -7,6 +7,7 @@
  * settlement only when it matches the envelope field for field and the full stored record verifies under a resolved
  * signing key. This verifies the ledger seal; it does not read back or attest the external storage receipt.
  */
+import type { DecisionProofSigningLease } from './decision-proof-signing-admission'
 import { createHash } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { DECISION_DOMAINS, evaluateDecision, getDecisionType, type DecisionEvaluationResult, type DecisionRecord, type EvaluateDecisionRequest } from '@nzila/decision-core'
@@ -197,15 +198,15 @@ function isUniqueViolation(error: unknown): boolean {
   return e?.code === '23505' || e?.cause?.code === '23505'
 }
 
-/** Seal the committed envelope at most once. Throws when the ledger cannot be reached; never re-authorizes. */
-export async function ensurePlatformDecisionProof(envelope: PlatformDecisionEnvelope): Promise<Exclude<PlatformDecisionSettlement, { status: 'pending' }>> {
+/** Private signing path; the adapter independently verifies the immutable producer row and current worker lease. */
+async function ensurePlatformDecisionProof(envelope: PlatformDecisionEnvelope, lease?: DecisionProofSigningLease): Promise<Exclude<PlatformDecisionSettlement, { status: 'pending' }>> {
   const existing = await recordedProof(envelope.decisionId)
-  if (existing) return verifiedExisting(existing, envelope)
+  if (existing) return verifiedExisting(existing, envelope, true)
   const entry = getDecisionType(envelope.decisionType)
   if (!entry) return { status: 'reconciliation_required', decisionId: envelope.decisionId, reason: 'DECISION_TYPE_UNREGISTERED' }
   const decision = JSON.parse(JSON.stringify(envelope.decision)) as DecisionRecord
   try {
-    decision.proof = await createPlatformNarProofAdapter().createProof(decision, {
+    decision.proof = await createPlatformNarProofAdapter(lease).createProof(decision, {
       decisionType: envelope.decisionType, actionType: envelope.actionType, entry,
     })
     return { status: 'recorded', decisionId: envelope.decisionId, result: { decision } }
@@ -217,7 +218,7 @@ export async function ensurePlatformDecisionProof(envelope: PlatformDecisionEnve
     if (!isUniqueViolation(error)) throw error
     const winner = await recordedProof(envelope.decisionId)
     if (!winner) throw error
-    return verifiedExisting(winner, envelope)
+    return verifiedExisting(winner, envelope, true)
   }
 }
 
@@ -225,7 +226,7 @@ export async function ensurePlatformDecisionProof(envelope: PlatformDecisionEnve
  * Settle a committed obligation. A transport failure leaves it pending for the settlement worker; a tampered or
  * pre-envelope obligation is surfaced for operator reconciliation and is never re-derived from a current request.
  */
-export async function settlePlatformDecisionProof(committed: unknown): Promise<PlatformDecisionSettlement | null> {
+export async function settlePlatformDecisionProof(committed: unknown, lease?: DecisionProofSigningLease): Promise<PlatformDecisionSettlement | null> {
   const read = readPlatformDecisionEnvelope(committed)
   if (read.kind === 'none') return null
   if (read.kind === 'legacy') return { status: 'reconciliation_required', decisionId: read.obligation.decisionId, reason: 'LEGACY_OBLIGATION_WITHOUT_ENVELOPE' }
@@ -233,9 +234,18 @@ export async function settlePlatformDecisionProof(committed: unknown): Promise<P
     logger.error('Committed platform decision envelope failed verification', undefined, { decisionId: read.decisionId, reason: read.reason })
     return { status: 'reconciliation_required', decisionId: read.decisionId, reason: read.reason }
   }
+  if (!lease) {
+    const observed = await inspectPlatformDecisionProof(committed, { requireProviderObject: true })
+    return observed?.status === 'pending'
+      ? { status: 'reconciliation_required', decisionId: read.envelope.decisionId, reason: 'UNAUTHENTICATED_METADATA_WITHOUT_LEDGER_RECORD' }
+      : observed
+  }
   try {
-    return await ensurePlatformDecisionProof(read.envelope)
-  } catch {
+    return await ensurePlatformDecisionProof(read.envelope, lease)
+  } catch (error) {
+    if (error instanceof Error && error.name === 'DecisionProofSigningAdmissionError') {
+      return { status: 'reconciliation_required', decisionId: read.envelope.decisionId, reason: error.message }
+    }
     logger.error('Platform decision proof pending after commit', undefined, {
       decisionId: read.envelope.decisionId,
     })
