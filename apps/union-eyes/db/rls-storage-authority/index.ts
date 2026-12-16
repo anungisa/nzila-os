@@ -23,6 +23,7 @@ import { claimsContinuityEntries } from './claims-continuity'
 import { caseScopeEntries } from './case-scope'
 import { communicationsNotificationsEntries } from './communications-notifications'
 import { decisionProofObligationEntry } from './decision-proof-obligations'
+import { historicalProofCensusEntries } from './historical-proof-census'
 import { documentsEvidenceEntries } from './documents-evidence'
 import { financeEntries } from './finance'
 import { financialServiceLatentEntries } from './financial-service-latent'
@@ -56,6 +57,7 @@ export const storageAuthorityManifest: StorageAuthorityEntry[] = [
   ...governanceEntries,
   ...healthSafetyEntries,
   ...healthSafetyWorkflowEntries,
+  ...historicalProofCensusEntries,
   ...externalPacketDeclarationEntries,
   ...institutionExitEntries,
   ...integrationsWorkersEntries,

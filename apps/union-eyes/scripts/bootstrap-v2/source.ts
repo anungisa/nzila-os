@@ -25,6 +25,7 @@ import { sourceForeignKeyColumns, type SourceForeignKey } from './foreign-key-gr
 import { assertDrizzleFamilyReachability, assertDrizzleFamilyForeignKeys } from './declared-family-projection'
 import { tenantExitRequests,tenantExitArtifacts } from '../../db/schema/tenant-exit-schema'
 import { decisionProofObligations } from '../../db/schema/decision-proof-obligations-schema'
+import { historicalProofCensusState, historicalProofObservations } from '../../db/schema/historical-proof-census-schema'
 import { MEMBER_LIFECYCLE_TABLE_DECLARATIONS } from './member-lifecycle-storage-contract'
 import { GOVERNED_MATTER_TABLE_DECLARATIONS } from './governed-matter-storage-contract'
 import { assertOperationalSchemaFamily } from './operational-schema-family'
@@ -768,6 +769,7 @@ export async function buildPlan(wheelhouse: string): Promise<V2Plan> {
   const workflowDeclarationNames = new Set<string>(CURRENT_WORKFLOW_STORE_FAMILIES.flatMap(family => family.declarations.map(table => getTableConfig(table).name)))
   assertDrizzleFamilyReachability('tenant-exit', [tenantExitRequests,tenantExitArtifacts], applicationSchema)
   assertDrizzleFamilyReachability('decision-proof-obligations', [decisionProofObligations], applicationSchema)
+  assertDrizzleFamilyReachability('historical-proof-census', [historicalProofCensusState, historicalProofObservations], applicationSchema)
   assertDrizzleFamilyReachability('member-lifecycle', MEMBER_LIFECYCLE_TABLE_DECLARATIONS, applicationSchema)
   assertDrizzleFamilyReachability('governed-matter', GOVERNED_MATTER_TABLE_DECLARATIONS, applicationSchema)
   const currentModels = collectModels(wheelhouse)
@@ -907,6 +909,8 @@ export async function buildPlan(wheelhouse: string): Promise<V2Plan> {
     'apps/union-eyes/db/migrations-platform/0130_decision_proof_obligations.rollback.sql',
     'apps/union-eyes/db/migrations-platform/0131_privacy_notification_inventory.sql',
     'apps/union-eyes/db/migrations-platform/0131_privacy_notification_inventory.rollback.sql',
+    'apps/union-eyes/db/migrations-platform/0132_historical_proof_census.sql',
+    'apps/union-eyes/db/migrations-platform/0132_historical_proof_census.rollback.sql',
     'apps/union-eyes/lib/operations/privacy-notification-assessment.ts',
     'apps/union-eyes/db/migrations-cache/0091_decision_proof_obligations_rls.sql',
     'apps/union-eyes/db/migrations-cache/0086_governed_matters_rls.sql',
@@ -1867,6 +1871,7 @@ export async function buildPlan(wheelhouse: string): Promise<V2Plan> {
   assertWorkflowFamilyForeignKeys(tables)
   assertDrizzleFamilyForeignKeys('tenant-exit', [tenantExitRequests,tenantExitArtifacts], tables)
   assertDrizzleFamilyForeignKeys('decision-proof-obligations', [decisionProofObligations], tables)
+  assertDrizzleFamilyForeignKeys('historical-proof-census', [historicalProofCensusState, historicalProofObservations], tables)
   assertDrizzleFamilyForeignKeys('member-lifecycle', MEMBER_LIFECYCLE_TABLE_DECLARATIONS, tables)
   assertDrizzleFamilyForeignKeys('governed-matter', GOVERNED_MATTER_TABLE_DECLARATIONS, tables)
 

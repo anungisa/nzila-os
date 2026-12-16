@@ -9,6 +9,8 @@ import {
   readLegacyDecisionProofInventory, readLegacyDecisionProofPage, readOrganizationDecisionProofExitInventory, type PlatformProofOperation,
 } from './decision-proof-registry'
 import type { PlatformDecisionSettlement } from './platform-decision-obligation'
+import { processHistoricalProofCensus } from './historical-proof-census'
+import { historicalProofCensusEnabled } from './decision-proof-registry-mode'
 
 const withWorkerTransaction = <T>(work: (executor: SqlExecutor) => Promise<T>): Promise<T> =>
   withSystemContext((tx) => work(drizzleExecutor(tx)))
@@ -25,6 +27,20 @@ export function runRegisteredDecisionProofSettlement(dual: boolean) {
 
 export function inventoryLegacyDecisionProofs() {
   return withWorkerTransaction(readLegacyDecisionProofInventory)
+}
+
+/** No implicit installation, scheduler activation, historical enrollment or signing authority. */
+export async function runDurableHistoricalDecisionProofCensus() {
+  if (!historicalProofCensusEnabled()) throw new Error('UE_HISTORICAL_PROOF_CENSUS_NOT_ENABLED')
+  if (getActiveSystemDb()) throw new Error('UE_HISTORICAL_PROOF_CENSUS_REQUIRES_OWN_TRANSACTIONS')
+  const raw = process.env.UE_HISTORICAL_PROOF_CENSUS_BATCH ?? '100'
+  if (!/^[1-9]\d*$/.test(raw) || Number(raw) > 200) throw new Error('UE_HISTORICAL_PROOF_CENSUS_BATCH must be an integer from 1 to 200')
+  const present = await withWorkerTransaction(async (tx) => (await tx.query<{ present: boolean }>(`SELECT
+    to_regclass('public.ue_historical_proof_census_state') IS NOT NULL
+    AND to_regclass('public.ue_historical_proof_observations') IS NOT NULL
+    AND to_regclass('public.ue_decision_proof_obligations') IS NOT NULL AS present`)).rows[0]?.present)
+  if (present !== true) throw new Error('UE_HISTORICAL_PROOF_CENSUS_NOT_INSTALLED')
+  return processHistoricalProofCensus(withWorkerTransaction, Number(raw))
 }
 
 /** Operator-side readback only. Never expose the source envelopes or hold the application transaction during provider I/O. */

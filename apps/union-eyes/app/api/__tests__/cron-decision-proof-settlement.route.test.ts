@@ -7,6 +7,7 @@ const m = vi.hoisted(() => ({
   runRegistry: vi.fn(),
   registryPresent: vi.fn(),
   inventoryLegacy: vi.fn(),
+  runCensus: vi.fn(),
 }));
 
 vi.mock('@/lib/api/framework', () => ({
@@ -19,6 +20,7 @@ vi.mock('@/lib/audit/platform-decision-settlement-worker', () => ({ runDecisionP
 vi.mock('@/lib/audit/decision-proof-registry-runtime', () => ({
   decisionProofRegistryPresentForWorker: m.registryPresent,
   runRegisteredDecisionProofSettlement: m.runRegistry, inventoryLegacyDecisionProofs: m.inventoryLegacy,
+  runDurableHistoricalDecisionProofCensus: m.runCensus,
 }));
 
 const report = (overrides: Record<string, unknown> = {}) => ({
@@ -35,6 +37,7 @@ describe('cron/decision-proof-settlement route', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', undefined);
+    vi.stubEnv('UE_HISTORICAL_PROOF_CENSUS_ENABLED', undefined);
     m.registryPresent.mockResolvedValue(false);
   });
   afterEach(() => vi.unstubAllEnvs());
@@ -108,5 +111,32 @@ describe('cron/decision-proof-settlement route', () => {
     expect(m.registryPresent).not.toHaveBeenCalled();
     expect(m.runRegistry).not.toHaveBeenCalled();
     expect(m.runDecisionProofSettlement).not.toHaveBeenCalled();
+  });
+
+  it('uses the bounded durable census only after explicit enablement and does not repeat the legacy date-window scan', async () => {
+    vi.stubEnv('UE_HISTORICAL_PROOF_CENSUS_ENABLED', 'true');
+    m.runCensus.mockResolvedValue({ skipped: false, inspected: 2, persisted: 2, verified: 2,
+      unresolved: 0, retainedUnresolvedObservations: '0', leaseLost: false, cycleCompleted: false });
+    const response = await post();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ attempted: 2, succeeded: 2, census: { persisted: 2 } });
+    expect(m.runCensus).toHaveBeenCalledOnce();
+    expect(m.runDecisionProofSettlement).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { skipped: true, inspected: 0, verified: 0, leaseLost: false },
+    { skipped: false, inspected: 2, verified: 0, leaseLost: true, retainedUnresolvedObservations: '0' },
+    { skipped: false, inspected: 2, verified: 2, leaseLost: false, retainedUnresolvedObservations: '1' },
+  ])('keeps historical failures visible across a skipped, lost or subsequently clean page: %j', async census => {
+    vi.stubEnv('UE_HISTORICAL_PROOF_CENSUS_ENABLED', 'true'); m.runCensus.mockResolvedValue(census);
+    const response = await post(); expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({ failures: [{ scope: 'historical-proof-census' }] });
+  });
+
+  it('refuses invalid census configuration before either worker runs', async () => {
+    vi.stubEnv('UE_HISTORICAL_PROOF_CENSUS_ENABLED', 'yes');
+    await expect(post()).rejects.toThrow('UE_HISTORICAL_PROOF_CENSUS_ENABLED must be true or false');
+    expect(m.registryPresent).not.toHaveBeenCalled(); expect(m.runCensus).not.toHaveBeenCalled();
   });
 });

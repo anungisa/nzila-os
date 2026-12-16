@@ -5,3 +5,11 @@ export function decisionProofRegistryEnabled(): boolean {
   if (mode === 'dual') return true
   throw new Error('UE_DECISION_PROOF_REGISTRY_MODE must be legacy or dual')
 }
+
+/** Explicit provisioning is required. Invalid configuration cannot fall back to a legacy scan. */
+export function historicalProofCensusEnabled(): boolean {
+  const value = process.env.UE_HISTORICAL_PROOF_CENSUS_ENABLED
+  if (value === undefined || value === 'false') return false
+  if (value === 'true') return true
+  throw new Error('UE_HISTORICAL_PROOF_CENSUS_ENABLED must be true or false')
+}

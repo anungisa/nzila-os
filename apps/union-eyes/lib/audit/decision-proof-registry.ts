@@ -135,6 +135,16 @@ const legacyCursor = z.strictObject({ claimId: z.guid(), operation: z.enum(['int
 type LegacyCursor = z.infer<typeof legacyCursor>
 type LegacySource = LegacyCursor & { organizationId: string | null; committed: unknown; inputDigest: string }
 
+/** Recheck the exact still-unregistered source before persisting a historical observation. */
+export async function readLegacyDecisionProofSource(tx: SqlExecutor, source: LegacyCursor) {
+  const bound = legacyCursor.parse({ claimId: source.claimId, operation: source.operation })
+  const { rows } = await tx.query<LegacySource>(`SELECT
+    c.claim_id AS "claimId", c.organization_id AS "organizationId", source.operation, ${legacyCommittedValue} AS committed,
+    encode(sha256(convert_to((${legacyCommittedValue})::text, 'UTF8')), 'hex') AS "inputDigest"
+    ${legacyDecisionProofSource} AND c.claim_id = $1::uuid AND source.operation = $2::text`, [bound.claimId, bound.operation])
+  return rows[0] ?? null
+}
+
 /** Scan an authorized worker snapshot in fixed case/stage order, including explicit nulls and malformed values. */
 export async function readLegacyDecisionProofPage(tx: SqlExecutor, after: LegacyCursor | null, limit: number) {
   const take = WORKER_LIMIT.parse(limit)

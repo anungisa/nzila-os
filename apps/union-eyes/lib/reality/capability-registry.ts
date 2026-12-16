@@ -95,6 +95,17 @@ export interface Capability {
  */
 export const CAPABILITY_REGISTRY: readonly Capability[] = [
   {
+    id: 'UE-HISTORICAL-PROOF-CENSUS',
+    title: 'Durable historical proof discovery and retained reconciliation observations',
+    state: 'LIMITED',
+    ownedBy: ['lib/audit/historical-proof-census.ts', 'lib/audit/decision-proof-registry-runtime.ts', 'app/api/cron/decision-proof-settlement/route.ts'],
+    evidence: ['lib/audit/__tests__/historical-proof-census.pglite.test.ts — age-independent bounded pages, atomic observation/progress persistence, interrupted and expired leases, concurrent workers, source changes, provider failure redaction and tenant refusal using PGlite and controlled proof ports',
+      'scripts/bootstrap-v2/historical-proof-census-storage.pglite.test.ts — canonical Drizzle declarations, forward storage, exact policies, worker grants and exclusive physical guards compared with PGlite; deliberate guard drift refused',
+      'app/api/__tests__/cron-decision-proof-settlement.route.test.ts — explicit activation, separate registry lane, retained failures and scheduler response with controlled worker ports'],
+    targetWave: 0,
+    notes: 'Prospective unregistered platform 0132; native PostgreSQL, canonical source regeneration and deployed scheduler/provider qualification remain pending. UE_HISTORICAL_PROOF_CENSUS_ENABLED defaults off. Historical observations contain identifiers/digests/outcomes only and grant no signing, enrollment, revocation or terminal recovery authority. Every source consumes the fixed page budget; provider failures do not starve later pages. Cycles recheck older UUIDs. Retained unresolved observations are a monotonic evidence count, not a distinct-current backlog; later verified pages cannot clear them. CR-25 governed recovery remains outstanding. No Step 2 acceptance or readiness promotion.',
+  },
+  {
     id: 'UE-INSTITUTION-EXIT-METADATA-PROTOCOL',
     title: 'Requester-private institution-exit metadata and recovery receipts; exit blocked',
     state: 'LIMITED',

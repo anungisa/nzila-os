@@ -13,6 +13,7 @@ import { PACKET_LIFECYCLE_GUARDS } from './packet-lifecycle-guards'
 import { FORMAL_PERSON_IDENTITY_GUARDS } from './formal-person-identity-guards'
 import { CASE_PERSON_REVIEW_GUARDS } from './case-person-review-guards'
 import { INSTITUTION_EXIT_GUARDS, INSTITUTION_EXIT_AUDIT_RETENTION } from './institution-exit-guards'
+import { HISTORICAL_PROOF_CENSUS_GUARDS } from './historical-proof-census-guards'
 import { DECISION_PROOF_OBLIGATION_GUARDS } from './decision-proof-obligation-guards'
 import { RETENTION_DECISION_FENCE } from './retention-decision-fence'
 
@@ -25,6 +26,7 @@ export const ENTERPRISE_WORKFLOW_GUARDS: readonly PhysicalGuardContract[] = [
   FORMAL_PERSON_IDENTITY_GUARDS,
   CASE_PERSON_REVIEW_GUARDS,
   DECISION_PROOF_OBLIGATION_GUARDS,
+  HISTORICAL_PROOF_CENSUS_GUARDS,
   ...[INSTITUTION_EXIT_GUARDS, INSTITUTION_EXIT_AUDIT_RETENTION].map(contract => ({ ...contract, references: [{ path: 'apps/union-eyes/db/migrations-platform/0119_institution_exit_metadata_protocol.sql', sha256: '6004988670fd2813150c11b65a4cbf6a1b4c7f1a89af7ac57bcb813b9481f968' }] })),
   ...[TENANT_EXIT_GUARDS, TENANT_EXIT_AUDIT_RETENTION_GUARDS].map(contract => ({...contract,references:[{path:'apps/union-eyes/db/migrations-platform/0116_tenant_exit_selected_case_artifacts.sql',sha256:'e344ad0fc20911e1447709bc9bc8878c9a8aa726443e186154713221cc7c8e84'}]})),
   ...RETAINED_EVIDENCE_GUARDS,
