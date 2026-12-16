@@ -1,3 +1,4 @@
+import { installPrivateGovernanceFixture } from '@/db/__tests__/private-governance-testkit'
 /** Actual kernel/store/session-fixture/source integration on disposable PGlite.
  * Synthetic identity/business fixtures remain distinct from nativePG16, served
  * browser, real recipient/provider and production qualification.
@@ -63,6 +64,7 @@ beforeAll(async () => {
       GRANT SELECT(id,organization_id,subject_type,subject_id,status,named_approver_ids,proposed_by,subject_author_id)
         ON ue_authority_approval_requests TO nzila_auth_org_authority_reader;`)
     await db.exec(compileExitPortabilityPrivacySql())
+    await installPrivateGovernanceFixture(db)
     expect(exitPortabilityPrivacyViolations((await db.query<Record<string, unknown>>(EXIT_PORTABILITY_PRIVACY_CATALOG_QUERY)).rows)).toEqual([])
     await db.query(`INSERT INTO claims(claim_id,organization_id,member_id,description,metadata)
       VALUES($1,$2,$3,$4,'{"private":"never-portable-metadata"}')`, [caseId, ORG, U.member, description])
@@ -77,6 +79,7 @@ beforeAll(async () => {
   for (const user of [U.vp, U.treasurer]) await k.as(user)(exec => recordApprovalDecision(exec, k.deps, {
     organizationId: ORG, approvalRequestId: programme.programme.approval_request_id, approverUserId: user, decision: 'approved' }))
   await k.as(U.president)(exec => authorizeTenantExit(asRlsTx(exec), actor, programmeId))
+  await adopt('fixture.public-policy',{synthetic:'ordinary public normative rule'})
   const inventory = { schema: 'ue.information-inventory.v1', organizationId: ORG, basis: 'Synthetic institutional continuity inventory',
     controllerReference: 'fixture-controller', classes: DATA_CLASSES.map(entry => ({ dataClass: entry.id,
       purposes: ['Institutional continuity'], retentionBasis: 'Synthetic evidence; no disposal or provider verification',
@@ -152,11 +155,13 @@ it('hides private history from unrelated live members and SYSTEM even beside a b
   try {
     expect((await k.as(U.member)(exec => exec.query('SELECT content FROM ue_governance_instrument_versions WHERE instrument_key=$1', [EXIT_PORTABILITY_PREFIX + programmeId]))).rows).toHaveLength(0)
     for (const who of [U.president, U.vp, U.treasurer]) expect((await k.as(who)(exec => exec.query('SELECT id FROM ue_governance_instrument_versions WHERE instrument_key=$1', [EXIT_PORTABILITY_PREFIX + programmeId]))).rows.length).toBeGreaterThan(0)
-    expect((await k.as(U.member)(exec => exec.query('SELECT id FROM ue_governance_instrument_versions WHERE instrument_key=$1', [INFORMATION_INVENTORY_KEY]))).rows.length).toBeGreaterThan(0)
+    expect((await k.as(U.member)(exec => exec.query('SELECT id FROM ue_governance_instrument_versions WHERE instrument_key=$1', [INFORMATION_INVENTORY_KEY]))).rows).toEqual([])
+    expect((await k.as(U.member)(exec => exec.query('SELECT id FROM ue_governance_instrument_versions WHERE instrument_key=$1', ['fixture.public-policy']))).rows.length).toBeGreaterThan(0)
     await k.asAdmin(async () => {
       await db.exec('SET ROLE union_eyes_system')
       expect((await db.query('SELECT content FROM ue_governance_instrument_versions WHERE instrument_key=$1', [EXIT_PORTABILITY_PREFIX + programmeId])).rows).toHaveLength(0)
-      expect((await db.query('SELECT id FROM ue_governance_instrument_versions WHERE instrument_key=$1', [INFORMATION_INVENTORY_KEY])).rows.length).toBeGreaterThan(0)
+      expect((await db.query('SELECT id FROM ue_governance_instrument_versions WHERE instrument_key=$1', [INFORMATION_INVENTORY_KEY])).rows).toEqual([])
+      expect((await db.query('SELECT id FROM ue_governance_instrument_versions WHERE instrument_key=$1', ['fixture.public-policy'])).rows.length).toBeGreaterThan(0)
       expect((await db.query<{ permitted: boolean }>("SELECT has_function_privilege(current_user,'public.ue_exit_portability_version_guard(uuid,uuid,uuid,text,text)','EXECUTE') AS permitted")).rows[0].permitted).toBe(false)
       await db.exec('RESET ROLE')
     })

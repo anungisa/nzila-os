@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url'
 import { compileExitPortabilityPrivacySql } from '../db/auth/tenant-exit-portability-privacy'
 import { compileTrusteeshipApprovalAuthoritySql } from '../db/auth/trusteeship-approval-authority'
 import { compilePrivacyNoticeParentAuthoritySql } from '../db/auth/privacy-notice-parent-authority'
+import { compilePrivateGovernanceAuthoritySql } from '../db/auth/private-governance-authority'
+import { compilePrivacyAssessmentCurrentSql } from '../db/auth/privacy-assessment-current-authority'
 
 const args = process.argv.slice(2)
 if (args.length > 1 || args.some(arg => arg !== '--check')) throw Error('Only --check is supported')
@@ -13,6 +15,8 @@ const increments = [
   { name: '0134_exit_portability_privacy', source: 'tenant-exit-portability-privacy', compile: compileExitPortabilityPrivacySql },
   { name: '0135_trusteeship_current_approval', source: 'trusteeship-approval-authority', compile: compileTrusteeshipApprovalAuthoritySql },
   { name: '0136_privacy_notice_parent_authority', source: 'privacy-notice-parent-authority', compile: compilePrivacyNoticeParentAuthoritySql },
+  { name: '0137_private_governance_authority', source: 'private-governance-authority', compile: compilePrivateGovernanceAuthoritySql },
+  { name: '0138_privacy_assessment_current_authority', source: 'privacy-assessment-current-authority', compile: compilePrivacyAssessmentCurrentSql },
 ] as const
 for (const increment of increments) {
   const sql = increment.compile().trim()
@@ -39,4 +43,4 @@ END $followon_rollback$;
     } else writeFileSync(target, content)
   }
 }
-console.log(`${check ? 'Verified' : 'Generated'} six unregistered source artefacts; no database or migration journal accessed`)
+console.log(`${check ? 'Verified' : 'Generated'} ${increments.length * 2} unregistered source artefacts; no database or migration journal accessed`)

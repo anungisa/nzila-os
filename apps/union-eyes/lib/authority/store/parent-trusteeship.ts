@@ -220,8 +220,17 @@ async function readBoundAcceptance(exec: SqlExecutor, record: ProposalRecord, pa
 export async function inspectAdoptedInterventionScope(exec: SqlExecutor, proposal: InterventionProposalScope, now: number, recordOrganizationId = proposal.parentOrganizationId) {
   const blocked = (reason: string) => ({ state: 'blocked' as const, reason, governingVersionId: null as string | null,
     constituentAuthorityIssued: false as const, providerVerification: 'not_established' as const })
-  const history = await readInstrumentHistory(exec, { organizationId: recordOrganizationId, kind,
-    key: interventionInstrumentKey(proposal.constituentOrganizationId) })
+  let history: Awaited<ReturnType<typeof readInstrumentHistory>>
+  try {
+    history = await readInstrumentHistory(exec, { organizationId: recordOrganizationId, kind,
+      key: interventionInstrumentKey(proposal.constituentOrganizationId) })
+  } catch (error) {
+    // An unrelated/private namespace is not a reason to hide the nominee's own proposal or acceptance.
+    // Neither unavailable history nor an older visible version may confer governing authority.
+    if (error instanceof AuthorityStoreError && error.message === 'PRIVATE_GOVERNANCE_CURRENT_VERSION_UNAVAILABLE')
+      return blocked('GOVERNING_INSTRUMENT_UNAVAILABLE')
+    throw error
+  }
   // Latest adopted version wins; an invalid adopted version never falls back to an older one.
   const version = history.versions.filter(row => row.approvedAt !== null).sort((a, b) => b.version - a.version)[0]
   if (!version) return blocked('GOVERNING_INSTRUMENT_MISSING')

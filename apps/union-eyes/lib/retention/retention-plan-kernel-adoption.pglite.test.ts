@@ -1,3 +1,4 @@
+import { installPrivateGovernanceFixture } from '@/db/__tests__/private-governance-testkit'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { PGlite } from '@electric-sql/pglite'
@@ -44,6 +45,7 @@ beforeAll(async () => {
     await db.exec(readFileSync(new URL('../../db/migrations-platform/0093_governance_instrument_versions.sql', import.meta.url), 'utf8'))
     await db.exec(`SELECT ue_create_direct_org_rls_policy('ue_governance_instrument_versions');
       GRANT SELECT,INSERT,UPDATE ON ue_governance_instrument_versions TO union_eyes_runtime`)
+    await installPrivateGovernanceFixture(db)
     await db.exec(`CREATE TABLE ue_operational_incidents(id uuid PRIMARY KEY,organization_id uuid,kind text,status text,privacy_review jsonb,
       CONSTRAINT ue_operational_incidents_privacy_close_check CHECK(true));
       CREATE TABLE ingestion_batches(id uuid PRIMARY KEY,created_by text);

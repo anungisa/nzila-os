@@ -1,3 +1,4 @@
+import { installPrivateGovernanceFixture } from '@/db/__tests__/private-governance-testkit'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { PGlite } from '@electric-sql/pglite'
@@ -43,6 +44,7 @@ beforeAll(async () => {
     await db.exec(readFileSync(new URL('../../../db/migrations-platform/0093_governance_instrument_versions.sql', import.meta.url), 'utf8'))
     await db.exec(`SELECT ue_create_direct_org_rls_policy('ue_governance_instrument_versions');
       GRANT SELECT,INSERT,UPDATE ON ue_governance_instrument_versions TO union_eyes_runtime`)
+    await installPrivateGovernanceFixture(db)
   })
 }, 30_000)
 afterAll(async () => db?.close())
@@ -85,7 +87,7 @@ it('refuses a title-only vote, rolls back failed audit, and re-reads superseding
   const content: NarSigningIdentityLifecycle = { ...initial, identityId: randomUUID() }
   const enrolled = await propose(content)
   await expect(k.as(U.treasurer)(tx => recordApprovalDecision(tx, k.deps, { organizationId: ORG,
-    approvalRequestId: enrolled.approvalRequestId!, approverUserId: U.treasurer, decision: 'approved' }))).rejects.toThrow('NOT_ELIGIBLE_APPROVER')
+    approvalRequestId: enrolled.approvalRequestId!, approverUserId: U.treasurer, decision: 'approved' }))).rejects.toThrow('RESOURCE_FACTS_MISSING')
   await adopt(enrolled)
   const qualified: NarSigningIdentityLifecycle = { ...content, state: 'qualified', sequence: 2,
     predecessor: { versionId: enrolled.versionId, contentSha256: enrolled.contentSha256 },

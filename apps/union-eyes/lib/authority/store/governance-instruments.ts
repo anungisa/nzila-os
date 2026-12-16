@@ -18,6 +18,7 @@
  * auditAuthorityMutation), so the version and its audit commit or roll back together.
  */
 import { createHash, randomUUID } from 'node:crypto'
+import { isPrivateGovernanceKey, assertPrivateGovernanceIn, privateGovernanceCurrentIn } from '@/db/auth/private-governance-authority'
 import { EXIT_PORTABILITY_PRIVATE_PREFIX, assertExitPortabilityPrivacyIn, exitPortabilityVersionGuardIn } from '@/db/auth/tenant-exit-portability-privacy'
 import { portabilityClassificationSchema, EXIT_PORTABILITY_PREFIX } from '@/lib/tenant-exit/portability-contract'
 import { RESTORATION_RECEIPT_MODE, RESTORATION_RECEIPT_PREFIX, institutionalRestorationReceiptSchema } from '@/lib/governance/institutional-restoration-contract'
@@ -101,9 +102,10 @@ export interface InstrumentHistory {
 export async function readInstrumentHistory(exec: SqlExecutor, i: { organizationId: string; kind: string; key: string }): Promise<InstrumentHistory> {
   requireUuids(i.organizationId)
   requireInstrument(i.kind, i.key)
-  const privateHistory = i.key.startsWith(EXIT_PORTABILITY_PRIVATE_PREFIX)
+  const privateHistory = i.key.startsWith(EXIT_PORTABILITY_PRIVATE_PREFIX) || isPrivateGovernanceKey(i.key)
   if (privateHistory && i.kind !== 'policy') throw new AuthorityStoreError('PRECONDITION', 'INSTRUMENT_KIND_RESERVED')
   await assertExitPortabilityPrivacyIn(exec, i.key)
+  await assertPrivateGovernanceIn(exec, i.key)
   const versions = (
     await exec.query<Row>(
       `SELECT * FROM public.ue_governance_instrument_versions
@@ -115,6 +117,8 @@ export async function readInstrumentHistory(exec: SqlExecutor, i: { organization
   const current = approved.length > 0 ? approved[approved.length - 1] : null
   if (!(await exitPortabilityVersionGuardIn(exec, i.organizationId, i.key, current, 'current')))
     throw new AuthorityStoreError('PRECONDITION', 'EXIT_PORTABILITY_CURRENT_PRIVATE_VERSION_UNAVAILABLE')
+  if (!(await privateGovernanceCurrentIn(exec, i.organizationId, i.key, current, 'current')))
+    throw new AuthorityStoreError('PRECONDITION', 'PRIVATE_GOVERNANCE_CURRENT_VERSION_UNAVAILABLE')
   const pending = versions.filter((v) => v.approvedAt === null && (!current || v.version > current.version))
   return { kind: i.kind, key: i.key, current, pending, versions, ...(privateHistory ? { visibility: 'private_scoped' as const } : {}) }
 }
@@ -141,6 +145,8 @@ export async function appendInstrumentVersion(
   requireUuids(i.organizationId)
   requirePrincipals(i.authorUserId, ...(i.namedApproverIds ?? []))
   requireInstrument(i.kind, i.key)
+  if (isPrivateGovernanceKey(i.key) && (i.kind !== 'policy' || !['kernel', RESTORATION_RECEIPT_MODE].includes(i.approval)))
+    throw new AuthorityStoreError('PRECONDITION', 'PRIVATE_GOVERNANCE_KERNEL_ADOPTION_REQUIRED')
   if (i.key.startsWith(EXIT_PORTABILITY_PREFIX)) {
     const privatePlan = portabilityClassificationSchema.safeParse(i.content)
     const named = [...new Set(i.namedApproverIds ?? [])]
@@ -178,7 +184,10 @@ export async function appendInstrumentVersion(
   if (i.content === undefined || i.content === null) throw new AuthorityStoreError('PRECONDITION', 'content is required')
   // One writer per instrument at a time: the next version number is decided under this lock (the database re-checks it).
   await assertExitPortabilityPrivacyIn(exec, i.key)
+  await assertPrivateGovernanceIn(exec, i.key)
   await exec.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [`ue_instrument:${i.organizationId}:${i.kind}:${i.key}`])
+  if (!(await privateGovernanceCurrentIn(exec, i.organizationId, i.key, null, 'append_visible_history')))
+    throw new AuthorityStoreError('PRECONDITION', 'PRIVATE_GOVERNANCE_AUTHOR_TRANSITION_REQUIRED')
   if (!(await exitPortabilityVersionGuardIn(exec, i.organizationId, i.key, null, 'append_visible_history')))
     throw new AuthorityStoreError('PRECONDITION', 'EXIT_PORTABILITY_AUTHOR_TRANSITION_UNSUPPORTED')
   const latest = (
@@ -241,7 +250,8 @@ export async function approveInstrumentVersion(
     throw new AuthorityStoreError('DENIED', 'NOT_AN_ACTIVE_MEMBER: the actor is not an active member of this organization')
   }
   await assertExitPortabilityPrivacyIn(exec, i.key)
-  if (i.key.startsWith(EXIT_PORTABILITY_PRIVATE_PREFIX)) {
+  await assertPrivateGovernanceIn(exec, i.key)
+  if (i.key.startsWith(EXIT_PORTABILITY_PRIVATE_PREFIX) || isPrivateGovernanceKey(i.key)) {
     if (i.kind !== 'policy') throw new AuthorityStoreError('PRECONDITION', 'INSTRUMENT_KIND_RESERVED')
     // Match the private capture/DB writer fence before taking a version row lock.
     await exec.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`ue_instrument:${i.organizationId}:${i.kind}:${i.key}`])
@@ -258,6 +268,8 @@ export async function approveInstrumentVersion(
   if (v.approvedAt) throw new AuthorityStoreError('ALREADY_TERMINAL', 'this version is already approved')
   if (!(await exitPortabilityVersionGuardIn(exec, i.organizationId, i.key, v, 'approve')))
     throw new AuthorityStoreError('PRECONDITION', 'INSTRUMENT_VERSION_STALE: exact private candidate is unavailable or a newer version is approved')
+  if (!(await privateGovernanceCurrentIn(exec, i.organizationId, i.key, v, 'approve')))
+    throw new AuthorityStoreError('PRECONDITION', 'INSTRUMENT_VERSION_STALE: exact private governance candidate is unavailable or a newer version is approved')
   const newer = await exec.query(
     `SELECT 1 FROM public.ue_governance_instrument_versions
       WHERE organization_id = $1 AND instrument_kind = $2 AND instrument_key = $3 AND version > $4 AND approved_at IS NOT NULL`,

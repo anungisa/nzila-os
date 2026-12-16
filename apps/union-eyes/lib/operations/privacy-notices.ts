@@ -1,3 +1,5 @@
+import { privateGovernanceCurrentIn } from '@/db/auth/private-governance-authority'
+import { drizzleExecutor } from '@/lib/authority/store/route-adapter'
 /**
  * Notices a privacy incident requires (AFP-10 C2; platform 0128).
  *
@@ -109,6 +111,8 @@ async function approvedAssessment(tx: RLSTx, organizationId: string, incidentId:
   if (!parsed.success || parsed.data.incidentId !== incidentId || version.approved_by === parsed.data.review.reviewerUserId
     || instrumentContentHash(version.content) !== version.content_sha256
     || instrumentContentHash(parsed.data.review) !== instrumentContentHash(incident.privacy_review)) return null
+  if (!(await privateGovernanceCurrentIn(drizzleExecutor(tx), organizationId, privacyNotificationKey(incidentId),
+    { id: version.id, contentSha256: version.content_sha256 }, 'current'))) return null
   return { ...parsed.data, instrumentVersionId: version.id, instrumentVersion: version.version, contentDigest: version.content_sha256 }
 }
 

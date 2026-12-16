@@ -1,3 +1,4 @@
+import { privateGovernanceCurrentIn } from '@/db/auth/private-governance-authority'
 /** Target-owned transition evidence. Nothing here restores an office, imports parent authority or replays a business act. */
 import { institutionalInterventionSchema, interventionInstrumentKey } from '@/lib/governance/institutional-intervention-contract'
 import { institutionalRestorationSchema, institutionalRestorationReceiptSchema, restorationPolicyKey,
@@ -33,6 +34,8 @@ async function adopted(exec: SqlExecutor, organizationId: string, key: string, v
       AND approved_at IS NOT NULL AND ($3::uuid IS NULL OR id=$3::uuid) ORDER BY version DESC LIMIT 1`, [organizationId,key,versionId??null])
   if (!row || !row.approver || row.author === row.approver || !Number.isFinite(Date.parse(row.approved)) ||
     instrumentContentHash(row.content) !== row.digest) return refuse('INTERVENTION_TRANSITION_ADOPTED_POLICY_REQUIRED')
+  if (!versionId && !(await privateGovernanceCurrentIn(exec,organizationId,key,{id:row.id,contentSha256:row.digest},'current')))
+    return refuse('INTERVENTION_TRANSITION_PLAN_STALE')
   const approval = row.request ? await loadIssuanceApproval(exec,organizationId,row.request) : null
   if (!approval || approval.status !== 'satisfied' || approval.subjectType !== 'instrument_version' || approval.subjectId !== row.id ||
     !approval.approvingLines.includes(row.approver)) return refuse('INTERVENTION_TRANSITION_KERNEL_ADOPTION_REQUIRED')
@@ -71,7 +74,8 @@ export async function assertInterventionSuccessorAdmission(exec: SqlExecutor, de
     instrumentContentHash(parsed.data.successor) !== instrumentContentHash(input.successor)) return refuse('INTERVENTION_SUCCESSOR_PLAN_REQUIRED')
   const prior = await priorIntervention(exec,input.organizationId,input.previous,clock(deps))
   const successor = await adopted(exec,input.organizationId,interventionInstrumentKey(input.organizationId),input.successor.policyVersionId)
-  if((await adopted(exec,input.organizationId,interventionInstrumentKey(input.organizationId))).id!==successor.id)return refuse('INTERVENTION_SUCCESSOR_POLICY_STALE')
+  if(!(await privateGovernanceCurrentIn(exec,input.organizationId,interventionInstrumentKey(input.organizationId),
+    {id:successor.id,contentSha256:successor.digest},'current')))return refuse('INTERVENTION_SUCCESSOR_POLICY_STALE')
   const policy = institutionalInterventionSchema.safeParse(successor.content)
   if (!policy.success || successor.digest !== input.successor.policyContentSha256 || policy.data.targetMandate?.id !== input.successor.mandateId ||
     policy.data.targetMandate.trusteeUserId === prior.row.holder) return refuse('INTERVENTION_SUCCESSOR_IDENTITY_REQUIRED')

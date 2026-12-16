@@ -1,3 +1,4 @@
+import { installPrivateGovernanceFixture } from './private-governance-testkit'
 import { compileTrusteeshipApprovalAuthoritySql } from '../auth/trusteeship-approval-authority'
 import { closeInterventionReview, recordInterventionTransition } from '../../lib/authority/store/institutional-restoration'
 import { instrumentContentHash } from '../../lib/authority/store/governance-instruments'
@@ -17,6 +18,7 @@ import { insertRecusal, recordApprovalDecision } from '../../lib/authority/store
 import type { z } from 'zod'
 
 // The kernel SQL lifecycle is actual; provider evidence is an explicit controlled component seam.
+vi.mock('@/lib/auth/canonical-bootstrap', () => ({ currentStateContextEnabled: () => true }))
 vi.mock('@/lib/governance/intervention-evidence', () => ({ assertInterventionEvidenceProof: async () => {} }))
 
 let db: PGlite
@@ -59,11 +61,12 @@ async function installGoverningFixture(){
       TO union_eyes_runtime USING (organization_id::text = current_setting('app.current_org_id', true));
       GRANT SELECT, INSERT ON public.ue_governance_instrument_versions TO union_eyes_runtime;
       GRANT UPDATE(approved_by, approved_at) ON public.ue_governance_instrument_versions TO union_eyes_runtime;`)
+    await installPrivateGovernanceFixture(db)
   })
 }
 beforeEach(async () => {
   audit.mockClear()
-  db=await freshDb()
+  db=await freshDb({canonicalAudit:true})
   k=kit(db)
   await installGoverningFixture()
 })
@@ -276,7 +279,7 @@ it('admits target-owned monitor-only mandate through existing kernel approvals, 
   const input={organizationId:ORG,actorUserId:U.president,policyVersionId:policy.versionId,policyContentSha256:policy.contentSha256,evidenceProof:{} as import('../../lib/governance/intervention-evidence').InterventionEvidenceProof}
   const monitor=(id=reviewId)=>k.as(U.member)(tx=>enforceAuthority(tx,k.deps,{principalUserId:U.member,organizationId:ORG,action:'review:monitor',resource:{type:'governance_review',id,organizationId:ORG}},{authenticated:true}))
   expect((await monitor()).effect).toBe('deny')
-  await expect(k.as(U.president,ORG_B)(tx=>requestTargetInterventionMandate(tx,k.deps,{...input,organizationId:ORG_B,namedApproverIds:[U.treasurer]}))).rejects.toThrow('INTERVENTION_TARGET_POLICY_STALE_OR_MISSING')
+  await expect(k.as(U.president,ORG_B)(tx=>requestTargetInterventionMandate(tx,k.deps,{...input,organizationId:ORG_B,namedApproverIds:[U.treasurer]}))).rejects.toThrow('PRIVATE_GOVERNANCE_CURRENT_VERSION_UNAVAILABLE')
   await expect(k.as(U.president)(tx=>requestTargetInterventionMandate(tx,k.deps,{...input,policyContentSha256:'f'.repeat(64),namedApproverIds:[U.treasurer]}))).rejects.toThrow('INTERVENTION_TARGET_POLICY_STALE_OR_MISSING')
   await k.asAdmin(()=>db.query('UPDATE organizations SET parent_id=NULL WHERE id=$1',[ORG]))
   await expect(k.as(U.president)(tx=>requestTargetInterventionMandate(tx,k.deps,{...input,namedApproverIds:[U.treasurer]}))).rejects.toThrow('INTERVENTION_DIRECT_PARENT_REQUIRED')
@@ -306,7 +309,7 @@ it('admits target-owned monitor-only mandate through existing kernel approvals, 
 
 // These are SQL/kernel component cases. The document proof seam above stays controlled.
 async function transitionFixture() {
-  // Transition consumption uses the actual canonical hashed-session reader; earlier legacy component cases retain their original fixture.
+  // All cases now use genuine canonical hashed sessions and the private governance programme. The document proof port remains controlled.
   await db.close()
   db=await freshDb({canonicalAudit:true})
   k=kit(db)
