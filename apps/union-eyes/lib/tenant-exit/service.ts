@@ -11,6 +11,7 @@ import {
   verifyExitDownloadToken,
   downloadTokenSha256,
   sealExitReceipt,
+  sealExitPartCheckpoint, readExitPartCheckpoint, type ExitPartCheckpoint,
   verifyExitReceipt,
 } from './receipt-proof'
 import { buildEvidencePackage } from '@/lib/evidence-export'
@@ -530,6 +531,55 @@ export async function downloadTenantExitArtifactIn(tx: RLSTx, actor: TenantExitA
     requestId: id,
     downloadToken,
   }
+}
+/** Fixed-size sequential release, backed by the existing immutable artifact and atomic audit.
+ * Each request repeats current kernel and document-class admission. A checkpoint is an
+ * integrity witness, never permission; no business mutation or export capture is replayed.
+ */
+export const TENANT_EXIT_DOWNLOAD_PART_BYTES = 256 * 1024
+export async function downloadTenantExitArtifactPartIn(tx: RLSTx, actor: TenantExitActor, id: string, rawCheckpoint?: unknown) {
+  const value = await authorizedArtifact(tx, actor, id)
+  const binding = { ...actor, requestId: id, artifactId: value.artifact.id }
+  const artifact = { sha256: value.artifact.plaintext_sha256, bytes: value.artifact.plaintext_bytes }
+  const prior = rawCheckpoint === undefined ? null : readExitPartCheckpoint(rawCheckpoint, binding, artifact)
+  if (rawCheckpoint !== undefined && !prior) fail('conflict')
+  const offset = prior?.nextOffset ?? 0
+  if (prior && createHash('sha256').update(value.bytes.subarray(0, offset)).digest('hex') !== prior.prefixSha256) fail('conflict')
+  const end = Math.min(offset + TENANT_EXIT_DOWNLOAD_PART_BYTES, artifact.bytes)
+  const bytes = value.bytes.subarray(offset, end)
+  const checkpoint = sealExitPartCheckpoint(binding, artifact, end,
+    createHash('sha256').update(value.bytes.subarray(0, end)).digest('hex'))
+  await audit(tx, actor, 'tenant_exit.artifact.part_downloaded', value.artifact.id, 'ue_tenant_exit_artifacts', {
+    requestId: id, sha256: artifact.sha256, offset, bytes: bytes.length, checkpoint,
+  })
+  let downloadToken: string | null = null
+  if (end === artifact.bytes) {
+    downloadToken = exitDownloadToken(binding, artifact)
+    await audit(tx, actor, 'tenant_exit.artifact.downloaded', value.artifact.id, 'ue_tenant_exit_artifacts', {
+      requestId: id, sha256: artifact.sha256, bytes: artifact.bytes,
+      downloadTokenSha256: downloadTokenSha256(downloadToken), boundaries: TENANT_EXIT_BOUNDARIES,
+      release: 'sequential_parts', checkpoint,
+    })
+  }
+  return { artifactId: value.artifact.id, sha256: artifact.sha256, totalBytes: artifact.bytes,
+    offset, bytes, checkpoint, complete: end === artifact.bytes, downloadToken }
+}
+/** Recover only a MAC-authenticated own checkpoint; arbitrary audit markers cannot advance it. */
+export async function resumeTenantExitArtifactIn(tx: RLSTx, actor: TenantExitActor, id: string) {
+  const value = await authorizedArtifact(tx, actor, id)
+  const binding = { ...actor, requestId: id, artifactId: value.artifact.id }
+  const artifact = { sha256: value.artifact.plaintext_sha256, bytes: value.artifact.plaintext_bytes }
+  const { rows } = await drizzleExecutor(tx).query<{ checkpoint: unknown }>(`SELECT details->'checkpoint' AS checkpoint
+    FROM public.audit_logs WHERE organization_id=$1::uuid AND user_id=$2 AND resource_id=$3
+      AND action='tenant_exit.artifact.part_downloaded' AND details->>'requestId'=$4
+    ORDER BY created_at DESC,id DESC LIMIT 16`, [actor.organizationId, actor.userId, value.artifact.id, id])
+  let checkpoint: ExitPartCheckpoint | null = null
+  for (const row of rows) {
+    const candidate = readExitPartCheckpoint(row.checkpoint, binding, artifact)
+    if (candidate && (!checkpoint || candidate.nextOffset > checkpoint.nextOffset) &&
+        createHash('sha256').update(value.bytes.subarray(0, candidate.nextOffset)).digest('hex') === candidate.prefixSha256) checkpoint = candidate
+  }
+  return { artifactId: value.artifact.id, sha256: artifact.sha256, totalBytes: artifact.bytes, checkpoint }
 }
 export async function acknowledgeTenantExitTransferIn(
   tx: RLSTx,

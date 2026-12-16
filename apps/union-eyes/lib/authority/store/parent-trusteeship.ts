@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { interventionInstrumentKey, interventionScopeProblem, type InterventionProposalScope } from '@/lib/governance/institutional-intervention-contract'
+import { ACTIVE_RECUSAL_SQL } from '../common'
 import { PLACEHOLDER_INSTRUMENT } from '../issuance'
 import type { EnforcementDeps } from './enforce'
 import { AuthorityStoreError, bindSessionActor, type SqlExecutor } from './executor'
@@ -76,7 +78,11 @@ type Approval = {
 const kind = 'policy' as const
 const keyFor = (constituentId: string) => `${PARENT_TRUSTEESHIP_PREFIX}${constituentId.toLowerCase()}`
 const acceptanceKeyFor = (proposalId: string) => `${PARENT_TRUSTEESHIP_ACCEPTANCE_PREFIX}${proposalId}`
-const clock = (deps: EnforcementDeps) => (deps.now?.() ?? new Date()).getTime()
+const clock = (deps: EnforcementDeps) => {
+  const value = (deps.now?.() ?? new Date()).getTime()
+  if (!Number.isFinite(value)) throw new AuthorityStoreError('PRECONDITION', 'PARENT_TRUSTEESHIP_CLOCK_INVALID')
+  return value
+}
 const validTerm = (effectiveAt: number, expiresAt: number) =>
   expiresAt > effectiveAt && expiresAt - effectiveAt <= MAX_TRUSTEESHIP_DAYS * 86_400_000
 const conflict = (author: string, nominee: string, reviewers: string[]) =>
@@ -194,11 +200,40 @@ function reconciled(records: ProposalRecord[], now: number) {
   })
 }
 
+/** Existing kernel recusals remain effective after a vote; acceptance grants no exemption. */
+async function recusedParticipants(exec: SqlExecutor, organizationId: string, approvalRequestId: string, principals: string[]) {
+  const { rows } = await exec.query<{ principal_user_id: string }>(`SELECT principal_user_id
+    FROM public.ue_authority_recusals WHERE organization_id=$1 AND principal_user_id=ANY($2::text[])
+      AND resource_type='approval_request' AND resource_id=$3 AND ${ACTIVE_RECUSAL_SQL}`,
+  [organizationId, principals, approvalRequestId])
+  return new Set(rows.map(row => row.principal_user_id))
+}
+
 async function readBoundAcceptance(exec: SqlExecutor, record: ProposalRecord, parent: string, constituent: string) {
   if (!record.bound) return null
   const receipt = await readAcceptance(exec, record.version, parent, constituent, record.bound.content.trusteeUserId)
   if (receipt && record.bound.approval.status !== 'satisfied') throw reconcile()
   return receipt
+}
+
+/** Parent-owned scope evidence only. A constituent must independently admit every actual mandate. */
+export async function inspectAdoptedInterventionScope(exec: SqlExecutor, proposal: InterventionProposalScope, now: number, recordOrganizationId = proposal.parentOrganizationId) {
+  const blocked = (reason: string) => ({ state: 'blocked' as const, reason, governingVersionId: null as string | null,
+    constituentAuthorityIssued: false as const, providerVerification: 'not_established' as const })
+  const history = await readInstrumentHistory(exec, { organizationId: recordOrganizationId, kind,
+    key: interventionInstrumentKey(proposal.constituentOrganizationId) })
+  // Latest adopted version wins; an invalid adopted version never falls back to an older one.
+  const version = history.versions.filter(row => row.approvedAt !== null).sort((a, b) => b.version - a.version)[0]
+  if (!version) return blocked('GOVERNING_INSTRUMENT_MISSING')
+  const request = version.approvalRequestId ? await loadIssuanceApproval(exec, recordOrganizationId, version.approvalRequestId) : null
+  if (!request || request.status !== 'satisfied' || request.subjectType !== 'instrument_version' || request.subjectId !== version.id ||
+      !version.approvedBy || version.approvedBy === version.authoredBy || !request.approvingLines.includes(version.approvedBy) ||
+      !Number.isFinite(Date.parse(version.approvedAt!)) || Date.parse(version.approvedAt!) > now ||
+      instrumentContentHash(version.content) !== version.contentSha256) return blocked('GOVERNING_INSTRUMENT_INVALID')
+  const reason = interventionScopeProblem(version.content, proposal, now)
+  if (reason) return { ...blocked(reason), governingVersionId: version.id }
+  return { state: 'parent_scope_recorded' as const, reason: null, governingVersionId: version.id,
+    constituentAuthorityIssued: false as const, providerVerification: 'not_established' as const }
 }
 
 export async function readParentTrusteeshipProposals(exec: SqlExecutor, deps: EnforcementDeps, actor: Actor, constituentId: string) {
@@ -217,13 +252,17 @@ export async function readParentTrusteeshipProposals(exec: SqlExecutor, deps: En
     const acceptance = await readBoundAcceptance(exec, record, parent, constituent)
     const { approvedBy: _approvedBy, approvedAt: _approvedAt, ...version } = record.version
     const proposalStatus = intact ? lifecycle(record, now) : 'reconciliation_required'
+    const recusals = own && record.version.approvalRequestId && record.bound
+      ? await recusedParticipants(exec, parent, record.version.approvalRequestId, [actor.userId, ...record.bound.content.namedApproverIds]) : new Set<string>()
     out.push({
       ...version,
       content: record.bound ? version.content : null,
       approvalStatus: record.bound?.approval.status ?? 'reconciliation_required',
       proposalStatus,
       acceptance,
-      canAccept: own && !acceptance && proposalStatus === 'current' && record.bound?.approval.status === 'satisfied',
+      intervention: record.bound ? await inspectAdoptedInterventionScope(exec, record.bound.content, now) : null,
+      canAccept: own && !acceptance && proposalStatus === 'current' && record.bound?.approval.status === 'satisfied' && !recusals.has(actor.userId)
+        && record.bound.content.namedApproverIds.filter(id => !recusals.has(id)).length >= 2,
       grantsAuthority: false as const,
     })
   }
@@ -342,10 +381,12 @@ export async function acceptParentTrusteeship(
   }
   const lines = [...new Set(approvalProof.approvingLines)].filter((line) =>
     line !== version.authoredBy && line !== actor.userId && content.namedApproverIds.includes(line))
+  const recusals = await recusedParticipants(exec, parent, version.approvalRequestId, [actor.userId, ...lines])
+  if (recusals.has(actor.userId)) throw new AuthorityStoreError('DENIED', 'PARENT_TRUSTEESHIP_NOMINEE_RECUSED')
   const members = await deps.memberships(exec, parent, lines)
   const independent = lines.filter((line) => {
     const standing = members.filter((row) => row.organizationId === parent && row.userId === line)
-    return standing.length === 1 && standing[0].status === 'active' && standing[0].capacities.includes('executive')
+    return !recusals.has(line) && standing.length === 1 && standing[0].status === 'active' && standing[0].capacities.includes('executive')
   })
   if (independent.length < 2) {
     throw new AuthorityStoreError('PRECONDITION', 'PARENT_TRUSTEESHIP_INDEPENDENT_REVIEW_REQUIRED')

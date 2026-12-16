@@ -94,3 +94,35 @@ export function verifyExitReceipt(
     return false
   }
 }
+
+
+/** Integrity checkpoint only: it grants no current content or destination authority. */
+const checkpointBody = z.strictObject({
+  purpose: z.literal('ue_tenant_exit_part_checkpoint_v1'), version: z.literal(1),
+  organizationId: z.uuid(), userId: z.string().min(1).max(255), requestId: z.uuid(), artifactId: z.uuid(),
+  sha256: sha, bytes: z.int().positive().max(2097152),
+  nextOffset: z.int().positive().max(2097152), prefixSha256: sha,
+}).refine(body => body.nextOffset <= body.bytes)
+export type ExitPartCheckpoint = z.infer<typeof checkpointBody> & { seal: string }
+export function sealExitPartCheckpoint(
+  binding: ExitArtifactBinding, artifact: { sha256: string; bytes: number }, nextOffset: number, prefixSha256: string, secret?: string,
+): ExitPartCheckpoint {
+  const body = checkpointBody.parse({ purpose: 'ue_tenant_exit_part_checkpoint_v1', version: 1, ...binding,
+    ...artifact, nextOffset, prefixSha256 })
+  return { ...body, seal: mac(body, binding.organizationId, secret) }
+}
+export function readExitPartCheckpoint(
+  raw: unknown, binding: ExitArtifactBinding, artifact: { sha256: string; bytes: number }, secret?: string,
+): ExitPartCheckpoint | null {
+  try {
+    if (!raw || typeof raw !== 'object') return null
+    const { seal, ...bodyInput } = raw as Record<string, unknown>
+    if (typeof seal !== 'string' || !/^[a-f0-9]{64}$/.test(seal)) return null
+    const body = checkpointBody.parse(bodyInput)
+    if (body.organizationId !== binding.organizationId || body.userId !== binding.userId ||
+        body.requestId !== binding.requestId || body.artifactId !== binding.artifactId ||
+        body.sha256 !== artifact.sha256 || body.bytes !== artifact.bytes) return null
+    if (!timingSafeEqual(Buffer.from(seal, 'hex'), Buffer.from(mac(body, body.organizationId, secret), 'hex'))) return null
+    return { ...body, seal }
+  } catch { return null }
+}

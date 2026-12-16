@@ -23,6 +23,7 @@ import {
   MAX_PURPOSE_LENGTH,
   normaliseCategories,
   SHAREABLE_DOCUMENT_CLASSES,
+  sha256Hex,
   WORKAID_CATEGORIES,
   type CounselManifest,
   type WorkAidCategory,
@@ -777,7 +778,7 @@ export async function revokeWorkAidDocumentAuthorisation(
 export async function createWorkAidShare(
   exec: SqlExecutor,
   deps: EnforcementDeps,
-  i: { organizationId: string; actorUserId: string; matterId: string; categories?: readonly string[]; documentAuthorisationIds?: readonly string[]; confirm?: boolean },
+  i: { organizationId: string; actorUserId: string; matterId: string; purpose: string; categories?: readonly string[]; documentAuthorisationIds?: readonly string[]; confirm?: boolean },
 ): Promise<string[]> {
   requireUuids(i.organizationId, i.matterId, ...(i.documentAuthorisationIds ?? []))
   requirePrincipals(i.actorUserId)
@@ -789,6 +790,9 @@ export async function createWorkAidShare(
   const grant = await loadGrantByMatter(exec, i.organizationId, i.matterId)
   if (!grant) throw new AuthorityStoreError('NOT_FOUND', 'MATTER_NOT_FOUND: no consent is on record for this matter')
   if (!consentLive(grant, now)) throw refuse('CONSENT_NOT_LIVE', 'the consent is revoked, expired or not yet effective')
+  if (typeof i.purpose !== 'string' || i.purpose.length === 0 || i.purpose.length > MAX_PURPOSE_LENGTH || i.purpose !== grant.purpose) {
+    throw new AuthorityStoreError('PRECONDITION', 'RELEASE_PURPOSE_MISMATCH: refresh and confirm the exact purpose recorded by the member')
+  }
 
   let plain: WorkAidCategory[] = []
   if ((i.categories ?? []).length > 0) {
@@ -862,7 +866,7 @@ export async function createWorkAidShare(
     action: 'workaid.share_create',
     resourceType: 'ue_authority_workaid_shares',
     resourceId: ids[0],
-    details: { matterId: i.matterId, categories: effective, shareIds: ids },
+    details: { matterId: i.matterId, consentId: grant.consentId, purposeSha256: sha256Hex(grant.purpose), categories: effective, shareIds: ids },
   })
   return ids
 }

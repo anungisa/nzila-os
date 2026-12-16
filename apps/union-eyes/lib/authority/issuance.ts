@@ -52,6 +52,8 @@ export function issuanceDomainApplies(domain: IssuanceDomain, organizationId: st
 
 /** Mirrors the ue_authority_deleg_nondelegable_chk CHECK constraint (asserted by a test). */
 export const NON_DELEGABLE_ACTIONS: readonly string[] = [
+  'proof:inspect',
+  'proof:recover',
   'finance:view',
   'finance:prepare',
   'finance:approve',

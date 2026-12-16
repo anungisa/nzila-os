@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { z } from 'zod'
+import { institutionalRestorationReceiptSchema, RESTORATION_RECEIPT_PREFIX } from '@/lib/governance/institutional-restoration-contract'
 import { useOrganizationId } from '@/lib/hooks/use-organization'
 import { useCanonicalActorScope } from '@/lib/hooks/use-canonical-actor-scope'
 import { failureText } from '@/lib/client/api-envelope'
@@ -152,6 +153,7 @@ const ParentProposal = z.object({
   approvalStatus: z.enum(['open', 'satisfied', 'rejected', 'withdrawn', 'reconciliation_required']),
   proposalStatus: z.enum(['current', 'expired', 'closed', 'reconciliation_required']),
   acceptance: z.object({ id: z.guid(), acceptedAt: z.iso.datetime() }).nullable(),
+  intervention: z.object({ state: z.enum(['blocked', 'parent_scope_recorded']), reason: z.string().nullable(), governingVersionId: z.guid().nullable(), constituentAuthorityIssued: z.literal(false), providerVerification: z.literal('not_established') }).nullable().optional(),
   canAccept: z.boolean(),
   grantsAuthority: z.literal(false),
   content: z.object({
@@ -169,6 +171,7 @@ function Workspace({ organizationId, userId }: Props) {
   const [prepared, setPrepared] = useState<PreparedMandate[]>([])
   const [history, setHistory] = useState<InstrumentHistoryDisplay | null>(null)
   const [parentProposals, setParentProposals] = useState<{ constituentId: string; rows: z.infer<typeof ParentProposal>[] } | null>(null)
+  const [transitionReceipt,setTransitionReceipt]=useState<z.infer<typeof institutionalRestorationReceiptSchema>|null>(null)
   const parentOperation = useRef<{ input: string; id: string } | null>(null)
 
   const load = useCallback(async (signal: AbortSignal): Promise<Register> => {
@@ -559,6 +562,50 @@ function Workspace({ organizationId, userId }: Props) {
         </Form>
       </Section>
 
+      <Section id="authority-target-intervention" title={t('Constituent intervention mandate', 'Mandat d’intervention de l’organisation constituante')}>
+        <p className="text-sm">{t('The constituent must independently adopt its exact policy and issuance rule. This action can request only the named review mandate; a parent proposal grants no access. The holder must accept before use. Existing mandate actions govern revocation.', 'L’organisation constituante doit adopter indépendamment sa politique exacte et sa règle d’émission. Cette action ne peut demander que le mandat d’examen nommé; une proposition de l’organisation mère ne donne aucun accès. Le titulaire doit accepter avant utilisation. Les actions existantes sur les mandats régissent la révocation.')}</p>
+        <Form busy={busy} onSubmit={form => write('/api/governance/institutional-interventions', {
+          action: 'request', policyVersionId: field(form, 'policyVersionId'), policyContentSha256: field(form, 'policyContentSha256'),
+          namedApproverIds: list(field(form, 'approvers')),
+        }, (r, answer) => r.approvals.some(row => row.id === answer.approvalRequestId && row.subjectType === 'issuance:governance_review' && row.subjectId === answer.mandateId && row.proposedBy === userId))}>
+          <Field label={t('Adopted policy version ID', 'Identifiant de la version de politique adoptée')} name="policyVersionId" required />
+          <Field label={t('Adopted policy content hash', 'Empreinte du contenu de la politique adoptée')} name="policyContentSha256" required />
+          <MemberAccount label={t('Independent mandate approvers', 'Approbateurs indépendants du mandat')} name="approvers" organizationId={organizationId} multiple required />
+          <Action type="submit" disabled={busy}>{t('Request scoped intervention mandate', 'Demander le mandat d’intervention limité')}</Action>
+        </Form>
+        <Form busy={busy} onSubmit={form => write('/api/governance/institutional-interventions', {
+          action: 'issue', policyVersionId: field(form, 'policyVersionId'), policyContentSha256: field(form, 'policyContentSha256'),
+          approvalRequestId: field(form, 'approvalRequestId'),
+        }, (r, answer) => r.instruments.some(row => row.id === answer.mandateId && row.kind === 'governance_review' && row.role === 'issuer' && sameMembers(row.powers, ['monitor'])))}>
+          <Field label={t('Reviewed policy version ID', 'Identifiant de la version de politique examinée')} name="policyVersionId" required />
+          <Field label={t('Reviewed policy content hash', 'Empreinte du contenu de la politique examinée')} name="policyContentSha256" required />
+          <Field label={t('Satisfied mandate approval request ID', 'Identifiant de la demande d’approbation du mandat satisfaite')} name="approvalRequestId" required />
+          <Action type="submit" disabled={busy}>{t('Issue reviewed intervention mandate', 'Émettre le mandat d’intervention examiné')}</Action>
+        </Form>
+        <p className="text-sm">{t('A successor requires the prior mandate revoked or expired and an independently adopted transition plan. Restoration records accepted office and closed review facts; every receipt is an observation and grants no authority.', 'Un successeur exige la révocation ou l’expiration du mandat précédent et un plan de transition adopté indépendamment. Le rétablissement consigne les charges acceptées et les examens clos; chaque reçu est une observation et ne confère aucune autorité.')}</p>
+        <Form busy={busy} onSubmit={form=>void op.run(async(signal,accepted)=>{
+          setTransitionReceipt(null)
+          const transitionVersionId=z.guid().parse(field(form,'transitionVersionId'))
+          const transitionContentSha256=z.string().regex(/^[a-f0-9]{64}$/).parse(field(form,'transitionContentSha256'))
+          const answer=await authorityRequest('/api/governance/institutional-interventions',z.object({receiptId:z.guid(),receiptKey:z.string(),grantsAuthority:z.literal(false)}),signal,
+            post({action:'record_transition',transitionVersionId,transitionContentSha256}))
+          accepted()
+          if(!answer.receiptKey.startsWith(RESTORATION_RECEIPT_PREFIX))throw new Error('TRANSITION_RECEIPT_KEY_INVALID')
+          const history=await authorityRequest(`/api/governance/instruments/policy/${encodeURIComponent(answer.receiptKey)}/versions`,InstrumentHistoryView,signal)
+          const row=history.versions.find(v=>v.id===answer.receiptId)
+          const receipt=institutionalRestorationReceiptSchema.parse(row?.content)
+          if(!row||row.authoredBy!==userId||row.approvalRequestId!==null||row.approvedAt!==null||row.approvedBy!==null||answer.receiptKey!==`${RESTORATION_RECEIPT_PREFIX}${receipt.predecessorMandateId}`||receipt.organizationId!==organizationId||receipt.recorderUserId!==userId||
+            receipt.transitionVersionId!==transitionVersionId||receipt.transitionContentSha256!==transitionContentSha256)throw new Error('TRANSITION_RECEIPT_NOT_READ_BACK')
+          signal.throwIfAborted()
+          setTransitionReceipt(receipt)
+        })}>
+          <Field label={t('Adopted transition plan version ID', 'Identifiant de la version du plan de transition adopté')} name="transitionVersionId" required />
+          <Field label={t('Adopted transition plan content hash', 'Empreinte du contenu du plan de transition adopté')} name="transitionContentSha256" required />
+          <Action type="submit" disabled={busy}>{t('Verify and record restoration or succession', 'Vérifier et consigner le rétablissement ou la succession')}</Action>
+        </Form>
+        {transitionReceipt&&<p role="status">{t('Transition observation read back; no authority granted.', 'Observation de transition relue; aucune autorité conférée.')} {when(transitionReceipt.observedAt)}</p>}
+      </Section>
+
       <Section id="authority-parent-trusteeships" title={t('Parent trusteeship proposals', 'Propositions de tutelle par l’organisation mère')}>
         <p className="text-sm">{t(
           'This register is for executive review of direct constituent proposals. Proposals, votes and nominee acceptance do not grant constituent access. A new proposal after expiry requires its own review. Evidence references are declarations, not verified attachments.',
@@ -599,6 +646,9 @@ function Workspace({ organizationId, userId }: Props) {
               reconciliation_required: t('Proposal records must be reconciled before proceeding', 'Les dossiers de proposition doivent être rapprochés avant de poursuivre'),
             }[row.proposalStatus === 'reconciliation_required' ? row.proposalStatus : row.approvalStatus]}</p>
             {row.acceptance && <p>{t('Nominee accepted; no authority granted', 'La personne proposée a accepté; aucun pouvoir accordé')} · {when(row.acceptance.acceptedAt)}</p>}
+            {row.intervention && <p>{row.intervention.state === 'parent_scope_recorded'
+              ? t('The adopted parent instrument covers this scope. Constituent admission and source-document verification remain required.', 'L’instrument adopté par l’organisation mère couvre cette portée. L’admission par l’organisation constituante et la vérification des documents sources restent requises.')
+              : t('An independently adopted governing instrument covering the exact term, powers and evidence is required before intervention can proceed.', 'Un instrument directeur adopté de façon indépendante couvrant la durée, les pouvoirs et les pièces exacts est requis avant de poursuivre l’intervention.')}</p>}
             {row.proposalStatus === 'current' && row.canAccept && <Action disabled={busy} onClick={() => void op.run(async (signal, accepted) => {
               const { constituentId, url } = parentProposalPath(parentProposals.constituentId)
               const receipt = await authorityRequest(url, z.object({ id: z.guid(), grantsAuthority: z.literal(false) }),

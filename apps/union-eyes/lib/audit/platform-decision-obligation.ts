@@ -198,6 +198,32 @@ function isUniqueViolation(error: unknown): boolean {
   return e?.code === '23505' || e?.cause?.code === '23505'
 }
 
+/** Structured provider/driver signals only. Error text is neither authority nor
+ * proof of a transport outage. A fatal nested cause wins over an outer outage.
+ */
+function settlementFailureReason(error: unknown): string {
+  const seen = new Set<unknown>()
+  let cursor = error, providerUnavailable = false, ledgerUnavailable = false
+  const transientSql = new Set(['08000','08001','08003','08006','08007','40001','40P01','53300','53400','55P03','57P01','57P02','57P03'])
+  for (let depth = 0; cursor && typeof cursor === 'object'; depth++) {
+    if (depth >= 5 || seen.has(cursor)) return 'PROOF_SETTLEMENT_FAILURE_UNCLASSIFIED'
+    seen.add(cursor)
+    const current = cursor as { code?: unknown; statusCode?: unknown; cause?: unknown; name?: unknown }
+    if (current.name === 'DecisionProofSigningAdmissionError') return 'PROOF_SETTLEMENT_AUTHORITY_REFUSED'
+    if (typeof current.statusCode === 'number') {
+      if ([408,429,500,502,503,504].includes(current.statusCode)) providerUnavailable = true
+      else return 'PROOF_SETTLEMENT_PROVIDER_REFUSED'
+    }
+    if (typeof current.code === 'string' && /^[0-9A-Z]{5}$/.test(current.code)) {
+      if (!transientSql.has(current.code)) return 'PROOF_SETTLEMENT_LEDGER_REFUSED'
+      ledgerUnavailable = true
+    }
+    cursor = current.cause
+  }
+  return providerUnavailable ? 'PROVIDER_OBJECT_UNAVAILABLE'
+    : ledgerUnavailable ? 'LEDGER_READ_UNAVAILABLE' : 'PROOF_SETTLEMENT_FAILURE_UNCLASSIFIED'
+}
+
 /** Private signing path; the adapter independently verifies the immutable producer row and current worker lease. */
 async function ensurePlatformDecisionProof(envelope: PlatformDecisionEnvelope, lease?: DecisionProofSigningLease): Promise<Exclude<PlatformDecisionSettlement, { status: 'pending' }>> {
   const existing = await recordedProof(envelope.decisionId)
@@ -223,8 +249,9 @@ async function ensurePlatformDecisionProof(envelope: PlatformDecisionEnvelope, l
 }
 
 /**
- * Settle a committed obligation. A transport failure leaves it pending for the settlement worker; a tampered or
- * pre-envelope obligation is surfaced for operator reconciliation and is never re-derived from a current request.
+ * Settle a committed obligation. Structured outages remain bounded worker retries;
+ * unknown, integrity and authority failures require reconciliation. Historical
+ * metadata never supplies new authorization.
  */
 export async function settlePlatformDecisionProof(committed: unknown, lease?: DecisionProofSigningLease): Promise<PlatformDecisionSettlement | null> {
   const read = readPlatformDecisionEnvelope(committed)
@@ -246,10 +273,11 @@ export async function settlePlatformDecisionProof(committed: unknown, lease?: De
     if (error instanceof Error && error.name === 'DecisionProofSigningAdmissionError') {
       return { status: 'reconciliation_required', decisionId: read.envelope.decisionId, reason: error.message }
     }
-    logger.error('Platform decision proof pending after commit', undefined, {
-      decisionId: read.envelope.decisionId,
+    const reason = settlementFailureReason(error)
+    logger.error('Platform decision proof settlement requires reconciliation', undefined, {
+      decisionId: read.envelope.decisionId, reason,
     })
-    return { status: 'pending', decisionId: read.envelope.decisionId }
+    return { status: 'reconciliation_required', decisionId: read.envelope.decisionId, reason }
   }
 }
 
@@ -289,10 +317,11 @@ export async function inspectPlatformDecisionProof(
   try {
     row = await recordedProof(decisionId)
   } catch (error) {
-    logger.error('Platform decision ledger read unavailable', error, { decisionId })
-    return options?.requireProviderObject
-      ? { status: 'reconciliation_required', decisionId, reason: 'LEDGER_READ_UNAVAILABLE' }
-      : { status: 'pending', decisionId }
+    const reason = settlementFailureReason(error)
+    logger.error('Platform decision ledger inspection requires reconciliation', undefined, { decisionId, reason })
+    return reason === 'LEDGER_READ_UNAVAILABLE' && !options?.requireProviderObject
+      ? { status: 'pending', decisionId }
+      : { status: 'reconciliation_required', decisionId, reason }
   }
   return row ? verifiedExisting(row, read.envelope, options?.requireProviderObject) : { status: 'pending', decisionId }
 }

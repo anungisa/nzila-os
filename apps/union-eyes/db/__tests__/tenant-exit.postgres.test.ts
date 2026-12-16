@@ -54,6 +54,7 @@ import {
   getTenantExitRequestIn,
   prepareTenantExitArtifactIn,
   downloadTenantExitArtifactIn,
+  downloadTenantExitArtifactPartIn, resumeTenantExitArtifactIn,
   acknowledgeTenantExitTransferIn,
 } from '@/lib/tenant-exit/service'
 const control = vi.hoisted(() => ({
@@ -790,4 +791,33 @@ it('keeps requester privacy even when an unrelated permissive runtime policy is 
       await policyInstaller.asOwner((owner) => owner.query('DROP POLICY IF EXISTS fixture_permissive_exit ON public.ue_tenant_exit_requests'))
     } finally { await policyInstaller.dispose() }
   }
+})
+
+
+it('persists an own selected-case checkpoint under actual restricted sessions and resumes the exact immutable artifact', async () => {
+  const r = await request([CASES[0]])
+  await as('handler', tx => prepareTenantExitArtifactIn(tx, actor('handler'), r.id))
+  const part = await as('handler', tx => downloadTenantExitArtifactPartIn(tx, actor('handler'), r.id))
+  expect(part.bytes.length).toBeLessThanOrEqual(256 * 1024)
+  expect(part.checkpoint.nextOffset).toBe(part.bytes.length)
+  expect((await as('handler', tx => resumeTenantExitArtifactIn(tx, actor('handler'), r.id))).checkpoint).toEqual(part.checkpoint)
+  expect((await operator.query("SELECT count(*)::int n FROM audit_logs WHERE action='tenant_exit.artifact.part_downloaded' AND details->>'requestId'=$1", [r.id])).rows[0].n).toBe(1)
+})
+
+it('refuses forged checkpoints and another requester under native tenant authority', async () => {
+  const r = await request([CASES[0]])
+  await as('handler', tx => prepareTenantExitArtifactIn(tx, actor('handler'), r.id))
+  const part = await as('handler', tx => downloadTenantExitArtifactPartIn(tx, actor('handler'), r.id))
+  await refuses(as('handler', tx => downloadTenantExitArtifactPartIn(tx, actor('handler'), r.id, { ...part.checkpoint, seal: 'f'.repeat(64) })), /conflict/)
+  await refuses(as('outsider', tx => resumeTenantExitArtifactIn(tx, actor('outsider'), r.id)), /not_found/)
+})
+
+it('rolls checkpoint and final download markers back when native mandatory audit settlement fails', async () => {
+  const r = await request([CASES[0]])
+  await as('handler', tx => prepareTenantExitArtifactIn(tx, actor('handler'), r.id))
+  control.failAudit = true
+  try { await refuses(as('handler', tx => downloadTenantExitArtifactPartIn(tx, actor('handler'), r.id)), /injected exit audit settlement failure/) }
+  finally { control.failAudit = false }
+  expect((await as('handler', tx => resumeTenantExitArtifactIn(tx, actor('handler'), r.id))).checkpoint).toBeNull()
+  expect((await operator.query("SELECT count(*)::int n FROM audit_logs WHERE action IN ('tenant_exit.artifact.part_downloaded','tenant_exit.artifact.downloaded') AND details->>'requestId'=$1", [r.id])).rows[0].n).toBe(0)
 })

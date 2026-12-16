@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import {
-  EXPORT_MAX_BYTES, ORGANIZATION_EXPORT_PURPOSE, PART_MAX_BYTES, openPart,
+  EXPORT_MAX_BYTES, EXPORT_MAX_PARTS, ORGANIZATION_EXPORT_PURPOSE, PART_MAX_BYTES, openPart,
   type ManifestPart, type OrganizationExportManifest, type StoredPart,
 } from './organization-export'
 
@@ -14,7 +14,7 @@ const manifestSchema = z.strictObject({
   organizationId: z.string(),
   parts: z.array(z.strictObject({
     sequence: z.int().positive(), relation: name, rows: count, bytes: z.int().min(1).max(PART_MAX_BYTES), sha256,
-  })).min(1),
+  })).min(1).max(EXPORT_MAX_PARTS),
   relations: z.strictObject({
     exported: z.array(z.strictObject({ relation: name, key: name, rows: z.int().positive(), withheldColumns: z.array(name) })),
     unreadable: z.array(name),
@@ -120,4 +120,39 @@ export function verifyOrganizationExport(
     parts: stored.length, partsVerified, manifestBound: manifest !== null, manifestMatchesParts,
     contentBound: manifestMatchesParts && partsVerified === stored.length && content.digest('hex') === contentSha256,
   }
+}
+
+/** Verify existing immutable parts one at a time. The loader must enforce a byte bound
+ * before materializing database/provider content. No plaintext or ciphertext array is retained;
+ * the caller holds the existing programme read fence for the complete verification.
+ * This is export integrity, never portability authority or a complete-coverage assertion.
+ */
+export async function verifyOrganizationExportIncrementally(
+  binding: ExportBinding, manifest: OrganizationExportManifest | null, storedCount: number,
+  loadPart: (sequence: number) => Promise<StoredPart | null>, contentSha256: string | null, secret?: string,
+) {
+  const content = createHash('sha256')
+  let partsVerified = 0
+  const boundedManifest = manifest && readOrganizationManifest(manifest, binding)
+  let manifestMatchesParts = Boolean(boundedManifest && boundedManifest.parts.length === storedCount)
+  if (!Number.isSafeInteger(storedCount) || storedCount < 0 || storedCount > EXPORT_MAX_PARTS || !manifestMatchesParts) {
+    return { parts: storedCount, partsVerified, manifestBound: Boolean(boundedManifest), manifestMatchesParts: false, contentBound: false }
+  }
+  for (const descriptor of boundedManifest!.parts) {
+    const part = await loadPart(descriptor.sequence)
+    if (!part || !partMatchesManifest(part, descriptor)) {
+      manifestMatchesParts = false
+      continue
+    }
+    if (!(part.ciphertext instanceof Uint8Array) || part.ciphertext.byteLength !== descriptor.bytes || descriptor.bytes > PART_MAX_BYTES) continue
+    try {
+      const bytes = openPart(binding.organizationId, binding.programmeId, part, secret)
+      content.update(bytes)
+      partsVerified++
+    } catch {
+      // Missing keys or any authentication/content mismatch keep the complete export unverified.
+    }
+  }
+  return { parts: storedCount, partsVerified, manifestBound: true, manifestMatchesParts,
+    contentBound: manifestMatchesParts && partsVerified === storedCount && content.digest('hex') === contentSha256 }
 }

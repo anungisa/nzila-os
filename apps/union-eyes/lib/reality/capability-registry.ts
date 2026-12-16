@@ -95,15 +95,37 @@ export interface Capability {
  */
 export const CAPABILITY_REGISTRY: readonly Capability[] = [
   {
+    "id": "UE-PROOF-OBLIGATION-RECOVERY",
+    "title": "Governed terminal proof recovery and operational reconciliation",
+    "state": "LIMITED",
+    "ownedBy": [
+        "lib/audit/decision-proof-recovery.ts",
+        "lib/audit/decision-proof-recovery-contract.ts",
+        "lib/audit/decision-proof-recovery-worker.ts",
+        "db/auth/decision-proof-recovery-authority.ts",
+        "db/auth/decision-proof-recovery-storage.ts",
+        "db/schema/decision-proof-recovery-schema.ts",
+        "lib/operations/proof-recovery-api.ts",
+        "components/operations/proof-recovery-panel.tsx",
+        "app/api/admin/operations/proof-obligations/route.ts",
+        "app/api/admin/operations/proof-obligations/[decisionId]/route.ts",
+        "app/api/admin/operations/proof-obligations/[decisionId]/recovery/route.ts",
+        "app/api/admin/operations/proof-obligations/[decisionId]/recovery/[requestId]/admit/route.ts"
+    ],
+    "evidence": [
+        "components/operations/proof-recovery-panel.test.tsx; lib/operations/proof-recovery-api.test.ts; app/api/__tests__/proof-recovery.route.test.ts — controlled auth/service ports for scoped metadata, immutable request binding, replay/readback, default-off mutation denial, EN/FR and account/tenant invalidation; not native or served browser evidence"
+    ],
+    "targetWave": 0,
+    "notes": "Prospective CR-25 source capability, not integrated qualification. Recovery metadata and proposal/admission use the existing canonical tenant transaction and proof-obligation kernel authority; an administrator title grants no recovery power. Both mutation routes are disabled unless UE_DECISION_PROOF_RECOVERY_ENABLED is explicitly true; false, absent or invalid configuration cannot mutate. Original producer identity/envelope, recorded failure, policy, actor, purpose, generation and request identity must remain bound; historical observations manufacture no authorization. Separate durable recovery generations, immutable request/attempt history, original producer custody, exact live authority, finite lease budgets and mandatory canonical audit now have component coverage. Real HMAC signing, chain-slot settlement and Azure SDK over owned in-memory HTTP transport verify content/hold/version identity and provider-write/ledger-failure recovery; this is not actual Azure evidence. Prospective0133 source/forward component catalogues match exact grants, forced RLS and the redacted invoker view. Shared JSON reader and trigger-only event privileges are explicitly accounted. Native current-constructor/forward lineage, real provider, served HTTP/browser and safe frozen-predecessor compensation remain unqualified. No production scheduler or settlement mode is activated. This source node is outside the unchanged frozen654 scope denominator until a substantive amendment is approved."
+},
+  {
     id: 'UE-HISTORICAL-PROOF-CENSUS',
-    title: 'Durable historical proof discovery and retained reconciliation observations',
+    title: "Durable historical proof discovery and retained reconciliation observations",
     state: 'LIMITED',
-    ownedBy: ['lib/audit/historical-proof-census.ts', 'lib/audit/decision-proof-registry-runtime.ts', 'app/api/cron/decision-proof-settlement/route.ts'],
-    evidence: ['lib/audit/__tests__/historical-proof-census.pglite.test.ts — age-independent bounded pages, atomic observation/progress persistence, interrupted and expired leases, concurrent workers, source changes, provider failure redaction and tenant refusal using PGlite and controlled proof ports',
-      'scripts/bootstrap-v2/historical-proof-census-storage.pglite.test.ts — canonical Drizzle declarations, forward storage, exact policies, worker grants and exclusive physical guards compared with PGlite; deliberate guard drift refused',
-      'app/api/__tests__/cron-decision-proof-settlement.route.test.ts — explicit activation, separate registry lane, retained failures and scheduler response with controlled worker ports'],
+    ownedBy: ["lib/audit/historical-proof-census.ts","lib/audit/decision-proof-registry-runtime.ts","app/api/cron/decision-proof-settlement/route.ts"],
+    evidence: ["lib/audit/__tests__/historical-proof-census.pglite.test.ts — age-independent bounded pages, atomic observation/progress persistence, interrupted and expired leases, concurrent workers, source changes, provider failure redaction and tenant refusal using PGlite and controlled proof ports","scripts/bootstrap-v2/historical-proof-census-storage.pglite.test.ts — canonical Drizzle declarations, forward storage, exact policies, worker grants and exclusive physical guards compared with PGlite; deliberate guard drift refused","app/api/__tests__/cron-decision-proof-settlement.route.test.ts — explicit activation, separate registry lane, retained failures and scheduler response with controlled worker ports"],
     targetWave: 0,
-    notes: 'Prospective unregistered platform 0132; native PostgreSQL, canonical source regeneration and deployed scheduler/provider qualification remain pending. UE_HISTORICAL_PROOF_CENSUS_ENABLED defaults off. Historical observations contain identifiers/digests/outcomes only and grant no signing, enrollment, revocation or terminal recovery authority. Every source consumes the fixed page budget; provider failures do not starve later pages. Cycles recheck older UUIDs. Retained unresolved observations are a monotonic evidence count, not a distinct-current backlog; later verified pages cannot clear them. CR-25 governed recovery remains outstanding. No Step 2 acceptance or readiness promotion.',
+    notes: "Prospective unregistered platform 0132; native PostgreSQL, canonical source regeneration and deployed scheduler/provider qualification remain pending. UE_HISTORICAL_PROOF_CENSUS_ENABLED defaults off. Historical observations contain identifiers/digests/outcomes only and grant no signing, enrollment, revocation or terminal recovery authority. Every source consumes the fixed page budget; provider failures do not starve later pages. Cycles recheck older UUIDs. Retained unresolved observations are a monotonic evidence count, not a distinct-current backlog; later verified pages cannot clear them. Governed terminal recovery is a separate prospective source capability (UE-PROOF-OBLIGATION-RECOVERY); historical observations never become its original producer authority. Native and integrated recovery qualification remain outstanding. No Step 2 acceptance or readiness promotion.",
   },
   {
     id: 'UE-INSTITUTION-EXIT-METADATA-PROTOCOL',
@@ -116,12 +138,12 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
   },
   {
     id: 'UE-TENANT-EXIT-SELECTED-CASE-EXPORT',
-    title: 'Requester-private selected-case export foundation; institution exit remains blocked',
+    title: "Requester-private selected-case export foundation; institution exit remains blocked",
     state: 'LIMITED',
-    ownedBy: ['lib/tenant-exit/service.ts','lib/tenant-exit/case-projection.ts','lib/tenant-exit/artifact-envelope.ts','lib/tenant-exit/receipt-proof.ts','lib/documents/restricted-class-withholding.ts','app/api/tenant-exit/requests/route.ts','components/tenant-exit/tenant-exit-panel.tsx'],
-    evidence: ['lib/tenant-exit/__tests__/service.pglite.test.ts — component database RLS/context ports, fixed case/note/audit projection, mandatory-audit rollback, encrypted bytes, current release decision and raw-state/immutable receipt refusals; genuine canonical native qualification remains pending','lib/tenant-exit/__tests__/service.pglite.test.ts — a medical-flagged linked document is withheld from a requester without class authority and recorded by id, class, reason and required authority, as handoff packets record it; with that authority it is listed as included','lib/tenant-exit/__tests__/artifact-envelope.test.ts; receipt-proof.test.ts; client.test.ts; components/tenant-exit/tenant-exit-panel.test.tsx — real cryptographic binding, altered/foreign tuple refusals, bounded bytes and lost-ack retry; controlled UI/API ports, not served browser proof'],
+    ownedBy: ["lib/tenant-exit/service.ts","lib/tenant-exit/case-projection.ts","lib/tenant-exit/artifact-envelope.ts","lib/tenant-exit/receipt-proof.ts","lib/documents/restricted-class-withholding.ts","app/api/tenant-exit/requests/route.ts","components/tenant-exit/tenant-exit-panel.tsx","app/api/tenant-exit/requests/[id]/artifact/parts/route.ts","lib/tenant-exit/client.ts","app/api/tenant-exit/candidates/route.ts","app/api/tenant-exit/requests/[id]/route.ts","app/api/tenant-exit/requests/[id]/artifact/route.ts","app/api/tenant-exit/requests/[id]/cancel/route.ts","app/api/tenant-exit/requests/[id]/prepare/route.ts","app/api/tenant-exit/requests/[id]/receipt/route.ts"],
+    evidence: ["lib/tenant-exit/__tests__/service.pglite.test.ts — component database RLS/context ports, fixed case/note/audit projection, mandatory-audit rollback, encrypted bytes, current release decision and raw-state/immutable receipt refusals; genuine canonical native qualification remains pending","lib/tenant-exit/__tests__/service.pglite.test.ts — a medical-flagged linked document is withheld from a requester without class authority and recorded by id, class, reason and required authority, as handoff packets record it; with that authority it is listed as included","lib/tenant-exit/__tests__/artifact-envelope.test.ts; receipt-proof.test.ts; client.test.ts; components/tenant-exit/tenant-exit-panel.test.tsx — real cryptographic binding, altered/foreign tuple refusals, bounded bytes and lost-ack retry; controlled UI/API ports, not served browser proof","lib/tenant-exit/__tests__/resumable-parts-http.test.ts; client.test.ts; components/tenant-exit/tenant-exit-panel.test.tsx — fixed256KiB sequential parts, actor/artifact/hash-bound checkpoints, prefix/full digest verification, abort/erase on principal or organization change, EN/FR progress/resume/pause with controlled transport","db/__tests__/tenant-exit.postgres.test.ts — current-source restricted-session checkpoint/resume, forged/foreign refusal and atomic audit rollback cases prepared, not executed"],
     targetWave: 0,
-    notes: 'Source foundation only, not institution-wide or attachment-complete export. One SQL snapshot captures bounded selected primary fields, member/staff notes and typed audit headers; capture/release require current per-case export/internal authority. Linked case documents are decided per reader by canonical document class authority (lib/documents/restricted-class-withholding.ts) and a withheld document is recorded only as id, class and reason (with its required authority), never title, file name, digest or content; case notes remain governed by visibility scope only, not by document class. Ciphertext and inner manifest must verify before use. A real download response carries a purpose token; acknowledgement is a signed immutable audit receipt, never a writable success phase. Adopted controller/retention/hold facts and wider inventory/deletion mechanism remain absent, so institution exit/deletion stays blocked. Draft0116/0083 are unregistered and canonical fresh/native/CI/served runtime/staging evidence is pending. No readiness promotion.',
+    notes: "Source foundation only, not institution-wide or attachment-complete export. One SQL snapshot captures bounded selected primary fields, member/staff notes and typed audit headers; capture/release require current per-case export/internal authority. Linked case documents are decided per reader by canonical document class authority (lib/documents/restricted-class-withholding.ts) and a withheld document is recorded only as id, class and reason (with its required authority), never title, file name, digest or content; case notes remain governed by visibility scope only, not by document class. Ciphertext and inner manifest must verify before use. A real download response carries a purpose token; acknowledgement is a signed immutable audit receipt, never a writable success phase. Adopted controller/retention/hold facts and wider inventory/deletion mechanism remain absent, so institution exit/deletion stays blocked. Draft0116/0083 are unregistered and canonical fresh/native/CI/served runtime/staging evidence is pending. No readiness promotion. Selected-case release now uses fixed256KiB sequential parts with MAC-authenticated own checkpoints retained as atomic canonical audit evidence. Current case/document authority is rechecked on every part and resume. The final download witness is issued only at the end; no business mutation or export capture is replayed. Partial plaintext is held only in page memory, erased on actor/tenant changes, and a reload restarts byte collection at zero while retaining server evidence. This is not institution-wide export, external transfer or browser/native/provider qualification.",
   },
   {
     id:'UE-CANONICAL-MEMBER-DIRECTORY-BOOTSTRAP',
@@ -1209,69 +1231,33 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
   // ------------------------------------------------------------------------
   {
     id: 'UE-PRIVACY-INCIDENT-WORKFLOW',
-    title: 'Privacy incident (breach) management',
+    title: "Privacy incident (breach) management",
     state: 'LIMITED',
-    ownedBy: ['app/api/privacy/breach/route.ts', 'lib/operations/incident-control.ts', 'components/operations/operational-controls.tsx', 'lib/operations/privacy-notices.ts', 'app/api/admin/operations/incidents/[id]/notices/route.ts', 'app/api/admin/operations/incidents/[id]/notices/[noticeId]/route.ts'],
-    evidence: [
-      'lib/operations/__tests__/incident-control.pglite.test.ts — local accountable ownership, containment/remediation, version conflicts, review-required notice decisions, audit rollback and constrained closure',
-      'lib/operations/__tests__/incident-control.pglite.test.ts; privacy-notification-assessment.test.ts — component exact required-scope inventory, independent kernel-approval bindings, changed review, missing vote, superseded or unbound notice, failed/pending attempt and empty non-required inventory refusals; authority fixtures are controlled, not native issuance proof',
-      'db/__tests__/retention-and-privacy-notices.postgres.test.ts — native exact-inventory adoption and notice lifecycle scenario prepared for platform 0131; current-source native execution pending',
-      'app/api/privacy/__tests__/data-classification-policy-writerole.test.ts — dedicated incident service, tenant context and administrator boundary; no classification-policy CRUD',
-    ],
+    ownedBy: ["app/api/privacy/breach/route.ts","lib/operations/incident-control.ts","components/operations/operational-controls.tsx","lib/operations/privacy-notices.ts","app/api/admin/operations/incidents/[id]/notices/route.ts","app/api/admin/operations/incidents/[id]/notices/[noticeId]/route.ts","components/operations/privacy-notices-panel.tsx"],
+    evidence: ["lib/operations/__tests__/incident-control.pglite.test.ts — local accountable ownership, containment/remediation, version conflicts, review-required notice decisions, audit rollback and constrained closure","lib/operations/__tests__/incident-control.pglite.test.ts; privacy-notification-assessment.test.ts — component exact required-scope inventory, independent kernel-approval bindings, changed review, missing vote, superseded or unbound notice, failed/pending attempt and empty non-required inventory refusals; authority fixtures are controlled, not native issuance proof","db/__tests__/retention-and-privacy-notices.postgres.test.ts — native exact-inventory adoption and notice lifecycle scenario prepared for platform 0131; current-source native execution pending","app/api/privacy/__tests__/data-classification-policy-writerole.test.ts — dedicated incident service, tenant context and administrator boundary; no classification-policy CRUD","components/operations/privacy-notices-panel.test.tsx — EN/FR prepare/approve/record-delivery/acknowledge workflow, exact assessment obligations, stale-actor/error/refusal readback with controlled transport"],
     targetWave: 9,
     notes:
-      'Bounded internal privacy-incident intake and accountable owner workflow with a human-recorded applicable-law and notice decision. ' +
-      'Source correction (platform 0131, prospective/unregistered; canonical regeneration and native execution pending): a kernel-adopted policy binds the exact accountable review and required recipient kind/scope inventory; closure requires every exact obligation delivered and no pending attempt, including independently adopted empty inventory for a non-required decision. Notice preparation/approval/delivery is refused without current matching adoption. The product does not send notices or verify external delivery: the evidence is what the organization records. No automated jurisdiction/legal determination, ' +
-      'reporting-period calculation, notice/provider dispatch or compliance certification. Prospective source and local focused tests ' +
-      'do not establish canonical migration activation, CI, deployed authentication, staging acceptance or enterprise readiness.',
+      "Bounded internal privacy-incident intake and accountable owner workflow with a human-recorded applicable-law and notice decision. Source correction (platform 0131, prospective/unregistered; canonical regeneration and native execution pending): a kernel-adopted policy binds the exact accountable review and required recipient kind/scope inventory; closure requires every exact obligation delivered and no pending attempt, including independently adopted empty inventory for a non-required decision. Notice preparation/approval/delivery is refused without current matching adoption. The product does not send notices or verify external delivery: the evidence is what the organization records. No automated jurisdiction/legal determination, reporting-period calculation, notice/provider dispatch or compliance certification. Prospective source and local focused tests do not establish canonical migration activation, CI, deployed authentication, staging acceptance or enterprise readiness. The operational workbench now exposes the internally recorded notice lifecycle and obligation list in English and French. Those records do not send a notice or establish recipient/provider delivery, jurisdictional sufficiency or legal compliance.",
   },
   {
     id: 'UE-RETENTION-LEGAL-HOLDS',
-    title: 'Governed retention schedules, legal holds and disposition receipts',
+    title: "Governed retention schedules, legal holds and disposition receipts",
     state: 'LIMITED',
-    ownedBy: [
-      'lib/retention/data-classes.ts',
-      'lib/retention/policy.ts',
-      'lib/retention/legal-holds.ts',
-      'lib/retention/disposition.ts',
-      'app/api/admin/retention/route.ts',
-      'app/api/admin/retention/legal-holds/route.ts',
-      'app/api/admin/retention/legal-holds/[id]/release/route.ts',
-    ],
-    evidence: [
-      'db/__tests__/retention-and-privacy-notices.postgres.test.ts — adopted retention policy lengthens (never shortens below the floor) the period the storage guards enforce; a legal hold blocks every disposal it covers whoever writes; release by another administrator only; receipts insert-only (native PG16)',
-      'lib/retention/disposition.pglite.test.ts — matching eligible, held and expired counts, audit rollback, organization and hold isolation, no re-expiry, and actual adopted period in source-scoped receipts',
-    ],
+    ownedBy: ["lib/retention/data-classes.ts","lib/retention/policy.ts","lib/retention/legal-holds.ts","lib/retention/disposition.ts","app/api/admin/retention/route.ts","app/api/admin/retention/legal-holds/route.ts","app/api/admin/retention/legal-holds/[id]/release/route.ts","app/api/admin/retention/inventory/route.ts","lib/retention/information-inventory-contract.ts","lib/retention/information-inventory.ts","lib/retention/scheduled-disposition-batch.ts","lib/retention/scheduled-disposition-runtime.ts","components/operations/information-inventory-panel.tsx","app/api/admin/retention/execution-plan/route.ts","lib/retention/retention-execution-plan-contract.ts","lib/retention/retention-execution-plan.ts","components/operations/retention-execution-plan-panel.tsx"],
+    evidence: ["db/__tests__/retention-and-privacy-notices.postgres.test.ts — adopted retention policy lengthens (never shortens below the floor) the period the storage guards enforce; a legal hold blocks every disposal it covers whoever writes; release by another administrator only; receipts insert-only (native PG16)","lib/retention/disposition.pglite.test.ts — matching eligible, held and expired counts, audit rollback, organization and hold isolation, no re-expiry, and actual adopted period in source-scoped receipts","lib/retention/__tests__/information-inventory.test.ts; components/operations/information-inventory-panel.test.tsx; app/api/__tests__/information-inventory.route.test.ts — exact organization/hash/kernel-approved documentary class/copy inventory, adopted-version refusal and bilingual controlled UI/API boundaries","lib/retention/__tests__/scheduled-disposition-batch.test.ts; scheduled-disposition-runtime.test.ts — bounded separate committing transactions, stable run IDs, failure isolation, abort and canonical worker admission with PGlite/controlled ports; native orchestration remains unexecuted","lib/retention/__tests__/retention-execution-plan.test.ts; components/operations/retention-execution-plan-panel.test.tsx; app/api/__tests__/retention-execution-plan.route.test.ts — version/window/purpose/run identity, repeated readback, independent adoption and tenant refusal with controlled ports; native documentary adoption case prepared, not executed"],
     targetWave: 9,
     notes:
-      'Data-class inventory with storage locations and the disposition each supports. Schedule = the governed policy/retention instrument (ue.retention.v1; versioned, approved by someone other than its author; validated when proposed). ' +
-      'Disposition implemented only as expiry for held import sources and inbound payloads; member, case, document, communication, audit and financial classes are retained in full (holdable, not disposable). ' +
-      'Expiry is not physical deletion or cryptographic erasure: backups and recovery media keep earlier copies until they age out. Application is an administrator run (POST /api/admin/retention) with receipts; no scheduled automatic run. ' +
-      'No jurisdiction-specific statutory periods are encoded. Not proven on a serving revision.',
+      "Versioned approved retention rules, legal holds and insert-only disposition receipts retain their existing SQL fences. New information-inventory policy describes the organization/class/copy/purpose/retention evidence under exact current independent kernel adoption and a matching content hash. It is documentary: externalCopiesVerified and exportAuthorized remain false; no actual external copy inventory, ownership or deletion authority is inferred. A bounded worker entry dispatches explicit stable run IDs through separate committing source-expiry transactions; each existing source/policy/hold admission remains authoritative. No automatic production schedule is installed or activated. Disposition remains source expiry for supported import/inbound payloads, not physical deletion or cryptographic erasure; other classes are holdable and retained. Native dispatcher contention, actual copies/provider verification, jurisdictional/institutional evidence and served EN/FR workbench qualification remain outstanding. A separately adopted finite retention-execution-plan binds exact immutable run identities, purpose and database-time window; the operational panel is read-only. Own-transaction execution revalidates the exact adopted plan per entry, but no cross-connection SYSTEM discovery/dispatch adapter or production execution endpoint is exposed while its atomic authority fence is unqualified.",
   },
   {
     id: 'UE-TENANT-EXIT-ORGANIZATION',
-    title: 'Governed organization exit programme with sealed export and verified content receipt; revocation blocked',
+    title: "Governed organization exit review; content capture and access termination unavailable",
     state: 'LIMITED',
-    ownedBy: [
-      'lib/tenant-exit/programme.ts',
-      'lib/tenant-exit/organization-export.ts',
-      'lib/tenant-exit/organization-export-verification.ts',
-      'app/api/admin/tenant-exit/programmes/route.ts',
-      'app/api/admin/tenant-exit/programmes/[id]/route.ts',
-      'app/api/admin/tenant-exit/programmes/[id]/parts/[sequence]/route.ts',
-      'components/tenant-exit/programme-review-panel.tsx',
-    ],
-    evidence: [
-      'db/__tests__/tenant-exit-programme.postgres.test.ts — kernel approval, tenant isolation, export/receipt gates, refusal to advance an incomplete programme',
-      'lib/tenant-exit/__tests__/programme-export.pglite.test.ts and app/api/__tests__/admin-tenant-exit.route.test.ts — manifest and part integrity, readback and refusal mapping',
-      'components/tenant-exit/programme-review-panel.test.tsx — bilingual bounded export review, pending obligations and authenticated actor-scope invalidation',
-    ],
+    ownedBy: ["lib/tenant-exit/programme.ts","lib/tenant-exit/organization-export.ts","lib/tenant-exit/organization-export-verification.ts","app/api/admin/tenant-exit/programmes/route.ts","app/api/admin/tenant-exit/programmes/[id]/route.ts","app/api/admin/tenant-exit/programmes/[id]/parts/[sequence]/route.ts","components/tenant-exit/programme-review-panel.tsx","lib/tenant-exit/transfer-enrollment-contract.ts","lib/tenant-exit/transfer-enrollment.ts","lib/tenant-exit/closure-plan-contract.ts","lib/tenant-exit/closure-plan.ts"],
+    evidence: ["db/__tests__/tenant-exit-programme.postgres.test.ts — current-source kernel proposal/independent approval, whole-organization capture refusal before blob reads, tenant isolation and no access termination; prepared, not executed","lib/tenant-exit/__tests__/programme-export.pglite.test.ts and app/api/__tests__/admin-tenant-exit.route.test.ts — manifest and part integrity, readback and refusal mapping","components/tenant-exit/programme-review-panel.test.tsx — bilingual bounded export review, pending obligations and authenticated actor-scope invalidation"],
     targetWave: 9,
     notes:
-      'Export covers relations with a direct organization key or one foreign key from one, read in the tenant transaction: row visibility is bounded by RLS, unreadable and unattributed relations are listed, credential columns withheld, so organizationComplete stays false while any gap exists. ' +
-      'The content receipt proves the recipient could reproduce the digest, not external transfer. Revocation is refused before any access side effects while complete inventory, auth-plane revocation and governed-obligation coverage are unverified. ' +
-      'Historical disposition fields are not current deletion authority. The product never deletes organization records. Not proven on a serving revision.',
+      "The former catalog/direct-key-or-one-FK/column-name export heuristic has been removed. RLS row visibility alone does not authorize portability or disclosure. Whole-organization capture, plaintext release and receipt progression now answer501 until adopted portability classification and per-row/document/purpose authority exist; an information inventory alone cannot enable them. Existing encrypted legacy parts remain bounded integrity-inspectable, without transfer/recipient authority. Programme proposal, independent critical kernel approval and bounded review of gaps remain available. Selected-case export uses its separate current kernel/class-checked service. Recipient/destination verification, institution-specific auth termination, residual obligations, governed revocation and permitted disposal remain open. No organization records are deleted and no serving/native/provider acceptance is claimed. Exact independently adopted transfer-key enrollment now binds a finite recipient/destination key record with supersession/revocation refusal and no fallback. Provider witnesses must re-read that enrollment and verify actual key-possession challenge, but actual provider/recipient external identity and transport remain unqualified; contentExportAuthorized remains false. Provider verification loads one bounded part at a time and refuses missing, foreign, oversized or interrupted storage reads. An exact adopted institution-only closure plan binds current inventory/export identity, fourteen declared surfaces and residual custody handling for bilingual review. Termination, actual surface reconciliation, accepted residual ownership and closure settlement remain unimplemented; planning never authorizes those actions. This source increment does not enable whole-organization capture or termination.",
   },
   {
     id: 'UE-PRIVACY-DSAR-WORKFLOW',
@@ -2052,20 +2038,15 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
   },
   {
     id: 'UE-WORKAID-UNION-SIDE-DISCLOSURE',
-    title: 'WorkAid union-side consent, referral record, document authorisation and revocation',
+    title: "WorkAid union-side consent, referral record, document authorisation and revocation",
     state: 'LIMITED',
-    ownedBy: ['lib/authority/store/workaid-disclosure.ts', 'app/api/workaid/consents/route.ts', 'app/api/workaid/referrals/route.ts', 'components/workaid/workaid-journey.tsx'],
-    evidence: [
-      'db/__tests__/workaid-union-side.pglite.test.ts — consent scope, per-document authorisation, revocation, recusal and removed-representative denial, audit-fault rollback, cross-tenant isolation (PGlite on the real kernel storage; not a native or credentialed run)',
-      'Counsel reads fail closed (COUNSEL_NOT_VERIFIABLE) because no CounselAssertionVerifier is configured',
-    ],
+    ownedBy: ["lib/authority/store/workaid-disclosure.ts","app/api/workaid/consents/route.ts","app/api/workaid/referrals/route.ts","components/workaid/workaid-journey.tsx"],
+    evidence: ["db/__tests__/workaid-union-side.pglite.test.ts — consent scope, per-document authorisation, revocation, recusal and removed-representative denial, audit-fault rollback, cross-tenant isolation (PGlite on the real kernel storage; not a native or credentialed run)","Counsel reads fail closed (COUNSEL_NOT_VERIFIABLE) because no CounselAssertionVerifier is configured","db/__tests__/workaid-union-side.pglite.test.ts; components/workaid/__tests__/workaid-journey.test.tsx — disclosure requires the exact member-recorded purpose and confirmation; wrong/empty/whitespace purpose refuses without state change, audit binds consent identity and purpose digest; current-source native extension is prepared, not executed"],
     targetWave: 3,
     readinessImpact: 'non_blocking',
     disposition: 'OPTIONAL_NATIVE_CAPABILITY',
     notes:
-      'A union-side record only: a referral is not delivery to counsel, and no counsel HTTP route or counsel UI exists. Member and staff screens call the union-side routes. ' +
-      'Consent capture stays refused until a legally approved wording version is recorded. Two external gates stay separate and closed: ' +
-      'counsel-side activation (a counsel-side system and its issuer allow-list) and key custody (UE-CONV-G-003).',
+      "A union-side record only: a referral is not delivery to counsel, and no counsel HTTP route or counsel UI exists. Member and staff screens call the union-side routes. Consent capture stays refused until a legally approved wording version is recorded. Two external gates stay separate and closed: counsel-side activation (a counsel-side system and its issuer allow-list) and key custody (UE-CONV-G-003). Current source binds release to the exact member-recorded consent purpose and an explicit confirmation, including HTTP/service/UI callers; no alternate purpose is inferred from a title or referral. Purpose-bound component evidence is not actual counsel/provider delivery.",
   },
   {
     id: 'UE-PLATFORM-USAGE-TELEMETRY',
@@ -2504,27 +2485,13 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
   },
   {
     id: 'UE-GOV-TRUSTEESHIP',
-    title: 'Trusteeship: proposal, independent activation, mandate suspension and reviewed ending',
+    title: "Trusteeship: proposal, independent activation, mandate suspension and reviewed ending",
     state: 'LIMITED',
-    ownedBy: [
-      'app/api/governance/trusteeships/route.ts',
-      'app/api/governance/trusteeships/[id]/activate/route.ts',
-      'app/api/governance/trusteeships/[id]/end-request/route.ts',
-      'app/api/governance/trusteeships/[id]/end/route.ts',
-      'app/api/governance/parent-trusteeships/[constituentId]/route.ts',
-      'lib/authority/store/trusteeship.ts',
-      'lib/authority/store/parent-trusteeship.ts',
-      'components/governance/authority-console.tsx',
-    ],
-    evidence: [
-      'db/__tests__/governance-trusteeship-routes.postgres.test.ts — actual route handlers on a disposable native PostgreSQL (skipped without a database URL): self-serving proposal and suspended approver refused, activation only on independent kernel approval pausing officer mandates in the same transaction, ending only on a second approval with each suspended mandate restored or revoked, database refusal of incomplete ending/rewrite/delete, wrong tenant refused',
-      'db/__tests__/governance-instrument-versions.postgres.test.ts — parent-side proposal with two independent votes, replay and audit rollback; review does not issue constituent authority',
-      'db/__tests__/parent-trusteeship-acceptance.pglite.test.ts — scoped nominee acceptance, active independent reviewers, exact proposal digest, mandatory-audit rollback and replay',
-    ],
+    ownedBy: ["app/api/governance/trusteeships/route.ts","app/api/governance/trusteeships/[id]/activate/route.ts","app/api/governance/trusteeships/[id]/end-request/route.ts","app/api/governance/trusteeships/[id]/end/route.ts","app/api/governance/parent-trusteeships/[constituentId]/route.ts","lib/authority/store/trusteeship.ts","lib/authority/store/parent-trusteeship.ts","components/governance/authority-console.tsx","app/api/governance/institutional-interventions/route.ts","lib/authority/store/institutional-intervention.ts","lib/governance/institutional-intervention-contract.ts","lib/governance/intervention-evidence.ts"],
+    evidence: ["db/__tests__/governance-trusteeship-routes.postgres.test.ts — actual route handlers on a disposable native PostgreSQL (skipped without a database URL): self-serving proposal and suspended approver refused, activation only on independent kernel approval pausing officer mandates in the same transaction, ending only on a second approval with each suspended mandate restored or revoked, database refusal of incomplete ending/rewrite/delete, wrong tenant refused","db/__tests__/governance-instrument-versions.postgres.test.ts — parent-side proposal with two independent votes, replay and audit rollback; review does not issue constituent authority","db/__tests__/parent-trusteeship-acceptance.pglite.test.ts — scoped nominee acceptance, active independent reviewers, exact proposal digest, mandatory-audit rollback and replay","lib/governance/institutional-intervention-contract.test.ts; intervention-evidence.test.ts; app/api/__tests__/institutional-interventions.route.test.ts — exact adopted scope, document-read/version/digest verification and target-only request/issue/revoke under controlled provider and route ports","db/__tests__/parent-trusteeship-acceptance.pglite.test.ts — current direct parent, live independent reviewer and nominee recusal, target-owned exact monitor mandate, holder acceptance, unrelated-review refusal and governed revocation; synthetic authority fixture, not current canonical native qualification"],
     targetWave: 0,
     notes:
-      'Branch trusteeship is proposed, activated and ended from the governance authority console; its recorded scope itself grants no kernel power. Direct-parent proposals and nominee acceptance stay in the parent organization. Evidence references are declarations. Review and acceptance do not issue a constituent mandate or session. No customer has adopted a trusteeship instrument. ' +
-      'Not staging-proven; no served HTTP or browser run on the exact candidate.',
+      "Branch trusteeship remains governed by the existing kernel activation/ending and explicit review of each suspended mandate. Parent proposal and nominee acceptance alone issue no constituent authority. Current source can admit a target-owned monitor-only governance_review mandate from the exact latest independently adopted institutional-intervention policy, verified bounded document bytes/version/digests and same-transaction proof; current direct parent, original reviewers, recusal, term and exact review IDs are rechecked. Issuance uses the existing target kernel rule and separate approval; holder acceptance precedes monitor authority. Revocation uses the existing target rule even after policy expiry. Source-byte verification tests use controlled provider ports; SQL lifecycle fixtures control the evidence-proof port. No real institution has adopted or exercised this workflow. Target-owned succession now requires the exact adopted predecessor/successor plan and a closed predecessor. Restoration observations recheck accepted offices, current parent, reviewer closure and active recorder; dedicated append-only unapproved receipts confer no authority, and the EN/FR console independently reads them back. Positive accepted-successor receipt, actual trusteeship/current-constructor native and real-provider/served EN/FR browser qualification remain outstanding; LIMITED, no readiness promotion.",
   },
   {
     id: 'UE-GOV-INSTRUMENT-VERSIONS',

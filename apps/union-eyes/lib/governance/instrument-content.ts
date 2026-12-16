@@ -4,25 +4,54 @@
  * closed on unreadable content (a version adopted before this check, or a contract that later tightens).
  */
 import type { z } from 'zod'
+import { RESTORATION_POLICY_PREFIX, RESTORATION_RECEIPT_PREFIX, institutionalRestorationSchema, restorationPolicyKey } from './institutional-restoration-contract'
+import { INSTITUTIONAL_INTERVENTION_PREFIX, institutionalInterventionSchema, interventionInstrumentKey } from './institutional-intervention-contract'
 import { PRIVACY_NOTIFICATION_PREFIX, privacyNotificationAssessmentSchema, privacyNotificationKey } from '@/lib/operations/privacy-notification-assessment'
 import { RIGHTS_POLICY_KEY, rightsPolicySchema } from '@/lib/membership/lifecycle/rights-policy'
 import { GOVERNED_MATTER_POLICY_KEY, governedMatterPolicySchema } from '@/lib/governed-matters/rules'
 import { COMMUNICATION_POLICY_KEY, communicationPolicySchema } from '@/lib/notifications/communication-policy'
 import { RETENTION_POLICY_KEY, retentionPolicySchema } from '@/lib/retention/policy'
+import { INFORMATION_INVENTORY_KEY, informationInventorySchema } from '@/lib/retention/information-inventory-contract'
+import { RETENTION_EXECUTION_PLAN_KEY, retentionExecutionPlanSchema } from '@/lib/retention/retention-execution-plan-contract'
+import { PROOF_RECOVERY_POLICY_KEY, proofRecoveryPolicySchema } from '@/lib/audit/decision-proof-recovery-contract'
+import { EXIT_CLOSURE_PLAN_PREFIX, tenantExitClosurePolicyProblem } from '@/lib/tenant-exit/closure-plan-contract'
+import { TRANSFER_ENROLLMENT_PREFIX, transferEnrollmentPolicyProblem } from '@/lib/tenant-exit/transfer-enrollment-contract'
 
 const POLICY_CONTENT: Readonly<Record<string, z.ZodTypeAny>> = {
   [RIGHTS_POLICY_KEY]: rightsPolicySchema,
   [GOVERNED_MATTER_POLICY_KEY]: governedMatterPolicySchema,
   [COMMUNICATION_POLICY_KEY]: communicationPolicySchema,
   [RETENTION_POLICY_KEY]: retentionPolicySchema,
+  [INFORMATION_INVENTORY_KEY]: informationInventorySchema,
+  [RETENTION_EXECUTION_PLAN_KEY]: retentionExecutionPlanSchema,
+  [PROOF_RECOVERY_POLICY_KEY]: proofRecoveryPolicySchema,
 }
 
 /** The reason a policy version's content would be unreadable, or null when it is readable (or its key has no platform reader). */
 export function instrumentContentProblem(kind: string, key: string, content: unknown): string | null {
+  if (key.startsWith(RESTORATION_RECEIPT_PREFIX)) return 'Restoration receipts are reserved for verified transition recording.'
+  if (key.startsWith(RESTORATION_POLICY_PREFIX)) {
+    const plan = institutionalRestorationSchema.safeParse(content)
+    if (kind !== 'policy' || !plan.success || restorationPolicyKey(plan.data.organizationId) !== key) return 'Restoration requires an exact target-owned predecessor, successor or accepted office plan.'
+    return null
+  }
+  if (key.startsWith(EXIT_CLOSURE_PLAN_PREFIX)) {
+    if (kind !== 'policy') return 'Exit closure planning is a reserved policy instrument.'
+    return tenantExitClosurePolicyProblem(key, content)
+  }
+  if (key.startsWith(TRANSFER_ENROLLMENT_PREFIX)) {
+    if (kind !== 'policy') return 'Transfer enrollment is a reserved policy instrument.'
+    return transferEnrollmentPolicyProblem(key, content)
+  }
+  if (key.startsWith(INSTITUTIONAL_INTERVENTION_PREFIX)) {
+    const instrument = institutionalInterventionSchema.safeParse(content)
+    if (kind !== 'policy' || !instrument.success || interventionInstrumentKey(instrument.data.constituentOrganizationId) !== key) return 'Institutional intervention must bind the exact constituent, finite scope and independent target admission.'
+  }
   if (key.startsWith(PRIVACY_NOTIFICATION_PREFIX)) {
     const assessment = privacyNotificationAssessmentSchema.safeParse(content)
     if (kind !== 'policy' || !assessment.success || privacyNotificationKey(assessment.data.incidentId) !== key) return 'Privacy assessment must bind this incident and an exact required-recipient inventory.'
   }
+  if (POLICY_CONTENT[key] && kind !== 'policy') return 'This platform contract is reserved for a policy instrument.'
   const schema = kind === 'policy' ? POLICY_CONTENT[key] : undefined
   if (!schema) return null
   const parsed = schema.safeParse(content)

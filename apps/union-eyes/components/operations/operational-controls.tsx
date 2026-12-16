@@ -3,6 +3,10 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 import { useLocale } from 'next-intl'
 import { z } from 'zod'
 import { useOrganizationId } from '@/contexts/organization-context'
+import { RetentionExecutionPlanPanel } from './retention-execution-plan-panel'
+import { ProofRecoveryPanel } from './proof-recovery-panel'
+import { InformationInventoryPanel } from './information-inventory-panel'
+import { PrivacyNoticesPanel } from './privacy-notices-panel'
 import { operationsCopy } from './operations-copy'
 import { apiErrorMessage } from '@/lib/client/api-envelope'
 const incidentSchema = z.object({
@@ -206,6 +210,9 @@ function Workspace({ copy, organizationId }: { copy: Copy; organizationId: strin
         </button>
       </form>
       {loaded && !incidents.length && <p>{copy.empty}</p>}
+      <ProofRecoveryPanel organizationId={organizationId} french={copy === operationsCopy.fr} api={api} />
+      <InformationInventoryPanel key={organizationId} api={api} french={copy === operationsCopy.fr} />
+      <RetentionExecutionPlanPanel key={`retention-plan:${organizationId}`} api={api} french={copy === operationsCopy.fr} />
       <ol className="space-y-4">
         {incidents.map((incident) => (
           <li className="space-y-3 rounded border p-4" key={incident.id}>
@@ -221,6 +228,7 @@ function Workspace({ copy, organizationId }: { copy: Copy; organizationId: strin
                 {JSON.stringify(incident.privacy_review, null, 2)}
               </pre>
             )}
+            {incident.kind === 'privacy' && <PrivacyNoticesPanel key={`${organizationId}:${incident.id}:${incident.version}`} incidentId={incident.id} closed={incident.status === 'closed'} french={copy === operationsCopy.fr} api={api} />}
             {incident.status !== 'closed' && (
               <form
                 className="space-y-3"

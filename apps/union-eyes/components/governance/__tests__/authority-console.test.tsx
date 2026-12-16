@@ -289,10 +289,66 @@ describe('governance authority console', () => {
     expect(screen.getByRole('heading', { name: 'File des approbations' })).toBeInTheDocument()
   })
 
+  it.each([
+    ['en-CA', 'Constituent intervention mandate', 'Adopted policy version ID', 'Request scoped intervention mandate'],
+    ['fr-CA', 'Mandat d’intervention de l’organisation constituante', 'Identifiant de la version de politique adoptée', 'Demander le mandat d’intervention limité'],
+  ])('presents target-owned intervention actions with accessible %s labels and no parent grant', async (locale, heading, label, button) => {
+    m.locale = locale
+    mount()
+    const panel = await section(new RegExp(heading))
+    expect(panel.getByLabelText(label)).toBeRequired()
+    expect(panel.getByRole('button', { name: button })).toBeInTheDocument()
+    expect(panel.queryByText('Activate parent authority')).not.toBeInTheDocument()
+    expect(calls).toEqual([])
+  })
+
   it('refuses to work in an organization other than the bound one', async () => {
     m.org = '99999999-9999-4999-8999-999999999999'
     mount()
     expect(await screen.findByRole('alert')).toHaveTextContent('The organization changed')
     expect(m.fetch).not.toHaveBeenCalled()
   })
+})
+
+it.each(['en-CA','fr-CA'])('reads back the exact non-authorizing transition observation in %s',async locale=>{
+  m.locale=locale
+  const original=m.fetch.getMockImplementation()!
+  const key=`institutional-restoration-receipt.${MANDATE}`
+  const receipt={schema:'ue.institutional-restoration.receipt.v1',organizationId:ORG,transitionVersionId:RULE,transitionContentSha256:'a'.repeat(64),
+    predecessorMandateId:MANDATE,purpose:'restore_offices',observedFactsSha256:'b'.repeat(64),observedAt:'2026-12-16T12:00:00Z',recorderUserId:'officer-a',grantsAuthority:false}
+  let written=false
+  m.fetch.mockImplementation(async(url:string,init?:RequestInit)=>{
+    if(url==='/api/governance/institutional-interventions'&&init?.method==='POST'){
+      written=true
+      return ok({receiptId:REQUEST,receiptKey:key,grantsAuthority:false})
+    }
+    if(url===`/api/governance/instruments/policy/${key}/versions`){
+      expect(written).toBe(true)
+      return ok({kind:'policy',key,current:null,pending:[],versions:[{id:REQUEST,version:1,content:receipt,contentSha256:'c'.repeat(64),sourceInstrument:null,
+        authoredBy:'officer-a',authoredAt:'2026-12-16T12:00:00Z',approvalRequestId:null,approvedBy:null,approvedAt:null}]})
+    }
+    return original(url,init)
+  })
+  mount()
+  const panel=await section(locale==='fr-CA'?/Mandat d’intervention de l’organisation constituante/:/Constituent intervention mandate/)
+  fireEvent.change(panel.getByLabelText(locale==='fr-CA'?'Identifiant de la version du plan de transition adopté':'Adopted transition plan version ID'),{target:{value:RULE}})
+  fireEvent.change(panel.getByLabelText(locale==='fr-CA'?'Empreinte du contenu du plan de transition adopté':'Adopted transition plan content hash'),{target:{value:'a'.repeat(64)}})
+  fireEvent.click(panel.getByRole('button',{name:locale==='fr-CA'?'Vérifier et consigner le rétablissement ou la succession':'Verify and record restoration or succession'}))
+  expect(await panel.findByText(locale==='fr-CA'?/Observation de transition relue; aucune autorité conférée/:/Transition observation read back; no authority granted/)).toBeInTheDocument()
+})
+
+it('does not report restoration when its independent receipt readback fails',async()=>{
+  const original=m.fetch.getMockImplementation()!
+  m.fetch.mockImplementation(async(url:string,init?:RequestInit)=>{
+    if(url==='/api/governance/institutional-interventions'&&init?.method==='POST')return ok({receiptId:REQUEST,receiptKey:`institutional-restoration-receipt.${MANDATE}`,grantsAuthority:false})
+    if(url.includes('/institutional-restoration-receipt.'))return refused(503,'CONTROLLED_READBACK_UNAVAILABLE','Controlled readback failure')
+    return original(url,init)
+  })
+  mount()
+  const panel=await section(/Constituent intervention mandate/)
+  fireEvent.change(panel.getByLabelText('Adopted transition plan version ID'),{target:{value:RULE}})
+  fireEvent.change(panel.getByLabelText('Adopted transition plan content hash'),{target:{value:'a'.repeat(64)}})
+  fireEvent.click(panel.getByRole('button',{name:'Verify and record restoration or succession'}))
+  expect(await screen.findByRole('alert')).toHaveTextContent('The change could not be fully confirmed')
+  expect(panel.queryByText(/Transition observation read back/)).not.toBeInTheDocument()
 })

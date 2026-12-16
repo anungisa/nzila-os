@@ -18,6 +18,7 @@
  * auditAuthorityMutation), so the version and its audit commit or roll back together.
  */
 import { createHash, randomUUID } from 'node:crypto'
+import { RESTORATION_RECEIPT_MODE, RESTORATION_RECEIPT_PREFIX, institutionalRestorationReceiptSchema } from '@/lib/governance/institutional-restoration-contract'
 import type { EnforcementDeps } from './enforce'
 import { AuthorityStoreError, bindSessionActor, type SqlExecutor } from './executor'
 import { loadIssuanceApproval } from './facts'
@@ -116,7 +117,7 @@ export interface AppendInstrumentVersionInput {
   key: string
   content: unknown
   sourceInstrument?: string | null
-  approval: InstrumentApprovalMode | typeof PARENT_TRUSTEESHIP_SUBJECT | typeof PARENT_TRUSTEESHIP_ACCEPTANCE
+  approval: InstrumentApprovalMode | typeof PARENT_TRUSTEESHIP_SUBJECT | typeof PARENT_TRUSTEESHIP_ACCEPTANCE | typeof RESTORATION_RECEIPT_MODE
   subjectAuthorId?: string
   /** kernel mode: named approvers (never the author). When empty, only live executive-office mandates with `approve` decide. */
   namedApproverIds?: readonly string[]
@@ -133,6 +134,14 @@ export async function appendInstrumentVersion(
   requireInstrument(i.kind, i.key)
   const parentTrusteeship = i.approval === PARENT_TRUSTEESHIP_SUBJECT
   const parentAcceptance = i.approval === PARENT_TRUSTEESHIP_ACCEPTANCE
+  const restorationReceipt = i.approval === RESTORATION_RECEIPT_MODE
+  const restorationReserved = i.key.startsWith(RESTORATION_RECEIPT_PREFIX)
+  const receipt = institutionalRestorationReceiptSchema.safeParse(i.content)
+  if (restorationReserved !== restorationReceipt || (restorationReserved &&
+    (i.kind !== 'policy' || !receipt.success || receipt.data.organizationId !== i.organizationId ||
+      receipt.data.recorderUserId !== i.authorUserId || i.key !== `${RESTORATION_RECEIPT_PREFIX}${receipt.data.predecessorMandateId}`))) {
+    throw new AuthorityStoreError('PRECONDITION', 'INSTRUMENT_KIND_RESERVED')
+  }
   const reserved = i.key.startsWith(PARENT_TRUSTEESHIP_PREFIX)
   if (reserved !== (parentTrusteeship || parentAcceptance) ||
       (reserved && (i.kind !== 'policy' || i.key.startsWith(PARENT_TRUSTEESHIP_ACCEPTANCE_PREFIX) !== parentAcceptance))) {
@@ -187,7 +196,7 @@ export async function appendInstrumentVersion(
   await audit({
     organizationId: i.organizationId,
     userId: i.authorUserId,
-    action: parentAcceptance ? 'governance.parent_trusteeship.accept' : `governance_instrument.${i.kind}.append`,
+    action: restorationReceipt ? 'governance.institutional_restoration.record' : parentAcceptance ? 'governance.parent_trusteeship.accept' : `governance_instrument.${i.kind}.append`,
     resourceType: 'ue_governance_instrument_versions',
     resourceId: versionId,
     details: { kind: i.kind, key: i.key, version, contentSha256, approvalRequestId },
@@ -204,7 +213,7 @@ export async function approveInstrumentVersion(
   requireUuids(i.organizationId, i.versionId)
   requirePrincipals(i.actorUserId)
   requireInstrument(i.kind, i.key)
-  if (i.key.startsWith(PARENT_TRUSTEESHIP_PREFIX)) {
+  if (i.key.startsWith(PARENT_TRUSTEESHIP_PREFIX) || i.key.startsWith(RESTORATION_RECEIPT_PREFIX)) {
     throw new AuthorityStoreError('PRECONDITION', 'INSTRUMENT_KIND_RESERVED')
   }
   await bindSessionActor(exec, i.actorUserId, 'approver')

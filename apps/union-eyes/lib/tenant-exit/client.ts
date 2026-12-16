@@ -185,3 +185,81 @@ export async function verifyExitDownload(
     },
   }
 }
+
+export const EXIT_DOWNLOAD_PART_BYTES = 256 * 1024
+const checkpointSchema = z.strictObject({
+  purpose: z.literal('ue_tenant_exit_part_checkpoint_v1'), version: z.literal(1),
+  organizationId: z.uuid(), userId: z.string().min(1).max(255), requestId: z.uuid(), artifactId: z.uuid(),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/), bytes: z.int().positive().max(TENANT_EXIT_MAX_BYTES),
+  nextOffset: z.int().positive().max(TENANT_EXIT_MAX_BYTES), prefixSha256: z.string().regex(/^[a-f0-9]{64}$/),
+  seal: z.string().regex(/^[a-f0-9]{64}$/),
+})
+const partSchema = z.strictObject({
+  artifactId: z.uuid(), sha256: z.string().regex(/^[a-f0-9]{64}$/), totalBytes: z.int().positive().max(TENANT_EXIT_MAX_BYTES),
+  offset: z.int().nonnegative().max(TENANT_EXIT_MAX_BYTES), bytesBase64: z.string().max(4 * Math.ceil(EXIT_DOWNLOAD_PART_BYTES / 3)),
+  checkpoint: checkpointSchema, complete: z.boolean(), downloadToken: z.string().regex(/^[a-f0-9]{64}$/).nullable(),
+})
+export interface ExitDownloadProgress {
+  organizationId: string; userId: string; requestId: string; artifactId: string; sha256: string; totalBytes: number
+  offset: number; chunks: readonly Uint8Array[]; checkpoint: z.infer<typeof checkpointSchema>
+}
+/** Partial plaintext remains only in caller-owned page memory. No case content or credential
+ * is persisted in browser storage. Lost responses replay the prior exact checkpoint; a reload
+ * lacking its prefix starts at zero. Server checkpoints never replace local byte verification.
+ */
+export async function downloadExitArtifactInParts(
+  request: ExitRequestView, signal: AbortSignal, retained: ExitDownloadProgress | null,
+  onProgress: (progress: ExitDownloadProgress) => void, transport: typeof fetch = fetch,
+) {
+  const artifact = request.artifact
+  if (!artifact || artifact.state !== 'stored_verified') throw Error('EXIT_DOWNLOAD_BINDING_REFUSED')
+  let offset = 0, chunks: Uint8Array[] = [], checkpoint: z.infer<typeof checkpointSchema> | undefined
+  if (retained) {
+    if (retained.organizationId !== request.organizationId || retained.userId !== request.userId || retained.requestId !== request.id ||
+        retained.artifactId !== artifact.id || retained.sha256 !== artifact.sha256 || retained.totalBytes !== artifact.bytes ||
+        retained.offset !== retained.checkpoint.nextOffset || retained.chunks.length > 8 ||
+        retained.chunks.some(chunk => chunk.byteLength > EXIT_DOWNLOAD_PART_BYTES) ||
+        retained.chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0) !== retained.offset) throw Error('EXIT_RESUME_BINDING_REFUSED')
+    chunks = retained.chunks.map(chunk => new Uint8Array(chunk)); offset = retained.offset
+    checkpoint = checkpointSchema.parse(retained.checkpoint)
+  }
+  let downloadToken: string | null = null
+  for (let step = 0; step < 9; step++) {
+    signal.throwIfAborted()
+    const response = await transport(`/api/tenant-exit/requests/${request.id}/artifact/parts`, {
+      method: 'POST', credentials: 'same-origin', cache: 'no-store', signal,
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(checkpoint ? { checkpoint } : {}),
+    })
+    if (!response.ok) throw Error('EXIT_PART_DOWNLOAD_REFUSED')
+    const json = await readBoundedCaseExport(response, signal, 'application/json', 400_000)
+    signal.throwIfAborted()
+    const part = partSchema.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(json)))
+    const witness = part.checkpoint
+    if (part.artifactId !== artifact.id || part.sha256 !== artifact.sha256 || part.totalBytes !== artifact.bytes || part.offset !== offset ||
+        witness.organizationId !== request.organizationId || witness.userId !== request.userId || witness.requestId !== request.id ||
+        witness.artifactId !== artifact.id || witness.sha256 !== artifact.sha256 || witness.bytes !== artifact.bytes) throw Error('EXIT_PART_BINDING_REFUSED')
+    if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(part.bytesBase64)) throw Error('EXIT_PART_BYTES_REFUSED')
+    const raw = atob(part.bytesBase64), bytes = Uint8Array.from(raw, c => c.charCodeAt(0))
+    const end = Math.min(offset + EXIT_DOWNLOAD_PART_BYTES, artifact.bytes)
+    if (bytes.byteLength !== end - offset || witness.nextOffset !== end || part.complete !== (end === artifact.bytes) ||
+        (part.complete ? part.downloadToken === null : part.downloadToken !== null)) throw Error('EXIT_PART_BYTES_REFUSED')
+    const next = bytes.length ? [...chunks, bytes] : chunks
+    const prefix = new Uint8Array(end); let position = 0
+    for (const chunk of next) { prefix.set(chunk, position); position += chunk.length }
+    if (hex(await crypto.subtle.digest('SHA-256', prefix)) !== witness.prefixSha256) throw Error('EXIT_PART_DIGEST_REFUSED')
+    signal.throwIfAborted()
+    chunks = next; offset = end; checkpoint = witness; downloadToken = part.downloadToken
+    onProgress({ organizationId: request.organizationId, userId: request.userId, requestId: request.id,
+      artifactId: artifact.id, sha256: artifact.sha256, totalBytes: artifact.bytes, offset,
+      chunks: chunks.map(chunk => new Uint8Array(chunk)), checkpoint: { ...checkpoint } })
+    if (part.complete) {
+      // Reuse the existing whole-file/source/component/coverage verifier, without a second network release.
+      const verified = await verifyExitDownload(new Response(prefix, { headers: {
+        'Content-Type': 'application/json', 'X-Exit-Request-Id': request.id, 'X-Exit-Artifact-Id': artifact.id,
+        'X-Artifact-Sha256': artifact.sha256, 'X-Exit-Download-Receipt': downloadToken!,
+      } }), signal, request)
+      signal.throwIfAborted(); return verified
+    }
+  }
+  throw Error('EXIT_PART_DOWNLOAD_BOUND_EXCEEDED')
+}

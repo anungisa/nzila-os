@@ -18,6 +18,8 @@ const receiptSchema = z.object({
   id: z.uuid(),
   policySource: z.string().regex(/^adopted:v[1-9]\d*$/),
   policyContentSha256: z.string().regex(/^[0-9a-f]{64}$/),
+  executionPlanVersionId: z.uuid().nullable(),
+  executionPlanSha256: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
   retainDays: z.number().int().min(180).max(36500),
   eligible: z.number().int().min(0).max(100),
   disposed: z.number().int().min(0).max(100),
@@ -25,6 +27,8 @@ const receiptSchema = z.object({
   runAt: z.iso.datetime({ offset: true }),
   replayed: z.boolean(),
 }).strict().refine(({ eligible, disposed, held }) => eligible === disposed + held && (!disposed || !held))
+  .refine(({ executionPlanVersionId, executionPlanSha256 }) => (executionPlanVersionId === null) === (executionPlanSha256 === null))
+  .refine(({ replayed, executionPlanVersionId }) => replayed || executionPlanVersionId !== null)
 
 /** Call in one admitted canonical SYSTEM transaction. Throwing must abort that transaction. */
 export async function runScheduledInboundExpiry(tx: RLSTx, input: z.input<typeof scheduledInboundExpiryInput>, signal?: AbortSignal) {

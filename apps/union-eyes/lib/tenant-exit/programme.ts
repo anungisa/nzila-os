@@ -4,9 +4,8 @@
  * institutional decision is the kernel's, never the proposer's. Then, in order, each step guarded by the storage:
  *
  *   authorize      once the kernel request is satisfied;
- *   export         the whole-organization export (organization-export.ts), sealed into parts and bound by its manifest digest;
- *   deliver        records a content receipt only after reconciling manifest, sealed parts and content digest; it does not
- *                  establish the asserted recipient's identity, external transfer or complete organization coverage;
+ *   export         unavailable until adopted portability classification and per-row/document admission exist;
+ *   deliver        unavailable with legacy content admission; retained parts may only be integrity-inspected;
  *   revoke_access  remains blocked: tenant-visible evidence is not authoritative for export, access or governed obligations.
  *
  * A retried proposal with the same operation id is the same programme; one live programme per organization; cancellable until
@@ -20,8 +19,9 @@ import type { RLSTx } from '@/lib/db/with-rls-context'
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
 import { openApprovalRequest } from '@/lib/authority/store/mutations'
 import { drizzleExecutor } from '@/lib/authority/store/route-adapter'
-import { buildOrganizationExport, contentDigest, openPart, sealPart, type AttachmentReader, type StoredPart } from './organization-export'
-import { partMatchesManifest, readOrganizationManifest, verifyOrganizationExport } from './organization-export-verification'
+import { requireOrganizationExportAdmission, PART_MAX_BYTES, type AttachmentReader, type StoredPart } from './organization-export'
+import { readOrganizationManifest, verifyOrganizationExportIncrementally } from './organization-export-verification'
+import { readTenantExitClosurePlan } from './closure-plan'
 
 export type TenantExitErrorCode =
   | 'not_found' | 'live_programme_exists' | 'wrong_phase' | 'approval_required' | 'not_effective' | 'receipt_mismatch'
@@ -137,25 +137,10 @@ export async function authorizeTenantExit(tx: RLSTx, actor: TenantExitActor, id:
   return row
 }
 
-export async function exportTenantExit(tx: RLSTx, actor: TenantExitActor, id: string, ports: TenantExitPorts = {}) {
+export async function exportTenantExit(tx: RLSTx, actor: TenantExitActor, id: string, _ports: TenantExitPorts = {}): Promise<ProgrammeRow> {
   const current = await load(tx, actor, id, 'update')
   if (current.phase !== 'authorized') throw new TenantExitError('wrong_phase')
-  const { parts, manifest } = await buildOrganizationExport(tx, actor.organizationId, current.id, ports.readAttachment ?? null)
-  if (!readOrganizationManifest(manifest, { organizationId: actor.organizationId, programmeId: current.id, partCount: parts.length }))
-    throw new TenantExitError('export_verification_failed')
-  for (const part of parts) {
-    const sealed = sealPart(actor.organizationId, current.id, part, ports.secret)
-    await tx.execute(sql`INSERT INTO public.ue_tenant_exit_export_parts
-      (id, organization_id, programme_id, sequence, relation, row_count, plaintext_sha256, plaintext_bytes, nonce, tag, ciphertext)
-      VALUES (${part.id}::uuid, ${actor.organizationId}::uuid, ${id}::uuid, ${part.sequence}, ${part.relation}, ${part.rows},
-        ${sealed.sha256}, ${sealed.bytes}, ${sealed.nonce}, ${sealed.tag}, ${sealed.ciphertext})`)
-  }
-  const content = contentDigest(parts.map((p) => p.plaintext))
-  const row = await step(tx, actor, id, 'authorized', sql`phase = 'exported', exported_by = ${actor.userId}, exported_at = clock_timestamp(),
-    manifest = ${JSON.stringify(manifest)}::jsonb, manifest_sha256 = encode(sha256(convert_to(${JSON.stringify(manifest)}::jsonb::text, 'UTF8')), 'hex'),
-    content_sha256 = ${content}, export_parts = ${parts.length}`)
-  await audit(tx, actor, 'exported', id, { parts: parts.length, manifestSha256: row.manifest_sha256, gaps: manifest.gaps, organizationComplete: manifest.organizationComplete })
-  return row
+  return requireOrganizationExportAdmission()
 }
 
 const PART_COLUMNS = sql`id::text, sequence, relation, row_count, nonce, tag, ciphertext, plaintext_sha256, plaintext_bytes`
@@ -176,45 +161,31 @@ async function loadExportBinding(tx: RLSTx, organizationId: string, programme: P
 }
 
 async function inspectExport(tx: RLSTx, organizationId: string, programme: ProgrammeRow, secret?: string) {
-  const stored = rows<StoredPart>(await tx.execute(sql`SELECT ${PART_COLUMNS}
-    FROM public.ue_tenant_exit_export_parts WHERE organization_id = ${organizationId}::uuid AND programme_id = ${programme.id}::uuid ORDER BY sequence`))
-  if (!programme.exported_at && !stored.length) return null
+  const [inventory] = rows<{ count: number }>(await tx.execute(sql`SELECT count(*)::int AS count
+    FROM public.ue_tenant_exit_export_parts WHERE organization_id = ${organizationId}::uuid AND programme_id = ${programme.id}::uuid`))
+  if (!programme.exported_at && !inventory.count) return null
   const { binding, manifest, contentSha256, receiptSha256 } = await loadExportBinding(tx, organizationId, programme)
-  const verification = verifyOrganizationExport(binding, manifest, stored, contentSha256, secret)
+  const verification = await verifyOrganizationExportIncrementally(binding, manifest, inventory.count, async sequence => {
+    const stored = rows<StoredPart>(await tx.execute(sql`SELECT ${PART_COLUMNS}
+      FROM public.ue_tenant_exit_export_parts
+      WHERE organization_id = ${organizationId}::uuid AND programme_id = ${programme.id}::uuid AND sequence = ${sequence}
+        AND plaintext_bytes BETWEEN 1 AND ${PART_MAX_BYTES} AND octet_length(ciphertext) = plaintext_bytes LIMIT 2`))
+    return stored.length === 1 ? stored[0] : null
+  }, contentSha256, secret)
   return { verification, contentSha256, receiptSha256 }
 }
 
-/** One decrypted part, released and audited only while the export awaits or has a receipt. */
-export async function readTenantExitPart(tx: RLSTx, actor: TenantExitActor, id: string, sequence: number, secret?: string) {
+/** Legacy whole-organization parts are not released on programme administration alone. */
+export async function readTenantExitPart(tx: RLSTx, actor: TenantExitActor, id: string, _sequence: number, _secret?: string): Promise<{ sequence: number; relation: string; sha256: string; bytes: Buffer }> {
   const programme = await load(tx, actor, id, 'share')
   if (programme.phase !== 'exported' && programme.phase !== 'delivered') throw new TenantExitError('wrong_phase')
-  const { manifest } = await loadExportBinding(tx, actor.organizationId, programme)
-  if (!manifest) throw new TenantExitError('export_verification_failed')
-  const descriptor = manifest.parts[sequence - 1]
-  if (!descriptor) throw new TenantExitError('part_not_found')
-  const [part] = rows<StoredPart>(await tx.execute(sql`SELECT ${PART_COLUMNS}
-    FROM public.ue_tenant_exit_export_parts WHERE organization_id = ${actor.organizationId}::uuid AND programme_id = ${id}::uuid AND sequence = ${sequence}`))
-  if (!part || !partMatchesManifest(part, descriptor)) throw new TenantExitError('export_verification_failed')
-  let bytes: Buffer
-  try {
-    bytes = openPart(actor.organizationId, programme.id, part, secret)
-  } catch {
-    throw new TenantExitError('export_verification_failed')
-  }
-  await audit(tx, actor, 'part_downloaded', id, { sequence, sha256: part.plaintext_sha256 })
-  return { sequence: part.sequence, relation: part.relation, sha256: part.plaintext_sha256, bytes }
+  return requireOrganizationExportAdmission()
 }
 
-export async function deliverTenantExit(tx: RLSTx, actor: TenantExitActor, id: string, input: { recipient: string; receiptSha256: string }, secret?: string) {
+export async function deliverTenantExit(tx: RLSTx, actor: TenantExitActor, id: string, _input: { recipient: string; receiptSha256: string }, _secret?: string): Promise<ProgrammeRow> {
   const current = await load(tx, actor, id, 'update')
   if (current.phase !== 'exported') throw new TenantExitError('wrong_phase')
-  const inspected = await inspectExport(tx, actor.organizationId, current, secret)
-  if (!inspected?.verification.contentBound) throw new TenantExitError('export_verification_failed')
-  if (input.receiptSha256 !== inspected.contentSha256) throw new TenantExitError('receipt_mismatch')
-  const row = await step(tx, actor, id, 'exported', sql`phase = 'delivered', delivered_by = ${actor.userId}, delivered_at = clock_timestamp(),
-    recipient = ${input.recipient}, receipt_sha256 = ${input.receiptSha256}`)
-  await audit(tx, actor, 'delivered', id, { recipient: input.recipient, receiptSha256: input.receiptSha256 })
-  return row
+  return requireOrganizationExportAdmission()
 }
 
 /** Relations that confer organization access the tenant runtime cannot end; reported, never counted as ended. */
@@ -245,6 +216,9 @@ export async function cancelTenantExit(tx: RLSTx, actor: TenantExitActor, id: st
 export async function verifyTenantExit(tx: RLSTx, actor: TenantExitActor, id: string, secret?: string) {
   const programme = await load(tx, actor, id, 'share')
   const inspected = await inspectExport(tx, actor.organizationId, programme, secret)
+  const closurePlan = await readTenantExitClosurePlan(tx, actor, { id: programme.id, proposedBy: programme.proposed_by,
+    approvalRequestId: programme.approval_request_id, phase: programme.phase,
+    effectiveAt: programme.effective_at, manifestSha256: programme.manifest_sha256 })
   const [residual] = rows<Record<string, number>>(await tx.execute(sql`SELECT
       (SELECT count(*)::int FROM public.ue_integration_sources WHERE organization_id = ${actor.organizationId}::uuid AND status = 'active') AS inbound_sources,
       (SELECT count(*)::int FROM public.ue_integration_source_credentials WHERE organization_id = ${actor.organizationId}::uuid AND status = 'active') AS inbound_credentials,
@@ -257,6 +231,7 @@ export async function verifyTenantExit(tx: RLSTx, actor: TenantExitActor, id: st
   return {
     programmeId: id,
     phase: programme.phase,
+    closurePlan,
     export: inspected
       ? { ...inspected.verification, receiptBound: inspected.verification.contentBound && inspected.receiptSha256 === inspected.contentSha256 }
       : null,
@@ -264,7 +239,7 @@ export async function verifyTenantExit(tx: RLSTx, actor: TenantExitActor, id: st
     unrevocable: UNREVOCABLE_ACCESS_SURFACES,
     liveHolds,
     externalTransferVerified: false,
-    revocationBlockers: ['complete_organization_export_unverified', 'organization_access_coverage_unverified', 'governed_obligations_unverified'],
+    revocationBlockers: ['export_classification_unavailable', 'complete_organization_export_unverified', 'organization_access_coverage_unverified', 'governed_obligations_unverified'],
     disposalAuthorizedNow: false,
     deletionExecutedByProduct: false,
   }

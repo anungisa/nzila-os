@@ -1,7 +1,7 @@
 import {
   SCHEDULED_INBOUND_ACTION, SCHEDULED_INBOUND_ACTOR, SCHEDULED_INBOUND_AUDIT_SQL, SCHEDULED_INBOUND_ID_SQL,
   SCHEDULED_INBOUND_MACHINE_SQL, SCHEDULED_INBOUND_OWNER, SCHEDULED_INBOUND_RUN_SQL, SCHEDULED_INBOUND_SIGNATURE,
-  SCHEDULED_INBOUND_TABLES,
+  SCHEDULED_INBOUND_TABLES, SCHEDULED_INBOUND_PLAN_CANONICAL_SQL,
 } from './scheduled-inbound-expiry-routine'
 
 const owner = SCHEDULED_INBOUND_OWNER
@@ -12,7 +12,9 @@ const roleClosed = `NOT (r.rolsuper OR r.rolinherit OR r.rolcreaterole OR r.rolc
   AND NOT EXISTS(SELECT FROM pg_auth_members m WHERE m.roleid=r.oid OR m.member=r.oid)`
 const rules = [
   ['ue_governance_instrument_versions', 'SELECT',
-    'id,organization_id,instrument_kind,instrument_key,version,content,content_sha256,authored_by,approved_by,approved_at'],
+    'id,organization_id,instrument_kind,instrument_key,version,content,content_sha256,authored_by,approved_by,approved_at,approval_request_id'],
+  ['ue_authority_approval_requests', 'SELECT', 'id,organization_id,status,subject_type,subject_id,proposed_by,subject_author_id'],
+  ['ue_authority_approval_decisions', 'SELECT', 'organization_id,approval_request_id,decision,approver_user_id,authority_line_user_id'],
   ['ue_legal_holds', 'SELECT', 'organization_id,data_classes,resource_ids,released_at'],
   ['ue_integration_inbound_deliveries', 'SELECT', 'id,organization_id,source_id,status,executed_at,payload_expired_at'],
   ['ue_integration_inbound_deliveries', 'UPDATE', 'payload,payload_expired_at,payload_expired_by'],
@@ -23,7 +25,14 @@ const rules = [
 
 const policies = [
   ['ue_inbound_expiry_policy', 'ue_governance_instrument_versions', 'SELECT',
-    `USING (${org} AND instrument_kind='policy' AND instrument_key='retention' AND approved_at IS NOT NULL)`],
+    `USING (${org} AND instrument_kind='policy' AND instrument_key IN ('retention','retention-execution-plan') AND approved_at IS NOT NULL)`],
+  ['ue_inbound_expiry_plan_requests', 'ue_authority_approval_requests', 'SELECT',
+    `USING (${org} AND subject_type='instrument_version' AND EXISTS(SELECT 1 FROM public.ue_governance_instrument_versions v
+      WHERE v.organization_id=ue_authority_approval_requests.organization_id AND v.id=ue_authority_approval_requests.subject_id
+        AND v.approval_request_id=ue_authority_approval_requests.id AND v.instrument_kind='policy' AND v.instrument_key='retention-execution-plan' AND v.approved_at IS NOT NULL))`],
+  ['ue_inbound_expiry_plan_decisions', 'ue_authority_approval_decisions', 'SELECT',
+    `USING (${org} AND EXISTS(SELECT 1 FROM public.ue_authority_approval_requests q
+      WHERE q.organization_id=ue_authority_approval_decisions.organization_id AND q.id=ue_authority_approval_decisions.approval_request_id))`],
   ['ue_inbound_expiry_holds', 'ue_legal_holds', 'SELECT', `USING (${org})`],
   ['ue_inbound_expiry_rows', 'ue_integration_inbound_deliveries', 'SELECT', `USING (${org} AND ${source})`],
   ['ue_inbound_expiry_write', 'ue_integration_inbound_deliveries', 'UPDATE',
@@ -40,10 +49,10 @@ const policies = [
 ] as const
 const signatures = [
   'ue_scheduled_inbound_receipt_id(uuid,uuid,uuid,uuid)', 'ue_scheduled_inbound_machine_guard()',
-  'ue_scheduled_inbound_audit_guard()', SCHEDULED_INBOUND_SIGNATURE,
+  'ue_scheduled_inbound_audit_guard()', SCHEDULED_INBOUND_SIGNATURE, 'ue_retention_plan_canonical_json(jsonb)',
 ] as const
 const functions = [
-  SCHEDULED_INBOUND_ID_SQL, SCHEDULED_INBOUND_MACHINE_SQL, SCHEDULED_INBOUND_AUDIT_SQL, SCHEDULED_INBOUND_RUN_SQL,
+  SCHEDULED_INBOUND_ID_SQL, SCHEDULED_INBOUND_MACHINE_SQL, SCHEDULED_INBOUND_AUDIT_SQL, SCHEDULED_INBOUND_RUN_SQL, SCHEDULED_INBOUND_PLAN_CANONICAL_SQL,
 ] as const
 const triggers = [
   ['ue_scheduled_inbound_receipt', 'ue_retention_dispositions', 'ue_scheduled_inbound_machine_guard()', 7, false],
@@ -120,7 +129,7 @@ const expectedPrivileges = rules.flatMap(([table, privilege, columns]) =>
 
 export const SCHEDULED_INBOUND_EXPIRY_CATALOG_QUERY = `
 WITH expected_functions(signature,body,definer) AS (VALUES ${signatures.map((signature, index) =>
-    `('public.${signature}',${literal(expectedBodies[index])},${index >= 2})`).join(',')}),
+    `('public.${signature}',${literal(expectedBodies[index])},${index === 2 || index === 3})`).join(',')}),
 expected_triggers(name,relation,signature,kind,deferred) AS (VALUES ${triggers.map(([name, table, signature, kind, deferred]) =>
     `('${name}','public.${table}','public.${signature}',${kind},${deferred})`).join(',')}),
 expected_privileges(table_name,privilege,column_name) AS (VALUES ${expectedPrivileges.join(',')}),
@@ -138,7 +147,7 @@ SELECT
     LEFT JOIN owner_role r ON r.oid=p.proowner WHERE r.oid IS NULL OR p.prosrc<>e.body OR p.prosecdef<>e.definer
     OR EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) x WHERE x.grantee<>p.proowner)
     OR NOT (coalesce(p.proconfig,ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']))
-    AND (SELECT count(*) FROM pg_proc p JOIN owner_role r ON r.oid=p.proowner)=4 AS closed_functions,
+    AND (SELECT count(*) FROM pg_proc p JOIN owner_role r ON r.oid=p.proowner)=5 AS closed_functions,
   NOT EXISTS(SELECT FROM expected_triggers e LEFT JOIN pg_trigger t ON t.tgrelid=to_regclass(e.relation) AND t.tgname=e.name
     WHERE t.oid IS NULL OR t.tgfoid IS DISTINCT FROM to_regprocedure(e.signature) OR t.tgenabled<>'O' OR t.tgisinternal
       OR t.tgtype<>e.kind OR t.tgdeferrable<>e.deferred OR t.tginitdeferred<>e.deferred OR t.tgqual IS NULL) AS trigger_geometry,

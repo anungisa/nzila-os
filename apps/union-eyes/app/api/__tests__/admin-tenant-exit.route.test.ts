@@ -16,6 +16,7 @@ const m = vi.hoisted(() => ({
   inspectDecisionProofExitInventory: vi.fn(),
 }));
 
+class OrganizationExportError extends Error { constructor(readonly code: string) { super(code); } }
 class TenantExitError extends Error {
   constructor(readonly code: string) { super(code); }
 }
@@ -26,7 +27,7 @@ vi.mock('@/lib/api/framework', async () => {
   return {
     withApi: m.withApi,
     zUUID: z.guid(),
-    ApiError: { badRequest: apiError(400), notFound: apiError(404), forbidden: apiError(403), conflict: apiError(409) },
+    ApiError: { badRequest: apiError(400), notFound: apiError(404), forbidden: apiError(403), conflict: apiError(409), capabilityUnavailable: apiError(501) },
   };
 });
 vi.mock('@/db/db', () => ({ db: 'tx' }));
@@ -34,7 +35,7 @@ vi.mock('@/lib/blob-client', () => ({ readBlobBounded: m.readBlobBounded }));
 vi.mock('@/lib/audit/decision-proof-registry-runtime', () => ({
   inspectDecisionProofExitInventory: m.inspectDecisionProofExitInventory,
 }));
-vi.mock('@/lib/tenant-exit/organization-export', () => ({ OrganizationExportError: class extends Error {} }));
+vi.mock('@/lib/tenant-exit/organization-export', () => ({ OrganizationExportError }));
 vi.mock('@/lib/tenant-exit/programme', async () => {
   const { z } = await import('zod');
   return {
@@ -122,4 +123,14 @@ describe('governed tenant exit routes (OPS-07)', () => {
     m.readTenantExitPart.mockRejectedValueOnce(new TenantExitError('export_verification_failed'));
     await expect(GET(ctx({ params: { id: ID, sequence: '2' } }))).rejects.toMatchObject({ status: 409, message: 'export_verification_failed' });
   });
+  it('answers501 for missing portability/content authority on capture and legacy release', async () => {
+    const { POST } = await import('../admin/tenant-exit/programmes/[id]/route');
+    m.exportTenantExit.mockRejectedValueOnce(new OrganizationExportError('export_classification_unavailable'));
+    await expect(POST(ctx({ body: { action: 'export' } }))).rejects.toMatchObject({ status: 501, message: 'export_classification_unavailable' });
+    const { GET } = await import('../admin/tenant-exit/programmes/[id]/parts/[sequence]/route');
+    m.readTenantExitPart.mockRejectedValueOnce(new OrganizationExportError('export_classification_unavailable'));
+    await expect(GET(ctx({ params: { id: ID, sequence: '1' } }))).rejects.toMatchObject({ status: 501, message: 'export_classification_unavailable' });
+    expect(m.readBlobBounded).not.toHaveBeenCalled();
+  });
+
 });

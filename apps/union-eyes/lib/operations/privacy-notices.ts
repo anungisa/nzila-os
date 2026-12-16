@@ -23,6 +23,8 @@ import {
   NOTICE_RECIPIENT_KINDS, privacyNotificationAssessmentSchema, privacyNotificationKey, recipientObligationKey,
 } from './privacy-notification-assessment'
 
+import { reconcilePrivacyNoticeObligations } from './privacy-notice-reconciliation'
+
 export { NOTICE_RECIPIENT_KINDS } from './privacy-notification-assessment'
 
 export const prepareNoticeInput = z.object({
@@ -138,11 +140,10 @@ export async function listPrivacyNotices(tx: RLSTx, actor: OperationalActor, inc
   const incident = await requirePrivacyIncident(tx, actor.organizationId, incidentId)
   const notices = rows<NoticeRow>(await tx.execute(sql`SELECT ${COLUMNS} FROM public.ue_privacy_incident_notices
     WHERE organization_id = ${actor.organizationId}::uuid AND incident_id = ${incidentId}::uuid ORDER BY prepared_at, id`))
+  const assessment = await approvedAssessment(tx, actor.organizationId, incidentId, incident)
   return {
-    notices: notices.map((n) => ({ ...n, state: noticeState(n) })),
-    assessment: await approvedAssessment(tx, actor.organizationId, incidentId, incident),
-    closureEligible: await privacyNoticesResolved(tx, actor.organizationId, incidentId),
-    externalDeliveryVerified: false,
+    notices: notices.map((n) => ({ ...n, state: noticeState(n) })), assessment,
+    ...reconcilePrivacyNoticeObligations(assessment, notices),
   }
 }
 

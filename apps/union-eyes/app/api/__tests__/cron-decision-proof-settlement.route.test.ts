@@ -8,6 +8,7 @@ const m = vi.hoisted(() => ({
   registryPresent: vi.fn(),
   inventoryLegacy: vi.fn(),
   runCensus: vi.fn(),
+  runRecovery: vi.fn(),
 }));
 
 vi.mock('@/lib/api/framework', () => ({
@@ -21,6 +22,7 @@ vi.mock('@/lib/audit/decision-proof-registry-runtime', () => ({
   decisionProofRegistryPresentForWorker: m.registryPresent,
   runRegisteredDecisionProofSettlement: m.runRegistry, inventoryLegacyDecisionProofs: m.inventoryLegacy,
   runDurableHistoricalDecisionProofCensus: m.runCensus,
+  runGovernedDecisionProofRecovery: m.runRecovery,
 }));
 
 const report = (overrides: Record<string, unknown> = {}) => ({
@@ -38,6 +40,7 @@ describe('cron/decision-proof-settlement route', () => {
     vi.clearAllMocks();
     vi.stubEnv('UE_DECISION_PROOF_REGISTRY_MODE', undefined);
     vi.stubEnv('UE_HISTORICAL_PROOF_CENSUS_ENABLED', undefined);
+    vi.stubEnv('UE_DECISION_PROOF_RECOVERY_ENABLED', undefined);
     m.registryPresent.mockResolvedValue(false);
   });
   afterEach(() => vi.unstubAllEnvs());
@@ -50,6 +53,7 @@ describe('cron/decision-proof-settlement route', () => {
     expect(await response.json()).toMatchObject({ success: true, job: 'decision-proof-settlement', attempted: 2, succeeded: 2, failed: 0, alreadySettled: 1, deferred: 1 });
     expect(m.runDecisionProofSettlement).toHaveBeenCalledExactlyOnceWith();
     expect(m.runRegistry).not.toHaveBeenCalled();
+    expect(m.runRecovery).not.toHaveBeenCalled();
   });
 
   it('fails the run visibly while settlement is pending or an envelope needs reconciliation', async () => {
@@ -132,6 +136,23 @@ describe('cron/decision-proof-settlement route', () => {
     vi.stubEnv('UE_HISTORICAL_PROOF_CENSUS_ENABLED', 'true'); m.runCensus.mockResolvedValue(census);
     const response = await post(); expect(response.status).toBe(500);
     expect(await response.json()).toMatchObject({ failures: [{ scope: 'historical-proof-census' }] });
+  });
+
+  it('counts the separate explicitly enabled recovery lane and retains its unresolved backlog visibly', async () => {
+    vi.stubEnv('UE_DECISION_PROOF_RECOVERY_ENABLED','true');
+    m.runDecisionProofSettlement.mockResolvedValue(report());
+    m.runRecovery.mockResolvedValue({attempted:2,settled:2,pending:0,quarantined:0,leaseLost:0,backlog:{quarantined:0,pending:0,processing:0}});
+    const response=await post();expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({attempted:2,succeeded:2,recovery:{settled:2}});
+    m.runRecovery.mockResolvedValue({attempted:0,settled:0,pending:0,quarantined:0,leaseLost:0,backlog:{quarantined:1,pending:0,processing:0}});
+    const retained=await post();expect(retained.status).toBe(500);
+    expect(await retained.json()).toMatchObject({failures:[{scope:'decision-proof-recovery'}]});
+  });
+
+  it('refuses invalid recovery configuration before any discovery or worker',async()=>{
+    vi.stubEnv('UE_DECISION_PROOF_RECOVERY_ENABLED','yes');
+    await expect(post()).rejects.toThrow('UE_DECISION_PROOF_RECOVERY_ENABLED must be true or false');
+    expect(m.registryPresent).not.toHaveBeenCalled();expect(m.runRecovery).not.toHaveBeenCalled();
   });
 
   it('refuses invalid census configuration before either worker runs', async () => {

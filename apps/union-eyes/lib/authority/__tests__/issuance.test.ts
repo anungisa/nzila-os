@@ -8,7 +8,7 @@ import {
   type IssuanceRequest,
   type IssuanceRule,
 } from '../issuance'
-import type { Capacity } from '../ontology'
+import type { Capacity, Membership } from '../ontology'
 import { PLATFORM_ORGANIZATION_ID } from '../platform-organization'
 import { ahead, ago, CASE_ID, DAY, facts, HOUR, membership, mandate, NOW, ORG, ORG_B, ref, recusal, U } from './fixtures'
 
@@ -26,10 +26,16 @@ const req = (over: Partial<IssuanceRequest> = {}): IssuanceRequest => ({
 
 const issuerFacts = (caps: Capacity[] = ['executive'], over = {}) => facts(U.president, caps, over)
 const holder = (caps: Capacity[] = ['chief_steward', 'officer'], user = U.chief) => membership(user, caps)
-const run = (r = req(), f = issuerFacts(), h = holder(), ru: IssuanceRule | null = rule()) => decideIssuance(r, f, h, ru, NOW)
+const run = (r = req(), f = issuerFacts(), h: Membership | null = holder(), ru: IssuanceRule | null = rule()) => decideIssuance(r, f, h, ru, NOW)
 const codes = (d: { reasons: readonly { code: string }[] }) => d.reasons.map((x) => x.code)
 
 describe('issuance policy: a rule is the only source of issuing authority', () => {
+  it.each(['proof:inspect', 'proof:recover'])('never delegates %s even when an adopted rule names it', action => {
+    const adopted = rule({ domain: 'delegation', issuerCapacities: ['executive'], allowedPowers: [action], maxTermDays: 90 })
+    const result = run(req({ domain: 'delegation', powers: [action], holderUserId: U.officer, scope: undefined }), issuerFacts(), holder(['officer'], U.officer), adopted)
+    expect(result.effect).toBe('deny')
+    expect(result.reasons.map(reason => reason.code)).toContain('DELEGATION_INVALID')
+  })
   it('allows a conforming issuance and reports what the rule requires of the holder', () => {
     const d = run()
     expect(d.effect).toBe('allow')
@@ -92,7 +98,7 @@ describe('issuance policy: separation of issuing from issued authority', () => {
   })
 
   it('revoke and suspend need only the issuer eligibility, not holder eligibility or ceilings', () => {
-    const d = run(req({ operation: 'revoke', holderUserId: U.stranger, powers: undefined, effectiveAt: undefined, expiresAt: undefined }), issuerFacts(), null, rule({ operation: 'revoke', allowedPowers: [], maxTermDays: null }))
+    const d = run(req({ operation: 'revoke', holderUserId: U.other, powers: undefined, effectiveAt: undefined, expiresAt: undefined }), issuerFacts(), null, rule({ operation: 'revoke', allowedPowers: [], maxTermDays: null }))
     expect(d.effect).toBe('allow')
   })
 })

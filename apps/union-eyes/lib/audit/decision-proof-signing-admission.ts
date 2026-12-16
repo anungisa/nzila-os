@@ -7,11 +7,14 @@ import { getActiveSystemDb } from '@/db/system-context-storage'
 import { databaseResultRows } from '@/lib/db/result-rows'
 import { readPlatformDecisionEnvelope } from './platform-decision-obligation'
 
-export type DecisionProofSigningLease = { decisionId: string; leaseId: string }
+export type DecisionProofSigningLease = { decisionId: string; leaseId: string; recoveryAttemptId?: string; recoveryGeneration?: number }
 export class DecisionProofSigningAdmissionError extends Error {
   constructor(code: string) { super(code); this.name = 'DecisionProofSigningAdmissionError' }
 }
-const leaseShape = z.strictObject({ decisionId: z.guid(), leaseId: z.guid() })
+const leaseShape = z.union([
+  z.strictObject({ decisionId: z.guid(), leaseId: z.guid() }),
+  z.strictObject({ decisionId: z.guid(), leaseId: z.guid(), recoveryAttemptId: z.guid(), recoveryGeneration: z.number().int().min(1).max(3) }),
+])
 
 /** Independently read the immutable producer record through the dedicated worker connection; no caller envelope grants admission. */
 export async function assertDecisionProofSigningAdmission(
@@ -22,7 +25,16 @@ export async function assertDecisionProofSigningAdmission(
   if (getActiveSystemDb()) throw new DecisionProofSigningAdmissionError('UE_DECISION_PROOF_SIGNING_REQUIRES_COMMITTED_LEASE')
   const rows = await withSystemContext(async tx => databaseResultRows<{
     organizationId: string; claimId: string; operation: string; actorId: string; envelope: unknown; digest: string
-  }>(await tx.execute(sql`SELECT organization_id AS "organizationId", claim_id AS "claimId", operation,
+  }>(await tx.execute('recoveryAttemptId' in identity.data ? sql`SELECT o.organization_id AS "organizationId", o.claim_id AS "claimId", o.operation,
+    o.actor_id AS "actorId", o.envelope, o.envelope_sha256 AS digest
+    FROM public.ue_decision_proof_obligations o JOIN public.ue_decision_proof_recovery_attempts a
+      ON a.decision_id=o.decision_id AND a.organization_id=o.organization_id
+    WHERE o.decision_id=${identity.data.decisionId}::uuid AND o.status='quarantined'
+      AND a.id=${identity.data.recoveryAttemptId}::uuid AND a.generation=${identity.data.recoveryGeneration}
+      AND a.lease_id=${identity.data.leaseId}::uuid AND a.status='processing' AND a.lease_expires_at>statement_timestamp()
+      AND a.recovery_mode='resettle' AND a.envelope_sha256=o.envelope_sha256
+      AND public.ue_decision_proof_recovery_live(a.id) IS TRUE`
+    : sql`SELECT organization_id AS "organizationId", claim_id AS "claimId", operation,
     actor_id AS "actorId", envelope, envelope_sha256 AS digest
     FROM public.ue_decision_proof_obligations
     WHERE decision_id = ${identity.data.decisionId}::uuid AND lease_id = ${identity.data.leaseId}::uuid

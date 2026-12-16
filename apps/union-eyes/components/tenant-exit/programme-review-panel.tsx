@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { envelopeData, readApiFailure, userFailureText } from '@/lib/client/api-envelope'
 import { useCanonicalActorScope } from '@/lib/hooks/use-canonical-actor-scope'
+import { tenantExitClosurePlanViewSchema } from '@/lib/tenant-exit/closure-plan-contract'
 
 const PHASES = ['proposed', 'authorized', 'exported', 'delivered', 'access_revoked', 'cancelled'] as const
 const timestamp = z.string().transform((value) => value.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00'))
@@ -39,8 +40,10 @@ const detail = z.object({
     revocationBlockers: z.array(z.string()),
     residualTenantPlaneAccess: z.record(z.string(), z.int().nonnegative()),
     decisionProofs: decisionProofs.optional(),
+    closurePlan: tenantExitClosurePlanViewSchema.optional(),
   }),
-}).refine((value) => value.programme.id === value.verification.programmeId && value.programme.phase === value.verification.phase)
+}).refine((value) => value.programme.id === value.verification.programmeId && value.programme.phase === value.verification.phase &&
+  (value.verification.closurePlan?.state !== 'adopted' || value.verification.closurePlan.programmeId === value.programme.id))
 
 const COPY = {
   en: {
@@ -55,6 +58,14 @@ const COPY = {
     proofInventory: 'Decision proof inventory', proofUnavailable: 'Decision proof registry was not available for review.',
     proofPending: 'Pending proofs', proofProcessing: 'Proofs being processed', proofQuarantined: 'Quarantined proofs',
     proofLegacy: 'Historical references not in the registry', proofBoundary: 'These counts do not establish that all historical obligations were reconciled.',
+    closure: 'Institutional closure plan', closureUnavailable: 'No current adopted closure plan was verified.',
+    closureAdopted: 'Current organization-specific plan adopted',
+    closureBoundary: 'The plan records intended access handling and assigned obligations. Access termination and residual reconciliation remain unverified. Global accounts and retained records are preserved.',
+    plannedAccess: 'Declared access handling', residuals: 'Assigned residual obligations',
+    noResiduals: 'No residual obligations were declared. This does not establish that none remain.',
+    owner: 'Accountable custodian', reviewAt: 'Review due',
+    handling: { terminate: 'End access to this organization', retain_for_residual: 'Retain only for an assigned obligation', not_applicable: 'Declared not applicable; coverage requires verification',
+      retain_and_review: 'Retain and review', settle_before_termination: 'Settle before access termination' },
     phase: { proposed: 'Proposed', authorized: 'Authorized for preparation', exported: 'Export recorded', delivered: 'Acknowledgment recorded', access_revoked: 'Historical access-revocation entry', cancelled: 'Cancelled' },
   },
   fr: {
@@ -69,11 +80,20 @@ const COPY = {
     proofInventory: 'Inventaire des preuves de décision', proofUnavailable: 'Le registre des preuves de décision n’était pas accessible pour cet examen.',
     proofPending: 'Preuves en attente', proofProcessing: 'Preuves en cours de traitement', proofQuarantined: 'Preuves mises en quarantaine',
     proofLegacy: 'Références historiques non inscrites au registre', proofBoundary: 'Ces nombres ne confirment pas que toutes les obligations historiques ont été rapprochées.',
+    closure: 'Plan de clôture institutionnelle', closureUnavailable: 'Aucun plan de clôture adopté et actuel n’a été vérifié.',
+    closureAdopted: 'Plan actuel propre à l’organisation adopté',
+    closureBoundary: 'Le plan consigne les traitements d’accès prévus et les obligations attribuées. La fin des accès et le rapprochement des obligations restent non vérifiés. Les comptes globaux et les dossiers conservés sont préservés.',
+    plannedAccess: 'Traitement déclaré des accès', residuals: 'Obligations restantes attribuées',
+    noResiduals: 'Aucune obligation restante n’a été déclarée. Cela ne confirme pas leur absence.',
+    owner: 'Responsable de la conservation', reviewAt: 'Révision prévue',
+    handling: { terminate: 'Mettre fin à l’accès à cette organisation', retain_for_residual: 'Conserver uniquement pour une obligation attribuée', not_applicable: 'Déclaré sans objet; couverture à vérifier',
+      retain_and_review: 'Conserver et réviser', settle_before_termination: 'Régler avant la fin des accès' },
     phase: { proposed: 'Proposé', authorized: 'Préparation autorisée', exported: 'Exportation enregistrée', delivered: 'Accusé de réception enregistré', access_revoked: 'Inscription historique de révocation des accès', cancelled: 'Annulé' },
   },
 } as const
 
 const KNOWN_DETAILS: Record<string, { en: string; fr: string }> = {
+  export_classification_unavailable: { en: 'Organization export and release require adopted portability classification and current content authority', fr: 'L’exportation et la remise exigent une classification de portabilité adoptée et une autorité actuelle sur le contenu' },
   row_visibility_bounded_by_tenant_rls: { en: 'Row coverage is limited by tenant access policies', fr: 'Les règles d’accès limitent la couverture des lignes' },
   unreadable_relations: { en: 'Unreadable relations', fr: 'Relations illisibles' },
   failed_relations: { en: 'Relations that failed to export', fr: 'Relations non exportées en raison d’une erreur' },
@@ -88,6 +108,20 @@ const KNOWN_DETAILS: Record<string, { en: string; fr: string }> = {
   credential_bindings: { en: 'Credential bindings', fr: 'Liaisons des identifiants' },
   scim_configurations: { en: 'SCIM configurations', fr: 'Configurations SCIM' },
   support_grants: { en: 'Support grants', fr: 'Autorisations de soutien' },
+  auth_memberships: { en: 'Organization memberships', fr: 'Adhésions à l’organisation' },
+  auth_organization_sessions: { en: 'Organization session access', fr: 'Accès des sessions à l’organisation' },
+  integration_webhooks: { en: 'Integration webhooks', fr: 'Rappels Web des intégrations' },
+  api_access_tokens: { en: 'API access tokens', fr: 'Jetons d’accès API' },
+  document_access_grants: { en: 'Document access grants', fr: 'Autorisations d’accès aux documents' },
+  external_document_access_grants: { en: 'External document access', fr: 'Accès externes aux documents' },
+  external_matter_access_grants: { en: 'External matter access', fr: 'Accès externes aux dossiers' },
+  sso_sessions: { en: 'Single sign-on access', fr: 'Accès par authentification unique' },
+  legal_hold: { en: 'Legal hold', fr: 'Blocage juridique' },
+  retention: { en: 'Record retention', fr: 'Conservation des dossiers' },
+  privacy_notice: { en: 'Privacy notification', fr: 'Avis de confidentialité' },
+  disposition: { en: 'Record disposition', fr: 'Disposition des dossiers' },
+  decision_proof: { en: 'Decision evidence', fr: 'Preuve de décision' },
+  contractual_continuity: { en: 'Contractual continuity', fr: 'Continuité contractuelle' },
 }
 
 const endpoint = '/api/admin/tenant-exit/programmes'
@@ -103,10 +137,10 @@ type Props = { identity: { organizationId: string; userId: string }; locale: 'en
 export function ProgrammeReviewPanel({ identity, locale }: Props) {
   const scope = useCanonicalActorScope(identity.organizationId)
   if (scope.organizationId !== identity.organizationId || scope.actorId !== identity.userId) return null
-  return <Review key={scope.key} locale={locale} />
+  return <Review key={scope.key} locale={locale} organizationId={identity.organizationId} />
 }
 
-function Review({ locale }: Pick<Props, 'locale'>) {
+function Review({ locale, organizationId }: Pick<Props, 'locale'> & { organizationId: string }) {
   const t = COPY[locale]
   const [rows, setRows] = useState<z.output<typeof programmes>['programmes'] | null>(null)
   const [selected, setSelected] = useState<z.output<typeof detail> | null>(null)
@@ -127,6 +161,8 @@ function Review({ locale }: Pick<Props, 'locale'>) {
       if (id) {
         const record = await fetchProgrammeData(`${endpoint}/${id}`, detail, next.signal)
         if (record.programme.id !== id) throw new Error('PROGRAMME_VERIFICATION_SUBJECT_CHANGED')
+        if (record.verification.closurePlan?.state === 'adopted' && record.verification.closurePlan.organizationId !== organizationId)
+          throw new Error('CLOSURE_PLAN_ORGANIZATION_CHANGED')
         if (!next.signal.aborted) setSelected(record)
       } else {
         const result = await fetchProgrammeData(endpoint, programmes, next.signal)
@@ -141,6 +177,7 @@ function Review({ locale }: Pick<Props, 'locale'>) {
 
   const label = (code: string) => KNOWN_DETAILS[code]?.[locale] ?? code
   const proofInventory = selected?.verification.decisionProofs
+  const closurePlan = selected?.verification.closurePlan
   return (
     <section className="space-y-4 rounded border p-4" aria-labelledby="tenant-exit-programme-review">
       <h2 id="tenant-exit-programme-review" className="text-lg font-semibold">{t.heading}</h2>
@@ -183,6 +220,21 @@ function Review({ locale }: Pick<Props, 'locale'>) {
         <h4 className="font-medium">{t.access}</h4>
         <dl>{Object.entries(selected.verification.residualTenantPlaneAccess).map(([key, count]) =>
           <div className="flex flex-wrap gap-1" key={key}><dt>{label(key)}:</dt><dd>{count}</dd></div>)}</dl>
+        <h4 className="font-medium">{t.closure}</h4>
+        {closurePlan?.state === 'adopted' ? <>
+          <p>{t.closureAdopted}</p>
+          <p>{t.closureBoundary}</p>
+          <h5>{t.plannedAccess}</h5>
+          <dl>{closurePlan.plannedAccessSurfaces.map(({ surface, handling }) =>
+            <div className="flex flex-wrap gap-1" key={surface}><dt>{label(surface)}:</dt><dd>{t.handling[handling]}</dd></div>)}</dl>
+          <h5>{t.residuals}</h5>
+          {closurePlan.residualObligations.length ? <ul>{closurePlan.residualObligations.map(obligation =>
+            <li key={obligation.obligationId} className="space-y-1">
+              <p>{label(obligation.kind)} · {t.handling[obligation.handling]}</p>
+              <p>{t.owner}: {obligation.responsiblePrincipalId}</p>
+              <p>{t.reviewAt}: {new Date(obligation.reviewAt).toLocaleString(locale)}</p>
+            </li>)}</ul> : <p>{t.noResiduals}</p>}
+        </> : <p>{t.closureUnavailable}</p>}
       </div>}
     </section>
   )

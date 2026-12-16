@@ -1,24 +1,24 @@
-/**
- * The governed tenant exit on the combined schema, as the real roles (OPS-07; platform 0129, on the legal holds of 0128).
- *
- * Proves, against native PostgreSQL with FORCE row-level security:
- *   - a proposal stands only on its own open, critical, two-approval kernel request; authorization waits for the kernel to
- *     satisfy it; a retried operation id is the same programme and a second live programme is refused;
- *   - the export reads the organization's own records and live document bytes, never another organization's, seals them into parts
- *     bound by the manifest digest, accounts for every relation it could not read or attribute, withholds credential columns, and
- *     never claims organizational completeness while a gap remains;
- *   - receipt admission reconciles the stored manifest and every decrypted part in order before checking the content digest;
- *   - the service does not start access revocation or report disposal authorization on bounded export evidence,
- *     and the existing storage guards still refuse direct transitions before the effective date or with live tenant access;
- *   - another organization reads none of it.
- *
- * Skipped unless UE_AUTHORITY_COMBINED_URL points at an ADMIN connection to a disposable, fully bootstrapped database.
+/** Prepared native OPS-07 kernel approval, capture refusal and isolation cases.
+ * Administrative programme approval cannot supply portability or content authority.
+ * Real-role execution remains pending; the service performs no whole-organization capture,
+ * release, transfer or access termination without the missing adopted contracts.
  */
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID, generateKeyPairSync } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import type pg from 'pg'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { insertOrganization } from './page-reads-seed'
+import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
+
+import { appendInstrumentVersion, approveInstrumentVersion } from '@/lib/authority/store/governance-instruments'
+import { readCurrentTransferEnrollment } from '@/lib/tenant-exit/transfer-enrollment'
+import { TRANSFER_ENROLLMENT_PREFIX } from '@/lib/tenant-exit/transfer-enrollment-contract'
+import type { ProviderTransferAttempt } from '@/lib/tenant-exit/provider-transfer-verification'
+import { contentDigest, sealPart, ORGANIZATION_EXPORT_PURPOSE } from '@/lib/tenant-exit/organization-export'
+import { EXIT_ACCESS_SURFACES, EXIT_CLOSURE_PLAN_PREFIX, type TenantExitClosurePlan } from '@/lib/tenant-exit/closure-plan-contract'
+import { readTenantExitClosurePlan } from '@/lib/tenant-exit/closure-plan'
+import { INFORMATION_INVENTORY_KEY } from '@/lib/retention/information-inventory-contract'
+import { DATA_CLASSES } from '@/lib/retention/data-classes'
 
 const URL = process.env.UE_AUTHORITY_COMBINED_URL
 const SECRET = 'tenant-exit-native-test-secret-0123456789abcdef'
@@ -30,7 +30,6 @@ vi.mock('@/lib/audit/atomic-audit', async () => ({ persistAtomicAudit: (await im
 
 const { savepointHarness, RUNTIME_ROLE } = await import('./native-savepoint-harness')
 const exit = await import('@/lib/tenant-exit/programme')
-const holds = await import('@/lib/retention/legal-holds')
 const inbound = await import('@/lib/integrations/inbound/inbound-source-admin')
 const { recordApprovalDecision } = await import('@/lib/authority/store/mutations')
 const { drizzleExecutor, kernelDeps } = await import('@/lib/authority/store/route-adapter')
@@ -65,22 +64,6 @@ describe.skipIf(!URL)('governed tenant exit on the combined schema, as the real 
   const approve = async (approvalRequestId: string) => {
     for (const approver of [VICE, TREASURER])
       await as(approver, (tx) => recordApprovalDecision(drizzleExecutor(tx as never), kernelDeps, { organizationId: ORG, approvalRequestId, approverUserId: approver, decision: 'approved' }))
-  }
-  const download = async (programmeId: string, parts: number) => {
-    const plaintexts: Buffer[] = []
-    for (let sequence = 1; sequence <= parts; sequence++)
-      plaintexts.push((await as(ADMIN, (tx) => exit.readTenantExitPart(tx as never, actor(ADMIN), programmeId, sequence, SECRET))).bytes)
-    return plaintexts
-  }
-  /** Proposed, approved, authorized, exported and delivered: the programme then awaits revocation. */
-  const delivered = async (effectiveAt: Date) => {
-    const { programme } = await as(ADMIN, (tx) => exit.proposeTenantExit(tx as never, actor(ADMIN), proposal(effectiveAt)))
-    await approve(programme.approval_request_id)
-    await as(ADMIN, (tx) => exit.authorizeTenantExit(tx as never, actor(ADMIN), programme.id))
-    const exported = await as(ADMIN, (tx) => exit.exportTenantExit(tx as never, actor(ADMIN), programme.id, ports))
-    const content = createHash('sha256').update(Buffer.concat(await download(programme.id, exported.export_parts!))).digest('hex')
-    await as(ADMIN, (tx) => exit.deliverTenantExit(tx as never, actor(ADMIN), programme.id, { recipient: 'Successor provider (synthetic)', receiptSha256: content }, SECRET))
-    return programme.id
   }
 
   beforeAll(async () => {
@@ -134,72 +117,138 @@ describe.skipIf(!URL)('governed tenant exit on the combined schema, as the real 
     expect((await as(ADMIN, (tx) => exit.cancelTenantExit(tx as never, actor(ADMIN), programme.id, { reason: 'Board withdrew the exit resolution' }))).phase).toBe('cancelled')
   })
 
-  it('exports the organization\'s own records and document bytes into sealed parts, accounts for every gap, and delivers only on the content digest', async () => {
-    const { programme } = await as(ADMIN, (tx) => exit.proposeTenantExit(tx as never, actor(ADMIN), proposal(new Date(Date.now() - 60_000))))
+  it('refuses whole-organization capture after kernel programme approval without reading document bytes', async () => {
+    const { programme } = await as(ADMIN, tx => exit.proposeTenantExit(tx as never, actor(ADMIN), proposal(new Date())))
     await approve(programme.approval_request_id)
-    await as(ADMIN, (tx) => exit.authorizeTenantExit(tx as never, actor(ADMIN), programme.id))
-    const exported = await as(ADMIN, (tx) => exit.exportTenantExit(tx as never, actor(ADMIN), programme.id, ports))
-    expect(exported.phase).toBe('exported')
-    const manifest = exported.manifest as unknown as Awaited<ReturnType<typeof import('@/lib/tenant-exit/organization-export').buildOrganizationExport>>['manifest']
-    expect(manifest.relations.exported.find((r) => r.relation === 'public.documents')).toMatchObject({ key: 'organization_id', rows: 2 })
-    expect(manifest.relations.exported.find((r) => r.relation === 'public.integration_api_keys')).toMatchObject({ withheldColumns: ['key_hash'] })
-    expect(manifest.attachments).toMatchObject({ documents: 2, read: 1, bytes: ATTACHMENT.length })
-    expect(manifest.attachments.failures).toEqual([expect.objectContaining({ reason: 'attachment_unreadable' })])
-    expect(manifest.relations.unreadable.length).toBeGreaterThan(0)
-    expect(manifest.gaps).toEqual(expect.arrayContaining(['row_visibility_bounded_by_tenant_rls', 'unreadable_relations', 'attachment_failures']))
-    expect(manifest.organizationComplete).toBe(false)
-    expect(exported.manifest_sha256).toBe((await rows(`SELECT encode(sha256(convert_to(manifest::text, 'UTF8')), 'hex') d FROM ue_tenant_exit_programmes WHERE id = $1`, [programme.id]))[0].d)
-    const plaintexts = await download(programme.id, exported.export_parts!)
-    const text = Buffer.concat(plaintexts.filter((_, i) => !manifest.parts[i].relation.startsWith('attachment:'))).toString('utf8')
-    expect(text).toContain('Exit attachment')
-    expect(text).not.toContain(`Foreign document ${tag}`)
-    expect(text).not.toContain('a'.repeat(64))
-    expect(plaintexts.some((p) => p.equals(ATTACHMENT))).toBe(true)
-    // Parts are written only while authorized and never changed; another organization reads none of them.
-    // The runtime holds no UPDATE or DELETE on parts at all; even the operator meets the guard.
-    await refused(raw(ADMIN, sql`UPDATE public.ue_tenant_exit_export_parts SET row_count = row_count + 1 WHERE programme_id = ${programme.id}::uuid`), 'permission denied')
-    await refused(admin.query(`UPDATE ue_tenant_exit_export_parts SET row_count = row_count + 1 WHERE programme_id = $1`, [programme.id]), 'UE_TENANT_EXIT_PART_IMMUTABLE')
-    await refused(admin.query(`DELETE FROM ue_tenant_exit_export_parts WHERE programme_id = $1`, [programme.id]), 'UE_TENANT_EXIT_PART_IMMUTABLE')
-    await refused(raw(ADMIN, sql`INSERT INTO public.ue_tenant_exit_export_parts (organization_id, programme_id, sequence, relation, row_count, plaintext_sha256, plaintext_bytes, nonce, tag, ciphertext)
-      VALUES (${ORG}::uuid, ${programme.id}::uuid, 999, 'public.forged', 0, ${'0'.repeat(64)}, 1, ${'0'.repeat(24)}, ${'0'.repeat(32)}, '\\x00'::bytea)`), 'UE_TENANT_EXIT_PART_REFUSED')
-    await expect(as(OUTSIDER, (tx) => exit.readTenantExitPart(tx as never, actor(OUTSIDER, FOREIGN), programme.id, 1, SECRET), FOREIGN)).rejects.toMatchObject({ code: 'not_found' })
-    expect(await as(OUTSIDER, (tx) => exit.listTenantExits(tx as never, actor(OUTSIDER, FOREIGN)), FOREIGN)).toEqual([])
-    // The manifest digest, or any digest short of every part's bytes, is not a receipt.
-    for (const receipt of [exported.manifest_sha256!, createHash('sha256').update(Buffer.concat(plaintexts.slice(1))).digest('hex')])
-      await expect(as(ADMIN, (tx) => exit.deliverTenantExit(tx as never, actor(ADMIN), programme.id, { recipient: 'Successor provider (synthetic)', receiptSha256: receipt }, SECRET))).rejects.toMatchObject({ code: 'receipt_mismatch' })
-    const content = createHash('sha256').update(Buffer.concat(plaintexts)).digest('hex')
-    expect((await as(ADMIN, (tx) => exit.deliverTenantExit(tx as never, actor(ADMIN), programme.id, { recipient: 'Successor provider (synthetic)', receiptSha256: content }, SECRET))).phase).toBe('delivered')
-    expect((await as(ADMIN, (tx) => exit.verifyTenantExit(tx as never, actor(ADMIN), programme.id, SECRET))).export)
-      .toEqual({ parts: exported.export_parts, partsVerified: exported.export_parts, manifestBound: true, manifestMatchesParts: true, contentBound: true, receiptBound: true })
-    expect(savepointHarness.audits.filter((a) => a.action === 'tenant_exit.part_downloaded').length).toBeGreaterThanOrEqual(exported.export_parts!)
-    expect((await as(ADMIN, (tx) => exit.cancelTenantExit(tx as never, actor(ADMIN), programme.id, { reason: 'Superseded by the revocation proof programme' }))).phase).toBe('cancelled')
+    await as(ADMIN, tx => exit.authorizeTenantExit(tx as never, actor(ADMIN), programme.id))
+    const readAttachment = vi.fn(reader)
+    await expect(as(ADMIN, tx => exit.exportTenantExit(tx as never, actor(ADMIN), programme.id, { ...ports, readAttachment })))
+      .rejects.toMatchObject({ code: 'export_classification_unavailable' })
+    expect(readAttachment).not.toHaveBeenCalled()
+    expect(await rows('SELECT id FROM ue_tenant_exit_export_parts WHERE programme_id=$1', [programme.id])).toEqual([])
+    expect(await as(ADMIN, tx => exit.readTenantExit(tx as never, actor(ADMIN), programme.id))).toMatchObject({ phase: 'authorized', exported_at: null })
+    expect(savepointHarness.audits.map(a => a.action)).not.toContain('tenant_exit.exported')
+    await as(ADMIN, tx => exit.cancelTenantExit(tx as never, actor(ADMIN), programme.id, { reason: 'Cancel unavailable capture' }))
   })
 
-  it('refuses early revocation and does not start access changes or authorize disposal on a bounded receipt', async () => {
-    // Not yet effective: neither the service nor a raw statement revokes it.
-    const early = await delivered(new Date(Date.now() + 86_400_000))
-    await expect(as(ADMIN, (tx) => exit.revokeTenantExitAccess(tx as never, actor(ADMIN), early))).rejects.toMatchObject({ code: 'not_effective' })
-    await refused(raw(ADMIN, sql`UPDATE public.ue_tenant_exit_programmes SET phase = 'access_revoked', revoked_by = ${ADMIN}, revoked_at = clock_timestamp(), revocation = '{}', disposition_state = 'authorized'
-      WHERE id = ${early}::uuid`), 'UE_TENANT_EXIT_REVOCATION_REFUSED')
-    await as(ADMIN, (tx) => exit.cancelTenantExit(tx as never, actor(ADMIN), early, { reason: 'Replaced by an effective programme' }))
-
-    const id = await delivered(new Date(Date.now() - 60_000))
-    // An administrator cannot simply declare access revoked while an integration key, SCIM or an inbound source is still live.
-    await refused(raw(ADMIN, sql`UPDATE public.ue_tenant_exit_programmes SET phase = 'access_revoked', revoked_by = ${ADMIN}, revoked_at = clock_timestamp(), revocation = '{}', disposition_state = 'authorized'
-      WHERE id = ${id}::uuid`), 'UE_TENANT_EXIT_ACCESS_REMAINS')
-    await as(ADMIN, (tx) => holds.placeLegalHold(tx as never, actor(ADMIN), { dataClasses: ['case_file'], reason: 'Pending arbitration requires preservation', legalAuthority: 'Arbitration notice 2026-14' }))
-    await expect(as(ADMIN, (tx) => exit.revokeTenantExitAccess(tx as never, actor(ADMIN), id)))
-      .rejects.toMatchObject({ code: 'revocation_verification_unavailable' })
-    expect(await as(ADMIN, (tx) => exit.readTenantExit(tx as never, actor(ADMIN), id)))
-      .toMatchObject({ phase: 'delivered', revoked_at: null, disposition_state: null })
-    expect(await as(ADMIN, (tx) => exit.verifyTenantExit(tx as never, actor(ADMIN), id, SECRET)))
-      .toMatchObject({ liveHolds: 1, disposalAuthorizedNow: false, deletionExecutedByProduct: false })
-    expect((await rows(`SELECT count(*)::int n FROM user_management.organization_users WHERE organization_id = $1 AND is_active IS NOT FALSE`, [ORG]))[0].n).toBeGreaterThan(0)
-    expect(await rows(`SELECT status FROM ue_integration_sources WHERE organization_id = $1`, [ORG])).toEqual([{ status: 'active' }])
-    expect(await rows(`SELECT (SELECT count(*)::int FROM ue_integration_source_credentials WHERE organization_id = $1 AND status = 'active') creds,
-      (SELECT count(*)::int FROM integration_api_keys WHERE organization_id = $1 AND revoked_at IS NULL) keys,
-      (SELECT count(*)::int FROM scim_configurations WHERE organization_id = $1 AND revoked_at IS NULL) scim`, [ORG])).toEqual([{ creds: 1, keys: 1, scim: 1 }])
-    expect((await rows(`SELECT count(*)::int n FROM documents WHERE organization_id = $1`, [ORG]))[0].n).toBe(2)
-    expect(savepointHarness.audits.map((a) => a.action)).not.toContain('tenant_exit.access_revoked')
+  it('preserves tenant isolation and refuses access termination while capture remains unavailable', async () => {
+    const { programme } = await as(ADMIN, tx => exit.proposeTenantExit(tx as never, actor(ADMIN), proposal(new Date())))
+    await approve(programme.approval_request_id)
+    await as(ADMIN, tx => exit.authorizeTenantExit(tx as never, actor(ADMIN), programme.id))
+    await expect(as(OUTSIDER, tx => exit.readTenantExit(tx as never, actor(OUTSIDER, FOREIGN), programme.id), FOREIGN)).rejects.toMatchObject({ code: 'not_found' })
+    await expect(as(ADMIN, tx => exit.revokeTenantExitAccess(tx as never, actor(ADMIN), programme.id))).rejects.toMatchObject({ code: 'wrong_phase' })
+    expect(await as(ADMIN, tx => exit.verifyTenantExit(tx as never, actor(ADMIN), programme.id, SECRET))).toMatchObject({ disposalAuthorizedNow: false, deletionExecutedByProduct: false })
+    expect((await rows('SELECT count(*)::int n FROM user_management.organization_users WHERE organization_id=$1 AND is_active IS NOT FALSE', [ORG]))[0].n).toBeGreaterThan(0)
+    expect(savepointHarness.audits.map(a => a.action)).not.toContain('tenant_exit.access_revoked')
+    await as(ADMIN, tx => exit.cancelTenantExit(tx as never, actor(ADMIN), programme.id, { reason: 'Cancel unavailable capture' }))
   })
+
+  it('reads only exact independently adopted transfer-key enrollment and refuses foreign or superseded authority', async () => {
+    const { programme } = await as(ADMIN, tx => exit.proposeTenantExit(tx as never, actor(ADMIN), proposal(new Date())))
+    const operationId = randomUUID(), now = Date.now()
+    const pair = () => generateKeyPairSync('ed25519').publicKey.export({ format: 'der', type: 'spki' }).toString('base64')
+    const content = { schema: 'ue.exit-transfer-enrollment.v1', state: 'active', organizationId: ORG, programmeId: programme.id,
+      operationId, manifestSha256: 'b'.repeat(64), initiatedBy: ADMIN, providerPrincipalId: 'synthetic-provider',
+      recipient: { principalId: 'synthetic-recipient', enrollmentId: randomUUID(), spkiDerBase64: pair() },
+      destination: { principalId: 'synthetic-destination', enrollmentId: randomUUID(), spkiDerBase64: pair() },
+      witnessId: 'synthetic-witness', witnessKeySha256: 'a'.repeat(64), validFrom: now - 1000,
+      expiresAt: now + 120_000, minimumRetentionUntil: now + 3_600_000, sourceInstrument: 'Controlled adopted identity enrollment; no content authority' }
+    const key = TRANSFER_ENROLLMENT_PREFIX + operationId
+    const adopt = async (body: unknown) => {
+      const version = await as(ADMIN, tx => appendInstrumentVersion(drizzleExecutor(tx as never), kernelDeps, {
+        organizationId: ORG, authorUserId: ADMIN, kind: 'policy', key, content: body, approval: 'kernel', namedApproverIds: [VICE],
+      }, entry => persistAtomicAudit(tx as never, entry)))
+      if (!version.approvalRequestId) throw Error('native kernel approval request required')
+      await as(VICE, tx => recordApprovalDecision(drizzleExecutor(tx as never), kernelDeps, {
+        organizationId: ORG, approvalRequestId: version.approvalRequestId!, approverUserId: VICE, decision: 'approved',
+      }))
+      await as(ADMIN, tx => approveInstrumentVersion(drizzleExecutor(tx as never), kernelDeps, {
+        organizationId: ORG, actorUserId: ADMIN, kind: 'policy', key, versionId: version.versionId, approval: 'kernel',
+      }, entry => persistAtomicAudit(tx as never, entry)))
+      return version
+    }
+    const version = await adopt(content)
+    const attempt: ProviderTransferAttempt = { organizationId: ORG, programmeId: programme.id, operationId,
+      authorizationId: version.versionId, manifestSha256: content.manifestSha256, partCount: 1,
+      providerPrincipalId: content.providerPrincipalId, destinationId: content.destination.principalId, recipientId: content.recipient.principalId,
+      initiatedBy: ADMIN, witnessId: content.witnessId, witnessKeySha256: content.witnessKeySha256,
+      authorizedAt: Date.now(), expiresAt: content.expiresAt, requiredRetentionUntil: content.minimumRetentionUntil }
+    const enrolled = await as(ADMIN, tx => readCurrentTransferEnrollment(tx as never, actor(ADMIN), attempt))
+    expect(enrolled).toMatchObject({ versionId: version.versionId, contentExportAuthorized: false })
+    expect(await as(OUTSIDER, tx => readCurrentTransferEnrollment(tx as never, actor(OUTSIDER, FOREIGN), attempt), FOREIGN)).toBeNull()
+    await adopt({ ...content, state: 'revoked' })
+    expect(await as(ADMIN, tx => readCurrentTransferEnrollment(tx as never, actor(ADMIN), attempt))).toBeNull()
+    expect(await rows('SELECT id FROM ue_tenant_exit_export_parts WHERE programme_id=$1', [programme.id])).toEqual([])
+    await as(ADMIN, tx => exit.cancelTenantExit(tx as never, actor(ADMIN), programme.id, { reason: 'Cancel identity-only native programme' }))
+  })
+
+  it('binds an adopted institution-only closure plan to current inventory and exact retained export without authorizing termination', async () => {
+    const { programme } = await as(ADMIN, tx => exit.proposeTenantExit(tx as never, actor(ADMIN), proposal(new Date(Date.now() - 1000))))
+    await approve(programme.approval_request_id)
+    await as(ADMIN, tx => exit.authorizeTenantExit(tx as never, actor(ADMIN), programme.id))
+    const adopt = async (key: string, content: unknown) => {
+      const version = await as(ADMIN, tx => appendInstrumentVersion(drizzleExecutor(tx as never), kernelDeps, {
+        organizationId: ORG, authorUserId: ADMIN, kind: 'policy', key, content, approval: 'kernel', namedApproverIds: [VICE],
+      }, entry => persistAtomicAudit(tx as never, entry)))
+      if (!version.approvalRequestId) throw Error('native kernel approval required')
+      await as(VICE, tx => recordApprovalDecision(drizzleExecutor(tx as never), kernelDeps, {
+        organizationId: ORG, approvalRequestId: version.approvalRequestId!, approverUserId: VICE, decision: 'approved',
+      }))
+      await as(ADMIN, tx => approveInstrumentVersion(drizzleExecutor(tx as never), kernelDeps, {
+        organizationId: ORG, actorUserId: ADMIN, kind: 'policy', key, versionId: version.versionId, approval: 'kernel',
+      }, entry => persistAtomicAudit(tx as never, entry)))
+      return version
+    }
+    const inventory = { schema: 'ue.information-inventory.v1', organizationId: ORG,
+      basis: 'Controlled institutional closure inventory fixture', controllerReference: 'fixture-institutional-controller',
+      classes: DATA_CLASSES.map(entry => ({ dataClass: entry.id, purposes: ['Institutional continuity'],
+        retentionBasis: 'Controlled fixture retention basis pending actual institutional evidence',
+        copies: [{ copyId: randomUUID(), systemId: 'synthetic-primary', locatorReference: 'fixture:catalogue:' + entry.id,
+          kind: 'primary', classification: 'restricted', custody: 'institution', obligationReference: 'fixture-obligation',
+          evidenceReference: 'fixture-catalogue', evidenceSha256: 'a'.repeat(64) }] })) }
+    const adoptedInventory = await adopt(INFORMATION_INVENTORY_KEY, inventory)
+    // Retained legacy bytes only. This is not a product capture or portability admission.
+    const part = { id: randomUUID(), sequence: 1, relation: 'public.synthetic', rows: 1, plaintext: Buffer.from('synthetic retained legacy evidence') }
+    const sealed = sealPart(ORG, programme.id, part, SECRET)
+    const manifest = { version: ORGANIZATION_EXPORT_PURPOSE, organizationId: ORG, programmeId: programme.id,
+      parts: [{ sequence: 1, relation: part.relation, rows: 1, bytes: sealed.bytes, sha256: sealed.sha256 }],
+      relations: { exported: [{ relation: part.relation, key: 'organization_id', rows: 1, withheldColumns: [] }], unreadable: [], failed: [], unattributed: [] },
+      attachments: { documents: 0, read: 0, failures: [], bytes: 0 }, gaps: ['row_visibility_bounded_by_tenant_rls'], organizationComplete: false }
+    await raw(ADMIN, sql`INSERT INTO public.ue_tenant_exit_export_parts
+      (id,organization_id,programme_id,sequence,relation,row_count,plaintext_sha256,plaintext_bytes,nonce,tag,ciphertext)
+      VALUES(${part.id}::uuid,${ORG}::uuid,${programme.id}::uuid,1,${part.relation},1,${sealed.sha256},${sealed.bytes},${sealed.nonce},${sealed.tag},${sealed.ciphertext})`)
+    const manifestText = JSON.stringify(manifest)
+    await raw(ADMIN, sql`UPDATE public.ue_tenant_exit_programmes SET phase='exported',exported_by=${ADMIN},exported_at=clock_timestamp(),
+      manifest=${manifestText}::jsonb,export_parts=1,manifest_sha256=encode(sha256(convert_to(${manifestText}::jsonb::text,'UTF8')),'hex'),
+      content_sha256=${contentDigest([part.plaintext])} WHERE id=${programme.id}::uuid`)
+    const retained = await as(ADMIN, tx => exit.readTenantExit(tx as never, actor(ADMIN), programme.id))
+    const now = Date.now(), obligationId = randomUUID()
+    const plan: TenantExitClosurePlan = {
+      schema: 'ue.exit-closure-plan.v1', state: 'active', organizationId: ORG, programmeId: programme.id, initiatedBy: ADMIN,
+      exportManifestSha256: retained.manifest_sha256!, informationInventory: { versionId: adoptedInventory.versionId, contentSha256: adoptedInventory.contentSha256 },
+      transfer: { operationId: randomUUID(), enrollmentVersionId: randomUUID(), recipientId: 'synthetic-recipient', destinationId: 'synthetic-destination', objectSetSha256: 'b'.repeat(64) },
+      effectiveAt: Date.parse(retained.effective_at), expiresAt: now + 86_400_000,
+      organizationOnly: true, globalAccountTermination: false, retainedRecordsDeletionAuthorized: false,
+      accessSurfaces: EXIT_ACCESS_SURFACES.map(surface => ({ surface, organizationId: ORG, handling: 'terminate', residualObligationId: null,
+        sourceInstrument: 'Controlled institution-specific access plan; coverage not proved' })),
+      residualObligations: [{ obligationId, kind: 'legal_hold', recordId: randomUUID(), authority: { versionId: randomUUID(), contentSha256: 'c'.repeat(64) },
+        responsiblePrincipalId: TREASURER, handling: 'retain_and_review', reviewAt: now + 3_600_000 }],
+      sourceInstrument: 'Controlled adopted closure plan; no actual provider/access/obligation proof',
+    }
+    const key = EXIT_CLOSURE_PLAN_PREFIX + programme.id, adopted = await adopt(key, plan)
+    const binding = { id: retained.id, proposedBy: retained.proposed_by, approvalRequestId: retained.approval_request_id,
+      phase: retained.phase, effectiveAt: retained.effective_at, manifestSha256: retained.manifest_sha256 }
+    expect(await as(ADMIN, tx => readTenantExitClosurePlan(tx as never, actor(ADMIN), binding)))
+      .toMatchObject({ state: 'adopted', versionId: adopted.versionId, terminationAuthorized: false, residualReconciliationVerified: false,
+        disposalAuthorized: false, globalAccountTermination: false, residualObligations: [{ obligationId, responsiblePrincipalId: TREASURER }] })
+    await expect(as(ADMIN, tx => exit.revokeTenantExitAccess(tx as never, actor(ADMIN), programme.id))).rejects.toMatchObject({ code: 'wrong_phase' })
+    await adopt(INFORMATION_INVENTORY_KEY, { ...inventory, basis: 'Controlled superseding inventory invalidates the previous closure-plan binding' })
+    expect(await as(ADMIN, tx => readTenantExitClosurePlan(tx as never, actor(ADMIN), binding))).toMatchObject({ state: 'information_inventory_unverified', terminationAuthorized: false })
+    await adopt(key, { ...plan, state: 'revoked' })
+    expect(await as(ADMIN, tx => readTenantExitClosurePlan(tx as never, actor(ADMIN), binding))).toMatchObject({ state: 'revoked', terminationAuthorized: false })
+    expect((await rows('SELECT count(*)::int n FROM user_management.organization_users WHERE organization_id=$1 AND is_active IS NOT FALSE', [ORG]))[0].n).toBeGreaterThan(0)
+    expect(savepointHarness.audits.map(entry => entry.action)).not.toContain('tenant_exit.access_revoked')
+    await as(ADMIN, tx => exit.cancelTenantExit(tx as never, actor(ADMIN), programme.id, { reason: 'Cancel planning-only closure native fixture' }))
+  })
+
 })

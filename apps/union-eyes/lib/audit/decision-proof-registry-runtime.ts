@@ -10,10 +10,24 @@ import {
 } from './decision-proof-registry'
 import type { PlatformDecisionSettlement } from './platform-decision-obligation'
 import { processHistoricalProofCensus } from './historical-proof-census'
-import { historicalProofCensusEnabled } from './decision-proof-registry-mode'
+import { historicalProofCensusEnabled, proofRecoveryEnabled } from './decision-proof-registry-mode'
+import { processDecisionProofRecovery } from './decision-proof-recovery-worker'
 
 const withWorkerTransaction = <T>(work: (executor: SqlExecutor) => Promise<T>): Promise<T> =>
   withSystemContext((tx) => work(drizzleExecutor(tx)))
+
+export async function runGovernedDecisionProofRecovery() {
+  if (!proofRecoveryEnabled()) throw new Error('PROOF_RECOVERY_NOT_ENABLED')
+  if (getActiveSystemDb()) throw new Error('PROOF_RECOVERY_REQUIRES_OWN_TRANSACTIONS')
+  const raw = process.env.UE_DECISION_PROOF_RECOVERY_BATCH ?? '25'
+  if (!/^[1-9]\d*$/.test(raw) || Number(raw)>100) throw new Error('UE_DECISION_PROOF_RECOVERY_BATCH must be an integer from 1 to 100')
+  const present = await withWorkerTransaction(async tx => (await tx.query<{ present: boolean }>(`SELECT
+    to_regclass('public.ue_decision_proof_recovery_inventory') IS NOT NULL
+    AND to_regclass('public.ue_decision_proof_recovery_attempts') IS NOT NULL
+    AND to_regprocedure('public.ue_decision_proof_recovery_live(uuid)') IS NOT NULL AS present`)).rows[0]?.present)
+  if (present !== true) throw new Error('PROOF_RECOVERY_STORAGE_UNAVAILABLE')
+  return processDecisionProofRecovery(withWorkerTransaction, Number(raw))
+}
 
 export function runRegisteredDecisionProofSettlement(dual: boolean) {
   if (getActiveSystemDb()) throw new Error('UE_DECISION_PROOF_WORKER_REQUIRES_OWN_TRANSACTIONS')

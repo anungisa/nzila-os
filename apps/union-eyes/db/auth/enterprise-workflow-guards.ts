@@ -14,6 +14,8 @@ import { FORMAL_PERSON_IDENTITY_GUARDS } from './formal-person-identity-guards'
 import { CASE_PERSON_REVIEW_GUARDS } from './case-person-review-guards'
 import { INSTITUTION_EXIT_GUARDS, INSTITUTION_EXIT_AUDIT_RETENTION } from './institution-exit-guards'
 import { HISTORICAL_PROOF_CENSUS_GUARDS } from './historical-proof-census-guards'
+import { PROOF_RECOVERY_GUARDS, PROOF_ORIGINAL_ATTEMPT_HISTORY_GUARD } from './decision-proof-recovery-guards'
+import { PROOF_RECOVERY_TABLES } from './decision-proof-recovery-storage'
 import { DECISION_PROOF_OBLIGATION_GUARDS } from './decision-proof-obligation-guards'
 import { RETENTION_DECISION_FENCE } from './retention-decision-fence'
 
@@ -27,6 +29,7 @@ export const ENTERPRISE_WORKFLOW_GUARDS: readonly PhysicalGuardContract[] = [
   CASE_PERSON_REVIEW_GUARDS,
   DECISION_PROOF_OBLIGATION_GUARDS,
   HISTORICAL_PROOF_CENSUS_GUARDS,
+  PROOF_RECOVERY_GUARDS,
   ...[INSTITUTION_EXIT_GUARDS, INSTITUTION_EXIT_AUDIT_RETENTION].map(contract => ({ ...contract, references: [{ path: 'apps/union-eyes/db/migrations-platform/0119_institution_exit_metadata_protocol.sql', sha256: '6004988670fd2813150c11b65a4cbf6a1b4c7f1a89af7ac57bcb813b9481f968' }] })),
   ...[TENANT_EXIT_GUARDS, TENANT_EXIT_AUDIT_RETENTION_GUARDS].map(contract => ({...contract,references:[{path:'apps/union-eyes/db/migrations-platform/0116_tenant_exit_selected_case_artifacts.sql',sha256:'e344ad0fc20911e1447709bc9bc8878c9a8aa726443e186154713221cc7c8e84'}]})),
   ...RETAINED_EVIDENCE_GUARDS,
@@ -1288,11 +1291,17 @@ export const ENTERPRISE_WORKFLOW_GUARDS: readonly PhysicalGuardContract[] = [
  * relation families and fail closed if one family is only partially declared. */
 export function currentEnterpriseWorkflowGuards(tables: readonly { name: string }[]): readonly PhysicalGuardContract[] {
   const names = new Set(tables.map(table => table.name))
+  const recovery = PROOF_RECOVERY_TABLES.every(name => names.has(name))
   return ENTERPRISE_WORKFLOW_GUARDS.filter(contract => {
     if (contract === RETENTION_DECISION_FENCE && !names.has('ue_legal_holds')) return false
     if (!contract.tables.some(table => names.has(table))) return false
     const missing = contract.tables.filter(table => !names.has(table))
     if (missing.length) throw new Error('UE_ENTERPRISE_WORKFLOW_GUARD_RELATIONS_MISSING:' + missing.join(','))
     return true
-  })
+  }).map(contract => contract === DECISION_PROOF_OBLIGATION_GUARDS && recovery ? {
+    ...contract,
+    references: [...contract.references, ...PROOF_ORIGINAL_ATTEMPT_HISTORY_GUARD.references],
+    functions: [...contract.functions, ...PROOF_ORIGINAL_ATTEMPT_HISTORY_GUARD.functions],
+    triggers: [...contract.triggers, ...PROOF_ORIGINAL_ATTEMPT_HISTORY_GUARD.triggers],
+  } : contract)
 }

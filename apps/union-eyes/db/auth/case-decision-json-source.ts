@@ -30,8 +30,8 @@ if (!fullQuery) throw Error('CASE_DECISION_COMPLETE_FUNCTION_CATALOGUE_REQUIRED'
 export const CASE_DECISION_JSON_CATALOG_QUERY = `SELECT source.* FROM (${fullQuery.sql}) source
   WHERE source.schema='public' AND source.name IN (${CASE_DECISION_JSON_FUNCTIONS.map(spec => quote(spec.name)).join(',')})`
 
-export async function caseDecisionJsonViolations(rows: Record<string, unknown>[]): Promise<string[]> {
-  const programme = compileCaseDecisionJsonSql()
+export async function caseDecisionJsonViolations(rows: Record<string, unknown>[], recovery = false): Promise<string[]> {
+  const programme = compileCaseDecisionJsonSql() + (recovery ? CASE_DECISION_JSON_FUNCTIONS.map(fn => `\nGRANT EXECUTE ON FUNCTION public.${fn.name}(${fn.args}) TO nzila_auth_org_authority_reader;`).join('') : '')
   const expected = await projectCurrentCompilerSecurity([programme])
   const attributes = await projectFunctionExecutionAttributes([programme])
   return [

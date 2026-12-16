@@ -24,6 +24,7 @@ import { caseScopeEntries } from './case-scope'
 import { communicationsNotificationsEntries } from './communications-notifications'
 import { decisionProofObligationEntry } from './decision-proof-obligations'
 import { historicalProofCensusEntries } from './historical-proof-census'
+import { decisionProofRecoveryEntries } from './decision-proof-recovery'
 import { documentsEvidenceEntries } from './documents-evidence'
 import { financeEntries } from './finance'
 import { financialServiceLatentEntries } from './financial-service-latent'
@@ -49,6 +50,7 @@ export const storageAuthorityManifest: StorageAuthorityEntry[] = [
   ...claimsContinuityEntries,
   ...communicationsNotificationsEntries,
   decisionProofObligationEntry,
+  ...decisionProofRecoveryEntries,
   ...documentsEvidenceEntries,
   ...financeEntries,
   ...financialServiceLatentEntries,

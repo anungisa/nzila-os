@@ -27,7 +27,9 @@ export async function retentionDue(tx: RLSTx, organizationId: string): Promise<A
       : sql`SELECT count(*)::int AS eligible, count(*) FILTER (WHERE ${legalHoldSql(sql`organization_id`, 'inbound_payload', sql`source_id`)})::int AS held
           FROM public.ue_integration_inbound_deliveries WHERE organization_id = ${organizationId}::uuid AND status = 'executed' AND payload_expired_at IS NULL
             AND executed_at <= clock_timestamp() - make_interval(days => ${r.retainDays})`))
-    out.push({ ...r, eligible: count?.eligible ?? 0, held: count?.held ?? 0 })
+    if (!count || !Number.isSafeInteger(count.eligible) || !Number.isSafeInteger(count.held)
+      || count.eligible < 0 || count.held < 0 || count.held > count.eligible) throw new Error('UE_RETENTION_DUE_COUNT_UNAVAILABLE')
+    out.push({ ...r, eligible: count.eligible, held: count.held })
   }
   return out
 }

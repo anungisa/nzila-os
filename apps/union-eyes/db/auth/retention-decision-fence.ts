@@ -29,7 +29,7 @@ BEGIN
         IF OLD.released_at IS NOT DISTINCT FROM NEW.released_at THEN RETURN NEW; END IF;
       END IF;
     WHEN 'ue_governance_instrument_versions' THEN
-      IF OLD.instrument_kind IS DISTINCT FROM 'policy' OR OLD.instrument_key IS DISTINCT FROM 'retention'
+      IF OLD.instrument_kind IS DISTINCT FROM 'policy' OR OLD.instrument_key NOT IN ('retention','retention-execution-plan')
         OR OLD.approved_at IS NOT NULL OR NEW.approved_at IS NULL THEN RETURN NEW; END IF;
     WHEN 'ue_integration_inbound_deliveries' THEN
       IF OLD.payload_expired_at IS NOT NULL OR NEW.payload_expired_at IS NULL THEN RETURN NEW; END IF;

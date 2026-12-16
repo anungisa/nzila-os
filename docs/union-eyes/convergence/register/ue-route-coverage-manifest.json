@@ -1,9 +1,9 @@
 {
  "register": "UE-CONV-K-008",
  "summary": {
-  "routes": 1184,
-  "mutating": 828,
-  "kernel": 120,
+  "routes": 1192,
+  "mutating": 832,
+  "kernel": 126,
   "byGuard": {
    "ADMIN_AUTH": 7,
    "CAPABILITY_TOKEN": 15,
@@ -14,9 +14,9 @@
    "PLATFORM_AUTH_HANDLER": 9,
    "RETIRED": 234,
    "ROLE_AUTH": 104,
-   "SESSION_AUTH": 68,
+   "SESSION_AUTH": 69,
    "WEBHOOK_SIGNATURE": 5,
-   "WITH_API": 558,
+   "WITH_API": 565,
    "WITH_API_PUBLIC": 2
   },
   "mutatingByGuard": {
@@ -29,13 +29,13 @@
    "PLATFORM_AUTH_HANDLER": 7,
    "RETIRED": 219,
    "ROLE_AUTH": 56,
-   "SESSION_AUTH": 40,
+   "SESSION_AUTH": 41,
    "WEBHOOK_SIGNATURE": 5,
-   "WITH_API": 378
+   "WITH_API": 381
   },
   "mutatingByAudit": {
-   "ATOMIC": 182,
-   "ATOMIC_SERVICE": 250,
+   "ATOMIC": 183,
+   "ATOMIC_SERVICE": 253,
    "COMPUTE_ONLY": 34,
    "CRUD_ATOMIC": 80,
    "EXEMPT_BALLOT_SECRECY": 2,
@@ -49,7 +49,7 @@
    "CRUD_TENANT_TX": 80,
    "NONE": 387,
    "SYSTEM_CONTEXT": 59,
-   "TENANT_TX": 301
+   "TENANT_TX": 305
   }
  },
  "routes": [
@@ -1108,6 +1108,54 @@
    "audit": "ATOMIC_SERVICE"
   },
   {
+   "route": "admin/operations/proof-obligations/[decisionId]/recovery/[requestId]/admit/route.ts",
+   "methods": [
+    "POST"
+   ],
+   "mutating": true,
+   "guard": "WITH_API",
+   "kernel": true,
+   "subordinate": null,
+   "data": "TENANT_TX",
+   "audit": "ATOMIC_SERVICE"
+  },
+  {
+   "route": "admin/operations/proof-obligations/[decisionId]/recovery/route.ts",
+   "methods": [
+    "POST"
+   ],
+   "mutating": true,
+   "guard": "WITH_API",
+   "kernel": true,
+   "subordinate": null,
+   "data": "TENANT_TX",
+   "audit": "ATOMIC_SERVICE"
+  },
+  {
+   "route": "admin/operations/proof-obligations/[decisionId]/route.ts",
+   "methods": [
+    "GET"
+   ],
+   "mutating": false,
+   "guard": "WITH_API",
+   "kernel": true,
+   "subordinate": null,
+   "data": "TENANT_TX",
+   "audit": "READ_ONLY"
+  },
+  {
+   "route": "admin/operations/proof-obligations/route.ts",
+   "methods": [
+    "GET"
+   ],
+   "mutating": false,
+   "guard": "WITH_API",
+   "kernel": true,
+   "subordinate": null,
+   "data": "TENANT_TX",
+   "audit": "READ_ONLY"
+  },
+  {
    "route": "admin/organizations/[id]/route.ts",
    "methods": [
     "DELETE",
@@ -1274,6 +1322,30 @@
    "subordinate": null,
    "data": "TENANT_TX",
    "audit": "ATOMIC_SERVICE"
+  },
+  {
+   "route": "admin/retention/execution-plan/route.ts",
+   "methods": [
+    "GET"
+   ],
+   "mutating": false,
+   "guard": "WITH_API",
+   "kernel": false,
+   "subordinate": null,
+   "data": "TENANT_TX",
+   "audit": "READ_ONLY"
+  },
+  {
+   "route": "admin/retention/inventory/route.ts",
+   "methods": [
+    "GET"
+   ],
+   "mutating": false,
+   "guard": "WITH_API",
+   "kernel": false,
+   "subordinate": null,
+   "data": "TENANT_TX",
+   "audit": "READ_ONLY"
   },
   {
    "route": "admin/retention/legal-holds/[id]/release/route.ts",
@@ -8841,6 +8913,18 @@
    "audit": "ATOMIC"
   },
   {
+   "route": "governance/institutional-interventions/route.ts",
+   "methods": [
+    "POST"
+   ],
+   "mutating": true,
+   "guard": "WITH_API",
+   "kernel": true,
+   "subordinate": null,
+   "data": "TENANT_TX",
+   "audit": "ATOMIC"
+  },
+  {
    "route": "governance/instruments/[kind]/[key]/versions/[versionId]/approve/route.ts",
    "methods": [
     "POST"
@@ -14212,6 +14296,19 @@
    "subordinate": null,
    "data": "TENANT_TX",
    "audit": "READ_ONLY"
+  },
+  {
+   "route": "tenant-exit/requests/[id]/artifact/parts/route.ts",
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "mutating": true,
+   "guard": "SESSION_AUTH",
+   "kernel": true,
+   "subordinate": null,
+   "data": "TENANT_TX",
+   "audit": "ATOMIC_SERVICE"
   },
   {
    "route": "tenant-exit/requests/[id]/artifact/route.ts",

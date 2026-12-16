@@ -7,6 +7,7 @@ import { OperationalControls } from './operational-controls'
 const state = vi.hoisted(() => ({
   organizationId: '11111111-1111-4111-8111-111111111111' as string | null,
 }))
+vi.mock('@nzila/platform-auth/entra/client', () => ({ useAuth: () => ({ userId: 'synthetic-provider-account', isLoaded: true, isSignedIn: true }) }))
 vi.mock('@/contexts/organization-context', () => ({
   useOrganizationId: () => state.organizationId,
 }))

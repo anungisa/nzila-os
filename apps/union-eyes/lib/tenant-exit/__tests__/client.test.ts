@@ -1,19 +1,19 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createHash } from 'node:crypto'
 import { buildEvidencePackage } from '@/lib/evidence-export'
-import { readExitRequestView, verifyExitDownload,readExitCandidatePage,readExitRequestPage } from '../client'
+import { readExitRequestView, verifyExitDownload,readExitCandidatePage,readExitRequestPage, downloadExitArtifactInParts, type ExitDownloadProgress } from '../client'
 import { TENANT_EXIT_BOUNDARIES, TENANT_EXIT_PURPOSE, TENANT_EXIT_MAX_BYTES } from '../contract'
 const organizationId = '11111111-1111-4111-8111-111111111111',
   id = '22222222-2222-4222-8222-222222222222',
   artifactId = '33333333-3333-4333-8333-333333333333',
   caseId = '44444444-4444-4444-8444-444444444444',
   userId = 'canonical-person-text'
-function fixture() {
+function fixture(large = false) {
   const pack = buildEvidencePackage({
       organizationId,
       caseId,
       exportedBy: userId,
-      caseRecord: { organizationId, claimId: caseId },
+      caseRecord: { organizationId, claimId: caseId, ...(large ? { description: 'x'.repeat(131072), desiredOutcome: 'y'.repeat(131072) } : {}) },
       notes: [],
       auditTrail: [],
     }),
@@ -172,4 +172,63 @@ describe('tenant-exit list response validation before rendering',()=>{
   expect(()=>readExitRequestPage(page,{organizationId,userId:'someone-else'})).toThrow('EXIT_RESPONSE_BINDING_REFUSED')
   expect(()=>readExitRequestPage({items:[{}],nextCursor:null},{organizationId,userId})).toThrow()
  })
+})
+
+
+function partTransport(f: ReturnType<typeof fixture>, transform?: (body: Record<string, unknown>) => void) {
+  return vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const prior = JSON.parse(String(init?.body)).checkpoint
+    const offset = prior?.nextOffset ?? 0, end = Math.min(offset + 256 * 1024, f.bytes.length)
+    const body = { artifactId, sha256: f.raw.artifact.sha256, totalBytes: f.bytes.length, offset,
+      bytesBase64: f.bytes.subarray(offset, end).toString('base64'), complete: end === f.bytes.length,
+      downloadToken: end === f.bytes.length ? 'a'.repeat(64) : null,
+      checkpoint: { purpose: 'ue_tenant_exit_part_checkpoint_v1', version: 1, organizationId, userId, requestId: id,
+        artifactId, sha256: f.raw.artifact.sha256, bytes: f.bytes.length, nextOffset: end,
+        prefixSha256: createHash('sha256').update(f.bytes.subarray(0, end)).digest('hex'), seal: 'b'.repeat(64) },
+    }
+    transform?.(body)
+    return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
+  })
+}
+
+it('resumes the exact selected-case part after a failed response, retaining operation and verified prefix', async () => {
+  const f = fixture(true), base = partTransport(f)
+  let retained: ExitDownloadProgress | null = null, fail = true
+  const transport = vi.fn(async (...args: Parameters<typeof fetch>) => {
+    const offset = JSON.parse(String(args[1]?.body)).checkpoint?.nextOffset
+    if (offset && fail) { fail = false; throw Error('owned lost part response') }
+    return base(...args)
+  })
+  const controller = new AbortController()
+  await expect(downloadExitArtifactInParts(f.request, controller.signal, null, p => { retained = p }, transport)).rejects.toThrow('owned lost part response')
+  expect(retained).toMatchObject({ requestId: id, artifactId, offset: 256 * 1024 })
+  const result = await downloadExitArtifactInParts(f.request, controller.signal, retained, p => { retained = p }, transport)
+  expect(Buffer.from(result.bytes)).toEqual(f.bytes)
+  expect(result.receipt.artifactId).toBe(artifactId)
+  expect(JSON.parse(String(transport.mock.calls[1][1]?.body))).toEqual(JSON.parse(String(transport.mock.calls[2][1]?.body)))
+})
+
+it.each(['offset', 'artifact', 'prefix', 'early-receipt', 'bytes'])(
+  'refuses %s substitution without retaining false progress or acknowledging content', async kind => {
+    const f = fixture(true), progress = vi.fn()
+    const transport = partTransport(f, body => {
+      if (kind === 'offset') body.offset = 99
+      if (kind === 'artifact') body.artifactId = id
+      if (kind === 'prefix') (body.checkpoint as { prefixSha256: string }).prefixSha256 = 'f'.repeat(64)
+      if (kind === 'early-receipt') body.downloadToken = 'a'.repeat(64)
+      if (kind === 'bytes') body.bytesBase64 = '%%%%'
+    })
+    await expect(downloadExitArtifactInParts(f.request, new AbortController().signal, null, progress, transport)).rejects.toThrow()
+    expect(progress).not.toHaveBeenCalled()
+  },
+)
+
+it('refuses retained bytes under another canonical actor without making a request', async () => {
+  const f = fixture(true), controller = new AbortController()
+  let state: ExitDownloadProgress | null = null
+  await expect(downloadExitArtifactInParts(f.request, controller.signal, null, p => { state = p; controller.abort() }, partTransport(f))).rejects.toThrow()
+  expect(state).not.toBeNull()
+  const transport = vi.fn()
+  await expect(downloadExitArtifactInParts({ ...f.request, userId: 'different-canonical-user' }, new AbortController().signal, state, vi.fn(), transport)).rejects.toThrow('EXIT_RESUME_BINDING_REFUSED')
+  expect(transport).not.toHaveBeenCalled()
 })

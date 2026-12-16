@@ -323,7 +323,7 @@ export function WorkAidJourney({ audience }: { audience: Audience }) {
     const result = await readJson(fetch('/api/workaid/shares', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ matterId: row.matterId, categories, confirm: true }),
+      body: JSON.stringify({ matterId: row.matterId, purpose: row.purpose, categories, confirm: true }),
     }))
     if (!result.ok || result.data.delivered !== false || result.data.counselAcknowledged !== false) {
       setError(result.ok ? UNEXPECTED_ANSWER : reasonOf(result))

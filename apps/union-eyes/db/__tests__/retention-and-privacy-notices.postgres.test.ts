@@ -19,6 +19,7 @@ import { sql } from 'drizzle-orm'
 import type pg from 'pg'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { insertOrganization } from './page-reads-seed'
+import { RETENTION_DECISION_LOCK_PREFIX } from '@/db/auth/retention-decision-fence'
 
 const URL = process.env.UE_AUTHORITY_COMBINED_URL
 
@@ -210,4 +211,78 @@ describe.skipIf(!URL)('privacy notification and legal holds on the combined sche
     const again = await as(ADMIN, (tx) => disposition.runRetention(tx as never, actor(ADMIN)))
     expect(again.receipts[0]).toMatchObject({ dataClass: 'import_held_source', policySource: 'adopted:v1', retainDays: 400 })
   })
+  it('adopts an exact information/copy inventory through independent kernel approval without exporting data', async () => {
+    const { DATA_CLASSES } = await import('@/lib/retention/data-classes')
+    const { readInformationInventory } = await import('@/lib/retention/information-inventory')
+    expect(await as(ADMIN, tx => readInformationInventory(tx as never, actor(ADMIN))))
+      .toMatchObject({ state: 'adoption_required', inventory: null, exportAuthorized: false })
+    const key = 'information-inventory'
+    const content = { schema: 'ue.information-inventory.v1', organizationId: ORG,
+      basis: 'Synthetic independently reviewed inventory', controllerReference: 'Synthetic controller record',
+      classes: DATA_CLASSES.map(entry => ({ dataClass: entry.id, purposes: ['Synthetic institutional purpose'],
+        retentionBasis: 'Synthetic retention obligation', copies: [{ copyId: randomUUID(), systemId: 'synthetic-database',
+          locatorReference: `catalogue:${entry.id}`, kind: 'primary', classification: 'restricted', custody: 'institution',
+          obligationReference: 'Synthetic obligation', evidenceReference: 'Synthetic evidence', evidenceSha256: 'a'.repeat(64) }] })) }
+    expect(instrumentContentProblem('policy', key, content)).toBeNull()
+    const appended = await as(ADMIN, tx => appendInstrumentVersion(drizzleExecutor(tx as never), kernelDeps, {
+      organizationId: ORG, authorUserId: ADMIN, kind: 'policy', key, content, approval: 'kernel',
+      sourceInstrument: 'Synthetic inventory authority', namedApproverIds: [SECOND],
+    }, entry => persistAtomicAudit(tx as never, entry)))
+    await as(SECOND, tx => recordApprovalDecision(drizzleExecutor(tx as never), kernelDeps, {
+      organizationId: ORG, approvalRequestId: appended.approvalRequestId!, approverUserId: SECOND, decision: 'approved',
+    }))
+    await as(ADMIN, tx => approveInstrumentVersion(drizzleExecutor(tx as never), kernelDeps, {
+      organizationId: ORG, actorUserId: ADMIN, kind: 'policy', key, versionId: appended.versionId, approval: 'kernel',
+    }, entry => persistAtomicAudit(tx as never, entry)))
+    expect(await as(ADMIN, tx => readInformationInventory(tx as never, actor(ADMIN))))
+      .toMatchObject({ state: 'adopted', version: { id: appended.versionId }, exportAuthorized: false, externalCopiesVerified: false })
+    expect(await as(OUTSIDER, tx => readInformationInventory(tx as never, actor(OUTSIDER, FOREIGN)), FOREIGN))
+      .toMatchObject({ state: 'adoption_required', inventory: null })
+  })
+
+  it('stores an independently approved finite retention plan with immutable run identities and tenant isolation', async () => {
+    const { readRetentionExecutionPlan } = await import('@/lib/retention/retention-execution-plan')
+    expect(await as(ADMIN, tx => readRetentionExecutionPlan(tx as never, actor(ADMIN))))
+      .toMatchObject({ state: 'adoption_required', plan: null })
+    const key = 'retention-execution-plan'
+    const runId = randomUUID()
+    const content = { schema: 'ue.retention-execution-plan.v1', organizationId: ORG,
+      purpose: 'Synthetic governed bounded retention execution',
+      notBefore: new Date(Date.now() - 60_000).toISOString(), expiresAt: new Date(Date.now() + 600_000).toISOString(),
+      entries: [{ organizationId: ORG, sourceId: randomUUID(), policyVersionId: randomUUID(), runId }] }
+    expect(instrumentContentProblem('policy', key, content)).toBeNull()
+    const appended = await as(ADMIN, tx => appendInstrumentVersion(drizzleExecutor(tx as never), kernelDeps, {
+      organizationId: ORG, authorUserId: ADMIN, kind: 'policy', key, content, approval: 'kernel',
+      sourceInstrument: 'Synthetic retention-plan authority', namedApproverIds: [SECOND],
+    }, entry => persistAtomicAudit(tx as never, entry)))
+    expect(await as(ADMIN, tx => readRetentionExecutionPlan(tx as never, actor(ADMIN))))
+      .toMatchObject({ state: 'adoption_required', plan: null })
+    await as(SECOND, tx => recordApprovalDecision(drizzleExecutor(tx as never), kernelDeps, {
+      organizationId: ORG, approvalRequestId: appended.approvalRequestId!, approverUserId: SECOND, decision: 'approved',
+    }))
+    const { Client } = await import('pg')
+    const competitor = new Client({ connectionString: URL! })
+    await competitor.connect()
+    try {
+      await as(ADMIN, async tx => {
+        await approveInstrumentVersion(drizzleExecutor(tx as never), kernelDeps, {
+          organizationId: ORG, actorUserId: ADMIN, kind: 'policy', key, versionId: appended.versionId, approval: 'kernel',
+        }, entry => persistAtomicAudit(tx as never, entry))
+        // Another actual PostgreSQL connection must wait on the same organization decision fence.
+        expect((await competitor.query('SELECT pg_try_advisory_xact_lock(hashtextextended($1,0)) AS admitted',
+          [`${RETENTION_DECISION_LOCK_PREFIX}${ORG}`])).rows).toEqual([{ admitted: false }])
+        expect((await competitor.query('SELECT pg_try_advisory_xact_lock(hashtextextended($1,0)) AS admitted',
+          [`${RETENTION_DECISION_LOCK_PREFIX}${FOREIGN}`])).rows).toEqual([{ admitted: true }])
+      })
+      expect((await competitor.query('SELECT pg_try_advisory_xact_lock(hashtextextended($1,0)) AS admitted',
+        [`${RETENTION_DECISION_LOCK_PREFIX}${ORG}`])).rows).toEqual([{ admitted: true }])
+    } finally { await competitor.end() }
+    const first = await as(ADMIN, tx => readRetentionExecutionPlan(tx as never, actor(ADMIN)))
+    expect(first).toMatchObject({ state: 'adopted', window: 'effective', version: { id: appended.versionId }, plan: { entries: [{ runId }] } })
+    expect(await as(ADMIN, tx => readRetentionExecutionPlan(tx as never, actor(ADMIN)))).toEqual(first)
+    expect(await as(OUTSIDER, tx => readRetentionExecutionPlan(tx as never, actor(OUTSIDER, FOREIGN)), FOREIGN))
+      .toMatchObject({ state: 'adoption_required', plan: null })
+    // Adoption is documentary authority only. No SYSTEM dispatcher, disposition or provider call occurs in this case.
+  })
+
 })

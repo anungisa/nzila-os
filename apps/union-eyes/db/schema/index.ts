@@ -189,6 +189,7 @@ export * from "./tenant-exit-schema";
 export * from "./institution-exit-schema";
 export * from "./decision-proof-obligations-schema";
 export * from "./historical-proof-census-schema";
+export * from "./decision-proof-recovery-schema";
 export * from "./health-safety-workflows";
 
 export * from './external-packet-schema';

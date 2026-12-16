@@ -7,7 +7,7 @@ export const SCHEDULED_INBOUND_FUNCTION = 'ue_run_scheduled_inbound_expiry'
 export const SCHEDULED_INBOUND_SIGNATURE = `${SCHEDULED_INBOUND_FUNCTION}(uuid,uuid,uuid,uuid)`
 export const SCHEDULED_INBOUND_TABLES = [
   'ue_governance_instrument_versions', 'ue_legal_holds', 'ue_integration_inbound_deliveries',
-  'ue_retention_dispositions', 'audit_logs',
+  'ue_retention_dispositions', 'audit_logs', 'ue_authority_approval_requests', 'ue_authority_approval_decisions',
 ] as const
 
 const idExpression = `(
@@ -22,6 +22,22 @@ export const SCHEDULED_INBOUND_ID_SQL = `CREATE FUNCTION public.ue_scheduled_inb
 ) RETURNS uuid LANGUAGE sql IMMUTABLE STRICT SET search_path=pg_catalog AS $id$
 SELECT ${idExpression};
 $id$;`
+
+/** Canonical JSON for the closed plan schema, matching the existing instrument hash producer. */
+export const SCHEDULED_INBOUND_PLAN_CANONICAL_SQL = `CREATE FUNCTION public.ue_retention_plan_canonical_json(value jsonb)
+RETURNS text LANGUAGE plpgsql IMMUTABLE STRICT SECURITY INVOKER SET search_path=pg_catalog AS $canonical$
+DECLARE answer text;
+BEGIN
+  CASE jsonb_typeof(value)
+    WHEN 'object' THEN SELECT '{'||coalesce(string_agg(to_jsonb(e.key)::text||':'||public.ue_retention_plan_canonical_json(e.value),',' ORDER BY e.key COLLATE "C"),'')||'}'
+      INTO answer FROM jsonb_each(value) e;
+    WHEN 'array' THEN SELECT '['||coalesce(string_agg(public.ue_retention_plan_canonical_json(e.value),',' ORDER BY e.ordinality),'')||']'
+      INTO answer FROM jsonb_array_elements(value) WITH ORDINALITY e;
+    ELSE answer := value::text;
+  END CASE;
+  RETURN answer;
+END;
+$canonical$;`
 
 const fields = (row: string) => `jsonb_build_object(
   'id',${row}.id,'policySource',${row}.policy_source,'retainDays',${row}.retain_days,
@@ -46,6 +62,9 @@ DECLARE
   receipt jsonb;
   binding jsonb;
   policy record;
+  execution_plan record;
+  plan_start timestamptz;
+  plan_end timestamptz;
   period_text text;
   period integer;
   cutoff timestamptz;
@@ -75,7 +94,8 @@ BEGIN
       OR binding->>'runId' IS DISTINCT FROM run_key::text THEN
       RAISE EXCEPTION 'UE_INBOUND_EXPIRY_AUDIT_REQUIRED' USING ERRCODE='23514';
     END IF;
-    receipt := receipt || jsonb_build_object('policyContentSha256',binding->>'policyContentSha256','replayed',true);
+    receipt := receipt || jsonb_build_object('policyContentSha256',binding->>'policyContentSha256',
+      'executionPlanVersionId',binding->>'executionPlanVersionId','executionPlanSha256',binding->>'executionPlanSha256','replayed',true);
     EXIT run_batch;
   END IF;
 
@@ -97,6 +117,57 @@ BEGIN
     OR period_text !~ '^[0-9]{1,5}$' THEN EXIT run_batch; END IF;
   period := period_text::integer;
   IF period NOT BETWEEN 180 AND 36500 THEN EXIT run_batch; END IF;
+
+  -- Same organization fence covers plan approval, policy adoption, holds and this mutation.
+  SELECT v.id,v.content,v.content_sha256,v.authored_by,v.approved_by,v.approved_at,v.approval_request_id
+    INTO execution_plan FROM public.ue_governance_instrument_versions v
+    WHERE v.organization_id=target_org AND v.instrument_kind='policy' AND v.instrument_key='retention-execution-plan'
+      AND v.approved_at IS NOT NULL ORDER BY v.version DESC LIMIT 1;
+  IF NOT FOUND OR execution_plan.approval_request_id IS NULL OR execution_plan.approved_by IS NULL
+    OR execution_plan.approved_by=execution_plan.authored_by OR NOT isfinite(execution_plan.approved_at)
+    OR execution_plan.approved_at>cutoff OR execution_plan.content->>'schema' IS DISTINCT FROM 'ue.retention-execution-plan.v1'
+    OR lower(execution_plan.content->>'organizationId') IS DISTINCT FROM target_org::text
+    OR jsonb_typeof(execution_plan.content) IS DISTINCT FROM 'object'
+    OR EXISTS(SELECT 1 FROM unnest(ARRAY['schema','organizationId','purpose','notBefore','expiresAt']) k
+      WHERE jsonb_typeof(execution_plan.content->k) IS DISTINCT FROM 'string')
+    OR jsonb_typeof(execution_plan.content->'entries') IS DISTINCT FROM 'array'
+    OR coalesce(length(btrim(execution_plan.content->>'purpose')),0) NOT BETWEEN 10 AND 500
+    OR execution_plan.content_sha256 IS DISTINCT FROM encode(sha256(convert_to(public.ue_retention_plan_canonical_json(execution_plan.content),'UTF8')),'hex') THEN
+    RAISE EXCEPTION 'UE_RETENTION_EXECUTION_PLAN_NOT_CURRENT' USING ERRCODE='42501';
+  END IF;
+  IF (SELECT array_agg(key ORDER BY key) FROM jsonb_object_keys(execution_plan.content) key)
+      IS DISTINCT FROM ARRAY['entries','expiresAt','notBefore','organizationId','purpose','schema']::text[]
+    OR jsonb_array_length(execution_plan.content->'entries') NOT BETWEEN 1 AND 20
+    OR EXISTS(SELECT 1 FROM jsonb_array_elements(execution_plan.content->'entries') e WHERE jsonb_typeof(e) IS DISTINCT FROM 'object'
+      OR (SELECT array_agg(key ORDER BY key) FROM jsonb_object_keys(CASE WHEN jsonb_typeof(e)='object' THEN e ELSE '{}'::jsonb END) key) IS DISTINCT FROM ARRAY['organizationId','policyVersionId','runId','sourceId']::text[]
+      OR EXISTS(SELECT 1 FROM jsonb_each(CASE WHEN jsonb_typeof(e)='object' THEN e ELSE '{}'::jsonb END) field WHERE jsonb_typeof(field.value) IS DISTINCT FROM 'string'
+        OR (field.value#>>'{}') !~* '^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$')
+      OR lower(e->>'organizationId') IS DISTINCT FROM target_org::text)
+    OR (SELECT count(DISTINCT lower(e->>'runId')) FROM jsonb_array_elements(execution_plan.content->'entries') e)
+      <>jsonb_array_length(execution_plan.content->'entries')
+    OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(execution_plan.content->'entries') e
+      WHERE lower(e->>'organizationId')=target_org::text AND lower(e->>'sourceId')=target_source::text
+        AND lower(e->>'policyVersionId')=target_version::text AND lower(e->>'runId')=run_key::text)
+    OR NOT EXISTS(SELECT 1 FROM public.ue_authority_approval_requests q
+      WHERE q.organization_id=target_org AND q.id=execution_plan.approval_request_id AND q.status='satisfied'
+        AND q.subject_type='instrument_version' AND q.subject_id=execution_plan.id
+        AND q.proposed_by=execution_plan.authored_by AND q.subject_author_id=execution_plan.authored_by
+        AND EXISTS(SELECT 1 FROM public.ue_authority_approval_decisions d
+          WHERE d.organization_id=target_org AND d.approval_request_id=q.id AND d.decision='approved'
+            AND d.authority_line_user_id=execution_plan.approved_by AND d.authority_line_user_id<>execution_plan.authored_by
+            AND d.approver_user_id<>execution_plan.authored_by)) THEN
+    RAISE EXCEPTION 'UE_RETENTION_EXECUTION_PLAN_SCOPE_OR_APPROVAL_INVALID' USING ERRCODE='42501';
+  END IF;
+  BEGIN
+    plan_start := (execution_plan.content->>'notBefore')::timestamptz;
+    plan_end := (execution_plan.content->>'expiresAt')::timestamptz;
+  EXCEPTION WHEN invalid_datetime_format OR datetime_field_overflow THEN
+    RAISE EXCEPTION 'UE_RETENTION_EXECUTION_PLAN_WINDOW_INVALID' USING ERRCODE='42501';
+  END;
+  IF plan_start IS NULL OR plan_end IS NULL OR NOT isfinite(plan_start) OR NOT isfinite(plan_end)
+    OR plan_end<=plan_start OR plan_end-plan_start>interval '24 hours' OR cutoff<plan_start OR cutoff>=plan_end THEN
+    RAISE EXCEPTION 'UE_RETENTION_EXECUTION_PLAN_WINDOW_INVALID' USING ERRCODE='42501';
+  END IF;
 
   SELECT EXISTS (SELECT 1 FROM public.ue_legal_holds h WHERE h.organization_id=target_org AND h.released_at IS NULL
     AND 'inbound_payload'=ANY(h.data_classes) AND (h.resource_ids IS NULL OR target_source=ANY(h.resource_ids))) INTO on_hold;
@@ -123,7 +194,8 @@ BEGIN
       CASE WHEN on_hold THEN eligible_count ELSE 0 END,'${SCHEDULED_INBOUND_ACTOR}')
     RETURNING ${fields('d')} INTO receipt;
   PERFORM set_config('app.current_user_id',coalesce(prior_actor,''),true);
-  receipt := receipt || jsonb_build_object('policyContentSha256',policy.content_sha256,'replayed',false);
+  receipt := receipt || jsonb_build_object('policyContentSha256',policy.content_sha256,
+    'executionPlanVersionId',execution_plan.id,'executionPlanSha256',execution_plan.content_sha256,'replayed',false);
   END run_batch;
   ${restoreScope(batchScope)}
   RETURN receipt;
@@ -155,6 +227,7 @@ DECLARE
   run_key uuid;
   disposition record;
   policy record;
+  execution_plan record;
 BEGIN
   PERFORM set_config('ue.inbound_expiry_org',expected_org::text,true);
   PERFORM set_config('ue.inbound_expiry_receipt',expected_id::text,true);
@@ -192,9 +265,14 @@ BEGIN
     OR disposition.retain_days::text IS DISTINCT FROM policy.content #>> '{classes,inbound_payload,retainDays}' THEN
     RAISE EXCEPTION 'UE_INBOUND_EXPIRY_AUDIT_IDENTITY_REQUIRED' USING ERRCODE='23514';
   END IF;
+  SELECT v.id,v.content_sha256 INTO execution_plan FROM public.ue_governance_instrument_versions v
+    WHERE v.organization_id=expected_org AND v.instrument_kind='policy' AND v.instrument_key='retention-execution-plan'
+      AND v.approved_at IS NOT NULL ORDER BY v.version DESC LIMIT 1;
+  IF NOT FOUND THEN RAISE EXCEPTION 'UE_INBOUND_EXPIRY_AUDIT_IDENTITY_REQUIRED' USING ERRCODE='23514'; END IF;
   expected_details := ${fields('disposition')} || jsonb_build_object(
     'actor','${SCHEDULED_INBOUND_ACTOR}','sourceId',target_source,'policyVersionId',target_version,
-    'policyContentSha256',policy.content_sha256,'runId',run_key,'disposition','expire','cryptographicErasure',false);
+    'policyContentSha256',policy.content_sha256,'runId',run_key,'executionPlanVersionId',execution_plan.id,
+    'executionPlanSha256',execution_plan.content_sha256,'disposition','expire','cryptographicErasure',false);
   IF NEW.details IS DISTINCT FROM expected_details THEN
     RAISE EXCEPTION 'UE_INBOUND_EXPIRY_AUDIT_IDENTITY_REQUIRED' USING ERRCODE='23514';
   END IF;

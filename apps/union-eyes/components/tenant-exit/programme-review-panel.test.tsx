@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ProgrammeReviewPanel } from './programme-review-panel'
+import { EXIT_ACCESS_SURFACES } from '@/lib/tenant-exit/closure-plan-contract'
 
 const id = '11111111-1111-4111-8111-111111111112'
 const scope = vi.hoisted(() => ({ actorId: 'operator-1' as string | null }))
@@ -58,3 +59,60 @@ it('clears the rendered workspace and aborts an old operator scope before its re
   await act(async () => { pending.resolve(ok({ programmes: [row] })) })
   expect(screen.queryByText(row.reason)).not.toBeInTheDocument()
 })
+
+function closurePlan() {
+  return { state: 'adopted', organizationId: identity.organizationId, programmeId: id,
+    versionId: '33333333-3333-4333-8333-333333333333', contentSha256: 'a'.repeat(64),
+    effectiveAt: Date.parse(row.effective_at), expiresAt: Date.parse(row.effective_at) + 86_400_000,
+    terminationAuthorized: false, residualReconciliationVerified: false, disposalAuthorized: false, globalAccountTermination: false,
+    plannedAccessSurfaces: EXIT_ACCESS_SURFACES.map(surface => ({ surface, handling: 'terminate' })),
+    residualObligations: [{ obligationId: '44444444-4444-4444-8444-444444444444', kind: 'legal_hold',
+      responsiblePrincipalId: 'institutional-custodian', handling: 'retain_and_review', reviewAt: Date.parse(row.effective_at) + 3600_000 }],
+  }
+}
+
+it.each([
+  ['en', 'Load exit programmes', 'Verify programme', 'Current organization-specific plan adopted', 'Accountable custodian: institutional-custodian', 'Retain and review'],
+  ['fr', 'Charger les programmes de sortie', 'Vérifier le programme', 'Plan actuel propre à l’organisation adopté', 'Responsable de la conservation: institutional-custodian', 'Conserver et réviser'],
+] as const)('shows adopted institutional handling and assigned residuals without access-changing controls in %s', async (locale, load, verify, adopted, owner, handling) => {
+  const fetch = vi.fn().mockResolvedValueOnce(ok({ programmes: [row] }))
+    .mockResolvedValueOnce(ok({ programme: row, verification: { ...verification, closurePlan: closurePlan() } }))
+  vi.stubGlobal('fetch', fetch)
+  render(<ProgrammeReviewPanel identity={identity} locale={locale} />)
+  fireEvent.click(screen.getByRole('button', { name: load }))
+  fireEvent.click(await screen.findByRole('button', { name: `${verify}: ${row.reason}` }))
+  expect(await screen.findByText(adopted)).toBeInTheDocument()
+  expect(screen.getByText(owner)).toBeInTheDocument()
+  expect(screen.getByText(new RegExp(handling))).toBeInTheDocument()
+  expect(screen.getAllByRole('button')).toHaveLength(2)
+  expect(fetch.mock.calls.every(([, init]) => !init.method || init.method === 'GET')).toBe(true)
+})
+
+it('does not turn an absent adopted plan or zero declared residuals into completed closure', async () => {
+  const plan = closurePlan()
+  plan.residualObligations = []
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(ok({ programmes: [row] }))
+    .mockResolvedValueOnce(ok({ programme: row, verification: { ...verification, closurePlan: plan } })))
+  render(<ProgrammeReviewPanel identity={identity} locale="en" />)
+  fireEvent.click(screen.getByRole('button', { name: 'Load exit programmes' }))
+  fireEvent.click(await screen.findByRole('button', { name: `Verify programme: ${row.reason}` }))
+  expect(await screen.findByText('No residual obligations were declared. This does not establish that none remain.')).toBeInTheDocument()
+  expect(screen.getByText(/Access termination and residual reconciliation remain unverified/)).toBeInTheDocument()
+})
+
+it.each(['foreign-organization', 'foreign-programme', 'asserted-execution-authority'] as const)(
+  'refuses a %s closure response', async kind => {
+    const plan = closurePlan()
+    if (kind === 'foreign-organization') plan.organizationId = '55555555-5555-4555-8555-555555555555'
+    if (kind === 'foreign-programme') plan.programmeId = '55555555-5555-4555-8555-555555555555'
+    if (kind === 'asserted-execution-authority') plan.terminationAuthorized = true
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(ok({ programmes: [row] }))
+      .mockResolvedValueOnce(ok({ programme: row, verification: { ...verification, closurePlan: plan } })))
+    render(<ProgrammeReviewPanel identity={identity} locale="en" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Load exit programmes' }))
+    fireEvent.click(await screen.findByRole('button', { name: `Verify programme: ${row.reason}` }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByText('Current organization-specific plan adopted')).not.toBeInTheDocument()
+    expect(screen.queryByText(/institutional-custodian/)).not.toBeInTheDocument()
+  },
+)

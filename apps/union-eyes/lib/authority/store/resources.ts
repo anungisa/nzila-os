@@ -31,6 +31,7 @@ import type {
   GovernanceReviewFacts,
   MessageRetentionFacts,
   MessageThreadFacts,
+  ProofObligationFacts,
   ResourceFacts,
   ResourceRelationship,
   WorkAidMatterFacts,
@@ -535,9 +536,36 @@ export async function loadMessageRetention(_exec: SqlExecutor, req: AuthorityReq
   return { resource: facts }
 }
 
+/** Dedicated column/RLS capability: never SELECT envelope or manufacture facts from request metadata. */
+export async function loadProofObligation(exec: SqlExecutor, req: AuthorityRequest): Promise<LoadedResource | null> {
+  const org = req.resource.organizationId
+  if (!isUuid(org) || !isUuid(req.resource.id)) return null
+  const { rows } = await exec.query<Row>(`SELECT decision_id, organization_id, claim_id, status,
+    envelope_sha256, failure_code, attempts, recovery_generation, lifetime_attempts, generation_budget, active_recovery_id
+    FROM public.ue_decision_proof_recovery_inventory WHERE organization_id=$1::uuid AND decision_id=$2::uuid`, [org, req.resource.id])
+  if (rows.length !== 1) return null
+  const row = rows[0]
+  if (row.organization_id !== org || row.decision_id !== req.resource.id || !isUuid(row.claim_id) ||
+      !['attempts', 'recovery_generation', 'lifetime_attempts', 'generation_budget'].every(key => typeof row[key] === 'number') ||
+      !['pending', 'processing', 'settled', 'quarantined'].includes(String(row.status)) ||
+      !/^[a-f0-9]{64}$/.test(String(row.envelope_sha256)) ||
+      (row.failure_code !== null && !/^[A-Z0-9_]{1,96}$/.test(String(row.failure_code))) ||
+      (row.active_recovery_id !== null && !isUuid(row.active_recovery_id))) return null
+  const resource: ProofObligationFacts = { kind: 'proof_obligation', id: row.decision_id as string, organizationId: org,
+    claimId: row.claim_id, status: row.status as ProofObligationFacts['status'], envelopeDigest: String(row.envelope_sha256),
+    failureCode: row.failure_code as string | null, attempts: Number(row.attempts), recoveryGeneration: Number(row.recovery_generation),
+    lifetimeAttempts: Number(row.lifetime_attempts), generationBudget: Number(row.generation_budget), activeRecoveryId: row.active_recovery_id as string | null }
+  if (![resource.attempts, resource.recoveryGeneration, resource.lifetimeAttempts, resource.generationBudget]
+    .every(n => Number.isSafeInteger(n) && n >= 0) || resource.generationBudget < 1 || resource.attempts > resource.generationBudget ||
+    resource.lifetimeAttempts < resource.attempts) return null
+  return { resource }
+}
+
 /** The canonical loaders under the document classification policy in force (provisional default unless an institution supplies one). */
 export const createCanonicalResourceLoader = (policy: DocumentClassPolicy = DEFAULT_DOCUMENT_CLASS_POLICY): ResourceLoader => async (exec, req, now) => {
   switch (req.resource.type) {
+    case 'proof_obligation':
+      return loadProofObligation(exec, req)
     case 'case':
       return loadCase(exec, req, now, policy)
     case 'financial_transaction':

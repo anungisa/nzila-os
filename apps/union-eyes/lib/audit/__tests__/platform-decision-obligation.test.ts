@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DecisionProofAdapterRequest, DecisionRecord } from '@nzila/decision-core'
 
-const m = vi.hoisted(() => ({ rows: [] as unknown[][], createProof: vi.fn(), getSecret: vi.fn(), logger: { error: vi.fn() } }))
+const m = vi.hoisted(() => ({ rows: [] as unknown[][],readError:undefined as unknown, createProof: vi.fn(), getSecret: vi.fn(), logger: { error: vi.fn() } }))
 vi.mock('@nzila/db/platform', () => ({
-  platformDb: { select: () => ({ from: () => ({ where: () => ({ limit: async () => m.rows.shift() ?? [] }) }) }) },
+  platformDb: { select: () => ({ from: () => ({ where: () => ({ limit: async () => {if(m.readError)throw m.readError;return m.rows.shift() ?? []} }) }) }) },
 }))
 vi.mock('@nzila/db/schema', () => ({ auditRecords: { id: 'id', decisionRecordId: 'decision_record_id' } }))
 vi.mock('../platform-nar-proof', async (original) => ({
@@ -60,6 +60,7 @@ async function ledgerRow(envelope: PlatformDecisionEnvelope, keyId = 'nar-defaul
 beforeEach(() => {
   vi.clearAllMocks()
   m.rows = []
+  m.readError=undefined
   m.getSecret.mockReset()
   vi.stubEnv('NAR_SIGNING_KEY_ID', 'nar-default')
   vi.stubEnv('NAR_SIGNING_SECRET', currentSecret)
@@ -234,13 +235,37 @@ describe('settlement of the committed envelope', () => {
     })
   })
 
-  it('leaves the envelope pending, without throwing, when the platform ledger is unavailable', async () => {
+  it('preserves structured transient ledger unavailability without throwing or manufacturing a receipt', async () => {
     const envelope = authorize()
-    m.createProof.mockRejectedValueOnce(new Error('platform ledger unavailable'))
-    expect(await settlePlatformDecisionProof(envelope, lease)).toEqual({ status: 'pending', decisionId: envelope.decisionId })
+    m.createProof.mockRejectedValueOnce(Object.assign(new Error('owned driver failure'), { cause: { code:'08006' } }))
+    expect(await settlePlatformDecisionProof(envelope, lease)).toEqual({ status: 'reconciliation_required', decisionId: envelope.decisionId,reason:'LEDGER_READ_UNAVAILABLE' })
     expect(m.logger.error).toHaveBeenCalledExactlyOnceWith(
-      'Platform decision proof pending after commit', undefined, { decisionId: envelope.decisionId },
+      'Platform decision proof settlement requires reconciliation', undefined, { decisionId: envelope.decisionId,reason:'LEDGER_READ_UNAVAILABLE' },
     )
+  })
+
+  it.each([
+    {error:new Error('platform ledger unavailable'),reason:'PROOF_SETTLEMENT_FAILURE_UNCLASSIFIED'},
+    {error:{code:'23514'},reason:'PROOF_SETTLEMENT_LEDGER_REFUSED'},
+    {error:{code:'42501'},reason:'PROOF_SETTLEMENT_LEDGER_REFUSED'},
+    {error:{code:'28P01'},reason:'PROOF_SETTLEMENT_LEDGER_REFUSED'},
+    {error:{code:'08004'},reason:'PROOF_SETTLEMENT_LEDGER_REFUSED'},
+    {error:{code:'08P01'},reason:'PROOF_SETTLEMENT_LEDGER_REFUSED'},
+    {error:{statusCode:403},reason:'PROOF_SETTLEMENT_PROVIDER_REFUSED'},
+    {error:{statusCode:503,cause:{code:'23514'}},reason:'PROOF_SETTLEMENT_LEDGER_REFUSED'},
+    {error:{code:'08006',cause:{statusCode:401}},reason:'PROOF_SETTLEMENT_PROVIDER_REFUSED'},
+  ])('never reclassifies unknown/integrity/authority failures as a retryable outage: $reason',async({error,reason})=>{
+    const envelope=authorize();m.createProof.mockRejectedValueOnce(error)
+    expect(await settlePlatformDecisionProof(envelope,lease)).toEqual({status:'reconciliation_required',decisionId:envelope.decisionId,reason})
+  })
+  it.each([408,429,500,502,503,504])('retains explicit provider HTTP %s availability as a bounded retryable outcome',async statusCode=>{
+    const envelope=authorize();m.createProof.mockRejectedValueOnce({statusCode})
+    expect(await settlePlatformDecisionProof(envelope,lease)).toMatchObject({status:'reconciliation_required',reason:'PROVIDER_OBJECT_UNAVAILABLE'})
+  })
+  it('refuses a cyclic error cause rather than accepting an incomplete transient classification',async()=>{
+    const envelope=authorize(),error:{code:string;cause?:unknown}={code:'08006'};error.cause=error
+    m.createProof.mockRejectedValueOnce(error)
+    expect(await settlePlatformDecisionProof(envelope,lease)).toMatchObject({status:'reconciliation_required',reason:'PROOF_SETTLEMENT_FAILURE_UNCLASSIFIED'})
   })
 
   it('inspects evidence read-only: never seals a missing record', async () => {
@@ -248,6 +273,24 @@ describe('settlement of the committed envelope', () => {
     expect(await inspectPlatformDecisionProof(envelope)).toEqual({ status: 'pending', decisionId: envelope.decisionId })
     m.rows.push([await ledgerRow(envelope)])
     expect(await inspectPlatformDecisionProof(envelope)).toMatchObject({ status: 'already_recorded' })
+    expect(m.createProof).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    {error:{code:'42501'},reason:'PROOF_SETTLEMENT_LEDGER_REFUSED'},
+    {error:{code:'23514'},reason:'PROOF_SETTLEMENT_LEDGER_REFUSED'},
+    {error:new Error('unavailable'),reason:'PROOF_SETTLEMENT_FAILURE_UNCLASSIFIED'},
+  ])('does not classify a read-only inspector authority/integrity/unknown failure as an outage: $reason',async({error,reason})=>{
+    const envelope=authorize();m.readError=error
+    for(const options of [undefined,{requireProviderObject:true}]){
+      expect(await inspectPlatformDecisionProof(envelope,options)).toEqual({status:'reconciliation_required',decisionId:envelope.decisionId,reason})
+    }
+    expect(m.createProof).not.toHaveBeenCalled()
+  })
+  it('retains typed read-only connection unavailability for ordinary status and durable worker retry',async()=>{
+    const envelope=authorize();m.readError={cause:{code:'08006'}}
+    expect(await inspectPlatformDecisionProof(envelope)).toEqual({status:'pending',decisionId:envelope.decisionId})
+    expect(await inspectPlatformDecisionProof(envelope,{requireProviderObject:true})).toEqual({status:'reconciliation_required',decisionId:envelope.decisionId,reason:'LEDGER_READ_UNAVAILABLE'})
     expect(m.createProof).not.toHaveBeenCalled()
   })
 })

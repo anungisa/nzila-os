@@ -121,6 +121,11 @@ interface DelegatedRouteBoundary {
   audit?: 'ATOMIC_SERVICE'
 }
 export const DELEGATED_ROUTE_BOUNDARIES: readonly DelegatedRouteBoundary[] = [
+  { module: '@/lib/authority/store/institutional-intervention', calls: ['requestTargetInterventionMandate', 'issueTargetInterventionMandate', 'revokeTargetInterventionMandate'], factory: false, kernel: true, audit: 'ATOMIC_SERVICE' },
+  { module: '@/lib/audit/decision-proof-recovery', calls: ['listProofRecoveryObligations', 'readProofRecoveryDetails'], factory: false, kernel: true },
+  { module: '@/lib/audit/decision-proof-recovery', calls: ['proposeProofRecovery', 'admitProofRecovery'], factory: false, kernel: true, audit: 'ATOMIC_SERVICE' },
+  { module: '@/lib/tenant-exit/service', calls: ['downloadTenantExitArtifactPartIn'], factory: false, kernel: true, audit: 'ATOMIC_SERVICE' },
+  { module: '@/lib/tenant-exit/service', calls: ['resumeTenantExitArtifactIn'], factory: false, kernel: true },
   { module: '@/lib/authority/store/parent-trusteeship', calls: ['proposeParentTrusteeship', 'readParentTrusteeshipProposals', 'acceptParentTrusteeship'], factory: false, kernel: true },
   // Restricted investigations are governed matters, not cases: visible only to their party roster (storage guard and RLS, cache 0086),
   // with decisions decided under adopted kernel mandates (db/__tests__/governed-matters.postgres.test.ts).

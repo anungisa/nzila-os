@@ -13,3 +13,11 @@ export function historicalProofCensusEnabled(): boolean {
   if (value === 'true') return true
   throw new Error('UE_HISTORICAL_PROOF_CENSUS_ENABLED must be true or false')
 }
+
+/** Recovery is independently provisioned; source presence never activates settlement. */
+export function proofRecoveryEnabled(): boolean {
+  const value = process.env.UE_DECISION_PROOF_RECOVERY_ENABLED
+  if (value === undefined || value === 'false') return false
+  if (value === 'true') return true
+  throw new Error('UE_DECISION_PROOF_RECOVERY_ENABLED must be true or false')
+}

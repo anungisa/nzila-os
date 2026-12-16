@@ -55,6 +55,7 @@ import {
   prepareTenantExitArtifactIn,
   getTenantExitRequestIn,
   downloadTenantExitArtifactIn,
+  downloadTenantExitArtifactPartIn, resumeTenantExitArtifactIn,
   acknowledgeTenantExitTransferIn,
   cancelTenantExitRequestIn,
 } from '../service'
@@ -430,4 +431,65 @@ it('refuses unaudited raw genesis and a writable receipt-confirmed phase', async
       ),
     ),
   ).rejects.toThrow()
+})
+
+
+it('resumes a selected-case export from durable signed checkpoints and acknowledges only the complete part chain', async () => {
+  const request = await create()
+  await pg.query('UPDATE claims SET description=$1,desired_outcome=$1 WHERE claim_id=$2', ['x'.repeat(131072), caseId])
+  try { await run(actor, tx => prepareTenantExitArtifactIn(tx, actor, request.id)) }
+  finally { await pg.query("UPDATE claims SET description='Authorized narrative',desired_outcome=NULL WHERE claim_id=$1", [caseId]) }
+  const first = await run(actor, tx => downloadTenantExitArtifactPartIn(tx, actor, request.id))
+  expect(first.bytes.length).toBe(256 * 1024); expect(first.complete).toBe(false); expect(first.downloadToken).toBeNull()
+  expect((await pg.query("SELECT id FROM audit_logs WHERE action='tenant_exit.artifact.downloaded' AND details->>'requestId'=$1", [request.id])).rows).toEqual([])
+  const resumed = await run(actor, tx => resumeTenantExitArtifactIn(tx, actor, request.id))
+  expect(resumed.checkpoint).toEqual(first.checkpoint)
+  const last = await run(actor, tx => downloadTenantExitArtifactPartIn(tx, actor, request.id, resumed.checkpoint))
+  expect(last.complete).toBe(true); expect(last.downloadToken).toMatch(/^[a-f0-9]{64}$/)
+  const replay = await run(actor, tx => downloadTenantExitArtifactPartIn(tx, actor, request.id, first.checkpoint))
+  expect(replay.bytes.equals(last.bytes)).toBe(true); expect(replay.checkpoint).toEqual(last.checkpoint)
+  const bytes = Buffer.concat([first.bytes, last.bytes])
+  expect(bytes.length).toBe(last.totalBytes)
+  await run(actor, tx => acknowledgeTenantExitTransferIn(tx, actor, request.id, {
+    artifactId: last.artifactId, sha256: last.sha256, bytes: bytes.length,
+    confirmation: 'downloaded_and_digest_verified', downloadToken: last.downloadToken,
+  }))
+})
+
+it('rejects substituted checkpoints, revoked authority and foreign requesters before part release', async () => {
+  const request = await create()
+  await run(actor, tx => prepareTenantExitArtifactIn(tx, actor, request.id))
+  const first = await run(actor, tx => downloadTenantExitArtifactPartIn(tx, actor, request.id))
+  for (const checkpoint of [{ ...first.checkpoint, seal: 'f'.repeat(64) }, { ...first.checkpoint, nextOffset: 1 }, { ...first.checkpoint, artifactId: randomUUID() }])
+    await expect(run(actor, tx => downloadTenantExitArtifactPartIn(tx, actor, request.id, checkpoint))).rejects.toMatchObject({ kind: 'conflict' })
+  await expect(run(other, tx => resumeTenantExitArtifactIn(tx, other, request.id))).rejects.toMatchObject({ kind: 'not_found' })
+  control.allowed.clear()
+  await expect(run(actor, tx => downloadTenantExitArtifactPartIn(tx, actor, request.id, first.checkpoint))).rejects.toMatchObject({ kind: 'authority_changed' })
+  await expect(run(actor, tx => resumeTenantExitArtifactIn(tx, actor, request.id))).rejects.toMatchObject({ kind: 'authority_changed' })
+})
+
+it('returns no resumable progress when the mandatory part audit rolls back', async () => {
+  const request = await create()
+  await run(actor, tx => prepareTenantExitArtifactIn(tx, actor, request.id))
+  control.failAudit = true
+  try { await expect(run(actor, tx => downloadTenantExitArtifactPartIn(tx, actor, request.id))).rejects.toThrow('injected mandatory audit outage') }
+  finally { control.failAudit = false }
+  expect((await run(actor, tx => resumeTenantExitArtifactIn(tx, actor, request.id))).checkpoint).toBeNull()
+})
+
+it('ignores forged or foreign-artifact durable audit markers when recovering a checkpoint', async () => {
+  const target = await create(), donor = await create()
+  for (const row of [target, donor]) await run(actor, tx => prepareTenantExitArtifactIn(tx, actor, row.id))
+  const donorPart = await run(actor, tx => downloadTenantExitArtifactPartIn(tx, actor, donor.id))
+  const targetInfo = await run(actor, tx => getTenantExitRequestIn(tx, actor, target.id))
+  if (!targetInfo.artifact || targetInfo.artifact.state !== 'stored_verified') throw Error('artifact fixture missing')
+  await pg.query(`INSERT INTO audit_logs(id,organization_id,user_id,action,resource_type,resource_id,details,created_at)
+    VALUES($1,$2,$3,'tenant_exit.artifact.part_downloaded','ue_tenant_exit_artifacts',$4,$5::jsonb,clock_timestamp())`,
+  [randomUUID(), org, actor.userId, targetInfo.artifact.id, JSON.stringify({ requestId: target.id, checkpoint: donorPart.checkpoint })])
+  expect((await run(actor, tx => resumeTenantExitArtifactIn(tx, actor, target.id))).checkpoint).toBeNull()
+  const actual = await run(actor, tx => downloadTenantExitArtifactPartIn(tx, actor, target.id))
+  await pg.query(`INSERT INTO audit_logs(id,organization_id,user_id,action,resource_type,resource_id,details,created_at)
+    VALUES($1,$2,$3,'tenant_exit.artifact.part_downloaded','ue_tenant_exit_artifacts',$4,$5::jsonb,clock_timestamp())`,
+  [randomUUID(), org, actor.userId, targetInfo.artifact.id, JSON.stringify({ requestId: target.id, checkpoint: { ...actual.checkpoint, nextOffset: 2097152 } })])
+  expect((await run(actor, tx => resumeTenantExitArtifactIn(tx, actor, target.id))).checkpoint).toEqual(actual.checkpoint)
 })

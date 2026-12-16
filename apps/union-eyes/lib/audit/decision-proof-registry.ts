@@ -27,7 +27,7 @@ type Leased = {
   leaseId: string
 }
 
-function boundEnvelope(
+export function boundEnvelope(
   value: unknown,
   expected: { organizationId: string; claimId: string; operation: Operation; actorId: string; decisionId?: string; digest?: string },
 ): PlatformDecisionEnvelope | null {
@@ -57,6 +57,16 @@ type RegisteredProof = Omit<Leased, 'attempts' | 'leaseId'> & {
   auditRecordId: string | null
 }
 
+async function recoveryInventoryAvailable(tx: SqlExecutor) {
+  const { rows: [row] } = await tx.query<{ present: number }>(`SELECT (
+    (to_regclass('public.ue_decision_proof_recovery_inventory') IS NOT NULL)::int+
+    (to_regclass('public.ue_decision_proof_recovery_requests') IS NOT NULL)::int+
+    (to_regclass('public.ue_decision_proof_recovery_attempts') IS NOT NULL)::int+
+    (to_regclass('public.ue_decision_proof_attempt_events') IS NOT NULL)::int) AS present`)
+  if (!row || ![0,4].includes(row.present)) throw new Error('UE_DECISION_PROOF_RECOVERY_FAMILY_INCOMPLETE')
+  return row.present === 4
+}
+
 function retryableProofFailure(result: Extract<PlatformDecisionSettlement, { status: 'reconciliation_required' }>) {
   if (result.reason === 'PROVIDER_OBJECT_UNAVAILABLE' || result.reason === 'LEDGER_READ_UNAVAILABLE') return result.reason
   if (result.reason === 'LEDGER_SIGNING_KEY_UNAVAILABLE' ||
@@ -67,12 +77,15 @@ function retryableProofFailure(result: Extract<PlatformDecisionSettlement, { sta
 
 /** Call with worker authority only for an already-authorized case. No broad tenant read grant is needed. */
 export async function readDecisionProofRegistrations(tx: SqlExecutor, organizationId: string, claimId: string, operation?: PlatformProofOperation) {
+  const recovery = await recoveryInventoryAvailable(tx)
   const { rows } = await tx.query<RegisteredProof>(`SELECT
-    decision_id AS "decisionId", organization_id AS "organizationId", claim_id AS "claimId",
-    operation, actor_id AS "actorId", envelope, envelope_sha256 AS digest, status, audit_record_id AS "auditRecordId"
-    FROM public.ue_decision_proof_obligations WHERE organization_id = $1::uuid AND claim_id = $2::uuid
-      AND ($3::text IS NULL OR operation = $3::text)
-    ORDER BY operation`, [organizationId, claimId, operation ?? null])
+    o.decision_id AS "decisionId", o.organization_id AS "organizationId", o.claim_id AS "claimId",
+    o.operation, o.actor_id AS "actorId", o.envelope, o.envelope_sha256 AS digest,
+    ${recovery ? 'p.status,p.audit_record_id' : 'o.status,o.audit_record_id'} AS "auditRecordId"
+    FROM public.ue_decision_proof_obligations o ${recovery ? 'JOIN public.ue_decision_proof_recovery_inventory p ON p.decision_id=o.decision_id AND p.organization_id=o.organization_id' : ''}
+    WHERE o.organization_id = $1::uuid AND o.claim_id = $2::uuid
+      AND ($3::text IS NULL OR o.operation = $3::text)
+    ORDER BY o.operation`, [organizationId, claimId, operation ?? null])
   return rows
 }
 
@@ -112,6 +125,7 @@ export async function readLegacyDecisionProofInventory(tx: SqlExecutor) {
 
 /** An exit reviewer needs scoped counts, not authorization histories or decision envelopes. */
 export async function readOrganizationDecisionProofExitInventory(tx: SqlExecutor, organizationId: string) {
+  const source = await recoveryInventoryAvailable(tx) ? 'ue_decision_proof_recovery_inventory' : 'ue_decision_proof_obligations'
   const { rows: [row] } = await tx.query<{
     registeredPending: number; registeredProcessing: number; registeredQuarantined: number; legacyReferences: number
   }>(`SELECT
@@ -119,7 +133,7 @@ export async function readOrganizationDecisionProofExitInventory(tx: SqlExecutor
       (count(*) FILTER (WHERE status = 'processing'))::int AS "registeredProcessing",
       (count(*) FILTER (WHERE status = 'quarantined'))::int AS "registeredQuarantined",
       (SELECT count(*)::int ${legacyDecisionProofSource} AND c.organization_id = $1::uuid) AS "legacyReferences"
-    FROM public.ue_decision_proof_obligations WHERE organization_id = $1::uuid AND status <> 'settled'`, [organizationId])
+    FROM public.${source} WHERE organization_id = $1::uuid AND status <> 'settled'`, [organizationId])
   if (!row) throw new Error('UE_DECISION_PROOF_EXIT_INVENTORY_UNAVAILABLE')
   return row
 }
@@ -298,12 +312,13 @@ async function finishLease(tx: SqlExecutor, row: Leased, outcome: Outcome) {
 type Backlog = { pending: number; processing: number; quarantined: number; oldestUnresolvedAt: string | null }
 
 async function readBacklog(tx: SqlExecutor): Promise<Backlog> {
+  const source = await recoveryInventoryAvailable(tx) ? 'ue_decision_proof_recovery_inventory' : 'ue_decision_proof_obligations'
   const { rows: [row] } = await tx.query<Backlog>(`SELECT
     (count(*) FILTER (WHERE status = 'pending'))::int AS pending,
     (count(*) FILTER (WHERE status = 'processing'))::int AS processing,
     (count(*) FILTER (WHERE status = 'quarantined'))::int AS quarantined,
     min(created_at) FILTER (WHERE status <> 'settled')::text AS "oldestUnresolvedAt"
-    FROM public.ue_decision_proof_obligations WHERE status <> 'settled'`)
+    FROM public.${source} WHERE status <> 'settled'`)
   if (!row) throw new Error('UE_DECISION_PROOF_OBLIGATION_BACKLOG_UNAVAILABLE')
   return row
 }

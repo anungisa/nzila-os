@@ -6,7 +6,7 @@ import {
   readExitRequestView,
   readExitCandidatePage,
   readExitRequestPage,
-  verifyExitDownload,
+  downloadExitArtifactInParts, type ExitDownloadProgress,
   type ExitRequestView,
 } from '@/lib/tenant-exit/client'
 import { tenantExitRequestSchema, type TenantExitRequestInput } from '@/lib/tenant-exit/contract'
@@ -23,6 +23,8 @@ const COPY = {
     resume: 'Resume saved request',
     prepare: 'Prepare selected records',
     download: 'Download and verify',
+    resumeDownload: 'Resume download and verify', pauseDownload: 'Pause download', downloadProgress: 'Verified download progress',
+    memory: 'Partial bytes stay only in this page. Reloading restarts the file download; your saved request is kept.',
     confirm: 'I saved this verified file',
     cancel: 'Cancel request',
     more: 'Load more',
@@ -57,6 +59,8 @@ const COPY = {
     resume: 'Reprendre la demande sauvegardée',
     prepare: 'Préparer les dossiers sélectionnés',
     download: 'Télécharger et vérifier',
+    resumeDownload: 'Reprendre le téléchargement et vérifier', pauseDownload: 'Suspendre le téléchargement', downloadProgress: 'Progression du téléchargement vérifiée',
+    memory: 'Les octets partiels restent uniquement dans cette page. Recharger recommence le téléchargement; votre demande sauvegardée est conservée.',
     confirm: 'J’ai sauvegardé ce fichier vérifié',
     cancel: 'Annuler la demande',
     more: 'Charger plus',
@@ -102,13 +106,15 @@ const cursorParam = (cursor: Cursor) =>
         btoa(JSON.stringify(cursor)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', ''),
       )
     : ''
-export function TenantExitPanel({
-  identity,
-  locale,
-}: {
+interface TenantExitPanelProps {
   identity: { organizationId: string; userId: string }
   locale: 'en' | 'fr'
-}) {
+}
+/** A changed canonical principal gets a fresh component before any old account state can render. */
+export function TenantExitPanel(props: TenantExitPanelProps) {
+  return <TenantExitActorPanel key={props.identity.organizationId + ':' + props.identity.userId} {...props} />
+}
+function TenantExitActorPanel({ identity, locale }: TenantExitPanelProps) {
   const t = COPY[locale],
     activeOrg = useOrganizationId(),
     scope = identity.organizationId + ':' + identity.userId,
@@ -121,11 +127,13 @@ export function TenantExitPanel({
     [reason, setReason] = useState(''),
     [pending, setPending] = useState<TenantExitRequestInput | null>(null),
     [busy, setBusy] = useState(false),
+    [downloadProgress, setDownloadProgress] = useState<Record<string, { offset: number; total: number }>>({}),
     [message, setMessage] = useState(''),
     [error, setError] = useState(''),
     [receipt, setReceipt] = useState<{ requestId: string; value: Receipt } | null>(null)
   const controller = useRef<AbortController | null>(null),
-    generation = useRef(0)
+    generation = useRef(0),
+    downloads = useRef(new Map<string, ExitDownloadProgress>())
   const valid = activeOrg === identity.organizationId
   const json = useCallback(async (url: string, signal: AbortSignal, body?: unknown) => {
     const response = await fetch(url, {
@@ -173,10 +181,13 @@ export function TenantExitPanel({
   )
   useEffect(() => {
     const epoch = ++generation.current
+    const retainedDownloads = downloads.current
     controller.current?.abort()
     setCases([])
     setRequests([])
     setReceipt(null)
+    downloads.current.clear()
+    setDownloadProgress({})
     setPending(null)
     setMessage('')
     setError('')
@@ -197,7 +208,15 @@ export function TenantExitPanel({
       .finally(() => {
         if (generation.current === epoch) setBusy(false)
       })
-    return () => ac.abort()
+    return () => {
+      // Actions replace the load controller. Unmount must also revoke the
+      // currently active action before a different principal can mount.
+      generation.current = epoch + 1
+      ac.abort()
+      controller.current?.abort()
+      controller.current = null
+      retainedDownloads.clear()
+    }
   }, [scope, storageKey, valid, loadCases, loadRequests, t])
   async function perform(action: (signal: AbortSignal) => Promise<void>) {
     if (!valid || busy) return
@@ -252,20 +271,27 @@ export function TenantExitPanel({
       { id },
     )
     if (signal.aborted) return
+    if (name === 'cancel') {
+      downloads.current.delete(id)
+      setDownloadProgress(old => { const next = { ...old }; delete next[id]; return next })
+      setReceipt(old => old?.requestId === id ? null : old)
+    }
     replace(row)
   }
   async function download(id: string, signal: AbortSignal) {
+    setReceipt(null)
+    setMessage('')
     const row = readExitRequestView(
         await json(`/api/tenant-exit/requests/${id}`, signal),
         identity,
         { id },
       ),
-      response = await fetch(`/api/tenant-exit/requests/${id}/artifact`, {
-        signal,
-        credentials: 'same-origin',
-        cache: 'no-store',
-      }),
-      verified = await verifyExitDownload(response, signal, row)
+      epoch = generation.current,
+      verified = await downloadExitArtifactInParts(row, signal, downloads.current.get(id) ?? null, progress => {
+        if (signal.aborted || generation.current !== epoch) return
+        downloads.current.set(id, progress)
+        setDownloadProgress(old => ({ ...old, [id]: { offset: progress.offset, total: progress.totalBytes } }))
+      })
     if (signal.aborted) return
     const url = URL.createObjectURL(
         new Blob([new Uint8Array(verified.bytes)], { type: 'application/json' }),
@@ -275,6 +301,8 @@ export function TenantExitPanel({
     a.download = `selected-case-export-${verified.receipt.artifactId}.json`
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 0)
+    downloads.current.delete(id)
+    setDownloadProgress(old => { const next = { ...old }; delete next[id]; return next })
     replace(row)
     setReceipt({ requestId: id, value: verified.receipt })
     setMessage(t.verified)
@@ -399,7 +427,7 @@ export function TenantExitPanel({
                         onClick={() => void perform((signal) => download(row.id, signal))}
                         className="rounded border px-3 py-2"
                       >
-                        {t.download}
+                        {downloadProgress[row.id] ? t.resumeDownload : t.download}
                       </button>
                     )}
                     {['requested', 'partial_ready'].includes(row.status) && (
@@ -421,6 +449,12 @@ export function TenantExitPanel({
                       </button>
                     )}
                   </div>
+                  {downloadProgress[row.id] && <div className="space-y-2">
+                    <progress aria-label={t.downloadProgress} max={downloadProgress[row.id].total} value={downloadProgress[row.id].offset} />
+                    <p role="status">{downloadProgress[row.id].offset} / {downloadProgress[row.id].total}</p>
+                    <p>{t.memory}</p>
+                    {busy && <button type="button" onClick={() => controller.current?.abort()} className="rounded border px-3 py-2">{t.pauseDownload}</button>}
+                  </div>}
                   {row.artifact?.state === 'stored_verified' &&
                     row.artifact.inventory.some((x) => x.disposition !== 'included') && (
                       <p>{t.missing}</p>

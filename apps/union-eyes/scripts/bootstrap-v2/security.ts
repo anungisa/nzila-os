@@ -23,6 +23,7 @@ import { supportGrantSystemReadColumns } from './support-grant-storage-contract'
 import { compileBusinessSessionPolicy } from '../../db/auth/business-session-policy'
 import { compileContainedParentPolicy, type ContainedParentPolicy } from './contained-parent-policies'
 import { DECISION_PROOF_OBLIGATION_COLUMNS, DECISION_PROOF_OBLIGATION_TABLE } from '../../db/rls-storage-authority/decision-proof-obligations'
+import { PROOF_RECOVERY_TABLES, PROOF_RECOVERY_ORIGINAL_METADATA_COLUMNS, PROOF_RECOVERY_ORIGINAL_SYSTEM_COLUMNS, PROOF_RECOVERY_STORE_COLUMNS, PROOF_RECOVERY_SYSTEM_TRANSITIONS } from '../../db/auth/decision-proof-recovery-storage'
 import { DECISION_PROOF_OBLIGATION_PRODUCER_PREDICATE } from '../../db/auth/decision-proof-obligation-storage'
 
 const ref = (table: string) => `public.${quote(table)}`
@@ -46,6 +47,7 @@ export interface SecurityRule {
   systemPrivileges: string[]
   systemSelectColumns?: string[]
   systemUpdateColumns?: string[]
+  systemInsertColumns?: string[]
   source: string
   status: 'COMPLETE' | 'DENY_UNRESOLVED'
 }
@@ -184,6 +186,8 @@ export function compileSecurity(plan: V2Plan) {
     const classification = authority?.classification ?? 'UNOWNED_CURRENT_SOURCE'
     if (table.name === DECISION_PROOF_OBLIGATION_TABLE) {
       const columns = DECISION_PROOF_OBLIGATION_COLUMNS
+      const recovery = PROOF_RECOVERY_TABLES.every(name => plan.tables.some(source => source.name === name))
+      const workerRead = [...columns.systemSelect, ...(recovery ? PROOF_RECOVERY_ORIGINAL_SYSTEM_COLUMNS : [])]
       const parent = plan.tables.find(source => source.name === 'claims')
       if (!plan.authExecution || table.source !== 'apps/union-eyes/db/schema/decision-proof-obligations-schema.ts'
         || classification !== 'TENANT_RLS_REQUIRED' || authority?.dbExecutionPrincipal !== 'MIXED'
@@ -202,16 +206,37 @@ export function compileSecurity(plan: V2Plan) {
         ...['SELECT', 'INSERT', 'UPDATE', 'REFERENCES'].map(privilege =>
           `REVOKE ${privilege} (${allColumns}) ON TABLE ${relation} FROM PUBLIC, union_eyes_runtime, union_eyes_system;`),
         grant('union_eyes_runtime', 'INSERT', columns.runtimeInsert),
-        grant('union_eyes_system', 'SELECT', columns.systemSelect),
+        grant('union_eyes_system', 'SELECT', workerRead),
         grant('union_eyes_system', 'UPDATE', columns.systemUpdate),
+        ...(recovery ? [grant('union_eyes_runtime', 'SELECT', PROOF_RECOVERY_ORIGINAL_METADATA_COLUMNS)] : []),
       )
       rules.push({
         table: table.name, classification, status: 'COMPLETE', source: authority.reason,
         predicate: null, writePredicate: DECISION_PROOF_OBLIGATION_PRODUCER_PREDICATE,
         checkPredicate: DECISION_PROOF_OBLIGATION_PRODUCER_PREDICATE,
         runtimePrivileges: [], systemPrivileges: [],
-        runtimeColumnPrivileges: [{ privilege: 'INSERT', columns: [...columns.runtimeInsert] }],
-        systemSelectColumns: [...columns.systemSelect], systemUpdateColumns: [...columns.systemUpdate],
+        runtimeColumnPrivileges: [{ privilege: 'INSERT', columns: [...columns.runtimeInsert] },
+          ...(recovery ? [{ privilege: 'SELECT' as const, columns: [...PROOF_RECOVERY_ORIGINAL_METADATA_COLUMNS] }] : [])],
+        systemSelectColumns: workerRead, systemUpdateColumns: [...columns.systemUpdate],
+      })
+      continue
+    }
+    if (PROOF_RECOVERY_TABLES.some(name => name === table.name)) {
+      const names = PROOF_RECOVERY_STORE_COLUMNS[table.name]
+      if (table.source !== 'apps/union-eyes/db/schema/decision-proof-recovery-schema.ts' || classification !== 'TENANT_RLS_REQUIRED'
+        || authority?.dbExecutionPrincipal !== 'MIXED' || !names || names.some(name => !table.columns.some(column => column.name === name)))
+        throw new Error('UE_V2_CANONICAL_PROOF_RECOVERY_STORAGE_REQUIRED')
+      const event = table.name === 'ue_decision_proof_attempt_events'
+      const attempt = table.name === 'ue_decision_proof_recovery_attempts'
+      // The registered literal companion installs the exact column ACL and phase-specific policies.
+      statements.push(`ALTER TABLE ${ref(table.name)} ENABLE ROW LEVEL SECURITY;`, `ALTER TABLE ${ref(table.name)} FORCE ROW LEVEL SECURITY;`,
+        `REVOKE ALL ON TABLE ${ref(table.name)} FROM PUBLIC, union_eyes_runtime, union_eyes_system;`)
+      rules.push({ table: table.name, classification, status: 'COMPLETE', source: authority.reason,
+        predicate: null, writePredicate: null, checkPredicate: null, runtimePrivileges: [], systemPrivileges: [],
+        runtimeColumnPrivileges: [{ privilege: 'SELECT', columns: [...names] }, { privilege: 'INSERT', columns: [...names] }],
+        systemSelectColumns: [...names], ...(attempt ? { systemUpdateColumns: [...PROOF_RECOVERY_SYSTEM_TRANSITIONS] } : {}),
+        // Trigger-only recording is a guarded capability, not direct caller event authority.
+        ...(event ? { systemInsertColumns: [...names], source: authority.reason + ' History INSERT requires the owned recording trigger.' } : {}),
       })
       continue
     }

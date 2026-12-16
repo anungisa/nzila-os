@@ -1,9 +1,10 @@
 import { createHash, verify, type KeyObject } from 'node:crypto'
 import { z } from 'zod'
-import { PART_MAX_BYTES, type StoredPart } from './organization-export'
-import { readOrganizationManifest, verifyOrganizationExport } from './organization-export-verification'
+import { EXPORT_MAX_PARTS, PART_MAX_BYTES, type StoredPart } from './organization-export'
+import { readOrganizationManifest, verifyOrganizationExportIncrementally } from './organization-export-verification'
 
-const MAX_OBJECTS = 1024
+import { isAdoptedTransferEnrollment, type TransferEnrollment } from './transfer-enrollment'
+const MAX_OBJECTS = EXPORT_MAX_PARTS
 const MAX_MANIFEST_BYTES = 2 * 1024 * 1024
 const READBACK_DEADLINE_MS = 30_000
 const PURPOSE = 'ue_tenant_exit_provider_transfer_witness_v1'
@@ -107,13 +108,14 @@ export function providerTransferWitnessMessage(attempt: ProviderTransferAttempt,
 }
 
 type Refusal =
-  | 'transfer_binding_invalid' | 'export_binding_invalid' | 'witness_invalid'
+  | 'recipient_destination_unverified' | 'transfer_binding_invalid' | 'export_binding_invalid' | 'witness_invalid'
   | 'provider_object_missing' | 'provider_object_mismatch' | 'provider_read_unavailable'
 type Verification =
   | { status: 'unverified'; reason: Refusal }
   | { status: 'verified'; organizationId: string; programmeId: string; operationId: string;
       manifestSha256: string; objectSetSha256: string;
-      objectCount: number; witnessId: string; observedAt: number; verifiedAt: number }
+      objectCount: number; witnessId: string; observedAt: number; verifiedAt: number;
+      identityEnrollment: { versionId: string; contentSha256: string }; institutionalContentAuthorityVerified: false }
 
 const refuse = (reason: Refusal): Verification => ({ status: 'unverified', reason })
 
@@ -122,17 +124,64 @@ interface VerificationInput {
   /** The exact PostgreSQL manifest::text whose digest was retained with the export. */
   manifestText: string
   contentSha256: string
-  storedParts: StoredPart[]
+  storedPartCount: number
   exportKey: string
   /** Version pins recorded for this attempt. The pins themselves are not evidence. */
   objectVersions: unknown
   witness: unknown
+  identityChallenge?: unknown
 }
 
 interface VerificationPorts {
+  /** Reload from the existing tenant/kernel instrument store in its own current transaction. */
+  readCurrentEnrollment?: (attempt: ProviderTransferAttempt) => Promise<TransferEnrollment | null>
+
+  /** Under the existing immutable-export read fence, bound bytes before loading.
+   * No bulk ciphertext array or parallel provider/storage reads are permitted.
+   */
+  loadStoredPart: (sequence: number, options: Readonly<{ maxBytes: number }>) => Promise<StoredPart | null>
+
   provider: ProviderTransferReader
   /** Independently enrolled public key; receipt and provider cannot supply or substitute it. */
   witnessKey: Readonly<{ witnessId: string; publicKey: KeyObject }>
+}
+
+const identityChallenge = z.strictObject({
+  enrollmentVersionId: z.uuid(), observedAt: instant,
+  recipientSignature: z.string().regex(/^[0-9a-f]{128}$/), destinationSignature: z.string().regex(/^[0-9a-f]{128}$/),
+})
+/** Independent enrolled principals sign their role, exact tuple and fresh attempt challenge.
+ * Possession is not institutional disclosure/portability authority or provider transport proof.
+ */
+export function transferIdentityChallengeMessage(attempt: ProviderTransferAttempt, enrollment: TransferEnrollment,
+  role: 'recipient' | 'destination', observedAt: number) {
+  const key = role === 'recipient' ? enrollment.recipientKey : enrollment.destinationKey
+  return Buffer.from(JSON.stringify(['ue.exit-transfer-identity-challenge.v1', role,
+    attempt.organizationId, attempt.programmeId, attempt.operationId, attempt.authorizationId, attempt.manifestSha256,
+    attempt.providerPrincipalId, attempt.recipientId, attempt.destinationId, attempt.initiatedBy,
+    enrollment.versionId, enrollment.contentSha256, enrollment.policy[role].enrollmentId,
+    providerTransferWitnessKeyDigest(key), attempt.authorizedAt, attempt.expiresAt, observedAt]))
+}
+function verifyIdentityChallenge(raw: unknown, attempt: ProviderTransferAttempt, enrollment: TransferEnrollment | null) {
+  const parsed = identityChallenge.safeParse(raw), now = Date.now()
+  if (!enrollment || !isAdoptedTransferEnrollment(enrollment) || !parsed.success ||
+      parsed.data.enrollmentVersionId !== enrollment.versionId || enrollment.versionId !== attempt.authorizationId ||
+      parsed.data.observedAt < attempt.authorizedAt || parsed.data.observedAt > now || now - parsed.data.observedAt > 60_000 ||
+      enrollment.policy.expiresAt <= now || providerTransferWitnessKeyDigest(enrollment.recipientKey) === providerTransferWitnessKeyDigest(enrollment.destinationKey)) return false
+  const policy = enrollment.policy
+  if (policy.state !== 'active' || policy.organizationId !== attempt.organizationId || policy.programmeId !== attempt.programmeId ||
+      policy.operationId !== attempt.operationId || policy.manifestSha256 !== attempt.manifestSha256 ||
+      policy.initiatedBy !== attempt.initiatedBy || policy.providerPrincipalId !== attempt.providerPrincipalId ||
+      policy.recipient.principalId !== attempt.recipientId || policy.destination.principalId !== attempt.destinationId ||
+      policy.witnessId !== attempt.witnessId || policy.witnessKeySha256 !== attempt.witnessKeySha256 ||
+      attempt.authorizedAt < policy.validFrom || attempt.expiresAt > policy.expiresAt ||
+      attempt.requiredRetentionUntil < policy.minimumRetentionUntil) return false
+  try {
+    return (['recipient', 'destination'] as const).every(role => verify(null,
+      transferIdentityChallengeMessage(attempt, enrollment, role, parsed.data.observedAt),
+      role === 'recipient' ? enrollment.recipientKey : enrollment.destinationKey,
+      Buffer.from(role === 'recipient' ? parsed.data.recipientSignature : parsed.data.destinationSignature, 'hex')))
+  } catch { return false }
 }
 
 /**
@@ -151,10 +200,15 @@ export async function verifyProviderTransfer(input: VerificationInput, ports: Ve
     return refuse('transfer_binding_invalid')
   }
 
-  const { manifestText, contentSha256, storedParts, exportKey } = input
+  let enrollment: TransferEnrollment | null
+  try { enrollment = await ports.readCurrentEnrollment?.(attempt) ?? null }
+  catch { return refuse('recipient_destination_unverified') }
+  if (!verifyIdentityChallenge(input.identityChallenge, attempt, enrollment)) return refuse('recipient_destination_unverified')
+
+  const { manifestText, contentSha256, storedPartCount, exportKey } = input
   if (typeof manifestText !== 'string' || Buffer.byteLength(manifestText) > MAX_MANIFEST_BYTES ||
       sha256(manifestText) !== attempt.manifestSha256 || !digest.safeParse(contentSha256).success ||
-      !Array.isArray(storedParts) || storedParts.length !== attempt.partCount ||
+      !Number.isSafeInteger(storedPartCount) || storedPartCount !== attempt.partCount ||
       typeof exportKey !== 'string' || exportKey.length < 32) return refuse('export_binding_invalid')
   const binding = { organizationId: attempt.organizationId, programmeId: attempt.programmeId, partCount: attempt.partCount }
   if (!Array.isArray(input.objectVersions) || input.objectVersions.length !== attempt.partCount)
@@ -165,17 +219,24 @@ export async function verifyProviderTransfer(input: VerificationInput, ports: Ve
   try {
     const manifest = readOrganizationManifest(JSON.parse(manifestText), binding)
     if (!manifest) return refuse('export_binding_invalid')
-    for (const [index, part] of storedParts.entries()) {
+    let transferBindingInvalid = false
+    const integrity = await verifyOrganizationExportIncrementally(binding, manifest, storedPartCount, async sequence => {
+      const index = sequence - 1
+      const part = await ports.loadStoredPart(sequence, { maxBytes: manifest.parts[index].bytes })
+      if (!part) return null
       const locator = locatorSchema.safeParse(versions[index])
-      if (!locator.success || locator.data.objectId !== part.id || ids.has(part.id))
-        return refuse('transfer_binding_invalid')
+      if (!locator.success || locator.data.objectId !== part.id || ids.has(part.id)) {
+        transferBindingInvalid = true
+        return null
+      }
       ids.add(part.id)
-      if (part.ciphertext?.length !== manifest.parts[index].bytes) return refuse('export_binding_invalid')
+      if (!(part.ciphertext instanceof Uint8Array) || part.ciphertext.length !== manifest.parts[index].bytes) return null
       const envelope = encodeProviderTransferPart(part)
       objects.push({ ...locator.data, sha256: sha256(envelope), bytes: envelope.length })
-    }
-    if (!verifyOrganizationExport(binding, manifest, storedParts, contentSha256, exportKey).contentBound)
-      return refuse('export_binding_invalid')
+      return part
+    }, contentSha256, exportKey)
+    if (transferBindingInvalid) return refuse('transfer_binding_invalid')
+    if (!integrity.contentBound) return refuse('export_binding_invalid')
   } catch {
     return refuse('export_binding_invalid')
   }
@@ -213,6 +274,14 @@ export async function verifyProviderTransfer(input: VerificationInput, ports: Ve
     if (timer !== undefined) clearTimeout(timer)
   }
 
+  async function currentEnrollment() {
+    try {
+      const current = await ports.readCurrentEnrollment?.(attempt) ?? null
+      return current?.versionId === enrollment?.versionId && current?.contentSha256 === enrollment?.contentSha256 &&
+        verifyIdentityChallenge(input.identityChallenge, attempt, current)
+    } catch { return false }
+  }
+
   async function readBack(): Promise<Verification> {
     const { signal } = controller
     for (const entry of objects) {
@@ -221,6 +290,8 @@ export async function verifyProviderTransfer(input: VerificationInput, ports: Ve
         manifestSha256: attempt.manifestSha256, destinationId: attempt.destinationId,
         objectId: entry.objectId, versionId: entry.versionId,
       })
+      signal.throwIfAborted()
+      if (!await currentEnrollment()) return refuse('recipient_destination_unverified')
       signal.throwIfAborted()
       const metadata = await ports.provider.inspectImmutableVersion(target, signal)
       signal.throwIfAborted()
@@ -236,12 +307,15 @@ export async function verifyProviderTransfer(input: VerificationInput, ports: Ve
           object.bytes.byteLength !== entry.bytes || sha256(object.bytes) !== entry.sha256)
         return refuse('provider_object_mismatch')
     }
+    if (!await currentEnrollment()) return refuse('recipient_destination_unverified')
     const verifiedAt = Date.now()
     if (verifiedAt >= attempt.expiresAt) return refuse('provider_read_unavailable')
     return {
       status: 'verified', organizationId: attempt.organizationId, programmeId: attempt.programmeId,
       operationId: attempt.operationId, manifestSha256: attempt.manifestSha256, objectSetSha256,
       objectCount: objects.length, witnessId: attempt.witnessId, observedAt, verifiedAt,
+      identityEnrollment: { versionId: enrollment!.versionId, contentSha256: enrollment!.contentSha256 },
+      institutionalContentAuthorityVerified: false,
     }
   }
 }

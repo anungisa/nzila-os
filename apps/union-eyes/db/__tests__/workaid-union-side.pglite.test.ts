@@ -117,8 +117,8 @@ const grant = (caseId: string, over: Partial<Parameters<typeof grantWorkAidConse
 
 const refer = (user: string, matterId: string, categories?: string[], org = ORG) => k.as(user, org)((t) => referMatterToWorkAid(t, k.deps, { organizationId: org, referrerUserId: user, matterId, categories }))
 const authorise = (matterId: string, documentId: string, member: string = U.member) => k.as(member)((t) => authoriseWorkAidDocument(t, k.deps, { organizationId: ORG, memberUserId: member, matterId, documentId }))
-const share = (user: string, matterId: string, o: { categories?: string[]; docs?: string[]; confirm?: boolean } = {}, deps = k.deps) =>
-  k.as(user)((t) => createWorkAidShare(t, deps, { organizationId: ORG, actorUserId: user, matterId, categories: o.categories, documentAuthorisationIds: o.docs, confirm: o.confirm ?? true }))
+const share = (user: string, matterId: string, o: { categories?: string[]; docs?: string[]; confirm?: boolean; purpose?: string } = {}, deps = k.deps) =>
+  k.as(user)((t) => createWorkAidShare(t, deps, { organizationId: ORG, actorUserId: user, matterId, purpose: o.purpose ?? 'WSIB representation', categories: o.categories, documentAuthorisationIds: o.docs, confirm: o.confirm ?? true }))
 const revoke = (consentId: string, user: string = U.member) => k.as(user)((t) => revokeWorkAidConsent(t, k.deps, { organizationId: ORG, revokerUserId: user, consentId }))
 const engage = (matterId: string, counsel = COUNSEL) =>
   k.as(U.vp)((t) =>
@@ -428,6 +428,19 @@ describe('document authorisation is per document, by the consenting member, clas
 })
 
 describe('shares and the counsel read path: counsel sees only what is consented, authorised and live', () => {
+  it('binds release intent to the exact member-recorded purpose and preserves every refusal without mutation', async () => {
+    const f = await referred()
+    const before = await snapshot()
+    for (const purpose of ['', 'An unrelated administrative purpose', ' WSIB representation']) {
+      await expect(share(f.rep.user, f.matterId, { categories: ['case_summary'], purpose })).rejects.toThrow(/RELEASE_PURPOSE_MISMATCH/)
+      expect(await snapshot()).toEqual(before)
+    }
+    const ids = await share(f.rep.user, f.matterId, { categories: ['case_summary'], purpose: 'WSIB representation' })
+    const [audit] = await adminOne<{ details: { consentId: string; purposeSha256: string } }>(
+      `SELECT details FROM public.audit_logs WHERE resource_id=$1 AND action='authority.workaid.share_create'`, [ids[0]])
+    expect(audit.details).toMatchObject({ consentId: f.consentId, purposeSha256: createHash('sha256').update('WSIB representation').digest('hex') })
+  })
+
   it('a share needs the consent scope and a live per-document authorisation', async () => {
     const f = await referred({ categories: ['case_summary', 'documents'] })
     const authorised = await addDoc(f.caseId)
@@ -663,7 +676,7 @@ describe('storage is append-only, actor-bound and tenant-isolated', () => {
     }
     await expect(k.as(U.member, ORG_B)((t) => revokeWorkAidConsent(t, k.deps, { organizationId: ORG_B, revokerUserId: U.member, consentId: f.consentId }))).rejects.toThrow(/no WorkAid consent/)
     await expect(k.as(U.steward, ORG_B)((t) => referMatterToWorkAid(t, k.deps, { organizationId: ORG_B, referrerUserId: U.steward, matterId: f.matterId }))).rejects.toThrow(/no consent is on record/)
-    await expect(k.as(U.steward, ORG_B)((t) => createWorkAidShare(t, k.deps, { organizationId: ORG_B, actorUserId: U.steward, matterId: f.matterId, categories: ['case_summary'] }))).rejects.toThrow(/MATTER_NOT_FOUND/)
+    await expect(k.as(U.steward, ORG_B)((t) => createWorkAidShare(t, k.deps, { organizationId: ORG_B, actorUserId: U.steward, matterId: f.matterId, purpose: 'WSIB representation', categories: ['case_summary'] }))).rejects.toThrow(/MATTER_NOT_FOUND/)
     await expect(readAs(f.matterId, { org: ORG_B })).rejects.toThrow()
     // a principal of ORG_B cannot grant consent on an ORG case by naming it
     await expect(k.as(U.member, ORG_B)((t) => grantWorkAidConsent(t, k.deps, { organizationId: ORG_B, memberUserId: U.member, caseId: f.caseId, categories: ['case_summary'], purpose: 'x', textVersion: 'v1', acknowledgedTextSha256: SHA, expiresAt: daysAhead(5) }))).rejects.toThrow()

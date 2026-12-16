@@ -6,12 +6,14 @@ import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/pglite'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { RLSTx } from '@/lib/db/with-rls-context'
-import { buildOrganizationExport, contentDigest, sealPart, type OrganizationExportManifest } from '../organization-export'
-import { cancelTenantExit, deliverTenantExit, exportTenantExit, readTenantExit, readTenantExitPart, revokeTenantExitAccess, verifyTenantExit } from '../programme'
+import { contentDigest, sealPart, ORGANIZATION_EXPORT_PURPOSE, type OrganizationExportManifest } from '../organization-export'
+import { cancelTenantExit, deliverTenantExit, exportTenantExit, readTenantExit, readTenantExitPart, verifyTenantExit } from '../programme'
 
 const { failAudit } = vi.hoisted(() => ({ failAudit: { value: false } }))
 vi.mock('@/lib/authority/store/mutations', () => ({ openApprovalRequest: vi.fn() }))
 vi.mock('@/lib/authority/store/route-adapter', () => ({ drizzleExecutor: vi.fn() }))
+vi.mock('../closure-plan', () => ({ readTenantExitClosurePlan: vi.fn(async () => ({ state: 'adoption_required',
+  terminationAuthorized: false, residualReconciliationVerified: false, disposalAuthorized: false, globalAccountTermination: false })) }))
 vi.mock('@/lib/audit/atomic-audit', async () => {
   const { sql } = await import('drizzle-orm')
   return {
@@ -73,52 +75,18 @@ beforeAll(async () => {
 afterAll(async () => { await pg.close() })
 
 describe('organization exit content admission', () => {
-  it('records a receipt only for the exact ordered contents and does not advance if the mandatory audit fails', async () => {
-    const id = await authorizedProgramme()
-    const exported = await run((tx) => exportTenantExit(tx, actor, id, { secret, readAttachment }))
-    expect(exported.manifest).toMatchObject({ organizationComplete: false, attachments: { read: 1 } })
-    const plaintexts = await run(async (tx) => {
-      const verified: Buffer[] = []
-      for (let sequence = 1; sequence <= exported.export_parts!; sequence++)
-        verified.push((await readTenantExitPart(tx, actor, id, sequence, secret)).bytes)
-      return verified
-    })
-    expect(plaintexts.some((part) => part.equals(attachment))).toBe(true)
-    const receiptSha256 = contentDigest(plaintexts)
-    for (const wrong of [exported.manifest_sha256!, contentDigest(plaintexts.toReversed())])
-      await expect(run((tx) => deliverTenantExit(tx, actor, id, { recipient, receiptSha256: wrong }, secret)))
-        .rejects.toMatchObject({ code: 'receipt_mismatch' })
-    await expect(run((tx) => deliverTenantExit(tx, actor, id, { recipient, receiptSha256 }, `${secret}-wrong`)))
-      .rejects.toMatchObject({ code: 'export_verification_failed' })
-
+  it('refuses authorized programme capture before any blob read and rolls back without export parts', async () => {
+    const id = await authorizedProgramme(), reader = vi.fn(readAttachment)
+    await expect(run(tx => exportTenantExit(tx, actor, id, { secret, readAttachment: reader })))
+      .rejects.toMatchObject({ code: 'export_classification_unavailable' })
+    expect(reader).not.toHaveBeenCalled()
+    expect((await pg.query('SELECT 1 FROM ue_tenant_exit_export_parts WHERE programme_id=$1', [id])).rows).toEqual([])
+    expect(await run(tx => readTenantExit(tx, actor, id))).toMatchObject({ phase: 'authorized' })
     failAudit.value = true
-    try {
-      await expect(run((tx) => deliverTenantExit(tx, actor, id, { recipient, receiptSha256 }, secret)))
-        .rejects.toThrow('Mandatory audit unavailable')
-    } finally {
-      failAudit.value = false
-    }
-    expect(await run((tx) => readTenantExit(tx, actor, id))).toMatchObject({ phase: 'exported' })
-    const delivered = await run((tx) => deliverTenantExit(tx, actor, id, { recipient, receiptSha256 }, secret))
-    expect(delivered).toMatchObject({ phase: 'delivered', recipient })
-    expect(delivered).not.toHaveProperty('content_sha256')
-    expect(delivered).not.toHaveProperty('receipt_sha256')
-    expect((await run((tx) => verifyTenantExit(tx, actor, id, secret))).export)
-      .toMatchObject({ manifestBound: true, manifestMatchesParts: true, contentBound: true, receiptBound: true })
-
-    await expect(run((tx) => revokeTenantExitAccess(tx, actor, id)))
-      .rejects.toMatchObject({ code: 'revocation_verification_unavailable' })
-    expect(await run((tx) => verifyTenantExit(tx, actor, id, secret)))
-      .toMatchObject({ phase: 'delivered', liveHolds: 0, externalTransferVerified: false, disposalAuthorizedNow: false, deletionExecutedByProduct: false })
-    await pg.query('INSERT INTO ue_legal_holds VALUES ($1, NULL)', [actor.organizationId])
-    await expect(run((tx) => revokeTenantExitAccess(tx, actor, id)))
-      .rejects.toMatchObject({ code: 'revocation_verification_unavailable' })
-    expect(await run((tx) => verifyTenantExit(tx, actor, id, secret)))
-      .toMatchObject({ phase: 'delivered', liveHolds: 1, disposalAuthorizedNow: false })
-    const audits = await pg.query<{ action: string }>('SELECT action FROM fixture_audits WHERE programme_id = $1', [id])
-    expect(audits.rows.filter(({ action }) => action === 'tenant_exit.delivered')).toHaveLength(1)
-    expect(audits.rows).not.toContainEqual({ action: 'tenant_exit.access_revoked' })
-    await run((tx) => cancelTenantExit(tx, actor, id, { reason: 'End the fixture programme' }))
+    try { await expect(run(tx => cancelTenantExit(tx, actor, id, { reason: 'Cancel unavailable capture' }))).rejects.toThrow('Mandatory audit unavailable') }
+    finally { failAudit.value = false }
+    expect(await run(tx => readTenantExit(tx, actor, id))).toMatchObject({ phase: 'authorized' })
+    await run(tx => cancelTenantExit(tx, actor, id, { reason: 'Cancel unavailable capture' }))
   })
 
   it.each([
@@ -129,7 +97,12 @@ describe('organization exit content admission', () => {
   ])('refuses a stored receipt with an invalid $mismatch', async ({ mismatch, manifestBound, manifestMatchesParts }) => {
     const id = await authorizedProgramme()
     const { receiptSha256 } = await run(async (tx) => {
-      const { parts, manifest } = await buildOrganizationExport(tx, actor.organizationId, id, readAttachment)
+      // Synthetic retained legacy evidence, not an admitted product capture.
+      const parts = [{ id: randomUUID(), sequence: 1, relation: 'public.synthetic', rows: 1, plaintext: Buffer.from('synthetic historical evidence') }]
+      const manifest: OrganizationExportManifest = { version: ORGANIZATION_EXPORT_PURPOSE, organizationId: actor.organizationId, programmeId: id,
+        parts: parts.map(p => ({ sequence: p.sequence, relation: p.relation, rows: p.rows, bytes: p.plaintext.length, sha256: contentDigest([p.plaintext]) })),
+        relations: { exported: [{ relation: 'public.synthetic', key: 'organization_id', rows: 1, withheldColumns: [] }], unreadable: [], failed: [], unattributed: [] },
+        attachments: { documents: 0, read: 0, bytes: 0, failures: [] }, gaps: ['row_visibility_bounded_by_tenant_rls'], organizationComplete: false }
       for (const part of parts) {
         const sealed = sealPart(actor.organizationId, id, part, secret)
         if (mismatch === 'ciphertext' && part.sequence === 1) sealed.ciphertext[0] ^= 1
@@ -155,9 +128,9 @@ describe('organization exit content admission', () => {
     })
     if (mismatch !== 'aggregate digest')
       await expect(run((tx) => readTenantExitPart(tx, actor, id, 1, secret)))
-        .rejects.toMatchObject({ code: 'export_verification_failed' })
+        .rejects.toMatchObject({ code: 'export_classification_unavailable' })
     await expect(run((tx) => deliverTenantExit(tx, actor, id, { recipient, receiptSha256 }, secret)))
-      .rejects.toMatchObject({ code: 'export_verification_failed' })
+      .rejects.toMatchObject({ code: 'export_classification_unavailable' })
     expect(await run((tx) => verifyTenantExit(tx, actor, id, secret))).toMatchObject({
       phase: 'exported', export: { manifestBound, manifestMatchesParts, contentBound: false, receiptBound: false },
     })

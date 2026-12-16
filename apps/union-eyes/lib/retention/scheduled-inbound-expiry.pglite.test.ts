@@ -27,6 +27,28 @@ const migration = (file: string) => readFileSync(new URL(`../../db/migrations-pl
 type Input = Parameters<typeof runScheduledInboundExpiry>[1]
 const invocation = (policyVersionId: string): Input => ({ organizationId: org, sourceId: source, policyVersionId, runId: randomUUID() })
 
+// Reduced SQL privilege fixture. The separate kernel-adoption cohort proves the real append/vote/approve ceremony.
+async function adoptPlan(entries: Input[], override: Record<string, unknown> = {}) {
+  const id = randomUUID(), request = randomUUID()
+  const content = { schema: 'ue.retention-execution-plan.v1', organizationId: org,
+    purpose: 'Synthetic governed inbound payload expiry', notBefore: new Date(Date.now() - 60_000).toISOString(),
+    expiresAt: new Date(Date.now() + 3_600_000).toISOString(), entries, ...override }
+  await pg.query(`INSERT INTO ue_governance_instrument_versions
+    (id,organization_id,instrument_kind,instrument_key,version,content,content_sha256,authored_by,approval_request_id)
+    SELECT $1,$2,'policy','retention-execution-plan',coalesce(max(version),0)+1,$3,$4,'proposer',$5
+    FROM ue_governance_instrument_versions WHERE organization_id=$2 AND instrument_key='retention-execution-plan'`,
+  [id, org, JSON.stringify(content), instrumentContentHash(content), request])
+  await pg.query(`INSERT INTO ue_authority_approval_requests VALUES ($1,$2,'satisfied','instrument_version',$3,'proposer','proposer')`, [request, org, id])
+  await pg.query(`INSERT INTO ue_authority_approval_decisions VALUES ($1,$2,'approved','reviewer','reviewer')`, [org, request])
+  await pg.query(`UPDATE ue_governance_instrument_versions SET approved_at=clock_timestamp(),approved_by='reviewer' WHERE id=$1`, [id])
+  return id
+}
+async function authorizedInvocation(policy: string) {
+  const input = invocation(policy)
+  await adoptPlan([input])
+  return input
+}
+
 function asRole<T>(role: 'union_eyes_system' | 'union_eyes_runtime', job: (tx: Transaction) => Promise<T>) {
   return pg.transaction(async tx => {
     await tx.exec(`SET LOCAL ROLE ${role}`)
@@ -77,6 +99,10 @@ beforeAll(async () => {
     CREATE FUNCTION user_management.auth_business_org_authorized(uuid,text[]) RETURNS boolean
       LANGUAGE sql STABLE AS $$SELECT false$$;
     CREATE TABLE organizations(id uuid PRIMARY KEY);
+    CREATE TABLE ue_authority_approval_requests(id uuid PRIMARY KEY,organization_id uuid,status text,subject_type text,
+      subject_id uuid,proposed_by text,subject_author_id text);
+    CREATE TABLE ue_authority_approval_decisions(organization_id uuid,approval_request_id uuid,decision text,
+      approver_user_id text,authority_line_user_id text);
     CREATE TABLE ue_operational_incidents(id uuid PRIMARY KEY, organization_id uuid, kind text, status text, privacy_review jsonb,
       CONSTRAINT ue_operational_incidents_privacy_close_check CHECK (true));
     CREATE TABLE ingestion_batches(id uuid PRIMARY KEY, created_by text);
@@ -98,7 +124,8 @@ beforeAll(async () => {
   await pg.exec(`DROP TRIGGER ue_integration_delivery_guard ON public.ue_integration_inbound_deliveries;
     CREATE TRIGGER ue_integration_delivery_guard BEFORE UPDATE OR DELETE ON public.ue_integration_inbound_deliveries
       FOR EACH ROW EXECUTE FUNCTION public.ue_integration_delivery_guard();`)
-  for (const table of [...RETENTION_DECISION_FENCE.tables.filter(table => table !== 'ue_ingestion_reconciliation_items'), 'ue_retention_dispositions', 'audit_logs'])
+  for (const table of [...RETENTION_DECISION_FENCE.tables.filter(table => table !== 'ue_ingestion_reconciliation_items'), 'ue_retention_dispositions', 'audit_logs',
+    'ue_authority_approval_requests', 'ue_authority_approval_decisions'])
     await pg.exec(`ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY; ALTER TABLE public.${table} FORCE ROW LEVEL SECURITY;`)
   for (const contract of [RETENTION_DECISION_FENCE, AUDIT_AUTHOR_GUARDS])
     for (const statement of [...contract.functions.flatMap(compileGuardFunction), ...contract.triggers.map(trigger => trigger.definition)])
@@ -120,7 +147,7 @@ beforeAll(async () => {
 
 afterAll(async () => pg?.close())
 beforeEach(async () => {
-  await pg.exec('TRUNCATE ue_legal_holds,ue_governance_instrument_versions,ue_integration_inbound_deliveries,ue_retention_dispositions,audit_logs;')
+  await pg.exec('TRUNCATE ue_legal_holds,ue_governance_instrument_versions,ue_integration_inbound_deliveries,ue_retention_dispositions,audit_logs,ue_authority_approval_requests,ue_authority_approval_decisions;')
   org = randomUUID()
   foreignOrg = randomUUID()
   source = randomUUID()
@@ -139,6 +166,7 @@ it('requires the current independently approved opted-in source and actual polic
     constraint: 'ue_governance_instrument_versions_independent_ck',
   })
   const active = invocation(await approvePolicy(5, { days: 400 }))
+  await adoptPlan([active])
   await expect(run({ ...active, organizationId: foreignOrg })).resolves.toBeNull()
   await expect(run({ ...active, sourceId: randomUUID() })).resolves.toBeNull()
   expect(await counts()).toEqual({ receipts: 0, audits: 0, expired: 0 })
@@ -146,7 +174,7 @@ it('requires the current independently approved opted-in source and actual polic
 })
 
 it('expires one bounded batch with an exact hash-chained audit; idempotently replays after opt-out', async () => {
-  const input = invocation(await approvePolicy(1))
+  const input = await authorizedInvocation(await approvePolicy(1))
   await addDeliveries(101)
   const untouched = [
     ...await addDeliveries(1, 190), ...await addDeliveries(1, 230, org, source, 'pending'),
@@ -158,7 +186,7 @@ it('expires one bounded batch with an exact hash-chained audit; idempotently rep
   )).rows
   expect(result).toMatchObject({ receipt: { policySource: 'adopted:v1', policyContentSha256: policy.content_sha256, retainDays: 200,
     eligible: 100, disposed: 100, held: 0 }, replayed: false, disposition: 'expire', cryptographicErasure: false })
-  const second = await run(invocation(input.policyVersionId))
+  const second = await run(await authorizedInvocation(input.policyVersionId))
   expect(second).toMatchObject({ receipt: { eligible: 1, disposed: 1 } })
   const [{ rows: audits }, { rows: retained }] = await Promise.all([
     pg.query<{ id: string; user_id: string | null; organization_id: string; resource_id: string; action: string; resource_type: string;
@@ -188,7 +216,7 @@ it('expires one bounded batch with an exact hash-chained audit; idempotently rep
 })
 
 it('uses the exact organization fence and never rewrites a held receipt after an independent release', async () => {
-  const input = invocation(await approvePolicy(1))
+  const input = await authorizedInvocation(await approvePolicy(1))
   await addDeliveries(1)
   const hold = randomUUID()
   await pg.transaction(async tx => {
@@ -212,12 +240,12 @@ it('uses the exact organization fence and never rewrites a held receipt after an
       release_reason='Synthetic independent release' WHERE id=$1`, [hold])
   })
   await expect(run(input)).resolves.toEqual({ ...result, replayed: true })
-  await expect(run(invocation(input.policyVersionId))).resolves.toMatchObject({ receipt: { eligible: 1, disposed: 1, held: 0 } })
+  await expect(run(await authorizedInvocation(input.policyVersionId))).resolves.toMatchObject({ receipt: { eligible: 1, disposed: 1, held: 0 } })
   expect(await counts()).toEqual({ receipts: 2, audits: 2, expired: 1 })
 })
 
 it('refuses tenant and bound or fixed-snapshot callers; rejects missing and mismatched audits', async () => {
-  const input = invocation(await approvePolicy(1))
+  const input = await authorizedInvocation(await approvePolicy(1))
   await addDeliveries(1)
   await expect(asRole('union_eyes_runtime', tx => execute(input, tx))).rejects.toMatchObject({ code: '42501' })
   for (const setting of ["SET LOCAL app.current_user_id='proposer'", 'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ']) {
@@ -228,6 +256,9 @@ it('refuses tenant and bound or fixed-snapshot callers; rejects missing and mism
   }
   await expect(asRole('union_eyes_system', tx => tx.query('SELECT payload FROM public.ue_integration_inbound_deliveries')))
     .rejects.toMatchObject({ code: '42501' })
+  for (const table of ['ue_authority_approval_requests', 'ue_authority_approval_decisions'])
+    await expect(asRole('union_eyes_system', tx => tx.query(`SELECT * FROM public.${table}`)))
+      .rejects.toMatchObject({ code: '42501' })
   await expect(asRole('union_eyes_system', tx => execute(input, tx))).rejects.toThrow('UE_INBOUND_EXPIRY_AUDIT_REQUIRED')
   await expect(asRole('union_eyes_system', async tx => {
     const receipt = await execute(input, tx)
@@ -240,7 +271,7 @@ it('refuses tenant and bound or fixed-snapshot callers; rejects missing and mism
 })
 
 it('rolls back interruption and database audit failure, then can retry without duplicate dispositions', async () => {
-  const input = invocation(await approvePolicy(1))
+  const input = await authorizedInvocation(await approvePolicy(1))
   await addDeliveries(1)
   const abort = new AbortController()
   abort.abort(new Error('canceled before dispatch'))
@@ -271,4 +302,52 @@ it('rolls back interruption and database audit failure, then can retry without d
   await expect(run(input)).resolves.toMatchObject({ receipt: { disposed: 1 }, replayed: false })
   await expect(run(input)).resolves.toMatchObject({ receipt: { disposed: 1 }, replayed: true })
   expect(await counts()).toEqual({ receipts: 1, audits: 1, expired: 1 })
+})
+
+it('dispatches bounded independent transactions, retries the same durable identity and preserves failed policy scopes', async () => {
+  const { processScheduledDispositionPlan } = await import('./scheduled-disposition-batch')
+  const good = await authorizedInvocation(await approvePolicy(1))
+  const refused = { ...good, policyVersionId: randomUUID(), runId: randomUUID() }
+  await addDeliveries(205)
+  const transaction = <T>(work: (tx: RLSTx) => Promise<T>) => asRole('union_eyes_system', tx => work(drizzle(tx as unknown as PGlite) as unknown as RLSTx))
+  const plan = { schema: 'ue.scheduled-disposition-plan.v1' as const, entries: [refused, good] }
+  const first = await processScheduledDispositionPlan(transaction, plan)
+  expect(first.results.map(result => result.status)).toEqual(['not_executed', 'recorded'])
+  expect(first).toMatchObject({ incomplete: true, maximumPrimaryRowsPerEntry: 100, providerDeletionExecuted: false })
+  expect(await counts()).toEqual({ receipts: 1, audits: 1, expired: 100 })
+  const retry = await processScheduledDispositionPlan(transaction, plan)
+  expect(retry.results[1]).toMatchObject({ status: 'recorded', result: { replayed: true, receipt: { disposed: 100 } } })
+  expect(await counts()).toEqual({ receipts: 1, audits: 1, expired: 100 })
+})
+
+it('requires an exact current kernel-bound plan before a new receipt, while replay remains read-only after replacement', async () => {
+  const input = invocation(await approvePolicy(1))
+  await addDeliveries(1)
+  await expect(run(input)).rejects.toMatchObject({ cause: { message: expect.stringContaining('UE_RETENTION_EXECUTION_PLAN_NOT_CURRENT') } })
+  await adoptPlan([{ ...input, runId: randomUUID() }])
+  await expect(run(input)).rejects.toMatchObject({ cause: { message: expect.stringContaining('UE_RETENTION_EXECUTION_PLAN_SCOPE_OR_APPROVAL_INVALID') } })
+  await adoptPlan([input])
+  await pg.exec("UPDATE ue_authority_approval_requests SET status='open'")
+  await expect(run(input)).rejects.toMatchObject({ cause: { message: expect.stringContaining('UE_RETENTION_EXECUTION_PLAN_SCOPE_OR_APPROVAL_INVALID') } })
+  await adoptPlan([input])
+  const result = await run(input)
+  expect(result?.receipt.executionPlanVersionId).toBeTypeOf('string')
+  expect(result?.receipt.executionPlanSha256).toMatch(/^[a-f0-9]{64}$/)
+  await adoptPlan([input], { expiresAt: new Date(Date.now() - 1_000).toISOString() })
+  await expect(run(input)).resolves.toEqual({ ...result, replayed: true })
+  expect(await counts()).toEqual({ receipts: 1, audits: 1, expired: 1 })
+})
+
+it.each([
+  ['array entry', { entries: [[]] }], ['null entry', { entries: [null] }],
+  ['number entry', { entries: [5] }], ['numeric purpose', { purpose: 12345678901 }],
+  ['non-string window', { notBefore: 2026 }], ['non-string expiry', { expiresAt: false }],
+  ['overlong window', { notBefore: new Date(Date.now() - 60_000).toISOString(), expiresAt: new Date(Date.now() + 25 * 3_600_000).toISOString() }],
+  ['expired window', { expiresAt: new Date(Date.now() - 1_000).toISOString() }],
+])('fails closed without a SQL type error for a %s', async (_label, override) => {
+  const input = invocation(await approvePolicy(1))
+  await addDeliveries(1)
+  await adoptPlan([input], override)
+  await expect(run(input)).rejects.toMatchObject({ cause: { code: '42501' } })
+  expect(await counts()).toEqual({ receipts: 0, audits: 0, expired: 0 })
 })

@@ -65,3 +65,32 @@ it('does not convert a provider/database outage into admission', async () => {
  const f=fixture(); m.execute.mockRejectedValue(new Error('worker database unavailable'))
  await expect(admit(f.lease, f.envelope.decision, f.context)).rejects.toThrow('worker database unavailable')
 })
+
+it('reloads a recovery lease through the exact generation, resettle mode and live authority fence', async () => {
+ const f=fixture();m.execute.mockResolvedValue({rows:[f.row]})
+ const recoveryAttemptId='44444444-4444-4444-8444-444444444444'
+ await expect(admit({...f.lease,recoveryAttemptId,recoveryGeneration:2},f.envelope.decision,f.context)).resolves.toBeUndefined()
+ const query=new PgDialect().sqlToQuery(m.execute.mock.calls[0][0])
+ expect(query.params).toEqual([f.lease.decisionId,recoveryAttemptId,2,leaseId])
+ expect(query.sql).toContain("o.status='quarantined'")
+ expect(query.sql).toContain("a.recovery_mode='resettle'")
+ expect(query.sql).toContain('a.envelope_sha256=o.envelope_sha256')
+ expect(query.sql).toContain('public.ue_decision_proof_recovery_live(a.id) IS TRUE')
+ expect(query.sql).toContain("a.status='processing' AND a.lease_expires_at>statement_timestamp()")
+})
+it.each([
+ {recoveryAttemptId:'44444444-4444-4444-8444-444444444444'},
+ {recoveryGeneration:1},
+ {recoveryAttemptId:'forged',recoveryGeneration:1},
+ ...[0,4,1.5].map(recoveryGeneration=>({recoveryAttemptId:'44444444-4444-4444-8444-444444444444',recoveryGeneration})),
+])('refuses partial or invalid recovery identity without falling back to original signing %j',async recovery=>{
+ const f=fixture()
+ await expect(admit({...f.lease,...recovery},f.envelope.decision,f.context)).rejects.toThrow('SIGNING_LEASE_REQUIRED')
+ expect(m.transaction).not.toHaveBeenCalled();expect(m.execute).not.toHaveBeenCalled()
+})
+it('does not fall back to the original obligation when the exact recovery lease is no longer live',async()=>{
+ const f=fixture();m.execute.mockResolvedValue({rows:[]})
+ await expect(admit({...f.lease,recoveryAttemptId:'44444444-4444-4444-8444-444444444444',recoveryGeneration:1},
+  f.envelope.decision,f.context)).rejects.toThrow('LEASE_NOT_CURRENT')
+ expect(m.execute).toHaveBeenCalledTimes(1)
+})

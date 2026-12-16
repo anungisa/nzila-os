@@ -28,7 +28,10 @@ function refusal(error: unknown): never {
     if (error.code === 'not_found') throw ApiError.notFound('Tenant exit not found');
     throw ApiError.conflict(error.code);
   }
-  if (error instanceof OrganizationExportError) throw ApiError.conflict(error.code);
+  if (error instanceof OrganizationExportError) {
+    if (error.code === 'export_classification_unavailable') throw ApiError.capabilityUnavailable(error.code);
+    throw ApiError.conflict(error.code);
+  }
   throw error;
 }
 

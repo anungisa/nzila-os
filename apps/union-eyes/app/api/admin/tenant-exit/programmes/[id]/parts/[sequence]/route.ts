@@ -6,6 +6,7 @@
  * is audited. A content receipt is the digest of all parts' bytes concatenated in sequence order.
  */
 import { withApi, ApiError, zUUID } from '@/lib/api/framework';
+import { OrganizationExportError } from '@/lib/tenant-exit/organization-export';
 import { db } from '@/db/db';
 import type { RLSTx } from '@/lib/db/with-rls-context';
 import { readTenantExitPart, TenantExitError } from '@/lib/tenant-exit/programme';
@@ -23,6 +24,7 @@ export const GET = withApi(
       const part = await readTenantExitPart(db as unknown as RLSTx, { organizationId, userId }, params.id, sequence);
       return { sequence: part.sequence, relation: part.relation, sha256: part.sha256, bytesBase64: part.bytes.toString('base64') };
     } catch (error) {
+      if (error instanceof OrganizationExportError && error.code === 'export_classification_unavailable') throw ApiError.capabilityUnavailable(error.code);
       if (error instanceof TenantExitError) {
         if (error.code === 'not_found' || error.code === 'part_not_found') throw ApiError.notFound('Tenant exit part not found');
         throw ApiError.conflict(error.code);

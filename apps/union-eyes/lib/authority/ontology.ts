@@ -69,6 +69,7 @@ export type ResourceType =
   | 'message_thread'
   | 'message_retention'
   | 'council_election'
+  | 'proof_obligation'
 
 export interface ResourceRef {
   type: ResourceType
@@ -355,10 +356,29 @@ export type ResourceFacts =
   | MessageThreadFacts
   | MessageRetentionFacts
   | CouncilElectionFacts
+  | ProofObligationFacts
+
+/** Redacted registry facts only. No envelope, signature, provider credentials or business content. */
+export interface ProofObligationFacts {
+  kind: 'proof_obligation'
+  id: Uuid
+  organizationId: Uuid
+  claimId: Uuid
+  status: 'pending' | 'processing' | 'settled' | 'quarantined'
+  envelopeDigest: string
+  failureCode: string | null
+  attempts: number
+  recoveryGeneration: number
+  lifetimeAttempts: number
+  generationBudget: number
+  activeRecoveryId: Uuid | null
+}
 
 // ── Actions ────────────────────────────────────────────────────────────────
 
 export const ACTIONS = [
+  'proof:inspect',
+  'proof:recover',
   'case:read',
   'case:read_own_submission',
   'case:submit_own_evidence',
