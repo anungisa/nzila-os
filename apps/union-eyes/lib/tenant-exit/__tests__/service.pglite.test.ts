@@ -111,7 +111,7 @@ beforeAll(async () => {
  CREATE TABLE claim_updates(id uuid PRIMARY KEY,update_id uuid,claim_id uuid,update_type text,message text,created_by text,is_internal boolean,visibility_scope text,created_at timestamptz,metadata jsonb);
  CREATE TABLE documents(id uuid PRIMARY KEY,organization_id uuid,title text,name text,uploaded_by text,privacy_label text,status text,deleted_at timestamptz,contains_legal_privilege boolean,contains_medical_sensitive boolean,medical_sensitive boolean,disciplinary_sensitive boolean,member_pii boolean);
  CREATE TABLE document_links(organization_id uuid,document_id uuid,linked_entity_type text,linked_entity_id uuid);
- GRANT SELECT,INSERT ON audit_logs TO union_eyes_runtime;GRANT SELECT ON organizations,claims,claim_updates,ue_authority_delegations,documents,document_links TO union_eyes_runtime;
+ GRANT SELECT,INSERT ON audit_logs TO union_eyes_runtime;GRANT SELECT ON organizations,claims,claim_updates,ue_authority_delegations,documents,document_links TO union_eyes_runtime;GRANT UPDATE ON documents TO union_eyes_runtime;
  INSERT INTO documents VALUES('${restrictedDocument}','${org}','Never include restricted medical title','never-include-restricted.pdf','other-member','team_confidential','active',NULL,false,true,false,false,false),
   ('${workingDocument}','${org}','Never include working title','never-include-working.pdf','other-member','team_confidential','active',NULL,false,false,false,false,false);
  INSERT INTO document_links VALUES('${org}','${restrictedDocument}','case','${caseId}'),('${org}','${workingDocument}','case','${caseId}');
@@ -263,6 +263,70 @@ describe('selected-case tenant exit database components', () => {
       (await run(actor, (tx) => acknowledgeTenantExitTransferIn(tx, actor, request.id, input)))
         .status,
     ).toBe('transfer_recorded')
+  })
+  it('refuses release and transfer acknowledgement after a captured document class grant is revoked', async () => {
+    const request = await create()
+    await run(actor, tx => prepareTenantExitArtifactIn(tx, actor, request.id))
+    const download = await run(actor, tx => downloadTenantExitArtifactIn(tx, actor, request.id))
+    const originalCiphertext = (await pg.query<{ ciphertext: Uint8Array }>(
+      'SELECT ciphertext FROM ue_tenant_exit_artifacts WHERE request_id=$1', [request.id],
+    )).rows[0].ciphertext
+    control.deniedActions.add('case:read_third_party_restricted')
+    await expect(run(actor, tx => downloadTenantExitArtifactIn(tx, actor, request.id)))
+      .rejects.toMatchObject({ kind: 'authority_changed' })
+    await expect(run(actor, tx => acknowledgeTenantExitTransferIn(tx, actor, request.id, {
+      artifactId: download.artifactId, sha256: download.sha256, bytes: download.bytes.length,
+      confirmation: 'downloaded_and_digest_verified', downloadToken: download.downloadToken,
+    }))).rejects.toMatchObject({ kind: 'authority_changed' })
+    expect((await pg.query("SELECT id FROM audit_logs WHERE resource_id=$1 AND action='tenant_exit.request.transfer_recorded'", [request.id])).rows).toHaveLength(0)
+    expect((await pg.query<{ ciphertext: Uint8Array }>(
+      'SELECT ciphertext FROM ue_tenant_exit_artifacts WHERE request_id=$1', [request.id],
+    )).rows[0].ciphertext).toEqual(originalCiphertext)
+    control.deniedActions.clear()
+    expect((await run(actor, tx => downloadTenantExitArtifactIn(tx, actor, request.id))).sha256).toBe(download.sha256)
+  })
+  it('rechecks current canonical classification rather than trusting the captured class', async () => {
+    const request = await create()
+    await run(actor, tx => prepareTenantExitArtifactIn(tx, actor, request.id))
+    control.deniedActions.add('case:read_privileged')
+    await pg.query('UPDATE documents SET contains_legal_privilege=true WHERE id=$1', [workingDocument])
+    try {
+      await expect(run(actor, tx => downloadTenantExitArtifactIn(tx, actor, request.id)))
+        .rejects.toMatchObject({ kind: 'authority_changed' })
+      control.deniedActions.clear()
+      await expect(run(actor, tx => downloadTenantExitArtifactIn(tx, actor, request.id))).resolves.toMatchObject({ artifactId: expect.any(String) })
+    } finally {
+      await pg.query('UPDATE documents SET contains_legal_privilege=false WHERE id=$1', [workingDocument])
+    }
+  })
+  it('refuses an inactive or unlinked document even when case and class grants remain allowed', async () => {
+    const request = await create()
+    await run(actor, tx => prepareTenantExitArtifactIn(tx, actor, request.id))
+    await pg.query("UPDATE documents SET status='inactive' WHERE id=$1", [workingDocument])
+    try {
+      await expect(run(actor, tx => downloadTenantExitArtifactIn(tx, actor, request.id)))
+        .rejects.toMatchObject({ kind: 'authority_changed' })
+    } finally {
+      await pg.query("UPDATE documents SET status='active' WHERE id=$1", [workingDocument])
+    }
+    await pg.query('DELETE FROM document_links WHERE document_id=$1', [workingDocument])
+    try {
+      await expect(run(actor, tx => downloadTenantExitArtifactIn(tx, actor, request.id)))
+        .rejects.toMatchObject({ kind: 'authority_changed' })
+    } finally {
+      await pg.query("INSERT INTO document_links VALUES($1,$2,'case',$3)", [org, workingDocument, caseId])
+    }
+  })
+  it('returns no download receipt when live classification cannot be read', async () => {
+    const request = await create()
+    await run(actor, tx => prepareTenantExitArtifactIn(tx, actor, request.id))
+    await pg.exec('REVOKE SELECT ON documents FROM union_eyes_runtime')
+    try {
+      await expect(run(actor, tx => downloadTenantExitArtifactIn(tx, actor, request.id))).rejects.toThrow()
+      expect((await pg.query("SELECT id FROM audit_logs WHERE action='tenant_exit.artifact.downloaded' AND details->>'requestId'=$1", [request.id])).rows).toHaveLength(0)
+    } finally {
+      await pg.exec('GRANT SELECT ON documents TO union_eyes_runtime')
+    }
   })
   it('rolls preparation back on mandatory audit failure without orphan ciphertext or promoted status', async () => {
     const request = await create()

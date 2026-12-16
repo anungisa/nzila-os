@@ -5,6 +5,7 @@ import { lockAuthorityReadSet } from '@/lib/authority/store/read-lock'
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
 import { readExitCaseProjectionsIn } from './case-projection'
 import { verifyExitPayload } from './payload-verification'
+import { exitDocumentReleaseCurrentIn } from './release-authorization'
 import {
   exitDownloadToken,
   verifyExitDownloadToken,
@@ -498,6 +499,7 @@ async function authorizedArtifact(tx: RLSTx, actor: TenantExitActor, id: string)
   }
   for (const caseId of artifact.included_case_ids)
     if (!(await ensureExport(tx, actor, caseId))) fail('authority_changed')
+  if (!(await exitDocumentReleaseCurrentIn(tx, actor, bytes))) fail('authority_changed')
   return { row: current, artifact, bytes }
 }
 export async function downloadTenantExitArtifactIn(tx: RLSTx, actor: TenantExitActor, id: string) {

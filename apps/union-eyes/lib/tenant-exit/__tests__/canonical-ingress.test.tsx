@@ -1,9 +1,13 @@
 /** Ingress transport port: canonical request establishment/retention and identity propagation only.
  * Actual bearer/session/SQL authority is covered by separate native tests, not fabricated here. */
 import { beforeEach, it, expect, vi } from 'vitest'
+import { Children, isValidElement } from 'react'
+import { TenantExitPanel } from '@/components/tenant-exit/tenant-exit-panel'
+import { ProgrammeReviewPanel } from '@/components/tenant-exit/programme-review-panel'
 const state = vi.hoisted(() => ({
   active: false,
   deny: false,
+  canReviewProgramme: false,
   contexts: 0,
   commits: 0,
   calls: [] as string[],
@@ -51,6 +55,12 @@ vi.mock('@/services/platform-economics/entitlement-guard', () => ({
   requireEntitlement: async () => undefined,
 }))
 vi.mock('@/components/tenant-exit/tenant-exit-panel', () => ({ TenantExitPanel: () => null }))
+vi.mock('@/components/tenant-exit/programme-review-panel', () => ({ ProgrammeReviewPanel: () => null }))
+vi.mock('@/lib/api-auth-guard', () => ({ hasMinRole: async (role: string) => {
+  if (!state.active) throw Error('Programme authority read outside canonical request')
+  if (role !== 'admin') throw Error('Unexpected programme review authority')
+  return state.canReviewProgramme
+} }))
 vi.mock('@/lib/tenant-exit/candidates', () => ({
   exitCandidateCursorSchema: { parse: (v: unknown) => v },
   tenantExitCandidatesIn: async (_tx: unknown, actor: { userId: string }) => {
@@ -101,6 +111,7 @@ const post = (body: unknown) =>
 beforeEach(() => {
   state.active = false
   state.deny = false
+  state.canReviewProgramme = false
   state.contexts = 0
   state.commits = 0
   state.calls = []
@@ -148,10 +159,30 @@ it('handles pre-callback authentication refusal without entering any business tr
 })
 it('binds the server page identity to the same established canonical profile, never the provider subject', async () => {
   const element = await Page({ params: Promise.resolve({ locale: 'fr' }) })
-  expect(element.props.identity).toEqual({ userId: state.canonical, organizationId: state.org })
-  expect(element.props.locale).toBe('fr')
+  const panels = Children.toArray(element.props.children).filter(isValidElement<{ identity: unknown; locale: string }>)
+  expect(panels.map(panel => panel.type)).toEqual([TenantExitPanel])
+  expect(panels[0].props.identity).toEqual({ userId: state.canonical, organizationId: state.org })
+  expect(panels[0].props.locale).toBe('fr')
   expect(state.contexts).toBe(1)
   expect(state.active).toBe(false)
+})
+it('shows programme review only under its gate and binds both panels to the canonical identity', async () => {
+  state.canReviewProgramme = true
+  const element = await Page({ params: Promise.resolve({ locale: 'en-CA' }) })
+  const panels = Children.toArray(element.props.children).filter(isValidElement<{ identity: unknown; locale: string }>)
+  expect(panels.map(panel => panel.type)).toEqual([TenantExitPanel, ProgrammeReviewPanel])
+  for (const panel of panels) {
+    expect(panel.props.identity).toEqual({ userId: state.canonical, organizationId: state.org })
+    expect(panel.props.locale).toBe('en')
+  }
+  expect(state.contexts).toBe(1)
+  expect(state.active).toBe(false)
+})
+it('returns no page content when canonical authentication is refused', async () => {
+  state.deny = true
+  await expect(Page({ params: Promise.resolve({ locale: 'fr' }) })).rejects.toBe(state.denial)
+  expect(state.active).toBe(false)
+  expect(state.commits).toBe(0)
 })
 
 const validTransfer = {

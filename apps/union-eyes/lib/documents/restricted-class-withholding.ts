@@ -147,13 +147,21 @@ interface DocumentClassFactsRow {
 }
 
 /** Canonical class facts of active documents linked to one claim case. Unlinked or inactive ids are absent. */
-async function readLinkedDocumentClassFactsIn(
+export async function readLinkedDocumentClassFactsIn(
   tx: RLSTx,
   organizationId: string,
   caseId: string,
   documentIds: readonly string[],
+  options: { lockDocuments?: boolean } = {},
 ) {
   if (!documentIds.length) return new Map<string, DocumentClassFactsRow>()
+  if (options.lockDocuments) {
+    // As in locateDocumentDownload: mutable documents are locked through release/audit. Canonical links are
+    // append-only and runtime-read-only; row-locking those would require forbidden UPDATE grants.
+    await drizzleExecutor(tx).query(`SELECT id FROM public.documents
+      WHERE organization_id=$1::uuid AND id::text=ANY($2::text[]) ORDER BY id FOR SHARE`,
+    [organizationId, [...documentIds]])
+  }
   const { rows } = await drizzleExecutor(tx).query<DocumentClassFactsRow>(
     `SELECT DISTINCT d.id::text AS id,d.uploaded_by,d.privacy_label::text AS privacy_label,
     COALESCE(d.contains_legal_privilege,false) AS contains_legal_privilege,
