@@ -7,6 +7,7 @@ import { compileTrusteeshipApprovalAuthoritySql } from '../db/auth/trusteeship-a
 import { compilePrivacyNoticeParentAuthoritySql } from '../db/auth/privacy-notice-parent-authority'
 import { compilePrivateGovernanceAuthoritySql } from '../db/auth/private-governance-authority'
 import { compilePrivacyAssessmentCurrentSql } from '../db/auth/privacy-assessment-current-authority'
+import { compilePrivacyNoticeAuditAuthoritySql } from '../db/auth/privacy-notice-audit-authority'
 
 const args = process.argv.slice(2)
 if (args.length > 1 || args.some(arg => arg !== '--check')) throw Error('Only --check is supported')
@@ -17,6 +18,7 @@ const increments = [
   { name: '0136_privacy_notice_parent_authority', source: 'privacy-notice-parent-authority', compile: compilePrivacyNoticeParentAuthoritySql },
   { name: '0137_private_governance_authority', source: 'private-governance-authority', compile: compilePrivateGovernanceAuthoritySql },
   { name: '0138_privacy_assessment_current_authority', source: 'privacy-assessment-current-authority', compile: compilePrivacyAssessmentCurrentSql },
+  { name: '0139_privacy_notice_audit_authority', source: 'privacy-notice-audit-authority', compile: compilePrivacyNoticeAuditAuthoritySql },
 ] as const
 for (const increment of increments) {
   const sql = increment.compile().trim()
