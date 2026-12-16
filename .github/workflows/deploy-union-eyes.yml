@@ -2267,6 +2267,12 @@ jobs:
           case "$BACKEND_DIGEST" in sha256:*) : ;; *) echo "::error::backend image source is not an immutable @sha256 digest: $BACKEND_DIGEST"; exit 1 ;; esac
           echo "Image immutability OK (env=$DEPLOY_ENV): frontend=$FRONTEND_DIGEST backend=$BACKEND_DIGEST"
 
+      - name: Production public-path preflight (UE-PR-01)
+        if: ${{ needs.plan.outputs.environment == 'production' }}
+        run: >-
+          python3 scripts/ops/ue-production-reliability.py
+          --azure --baseline --evidence artifacts/ue-production-preflight.json
+
       - name: Ensure target Container App exists
         run: |
           set -euo pipefail
@@ -3464,3 +3470,21 @@ jobs:
           done
 
           echo "DNS verification passed for $ZONE"
+
+      - name: Production public-path postflight (UE-PR-01)
+        if: ${{ needs.plan.outputs.environment == 'production' }}
+        env:
+          EXPECTED_UE_SHA: ${{ inputs.application_source_sha || github.sha }}
+        run: >-
+          python3 scripts/ops/ue-production-reliability.py
+          --azure --expected-sha "$EXPECTED_UE_SHA"
+          --evidence artifacts/ue-production-postflight.json
+
+      - name: Retain production public-path evidence (UE-PR-01)
+        if: ${{ always() && needs.plan.outputs.environment == 'production' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ue-production-public-path-${{ github.run_id }}
+          path: artifacts/ue-production-*.json
+          if-no-files-found: error
+          retention-days: 90
