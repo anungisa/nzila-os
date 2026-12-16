@@ -103,6 +103,8 @@ export type NarProofAdapterOptions = {
   keyId?: string
   retentionYears?: number
   getPreviousHash: (organizationId: string) => Promise<string | undefined>
+  /** Recheck the caller's live admission immediately before the external write. This does not make provider and ledger writes atomic. */
+  beforePersistImmutableStorage?: () => Promise<void>
   persistImmutableStorage?: (record: NarRecord) => Promise<NarStorageRef>
   persistRecord: (record: NarRecord) => Promise<{ auditRecordId: string }>
   getSigningSecret?: () => Promise<string>

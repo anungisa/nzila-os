@@ -25,6 +25,7 @@ export function createNarProofAdapter(options: NarProofAdapterOptions): Decision
         secret,
       })
 
+      await options.beforePersistImmutableStorage?.()
       const storage = await persistImmutableStorage(narWithoutStorage)
 
       const narRecord = await createNarRecord({
