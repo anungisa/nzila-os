@@ -50,6 +50,7 @@ jobs:
         run: >-
           node --test
           tooling/security/picomatch-repeated-extglob.test.mjs
+          tooling/security/unzipper-sibling-prefix.test.mjs
           tooling/security/npm-bulk-audit.test.mjs
           tooling/security/historical-secret-containment.test.mjs
       - name: Verify SBOM and policy evidence regressions
