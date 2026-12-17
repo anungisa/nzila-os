@@ -1,3 +1,4 @@
+import { INSTRUMENT_ADOPTION_GUARD } from './instrument-approval-authority'
 /** Current source-owned enterprise workflow guards. Registered migration references bind provenance only;
  * installation uses the existing physical-guard compiler and never replays historical SQL. */
 import { CASE_DECISION_GUARDS } from './case-decision-guards'
@@ -20,6 +21,7 @@ import { DECISION_PROOF_OBLIGATION_GUARDS } from './decision-proof-obligation-gu
 import { RETENTION_DECISION_FENCE } from './retention-decision-fence'
 
 export const ENTERPRISE_WORKFLOW_GUARDS: readonly PhysicalGuardContract[] = [
+  INSTRUMENT_ADOPTION_GUARD,
   RETENTION_DECISION_FENCE,
   SUPPORT_GRANT_PREDECESSOR_INCIDENT_GUARD,
   SUPPORT_GRANT_FINAL_PREAUTH_GUARDS,

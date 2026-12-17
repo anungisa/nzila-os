@@ -258,7 +258,8 @@ it('refuses independent-actor adoption and fake or unsatisfied kernel links at a
   expect((await k.as(U.treasurer)(exec => exec.query('SELECT id FROM ue_governance_instrument_versions WHERE id=$1', [pending.versionId]))).rows).toHaveLength(1)
   expect((await k.as(U.member)(exec => exec.query('SELECT content FROM ue_governance_instrument_versions WHERE id=$1', [pending.versionId]))).rows).toHaveLength(0)
   await expect(k.as(U.vp)(exec => exec.query('UPDATE ue_governance_instrument_versions SET approved_by=$1,approved_at=clock_timestamp() WHERE id=$2', [U.treasurer, pending.versionId])))
-    .rejects.toThrow('EXIT_PORTABILITY_EXACT_INDEPENDENT_KERNEL_APPROVAL_REQUIRED')
+    // The new generic current-quorum trigger runs before the portability-specific trigger.
+    .rejects.toThrow('APPROVAL_NOT_SATISFIED: a complete current independent quorum is required')
 })
 
 it('rechecks the current real adopted version and never falls back after governed revocation', async () => {

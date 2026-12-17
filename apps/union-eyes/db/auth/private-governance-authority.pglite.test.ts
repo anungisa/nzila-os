@@ -1,3 +1,4 @@
+import { compileInstrumentApprovalInstallationSql } from './instrument-approval-authority'
 import { compilePrivacyAssessmentCurrentSql, PRIVACY_ASSESSMENT_CURRENT_CATALOG_QUERY, privacyAssessmentCurrentViolations, PRIVACY_ASSESSMENT_CURRENT_POLICY } from './privacy-assessment-current-authority'
 /** Owned synthetic canonical-session/kernel component. Native connections/contention/provider/browser remain separate. */
 import { randomUUID } from 'node:crypto'
@@ -42,7 +43,7 @@ beforeAll(async()=>{
   await db.exec(`SELECT ue_create_direct_org_rls_policy('ue_governance_instrument_versions');GRANT SELECT,INSERT,UPDATE ON ue_governance_instrument_versions TO union_eyes_runtime`)
   for(const relation of PRIVATE_GOVERNANCE_SCOPE)await db.exec(`ALTER TABLE ${relation} OWNER TO ue_v2_owner;ALTER TABLE ${relation} ENABLE ROW LEVEL SECURITY;ALTER TABLE ${relation} FORCE ROW LEVEL SECURITY`)
  })
- await k.asAdmin(()=>db.exec(compilePrivateGovernanceAuthoritySql()))
+ await k.asAdmin(async()=>{await db.exec(compilePrivateGovernanceAuthoritySql());await db.exec(compileInstrumentApprovalInstallationSql())})
  expect(await inspect(),'PRIVATE_SOURCE_POLICY_DEPARSE='+JSON.stringify(await sourceCreatedPolicyDeparses())).toEqual([])
  first=await append();await approve(first)
  // Reproduce the old bare-table visibility with the owned new SELECT boundaries removed in a rolled-back operator transaction.

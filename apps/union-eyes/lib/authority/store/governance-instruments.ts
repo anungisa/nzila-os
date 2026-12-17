@@ -9,8 +9,8 @@
  * Two approval modes:
  *   - `kernel`: appending opens an approval request bound to the exact version. Votes are the kernel's own
  *     `governance:approve` (named approver, or a live executive-office mandate with `approve`; one person one vote;
- *     recusal, adverse party and self-approval refused). Approval needs that request satisfied by an approver who is still
- *     an active member and is not the author.
+ *     recusal, adverse party and self-approval refused). Adoption rechecks the complete current independent quorum,
+ *     including live offices, delegations, memberships and recusals. Later changes never invalidate adopted history.
  *   - `independent_actor`: the representation protocol's existing contract — approved by an active member other than the
  *     author, behind the route's administrator floor.
  *
@@ -25,6 +25,8 @@ import { RESTORATION_RECEIPT_MODE, RESTORATION_RECEIPT_PREFIX, institutionalRest
 import type { EnforcementDeps } from './enforce'
 import { AuthorityStoreError, bindSessionActor, type SqlExecutor } from './executor'
 import { loadIssuanceApproval } from './facts'
+import { INSTRUMENT_ADOPTION_GUARD, INSTRUMENT_APPROVAL_AUTHORITY_CATALOG_QUERY, instrumentApprovalAuthorityViolations } from '@/db/auth/instrument-approval-authority'
+import { physicalGuardViolations } from '@/db/auth/physical-guard-catalog'
 import { openApprovalRequest, requirePrincipals, requireUuids } from './mutations'
 import type { AppointmentAudit } from './steward-appointment'
 
@@ -233,6 +235,14 @@ export async function appendInstrumentVersion(
   return { versionId, version, contentSha256, approvalRequestId }
 }
 
+/** Exact source reader fences the full participant set before any version row lock. */
+async function currentInstrumentApproval(exec: SqlExecutor, org: string, version: string, line: string | null) {
+  if (instrumentApprovalAuthorityViolations((await exec.query(INSTRUMENT_APPROVAL_AUTHORITY_CATALOG_QUERY)).rows).length ||
+      (await physicalGuardViolations(INSTRUMENT_ADOPTION_GUARD, async sql => (await exec.query(sql)).rows)).length)
+    throw new AuthorityStoreError('PRECONDITION', 'STORE_UNAPPLIED: exact instrument approval reader is required')
+  return (await exec.query<{ allowed: boolean }>('SELECT public.ue_instrument_approval_current($1,$2,$3) AS allowed', [org, version, line])).rows[0]?.allowed === true
+}
+
 export async function approveInstrumentVersion(
   exec: SqlExecutor,
   deps: EnforcementDeps,
@@ -256,6 +266,14 @@ export async function approveInstrumentVersion(
     // Match the private capture/DB writer fence before taking a version row lock.
     await exec.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`ue_instrument:${i.organizationId}:${i.kind}:${i.key}`])
   }
+  const candidate = (await exec.query<Row>(`SELECT id,approved_at,approval_request_id FROM public.ue_governance_instrument_versions
+    WHERE organization_id=$1 AND id=$2 AND instrument_kind=$3 AND instrument_key=$4`, [i.organizationId,i.versionId,i.kind,i.key])).rows[0]
+  if (!candidate) throw new AuthorityStoreError('NOT_FOUND', 'instrument version not found in this organization')
+  if (candidate.approved_at) throw new AuthorityStoreError('ALREADY_TERMINAL', 'this version is already approved')
+  if (i.approval === 'independent_actor' && candidate.approval_request_id)
+    throw new AuthorityStoreError('PRECONDITION', 'APPROVAL_NOT_SATISFIED: kernel adoption cannot use independent-actor approval')
+  if (i.approval === 'kernel' && !(await currentInstrumentApproval(exec,i.organizationId,i.versionId,null)))
+    throw new AuthorityStoreError('PRECONDITION', 'APPROVAL_NOT_SATISFIED: a complete independent quorum must remain authorized')
   const row = (
     await exec.query<Row>(
       `SELECT * FROM public.ue_governance_instrument_versions
@@ -289,11 +307,14 @@ export async function approveInstrumentVersion(
     }
     const independent: string[] = []
     for (const line of new Set(approval.approvingLines)) {
-      if (line !== v.authoredBy && (await activeMember(exec, deps, i.organizationId, line))) independent.push(line)
+      if (line !== v.authoredBy && (await activeMember(exec, deps, i.organizationId, line)) &&
+          await currentInstrumentApproval(exec, i.organizationId, v.id, line)) independent.push(line)
     }
-    if (independent.length < 1) throw new AuthorityStoreError('PRECONDITION', 'APPROVAL_NOT_SATISFIED: no independent approver remains an active member')
+    if (independent.length < 1) throw new AuthorityStoreError('PRECONDITION', 'APPROVAL_NOT_SATISFIED: no independent current approving line remains')
     approvedBy = independent.sort()[0]
   }
+  if (i.approval === 'kernel' && !(await currentInstrumentApproval(exec,i.organizationId,v.id,approvedBy)))
+    throw new AuthorityStoreError('PRECONDITION', 'APPROVAL_NOT_SATISFIED: current quorum changed before adoption')
   const updated = (
     await exec.query<Row>(
       `UPDATE public.ue_governance_instrument_versions SET approved_by = $3, approved_at = now()

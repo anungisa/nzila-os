@@ -1,3 +1,4 @@
+import { compileInstrumentApprovalInstallationSql } from '../db/auth/instrument-approval-authority'
 /** Prospective source artefacts only. Does not connect to a database or register a migration. */
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -19,6 +20,7 @@ const increments = [
   { name: '0137_private_governance_authority', source: 'private-governance-authority', compile: compilePrivateGovernanceAuthoritySql },
   { name: '0138_privacy_assessment_current_authority', source: 'privacy-assessment-current-authority', compile: compilePrivacyAssessmentCurrentSql },
   { name: '0139_privacy_notice_audit_authority', source: 'privacy-notice-audit-authority', compile: compilePrivacyNoticeAuditAuthoritySql },
+  { name: '0140_instrument_current_approval', source: 'instrument-approval-authority', compile: compileInstrumentApprovalInstallationSql },
 ] as const
 for (const increment of increments) {
   const sql = increment.compile().trim()

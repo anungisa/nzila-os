@@ -1,3 +1,4 @@
+import { compileInstrumentApprovalInstallationSql } from '../../../db/auth/instrument-approval-authority'
 /** Actual kernel/source SQL on an isolated component engine. Canonical hashed
  * session fixture and real audit writers; no canned authorization decisions.
  * Installation uses the component operator; transferred relation custody does not
@@ -67,6 +68,8 @@ export async function recoveryFixture(installStorage: (db: Awaited<ReturnType<ty
       GRANT UPDATE(approved_by,approved_at) ON ue_governance_instrument_versions TO union_eyes_runtime;`)
     // Match source-owned relation custody while retaining the explicit component installer.
     await db.exec('ALTER SCHEMA public OWNER TO ue_v2_owner; ALTER TABLE public.ue_decision_proof_obligations OWNER TO ue_v2_owner')
+    await db.exec('ALTER TABLE public.ue_governance_instrument_versions OWNER TO ue_v2_owner')
+    await db.exec(compileInstrumentApprovalInstallationSql())
     await db.exec(compileCaseDecisionJsonSql())
     if(options.forwardRecovery) {
       await db.exec(readFileSync(new URL('../../../db/migrations-platform/0133_decision_proof_recovery.sql',import.meta.url),'utf8'))
@@ -102,9 +105,9 @@ export async function recoveryFixture(installStorage: (db: Awaited<ReturnType<ty
     approverIds:[U.vp,U.treasurer].sort()}
   const adoptPolicy=async(content:typeof policyContent)=>{
     const saved=await k.as(U.president)(tx=>appendInstrumentVersion(tx,k.deps,{organizationId:ORG,authorUserId:U.president,kind:'policy',key:'proof-recovery',
-    content,sourceInstrument:'Synthetic component policy',approval:'kernel',namedApproverIds:[U.vp]}, entry=>appendCanonicalAuditLog(asRlsTx(tx),entry)))
+    content,sourceInstrument:'Synthetic component policy',approval:'kernel',namedApproverIds:[U.vp]}, entry=>appendCanonicalAuditLog(asRlsTx(tx),entry).then(()=>undefined)))
   await k.as(U.vp)(tx=>recordApprovalDecision(tx,k.deps,{organizationId:ORG,approvalRequestId:saved.approvalRequestId!,approverUserId:U.vp,decision:'approved'}))
-  await k.as(U.vp)(tx=>approveInstrumentVersion(tx,k.deps,{organizationId:ORG,actorUserId:U.vp,kind:'policy',key:'proof-recovery',versionId:saved.versionId,approval:'kernel'},entry=>appendCanonicalAuditLog(asRlsTx(tx),entry)))
+  await k.as(U.vp)(tx=>approveInstrumentVersion(tx,k.deps,{organizationId:ORG,actorUserId:U.vp,kind:'policy',key:'proof-recovery',versionId:saved.versionId,approval:'kernel'},entry=>appendCanonicalAuditLog(asRlsTx(tx),entry).then(()=>undefined)))
     return saved
   }
   const policy=await adoptPolicy(policyContent)

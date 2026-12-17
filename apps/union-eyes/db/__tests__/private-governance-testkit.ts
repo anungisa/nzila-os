@@ -1,3 +1,4 @@
+import { compileInstrumentApprovalInstallationSql } from '../auth/instrument-approval-authority'
 /** Installs genuine source on an already-owned disposable canonical kernel fixture.
  * No missing table, authentication helper or accepted institutional fact is synthesized here.
  */
@@ -14,6 +15,7 @@ export async function installPrivateGovernanceFixture(db: FixtureDb): Promise<vo
     await db.exec(`ALTER TABLE ${relation} OWNER TO ue_v2_owner;ALTER TABLE ${relation} ENABLE ROW LEVEL SECURITY;ALTER TABLE ${relation} FORCE ROW LEVEL SECURITY`)
   }
   await db.exec(compilePrivateGovernanceAuthoritySql())
+  await db.exec(compileInstrumentApprovalInstallationSql())
   const violations = privateGovernanceAuthorityViolations((await db.query(PRIVATE_GOVERNANCE_CATALOG_QUERY)).rows)
   if (violations.length) throw Error('Source-created private governance fixture differs: ' + violations.join('; '))
 }
