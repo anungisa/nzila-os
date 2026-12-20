@@ -15,7 +15,7 @@ import { inspectStoredInstitutionalMandate } from '../institutional-mandate-sour
 const ceremony = '11111111-1111-4111-8111-111111111111';
 const hash = 'a'.repeat(64);
 const scope = { institutionId: ORG, ceremonyId: ceremony, actorUserId: U.president,
-  approvalRequestId: APPROVAL_ID, governingInstrumentHash: hash, operation: 'vote' as const };
+  approvalRequestId: APPROVAL_ID, workbookId: '22222222-2222-4222-8222-222222222222', assessmentId: '33333333-3333-4333-8333-333333333333', governingInstrumentHash: hash, operation: 'vote' as const };
 const m = mandate({ principalUserId: U.president, grantedBy: U.other,
   kind: 'executive_office', powers: ['oci:vote'], scope: {resourceIds:[ceremony]},
   sourceInstrument:'sha256:'+hash });
@@ -23,7 +23,7 @@ const lock = Object.freeze({});
 function setup(over: Record<string,unknown> = {}) {
   vi.resetAllMocks();
   const row = { actor: U.president, institution: ORG, ...over };
-  const query = vi.fn().mockResolvedValueOnce({rows:[row]}).mockResolvedValueOnce({rows:[{as_of:NOW}]});
+  const query = vi.fn().mockResolvedValueOnce({rows:[row]}).mockResolvedValueOnce({rows:[{as_of:NOW}]}).mockResolvedValueOnce({rows:[{receipt_hash:'b'.repeat(64)}]});
   mocks.lock.mockResolvedValue(lock);
   mocks.load.mockResolvedValue(facts(U.president,['executive'],{mandates:[m]}));
   mocks.assertLock.mockResolvedValue(undefined);
@@ -40,7 +40,8 @@ describe('OCI canonical transaction-scoped mandate source candidate', () => {
       organizationId:ORG,principalUserId:U.president,authenticated:true,
       resource:ref('approval_request',APPROVAL_ID),now:NOW,
     }));
-    expect(mocks.assertLock).toHaveBeenCalledTimes(2);
+    expect(mocks.assertLock).toHaveBeenCalledTimes(4);
+    expect(db.query.mock.calls[2]![1]).toEqual([ORG,scope.workbookId,scope.assessmentId,ceremony,U.president,hash,'vote',m.id]);
     expect(mocks.lock.mock.invocationCallOrder[0]).toBeLessThan(mocks.load.mock.invocationCallOrder[0]!);
   });
   it('refuses missing or different actor and foreign tenant before reading mandate facts', async () => {
@@ -69,5 +70,22 @@ describe('OCI canonical transaction-scoped mandate source candidate', () => {
     await expect(inspectStoredInstitutionalMandate(db,scope)).rejects.toThrow('source unavailable');
     db=setup();mocks.assertLock.mockRejectedValue(new Error('lock lost'));
     await expect(inspectStoredInstitutionalMandate(db,scope)).rejects.toThrow('lock lost');
+  });
+});
+
+describe('OCI canonical inspection requires a current issuance receipt',()=>{
+  it('refuses an otherwise matching mandate when issuance receipt is missing, malformed or ambiguous',async()=>{
+    for(const rows of [[],[{receipt_hash:null}],[{receipt_hash:'invalid'}],[{receipt_hash:'b'.repeat(64)},{receipt_hash:'c'.repeat(64)}]]){
+      const db=setup();
+      db.query.mockReset().mockResolvedValueOnce({rows:[{actor:U.president,institution:ORG}]}).mockResolvedValueOnce({rows:[{as_of:NOW}]}).mockResolvedValueOnce({rows});
+      expect((await inspectStoredInstitutionalMandate(db,scope)).status).toBe('unestablished');
+    }
+  });
+  it('propagates receipt-source failures and rejects loss of lock after receipt inspection',async()=>{
+    let db=setup();
+    db.query.mockReset().mockResolvedValueOnce({rows:[{actor:U.president,institution:ORG}]}).mockResolvedValueOnce({rows:[{as_of:NOW}]}).mockRejectedValueOnce(new Error('receipt source unavailable'));
+    await expect(inspectStoredInstitutionalMandate(db,scope)).rejects.toThrow('receipt source unavailable');
+    db=setup();mocks.assertLock.mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('post-receipt lock lost'));
+    await expect(inspectStoredInstitutionalMandate(db,scope)).rejects.toThrow('post-receipt lock lost');
   });
 });

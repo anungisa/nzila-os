@@ -561,7 +561,7 @@ describe('OCI exact governing instrument and issuance-rule source candidate', ()
 const issueId='a1010101-0101-4101-8101-010101010101';
 const grantId='a2020202-0202-4202-8202-020202020202';
 const issueApproval='a3030303-0303-4303-8303-030303030303';
-async function pinIssuance(over: {holder?:string; powers?:string[]; days?:number; issuer?:string} = {}) {
+async function pinIssuance(over: {holder?:string; powers?:string[]; days?:number; issuer?:string; future?:boolean} = {}) {
   const holder=over.holder??'holder', issuer=over.issuer??'issuer';
   const powers=over.powers??['oci:open','oci:vote'];
   await db.exec('BEGIN');
@@ -570,9 +570,9 @@ async function pinIssuance(over: {holder?:string; powers?:string[]; days?:number
       (id,organization_id,workbook_id,assessment_id,instrument_hash,mandate_id,approval_request_id,
        issuer_user_id,holder_user_id,ceremony_id,powers,effective_at,expires_at)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::text[],
-        date_trunc('milliseconds',transaction_timestamp())+interval '1 minute',
-        date_trunc('milliseconds',transaction_timestamp())+interval '1 minute'+$12::int*interval '1 day')`,
-      [issueId,org,workbook,assessment,instrumentHash,grantId,issueApproval,issuer,holder,ceremony,powers,over.days??30]);
+        date_trunc('milliseconds',transaction_timestamp())+$13::int*interval '1 minute',
+        date_trunc('milliseconds',transaction_timestamp())+$13::int*interval '1 minute'+$12::int*interval '1 day')`,
+      [issueId,org,workbook,assessment,instrumentHash,grantId,issueApproval,issuer,holder,ceremony,powers,over.days??30,over.future?1:0]);
     await db.query(`INSERT INTO public.ue_authority_approval_requests
       (id,organization_id,subject_type,subject_id,status,risk_class,required_approvals,proposed_by,subject_author_id)
       VALUES ($1,$2,'oci_mandate_issuance',$3,'open','high',2,$4,$5)`,[issueApproval,org,issueId,issuer,holder]);
@@ -643,5 +643,54 @@ describe('OCI exact mandate issuance structural receipt candidate',()=>{
     await db.exec('DELETE FROM public.ue_authority_acceptances');await acceptGrant();
     await db.exec("UPDATE public.ue_authority_issuance_rules SET status='retired',retired_at=clock_timestamp()");
     await expect(receipt()).rejects.toThrow(/instrument not current/);
+  });
+});
+
+async function currentReceipt(over: {institution?:string; wb?:string; assess?:string; ceremonyId?:string;
+  actor?:string; source?:string; operation?:string; mandate?:string}={}) {
+  return (await db.query<{receipt_hash:string|null}>(
+    'SELECT oci_ce_candidate.current_mandate_receipt($1,$2,$3,$4,$5,$6,$7,$8) AS receipt_hash',
+    [over.institution??org,over.wb??workbook,over.assess??assessment,over.ceremonyId??ceremony,
+      over.actor??'holder',over.source??instrumentHash,over.operation??'vote',over.mandate??grantId])).rows[0]!.receipt_hash;
+}
+describe('OCI current issuance receipt inspection',()=>{
+  it('requires an existing receipt, exact scope and the specifically conferred operation',async()=>{
+    await pinIssuance();await voteIssuance();await materializeGrant();await acceptGrant();
+    expect(await currentReceipt()).toBeNull();
+    const result=await receipt();
+    const expected=(result.rows[0] as {receipt_hash:string}).receipt_hash;
+    expect(await currentReceipt()).toBe(expected);
+    for(const over of [{institution:other},{wb:other},{assess:other},{ceremonyId:other},
+      {actor:'other-holder'},{source:'f'.repeat(64)},{operation:'record'},{mandate:other}])
+      expect(await currentReceipt(over)).toBeNull();
+  });
+  it('does not treat an accepted future grant as currently effective',async()=>{
+    await pinIssuance({future:true});await voteIssuance();await materializeGrant();await acceptGrant();await receipt();
+    expect(await currentReceipt()).toBeNull();
+  });
+  it('refuses current use after suspension, revocation or source retirement without deleting history',async()=>{
+    await pinIssuance();await voteIssuance();await materializeGrant();await acceptGrant();await receipt();
+    for(const statement of [
+      "UPDATE public.ue_authority_mandates SET status='suspended'",
+      "UPDATE public.ue_authority_mandates SET status='revoked',revoked_at=clock_timestamp()",
+      "UPDATE public.ue_authority_issuance_rules SET status='retired',retired_at=clock_timestamp()",
+    ]){
+      await db.exec('BEGIN');await db.exec(statement);
+      expect(await currentReceipt()).toBeNull();
+      expect((await db.query('SELECT count(*)::int AS n FROM oci_ce_candidate.mandate_issuance_receipts')).rows[0]).toEqual({n:1});
+      await db.exec('ROLLBACK');
+    }
+  });
+  it('detects replacement of an otherwise structurally valid approval vote or acceptance row',async()=>{
+    await pinIssuance();await voteIssuance();await materializeGrant();await acceptGrant();await receipt();
+    await db.exec("UPDATE public.ue_authority_approval_decisions SET id=gen_random_uuid() WHERE approver_user_id='voter-a'");
+    expect(await currentReceipt()).toBeNull();
+  });
+  it('refuses a missing or replaced acceptance after receipt recording',async()=>{
+    await pinIssuance();await voteIssuance();await materializeGrant();await acceptGrant();await receipt();
+    await db.exec('DELETE FROM public.ue_authority_acceptances');
+    expect(await currentReceipt()).toBeNull();
+    await acceptGrant();
+    expect(await currentReceipt()).toBeNull();
   });
 });
