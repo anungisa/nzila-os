@@ -117,3 +117,29 @@ describe('readStabilizationTrajectory', () => {
     expect(r.statement).not.toMatch(BLAME);
   });
 });
+
+
+describe('CE-09 — withheld longitudinal envelope must not leak analytical fields', () => {
+  it('suppresses every derived field and the downstream contributing count', () => {
+    const r = runLongitudinalStabilizationRuntime({
+      ...baseInput,
+      ledger: { totalInterventionEvents: 4, distinctWorkflowParticipations: 3, irreversiblyRatifiedCount: 3, regressedCount: 0 },
+    });
+    expect(r).toMatchObject({ kFloorMet: false, contributingInputs: [], evolutionDirection: 'unknown',
+      maturityCurrentStage: 'unknown', ledgerDirection: 'unknown' });
+    expect(readStabilizationTrajectory(r).contributingInputCount).toBe(0);
+  });
+
+  it('cannot lower the minimum floor or bypass it with malformed counts', () => {
+    const ledger = { totalInterventionEvents: 4, distinctWorkflowParticipations: 4, irreversiblyRatifiedCount: 4, regressedCount: 0 };
+    for (const kAnonymityFloor of [0, 1, -1, NaN, Infinity, 2.5]) {
+      expect(runLongitudinalStabilizationRuntime({ ...baseInput, ledger, kAnonymityFloor }).kFloorMet).toBe(false);
+    }
+    for (const badLedger of [
+      { ...baseInput.ledger, totalInterventionEvents: Infinity },
+      { ...baseInput.ledger, distinctWorkflowParticipations: 11 },
+      { ...baseInput.ledger, regressedCount: -1 },
+      { ...baseInput.ledger, irreversiblyRatifiedCount: 11 },
+    ]) expect(runLongitudinalStabilizationRuntime({ ...baseInput, ledger: badLedger }).kFloorMet).toBe(false);
+  });
+});
