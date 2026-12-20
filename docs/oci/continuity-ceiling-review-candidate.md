@@ -418,3 +418,26 @@ separate institutional review. Independent current anchor distribution,
 fork resolution, actual recovery tests before adoption, key custody
 transition and retention remain mandatory external gates. No destructive
 changes, scoring changes, merge or production activation.
+
+
+## C01.5 — complete pinned custody lineage and fork disposition
+
+At 74f78a03 exact-head job 156290979633 passed 24/24 quorum and rotation
+cases; encrypted custody job 156290979615 passed. The inherited OCI and
+R51–55 jobs were still running at preparation; a separate child branch
+preserves parent diagnostics. The new candidate checks every independently
+pinned history record against its exact filename/hash, single genesis,
+predecessor and consecutive generation, exact key replacement and
+cumulative retired-key transition. It rejects stale ancestors as current
+head, missing predecessors, duplicate genesis, invalid transitions and
+unresolved competing terminal heads. An optional separately authenticated
+resolution must pin the entire declared inventory, chosen terminal head,
+every other terminal head and opaque authority reference. A selected head
+retaining a key reported compromised in any declared branch is refused.
+Managed recovery can require this full-history proof at both stages; the
+existing standalone modes are not policy-enforcing. Sixteen synthetic
+lineage/CLI/managed-anchor tests raise the targeted inventory to 225;
+separate exact-head execution required. No automatic adjudication, signer
+authority, completeness beyond the trusted inventory, atomic publication,
+distributed freshness, live key custody or independent verdict is claimed.
+No production activation, destructive operations or canonical scoring change.

@@ -189,3 +189,47 @@ Cryptographic rotation cannot retract old distributed ciphertext, private
 keys, decrypted plaintext or previously unwrapped inner envelopes. Preserve
 the prior audit chain; do not claim historical cryptographic revocation.
 The candidate supports at most 1,000 generations for one content checkpoint.
+
+
+## Complete pinned custody lineage and explicit fork disposition (candidate)
+
+Retain every custody record in a private, quiescent history directory as
+`<sha256-of-exact-record-bytes>.json`. The institution must independently
+authenticate and retain the current history inventory commitment, current
+head hash and content checkpoint. The inventory commitment is SHA-256 of the
+UTF-8 compact JSON array `["oci-custody-history-v1",sorted_record_hashes]`.
+The sorted list contains every distinct record hash in the declared
+inventory, including superseded and competing records. The verifier
+requires exact file names, bytes, one genesis, all predecessors, consecutive
+generations, valid key changes and cumulative retirement. A record can be a
+valid successor without being the institution's adopted successor.
+
+```sh
+python3 -I offline-quorum.py inspect-lineage --checkpoint checkpoint.json --custody-hash CURRENT_HEAD --history private-history --history-hash AUTHENTICATED_HISTORY_HASH
+```
+
+If there are competing terminal heads, no automatic resolution is allowed.
+The institution must separately establish competent authority and authenticate
+the exact bytes of a resolution JSON object with fields `version` (1.0.0),
+`checkpoint` (the existing normalized content checkpoint), `inventoryHash`,
+`selectedHead`, `rejectedHeads` (sorted, exactly all other terminal hashes),
+and `authorityRef` (opaque institutional decision reference). Include
+`--resolution resolution.json --resolution-hash AUTHENTICATED_RESOLUTION_HASH`.
+A selected head retaining a fingerprint reported compromised in any
+declared branch is refused even with a resolution; prepare a further
+replacement on the selected lineage and obtain a new disposition. A change
+to the inventory invalidates the resolution. This is conservative
+engineering policy, not canonical OCI doctrine or legal authority.
+
+For full-history managed unwrap/recover, retain the prior
+`--custody-record` and `--custody-hash` arguments and additionally supply
+`--history` and `--history-hash` (and both resolution arguments when
+required). Validate at both stages. The prior candidate modes without a
+history are not full-lineage checks. This inspector does not authenticate
+the expected values, discover an omitted record absent from the trusted
+inventory, establish signature validity, publish the institutional decision,
+or provide a distributed consensus or atomic current-anchor store. Separate
+institutional custody, complete inventory capture, lawful adjudication,
+independent signing/publication and rollback-resistant distribution remain
+required. No files are removed or altered by lineage inspection. The
+candidate bounds the history to 1,000 records and 64 MiB.
