@@ -46,3 +46,14 @@ CREATE TABLE public.ue_authority_approval_requests (
   required_approvals int NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
   decided_at timestamptz
 );
+
+-- Canonical issuance-rule columns needed for source provenance. Fixture rows
+-- are synthetic, not real rule adoption or authority issuance.
+CREATE TABLE public.ue_authority_issuance_rules (
+  id uuid PRIMARY KEY, organization_id uuid NOT NULL, domain text NOT NULL,
+  operation text NOT NULL, version integer NOT NULL, status text NOT NULL,
+  source_instrument text NOT NULL, drafted_by text NOT NULL, approved_by text[] NOT NULL,
+  activated_at timestamptz, retired_at timestamptz, allowed_powers text[] NOT NULL,
+  required_independent_approvals integer NOT NULL, requires_acceptance boolean NOT NULL,
+  max_term_days integer, issuer_mandate_kind text, issuer_mandate_power text
+);

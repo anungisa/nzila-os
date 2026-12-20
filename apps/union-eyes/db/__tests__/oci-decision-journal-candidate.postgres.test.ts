@@ -14,12 +14,15 @@ const ddl = readFileSync(resolve(__dirname,'../qualification/oci-decision-journa
 const org='11111111-1111-4111-8111-111111111111', workbook='22222222-2222-4222-8222-222222222222';
 const assessment='33333333-3333-4333-8333-333333333333', subject='44444444-4444-4444-8444-444444444444';
 const doc='abababab-abab-4bab-8bab-abababababab', candidate='a'.repeat(64), content='b'.repeat(64);
+const instrumentDocument='acacacac-acac-4cac-8cac-acacacacacac', instrumentContent='d'.repeat(64);
 const manifest=[[doc,1,content]];
+const issuanceRule='adadadad-adad-4dad-8dad-adadadadadad';
 const digest=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const consent={noticeVersion:'ue-workbook-persistence-2026-11-09',purposes:['persist','process','share','checkout'],
   granted:true,grantedAt:'2026-12-01T12:00:00.000Z',withdrawnAt:null};
 const consentHash=digest(['oci.workbook-consent.v1',org,workbook,consent.noticeVersion,[...consent.purposes].sort(),true,consent.grantedAt,null]);
 const evidenceHash=digest(['1.0.0','oci.evidence-bundle',org,workbook,assessment,candidate,manifest]);
+const instrumentHash=digest(['1.0.0','oci.governing-instrument',org,workbook,assessment,instrumentDocument,1,instrumentContent,issuanceRule,1]);
 
 describe.skipIf(!url)('OCI isolated journal on native PostgreSQL',()=>{
   const database='ue_oci_'+randomUUID().replaceAll('-','');
@@ -55,7 +58,18 @@ describe.skipIf(!url)('OCI isolated journal on native PostgreSQL',()=>{
     await setup.query('INSERT INTO public.icra_assessments VALUES ($1,$2)',[assessment,org]);
     await setup.query('INSERT INTO public.documents(id,organization_id) VALUES ($1,$2)',[doc,org]);
     await setup.query('INSERT INTO public.document_versions(organization_id,document_id,version_no,content_hash) VALUES ($1,$2,1,$3)',[org,doc,content]);
+  await setup.query('INSERT INTO public.documents(id,organization_id) VALUES ($1,$2)', [instrumentDocument,org]);
+  await setup.query('INSERT INTO public.document_versions(organization_id,document_id,version_no,content_hash) VALUES ($1,$2,1,$3)',[org,instrumentDocument,instrumentContent]);
+  await setup.query(`INSERT INTO public.ue_authority_issuance_rules
+    (id,organization_id,domain,operation,version,status,source_instrument,drafted_by,approved_by,activated_at,
+     allowed_powers,required_independent_approvals,requires_acceptance,max_term_days,issuer_mandate_kind,issuer_mandate_power)
+    VALUES ($1,$2,'executive_office','issue',1,'active',$3,'drafter',ARRAY['reviewer-a','reviewer-b'],clock_timestamp(),
+      ARRAY['oci:open','oci:vote','oci:record','oci:resolve_recourse'],2,true,90,'executive_office','oci:issue')`,
+    [issuanceRule,org,'sha256:'+instrumentContent]);
     await setup.query(ddl);
+  await setup.query(`INSERT INTO oci_ce_candidate.governing_instruments
+    (organization_id,workbook_id,assessment_id,document_id,document_version,content_hash,rule_id,rule_version)
+    VALUES ($1,$2,$3,$4,1,$5,$6,1)`,[org,workbook,assessment,instrumentDocument,instrumentContent,issuanceRule]);
     await setup.query('INSERT INTO oci_ce_candidate.evidence_bundles(organization_id,workbook_id,assessment_id,candidate_hash,manifest) VALUES ($1,$2,$3,$4,$5::jsonb)',[org,workbook,assessment,candidate,JSON.stringify(manifest)]);
     await setup.query('INSERT INTO oci_ce_candidate.subjects(id,organization_id,workbook_id,assessment_id,candidate_hash,evidence_hash) VALUES ($1,$2,$3,$4,$5,$6)',[subject,org,workbook,assessment,candidate,evidenceHash]);
   });
@@ -65,7 +79,7 @@ describe.skipIf(!url)('OCI isolated journal on native PostgreSQL',()=>{
     try{
       await setup.query(`INSERT INTO oci_ce_candidate.ceremonies
         (id,organization_id,subject_id,approval_request_id,expected_count,expected_head,decision,consent_hash,instrument_hash,rationale_hash)
-        VALUES ($1,$2,$3,$4,0,NULL,'adopted',$5,$6,$7)`,[ceremony,org,subject,approval,consentHash,'d'.repeat(64),'e'.repeat(64)]);
+        VALUES ($1,$2,$3,$4,0,NULL,'adopted',$5,$6,$7)`,[ceremony,org,subject,approval,consentHash,instrumentHash,'e'.repeat(64)]);
       await setup.query(`INSERT INTO public.ue_authority_approval_requests
         (id,organization_id,subject_type,subject_id,status,risk_class,required_approvals)
         VALUES ($1,$2,'oci_decision_subject',$3,'open','high',2)`,[approval,org,ceremony]);

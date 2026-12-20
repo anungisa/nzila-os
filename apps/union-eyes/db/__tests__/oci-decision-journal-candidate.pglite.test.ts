@@ -39,7 +39,13 @@ const consentHash = createHash('sha256').update(JSON.stringify([
   'oci.workbook-consent.v1', org, workbook, consent.noticeVersion,
   [...consent.purposes].sort(), true, consent.grantedAt, null,
 ])).digest('hex');
-const instrumentHash = 'd'.repeat(64);
+const instrumentDocument = 'acacacac-acac-4cac-8cac-acacacacacac';
+const instrumentContent = 'd'.repeat(64);
+const issuanceRule = 'adadadad-adad-4dad-8dad-adadadadadad';
+const instrumentHash = createHash('sha256').update(JSON.stringify([
+  '1.0.0','oci.governing-instrument',org,workbook,assessment,
+  instrumentDocument,1,instrumentContent,issuanceRule,1,
+])).digest('hex');
 const rationaleHash = 'e'.repeat(64);
 let db: PGlite;
 
@@ -51,7 +57,18 @@ beforeEach(async () => {
   await db.query('INSERT INTO public.icra_assessments VALUES ($1,$2)', [assessment, org]);
   await db.query('INSERT INTO public.documents(id,organization_id) VALUES ($1,$2)', [evidenceDocument,org]);
   await db.query('INSERT INTO public.document_versions(organization_id,document_id,version_no,content_hash) VALUES ($1,$2,1,$3)',[org,evidenceDocument,evidenceVersion]);
+  await db.query('INSERT INTO public.documents(id,organization_id) VALUES ($1,$2)', [instrumentDocument,org]);
+  await db.query('INSERT INTO public.document_versions(organization_id,document_id,version_no,content_hash) VALUES ($1,$2,1,$3)',[org,instrumentDocument,instrumentContent]);
+  await db.query(`INSERT INTO public.ue_authority_issuance_rules
+    (id,organization_id,domain,operation,version,status,source_instrument,drafted_by,approved_by,activated_at,
+     allowed_powers,required_independent_approvals,requires_acceptance,max_term_days,issuer_mandate_kind,issuer_mandate_power)
+    VALUES ($1,$2,'executive_office','issue',1,'active',$3,'drafter',ARRAY['reviewer-a','reviewer-b'],clock_timestamp(),
+      ARRAY['oci:open','oci:vote','oci:record','oci:resolve_recourse'],2,true,90,'executive_office','oci:issue')`,
+    [issuanceRule,org,'sha256:'+instrumentContent]);
   await db.exec(ddl);
+  await db.query(`INSERT INTO oci_ce_candidate.governing_instruments
+    (organization_id,workbook_id,assessment_id,document_id,document_version,content_hash,rule_id,rule_version)
+    VALUES ($1,$2,$3,$4,1,$5,$6,1)`,[org,workbook,assessment,instrumentDocument,instrumentContent,issuanceRule]);
 });
 afterEach(async () => { vi.unstubAllEnvs(); await db.close(); });
 
@@ -64,14 +81,14 @@ async function seedSubject() {
     VALUES ($1,$2,$3,$4,$5,$6)`, [subject, org, workbook, assessment, candidateHash, evidenceBundleHash]);
 }
 
-async function propose(id = ceremony, request = approval, decision = 'adopted', count = 0, head: string | null = null) {
+async function propose(id = ceremony, request = approval, decision = 'adopted', count = 0, head: string | null = null, sourceHash = instrumentHash) {
   await db.exec('BEGIN');
   try {
     await db.query(`INSERT INTO oci_ce_candidate.ceremonies
       (id, organization_id, subject_id, approval_request_id, expected_count, expected_head,
        decision, consent_hash, instrument_hash, rationale_hash)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-      [id, org, subject, request, count, head, decision, consentHash, instrumentHash, rationaleHash]);
+      [id, org, subject, request, count, head, decision, consentHash, sourceHash, rationaleHash]);
     await db.query(`INSERT INTO public.ue_authority_approval_requests
       (id, organization_id, subject_type, subject_id, status, risk_class, required_approvals)
       VALUES ($1,$2,'oci_decision_subject',$3,'open','high',2)`, [request, org, id]);
@@ -405,9 +422,9 @@ describe('OCI evidence custody and existing atomic audit qualification', () => {
       "UPDATE public.documents SET status='archived'",
       "UPDATE public.documents SET organization_id='"+other+"'",
     ]) {
-      await db.exec(statement);
+      await db.query(statement + ' WHERE id=$1',[evidenceDocument]);
       await expect(seedSubject()).rejects.toThrow();
-      await db.query("UPDATE public.documents SET privacy_label='public_internal', contains_pii=false, status='active', organization_id=$1",[org]);
+      await db.query("UPDATE public.documents SET privacy_label='public_internal', contains_pii=false, status='active', organization_id=$1 WHERE id=$2",[org,evidenceDocument]);
     }
     await db.query('INSERT INTO public.case_documents(organization_id,document_id) VALUES ($1,$2)',[org,evidenceDocument]);
     await expect(seedSubject()).rejects.toThrow();
@@ -483,5 +500,60 @@ describe('OCI evidence custody and existing atomic audit qualification', () => {
     const row = (await db.query<{details:{eventHash:string},content_hash:string}>('SELECT details,content_hash FROM public.audit_logs')).rows[0]!;
     expect(row.content_hash).toMatch(/^[a-f0-9]{64}$/);
     expect((await db.query('SELECT head_hash FROM oci_ce_candidate.subjects')).rows[0]).toEqual({head_hash:row.details.eventHash});
+  });
+});
+
+describe('OCI exact governing instrument and issuance-rule source candidate', () => {
+  it('pins the instrument document version and adopted rule, refusing arbitrary digest or mutation', async () => {
+    await seedSubject();
+    expect((await db.query('SELECT instrument_hash FROM oci_ce_candidate.governing_instruments')).rows).toEqual([{instrument_hash:instrumentHash}]);
+    await expect(propose(ceremony,approval,'adopted',0,null,'f'.repeat(64))).rejects.toThrow();
+    await expect(db.exec('DELETE FROM oci_ce_candidate.governing_instruments')).rejects.toThrow();
+    await expect(db.exec('TRUNCATE oci_ce_candidate.governing_instruments')).rejects.toThrow();
+    await propose();
+    await satisfy();
+    await record();
+  });
+  it('refuses foreign, unadopted, self-approved or structurally inadequate issuance rules', async () => {
+    await seedSubject();
+    for (const statement of [
+      "UPDATE public.ue_authority_issuance_rules SET status='draft'",
+      "UPDATE public.ue_authority_issuance_rules SET organization_id='"+other+"'",
+      "UPDATE public.ue_authority_issuance_rules SET approved_by=ARRAY['drafter','reviewer-b']",
+      "UPDATE public.ue_authority_issuance_rules SET required_independent_approvals=1",
+      "UPDATE public.ue_authority_issuance_rules SET source_instrument='unbound citation'",
+      "UPDATE public.ue_authority_issuance_rules SET allowed_powers=ARRAY['approve']",
+    ]) {
+      await db.exec('BEGIN');
+      await db.exec(statement);
+      const verdict=await db.query<{current:boolean}>('SELECT oci_ce_candidate.instrument_current($1,$2,$3,$4) AS current',[org,workbook,assessment,instrumentHash]);
+      expect(verdict.rows[0]!.current).toBe(false);
+      await db.exec('ROLLBACK');
+    }
+  });
+  it('refuses recording when an issuance rule retires after approval', async () => {
+    await seedSubject();
+    await propose();
+    await satisfy();
+    await db.exec("UPDATE public.ue_authority_issuance_rules SET status='retired',retired_at=clock_timestamp()");
+    await expect(record()).rejects.toThrow(/instrument not current/);
+    expect((await db.query('SELECT event_count FROM oci_ce_candidate.subjects')).rows[0]).toEqual({event_count:0});
+  });
+  it('withholds disclosure after the governing instrument version changes and preserves protective dispute', async () => {
+    await seedSubject();await propose();await satisfy();
+    const first=(await record()).rows[0]!;
+    await db.query('INSERT INTO public.document_versions(organization_id,document_id,version_no,content_hash) VALUES ($1,$2,2,$3)',[org,instrumentDocument,'f'.repeat(64)]);
+    expect(await readPosture()).toBe('instrument_unestablished');
+    const c='77777777-7777-4777-8777-777777777777', a='88888888-8888-4888-8888-888888888888';
+    await propose(c,a,'disputed',1,first.event_hash);await satisfy(a);await record(c);
+    expect(await readPosture()).toBe('not_adopted');
+  });
+  it('refuses recourse release if the underlying issuance rule is retired after approval', async () => {
+    const { first, final }=await reconsidered();
+    await proposeRelease(first.event_hash,final.event_hash);await satisfy(resolutionApproval);
+    await db.query("UPDATE public.ue_authority_reviews SET status='closed' WHERE id=$1",[review]);
+    await db.exec("UPDATE public.ue_authority_issuance_rules SET status='retired',retired_at=clock_timestamp()");
+    await expect(release()).rejects.toThrow(/instrument not current/);
+    expect(await readPosture()).toBe('recourse_held');
   });
 });
