@@ -1093,8 +1093,35 @@ def verify_convergence(args,checkpoint,root,left,right,selected,adjudication,adj
             "externalRegistryFreshnessVerified":False,"obligationsResolved":False,"institutionalAuthorityVerified":False}
 
 
-def adjudicate_fork(args,checkpoint,converge=False):
+def build_epoch_candidate(args,checkpoint,root):
+    # This seam is reachable only after complete independent fork/charter
+    # verification. The genesis has its own incoming quorum signatures.
+    charter=core.read_regular(root/"convergence.json",core.MAX_CHECKPOINT)
+    core.require(core.sha(charter)==args.convergence_hash and core.digest(args.epoch_genesis_hash))
+    transport_preflight(args.epoch_genesis)
+    raw=core.read_regular(args.epoch_genesis/"publication.json",core.MAX_CHECKPOINT)
+    core.require(core.sha(raw)==args.epoch_genesis_hash)
+    event=core.parse_json(raw)
+    core.require(type(event) is dict and event.get("version")=="2.0.0"
+                 and event.get("sequence")==1 and event.get("previousPublicationHash")==custody_publication.ZERO
+                 and event.get("authorityRef")==custody_publication.EPOCH_MARKER+args.convergence_hash
+                 and event.get("signingPolicyHash")==args.new_policy_hash)
+    store=root/"epoch.sqlite"
+    custody_publication.initialize_epoch(core,store,charter,args.convergence_hash,args.epoch_genesis_hash)
+    transport_event(args.epoch_genesis,args.epoch_genesis_hash,checkpoint,store,custody_publication.ZERO)
+    state=custody_publication.inspect(core,store,args.epoch_genesis_hash,checkpoint_pin(checkpoint),
+                                     args.new_policy_hash,history_commitment)
+    core.require(state.get("epoch")==args.convergence_hash and state["sequence"]==1
+                 and state["standing"] is None)
+    return {"epochHash":args.convergence_hash,"genesisHash":args.epoch_genesis_hash,
+            "signingPolicyHash":args.new_policy_hash,"journalHash":core.sha(core.read_regular(store,custody_publication.MAX_DB)),
+            "localRetirementEnforced":True,"priorGrantsImported":False,"priorMandatesImported":False,
+            "externalAuthorityActivated":False,"portableEpochReplayQualified":False}
+
+
+def adjudicate_fork(args,checkpoint,converge=False,activate=False):
     """Preserve both independently replayed branches; no authority activation."""
+    core.require(not activate or converge)
     core.require(all(core.digest(x) for x in (args.genesis_policy_hash,args.decision_hash,args.adjudicator_policy_hash))
                  and core.ref(args.mandate_ref))
     raw=core.read_regular(args.decision,core.MAX_CHECKPOINT)
@@ -1137,13 +1164,15 @@ def adjudicate_fork(args,checkpoint,converge=False):
         custody_signatures.verify_detached(core,keys,signers,raw,signature_paths)
         core.write_exclusive(root/"decision.json",raw)
         convergence=verify_convergence(args,checkpoint,root,left,right,selected,decision,signers,keys) if converge else None
-        receipt=core.json_bytes({"version":"1.0.0","status":"post_fork_convergence_candidate" if converge else "fork_adjudication_candidate",
+        epoch=build_epoch_candidate(args,checkpoint,root) if activate else None
+        receipt=core.json_bytes({"version":"1.0.0","status":"local_authority_epoch_candidate" if activate else ("post_fork_convergence_candidate" if converge else "fork_adjudication_candidate"),
                 "decisionHash":args.decision_hash,"commonAnchor":comparison["commonAnchor"],
                 "branches":descriptors,"selectedPublicationHash":decision["selectedPublicationHash"],
                 "leftJournalHash":core.sha(core.read_regular(root/"left.sqlite",custody_publication.MAX_DB)),
                 "rightJournalHash":core.sha(core.read_regular(root/"right.sqlite",custody_publication.MAX_DB)),
                 "authorityActivated":False,"releaseStateReconciled":False,"institutionalAuthorityVerified":False,
-                **({"convergence":convergence} if converge else {})})
+                **({"convergence":convergence} if converge else {}),
+                **({"epoch":epoch} if activate else {})})
         # Exclusive dossier; completion marker last. Never replace a journal
         # or discard a losing history. An interrupted dossier is incomplete.
         args.destination.mkdir(mode=0o700)
@@ -1151,7 +1180,10 @@ def adjudicate_fork(args,checkpoint,converge=False):
             os.link(path,args.destination/path.name)
         core.write_exclusive(args.destination/"receipt.json",receipt)
     print("Signed convergence candidate preserved: "+args.convergence_hash if converge else "Signed fork adjudication candidate preserved: "+args.decision_hash)
-    print("Both histories retained. No journal adoption, release-state reconciliation or authority activation performed.")
+    if activate:
+        print("Local epoch candidate created with enforced prior-key retirement. No external activation or prior grant/mandate import.")
+    else:
+        print("Both histories retained. No journal adoption, release-state reconciliation or authority activation performed.")
 
 
 def main():
@@ -1275,7 +1307,7 @@ def main():
     prepare.add_argument("--previous-revocation-checkpoint",type=Path)
     prepare.add_argument("--previous-revocation-hash")
     prepare.add_argument("--destination",required=True,type=Path)
-    for mode in ("adjudicate-fork","converge-fork"):
+    for mode in ("adjudicate-fork","converge-fork","create-authority-epoch"):
         fork=commands.add_parser(mode)
         fork.add_argument("--checkpoint",required=True,type=Path)
         fork.add_argument("--genesis-policy-hash",required=True)
@@ -1291,7 +1323,7 @@ def main():
         fork.add_argument("--adjudicator-public-keys",required=True,type=Path)
         fork.add_argument("--adjudicator-signature",required=True,type=Path,action="append")
         fork.add_argument("--destination",required=True,type=Path)
-        if mode=="converge-fork":
+        if mode in ("converge-fork","create-authority-epoch"):
             for side in ("left","right"):
                 fork.add_argument("--"+side+"-revocation-checkpoint",required=True,type=Path)
                 fork.add_argument("--"+side+"-revocation-hash",required=True)
@@ -1305,6 +1337,9 @@ def main():
             fork.add_argument("--new-policy-hash",required=True)
             fork.add_argument("--new-public-keys",required=True,type=Path)
             fork.add_argument("--new-signature",required=True,type=Path,action="append")
+        if mode=="create-authority-epoch":
+            fork.add_argument("--epoch-genesis",required=True,type=Path)
+            fork.add_argument("--epoch-genesis-hash",required=True)
     args = parser.parse_args()
     os.umask(0o077)
     try:
@@ -1337,6 +1372,8 @@ def main():
             adjudicate_fork(args,checkpoint)
         elif args.mode == "converge-fork":
             adjudicate_fork(args,checkpoint,converge=True)
+        elif args.mode == "create-authority-epoch":
+            adjudicate_fork(args,checkpoint,converge=True,activate=True)
         elif args.mode == "publish":
             core.require(args.history is not None and all(getattr(args,name,None) is not None for name in SIGNATURE_OPTIONS))
             digest=publish_with_evidence(args,checkpoint)

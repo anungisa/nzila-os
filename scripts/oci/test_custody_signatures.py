@@ -795,6 +795,98 @@ class SignatureTests(unittest.TestCase):
     def test_convergence_missing_adjudicator_quorum_refused(self):
         args,_=self.convergence_fixture();args.convergence_adjudicator_signature=args.convergence_adjudicator_signature[:1]
         with self.assertRaises(ValueError):q.adjudicate_fork(args,PIN,converge=True)
+    def epoch_fixture(self):
+        import shutil
+        args,event=self.convergence_fixture()
+        genesis=self.dir/"epoch-genesis";genesis.mkdir()
+        shutil.copytree(args.left_transport/"0002"/"history",genesis/"history")
+        current=genesis/"current";current.mkdir()
+        shutil.copyfile(args.new_policy,current/"policy.json")
+        shutil.copyfile(args.new_public_keys,current/"public.gpg")
+        record={"version":"2.0.0","purpose":"oci-custody-publication","checkpoint":PIN,
+                "signingPolicyHash":args.new_policy_hash,"custodyHead":event["custodyHead"],
+                "historyHash":event["historyHash"],"resolutionHash":event["resolutionHash"],
+                "authorityRef":q.custody_publication.EPOCH_MARKER+args.convergence_hash,
+                "sequence":1,"previousPublicationHash":"0"*64}
+        args.epoch_genesis=genesis
+        self.sign_epoch_genesis(args,record)
+        return args,record
+    def sign_epoch_genesis(self,args,record):
+        path=args.epoch_genesis/"publication.json";path.write_bytes(core.json_bytes(record))
+        args.epoch_genesis_hash=core.sha(path.read_bytes())
+        for i,sig in enumerate(self.sign_convergence_bytes(path,self.keys[9:11],"epoch"),1):
+            (args.epoch_genesis/"current"/("signature-%d.sig"%i)).write_bytes(sig.read_bytes())
+    def test_epoch_candidate_creates_separate_guarded_journal(self):
+        args,_=self.epoch_fixture();q.adjudicate_fork(args,PIN,converge=True,activate=True)
+        receipt=core.parse_json((args.destination/"receipt.json").read_bytes())
+        store=args.destination/"epoch.sqlite"
+        state=q.custody_publication.inspect(core,store,args.epoch_genesis_hash,PIN,args.new_policy_hash,q.history_commitment)
+        self.assertEqual(state["epoch"],args.convergence_hash)
+        self.assertIsNone(state["standing"])
+        self.assertFalse(receipt["epoch"]["priorGrantsImported"])
+        self.assertFalse(receipt["authorityActivated"])
+        self.assertTrue((args.destination/"left.sqlite").exists())
+        self.assertTrue((args.destination/"right.sqlite").exists())
+    def test_epoch_wrong_charter_binding_refused(self):
+        args,record=self.epoch_fixture();record["authorityRef"]="oci-epoch:"+"e"*64
+        self.sign_epoch_genesis(args,record)
+        with self.assertRaises(ValueError):q.adjudicate_fork(args,PIN,converge=True,activate=True)
+        self.assertFalse(args.destination.exists())
+    def test_epoch_missing_genesis_quorum_refused(self):
+        args,_=self.epoch_fixture();(args.epoch_genesis/"current"/"signature-2.sig").unlink()
+        with self.assertRaises(ValueError):q.adjudicate_fork(args,PIN,converge=True,activate=True)
+        self.assertFalse(args.destination.exists())
+    def test_epoch_genesis_plain_journal_refused(self):
+        args,_=self.epoch_fixture();store=self.dir/"plain.sqlite";q.custody_publication.initialize(core,store)
+        with self.assertRaises(ValueError):q.transport_event(args.epoch_genesis,args.epoch_genesis_hash,PIN,store,"0"*64)
+    def test_epoch_boundary_deletion_detected(self):
+        import sqlite3
+        args,_=self.epoch_fixture();q.adjudicate_fork(args,PIN,converge=True,activate=True)
+        store=args.destination/"epoch.sqlite"
+        with sqlite3.connect(store) as conn:conn.execute("DROP TABLE authority_epoch")
+        with self.assertRaises(ValueError):
+            q.custody_publication.inspect(core,store,args.epoch_genesis_hash,PIN,args.new_policy_hash,q.history_commitment)
+    def test_epoch_legacy_export_refused(self):
+        args,_=self.epoch_fixture();q.adjudicate_fork(args,PIN,converge=True,activate=True)
+        export=SimpleNamespace(publication_store=args.destination/"epoch.sqlite",final_publication_hash=args.epoch_genesis_hash,
+                               final_policy_hash=args.new_policy_hash,destination=self.dir/"exported")
+        with self.assertRaises(ValueError):q.export_publications(export,PIN)
+        self.assertFalse(export.destination.exists())
+    def test_epoch_retired_signer_rotation_refused(self):
+        import shutil
+        args,record=self.epoch_fixture();q.adjudicate_fork(args,PIN,converge=True,activate=True)
+        second=self.dir/"epoch-second";second.mkdir()
+        shutil.copytree(args.epoch_genesis/"history",second/"history")
+        old_policy,old_hash=self.make_role("reused-epoch-policy",self.keys[:3])
+        record.update(version="3.0.0",sequence=2,previousPublicationHash=args.epoch_genesis_hash,
+                      previousSigningPolicyHash=args.new_policy_hash,signingPolicyHash=old_hash,authorityRef="rotation-minute")
+        path=second/"publication.json";path.write_bytes(core.json_bytes(record))
+        for role,policy,keys in (("current",old_policy,self.keys[:2]),("previous",args.new_policy,self.keys[9:11])):
+            folder=second/role;folder.mkdir()
+            shutil.copyfile(policy,folder/"policy.json");shutil.copyfile(self.pub,folder/"public.gpg")
+            for i,sig in enumerate(self.sign_convergence_bytes(path,keys,"epoch-"+role),1):
+                shutil.copyfile(sig,folder/("signature-%d.sig"%i))
+        store=args.destination/"epoch.sqlite"
+        with self.assertRaises(ValueError):q.transport_event(second,core.sha(path.read_bytes()),PIN,store,args.epoch_genesis_hash)
+        state=q.custody_publication.inspect(core,store,args.epoch_genesis_hash,PIN,args.new_policy_hash,q.history_commitment)
+        self.assertEqual(state["sequence"],1)
+    def test_epoch_new_custody_record_with_retired_signer_refused(self):
+        import shutil
+        args,record=self.epoch_fixture();q.adjudicate_fork(args,PIN,converge=True,activate=True)
+        second=self.dir/"epoch-recovery";shutil.copytree(args.epoch_genesis,second)
+        prior=record["custodyHead"]
+        custody={"version":"1.0.0","checkpoint":PIN,"generation":2,"previousRecordHash":prior,
+                 "catalogHash":"b"*64,"keys":sorted([*RECOVERY[1:],self.keys[0]]),
+                 "retiredKeys":[RECOVERY[0]],"change":"planned_replacement","authorityRef":"rotation"}
+        raw=core.json_bytes(custody);head=core.sha(raw);(second/"history"/(head+".json")).write_bytes(raw)
+        record.update(sequence=2,previousPublicationHash=args.epoch_genesis_hash,custodyHead=head,
+                      historyHash=q.history_commitment([prior,head]),authorityRef="rotation")
+        path=second/"publication.json";path.write_bytes(core.json_bytes(record))
+        for i,sig in enumerate(self.sign_convergence_bytes(path,self.keys[9:11],"epoch-recovery"),1):
+            (second/"current"/("signature-%d.sig"%i)).write_bytes(sig.read_bytes())
+        store=args.destination/"epoch.sqlite"
+        with self.assertRaises(ValueError):q.transport_event(second,core.sha(path.read_bytes()),PIN,store,args.epoch_genesis_hash)
+        self.assertEqual(q.custody_publication.inspect(core,store,args.epoch_genesis_hash,PIN,args.new_policy_hash,q.history_commitment)["sequence"],1)
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()

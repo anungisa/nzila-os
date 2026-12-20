@@ -1,5 +1,7 @@
 """Institution-owned local custody publication journal; trusted local filesystem only."""
+import base64
 import json
+import re
 import os
 from pathlib import Path
 import sqlite3
@@ -183,8 +185,113 @@ def next_standing(core,record,inventory,last,digest):
     return None
 
 
+EPOCH_MARKER="oci-epoch:"
+EPOCH_DDL=(
+    "CREATE TABLE authority_epoch (singleton INTEGER PRIMARY KEY CHECK(singleton=1), charter BLOB NOT NULL, charter_hash TEXT NOT NULL, genesis_hash TEXT NOT NULL)",
+    "CREATE TRIGGER epoch_no_update BEFORE UPDATE ON authority_epoch BEGIN SELECT RAISE(ABORT,'immutable epoch'); END",
+    "CREATE TRIGGER epoch_no_delete BEFORE DELETE ON authority_epoch BEGIN SELECT RAISE(ABORT,'immutable epoch'); END",
+)
+
+
+def initialize_epoch(core,path,charter,convergence_hash,genesis_hash):
+    """Internal staged creation after independent verification of the fork."""
+    core.require(type(charter) is bytes and len(charter)<=core.MAX_CHECKPOINT
+                 and core.sha(charter)==convergence_hash and core.digest(genesis_hash))
+    initialize(core,path)
+    conn=connect(core,path)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        for statement in EPOCH_DDL:conn.execute(statement)
+        conn.execute("INSERT INTO authority_epoch VALUES(1,?,?,?)",(charter,convergence_hash,genesis_hash))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def epoch_boundary(core,conn,checkpoint):
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='authority_epoch'").fetchone() is None:
+        return None
+    rows=conn.execute("SELECT singleton,charter,charter_hash,genesis_hash FROM authority_epoch").fetchall()
+    core.require(len(rows)==1)
+    singleton,raw,digest,genesis=rows[0]
+    core.require(singleton==1 and type(raw) is bytes and len(raw)<=core.MAX_CHECKPOINT
+                 and core.sha(raw)==digest and core.digest(genesis))
+    charter=core.parse_json(raw)
+    core.require(type(charter) is dict and charter.get("purpose")=="oci-post-fork-convergence"
+                 and charter.get("version")=="1.0.0" and charter.get("checkpoint")==checkpoint
+                 and charter.get("mandatesDisposition")=="invalidate-all-prior"
+                 and charter.get("releaseDisposition")=="invalidate-all-prior"
+                 and core.digest(charter.get("newSigningPolicyHash"))
+                 and core.digest(charter.get("custodyHead")) and core.digest(charter.get("historyHash"))
+                 and "resolutionHash" in charter)
+    for field in ("retiredSigningKeys","retiredRecoveryKeys"):
+        keys=charter.get(field)
+        core.require(type(keys) is list and len(keys)<=12000
+                     and all(type(x) is str and re.fullmatch(r"[0-9A-F]{40}",x) for x in keys)
+                     and keys==sorted(set(keys)))
+    return {"charter":charter,"hash":digest,"genesis":genesis}
+
+
+def check_epoch_event(core,epoch,record,digest,inventory,previous_inventory,evidence):
+    marked=record["authorityRef"].startswith(EPOCH_MARKER)
+    if epoch is None:
+        core.require(not marked)
+        return
+    charter=epoch["charter"]
+    if record["sequence"]==1:
+        core.require(marked and record["authorityRef"]==EPOCH_MARKER+epoch["hash"]
+                     and digest==epoch["genesis"] and record["version"]=="2.0.0"
+                     and record["signingPolicyHash"]==charter["newSigningPolicyHash"]
+                     and all(record[field]==charter[field] for field in ("custodyHead","historyHash","resolutionHash")))
+    else:
+        core.require(not marked)
+    # All epoch publications require the exact previously verified evidence,
+    # even on structural journal replay. Retirement cannot be bypassed by
+    # issuing another policy hash or by choosing a different custody head.
+    core.require(type(evidence) is bytes and 0<len(evidence)<=MAX_EVIDENCE)
+    files=core.parse_json(evidence)
+    core.require(type(files) is dict)
+    blocked=set(charter["retiredSigningKeys"])|set(charter["retiredRecoveryKeys"])
+    roles={"current":record["signingPolicyHash"]}
+    version=record["version"]
+    if version=="3.0.0":roles["previous"]=record["previousSigningPolicyHash"]
+    if version in ("4.0.0","5.0.0","6.0.0","8.0.0"):roles["emergency"]=record["emergencySigningPolicyHash"]
+    if version in ("4.0.0","6.0.0"):roles["successor"]=record["successorSigningPolicyHash"]
+    def decode(name,limit):
+        encoded=files.get(name)
+        core.require(type(encoded) is str and len(encoded)<=4*((limit+2)//3))
+        raw=base64.b64decode(encoded,validate=True)
+        core.require(len(raw)<=limit)
+        return raw
+    core.require(core.sha(decode("publication.json",core.MAX_CHECKPOINT))==digest)
+    for role,expected in roles.items():
+        raw=decode(role+"/policy.json",core.MAX_CHECKPOINT)
+        core.require(core.sha(raw)==expected)
+        policy=core.parse_json(raw)
+        keys=policy.get("signers") if type(policy) is dict else None
+        core.require(type(keys) is list and len(keys)==3
+                     and all(type(x) is str and re.fullmatch(r"[0-9A-F]{40}",x) for x in keys)
+                     and not set(keys).intersection(blocked))
+    names={name for name in files if name.startswith("history/")}
+    core.require(names=={"history/"+item+".json" for item in inventory})
+    check=set(inventory)-set(previous_inventory)
+    # Initial custody history may legitimately retain historical retired
+    # fingerprints. Only its selected active head is checked at genesis.
+    if record["sequence"]==1:check=set()
+    check.add(record["custodyHead"])
+    for item in check:
+        raw=decode("history/"+item+".json",256*1024)
+        core.require(core.sha(raw)==item)
+        custody=core.parse_json(raw)
+        keys=custody.get("keys") if type(custody) is dict else None
+        core.require(type(keys) is list and len(keys)==3
+                     and all(type(x) is str and re.fullmatch(r"[0-9A-F]{40}",x) for x in keys)
+                     and not set(keys).intersection(blocked))
+
+
 def read_current(core,conn,expected,checkpoint,policy,commitment):
     core.require(core.digest(expected))
+    epoch=epoch_boundary(core,conn,checkpoint)
     last={"sequence":0,"digest":ZERO,"record":None,"inventory":[],"policy":None,"priorPolicies":set(),"standing":None}
     for sequence,digest,raw,serialized in conn.execute("SELECT sequence,digest,raw,inventory FROM publications ORDER BY sequence"):
         core.require(sequence==last["sequence"]+1 and sequence<=MAX_EVENTS
@@ -195,6 +302,12 @@ def read_current(core,conn,expected,checkpoint,policy,commitment):
         record=validate(core,raw,digest,checkpoint,parsed["signingPolicyHash"],inventory,commitment)
         core.require(record["sequence"]==sequence and record["previousPublicationHash"]==last["digest"])
         core.require(set(last["inventory"]).issubset(inventory))
+        evidence=None
+        if epoch is not None:
+            row=conn.execute("SELECT evidence,evidence_hash FROM publication_evidence WHERE digest=?",(digest,)).fetchone()
+            core.require(row is not None and type(row[0]) is bytes and core.sha(row[0])==row[1])
+            evidence=row[0]
+        check_epoch_event(core,epoch,record,digest,inventory,last["inventory"],evidence)
         if last["record"] is None:
             core.require(record["version"]=="2.0.0")
         elif record["version"]=="3.0.0":
@@ -212,6 +325,7 @@ def read_current(core,conn,expected,checkpoint,policy,commitment):
               "policy":record["signingPolicyHash"],
               "priorPolicies":last["priorPolicies"] | {record["signingPolicyHash"]},"standing":standing}
     core.require(last["digest"]==expected and (last["record"] is None or last["policy"]==policy))
+    if epoch is not None:last["epoch"]=epoch["hash"]
     return last
 
 
@@ -268,6 +382,7 @@ def append_verified(core,path,expected,raw,digest,checkpoint,policy,lineage,comm
                          and (candidate["custodyHead"]!=last["record"]["custodyHead"]
                               or inventory!=last["inventory"]))
         next_standing(core,candidate,inventory,last,digest)
+        check_epoch_event(core,epoch_boundary(core,conn,checkpoint),candidate,digest,inventory,last["inventory"],evidence)
         conn.execute("INSERT INTO publications(sequence,digest,raw,inventory) VALUES(?,?,?,?)",
                      (candidate["sequence"],digest,raw,json.dumps(inventory,separators=(",",":"))))
         if evidence is not None:
@@ -346,7 +461,9 @@ def evidence_snapshot(core,path,expected,checkpoint,policy,commitment):
         conn.execute("PRAGMA query_only=ON")
         conn.execute("BEGIN")
         state=read_current(core,conn,expected,checkpoint,policy,commitment)
-        core.require(state["sequence"]>0)
+        # Legacy transport does not carry a verified epoch boundary. Refuse
+        # rather than permit a portable copy to lose retirement enforcement.
+        core.require(state["sequence"]>0 and "epoch" not in state)
         core.require(conn.execute("SELECT count(*) FROM publication_evidence").fetchone()[0]==state["sequence"])
         entries=[];total=0
         for digest,raw,evidence,proof in conn.execute(

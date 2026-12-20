@@ -632,3 +632,34 @@ completeness, real conflict and obligations disposition, actual
 constitutional authority, historical-time validity and a governed
 activation protocol remain necessary. No prior grants or mandates may
 be imported automatically by a future new-epoch activation.
+
+
+## Constitutionally governed local authority epoch (candidate)
+
+create-authority-epoch takes every converge-fork argument plus
+--epoch-genesis DIRECTORY and --epoch-genesis-hash independently pinned.
+The genesis directory has the normal single publication event structure
+with signed v2 sequence 1, zero predecessor, new-policy quorum, exact
+selected custody state and authorityRef oci-epoch:<convergence SHA-256>.
+The full adjudication and convergence proofs are independently reverified
+before the new journal is constructed. The new immutable authority_epoch
+boundary contains the exact signed convergence charter and genesis pin.
+Ordinary journal adoption rejects the reserved marker without a boundary;
+epoch replay rejects missing/altered boundary or missing retained evidence.
+Every subsequent append and structural replay checks all applicable
+signing-role fingerprints, selected active recovery keys and new custody
+records against the known retired branch signing and recovery fingerprints.
+Initial historical recovery records are retained, not rewritten. New epoch
+starts with no standing mandate or imported release registry. Both original
+branches and all convergence proof remain preserved in the dossier.
+
+This creates a functioning **local candidate boundary**, not independently
+accepted or distributed authority. Standard publication transport/export
+(and release preparation through that transport) intentionally refuses
+epoch stores until a dedicated portable epoch verification profile exists.
+The receipt does not authorize external activation. Existing replicas
+are not modified or remotely disabled. The local filesystem and immutable
+SQLite schema remain trusted; independent pins, actual legal authorization,
+all-branch completeness and cross-epoch distribution must be established.
+Retirement is enforced for the convergence charter's known historical keys,
+not yet a general retirement accumulator for later succession events.

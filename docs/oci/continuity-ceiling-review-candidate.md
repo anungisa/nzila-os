@@ -574,3 +574,8 @@ At e8c8609e the dedicated 81-case signature job passed along with quorum, encryp
 ## C01.5 — governed post-fork convergence charter
 
 At 5587aca2 all seven targeted jobs passed (370 OCI tests). Added converge-fork: replays both branches and adjudication, checks independently pinned signed branch revocation snapshots, binds union of declared grant hashes, known historical signing/recovery retirement and selected custody state, requires fresh disjoint new policy and adjudicator/new-policy signature quorums on exact charter. Eight new integration cases (378 targeted inventory). Candidate dossier only; no automatic activation, obligation resolution, grant enforcement or distributed freshness claim. Activation protocol, all-branch completeness, historical signer retirement enforcement/time and independent acceptance remain open.
+
+
+## C01.5 — constitutionally governed local authority epoch candidate
+
+At 3926b7ab all seven targeted jobs passed (378 OCI tests). Added create-authority-epoch, with independently reverified convergence dossier, exact new-policy signed epoch genesis and immutable charter/genesis boundary. Enforces known prior-key retirement across subsequent signing roles and new/active recovery records at append and structural replay. Reserved genesis marker refused by legacy journal. Standard export refuses epoch store pending dedicated portable profile; no grant/mandate imports. Eight new integration cases (386 targeted inventory). No external activation, legal authority or distributed freshness; local trusted filesystem, historical-time validation, general retirement accumulation and independent acceptance remain outstanding.
