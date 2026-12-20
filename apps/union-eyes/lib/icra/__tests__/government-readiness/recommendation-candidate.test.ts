@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildUniformAnswers } from '../../../integration/__fixtures__/ociFixtures';
 import { scoreAssessment } from '../../scoring';
-import { buildRecommendationCandidates } from '../../traceability/recommendationCandidates';
+import { buildRecommendationCandidates, hashRecommendationCandidateContent } from '../../traceability/recommendationCandidates';
 import type { EvidenceInputs } from '../../findings/findingDerivation';
 
 const evidence: EvidenceInputs = {
@@ -58,5 +58,19 @@ describe('OCI recommendation candidate boundary', () => {
     const before = JSON.stringify({ trace, evidence });
     buildRecommendationCandidates(trace, evidence);
     expect(JSON.stringify({ trace, evidence })).toBe(before);
+  });
+});
+
+describe('OCI exact candidate content binding', () => {
+  it('binds evidence-derived content, not just the frozen scoring hash', () => {
+    const { trace } = scoreAssessment('candidate-digest', buildUniformAnswers(1));
+    const a = buildRecommendationCandidates(trace, evidence);
+    const b = buildRecommendationCandidates(trace, { evidenceByTheme: {} });
+    expect(a.scoringPayloadHash).toBe(b.scoringPayloadHash);
+    expect(hashRecommendationCandidateContent(a)).not.toBe(hashRecommendationCandidateContent(b));
+    expect(hashRecommendationCandidateContent(a)).toBe(
+      hashRecommendationCandidateContent(buildRecommendationCandidates(trace, evidence)),
+    );
+    expect(hashRecommendationCandidateContent(a)).toMatch(/^[a-f0-9]{64}$/);
   });
 });
