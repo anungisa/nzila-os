@@ -8,6 +8,12 @@ import stat
 ZERO = "0"*64
 MAX_EVENTS = 1000
 MAX_DB = 128 * 1024 * 1024
+MAX_EVIDENCE = 96 * 1024 * 1024
+EVIDENCE_DDL = (
+    'CREATE TABLE IF NOT EXISTS publication_evidence (digest TEXT PRIMARY KEY, evidence BLOB NOT NULL, evidence_hash TEXT NOT NULL)',
+    "CREATE TRIGGER IF NOT EXISTS evidence_no_update BEFORE UPDATE ON publication_evidence BEGIN SELECT RAISE(ABORT,'immutable evidence'); END",
+    "CREATE TRIGGER IF NOT EXISTS evidence_no_delete BEFORE DELETE ON publication_evidence BEGIN SELECT RAISE(ABORT,'immutable evidence'); END",
+)
 SCHEMA = """
 CREATE TABLE publications (
  sequence INTEGER PRIMARY KEY CHECK(sequence BETWEEN 1 AND 1000),
@@ -31,6 +37,7 @@ def initialize(core, path):
         conn.execute("PRAGMA journal_mode=DELETE")
         conn.execute("PRAGMA synchronous=FULL")
         conn.executescript(SCHEMA)
+        for statement in EVIDENCE_DDL:conn.execute(statement)
         conn.commit()
     finally:
         conn.close()
@@ -48,12 +55,50 @@ def validate(core,raw,digest,checkpoint,policy,inventory,commitment):
     core.require(type(raw) is bytes and 0<len(raw)<=core.MAX_CHECKPOINT and core.sha(raw)==digest)
     record=core.parse_json(raw)
     fields="version purpose checkpoint signingPolicyHash custodyHead historyHash resolutionHash authorityRef sequence previousPublicationHash"
-    if type(record) is dict and record.get("version")=="3.0.0":
+    if type(record) is dict and record.get("version") in ("3.0.0","5.0.0"):
         fields+=" previousSigningPolicyHash"
         core.require(core.digest(record.get("previousSigningPolicyHash"))
                      and record["previousSigningPolicyHash"]!=record.get("signingPolicyHash"))
+    if type(record) is dict and record.get("version")=="4.0.0":
+        fields+=" emergencySigningPolicyHash successorSigningPolicyHash mandateRef trigger"
+        core.require(core.digest(record.get("emergencySigningPolicyHash"))
+                     and core.digest(record.get("successorSigningPolicyHash"))
+                     and len({record["emergencySigningPolicyHash"],record["successorSigningPolicyHash"],record.get("signingPolicyHash")})==3
+                     and core.ref(record.get("mandateRef")) and record.get("trigger")=="permanent_quorum_loss")
+    if type(record) is dict and record.get("version")=="5.0.0":
+        fields+=" emergencySigningPolicyHash mandatePublicationHash trigger triggerEvidenceRef"
+        core.require(core.digest(record.get("emergencySigningPolicyHash"))
+                     and core.digest(record.get("mandatePublicationHash"))
+                     and record["mandatePublicationHash"]==record.get("previousPublicationHash")
+                     and len({record["emergencySigningPolicyHash"],record["previousSigningPolicyHash"],record.get("signingPolicyHash")})==3
+                     and record.get("trigger")=="permanent_quorum_loss" and core.ref(record.get("triggerEvidenceRef")))
+    if type(record) is dict and record.get("version") in ("6.0.0","7.0.0","8.0.0"):
+        if record["version"]=="6.0.0":
+            fields+=" emergencySigningPolicyHash successorSigningPolicyHash mandateRef trigger previousStandingMandateHash expiresAtSequence"
+            core.require(core.digest(record.get("emergencySigningPolicyHash"))
+                         and core.digest(record.get("successorSigningPolicyHash"))
+                         and core.digest(record.get("signingPolicyHash"))
+                         and len({record["emergencySigningPolicyHash"],record["successorSigningPolicyHash"],record["signingPolicyHash"]})==3
+                         and core.ref(record.get("mandateRef")) and record.get("trigger")=="permanent_quorum_loss"
+                         and (record.get("previousStandingMandateHash") is None or core.digest(record["previousStandingMandateHash"]))
+                         and type(record.get("sequence")) is int and type(record.get("expiresAtSequence")) is int
+                         and record["sequence"]<record["expiresAtSequence"]<=min(1000,record["sequence"]+32))
+        elif record["version"]=="7.0.0":
+            fields+=" standingMandateHash mandateAction actionEvidenceRef"
+            core.require(core.digest(record.get("standingMandateHash"))
+                         and record.get("mandateAction") in ("suspend","revoke")
+                         and core.ref(record.get("actionEvidenceRef")))
+        elif record["version"]=="8.0.0":
+            fields+=" previousSigningPolicyHash emergencySigningPolicyHash mandatePublicationHash trigger triggerEvidenceRef"
+            core.require(core.digest(record.get("previousSigningPolicyHash"))
+                         and core.digest(record.get("emergencySigningPolicyHash"))
+                         and core.digest(record.get("mandatePublicationHash"))
+                         and core.digest(record.get("signingPolicyHash"))
+                         and len({record["emergencySigningPolicyHash"],record["previousSigningPolicyHash"],record["signingPolicyHash"]})==3
+                         and record.get("trigger")=="permanent_quorum_loss"
+                         and core.ref(record.get("triggerEvidenceRef")))
     core.require(core.exact(record,fields)
-                 and record["version"] in ("2.0.0","3.0.0") and record["purpose"]=="oci-custody-publication"
+                 and record["version"] in ("2.0.0","3.0.0","4.0.0","5.0.0","6.0.0","7.0.0","8.0.0") and record["purpose"]=="oci-custody-publication"
                  and record["checkpoint"]==checkpoint and record["signingPolicyHash"]==policy
                  and core.digest(policy) and core.digest(record["custodyHead"])
                  and core.digest(record["historyHash"]) and core.ref(record["authorityRef"])
@@ -67,9 +112,80 @@ def validate(core,raw,digest,checkpoint,policy,inventory,commitment):
     return record
 
 
+def same_state(core,record,inventory,last):
+    core.require(last["record"] is not None
+                 and record["custodyHead"]==last["record"]["custodyHead"]
+                 and record["resolutionHash"]==last["record"]["resolutionHash"]
+                 and inventory==last["inventory"])
+
+
+def check_emergency_event(core,record,inventory,last):
+    same_state(core,record,inventory,last)
+    if record["version"]=="4.0.0":
+        core.require(record["signingPolicyHash"]==last["policy"]
+                     and record["successorSigningPolicyHash"] not in last["priorPolicies"]
+                     and record["emergencySigningPolicyHash"] not in last["priorPolicies"])
+    else:
+        prior=last["record"]
+        core.require(prior["version"]=="4.0.0"
+                     and record["previousSigningPolicyHash"]==last["policy"]
+                     and record["mandatePublicationHash"]==last["digest"]
+                     and record["emergencySigningPolicyHash"]==prior["emergencySigningPolicyHash"]
+                     and record["signingPolicyHash"]==prior["successorSigningPolicyHash"]
+                     and record["signingPolicyHash"] not in last["priorPolicies"]
+                     and record["trigger"]==prior["trigger"])
+
+
+
+def standing_status(standing,sequence):
+    if standing is None:
+        return "absent"
+    if standing["status"]=="revoked":
+        return "revoked"
+    if sequence>standing["record"]["expiresAtSequence"]:
+        return "expired"
+    return standing["status"]
+
+
+def next_standing(core,record,inventory,last,digest):
+    """Deterministic replay of the independently signed mandate lifecycle."""
+    standing=last["standing"]
+    version=record["version"]
+    if version in ("3.0.0","5.0.0"):
+        return None
+    if version=="4.0.0":
+        core.require(standing_status(standing,record["sequence"]) in ("absent","expired","revoked"))
+        return None
+    if version not in ("6.0.0","7.0.0","8.0.0"):
+        return standing
+    same_state(core,record,inventory,last)
+    if version=="6.0.0":
+        core.require(record["signingPolicyHash"]==last["policy"]
+                     and record["previousStandingMandateHash"]==(standing["digest"] if standing else None)
+                     and record["emergencySigningPolicyHash"] not in last["priorPolicies"]
+                     and record["successorSigningPolicyHash"] not in last["priorPolicies"])
+        return {"digest":digest,"record":record,"status":"active"}
+    core.require(standing is not None)
+    status=standing_status(standing,record["sequence"])
+    mandate=standing["record"]
+    if version=="7.0.0":
+        core.require(record["signingPolicyHash"]==last["policy"]
+                     and record["standingMandateHash"]==standing["digest"]
+                     and (status=="active" or (status=="suspended" and record["mandateAction"]=="revoke")))
+        return {**standing,"status":"suspended" if record["mandateAction"]=="suspend" else "revoked"}
+    core.require(status=="active"
+                 and record["previousSigningPolicyHash"]==last["policy"]==mandate["signingPolicyHash"]
+                 and record["mandatePublicationHash"]==standing["digest"]
+                 and record["emergencySigningPolicyHash"]==mandate["emergencySigningPolicyHash"]
+                 and record["signingPolicyHash"]==mandate["successorSigningPolicyHash"]
+                 and record["signingPolicyHash"] not in last["priorPolicies"]
+                 and record["trigger"]==mandate["trigger"])
+    return None
+
+
 def read_current(core,conn,expected,checkpoint,policy,commitment):
     core.require(core.digest(expected))
-    last={"sequence":0,"digest":ZERO,"record":None,"inventory":[],"policy":None,"priorPolicies":set()}
+    last={"sequence":0,"digest":ZERO,"record":None,"inventory":[],"policy":None,"priorPolicies":set(),"standing":None}
     for sequence,digest,raw,serialized in conn.execute("SELECT sequence,digest,raw,inventory FROM publications ORDER BY sequence"):
         core.require(sequence==last["sequence"]+1 and sequence<=MAX_EVENTS
                      and type(serialized) is str and len(serialized)<=70000)
@@ -87,11 +203,14 @@ def read_current(core,conn,expected,checkpoint,policy,commitment):
                          and record["custodyHead"]==last["record"]["custodyHead"]
                          and record["resolutionHash"]==last["record"]["resolutionHash"]
                          and inventory==last["inventory"])
-        else:
+        elif record["version"] in ("4.0.0","5.0.0"):
+            check_emergency_event(core,record,inventory,last)
+        elif record["version"] not in ("6.0.0","7.0.0","8.0.0"):
             core.require(record["signingPolicyHash"]==last["policy"])
+        standing=next_standing(core,record,inventory,last,digest)
         last={"sequence":sequence,"digest":digest,"record":record,"inventory":inventory,
               "policy":record["signingPolicyHash"],
-              "priorPolicies":last["priorPolicies"] | {record["signingPolicyHash"]}}
+              "priorPolicies":last["priorPolicies"] | {record["signingPolicyHash"]},"standing":standing}
     core.require(last["digest"]==expected and (last["record"] is None or last["policy"]==policy))
     return last
 
@@ -107,14 +226,22 @@ def inspect(core,path,expected,checkpoint,policy,commitment):
         conn.close()
 
 
-def append_verified(core,path,expected,raw,digest,checkpoint,policy,lineage,commitment,previous_policy=None):
+def append_verified(core,path,expected,raw,digest,checkpoint,policy,lineage,commitment,previous_policy=None,emergency_policy=None,successor_policy=None,evidence=None):
     # Internal transaction primitive. The CLI must independently verify the
     # actual detached signatures and full lineage before calling this function.
     inventory=lineage["recordHashes"]
     candidate=validate(core,raw,digest,checkpoint,policy,inventory,commitment)
     core.require(candidate["custodyHead"] in lineage["selectedAncestors"])
     rotating=candidate["version"]=="3.0.0"
-    core.require(rotating==(previous_policy is not None))
+    emergency=candidate["version"] in ("4.0.0","5.0.0","6.0.0","8.0.0")
+    registering=candidate["version"] in ("4.0.0","6.0.0")
+    core.require(rotating==(previous_policy is not None)
+                 and emergency==(emergency_policy is not None)
+                 and registering==(successor_policy is not None))
+    if emergency:
+        core.require(candidate["emergencySigningPolicyHash"]==emergency_policy)
+    if registering:
+        core.require(candidate["successorSigningPolicyHash"]==successor_policy)
     if rotating:
         core.require(candidate["previousSigningPolicyHash"]==previous_policy)
     conn=connect(core,path)
@@ -122,7 +249,8 @@ def append_verified(core,path,expected,raw,digest,checkpoint,policy,lineage,comm
         # Serialize two competing local writers and compare the independently
         # supplied current anchor under the same lock as the insert.
         conn.execute("BEGIN IMMEDIATE")
-        last=read_current(core,conn,expected,checkpoint,previous_policy if rotating else policy,commitment)
+        old_policy=previous_policy if rotating else (candidate["previousSigningPolicyHash"] if candidate["version"] in ("5.0.0","8.0.0") else policy)
+        last=read_current(core,conn,expected,checkpoint,old_policy,commitment)
         core.require(candidate["sequence"]==last["sequence"]+1
                      and candidate["previousPublicationHash"]==last["digest"])
         if rotating:
@@ -130,14 +258,105 @@ def append_verified(core,path,expected,raw,digest,checkpoint,policy,lineage,comm
                          and candidate["custodyHead"]==last["record"]["custodyHead"]
                          and candidate["resolutionHash"]==last["record"]["resolutionHash"]
                          and inventory==last["inventory"])
+        elif candidate["version"] in ("4.0.0","5.0.0"):
+            check_emergency_event(core,candidate,inventory,last)
+        elif candidate["version"] in ("6.0.0","7.0.0","8.0.0"):
+            same_state(core,candidate,inventory,last)
         elif last["record"] is not None:
             core.require(last["record"]["custodyHead"] in lineage["selectedAncestors"]
                          and set(last["inventory"]).issubset(inventory)
                          and (candidate["custodyHead"]!=last["record"]["custodyHead"]
                               or inventory!=last["inventory"]))
+        next_standing(core,candidate,inventory,last,digest)
         conn.execute("INSERT INTO publications(sequence,digest,raw,inventory) VALUES(?,?,?,?)",
                      (candidate["sequence"],digest,raw,json.dumps(inventory,separators=(",",":"))))
+        if evidence is not None:
+            core.require(type(evidence) is bytes and 0<len(evidence)<=MAX_EVIDENCE)
+            # DDL and evidence insert are part of the same transaction. Legacy
+            # stores are supported, but missing old evidence blocks export.
+            for statement in EVIDENCE_DDL:conn.execute(statement)
+            total=conn.execute("SELECT COALESCE(SUM(length(evidence)),0) FROM publication_evidence").fetchone()[0]
+            core.require(total+len(evidence)<=MAX_EVIDENCE)
+            conn.execute("INSERT INTO publication_evidence(digest,evidence,evidence_hash) VALUES(?,?,?)",
+                         (digest,evidence,core.sha(evidence)))
+            pages=conn.execute("PRAGMA page_count").fetchone()[0]
+            page_size=conn.execute("PRAGMA page_size").fetchone()[0]
+            core.require(pages*page_size<=MAX_DB)
         conn.commit()
         return digest
+    finally:
+        conn.close()
+
+
+def checkpoint_history(core,path,expected,checkpoint,policy,commitment):
+    """Read one consistent snapshot against an independently retained anchor."""
+    meta=path.lstat()
+    core.require(stat.S_ISREG(meta.st_mode) and 0<meta.st_size<=MAX_DB)
+    conn=sqlite3.connect(path.resolve().as_uri()+"?mode=ro",uri=True,timeout=10,isolation_level=None)
+    try:
+        conn.execute("PRAGMA query_only=ON")
+        conn.execute("BEGIN")
+        state=read_current(core,conn,expected,checkpoint,policy,commitment)
+        hashes=[row[0] for row in conn.execute("SELECT digest FROM publications ORDER BY sequence")]
+        core.require(len(hashes)==state["sequence"])
+        conn.commit()
+        return {"checkpoint":checkpoint,"anchor":expected,"policy":state["policy"],"hashes":hashes}
+    finally:
+        conn.close()
+
+
+def compare_checkpoints(core,left,right):
+    """Structural comparison only. Never authorizes adoption or chooses a fork."""
+    for item in (left,right):
+        core.require(core.exact(item,"checkpoint anchor policy hashes")
+                     and type(item["hashes"]) is list and len(item["hashes"])<=MAX_EVENTS
+                     and all(core.digest(x) for x in item["hashes"])
+                     and len(set(item["hashes"]))==len(item["hashes"])
+                     and item["anchor"]==(item["hashes"][-1] if item["hashes"] else ZERO)
+                     and (core.digest(item["policy"]) if item["hashes"] else item["policy"] is None))
+    core.require(left["checkpoint"]==right["checkpoint"])
+    a,b=left["hashes"],right["hashes"]
+    common=0
+    for x,y in zip(a,b):
+        if x!=y:break
+        common+=1
+    if common==len(a)==len(b):
+        core.require(left["policy"]==right["policy"])
+        status="identical"
+    elif common==len(a):status="left_prefix"
+    elif common==len(b):status="right_prefix"
+    else:status="divergent"
+    return {"status":status,"commonSequence":common,"commonAnchor":a[common-1] if common else ZERO,
+            "leftSuffix":a[common:],"rightSuffix":b[common:],
+            "adoptionAuthorized":False,"freshnessVerified":False,"signaturesReverified":False}
+
+
+def compare_stores(core,left_path,left_anchor,left_policy,right_path,right_anchor,right_policy,checkpoint,commitment):
+    left=checkpoint_history(core,left_path,left_anchor,checkpoint,left_policy,commitment)
+    right=checkpoint_history(core,right_path,right_anchor,checkpoint,right_policy,commitment)
+    return compare_checkpoints(core,left,right)
+
+
+def evidence_snapshot(core,path,expected,checkpoint,policy,commitment):
+    """Read pinned history and exact retained evidence in one read transaction."""
+    meta=path.lstat()
+    core.require(stat.S_ISREG(meta.st_mode) and 0<meta.st_size<=MAX_DB)
+    conn=sqlite3.connect(path.resolve().as_uri()+"?mode=ro",uri=True,timeout=10,isolation_level=None)
+    try:
+        conn.execute("PRAGMA query_only=ON")
+        conn.execute("BEGIN")
+        state=read_current(core,conn,expected,checkpoint,policy,commitment)
+        core.require(state["sequence"]>0)
+        core.require(conn.execute("SELECT count(*) FROM publication_evidence").fetchone()[0]==state["sequence"])
+        entries=[];total=0
+        for digest,raw,evidence,proof in conn.execute(
+                "SELECT p.digest,p.raw,e.evidence,e.evidence_hash FROM publications p LEFT JOIN publication_evidence e ON p.digest=e.digest ORDER BY p.sequence"):
+            core.require(type(evidence) is bytes and bool(evidence) and core.sha(evidence)==proof)
+            total+=len(evidence)
+            core.require(total<=MAX_EVIDENCE)
+            entries.append((digest,raw,evidence))
+        core.require(len(entries)==state["sequence"])
+        conn.commit()
+        return entries
     finally:
         conn.close()

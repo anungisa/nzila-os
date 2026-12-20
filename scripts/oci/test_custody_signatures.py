@@ -21,7 +21,7 @@ class SignatureTests(unittest.TestCase):
     def setUpClass(cls):
         tmp=tempfile.TemporaryDirectory(prefix="oci-signers-");cls.addClassCleanup(tmp.cleanup)
         cls.root=Path(tmp.name);cls.homes={}
-        for i in range(4):
+        for i in range(9):
             home=cls.root/str(i);home.mkdir(mode=0o700)
             def cleanup(h):
                 subprocess.run(["gpgconf","--homedir",str(h),"--kill","all"],
@@ -123,7 +123,7 @@ class SignatureTests(unittest.TestCase):
         old_policy=self.dir/"old-policy.json"
         old_policy.write_bytes(self.policy.read_bytes())
         old_hash=core.sha(old_policy.read_bytes())
-        self.p["signers"]=self.keys[1:]
+        self.p["signers"]=self.keys[1:4]
         self.r.update(version="3.0.0",sequence=2,previousPublicationHash="d"*64,
                       previousSigningPolicyHash=old_hash)
         self.save()
@@ -168,6 +168,247 @@ class SignatureTests(unittest.TestCase):
             copy=self.dir/("same-signer-"+str(i));copy.write_bytes(path.read_bytes());old_sigs.append(copy)
         self.args.previous_publication_signature=old_sigs
         with self.assertRaises(ValueError):self.verify_transition()
+    def make_role(self,name,keys):
+        path=self.dir/(name+".json")
+        path.write_bytes(core.json_bytes({**self.p,"signers":keys}))
+        return path,core.sha(path.read_bytes())
+    def role_sign(self,name,keys):
+        self.sign(keys);paths=[]
+        for i,path in enumerate(self.args.publication_signature):
+            copy=self.dir/(name+"-"+str(i));copy.write_bytes(path.read_bytes());paths.append(copy)
+        return paths
+    def emergency_fixture(self,activation=False,overlap=False):
+        emergency_keys=self.keys[2:5] if overlap else self.keys[3:6]
+        successor_keys=self.keys[6:9]
+        ep,eh=self.make_role("emergency",emergency_keys)
+        sp,sh=self.make_role("successor",successor_keys)
+        old_hash=self.args.signing_policy_hash
+        if activation:
+            self.p["signers"]=successor_keys
+            self.r.update(version="5.0.0",sequence=3,previousPublicationHash="d"*64,
+                          previousSigningPolicyHash=old_hash,emergencySigningPolicyHash=eh,
+                          mandatePublicationHash="d"*64,trigger="permanent_quorum_loss",
+                          triggerEvidenceRef="attestation-1")
+        else:
+            self.r.update(version="4.0.0",sequence=2,previousPublicationHash="d"*64,
+                          emergencySigningPolicyHash=eh,successorSigningPolicyHash=sh,
+                          mandateRef="constitution-1",trigger="permanent_quorum_loss")
+        self.save()
+        self.args.emergency_signing_policy=ep
+        self.args.emergency_signing_policy_hash=eh
+        self.args.emergency_signing_public_keys=self.pub
+        self.args.emergency_publication_signature=self.role_sign("emergency",emergency_keys[:2])
+        self.args.successor_signing_policy=sp if not activation else None
+        self.args.successor_signing_policy_hash=sh if not activation else None
+        self.args.successor_signing_public_keys=self.pub if not activation else None
+        self.args.successor_publication_signature=self.role_sign("successor",successor_keys[:2]) if not activation else None
+        self.sign(successor_keys[:2] if activation else self.keys[:2])
+    def verify_emergency(self):
+        return q.custody_signatures.verify_emergency(core,q.fingerprint,q.checkpoint_pin,self.args,PIN,RECOVERY)
+    def test_mandate_three_distinct_policy_quorums(self):
+        self.emergency_fixture()
+        result=self.verify_emergency()
+        self.assertEqual(result["successorPolicyHash"],self.r["successorSigningPolicyHash"])
+    def test_activation_emergency_and_predesignated_successor_signatures(self):
+        self.emergency_fixture(activation=True)
+        result=self.verify_emergency()
+        self.assertEqual(result["emergencyPolicyHash"],self.r["emergencySigningPolicyHash"])
+    def test_mandate_overlap_refused(self):
+        self.emergency_fixture(overlap=True)
+        with self.assertRaises(ValueError):self.verify_emergency()
+    def test_mandate_missing_successor_acknowledgment_refused(self):
+        self.emergency_fixture();self.args.successor_publication_signature=self.args.successor_publication_signature[:1]
+        with self.assertRaises(ValueError):self.verify_emergency()
+    def test_activation_missing_emergency_quorum_refused(self):
+        self.emergency_fixture(activation=True);self.args.emergency_publication_signature=self.args.emergency_publication_signature[:1]
+        with self.assertRaises(ValueError):self.verify_emergency()
+    def test_emergency_policy_substitution_refused(self):
+        self.emergency_fixture();self.args.emergency_signing_policy_hash="0"*64
+        with self.assertRaises(ValueError):self.verify_emergency()
+    def test_mandate_tampering_refused_even_with_current_signatures(self):
+        self.emergency_fixture();self.r["mandateRef"]="changed";self.save();self.sign(self.keys[:2])
+        with self.assertRaises(ValueError):self.verify_emergency()
+    def standing_fixture(self,activation=False):
+        self.emergency_fixture(activation=activation)
+        if activation:
+            self.r.update(version="8.0.0",mandatePublicationHash="e"*64)
+        else:
+            self.r.update(version="6.0.0",previousStandingMandateHash=None,expiresAtSequence=20)
+        self.save()
+        self.args.emergency_publication_signature=self.role_sign("standing-emergency",self.keys[3:5])
+        if not activation:
+            self.args.successor_publication_signature=self.role_sign("standing-successor",self.keys[6:8])
+        self.sign(self.keys[6:8] if activation else self.keys[:2])
+    def test_standing_registration_requires_three_quorums(self):
+        self.standing_fixture()
+        self.assertEqual(self.verify_emergency()["successorPolicyHash"],self.r["successorSigningPolicyHash"])
+    def test_standing_activation_can_reference_earlier_mandate(self):
+        self.standing_fixture(activation=True)
+        self.assertEqual(self.verify_emergency()["emergencyPolicyHash"],self.r["emergencySigningPolicyHash"])
+    def test_standing_expiry_tamper_refused(self):
+        self.standing_fixture();self.r["expiresAtSequence"]=21;self.save();self.sign(self.keys[:2])
+        with self.assertRaises(ValueError):self.verify_emergency()
+    def test_standing_control_is_ordinary_signed_event(self):
+        self.r.update(version="7.0.0",sequence=3,previousPublicationHash="d"*64,
+                      standingMandateHash="e"*64,mandateAction="suspend",actionEvidenceRef="minute-2")
+        self.save();self.sign(self.keys[:2])
+        self.assertEqual(self.verify()["verifiedSignatureCount"],2)
+        self.r["mandateAction"]="resume";self.save();self.sign(self.keys[:2])
+        with self.assertRaises(ValueError):self.verify()
+    def replay_fixture(self):
+        root=self.dir/"transport";root.mkdir()
+        self.checkpoint=self.dir/"checkpoint.json";self.checkpoint.write_bytes(core.json_bytes(PIN))
+        history={"version":"1.0.0","checkpoint":PIN,"generation":1,"previousRecordHash":None,
+                 "catalogHash":"a"*64,"keys":RECOVERY,"retiredKeys":[],"change":"initialize","authorityRef":"minute-1"}
+        raw=core.json_bytes(history);head=core.sha(raw)
+        self.r.update(version="2.0.0",sequence=1,previousPublicationHash="0"*64,
+                      custodyHead=head,historyHash=q.history_commitment([head]))
+        self.args.custody_hash=head;self.args.history_hash=self.r["historyHash"]
+        self.save();self.sign(self.keys[:2])
+        first=self.args.publication_hash;genesis=self.args.signing_policy_hash
+        def event(n,roles):
+            directory=root/("%04d"%n);directory.mkdir()
+            (directory/"publication.json").write_bytes(self.publication.read_bytes())
+            hist=directory/"history";hist.mkdir();(hist/(head+".json")).write_bytes(raw)
+            for name,policy,pub,sigs in roles:
+                role=directory/name;role.mkdir()
+                (role/"policy.json").write_bytes(policy.read_bytes())
+                (role/"public.gpg").write_bytes(pub.read_bytes())
+                for i,sig in enumerate(sigs,1):(role/("signature-%d.sig"%i)).write_bytes(sig.read_bytes())
+        event(1,[("current",self.policy,self.pub,self.args.publication_signature)])
+        self.transition()
+        self.r["previousPublicationHash"]=first;self.save()
+        old_sigs=self.role_sign("replay-old",self.keys[:2]);self.sign(self.keys[1:3])
+        event(2,[("current",self.policy,self.pub,self.args.publication_signature),
+                 ("previous",self.args.previous_signing_policy,self.pub,old_sigs)])
+        final=self.args.publication_hash
+        index=core.json_bytes({"version":"1.0.0","purpose":"oci-publication-transport",
+                               "checkpoint":PIN,"publications":[first,final]})
+        (root/"index.json").write_bytes(index)
+        return SimpleNamespace(transport=root,transport_hash=core.sha(index),genesis_policy_hash=genesis,
+                 final_policy_hash=self.args.signing_policy_hash,final_publication_hash=final,
+                 destination=self.dir/"replayed.sqlite",local_store=None,local_publication_hash=None,local_policy_hash=None)
+    def test_portable_replay_real_signatures_and_policy_succession(self):
+        args=self.replay_fixture();q.replay_publications(args,PIN)
+        state=q.custody_publication.inspect(core,args.destination,args.final_publication_hash,PIN,
+                                           args.final_policy_hash,q.history_commitment)
+        self.assertEqual(state["sequence"],2)
+    def test_portable_replay_tampered_signature_leaves_no_destination(self):
+        args=self.replay_fixture();(args.transport/"0002"/"previous"/"signature-1.sig").write_bytes(b"bad")
+        with self.assertRaises(ValueError):q.replay_publications(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_portable_replay_wrong_genesis_refused(self):
+        args=self.replay_fixture();args.genesis_policy_hash="f"*64
+        with self.assertRaises(ValueError):q.replay_publications(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_portable_replay_wrong_final_anchor_refused(self):
+        args=self.replay_fixture();args.final_publication_hash="f"*64
+        with self.assertRaises(ValueError):q.replay_publications(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_portable_replay_existing_destination_untouched(self):
+        args=self.replay_fixture();args.destination.write_bytes(b"keep")
+        with self.assertRaises(OSError):q.replay_publications(args,PIN)
+        self.assertEqual(args.destination.read_bytes(),b"keep")
+    def test_portable_replay_unexpected_entry_refused(self):
+        args=self.replay_fixture();(args.transport/"0002"/"extra").write_bytes(b"extra")
+        with self.assertRaises(ValueError):q.replay_publications(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_portable_replay_divergent_local_refused(self):
+        args=self.replay_fixture()
+        p=q.custody_publication;local=self.dir/"local.sqlite";p.initialize(core,local)
+        head="1"*64
+        raw=core.json_bytes({"version":"2.0.0","purpose":"oci-custody-publication","checkpoint":PIN,
+             "signingPolicyHash":args.genesis_policy_hash,"custodyHead":head,"historyHash":q.history_commitment([head]),
+             "resolutionHash":None,"authorityRef":"rival","sequence":1,"previousPublicationHash":"0"*64})
+        anchor=p.append_verified(core,local,"0"*64,raw,core.sha(raw),PIN,args.genesis_policy_hash,
+                 {"recordHashes":[head],"selectedAncestors":[head]},q.history_commitment)
+        args.local_store=local;args.local_publication_hash=anchor;args.local_policy_hash=args.genesis_policy_hash
+        before=local.read_bytes()
+        with self.assertRaises(ValueError):q.replay_publications(args,PIN)
+        self.assertFalse(args.destination.exists());self.assertEqual(local.read_bytes(),before)
+    def test_portable_replay_cli(self):
+        args=self.replay_fixture()
+        command=["python3","-I",str(script),"replay-publications","--checkpoint",str(self.checkpoint),
+                 "--transport",str(args.transport),"--transport-hash",args.transport_hash,
+                 "--genesis-policy-hash",args.genesis_policy_hash,"--final-policy-hash",args.final_policy_hash,
+                 "--final-publication-hash",args.final_publication_hash,"--destination",str(args.destination)]
+        result=subprocess.run(command,capture_output=True,timeout=60)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertTrue(args.destination.exists())
+    def export_args(self,args):
+        return SimpleNamespace(publication_store=args.destination,final_publication_hash=args.final_publication_hash,
+                               final_policy_hash=args.final_policy_hash,destination=self.dir/"exported")
+    def test_evidence_roundtrip_without_original_transport(self):
+        import shutil
+        args=self.replay_fixture();q.replay_publications(args,PIN)
+        shutil.rmtree(args.transport)
+        export=self.export_args(args);pin=q.export_publications(export,PIN)
+        args.transport=export.destination;args.transport_hash=pin;args.destination=self.dir/"second.sqlite"
+        q.replay_publications(args,PIN)
+        self.assertTrue(args.destination.exists())
+    def test_evidence_tamper_blocks_export(self):
+        import sqlite3
+        args=self.replay_fixture();q.replay_publications(args,PIN)
+        with sqlite3.connect(args.destination) as conn:
+            conn.execute("DROP TRIGGER evidence_no_update")
+            conn.execute("UPDATE publication_evidence SET evidence=?",(b"{}",))
+        export=self.export_args(args)
+        with self.assertRaises(ValueError):q.export_publications(export,PIN)
+        self.assertFalse(export.destination.exists())
+    def test_evidence_is_immutable(self):
+        import sqlite3
+        args=self.replay_fixture();q.replay_publications(args,PIN)
+        with sqlite3.connect(args.destination) as conn:
+            with self.assertRaises(sqlite3.DatabaseError):conn.execute("DELETE FROM publication_evidence")
+            with self.assertRaises(sqlite3.DatabaseError):conn.execute("UPDATE publication_evidence SET evidence=?",(b"{}",))
+    def test_export_existing_destination_refused(self):
+        args=self.replay_fixture();q.replay_publications(args,PIN)
+        export=self.export_args(args);export.destination.mkdir()
+        (export.destination/"keep").write_bytes(b"keep")
+        with self.assertRaises(OSError):q.export_publications(export,PIN)
+        self.assertEqual((export.destination/"keep").read_bytes(),b"keep")
+    def test_missing_legacy_evidence_refused(self):
+        args=self.replay_fixture();q.replay_publications(args,PIN)
+        import sqlite3
+        with sqlite3.connect(args.destination) as conn:
+            conn.execute("DROP TRIGGER evidence_no_delete");conn.execute("DELETE FROM publication_evidence")
+        export=self.export_args(args)
+        with self.assertRaises(ValueError):q.export_publications(export,PIN)
+        self.assertFalse(export.destination.exists())
+    def test_evidence_path_traversal_refused(self):
+        target=self.dir/"materialized"
+        raw=core.json_bytes({"publication.json":"e30=","../escape":"e30="})
+        with self.assertRaises(ValueError):q.materialize_evidence(target,raw,b"{}")
+        self.assertFalse(target.exists())
+    def test_normal_publish_cli_preserves_evidence(self):
+        args=self.replay_fixture();root=args.transport/"0001"
+        raw=core.parse_json((root/"publication.json").read_bytes())
+        digest=core.sha((root/"publication.json").read_bytes())
+        store=self.dir/"normal.sqlite";q.custody_publication.initialize(core,store)
+        command=["python3","-I",str(script),"publish","--checkpoint",str(self.checkpoint),
+                 "--custody-hash",raw["custodyHead"],"--history",str(root/"history"),"--history-hash",raw["historyHash"],
+                 "--publication-store",str(store),"--expected-previous-publication","0"*64,
+                 "--publication",str(root/"publication.json"),"--publication-hash",digest,
+                 "--signing-policy",str(root/"current"/"policy.json"),"--signing-policy-hash",raw["signingPolicyHash"],
+                 "--signing-public-keys",str(root/"current"/"public.gpg"),
+                 "--publication-signature",str(root/"current"/"signature-1.sig"),
+                 "--publication-signature",str(root/"current"/"signature-2.sig")]
+        result=subprocess.run(command,capture_output=True,timeout=60)
+        self.assertEqual(result.returncode,0,result.stderr)
+        entries=q.custody_publication.evidence_snapshot(core,store,digest,PIN,raw["signingPolicyHash"],q.history_commitment)
+        self.assertEqual(len(entries),1)
+        self.assertEqual(entries[0][0],digest)
+    def test_evidence_failed_insert_rolls_back_publication(self):
+        import sqlite3
+        args=self.replay_fixture();root=args.transport/"0001"
+        store=self.dir/"blocked.sqlite";q.custody_publication.initialize(core,store)
+        with sqlite3.connect(store) as conn:
+            conn.execute("CREATE TRIGGER block_evidence BEFORE INSERT ON publication_evidence BEGIN SELECT RAISE(ABORT,'test'); END")
+        digest=core.sha((root/"publication.json").read_bytes())
+        with self.assertRaises(sqlite3.DatabaseError):
+            q.transport_event(root,digest,PIN,store,"0"*64)
+        state=q.custody_publication.inspect(core,store,"0"*64,PIN,args.genesis_policy_hash,q.history_commitment)
+        self.assertEqual(state["sequence"],0)
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()

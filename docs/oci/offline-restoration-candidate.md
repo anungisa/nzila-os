@@ -324,3 +324,142 @@ is established by a local commit.
 ## Signing-policy succession (candidate)
 
 Version 3 publication adds previousSigningPolicyHash to the v2 fields; signingPolicyHash names the incoming policy. Both independently authenticated policies must supply two distinct approved primary signatures on the same exact publication, with different signer sets. Sequence increases by one and the custody head, content checkpoint, inventory and resolution remain unchanged. An overlapping signer may sign under both policies; this does not prove four independent people. Use the usual publish arguments for the incoming policy plus --previous-signing-policy OLD_POLICY.json --previous-signing-policy-hash CURRENT_OLD_POLICY_HASH --previous-signing-public-keys OLD_PUBLIC.gpg --previous-publication-signature OLD_A.sig --previous-publication-signature OLD_B.sig. The journal compares the outgoing policy against current state under the write lock and refuses reuse of an earlier policy hash. Subsequent v2 publications require the incoming policy. Independently retain both policies and signature evidence; the journal stores their hash commitments, not signatures. No emergency succession without outgoing quorum, historical key-level retirement, legal competence, independent controllers or authenticated external distribution is established. Loss of quorum fails closed.
+
+
+## Precommitted emergency constitutional succession (candidate)
+
+Emergency authority is not an administrator override. Before loss of ordinary
+quorum, a version 4 publication uses the v2 fields and adds
+emergencySigningPolicyHash, successorSigningPolicyHash, mandateRef and trigger
+(the sole permitted value is permanent_quorum_loss). The outgoing ordinary
+policy, independently controlled emergency policy and exact predesignated
+successor policy each sign the same bytes under their own two-of-three
+threshold. Their declared primary fingerprints must be pairwise disjoint and
+separate from recovery keys. The ordinary policy remains current. Registration
+does not change custody head, inventory or resolution. The institution must
+independently establish the constitutional instrument, competent authorities
+and separately retained policy pins.
+
+Version 5 is the emergency activation candidate: v2 fields plus
+previousSigningPolicyHash, emergencySigningPolicyHash, mandatePublicationHash,
+trigger and triggerEvidenceRef. It must immediately follow the exact registered
+v4 publication, with the same content and custody state, and use precisely the
+predesignated successor policy and emergency policy. Both sign the same
+activation bytes. The trigger evidence reference is an opaque pointer to the
+institution's independent determination; cryptography cannot prove quorum loss.
+No ordinary publication can substitute for the mandate, and any intervening
+publication invalidates this bounded one-step mandate. A new mandate must be
+adopted while ordinary quorum remains available. The prior policy remains
+historically recorded and cannot be reactivated by its old policy hash.
+This is intentionally a narrow one-use, exact-state profile, not standing
+emergency authorization across subsequent custody changes.
+
+For v4 use the ordinary policy in the normal publish arguments and add the
+four --emergency-signing-policy, --emergency-signing-policy-hash,
+--emergency-signing-public-keys, --emergency-publication-signature arguments
+(repeat signature for each signer), plus the analogous --successor-* set.
+For v5 use the incoming policy as the normal policy and the --emergency-* set
+only. The local compare-and-swap journal checks mandate, predecessor, scope,
+state and current policy atomically. All external evidence must be lawfully
+established and independently retained. No live institutional emergency,
+legal authority, emergency trigger proof, human independence, constitutional
+validity, or production activation is implied. No route for post-loss mandate
+creation, administrative bypass, or lowered threshold exists in this candidate.
+
+
+## Standing constitutional mandates (candidate)
+
+The narrow one-step v4/v5 mandate remains supported. V6 registers or
+renews a standing mandate using the v4 fields plus previousStandingMandateHash
+(null only when no standing mandate exists in the current authority epoch)
+and expiresAtSequence. It requires the same three independently pinned,
+pairwise disjoint two-of-three signing policies. Expiry is inclusive and
+at most 32 publication sequences after registration, capped at 1000. This
+is a bounded event-count lifetime, not a calendar expiry; elapsed wall time
+or inactivity alone does not expire it. An independent calendar review
+and suspension/renewal process is still required.
+
+V7 is a normal-policy signed control event with the v2 fields plus
+standingMandateHash, mandateAction (suspend or revoke), and actionEvidenceRef.
+It binds the exact current mandate. A suspended mandate cannot activate;
+it can be revoked or superseded only by a fresh v6 three-policy renewal.
+Revocation remains terminal for that exact mandate. No unsigned resume.
+V8 activation uses the v5 fields but may refer to a previously registered
+standing mandate rather than the immediately preceding publication. It
+requires emergency and predesignated successor signatures, an active
+unexpired exact mandate and the unchanged current custody state at activation.
+A routine v2 publication preserves standing state; ordinary policy transfer
+or emergency activation clears it. Legacy v4 cannot silently replace an
+active or suspended standing mandate. All operations use the existing
+publish arguments and role signature options. The local journal derives
+mandate state by replay and compares current predecessor inside the atomic
+append. A renewal is a new mandate digest; the old digest cannot activate.
+No external clock proof, actual constitutional authority, trigger evidence
+verification, cross-copy consensus or independently distributed checkpoint
+is supplied. Keep separate evidence of every mandate and control event.
+
+
+## Distributed checkpoint comparison (candidate)
+
+Read-only SQLite snapshots are replayed against separately authenticated current anchors and policy pins. Compare exact ordered digest histories, reporting identical, left_prefix, right_prefix or divergent, common ancestor and missing digest suffixes. No longest-chain rule, write, signature re-verification, freshness proof or adoption authorization. A prefix is only a candidate for separately verified replay; divergence requires institutional adjudication. Snapshots are independently consistent, not a simultaneous distributed snapshot. Trusted local filesystem remains required.
+
+
+## Portable signed publication replay (candidate)
+
+A manually assembled private transport directory contains index.json and
+numbered event folders 0001 through N. The index contains exact fields
+version=1.0.0, purpose=oci-publication-transport, checkpoint, publications
+(ordered SHA-256 digests). Each event folder contains publication.json,
+complete history directory, resolution.json only when required, current
+role directory, and previous/emergency/successor directories only for the
+applicable event type. Each role directory contains policy.json, public.gpg,
+signature-1.sig, signature-2.sig and optional signature-3.sig. Retain all
+historical evidence; journal rows alone are insufficient.
+
+Run offline-quorum.py replay-publications --checkpoint CHECKPOINT
+--transport DIRECTORY --transport-hash INDEPENDENT_INDEX_HASH
+--genesis-policy-hash INDEPENDENT_GENESIS_POLICY --final-policy-hash
+INDEPENDENT_FINAL_POLICY --final-publication-hash INDEPENDENT_FINAL_HASH
+--destination NEW.sqlite. Optional --local-store, --local-publication-hash
+and --local-policy-hash together require a pinned existing local prefix;
+divergence is refused. Every event is reverified through the actual lineage,
+signature and journal adoption paths, starting from genesis. Only after
+complete verification is a newly built SQLite journal linked exclusively
+at the destination on the same filesystem. No existing journal is changed.
+Transport is bounded to 128 MiB and 20000 entries, no symlinks, no archive
+extraction. Private quiescent filesystem is assumed. Historical signatures
+are checked with the supplied pinned public metadata and GnuPG's current
+clock; expired/revoked keys may block replay. No historical-time validation,
+freshness proof, lawful export authorization, distributed consensus,
+automatic evidence collection or fork adjudication. Destination link
+durability after sudden power loss requires further qualification.
+
+
+## Transactional publication evidence retention (candidate)
+
+Ordinary publish snapshots exact publication, history, resolution and
+applicable role policies/public keys/signatures into a private event
+directory, then verifies and adopts those bytes. Portable replay uses
+the same retained-evidence path. An immutable evidence row and the
+publication row commit in one SQLite transaction. Failed evidence insertion
+rolls back publication. Evidence is bounded to 96 MiB aggregate encoded
+storage and the database to 128 MiB at commit. Legacy stores can append
+new retained evidence but cannot export a complete history if earlier
+evidence is missing; reconstruct from independently retained signed inputs.
+The primitive append_verified remains an internal test seam that can omit
+evidence; normal CLI publication cannot.
+
+Use offline-quorum.py export-publications --checkpoint CHECKPOINT
+--publication-store STORE --final-policy-hash INDEPENDENT_POLICY
+--final-publication-hash INDEPENDENT_HEAD --destination NEW_DIRECTORY.
+Export reads one pinned snapshot, checks retained evidence hashes and
+exact publication bytes, creates a new exclusive directory and writes the
+index last as a completion marker. No existing directory is replaced.
+An interrupted export may leave an incomplete directory; do not use it.
+Receiver must independently replay signatures, lineage and authority;
+the export is a candidate package, not an authorized release. Evidence
+hashes in the local database are not external authentication. No private
+keys are intentionally retained; only verified public-key bundles.
+Trusted local filesystem, protected evidence storage and independently
+established disclosure authority remain required. Full power-loss
+qualification, historical-time signature checks and consent remain open.

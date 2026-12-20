@@ -490,3 +490,57 @@ activation, automatic distributed authority or scoring change.
 ## C01.5 — signing-policy succession candidate
 
 At a00cb9ea, CAS job 156304834913 passed 16/16 and signature job 156304835067 passed 17/17; lineage, quorum and encryption passed. A child branch preserves parent diagnostics. The v3 dedicated handover binds outgoing and incoming policy hashes to exact publication bytes, requires both two-of-three primary signature thresholds and a changed signer set, and preserves custody head, history and resolution. Atomic adoption compares the outgoing policy to current state and disallows prior policy hash reuse. Eight synthetic transaction cases and six real-GnuPG cases raise the targeted inventory to 272. Complete signed CLI handover execution remains to qualify. Outgoing quorum loss, historical signer-key retirement beyond hash reuse, lawful authority, actual custody, external distribution, combined runtime qualification and independent review remain open. No production activation, scoring change or waiver.
+
+
+## C01.5 — precommitted emergency constitutional succession
+
+At 5a94257a, signing job 156306237195 passed 23/23 and local journal job
+156306237212 passed 24/24; earlier lineage, quorum and encryption passed.
+Parent inherited OCI and R51–55 were in progress at preparation; separate
+child preserves diagnostics. V4 mandate registration requires ordinary,
+emergency and predetermined successor two-of-three signatures on exact
+bytes, pairwise disjoint declared signer fingerprints and unchanged custody
+state. V5 activation requires emergency and predetermined successor signatures,
+the exact immediately preceding mandate, its narrow trigger and an opaque
+evidence reference. A local atomic event checks prior policy, exact mandate
+and state, no replay or policy hash reuse. An intervening publication expires
+the mandate; this deliberate bounded profile does not cover standing mandates.
+Eleven synthetic journal cases and seven real-GnuPG cases raise targeted
+inventory to 290. Full signed CLI integration, evidence-resolved competent
+authority, actual quorum loss, signer-key retirement beyond policy hash,
+distribution, institutional continuity and independent review remain open.
+No production activation, canonical change or gate waiver.
+
+
+## C01.5 — bounded standing constitutional mandates
+
+At 632e4fc4, exact-head signature 30/30, journal 35/35, inherited OCI
+174/174, encrypted custody, quorum, lineage and R51–55 all passed.
+V6 standing registration/renewal binds an exact prior mandate and an
+inclusive event-count expiry within 32 publications; three separate
+two-of-three policy quorums are required. V7 signed suspension/revocation
+and V8 activation are same-current-state events; v8 requires the exact
+active mandate, current predecessor and designated emergency/successor
+policies. Routine publication preserves mandate state; policy succession
+or activation invalidates it. No unsigned resume or silent legacy
+replacement. Twelve synthetic journal cases and four real-GnuPG cases
+raise the targeted inventory to 306. Event-count expiry does not prove
+calendar freshness. Integrated real signed CLI lifecycle, verified
+constitutional competence and trigger evidence, distribution/reconciliation,
+historical signer retirement and independent acceptance remain open.
+No production activation, canonical doctrine change or waiver.
+
+
+## C01.5 — distributed checkpoint comparison
+
+At e3267633 all seven targeted jobs passed (306 OCI tests). Added read-only pinned snapshot comparison and ten synthetic cases (316 targeted inventory). Exact ordered histories distinguish equality, prefixes and forks, with no automatic adoption. Signed event transport, historical signature replay, independent anchor distribution, adjudication and integrated qualification remain outstanding. No production activation or waiver.
+
+
+## C01.5 — portable signed journal replay candidate
+
+At 90ca85cc all seven targeted jobs passed (316 OCI tests). Replay now consumes a bounded exact directory transport, independently pinned index/genesis/final anchors, full lineage and role signature evidence for every event. A private new journal is constructed through the same verified adoption path; optional local prefix check refuses divergence; no overwrite. Eight real GnuPG integration cases (including CLI, dual-policy succession, tamper and no-clobber) bring the targeted inventory to 324. Historical-time signature qualification, automated evidence export, complete emergency CLI replay, external anchor authentication, distribution, fork resolution and independent acceptance remain open. No production activation or waiver.
+
+
+## C01.5 — transactional evidence retention and transport generation
+
+At 68b8701b all seven targeted jobs passed (324 OCI tests). Normal publish snapshots the exact inputs before verification; publication and bounded immutable evidence rows commit together. Replay also retains original evidence. Export reads a pinned snapshot, rejects missing or altered retained bytes, creates an exclusive directory and writes the index last. Eight additional real-GnuPG/integration cases (332 targeted inventory), including normal CLI publication, roundtrip after loss of source transport, evidence-insert rollback and no-clobber. Legacy evidence gaps require verified reconstruction. Export authorization, historical-time validation, emergency lifecycle integration, external checkpoints, fork adjudication, power-loss qualification and independent acceptance remain open. No production activation or waiver.
