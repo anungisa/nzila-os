@@ -364,3 +364,8 @@ fingerprint and checkpoint authentication, institution-managed key custody,
 memory/swap, plaintext-at-rest protection, actual recovery and semantic
 validation, quorum, rotation, revocation and production export authorization
 remain residual gates. No independent verdict, merge or production activation.
+
+
+### Inherited readback gate correction
+
+The preserved 5a93cf61 exact-head job 156278556139 executed 174 tests with 173 passing and one failed fixture (EISDIR from rmSync on an empty directory). The test had already confirmed refusal of extra files and directories, but never reached its missing-payload assertion. This child increment changes only the fixture cleanup to recursive removal of its own synthetic temporary directory; all refusal assertions and the 174-test floor remain intact. Parent R51–55 job 156278555910 passed. The corrected inherited suite and separate 11-case GnuPG gate require new exact-head execution. No previous failure is waived.
