@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+
+// Only this server-side unit fixture replaces the Next.js environment marker.
+vi.mock('server-only', () => ({}));
 import { inspectCollectiveApproval, type CollectiveApprovalBinding } from '../institutional-approval';
 
 const binding: CollectiveApprovalBinding = {

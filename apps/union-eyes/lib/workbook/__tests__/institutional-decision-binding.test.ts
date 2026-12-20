@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+
+// Only this server-side unit fixture replaces the Next.js environment marker.
+vi.mock('server-only', () => ({}));
 import {
   hashInstitutionalDecisionProposal, inspectInstitutionalDecisionProposal,
   type InstitutionalDecisionProposal, type PinnedDecisionContext,

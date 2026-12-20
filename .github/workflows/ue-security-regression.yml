@@ -109,7 +109,7 @@ jobs:
             apps/union-eyes/db/__tests__/oci-decision-journal-candidate.pglite.test.ts \
             apps/union-eyes/lib/workbook/__tests__/institutional-decision-binding.test.ts \
             apps/union-eyes/lib/workbook/__tests__/institutional-approval.test.ts \
-            --reporter=json --outputFile=artifacts/oci-journal-candidate/vitest.json
+            --reporter=default --reporter=json --outputFile=artifacts/oci-journal-candidate/vitest.json
       - name: Refuse incomplete or skipped qualification
         shell: bash
         env:

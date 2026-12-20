@@ -209,3 +209,8 @@ Remaining: real session/mandate/evidence-custody resolution, atomic canonical au
 ## C01.2 qualification correction
 
 Adversarial source inspection of 17f072c7 found accidental duplicated SQL definitions introduced by replacement-string metacharacter expansion. That candidate could not be treated as executable. Reconstructed from 28b40155 with literal consent and recourse insertions and verified unique named CREATE definitions before committing. The journal SQL remains isolated; no migrations or runtime privileges. Added a direct exact-SHA OCI qualification job alongside (not replacing) existing security regression, requiring all three selected suites to execute without skips and uploading a scoped receipt. A receipt, even if passing, is not native PostgreSQL or independent institutional acceptance. This correction precedes additional release/audit schema work. Current hold resolution remains unimplemented and fails closed.
+
+
+## Exact-head test execution remediation
+
+The dedicated job 156221452782 at 01c7a127 produced artifact 17366393497: all three suites failed during import, zero assertions executed, because the Next.js server-only marker throws in the Vitest environment. Mock that marker locally in each server-side test file only; production imports and boundary controls stay intact. Retain JSON receipts and add the default reporter so actual subsequent assertion or SQL failures are visible in logs. No tests passed on the failed run; new exact-head execution is required before extending the schema.

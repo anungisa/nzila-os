@@ -6,7 +6,10 @@ import { PGlite } from '@electric-sql/pglite';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// Only this server-side unit fixture replaces the Next.js environment marker.
+vi.mock('server-only', () => ({}));
 import { hashDecisionSubject, hashDecisionEvent } from '../../lib/icra/traceability/decisionLineage';
 import { hashInstitutionalDecisionProposal } from '../../lib/workbook/institutional-decision-binding';
 
