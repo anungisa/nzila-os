@@ -107,6 +107,8 @@ describe('ExecutiveContinuityBriefTemplate', () => {
     expect(container.textContent).toContain('Executive');
     expect(container.textContent).toContain('Summary paragraph one.');
     expect(container.textContent).toContain('Stabilization heading');
+    expect(container.textContent).toContain('Self-assessment guidance');
+    expect(container.textContent).toContain('not independently verified findings');
     expect(container.textContent).toContain('Immediate rec');
     expect(container.textContent).toContain('Transformational rec');
     expect(container.textContent).toContain('Test Federation');
