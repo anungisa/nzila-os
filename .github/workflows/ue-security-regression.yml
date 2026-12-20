@@ -109,6 +109,7 @@ jobs:
             apps/union-eyes/db/__tests__/oci-decision-journal-candidate.pglite.test.ts \
             apps/union-eyes/lib/workbook/__tests__/institutional-decision-binding.test.ts \
             apps/union-eyes/lib/workbook/__tests__/institutional-approval.test.ts \
+            apps/union-eyes/lib/workbook/__tests__/institutional-mandate.test.ts \
             --reporter=default --reporter=json --outputFile=artifacts/oci-journal-candidate/vitest.json
       - name: Refuse incomplete or skipped qualification
         shell: bash
@@ -118,7 +119,7 @@ jobs:
           node - <<'NODE'
           const fs = require('node:fs')
           const result = JSON.parse(fs.readFileSync('artifacts/oci-journal-candidate/vitest.json', 'utf8'))
-          const required = ['oci-decision-journal-candidate.pglite.test.ts', 'institutional-decision-binding.test.ts', 'institutional-approval.test.ts']
+          const required = ['oci-decision-journal-candidate.pglite.test.ts', 'institutional-decision-binding.test.ts', 'institutional-approval.test.ts', 'institutional-mandate.test.ts']
           const files = result.testResults || []
           for (const name of required) {
             if (!files.some(f => f.name.endsWith('/' + name) && f.status === 'passed' && f.assertionResults.length > 0)) {
@@ -126,7 +127,7 @@ jobs:
             }
           }
           if (!result.success || result.numFailedTests || result.numPendingTests || result.numTodoTests ||
-              result.numTotalTests < 40 || result.numPassedTests !== result.numTotalTests) {
+              result.numTotalTests < 45 || result.numPassedTests !== result.numTotalTests) {
             throw new Error('Incomplete OCI candidate qualification')
           }
           fs.writeFileSync('artifacts/oci-journal-candidate/receipt.json', JSON.stringify({
