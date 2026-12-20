@@ -14,6 +14,7 @@ import subprocess
 import sqlite3
 import sys
 import tempfile
+import threading
 from types import SimpleNamespace
 
 # Use the reviewed sibling file even under Python isolated mode.
@@ -593,7 +594,7 @@ RELEASE_DDL=(
 )
 
 
-def release_transport_digest(args,checkpoint):
+def release_transport_snapshot(args,checkpoint):
     # Match the exact candidate against retained evidence; index hash alone
     # would not bind the individual policy, signature and history bytes.
     entries=custody_publication.evidence_snapshot(core,args.publication_store,args.final_publication_hash,
@@ -623,10 +624,14 @@ def release_transport_digest(args,checkpoint):
     for name,data in sorted(expected.items()):
         core.require(core.read_regular(args.transport/name,len(data))==data)
         manifest.append([name,len(data),core.sha(data)])
-    return core.sha(core.json_bytes(["oci-release-transport-v1",manifest]))
+    return core.sha(core.json_bytes(["oci-release-transport-v1",manifest])),expected
 
 
-def release_decision(args,checkpoint):
+def release_transport_digest(args,checkpoint):
+    return release_transport_snapshot(args,checkpoint)[0]
+
+
+def release_decision(args,checkpoint,encrypt=False):
     # Registration is a local authority record, not transfer. Inspection
     # rechecks current state and the exact package; it cannot guarantee
     # freshness at a different replica or reserve a future transmission.
@@ -652,18 +657,19 @@ def release_decision(args,checkpoint):
                      and core.ref(decision["revocationEvidenceRef"]))
         grant=decision["grantHash"]
     else:
+        transport_hash,transport_files=release_transport_snapshot(args,checkpoint)
         core.require(args.transport is not None and core.ref(decision["recipientRef"])
                      and fingerprint(decision["recipientKey"]) and core.ref(decision["purposeRef"])
                      and core.ref(decision["releaseId"]) and decision["scope"]=="complete-publication-history"
                      and decision["recipientRef"]==args.recipient_ref
                      and decision["recipientKey"]==args.recipient_key
                      and decision["purposeRef"]==args.purpose_ref
-                     and decision["transportHash"]==release_transport_digest(args,checkpoint))
+                     and decision["transportHash"]==transport_hash)
         grant=args.decision_hash
     journal=custody_publication
     conn=journal.connect(core,args.publication_store)
     try:
-        if args.action=="inspect":
+        if args.action=="inspect" and not encrypt:
             conn.execute("PRAGMA query_only=ON")
             conn.execute("BEGIN")
         else:
@@ -708,6 +714,8 @@ def release_decision(args,checkpoint):
             action="revoke"
         else:
             core.require(set(actions)=={"grant"} and actions["grant"][2]==raw)
+            if encrypt:
+                encrypt_release_bytes(args,checkpoint,decision,raw,proof,transport_files)
             conn.commit()
             print("Local release authorization is registered, current and not revoked. No disclosure performed.")
             return
@@ -721,6 +729,59 @@ def release_decision(args,checkpoint):
         print("Independent legal authority, recipient control and external revocation freshness remain unverified.")
     finally:
         conn.close()
+
+
+def encrypt_release_bytes(args,checkpoint,decision,raw,proof,files):
+    """Called only inside the current-grant inspection transaction."""
+    key=decision["recipientKey"]
+    public=core.read_regular(args.recipient_public_key,custody_signatures.MAX_KEYRING)
+    # Fixed bounded envelope. The signed grant binds the complete transport;
+    # proof accompanies it but does not establish external revocation freshness.
+    payload=core.json_bytes({"version":"1.0.0","purpose":"oci-encrypted-release",
+             "checkpoint":checkpoint_pin(checkpoint),"grantHash":args.decision_hash,
+             "grant":base64.b64encode(raw).decode("ascii"),
+             "proof":base64.b64encode(proof).decode("ascii"),
+             "files":{name:base64.b64encode(data).decode("ascii") for name,data in sorted(files.items())}})
+    core.require(len(payload)<=core.MAX_BUNDLE)
+    with tempfile.TemporaryDirectory(prefix="oci-recipient-public-") as directory:
+        home=Path(directory)
+        bundle=home/"recipient.gpg";core.write_exclusive(bundle,public)
+        cmd=["gpg","--no-options","--homedir",str(home),"--batch","--no-tty",
+             "--disable-dirmngr","--no-auto-key-retrieve","--no-auto-key-import"]
+        def run(*options):
+            result=subprocess.run(cmd+list(options),capture_output=True,timeout=30,check=False)
+            core.require(result.returncode==0 and len(result.stdout)<=custody_signatures.MAX_STATUS)
+            return result.stdout
+        listing=run("--with-colons","--import-options","show-only","--dry-run","--import",str(bundle))
+        rows=[line.split(b":") for line in listing.splitlines() if b":" in line]
+        core.require(not any(row[0] in (b"sec",b"ssb") for row in rows))
+        run("--import",str(bundle))
+        core.require(not any(line.startswith((b"sec:",b"ssb:")) for line in run("--with-colons","--list-secret-keys").splitlines()))
+        rows=[line.split(b":") for line in run("--with-colons","--list-keys").splitlines()]
+        primaries=[i for i,row in enumerate(rows) if row[0]==b"pub"]
+        core.require(len(primaries)==1)
+        i=primaries[0]
+        core.require(len(rows[i])>11 and b"e" in rows[i][11] and rows[i][1] not in (b"r",b"e",b"d",b"i")
+                     and i+1<len(rows) and rows[i+1][0]==b"fpr" and rows[i+1][9].decode("ascii")==key)
+        # Stream from memory through a pipe, no new plaintext file. The
+        # reader closes even on GPG failure, unblocking the producer.
+        rd,wr=os.pipe()
+        errors=[]
+        def feed():
+            try:
+                with os.fdopen(wr,"wb") as stream:stream.write(payload)
+            except OSError as error:errors.append(error)
+        writer=threading.Thread(target=feed)
+        writer.start()
+        try:
+            with os.fdopen(rd,"rb") as source:
+                cipher=core.run_gpg(source,home,key,True)
+        finally:
+            writer.join()
+        core.require(not errors)
+    core.write_exclusive(args.destination,cipher)
+    print("Recipient-bound ciphertext SHA-256: "+core.sha(cipher))
+    print("Local grant checked during encryption; no transmission or external freshness claimed.")
 
 
 def main():
@@ -792,15 +853,20 @@ def main():
     export.add_argument("--final-policy-hash",required=True)
     export.add_argument("--final-publication-hash",required=True)
     export.add_argument("--destination",required=True,type=Path)
-    for mode in ("release-transport-digest","release-decision"):
+    for mode in ("release-transport-digest","release-decision","encrypt-release"):
         sub=commands.add_parser(mode)
         sub.add_argument("--checkpoint",required=True,type=Path)
         sub.add_argument("--publication-store",required=True,type=Path)
         sub.add_argument("--final-policy-hash",required=True)
         sub.add_argument("--final-publication-hash",required=True)
-        sub.add_argument("--transport",type=Path,required=mode=="release-transport-digest")
-        if mode=="release-decision":
-            sub.add_argument("--action",choices=("register","revoke","inspect"),required=True)
+        sub.add_argument("--transport",type=Path,required=mode in ("release-transport-digest","encrypt-release"))
+        if mode in ("release-decision","encrypt-release"):
+            if mode=="release-decision":
+                sub.add_argument("--action",choices=("register","revoke","inspect"),required=True)
+            else:
+                sub.set_defaults(action="inspect")
+                sub.add_argument("--recipient-public-key",required=True,type=Path)
+                sub.add_argument("--destination",required=True,type=Path)
             sub.add_argument("--decision",type=Path,required=True)
             sub.add_argument("--decision-hash",required=True)
             sub.add_argument("--history",type=Path,required=True)
@@ -832,6 +898,8 @@ def main():
             print("Exact candidate transport SHA-256: "+release_transport_digest(args,checkpoint))
         elif args.mode == "release-decision":
             release_decision(args,checkpoint)
+        elif args.mode == "encrypt-release":
+            release_decision(args,checkpoint,encrypt=True)
         elif args.mode == "publish":
             core.require(args.history is not None and all(getattr(args,name,None) is not None for name in SIGNATURE_OPTIONS))
             digest=publish_with_evidence(args,checkpoint)

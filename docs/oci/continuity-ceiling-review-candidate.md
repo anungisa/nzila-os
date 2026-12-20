@@ -549,3 +549,8 @@ At 68b8701b all seven targeted jobs passed (324 OCI tests). Normal publish snaps
 ## C01.5 — local sovereign release authorization candidate
 
 At 8fc5692f, 50/50 cryptographic/evidence cases and custody, lineage, CAS jobs passed; inherited governance/R51–55 running at preparation. Exact complete-package digest compared to retained evidence; current policy signs recipient, purpose, scope, authority reference and current publication. Local immutable registration and revocation, independent package and current state inspection, ten additional real-GnuPG cases (342 targeted inventory). Revocation registry is local and not included in journal replay; no distributed freshness, recipient control, legal authority, encryption or actual disclosure. No production activation or waiver.
+
+
+## C01.5 — recipient-bound encrypted release preparation
+
+At 554efc0d all seven targeted jobs passed (342 OCI tests). Current signed local grant and exact retained transport snapshot verified under a write lock before exclusive ciphertext creation. Exact primary encryption fingerprint, public-only single-key ring, bounded in-memory envelope and existing GnuPG profile. Six real cryptographic cases (348 targeted inventory) include roundtrip, wrong key, secret material, revocation, no-clobber and altered transport. Recipient-side verified opening, subkey profile, distributed revocation, historical-time validation, external authority and independent qualification remain open. No production activation or transfer.

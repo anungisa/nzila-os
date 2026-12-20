@@ -491,3 +491,27 @@ conceal revocation; independent current revocation distribution is required.
 No recipient key possession, encryption, lawful transfer, consent, calendar
 expiry, actual disclosure or cross-copy freshness established. No file
 transmission occurs. A signed declaration is not legal evidence by itself.
+
+
+## Recipient-bound encrypted disclosure preparation (candidate)
+
+Use encrypt-release with the release-decision inspection inputs (no action
+argument), plus --recipient-public-key PUBLIC.gpg and --destination NEW.gpg.
+The exact transport snapshot is checked against retained evidence and the
+signed grant. A local BEGIN IMMEDIATE transaction serializes grant/current
+publication verification and ciphertext creation against cooperating local
+writers. The recipient bundle must contain exactly one primary key matching
+the signed fingerprint, with direct encryption capability; secret material
+is refused. Encryption uses the existing bounded single-recipient GnuPG
+AES256/MDC profile, streaming an in-memory envelope through a pipe. The
+envelope contains the exact grant and proof, scope checkpoint and all
+authorized transport bytes; size is limited by the existing MAX_BUNDLE.
+Destination is exclusive. No plaintext temporary output is created by
+this operation, although original private transport remains on disk.
+The profile intentionally does not support encryption subkeys in this
+increment. The recipient must independently verify grant, scope, proof and
+freshness before adoption; a recipient-side verified open command remains
+to implement. Revocation blocks new local encryption but cannot retract
+previous ciphertext or decrypted bytes. No delivery, recipient possession,
+legal authority, independent revocation distribution or power-loss
+qualification is implied.

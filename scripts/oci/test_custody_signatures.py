@@ -474,6 +474,61 @@ class SignatureTests(unittest.TestCase):
         args,decision=self.release_fixture();args.recipient_key=decision["recipientKey"]=self.keys[1]
         self.sign_release(args,decision)
         with self.assertRaises(ValueError):q.release_decision(args,PIN)
+    def encryption_fixture(self):
+        args,decision=self.release_fixture()
+        home=self.dir/"recipient-home";home.mkdir(mode=0o700)
+        self.addCleanup(lambda:subprocess.run(["gpgconf","--homedir",str(home),"--kill","all"],capture_output=True))
+        self.gpg(home,"--pinentry-mode","loopback","--passphrase","","--quick-generate-key",
+                 "recipient@example.invalid","rsa2048","encr","1d")
+        rows=self.gpg(home,"--with-colons","--list-keys").decode().splitlines()
+        key=next(row.split(":")[9] for row in rows if row.startswith("fpr:"))
+        args.recipient_key=decision["recipientKey"]=key
+        args.recipient_public_key=self.dir/"recipient.gpg"
+        args.recipient_public_key.write_bytes(self.gpg(home,"--export",key))
+        args.destination=self.dir/"release.gpg"
+        self.sign_release(args,decision);q.release_decision(args,PIN);args.action="inspect"
+        return args,decision,home
+    def test_encrypted_release_real_recipient_roundtrip(self):
+        args,decision,home=self.encryption_fixture()
+        q.release_decision(args,PIN,encrypt=True)
+        with args.destination.open("rb") as source:
+            envelope=core.parse_json(core.run_gpg(source,home,args.recipient_key,False))
+        import base64
+        self.assertEqual(envelope["grantHash"],args.decision_hash)
+        self.assertEqual(base64.b64decode(envelope["grant"]),args.decision.read_bytes())
+        digest,files=q.release_transport_snapshot(args,PIN)
+        self.assertEqual(digest,decision["transportHash"])
+        self.assertEqual({k:base64.b64decode(v) for k,v in envelope["files"].items()},files)
+    def test_encrypted_release_wrong_public_key_refused(self):
+        args,_,_=self.encryption_fixture()
+        args.recipient_public_key.write_bytes(self.gpg(self.homes[self.keys[0]],"--export",self.keys[0]))
+        with self.assertRaises(ValueError):q.release_decision(args,PIN,encrypt=True)
+        self.assertFalse(args.destination.exists())
+    def test_encrypted_release_secret_key_bundle_refused(self):
+        args,_,home=self.encryption_fixture()
+        args.recipient_public_key.write_bytes(self.gpg(home,"--pinentry-mode","loopback","--passphrase","","--export-secret-keys",args.recipient_key))
+        with self.assertRaises(ValueError):q.release_decision(args,PIN,encrypt=True)
+        self.assertFalse(args.destination.exists())
+    def test_encrypted_release_existing_destination_untouched(self):
+        args,_,_=self.encryption_fixture();args.destination.write_bytes(b"keep")
+        with self.assertRaises(OSError):q.release_decision(args,PIN,encrypt=True)
+        self.assertEqual(args.destination.read_bytes(),b"keep")
+    def test_encrypted_release_revocation_blocks_new_ciphertext(self):
+        args,grant,_=self.encryption_fixture()
+        rev=SimpleNamespace(**vars(args));rev.action="revoke";rev.transport=None
+        rev.recipient_ref=rev.recipient_key=rev.purpose_ref=None;rev.decision=self.dir/"revocation.json"
+        self.sign_release(rev,{"version":"1.0.0","purpose":"oci-release-revocation","checkpoint":PIN,
+                   "signingPolicyHash":args.final_policy_hash,"publicationHash":args.final_publication_hash,
+                   "authorityRef":"revoke-minute","grantHash":args.decision_hash,"revocationEvidenceRef":"review-1"})
+        q.release_decision(rev,PIN)
+        self.sign_release(args,grant)
+        with self.assertRaises(ValueError):q.release_decision(args,PIN,encrypt=True)
+        self.assertFalse(args.destination.exists())
+    def test_encrypted_release_changed_transport_refused(self):
+        args,_,_=self.encryption_fixture()
+        (args.transport/"0002"/"current"/"signature-1.sig").write_bytes(b"tampered")
+        with self.assertRaises(ValueError):q.release_decision(args,PIN,encrypt=True)
+        self.assertFalse(args.destination.exists())
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()
