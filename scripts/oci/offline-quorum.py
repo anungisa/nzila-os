@@ -985,7 +985,7 @@ def fork_branch(args,checkpoint,side,store):
     digest=release_transport_digest(SimpleNamespace(transport=transport,publication_store=store,
                   final_publication_hash=anchor,final_policy_hash=policy),checkpoint)
     entries=custody_publication.evidence_snapshot(core,store,anchor,checkpoint_pin(checkpoint),policy,history_commitment)
-    recovery=set();signers=set();compromised=set();records={}
+    recovery=set();signers=set();compromised=set();retired=set();records={}
     for _,_,evidence in entries:
         files=core.parse_json(evidence)
         for name,encoded in files.items():
@@ -993,6 +993,7 @@ def fork_branch(args,checkpoint,side,store):
                 record=inspect_record(core.parse_json(base64.b64decode(encoded,validate=True)),checkpoint)
                 records[name[8:-5]]=record
                 recovery.update(record["keys"]+record["retiredKeys"])
+                retired.update(record["retiredKeys"])
             elif re.fullmatch(r"(current|previous|emergency|successor)/policy\.json",name):
                 signing=core.parse_json(base64.b64decode(encoded,validate=True))
                 signers.update(signing["signers"])
@@ -1001,10 +1002,98 @@ def fork_branch(args,checkpoint,side,store):
             predecessor=records[record["previousRecordHash"]]
             compromised.update(set(predecessor["keys"])-set(record["keys"]))
     terminal=core.parse_json(entries[-1][1])
-    return {"publicationHash":anchor,"signingPolicyHash":policy,"transportHash":digest},snapshot,signers,recovery,compromised,set(records[terminal["custodyHead"]]["keys"])
+    return {"publicationHash":anchor,"signingPolicyHash":policy,"transportHash":digest},snapshot,signers,recovery,compromised,set(records[terminal["custodyHead"]]["keys"]),retired,terminal
 
 
-def adjudicate_fork(args,checkpoint):
+def convergence_registry(args,checkpoint,side,branch,root):
+    """Independently pinned current branch registry; preserve its exact proof."""
+    raw=core.read_regular(getattr(args,side+"_revocation_checkpoint"),MAX_REVOCATION_CHECKPOINT)
+    digest=getattr(args,side+"_revocation_hash")
+    core.require(core.digest(digest) and core.sha(raw)==digest)
+    anchor=branch[0]["publicationHash"];policy_hash=branch[0]["signingPolicyHash"]
+    snapshot=parse_revocation_checkpoint(raw,checkpoint,anchor,policy_hash)
+    previous=getattr(args,side+"_previous_revocation_checkpoint")
+    previous_hash=getattr(args,side+"_previous_revocation_hash")
+    check_revocation_predecessor(snapshot,previous,previous_hash,checkpoint,anchor,policy_hash)
+    entries=custody_publication.evidence_snapshot(core,root/(side+".sqlite"),anchor,checkpoint_pin(checkpoint),
+                                                  policy_hash,history_commitment)
+    evidence=core.parse_json(entries[-1][2])
+    policy=base64.b64decode(evidence["current/policy.json"],validate=True)
+    public=base64.b64decode(evidence["current/public.gpg"],validate=True)
+    # Existing verified branch evidence supplies the terminal policy. The
+    # checkpoint has its own signatures, never a caller-asserted receipt.
+    policy_path=root/(side+"-registry-policy.json");public_path=root/(side+"-registry-public.gpg")
+    core.write_exclusive(policy_path,policy);core.write_exclusive(public_path,public)
+    signers,keys=custody_signatures.load_policy(core,fingerprint,checkpoint_pin,
+            SimpleNamespace(signing_policy=policy_path,signing_policy_hash=policy_hash,signing_public_keys=public_path),
+            checkpoint,sorted(branch[3]))
+    paths=getattr(args,side+"_revocation_signature")
+    core.require(type(paths) is list and 2<=len(paths)<=3)
+    copies=[]
+    for i,path in enumerate(paths,1):
+        copy=root/(side+"-registry-signature-%d.sig"%i)
+        core.write_exclusive(copy,core.read_regular(path,custody_signatures.MAX_SIGNATURE));copies.append(copy)
+    custody_signatures.verify_detached(core,keys,signers,raw,copies)
+    core.write_exclusive(root/(side+"-registry.json"),raw)
+    if previous is not None:
+        previous_raw=core.read_regular(previous,MAX_REVOCATION_CHECKPOINT)
+        core.require(core.sha(previous_raw)==previous_hash)
+        core.write_exclusive(root/(side+"-registry-previous.json"),previous_raw)
+    return {"publicationHash":anchor,"revocationCheckpointHash":digest},snapshot
+
+
+def verify_convergence(args,checkpoint,root,left,right,selected,adjudication,adjudicator_signers,adjudicator_public):
+    """Verify a bounded new-epoch charter, never install it as live authority."""
+    raw=core.read_regular(args.convergence,core.MAX_CHECKPOINT)
+    core.require(core.digest(args.convergence_hash) and core.sha(raw)==args.convergence_hash
+                 and core.digest(args.new_policy_hash))
+    event=core.parse_json(raw)
+    core.require(core.exact(event,"version purpose checkpoint adjudicationHash selectedPublicationHash newSigningPolicyHash registryCheckpoints invalidatedGrantHashes retiredSigningKeys retiredRecoveryKeys custodyHead historyHash resolutionHash mandatesDisposition releaseDisposition conflictResolutionRef obligationsReviewRef authorityRef")
+                 and event["version"]=="1.0.0" and event["purpose"]=="oci-post-fork-convergence"
+                 and event["checkpoint"]==checkpoint_pin(checkpoint)
+                 and event["adjudicationHash"]==args.decision_hash
+                 and event["selectedPublicationHash"]==adjudication["selectedPublicationHash"]
+                 and event["newSigningPolicyHash"]==args.new_policy_hash
+                 and event["mandatesDisposition"]=="invalidate-all-prior"
+                 and event["releaseDisposition"]=="invalidate-all-prior"
+                 and core.ref(event["conflictResolutionRef"]) and core.ref(event["obligationsReviewRef"])
+                 and core.ref(event["authorityRef"]))
+    terminal=selected[7]
+    core.require(all(event[name]==terminal[name] for name in ("custodyHead","historyHash","resolutionHash")))
+    # No known retired key from either branch may remain active. A separate
+    # custody remediation is needed if either branch retired a selected key.
+    core.require(not selected[5].intersection(left[6]|right[6]))
+    core.require(event["retiredSigningKeys"]==sorted(left[2]|right[2])
+                 and event["retiredRecoveryKeys"]==sorted((left[3]|right[3])-selected[5]))
+    left_registry=convergence_registry(args,checkpoint,"left",left,root)
+    right_registry=convergence_registry(args,checkpoint,"right",right,root)
+    core.require(event["registryCheckpoints"]==sorted([left_registry[0],right_registry[0]],key=lambda item:item["publicationHash"])
+                 and event["invalidatedGrantHashes"]==sorted(set(left_registry[1]["grants"])|set(right_registry[1]["grants"])))
+    policy=core.read_regular(args.new_policy,core.MAX_CHECKPOINT)
+    public=core.read_regular(args.new_public_keys,custody_signatures.MAX_KEYRING)
+    core.write_exclusive(root/"new-policy.json",policy);core.write_exclusive(root/"new-public.gpg",public)
+    signers,keys=custody_signatures.load_policy(core,fingerprint,checkpoint_pin,
+            SimpleNamespace(signing_policy=root/"new-policy.json",signing_policy_hash=args.new_policy_hash,
+                            signing_public_keys=root/"new-public.gpg"),checkpoint,sorted(left[3]|right[3]))
+    core.require(not set(signers).intersection(left[2]|right[2]|set(adjudicator_signers)))
+    def verify_role(role,paths,declared,public_keys):
+        core.require(type(paths) is list and 2<=len(paths)<=3)
+        copies=[]
+        for i,path in enumerate(paths,1):
+            copy=root/(role+"-convergence-signature-%d.sig"%i)
+            core.write_exclusive(copy,core.read_regular(path,custody_signatures.MAX_SIGNATURE));copies.append(copy)
+        custody_signatures.verify_detached(core,public_keys,declared,raw,copies)
+    verify_role("adjudicator",args.convergence_adjudicator_signature,adjudicator_signers,adjudicator_public)
+    verify_role("new",args.new_signature,signers,keys)
+    core.write_exclusive(root/"convergence.json",raw)
+    return {"convergenceHash":args.convergence_hash,"newSigningPolicyHash":args.new_policy_hash,
+            "priorGrantCount":len(event["invalidatedGrantHashes"]),"priorMandatesDisposition":event["mandatesDisposition"],
+            "retiredSigningKeyCount":len(event["retiredSigningKeys"]),"retiredRecoveryKeyCount":len(event["retiredRecoveryKeys"]),
+            "releaseDispositionDeclared":True,"releaseStateReconciled":False,"authorityActivated":False,
+            "externalRegistryFreshnessVerified":False,"obligationsResolved":False,"institutionalAuthorityVerified":False}
+
+
+def adjudicate_fork(args,checkpoint,converge=False):
     """Preserve both independently replayed branches; no authority activation."""
     core.require(all(core.digest(x) for x in (args.genesis_policy_hash,args.decision_hash,args.adjudicator_policy_hash))
                  and core.ref(args.mandate_ref))
@@ -1047,19 +1136,21 @@ def adjudicate_fork(args,checkpoint):
         core.require(not set(signers).intersection(left[2]|right[2]))
         custody_signatures.verify_detached(core,keys,signers,raw,signature_paths)
         core.write_exclusive(root/"decision.json",raw)
-        receipt=core.json_bytes({"version":"1.0.0","status":"fork_adjudication_candidate",
+        convergence=verify_convergence(args,checkpoint,root,left,right,selected,decision,signers,keys) if converge else None
+        receipt=core.json_bytes({"version":"1.0.0","status":"post_fork_convergence_candidate" if converge else "fork_adjudication_candidate",
                 "decisionHash":args.decision_hash,"commonAnchor":comparison["commonAnchor"],
                 "branches":descriptors,"selectedPublicationHash":decision["selectedPublicationHash"],
                 "leftJournalHash":core.sha(core.read_regular(root/"left.sqlite",custody_publication.MAX_DB)),
                 "rightJournalHash":core.sha(core.read_regular(root/"right.sqlite",custody_publication.MAX_DB)),
-                "authorityActivated":False,"releaseStateReconciled":False,"institutionalAuthorityVerified":False})
+                "authorityActivated":False,"releaseStateReconciled":False,"institutionalAuthorityVerified":False,
+                **({"convergence":convergence} if converge else {})})
         # Exclusive dossier; completion marker last. Never replace a journal
         # or discard a losing history. An interrupted dossier is incomplete.
         args.destination.mkdir(mode=0o700)
         for path in root.iterdir():
             os.link(path,args.destination/path.name)
         core.write_exclusive(args.destination/"receipt.json",receipt)
-    print("Signed fork adjudication candidate preserved: "+args.decision_hash)
+    print("Signed convergence candidate preserved: "+args.convergence_hash if converge else "Signed fork adjudication candidate preserved: "+args.decision_hash)
     print("Both histories retained. No journal adoption, release-state reconciliation or authority activation performed.")
 
 
@@ -1184,21 +1275,36 @@ def main():
     prepare.add_argument("--previous-revocation-checkpoint",type=Path)
     prepare.add_argument("--previous-revocation-hash")
     prepare.add_argument("--destination",required=True,type=Path)
-    fork=commands.add_parser("adjudicate-fork")
-    fork.add_argument("--checkpoint",required=True,type=Path)
-    fork.add_argument("--genesis-policy-hash",required=True)
-    for side in ("left","right"):
-        fork.add_argument("--"+side+"-transport",required=True,type=Path)
-        for suffix in ("index-hash","publication-hash","policy-hash"):
-            fork.add_argument("--"+side+"-"+suffix,required=True)
-    fork.add_argument("--decision",required=True,type=Path)
-    fork.add_argument("--decision-hash",required=True)
-    fork.add_argument("--mandate-ref",required=True)
-    fork.add_argument("--adjudicator-policy",required=True,type=Path)
-    fork.add_argument("--adjudicator-policy-hash",required=True)
-    fork.add_argument("--adjudicator-public-keys",required=True,type=Path)
-    fork.add_argument("--adjudicator-signature",required=True,type=Path,action="append")
-    fork.add_argument("--destination",required=True,type=Path)
+    for mode in ("adjudicate-fork","converge-fork"):
+        fork=commands.add_parser(mode)
+        fork.add_argument("--checkpoint",required=True,type=Path)
+        fork.add_argument("--genesis-policy-hash",required=True)
+        for side in ("left","right"):
+            fork.add_argument("--"+side+"-transport",required=True,type=Path)
+            for suffix in ("index-hash","publication-hash","policy-hash"):
+                fork.add_argument("--"+side+"-"+suffix,required=True)
+        fork.add_argument("--decision",required=True,type=Path)
+        fork.add_argument("--decision-hash",required=True)
+        fork.add_argument("--mandate-ref",required=True)
+        fork.add_argument("--adjudicator-policy",required=True,type=Path)
+        fork.add_argument("--adjudicator-policy-hash",required=True)
+        fork.add_argument("--adjudicator-public-keys",required=True,type=Path)
+        fork.add_argument("--adjudicator-signature",required=True,type=Path,action="append")
+        fork.add_argument("--destination",required=True,type=Path)
+        if mode=="converge-fork":
+            for side in ("left","right"):
+                fork.add_argument("--"+side+"-revocation-checkpoint",required=True,type=Path)
+                fork.add_argument("--"+side+"-revocation-hash",required=True)
+                fork.add_argument("--"+side+"-revocation-signature",required=True,type=Path,action="append")
+                fork.add_argument("--"+side+"-previous-revocation-checkpoint",type=Path)
+                fork.add_argument("--"+side+"-previous-revocation-hash")
+            fork.add_argument("--convergence",required=True,type=Path)
+            fork.add_argument("--convergence-hash",required=True)
+            fork.add_argument("--convergence-adjudicator-signature",required=True,type=Path,action="append")
+            fork.add_argument("--new-policy",required=True,type=Path)
+            fork.add_argument("--new-policy-hash",required=True)
+            fork.add_argument("--new-public-keys",required=True,type=Path)
+            fork.add_argument("--new-signature",required=True,type=Path,action="append")
     args = parser.parse_args()
     os.umask(0o077)
     try:
@@ -1229,6 +1335,8 @@ def main():
             prepare_revocation_checkpoint(args,checkpoint)
         elif args.mode == "adjudicate-fork":
             adjudicate_fork(args,checkpoint)
+        elif args.mode == "converge-fork":
+            adjudicate_fork(args,checkpoint,converge=True)
         elif args.mode == "publish":
             core.require(args.history is not None and all(getattr(args,name,None) is not None for name in SIGNATURE_OPTIONS))
             digest=publish_with_evidence(args,checkpoint)

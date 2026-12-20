@@ -569,3 +569,8 @@ At f443edd4 six jobs passed and signature suite ran 74 tests with three failures
 ## C01.5 — distributed constitutional fork adjudication candidate
 
 At e8c8609e the dedicated 81-case signature job passed along with quorum, encryption, lineage and CAS; inherited governance and R51–55 still running at preparation. Added independently replayed two-branch adjudication dossier with exact package/terminal pins, common nonempty prefix, separate pre-established adjudicator policy/mandate, disjoint declared historical fingerprints and refusal of selected compromised recovery keys. Both journals and signed decision preserved; no automatic adoption or release-state merge. Seven real GnuPG integration cases raise targeted inventory to 370. Actual convergent authority event, all-branch inventory completeness, release reconciliation, historical key retirement/time and independent acceptance remain open. No production activation or waiver.
+
+
+## C01.5 — governed post-fork convergence charter
+
+At 5587aca2 all seven targeted jobs passed (370 OCI tests). Added converge-fork: replays both branches and adjudication, checks independently pinned signed branch revocation snapshots, binds union of declared grant hashes, known historical signing/recovery retirement and selected custody state, requires fresh disjoint new policy and adjudicator/new-policy signature quorums on exact charter. Eight new integration cases (378 targeted inventory). Candidate dossier only; no automatic activation, obligation resolution, grant enforcement or distributed freshness claim. Activation protocol, all-branch completeness, historical signer retirement enforcement/time and independent acceptance remain open.

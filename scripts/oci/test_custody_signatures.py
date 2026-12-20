@@ -21,7 +21,7 @@ class SignatureTests(unittest.TestCase):
     def setUpClass(cls):
         tmp=tempfile.TemporaryDirectory(prefix="oci-signers-");cls.addClassCleanup(tmp.cleanup)
         cls.root=Path(tmp.name);cls.homes={}
-        for i in range(9):
+        for i in range(12):
             home=cls.root/str(i);home.mkdir(mode=0o700)
             def cleanup(h):
                 subprocess.run(["gpgconf","--homedir",str(h),"--kill","all"],
@@ -717,6 +717,84 @@ class SignatureTests(unittest.TestCase):
         (args.destination/"keep").write_bytes(b"keep")
         with self.assertRaises(OSError):q.adjudicate_fork(args,PIN)
         self.assertEqual((args.destination/"keep").read_bytes(),b"keep")
+    def sign_convergence_bytes(self,path,keys,prefix):
+        result=[]
+        for i,key in enumerate(keys):
+            target=self.dir/(prefix+"-%d.sig"%i);target.unlink(missing_ok=True)
+            self.gpg(self.homes[key],"--pinentry-mode","loopback","--passphrase","","--local-user",key+"!",
+                     "--digest-algo","SHA256","--output",str(target),"--detach-sign",str(path))
+            result.append(target)
+        return result
+    def convergence_fixture(self):
+        args,decision=self.fork_fixture()
+        descriptors=[];grants=[]
+        for i,side in enumerate(("left","right"),1):
+            grant="%064x"%i;grants.append(grant)
+            anchor=getattr(args,side+"_publication_hash");policy=getattr(args,side+"_policy_hash")
+            record={"version":"1.0.0","purpose":"oci-release-revocation-checkpoint","checkpoint":PIN,
+                     "publicationHash":anchor,"signingPolicyHash":policy,"sequence":1,
+                     "previousCheckpointHash":"0"*64,"grants":[grant],"revoked":[grant] if i==1 else []}
+            path=self.dir/(side+"-registry.json");path.write_bytes(core.json_bytes(record))
+            digest=core.sha(path.read_bytes())
+            setattr(args,side+"_revocation_checkpoint",path);setattr(args,side+"_revocation_hash",digest)
+            setattr(args,side+"_revocation_signature",self.sign_convergence_bytes(path,self.keys[1:3],side+"-reg"))
+            setattr(args,side+"_previous_revocation_checkpoint",None);setattr(args,side+"_previous_revocation_hash",None)
+            descriptors.append({"publicationHash":anchor,"revocationCheckpointHash":digest})
+        args.new_policy,args.new_policy_hash=self.make_role("new-epoch",self.keys[9:12])
+        args.new_public_keys=self.pub;args.convergence=self.dir/"convergence.json"
+        selected=core.parse_json((args.left_transport/"0002"/"publication.json").read_bytes())
+        event={"version":"1.0.0","purpose":"oci-post-fork-convergence","checkpoint":PIN,
+                 "adjudicationHash":args.decision_hash,"selectedPublicationHash":decision["selectedPublicationHash"],
+                 "newSigningPolicyHash":args.new_policy_hash,
+                 "registryCheckpoints":sorted(descriptors,key=lambda item:item["publicationHash"]),
+                 "invalidatedGrantHashes":sorted(grants),"retiredSigningKeys":self.keys[:4],"retiredRecoveryKeys":[],
+                 "custodyHead":selected["custodyHead"],"historyHash":selected["historyHash"],
+                 "resolutionHash":selected["resolutionHash"],"mandatesDisposition":"invalidate-all-prior",
+                 "releaseDisposition":"invalidate-all-prior","conflictResolutionRef":"conflict-register",
+                 "obligationsReviewRef":"obligation-register","authorityRef":"new-epoch-minute"}
+        self.sign_convergence(args,event)
+        return args,event
+    def sign_convergence(self,args,event,new_keys=None):
+        args.convergence.write_bytes(core.json_bytes(event));args.convergence_hash=core.sha(args.convergence.read_bytes())
+        args.convergence_adjudicator_signature=self.sign_convergence_bytes(args.convergence,self.keys[6:8],"conv-adj")
+        args.new_signature=self.sign_convergence_bytes(args.convergence,new_keys or self.keys[9:11],"conv-new")
+    def test_convergence_preserves_signed_new_epoch_candidate(self):
+        args,event=self.convergence_fixture();q.adjudicate_fork(args,PIN,converge=True)
+        receipt=core.parse_json((args.destination/"receipt.json").read_bytes())
+        self.assertEqual(receipt["status"],"post_fork_convergence_candidate")
+        self.assertEqual(receipt["convergence"]["priorGrantCount"],2)
+        self.assertFalse(receipt["convergence"]["authorityActivated"])
+        self.assertFalse(receipt["convergence"]["obligationsResolved"])
+        self.assertEqual((args.destination/"convergence.json").read_bytes(),args.convergence.read_bytes())
+        for name in ("left.sqlite","right.sqlite","left-registry.json","right-registry.json","new-policy.json"):
+            self.assertTrue((args.destination/name).exists())
+    def test_convergence_omitted_grant_refused(self):
+        args,event=self.convergence_fixture();event["invalidatedGrantHashes"]=event["invalidatedGrantHashes"][:1]
+        self.sign_convergence(args,event)
+        with self.assertRaises(ValueError):q.adjudicate_fork(args,PIN,converge=True)
+        self.assertFalse(args.destination.exists())
+    def test_convergence_inherited_mandate_refused(self):
+        args,event=self.convergence_fixture();event["mandatesDisposition"]="retain"
+        self.sign_convergence(args,event)
+        with self.assertRaises(ValueError):q.adjudicate_fork(args,PIN,converge=True)
+    def test_convergence_retired_signer_omission_refused(self):
+        args,event=self.convergence_fixture();event["retiredSigningKeys"]=event["retiredSigningKeys"][:-1]
+        self.sign_convergence(args,event)
+        with self.assertRaises(ValueError):q.adjudicate_fork(args,PIN,converge=True)
+    def test_convergence_new_policy_reuses_branch_keys_refused(self):
+        args,event=self.convergence_fixture()
+        args.new_policy,args.new_policy_hash=self.make_role("reused",self.keys[:3])
+        event["newSigningPolicyHash"]=args.new_policy_hash;self.sign_convergence(args,event,self.keys[:2])
+        with self.assertRaises(ValueError):q.adjudicate_fork(args,PIN,converge=True)
+    def test_convergence_missing_registry_quorum_refused(self):
+        args,_=self.convergence_fixture();args.right_revocation_signature=args.right_revocation_signature[:1]
+        with self.assertRaises(ValueError):q.adjudicate_fork(args,PIN,converge=True)
+    def test_convergence_missing_new_quorum_refused(self):
+        args,_=self.convergence_fixture();args.new_signature=args.new_signature[:1]
+        with self.assertRaises(ValueError):q.adjudicate_fork(args,PIN,converge=True)
+    def test_convergence_missing_adjudicator_quorum_refused(self):
+        args,_=self.convergence_fixture();args.convergence_adjudicator_signature=args.convergence_adjudicator_signature[:1]
+        with self.assertRaises(ValueError):q.adjudicate_fork(args,PIN,converge=True)
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()

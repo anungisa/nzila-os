@@ -601,3 +601,34 @@ not consensus, automatic fork healing, or a new authoritative journal.
 A further governed convergence event must retain all competing evidence,
 resolve signing/recovery conflicts and release revocations, and be
 independently accepted before any operational adoption.
+
+
+## Governed post-fork convergence charter (candidate)
+
+converge-fork takes every adjudicate-fork argument plus the independently
+pinned left/right-revocation-checkpoint, left/right-revocation-hash,
+repeated left/right-revocation-signature, optional
+left/right-previous-revocation-checkpoint and matching hash, convergence
+and convergence-hash, repeated convergence-adjudicator-signature,
+new-policy, new-policy-hash, new-public-keys and repeated new-signature.
+Each registry snapshot is scoped to its verified terminal branch and
+signed by that branch's terminal policy. The signed convergence charter
+binds both registry hashes, union of declared grants (all invalidated
+in the proposed epoch), complete known historical branch signer retirement,
+all known nonselected recovery fingerprints, selected custody state,
+new policy, exact adjudication decision, conflict and obligation review
+references and blanket invalidation of prior mandates and grants. A
+selected key retired anywhere in either branch is refused. The new
+signer policy must be disjoint from both branches' historical signer
+and recovery fingerprints and the independent adjudication quorum.
+The same charter requires both adjudicator and new-policy quorums.
+Both branches and exact signed proofs are preserved in the dossier.
+
+This is a signed new-epoch charter, not an activated authority journal.
+The existing branch journals, release stores and relying parties are
+not modified; the blanket invalidation is a signed disposition, not
+enforced distributed revocation. Independent registry pins and
+completeness, real conflict and obligations disposition, actual
+constitutional authority, historical-time validity and a governed
+activation protocol remain necessary. No prior grants or mandates may
+be imported automatically by a future new-epoch activation.
