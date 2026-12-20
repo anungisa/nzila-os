@@ -279,3 +279,110 @@ describe('OCI consent and recourse qualification boundary', () => {
     expect(await readPosture()).toBe('authority_unestablished');
   });
 });
+
+const resolution = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+const resolutionApproval = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+const secondReview = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+const resolutionRationale = '1'.repeat(64);
+
+async function reconsidered() {
+  await seedSubject();
+  await propose();
+  await satisfy();
+  const first = (await record()).rows[0]!;
+  await hold(first.event_hash);
+  const disputeCeremony = '77777777-7777-4777-8777-777777777777';
+  const disputeApproval = '88888888-8888-4888-8888-888888888888';
+  const finalCeremony = '99999999-9999-4999-8999-999999999999';
+  const finalApproval = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  await propose(disputeCeremony, disputeApproval, 'disputed', 1, first.event_hash);
+  await satisfy(disputeApproval);
+  const disputed = (await record(disputeCeremony)).rows[0]!;
+  await propose(finalCeremony, finalApproval, 'adopted', 2, disputed.event_hash);
+  await satisfy(finalApproval);
+  const final = (await record(finalCeremony)).rows[0]!;
+  return { first, final };
+}
+
+async function proposeRelease(contested: string, current: string, reviewId = review, approvalType = 'oci_recourse_resolution') {
+  await db.exec('BEGIN');
+  try {
+    await db.query(`INSERT INTO oci_ce_candidate.recourse_resolutions
+      (id, organization_id, subject_id, review_id, contested_head, resolution_head,
+       approval_request_id, rationale_hash, consent_hash)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [resolution, org, subject, reviewId, contested, current, resolutionApproval, resolutionRationale, consentHash]);
+    await db.query(`INSERT INTO public.ue_authority_approval_requests
+      (id, organization_id, subject_type, subject_id, status, risk_class, required_approvals)
+      VALUES ($1,$2,$3,$4,'open','high',2)`, [resolutionApproval,org,approvalType,resolution]);
+    await db.exec('COMMIT');
+  } catch (error) {
+    await db.exec('ROLLBACK');
+    throw error;
+  }
+}
+async function release() {
+  return db.query('INSERT INTO oci_ce_candidate.recourse_releases(resolution_id) VALUES ($1) RETURNING release_hash', [resolution]);
+}
+
+describe('OCI independently bound recourse resolution candidate', () => {
+  it('requires a later disputed and reconsidered journal, separate approval and closed review before releasing only that hold', async () => {
+    const { first, final } = await reconsidered();
+    expect(await readPosture()).toBe('recourse_held');
+    await proposeRelease(first.event_hash, final.event_hash);
+    await expect(release()).rejects.toThrow();
+    await satisfy(resolutionApproval);
+    await expect(release()).rejects.toThrow();
+    await db.query("UPDATE public.ue_authority_reviews SET status='closed' WHERE id=$1", [review]);
+    const receipt = await release();
+    expect(receipt.rows).toHaveLength(1);
+    expect(await readPosture()).toBe('authority_unestablished');
+    expect((await db.query('SELECT count(*)::int AS n FROM oci_ce_candidate.recourse_holds')).rows[0]).toEqual({ n: 1 });
+    await expect(release()).rejects.toThrow();
+    for (const sql of [
+      'DELETE FROM oci_ce_candidate.recourse_releases',
+      'TRUNCATE oci_ce_candidate.recourse_resolutions',
+      "UPDATE oci_ce_candidate.recourse_resolutions SET rationale_hash=repeat('2',64)",
+    ]) await expect(db.exec(sql)).rejects.toThrow();
+  });
+  it('does not let an unchanged original adoption or a wrong checkpoint resolve a hold', async () => {
+    await seedSubject();
+    await propose();
+    await satisfy();
+    const first = (await record()).rows[0]!;
+    await hold(first.event_hash);
+    await expect(proposeRelease(first.event_hash, first.event_hash)).rejects.toThrow();
+    expect(await readPosture()).toBe('recourse_held');
+  });
+  it('refuses a resolution approval issued for a different subject type', async () => {
+    const { first, final } = await reconsidered();
+    await expect(proposeRelease(first.event_hash, final.event_hash, review, 'oci_decision_subject')).rejects.toThrow();
+    expect(await readPosture()).toBe('recourse_held');
+  });
+  it('keeps any other unresolved hold active after one exact hold is released', async () => {
+    const { first, final } = await reconsidered();
+    await db.query("INSERT INTO public.ue_authority_reviews (id,organization_id,review_type,status) VALUES ($1,$2,'appeal','open')", [secondReview,org]);
+    await db.query('INSERT INTO oci_ce_candidate.recourse_holds(organization_id,subject_id,review_id,contested_head) VALUES ($1,$2,$3,$4)', [org,subject,secondReview,final.event_hash]);
+    await proposeRelease(first.event_hash, final.event_hash);
+    await satisfy(resolutionApproval);
+    await db.query("UPDATE public.ue_authority_reviews SET status='closed' WHERE id=$1", [review]);
+    await release();
+    expect(await readPosture()).toBe('recourse_held');
+  });
+  it('refuses release after consent withdrawal or the resolution checkpoint becomes stale', async () => {
+    const { first, final } = await reconsidered();
+    await proposeRelease(first.event_hash, final.event_hash);
+    await satisfy(resolutionApproval);
+    await db.query("UPDATE public.ue_authority_reviews SET status='closed' WHERE id=$1", [review]);
+    await db.query('UPDATE public.workbooks SET consent=$1::jsonb WHERE id=$2', [JSON.stringify({...consent,withdrawnAt:'2026-12-10T12:00:00.000Z'}),workbook]);
+    await expect(release()).rejects.toThrow();
+    await db.query('UPDATE public.workbooks SET consent=$1::jsonb WHERE id=$2', [JSON.stringify(consent),workbook]);
+    const nextCeremony = '12121212-1212-4212-8212-121212121212';
+    const nextApproval = '13131313-1313-4313-8313-131313131313';
+    await propose(nextCeremony,nextApproval,'disputed',3,final.event_hash);
+    await satisfy(nextApproval);
+    await record(nextCeremony);
+    await expect(release()).rejects.toThrow();
+    expect(await readPosture()).toBe('recourse_held');
+  });
+});
