@@ -319,3 +319,8 @@ publication bytes and declared inventory, not durable copies of signatures
 or all historical evidence. Retain those separately. No actual legal
 authority, runtime consent, production export or institutional adoption
 is established by a local commit.
+
+
+## Signing-policy succession (candidate)
+
+Version 3 publication adds previousSigningPolicyHash to the v2 fields; signingPolicyHash names the incoming policy. Both independently authenticated policies must supply two distinct approved primary signatures on the same exact publication, with different signer sets. Sequence increases by one and the custody head, content checkpoint, inventory and resolution remain unchanged. An overlapping signer may sign under both policies; this does not prove four independent people. Use the usual publish arguments for the incoming policy plus --previous-signing-policy OLD_POLICY.json --previous-signing-policy-hash CURRENT_OLD_POLICY_HASH --previous-signing-public-keys OLD_PUBLIC.gpg --previous-publication-signature OLD_A.sig --previous-publication-signature OLD_B.sig. The journal compares the outgoing policy against current state under the write lock and refuses reuse of an earlier policy hash. Subsequent v2 publications require the incoming policy. Independently retain both policies and signature evidence; the journal stores their hash commitments, not signatures. No emergency succession without outgoing quorum, historical key-level retirement, legal competence, independent controllers or authenticated external distribution is established. Loss of quorum fails closed.

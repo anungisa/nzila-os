@@ -119,6 +119,55 @@ class SignatureTests(unittest.TestCase):
         self.r.update(version="2.0.0",sequence=True,previousPublicationHash="0"*64)
         self.save();self.sign(self.keys[:2])
         with self.assertRaises(ValueError):self.verify()
+    def transition(self):
+        old_policy=self.dir/"old-policy.json"
+        old_policy.write_bytes(self.policy.read_bytes())
+        old_hash=core.sha(old_policy.read_bytes())
+        self.p["signers"]=self.keys[1:]
+        self.r.update(version="3.0.0",sequence=2,previousPublicationHash="d"*64,
+                      previousSigningPolicyHash=old_hash)
+        self.save()
+        self.sign(self.keys[:2])
+        old_sigs=[]
+        for i,path in enumerate(self.args.publication_signature):
+            copy=self.dir/("old-sig-"+str(i));copy.write_bytes(path.read_bytes());old_sigs.append(copy)
+        self.sign(self.keys[1:3])
+        self.args.previous_signing_policy=old_policy
+        self.args.previous_signing_policy_hash=old_hash
+        self.args.previous_signing_public_keys=self.pub
+        self.args.previous_publication_signature=old_sigs
+    def verify_transition(self):
+        return q.custody_signatures.verify_transition(core,q.fingerprint,q.checkpoint_pin,self.args,PIN,RECOVERY)
+    def test_outgoing_and_incoming_signatures_bind_same_transition(self):
+        self.transition()
+        result=self.verify_transition()
+        self.assertEqual(result["previousPolicyHash"],self.args.previous_signing_policy_hash)
+        self.assertEqual(result["publicationBytes"],self.publication.read_bytes())
+    def test_missing_outgoing_signature_refused(self):
+        self.transition();self.args.previous_publication_signature=self.args.previous_publication_signature[:1]
+        with self.assertRaises(ValueError):self.verify_transition()
+    def test_incoming_signer_not_authorized_by_old_policy_refused(self):
+        self.transition();self.sign([self.keys[0],self.keys[1]])
+        with self.assertRaises(ValueError):self.verify_transition()
+    def test_wrong_outgoing_pin_refused(self):
+        self.transition();self.args.previous_signing_policy_hash="e"*64
+        with self.assertRaises(ValueError):self.verify_transition()
+    def test_changed_transition_after_outgoing_signatures_refused(self):
+        self.transition();self.r["authorityRef"]="changed";self.save();self.sign(self.keys[1:3])
+        with self.assertRaises(ValueError):self.verify_transition()
+    def test_policy_change_without_signer_change_refused(self):
+        self.transition()
+        self.p["signers"]=self.keys[:3]
+        new_public=self.dir/"new-public.gpg";new_public.write_bytes(self.public+b"\n")
+        self.args.signing_public_keys=new_public
+        self.p["publicKeysHash"]=core.sha(new_public.read_bytes())
+        self.save();self.sign(self.keys[:2])
+        # Both policies sign these exact bytes; signer sets still match.
+        old_sigs=[]
+        for i,path in enumerate(self.args.publication_signature):
+            copy=self.dir/("same-signer-"+str(i));copy.write_bytes(path.read_bytes());old_sigs.append(copy)
+        self.args.previous_publication_signature=old_sigs
+        with self.assertRaises(ValueError):self.verify_transition()
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()

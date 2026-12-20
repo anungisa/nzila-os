@@ -485,3 +485,8 @@ reconciliation after interrupted distribution, independent signature
 retention, signer succession, distributed competing copies, recovery races,
 legal competence and independent acceptance remain open. No production
 activation, automatic distributed authority or scoring change.
+
+
+## C01.5 — signing-policy succession candidate
+
+At a00cb9ea, CAS job 156304834913 passed 16/16 and signature job 156304835067 passed 17/17; lineage, quorum and encryption passed. A child branch preserves parent diagnostics. The v3 dedicated handover binds outgoing and incoming policy hashes to exact publication bytes, requires both two-of-three primary signature thresholds and a changed signer set, and preserves custody head, history and resolution. Atomic adoption compares the outgoing policy to current state and disallows prior policy hash reuse. Eight synthetic transaction cases and six real-GnuPG cases raise the targeted inventory to 272. Complete signed CLI handover execution remains to qualify. Outgoing quorum loss, historical signer-key retirement beyond hash reuse, lawful authority, actual custody, external distribution, combined runtime qualification and independent review remain open. No production activation, scoring change or waiver.

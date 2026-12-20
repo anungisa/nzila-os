@@ -392,6 +392,10 @@ def main():
     publish.add_argument("--expected-previous-publication",required=True)
     add_lineage_arguments(publish)
     add_signature_arguments(publish)
+    publish.add_argument("--previous-signing-policy",type=Path)
+    publish.add_argument("--previous-signing-policy-hash")
+    publish.add_argument("--previous-signing-public-keys",type=Path)
+    publish.add_argument("--previous-publication-signature",type=Path,action="append")
     args = parser.parse_args()
     os.umask(0o077)
     try:
@@ -408,10 +412,17 @@ def main():
             core.require(args.history is not None and all(getattr(args,name,None) is not None for name in SIGNATURE_OPTIONS))
             result=check_lineage_arguments(args,checkpoint)
             core.require(result is not None and "signatures" in result)
+            prior_options=(args.previous_signing_policy,args.previous_signing_policy_hash,
+                           args.previous_signing_public_keys,args.previous_publication_signature)
+            rotating=core.parse_json(result["signatures"]["publicationBytes"])["version"]=="3.0.0"
+            core.require(all(x is not None for x in prior_options) if rotating else all(x is None for x in prior_options))
+            if rotating:
+                result["signatures"]=custody_signatures.verify_transition(core,fingerprint,checkpoint_pin,
+                                                args,checkpoint,result["recoveryKeys"])
             digest=custody_publication.append_verified(core,args.publication_store,
                      args.expected_previous_publication,result["signatures"]["publicationBytes"],
                      args.publication_hash,checkpoint_pin(checkpoint),args.signing_policy_hash,
-                     result,history_commitment)
+                     result,history_commitment,previous_policy=result["signatures"].get("previousPolicyHash"))
             print("Committed local candidate publication SHA-256: "+digest)
             print("Independent current-anchor distribution and institutional authority remain required.")
         elif args.mode == "inspect-lineage":
