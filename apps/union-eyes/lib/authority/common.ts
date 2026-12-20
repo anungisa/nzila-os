@@ -20,6 +20,16 @@ import {
   type ResourceRef,
 } from './ontology'
 
+/**
+ * Reserved OCI approval subjects require a source-bound institutional command
+ * and a kernel policy that verifies that source. Neither is activated yet.
+ * Generic naming of approvers or an executive capacity is not that authority.
+ * Reserve the namespace, including spelling variants, until qualification.
+ */
+export function isReservedOciApprovalSubject(subjectType: unknown): boolean {
+  return typeof subjectType === 'string' && subjectType.trim().toLowerCase().startsWith('oci_')
+}
+
 export const EMERGENCY_MAX_MS = 24 * 60 * 60 * 1000
 export const EMERGENCY_MIN_JUSTIFICATION = 20
 

@@ -14,7 +14,7 @@
  * database.
  */
 import { randomUUID } from 'node:crypto'
-import { hasPrimaryCaseHandlerOnlyPower } from '../common'
+import { hasPrimaryCaseHandlerOnlyPower, isReservedOciApprovalSubject } from '../common'
 import type { AuthorityRequest, Decision, MandateKind, MandateScope, ResourceType } from '../ontology'
 import { auditAuthorityMutation } from './audit'
 import { assertAllowed, enforceAuthority, requireCounselSession, type EnforcementDeps } from './enforce'
@@ -380,6 +380,9 @@ export interface OpenApprovalInput {
 }
 
 export async function openApprovalRequest(exec: SqlExecutor, i: OpenApprovalInput): Promise<string> {
+  if (isReservedOciApprovalSubject(i.subjectType)) {
+    throw new AuthorityStoreError('DENIED', 'OCI_APPROVAL_SOURCE_NOT_QUALIFIED: generic issuance cannot open an OCI approval')
+  }
   requireUuids(i.organizationId, i.subjectId, i.id)
   requirePrincipals(i.proposedBy, i.subjectAuthorId, ...(i.namedApproverIds ?? []), ...(i.adverseUserIds ?? []))
   await bindSessionActor(exec, i.proposedBy, 'proposer')

@@ -27,6 +27,7 @@ import {
   deny,
   hasCapacity,
   instrumentOf,
+  isReservedOciApprovalSubject,
 } from '../common'
 import type {
   ApprovalRequestFacts,
@@ -53,6 +54,10 @@ export function decideApproval(
   const me = req.principalUserId
   const membership = activeMembership(facts, orgId)
   if (!membership) return deny(req, now, { code: 'NOT_AN_ACTIVE_MEMBER' })
+
+  if (isReservedOciApprovalSubject(a.subjectType)) {
+    return deny(req, now, { code: 'NO_SOURCE_OF_AUTHORITY', detail: 'OCI_APPROVAL_SOURCE_NOT_QUALIFIED: dedicated institutional subject authority is not activated' })
+  }
 
   // A misconfigured high-risk request must not be approvable at all.
   if (HIGH.has(a.riskClass) && a.requiredApprovals < 2) {
