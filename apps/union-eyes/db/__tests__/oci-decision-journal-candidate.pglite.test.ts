@@ -87,6 +87,13 @@ async function record(id = ceremony) {
 }
 
 describe('OCI isolated durable decision journal candidate', () => {
+  it('has exactly one definition for each named SQL object', () => {
+    const names = [...ddl.matchAll(/^CREATE (?:CONSTRAINT )?(?:TABLE|FUNCTION|TRIGGER|SCHEMA|INDEX) ([^\s(]+)/gm)]
+      .map(match => match[1]);
+    expect(names.length).toBeGreaterThan(30);
+    expect(new Set(names).size).toBe(names.length);
+    expect(ddl.match(/\$fn\$/g)!.length % 2).toBe(0);
+  });
   it('binds scope, pins the proposal, advances a checkpoint and matches TypeScript event hashes', async () => {
     await seedSubject();
     await propose();
