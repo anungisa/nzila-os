@@ -369,3 +369,27 @@ remain residual gates. No independent verdict, merge or production activation.
 ### Inherited readback gate correction
 
 The preserved 5a93cf61 exact-head job 156278556139 executed 174 tests with 173 passing and one failed fixture (EISDIR from rmSync on an empty directory). The test had already confirmed refusal of extra files and directories, but never reached its missing-payload assertion. This child increment changes only the fixture cleanup to recursive removal of its own synthetic temporary directory; all refusal assertions and the 174-test floor remain intact. Parent R51–55 job 156278555910 passed. The corrected inherited suite and separate 11-case GnuPG gate require new exact-head execution. No previous failure is waived.
+
+
+## C01.5 — bounded redundant dual-key recovery
+
+At 98c60e82 exact-head jobs 156280541903 (174/174 across seventeen suites),
+156280542020 (11/11 GnuPG cases), and 156280541684 (R51–55) passed. Combined
+bootstrap/source provenance, full regression, native acceptance and
+HTTP/browser acceptance still failed. The candidate extends the existing
+local GnuPG profile using three nested two-key envelopes, covering all three
+pairs of distinct pinned encryption fingerprints. This is not threshold
+secret sharing or proof of independent custodians. A separately authenticated
+catalog hash pins the full pair inventory, exact scope/coverage checkpoint and
+both ciphertext commitments. Outer unwrap yields only inner ciphertext;
+separate final recovery checks its hash, exact inner key, cryptographic
+integrity and full independent manifest commitment before restoring.
+Twelve synthetic integration cases cover all pairs with separate keyrings,
+single-key refusal, incorrect outer key, duplicate keys, catalog/outer/inner
+tampering, cross-scope replay, pair substitution, overwrite, missing/duplicate
+pair and unverified bundle. Dedicated exact-head gate; no actual custodian,
+live keys or production export. Key aliasing/common control, collusion,
+plaintext creation-stage access, catalog authentication, old-copy retention,
+rotation, revocation, real succession and institutional authorization remain
+explicit residual gates. No scoring change, deployment, merge or independent
+verdict.

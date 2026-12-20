@@ -250,7 +250,7 @@ def verify_restored(checkpoint_path, destination):
     # JSON serialization, not Python equality (False == 0), preserves types.
     require(json.dumps(receipt, sort_keys=True) == json.dumps(expected, sort_keys=True))
 
-def run_gpg(source, home, fingerprint, encrypt):
+def run_gpg(source, home, fingerprint, encrypt, output_limit=None):
     # POSIX, locally installed trusted GnuPG. Pin a full encryption-key
     # fingerprint, not an email, name, short key ID, or downloaded key.
     require(os.name == "posix" and re.fullmatch(r"[0-9A-F]{40}", fingerprint) is not None)
@@ -265,7 +265,8 @@ def run_gpg(source, home, fingerprint, encrypt):
                     "--no-compress", "--recipient", fingerprint + "!", "--encrypt"]
     else:
         command += ["--decrypt"]
-    limit = MAX_CIPHERTEXT if encrypt else MAX_BUNDLE
+    limit = output_limit if output_limit is not None else (MAX_CIPHERTEXT if encrypt else MAX_BUNDLE)
+    require(type(limit) is int and 0 < limit <= MAX_CIPHERTEXT + 2 * 1024 * 1024)
     output, statuses = bytearray(), bytearray()
     proc = None
     try:

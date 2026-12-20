@@ -83,3 +83,57 @@ authentication and verified institutional handover are not qualified. A failed
 write can leave a partial output; preserve privately for investigation and
 start with a fresh destination. A successful encrypted custody operation
 does not promote the existing restoration receipt beyond byte verification.
+
+
+## Two-of-three independent-key recovery (candidate)
+
+For institutions requiring both redundancy and dual control, the optional
+offline-quorum.py script uses three distinct, independently authenticated
+encryption-key fingerprints and a public-only local keyring. It creates
+three nested, separately encrypted pair envelopes (A/B, A/C, B/C in sorted
+fingerprint order). Each envelope requires both its keys to decrypt; these
+are redundant dual-key envelopes, not Shamir secret sharing or an HSM quorum.
+The first custodian removes only the outer layer and transfers the remaining
+ciphertext to the second. The third key is not needed for that pair.
+The institution must actually separate key custody and avoid keys/subkeys
+sharing the same controlling private-key custodian. Distinct fingerprints
+alone do not establish distinct people, devices, primary-key ownership,
+legal authority or independent key management. Never keep a parallel
+single-recipient copy or plaintext copy available to a single custodian if
+the two-key confidentiality policy is intended to protect the same content.
+
+Retain the reviewed sibling offline-restore.py and GnuPG runtime. On trusted,
+network-isolated, quiescent local storage, create the archive with the three
+authorized uppercase encryption fingerprints (each placeholder is replaced
+with a full 40-character value):
+
+```sh
+python3 -I offline-quorum.py create --bundle bundle.json --checkpoint checkpoint.json --destination quorum --gpg-home public-keyring --recipient KEY_A --recipient KEY_B --recipient KEY_C
+```
+
+Independently authenticate and retain the emitted catalog SHA-256 as well as
+the original checkpoint. Do not derive the expected catalog hash from an
+untrusted recovery package. The catalog binds the exact required artifact
+kinds, institutional scope, three fingerprints, complete pair inventory,
+and the inner and outer ciphertext commitments. Select the available pair
+from the authenticated catalog, then use separate custodians/keyrings:
+
+```sh
+python3 -I offline-quorum.py unwrap --catalog quorum/catalog.json --catalog-hash AUTHENTICATED_HASH --checkpoint checkpoint.json --pair 0 --input quorum/pair-0.gpg --destination inner.gpg --gpg-home outer-private-keyring
+python3 -I offline-quorum.py recover --catalog quorum/catalog.json --catalog-hash AUTHENTICATED_HASH --checkpoint checkpoint.json --pair 0 --input inner.gpg --destination restored --gpg-home inner-private-keyring
+```
+
+The inner ciphertext is still sensitive and must be protected in transit and
+at rest. The anonymous temporary file contains ciphertext only, not decrypted
+archive plaintext. The final restore is plaintext and requires approved
+encrypted storage/access controls. Creation writes the catalog last; a
+failed run can leave an incomplete private directory, never treat it as
+qualified. Preserve independent custody of the checkpoint and catalog pin.
+The pair envelopes cost up to three copies of the archive and do not prevent
+collusion, key copying, creation-stage plaintext exposure, retention of an
+old inner envelope, or later use of a formerly authorized key. Rotation and
+revocation require a fresh authenticated catalog and controlled custody
+transition; cryptography cannot retract already distributed old copies.
+No actual institutional policy authorization, identity proof, separation
+of duties, key revocation, recovery ceremony or semantic reconstruction is
+established by this tool.
