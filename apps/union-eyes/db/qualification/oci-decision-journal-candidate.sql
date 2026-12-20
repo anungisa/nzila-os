@@ -236,6 +236,95 @@ BEGIN
 END
 $fn$;
 
+-- A governing instrument is a source pin to existing document/version and
+-- canonical issuance-rule records. The fixture does not create or activate
+-- institutional authority or establish legal competence of its source.
+CREATE TABLE oci_ce_candidate.governing_instruments (
+  organization_id uuid NOT NULL,
+  workbook_id uuid NOT NULL REFERENCES public.workbooks(id),
+  assessment_id uuid NOT NULL REFERENCES public.icra_assessments(id),
+  document_id uuid NOT NULL,
+  document_version integer NOT NULL CHECK(document_version BETWEEN 1 AND 999999999),
+  content_hash text NOT NULL CHECK(content_hash ~ '^[0-9a-f]{64}$'),
+  rule_id uuid NOT NULL,
+  rule_version integer NOT NULL CHECK(rule_version > 0),
+  rule_snapshot_hash text NOT NULL CHECK(rule_snapshot_hash ~ '^[0-9a-f]{64}$'),
+  instrument_hash text NOT NULL CHECK(instrument_hash ~ '^[0-9a-f]{64}$'),
+  created_at timestamptz NOT NULL,
+  PRIMARY KEY (organization_id,workbook_id,assessment_id,instrument_hash)
+);
+
+CREATE FUNCTION oci_ce_candidate.issuance_rule_snapshot(org uuid, rule uuid, version_number integer, content_digest text)
+RETURNS text LANGUAGE plpgsql SET search_path = pg_catalog, oci_ce_candidate
+AS $fn$
+DECLARE r public.ue_authority_issuance_rules%ROWTYPE;
+BEGIN
+  SELECT * INTO r FROM public.ue_authority_issuance_rules
+    WHERE id=rule AND organization_id=org AND version=version_number FOR SHARE;
+  IF NOT FOUND OR r.status <> 'active' OR r.retired_at IS NOT NULL
+    OR r.domain <> 'executive_office' OR r.operation <> 'issue'
+    OR r.activated_at IS NULL OR r.activated_at > clock_timestamp()
+    OR r.source_instrument IS DISTINCT FROM ('sha256:'||content_digest)
+    OR r.required_independent_approvals < 2 OR r.requires_acceptance IS NOT TRUE
+    OR r.max_term_days IS NULL OR r.max_term_days <= 0
+    OR r.issuer_mandate_kind IS DISTINCT FROM 'executive_office'
+    OR r.issuer_mandate_power IS DISTINCT FROM 'oci:issue'
+    OR cardinality(r.allowed_powers) <> 4
+    OR NOT (r.allowed_powers @> ARRAY['oci:open','oci:vote','oci:record','oci:resolve_recourse']::text[])
+    OR r.drafted_by IS NULL OR length(r.drafted_by) NOT BETWEEN 1 AND 255
+    OR r.drafted_by <> btrim(r.drafted_by) OR r.drafted_by ~ '[[:cntrl:]]'
+    OR cardinality(r.approved_by) < 2
+    OR r.drafted_by = ANY(r.approved_by)
+    OR EXISTS (SELECT 1 FROM unnest(r.approved_by) p WHERE p IS NULL OR length(p) NOT BETWEEN 1 AND 255
+        OR p <> btrim(p) OR p ~ '[[:cntrl:]]')
+    OR cardinality(r.approved_by) <> (SELECT count(DISTINCT p) FROM unnest(r.approved_by) p)
+  THEN RETURN NULL; END IF;
+  -- Store a digest of the complete selected rule row, not merely the
+  -- identifier. JSONB canonical key order is sufficient for this SQL-only
+  -- internal snapshot; no cross-language hash claim is made here.
+  RETURN encode(sha256(convert_to(to_jsonb(r)::text,'UTF8')),'hex');
+END
+$fn$;
+
+CREATE FUNCTION oci_ce_candidate.governing_instrument_insert() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, oci_ce_candidate
+AS $fn$
+BEGIN
+  PERFORM oci_ce_candidate.assert_scope(NEW.organization_id,NEW.workbook_id,NEW.assessment_id);
+  IF NOT oci_ce_candidate.manifest_current(NEW.organization_id,
+    jsonb_build_array(jsonb_build_array(NEW.document_id::text,NEW.document_version,NEW.content_hash)))
+  THEN RAISE EXCEPTION 'OCI governing instrument document not current'; END IF;
+  NEW.rule_snapshot_hash := oci_ce_candidate.issuance_rule_snapshot(
+    NEW.organization_id,NEW.rule_id,NEW.rule_version,NEW.content_hash);
+  IF NEW.rule_snapshot_hash IS NULL THEN RAISE EXCEPTION 'OCI issuance rule not established'; END IF;
+  NEW.instrument_hash := oci_ce_candidate.digest(jsonb_build_array(
+    '1.0.0','oci.governing-instrument',NEW.organization_id::text,NEW.workbook_id::text,
+    NEW.assessment_id::text,NEW.document_id::text,NEW.document_version,NEW.content_hash,
+    NEW.rule_id::text,NEW.rule_version));
+  NEW.created_at := clock_timestamp();
+  RETURN NEW;
+END
+$fn$;
+CREATE TRIGGER oci_governing_instrument_insert BEFORE INSERT ON oci_ce_candidate.governing_instruments
+FOR EACH ROW EXECUTE FUNCTION oci_ce_candidate.governing_instrument_insert();
+
+CREATE FUNCTION oci_ce_candidate.instrument_current(org uuid, wb uuid, assessment uuid, digest text)
+RETURNS boolean LANGUAGE plpgsql SET search_path = pg_catalog, oci_ce_candidate
+AS $fn$
+DECLARE pin oci_ce_candidate.governing_instruments%ROWTYPE;
+BEGIN
+  SELECT * INTO pin FROM oci_ce_candidate.governing_instruments p
+    WHERE p.organization_id=org AND p.workbook_id=wb AND p.assessment_id=assessment
+      AND p.instrument_hash=digest FOR SHARE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  IF NOT oci_ce_candidate.manifest_current(org,
+    jsonb_build_array(jsonb_build_array(pin.document_id::text,pin.document_version,pin.content_hash)))
+  THEN RETURN false; END IF;
+  RETURN oci_ce_candidate.issuance_rule_snapshot(org,pin.rule_id,pin.rule_version,pin.content_hash)
+    IS NOT DISTINCT FROM pin.rule_snapshot_hash;
+END
+$fn$;
+
 CREATE FUNCTION oci_ce_candidate.subject_insert() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, oci_ce_candidate
 AS $fn$
@@ -278,6 +367,15 @@ BEGIN
   IF NEW.decision = 'adopted' AND NOT oci_ce_candidate.evidence_current(root) THEN
     RAISE EXCEPTION 'OCI proposal evidence not current';
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM oci_ce_candidate.governing_instruments p
+    WHERE p.organization_id=root.organization_id AND p.workbook_id=root.workbook_id
+      AND p.assessment_id=root.assessment_id AND p.instrument_hash=NEW.instrument_hash)
+  THEN RAISE EXCEPTION 'OCI governing instrument pin missing'; END IF;
+  -- A stale governing source cannot support adoption. Do not use that
+  -- condition to remove the protective dispute or withdrawal pathway.
+  IF NEW.decision='adopted' AND NOT oci_ce_candidate.instrument_current(
+    root.organization_id,root.workbook_id,root.assessment_id,NEW.instrument_hash)
+  THEN RAISE EXCEPTION 'OCI proposal instrument not current'; END IF;
   IF NEW.expected_count <> root.event_count OR NEW.expected_head IS DISTINCT FROM root.head_hash
       OR NOT oci_ce_candidate.transition_allowed(root.state, NEW.decision) THEN
     RAISE EXCEPTION 'OCI stale or invalid proposed transition';
@@ -353,6 +451,9 @@ BEGIN
   IF proposal.decision = 'adopted' AND NOT oci_ce_candidate.evidence_current(root) THEN
     RAISE EXCEPTION 'OCI recording evidence not current';
   END IF;
+  IF proposal.decision='adopted' AND NOT oci_ce_candidate.instrument_current(
+    root.organization_id,root.workbook_id,root.assessment_id,proposal.instrument_hash)
+  THEN RAISE EXCEPTION 'OCI recording instrument not current'; END IF;
   IF root.event_count <> proposal.expected_count OR root.head_hash IS DISTINCT FROM proposal.expected_head
       OR NOT oci_ce_candidate.transition_allowed(root.state, proposal.decision) THEN
     RAISE EXCEPTION 'OCI checkpoint changed or transition forbidden';
@@ -566,6 +667,12 @@ BEGIN
   IF NOT oci_ce_candidate.evidence_current(root) THEN
     RAISE EXCEPTION 'OCI resolution evidence not current';
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM oci_ce_candidate.events e
+    WHERE e.organization_id=root.organization_id AND e.subject_id=root.id
+      AND e.sequence=root.event_count AND e.event_hash=resolved
+      AND oci_ce_candidate.instrument_current(root.organization_id,root.workbook_id,
+        root.assessment_id,e.instrument_hash))
+  THEN RAISE EXCEPTION 'OCI resolution instrument not current'; END IF;
   IF oci_ce_candidate.current_consent_hash(root.organization_id,root.workbook_id) IS DISTINCT FROM grant_hash THEN
     RAISE EXCEPTION 'OCI resolution consent not current';
   END IF;
@@ -682,6 +789,7 @@ DECLARE
   root oci_ce_candidate.subjects%ROWTYPE;
   current_grant text;
   event_grant text;
+  event_instrument text;
 BEGIN
   SELECT * INTO root FROM oci_ce_candidate.subjects s
     WHERE s.organization_id = org AND s.id = subject FOR SHARE;
@@ -694,11 +802,13 @@ BEGIN
   current_grant := oci_ce_candidate.current_consent_hash(root.organization_id, root.workbook_id);
   IF current_grant IS NULL THEN RETURN 'consent_unestablished'; END IF;
   IF root.state <> 'adopted' THEN RETURN 'not_adopted'; END IF;
-  SELECT e.consent_hash INTO event_grant FROM oci_ce_candidate.events e
+  SELECT e.consent_hash,e.instrument_hash INTO event_grant,event_instrument FROM oci_ce_candidate.events e
     WHERE e.organization_id = root.organization_id AND e.subject_id = root.id
       AND e.sequence = root.event_count AND e.event_hash = root.head_hash;
   IF current_grant IS DISTINCT FROM event_grant THEN RETURN 'consent_unestablished'; END IF;
   IF NOT oci_ce_candidate.evidence_current(root) THEN RETURN 'evidence_unestablished'; END IF;
+  IF NOT oci_ce_candidate.instrument_current(root.organization_id,root.workbook_id,root.assessment_id,event_instrument)
+  THEN RETURN 'instrument_unestablished'; END IF;
   RETURN 'authority_unestablished';
 END
 $fn$;
@@ -709,6 +819,13 @@ CREATE TRIGGER oci_evidence_bundle_no_truncate BEFORE TRUNCATE ON oci_ce_candida
 FOR EACH STATEMENT EXECUTE FUNCTION oci_ce_candidate.reject_mutation();
 ALTER TABLE oci_ce_candidate.evidence_bundles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE oci_ce_candidate.evidence_bundles FORCE ROW LEVEL SECURITY;
+
+CREATE TRIGGER oci_governing_instrument_immutable BEFORE UPDATE OR DELETE ON oci_ce_candidate.governing_instruments
+FOR EACH ROW EXECUTE FUNCTION oci_ce_candidate.reject_mutation();
+CREATE TRIGGER oci_governing_instrument_no_truncate BEFORE TRUNCATE ON oci_ce_candidate.governing_instruments
+FOR EACH STATEMENT EXECUTE FUNCTION oci_ce_candidate.reject_mutation();
+ALTER TABLE oci_ce_candidate.governing_instruments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE oci_ce_candidate.governing_instruments FORCE ROW LEVEL SECURITY;
 
 REVOKE ALL ON ALL TABLES IN SCHEMA oci_ce_candidate FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA oci_ce_candidate FROM PUBLIC;
