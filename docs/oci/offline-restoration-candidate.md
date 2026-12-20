@@ -402,3 +402,34 @@ is supplied. Keep separate evidence of every mandate and control event.
 ## Distributed checkpoint comparison (candidate)
 
 Read-only SQLite snapshots are replayed against separately authenticated current anchors and policy pins. Compare exact ordered digest histories, reporting identical, left_prefix, right_prefix or divergent, common ancestor and missing digest suffixes. No longest-chain rule, write, signature re-verification, freshness proof or adoption authorization. A prefix is only a candidate for separately verified replay; divergence requires institutional adjudication. Snapshots are independently consistent, not a simultaneous distributed snapshot. Trusted local filesystem remains required.
+
+
+## Portable signed publication replay (candidate)
+
+A manually assembled private transport directory contains index.json and
+numbered event folders 0001 through N. The index contains exact fields
+version=1.0.0, purpose=oci-publication-transport, checkpoint, publications
+(ordered SHA-256 digests). Each event folder contains publication.json,
+complete history directory, resolution.json only when required, current
+role directory, and previous/emergency/successor directories only for the
+applicable event type. Each role directory contains policy.json, public.gpg,
+signature-1.sig, signature-2.sig and optional signature-3.sig. Retain all
+historical evidence; journal rows alone are insufficient.
+
+Run offline-quorum.py replay-publications --checkpoint CHECKPOINT
+--transport DIRECTORY --transport-hash INDEPENDENT_INDEX_HASH
+--genesis-policy-hash INDEPENDENT_GENESIS_POLICY --final-policy-hash
+INDEPENDENT_FINAL_POLICY --final-publication-hash INDEPENDENT_FINAL_HASH
+--destination NEW.sqlite. Optional --local-store, --local-publication-hash
+and --local-policy-hash together require a pinned existing local prefix;
+divergence is refused. Every event is reverified through the actual lineage,
+signature and journal adoption paths, starting from genesis. Only after
+complete verification is a newly built SQLite journal linked exclusively
+at the destination on the same filesystem. No existing journal is changed.
+Transport is bounded to 128 MiB and 20000 entries, no symlinks, no archive
+extraction. Private quiescent filesystem is assumed. Historical signatures
+are checked with the supplied pinned public metadata and GnuPG's current
+clock; expired/revoked keys may block replay. No historical-time validation,
+freshness proof, lawful export authorization, distributed consensus,
+automatic evidence collection or fork adjudication. Destination link
+durability after sudden power loss requires further qualification.

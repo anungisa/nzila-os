@@ -255,6 +255,86 @@ class SignatureTests(unittest.TestCase):
         self.assertEqual(self.verify()["verifiedSignatureCount"],2)
         self.r["mandateAction"]="resume";self.save();self.sign(self.keys[:2])
         with self.assertRaises(ValueError):self.verify()
+    def replay_fixture(self):
+        root=self.dir/"transport";root.mkdir()
+        self.checkpoint=self.dir/"checkpoint.json";self.checkpoint.write_bytes(core.json_bytes(PIN))
+        history={"version":"1.0.0","checkpoint":PIN,"generation":1,"previousRecordHash":None,
+                 "catalogHash":"a"*64,"keys":RECOVERY,"retiredKeys":[],"change":"initialize","authorityRef":"minute-1"}
+        raw=core.json_bytes(history);head=core.sha(raw)
+        self.r.update(version="2.0.0",sequence=1,previousPublicationHash="0"*64,
+                      custodyHead=head,historyHash=q.history_commitment([head]))
+        self.args.custody_hash=head;self.args.history_hash=self.r["historyHash"]
+        self.save();self.sign(self.keys[:2])
+        first=self.args.publication_hash;genesis=self.args.signing_policy_hash
+        def event(n,roles):
+            directory=root/("%04d"%n);directory.mkdir()
+            (directory/"publication.json").write_bytes(self.publication.read_bytes())
+            hist=directory/"history";hist.mkdir();(hist/(head+".json")).write_bytes(raw)
+            for name,policy,pub,sigs in roles:
+                role=directory/name;role.mkdir()
+                (role/"policy.json").write_bytes(policy.read_bytes())
+                (role/"public.gpg").write_bytes(pub.read_bytes())
+                for i,sig in enumerate(sigs,1):(role/("signature-%d.sig"%i)).write_bytes(sig.read_bytes())
+        event(1,[("current",self.policy,self.pub,self.args.publication_signature)])
+        self.transition()
+        self.r["previousPublicationHash"]=first;self.save()
+        old_sigs=self.role_sign("replay-old",self.keys[:2]);self.sign(self.keys[1:3])
+        event(2,[("current",self.policy,self.pub,self.args.publication_signature),
+                 ("previous",self.args.previous_signing_policy,self.pub,old_sigs)])
+        final=self.args.publication_hash
+        index=core.json_bytes({"version":"1.0.0","purpose":"oci-publication-transport",
+                               "checkpoint":PIN,"publications":[first,final]})
+        (root/"index.json").write_bytes(index)
+        return SimpleNamespace(transport=root,transport_hash=core.sha(index),genesis_policy_hash=genesis,
+                 final_policy_hash=self.args.signing_policy_hash,final_publication_hash=final,
+                 destination=self.dir/"replayed.sqlite",local_store=None,local_publication_hash=None,local_policy_hash=None)
+    def test_portable_replay_real_signatures_and_policy_succession(self):
+        args=self.replay_fixture();q.replay_publications(args,PIN)
+        state=q.custody_publication.inspect(core,args.destination,args.final_publication_hash,PIN,
+                                           args.final_policy_hash,q.history_commitment)
+        self.assertEqual(state["sequence"],2)
+    def test_portable_replay_tampered_signature_leaves_no_destination(self):
+        args=self.replay_fixture();(args.transport/"0002"/"previous"/"signature-1.sig").write_bytes(b"bad")
+        with self.assertRaises(ValueError):q.replay_publications(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_portable_replay_wrong_genesis_refused(self):
+        args=self.replay_fixture();args.genesis_policy_hash="f"*64
+        with self.assertRaises(ValueError):q.replay_publications(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_portable_replay_wrong_final_anchor_refused(self):
+        args=self.replay_fixture();args.final_publication_hash="f"*64
+        with self.assertRaises(ValueError):q.replay_publications(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_portable_replay_existing_destination_untouched(self):
+        args=self.replay_fixture();args.destination.write_bytes(b"keep")
+        with self.assertRaises(OSError):q.replay_publications(args,PIN)
+        self.assertEqual(args.destination.read_bytes(),b"keep")
+    def test_portable_replay_unexpected_entry_refused(self):
+        args=self.replay_fixture();(args.transport/"0002"/"extra").write_bytes(b"extra")
+        with self.assertRaises(ValueError):q.replay_publications(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_portable_replay_divergent_local_refused(self):
+        args=self.replay_fixture()
+        p=q.custody_publication;local=self.dir/"local.sqlite";p.initialize(core,local)
+        head="1"*64
+        raw=core.json_bytes({"version":"2.0.0","purpose":"oci-custody-publication","checkpoint":PIN,
+             "signingPolicyHash":args.genesis_policy_hash,"custodyHead":head,"historyHash":q.history_commitment([head]),
+             "resolutionHash":None,"authorityRef":"rival","sequence":1,"previousPublicationHash":"0"*64})
+        anchor=p.append_verified(core,local,"0"*64,raw,core.sha(raw),PIN,args.genesis_policy_hash,
+                 {"recordHashes":[head],"selectedAncestors":[head]},q.history_commitment)
+        args.local_store=local;args.local_publication_hash=anchor;args.local_policy_hash=args.genesis_policy_hash
+        before=local.read_bytes()
+        with self.assertRaises(ValueError):q.replay_publications(args,PIN)
+        self.assertFalse(args.destination.exists());self.assertEqual(local.read_bytes(),before)
+    def test_portable_replay_cli(self):
+        args=self.replay_fixture()
+        command=["python3","-I",str(script),"replay-publications","--checkpoint",str(self.checkpoint),
+                 "--transport",str(args.transport),"--transport-hash",args.transport_hash,
+                 "--genesis-policy-hash",args.genesis_policy_hash,"--final-policy-hash",args.final_policy_hash,
+                 "--final-publication-hash",args.final_publication_hash,"--destination",str(args.destination)]
+        result=subprocess.run(command,capture_output=True,timeout=60)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertTrue(args.destination.exists())
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()

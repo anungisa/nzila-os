@@ -11,6 +11,7 @@ import subprocess
 import sqlite3
 import sys
 import tempfile
+from types import SimpleNamespace
 
 # Use the reviewed sibling file even under Python isolated mode.
 spec = importlib.util.spec_from_file_location("oci_offline_restore",
@@ -349,6 +350,137 @@ def operate(args, checkpoint):
         print("Restored bytes match independent commitment. Institutional authority and continuity remain unverified.")
 
 
+def adopt_publication(args,checkpoint,result):
+    prior_options=(args.previous_signing_policy,args.previous_signing_policy_hash,
+                   args.previous_signing_public_keys,args.previous_publication_signature)
+    version=core.parse_json(result["signatures"]["publicationBytes"])["version"]
+    rotating=version=="3.0.0"
+    for role,required in (("emergency",version in ("4.0.0","5.0.0","6.0.0","8.0.0")),("successor",version in ("4.0.0","6.0.0"))):
+        options=[getattr(args,role+"_"+suffix) for suffix in ("signing_policy","signing_policy_hash","signing_public_keys","publication_signature")]
+        core.require(all(x is not None for x in options) if required else all(x is None for x in options))
+    core.require(all(x is not None for x in prior_options) if rotating else all(x is None for x in prior_options))
+    if rotating:
+        result["signatures"]=custody_signatures.verify_transition(core,fingerprint,checkpoint_pin,
+                                        args,checkpoint,result["recoveryKeys"])
+    if version in ("4.0.0","5.0.0","6.0.0","8.0.0"):
+        result["signatures"]=custody_signatures.verify_emergency(core,fingerprint,checkpoint_pin,args,checkpoint,result["recoveryKeys"])
+    digest=custody_publication.append_verified(core,args.publication_store,
+             args.expected_previous_publication,result["signatures"]["publicationBytes"],
+             args.publication_hash,checkpoint_pin(checkpoint),args.signing_policy_hash,
+             result,history_commitment,previous_policy=result["signatures"].get("previousPolicyHash"),
+             emergency_policy=result["signatures"].get("emergencyPolicyHash"),
+             successor_policy=result["signatures"].get("successorPolicyHash"))
+    return digest
+
+
+MAX_TRANSPORT_BYTES=128*1024*1024
+MAX_TRANSPORT_ENTRIES=20000
+
+
+def transport_preflight(root):
+    # Quiescent private filesystem, no symlinks, no archive extraction.
+    total=count=0
+    stack=[root]
+    while stack:
+        directory=stack.pop()
+        core.require(core.stat.S_ISDIR(directory.lstat().st_mode))
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                count+=1
+                core.require(count<=MAX_TRANSPORT_ENTRIES)
+                meta=entry.stat(follow_symlinks=False)
+                if core.stat.S_ISDIR(meta.st_mode):
+                    stack.append(Path(entry.path))
+                else:
+                    core.require(core.stat.S_ISREG(meta.st_mode))
+                    total+=meta.st_size
+                    core.require(total<=MAX_TRANSPORT_BYTES)
+
+
+def transport_event(root,digest,checkpoint,store,expected):
+    raw=core.read_regular(root/"publication.json",core.MAX_CHECKPOINT)
+    core.require(core.sha(raw)==digest)
+    record=core.parse_json(raw)
+    core.require(type(record) is dict and record.get("version") in ("2.0.0","3.0.0","4.0.0","5.0.0","6.0.0","7.0.0","8.0.0"))
+    version=record["version"]
+    core.require(core.digest(record.get("signingPolicyHash")) and core.digest(record.get("custodyHead"))
+                 and core.digest(record.get("historyHash")) and "resolutionHash" in record
+                 and (record["resolutionHash"] is None or core.digest(record["resolutionHash"])))
+    roles={"current":record["signingPolicyHash"]}
+    if version=="3.0.0":roles["previous"]=record.get("previousSigningPolicyHash")
+    if version in ("4.0.0","5.0.0","6.0.0","8.0.0"):roles["emergency"]=record.get("emergencySigningPolicyHash")
+    if version in ("4.0.0","6.0.0"):roles["successor"]=record.get("successorSigningPolicyHash")
+    core.require(all(core.digest(x) for x in roles.values()))
+    names={"publication.json","history",*roles}
+    if record["resolutionHash"] is not None:names.add("resolution.json")
+    core.require_directory(root,names)
+    args=SimpleNamespace(publication=root/"publication.json",publication_hash=digest,
+           custody_hash=record["custodyHead"],history=root/"history",history_hash=record["historyHash"],
+           resolution=root/"resolution.json" if record["resolutionHash"] else None,
+           resolution_hash=record["resolutionHash"],publication_store=store,expected_previous_publication=expected)
+    for role in ("current","previous","emergency","successor"):
+        prefix="" if role=="current" else role+"_"
+        for suffix in ("signing_policy","signing_policy_hash","signing_public_keys","publication_signature"):
+            setattr(args,prefix+suffix,None)
+        if role not in roles:continue
+        directory=root/role
+        core.require(core.stat.S_ISDIR(directory.lstat().st_mode))
+        names={entry.name for entry in directory.iterdir()}
+        required={"policy.json","public.gpg","signature-1.sig","signature-2.sig"}
+        core.require(names==required or names==required|{"signature-3.sig"})
+        setattr(args,prefix+"signing_policy",directory/"policy.json")
+        setattr(args,prefix+"signing_policy_hash",roles[role])
+        setattr(args,prefix+"signing_public_keys",directory/"public.gpg")
+        setattr(args,prefix+"publication_signature",[directory/name for name in sorted(names) if name.endswith(".sig")])
+    result=check_lineage_arguments(args,checkpoint)
+    core.require(result is not None and "signatures" in result)
+    return adopt_publication(args,checkpoint,result)
+
+
+def replay_publications(args,checkpoint):
+    # Full replay from a separately authenticated genesis policy. No trust in
+    # the sender's SQLite database, signature-verification flags or receipts.
+    core.require(core.digest(args.genesis_policy_hash) and core.digest(args.final_policy_hash)
+                 and core.digest(args.final_publication_hash) and core.digest(args.transport_hash))
+    transport_preflight(args.transport)
+    index_bytes=core.read_regular(args.transport/"index.json",256*1024)
+    core.require(core.sha(index_bytes)==args.transport_hash)
+    index=core.parse_json(index_bytes)
+    core.require(core.exact(index,"version purpose checkpoint publications")
+                 and index["version"]=="1.0.0" and index["purpose"]=="oci-publication-transport"
+                 and index["checkpoint"]==checkpoint_pin(checkpoint))
+    hashes=index["publications"]
+    core.require(type(hashes) is list and 0<len(hashes)<=custody_publication.MAX_EVENTS
+                 and all(core.digest(x) for x in hashes) and len(set(hashes))==len(hashes)
+                 and hashes[-1]==args.final_publication_hash)
+    folders=["%04d"%i for i in range(1,len(hashes)+1)]
+    core.require_directory(args.transport,{"index.json",*folders})
+    first=core.parse_json(core.read_regular(args.transport/folders[0]/"publication.json",core.MAX_CHECKPOINT))
+    core.require(type(first) is dict and first.get("version")=="2.0.0"
+                 and first.get("signingPolicyHash")==args.genesis_policy_hash)
+    # Optional independently pinned local prefix: never replace a divergent
+    # journal. Existing journal is read-only and never overwritten.
+    local=(args.local_store,args.local_publication_hash,args.local_policy_hash)
+    core.require(all(x is None for x in local) or all(x is not None for x in local))
+    if args.local_store is not None:
+        existing=custody_publication.checkpoint_history(core,args.local_store,args.local_publication_hash,
+                 checkpoint_pin(checkpoint),args.local_policy_hash,history_commitment)
+        core.require(hashes[:len(existing["hashes"])]==existing["hashes"])
+    # Stage privately on the destination filesystem. Atomic no-clobber link
+    # only after every event and the final independently pinned state verify.
+    with tempfile.TemporaryDirectory(prefix=".oci-replay-",dir=args.destination.parent) as directory:
+        store=Path(directory)/"journal.sqlite"
+        custody_publication.initialize(core,store)
+        expected=custody_publication.ZERO
+        for folder,digest in zip(folders,hashes):
+            expected=transport_event(args.transport/folder,digest,checkpoint,store,expected)
+        custody_publication.inspect(core,store,args.final_publication_hash,checkpoint_pin(checkpoint),
+                                    args.final_policy_hash,history_commitment)
+        os.link(store,args.destination)
+    print("Replayed signed publication journal SHA-256: "+args.final_publication_hash)
+    print("Historical signatures rechecked under supplied current key material; legal authority and freshness remain unverified.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="mode", required=True)
@@ -401,6 +533,17 @@ def main():
         publish.add_argument("--"+role+"-signing-policy-hash")
         publish.add_argument("--"+role+"-signing-public-keys",type=Path)
         publish.add_argument("--"+role+"-publication-signature",type=Path,action="append")
+    replay=commands.add_parser("replay-publications")
+    replay.add_argument("--checkpoint",required=True,type=Path)
+    replay.add_argument("--transport",required=True,type=Path)
+    replay.add_argument("--transport-hash",required=True)
+    replay.add_argument("--genesis-policy-hash",required=True)
+    replay.add_argument("--final-policy-hash",required=True)
+    replay.add_argument("--final-publication-hash",required=True)
+    replay.add_argument("--destination",required=True,type=Path)
+    replay.add_argument("--local-store",type=Path)
+    replay.add_argument("--local-publication-hash")
+    replay.add_argument("--local-policy-hash")
     args = parser.parse_args()
     os.umask(0o077)
     try:
@@ -413,29 +556,13 @@ def main():
             create(args, checkpoint)
         elif args.mode == "record":
             prepare_record(args, checkpoint)
+        elif args.mode == "replay-publications":
+            replay_publications(args,checkpoint)
         elif args.mode == "publish":
             core.require(args.history is not None and all(getattr(args,name,None) is not None for name in SIGNATURE_OPTIONS))
             result=check_lineage_arguments(args,checkpoint)
             core.require(result is not None and "signatures" in result)
-            prior_options=(args.previous_signing_policy,args.previous_signing_policy_hash,
-                           args.previous_signing_public_keys,args.previous_publication_signature)
-            version=core.parse_json(result["signatures"]["publicationBytes"])["version"]
-            rotating=version=="3.0.0"
-            for role,required in (("emergency",version in ("4.0.0","5.0.0","6.0.0","8.0.0")),("successor",version in ("4.0.0","6.0.0"))):
-                options=[getattr(args,role+"_"+suffix) for suffix in ("signing_policy","signing_policy_hash","signing_public_keys","publication_signature")]
-                core.require(all(x is not None for x in options) if required else all(x is None for x in options))
-            core.require(all(x is not None for x in prior_options) if rotating else all(x is None for x in prior_options))
-            if rotating:
-                result["signatures"]=custody_signatures.verify_transition(core,fingerprint,checkpoint_pin,
-                                                args,checkpoint,result["recoveryKeys"])
-            if version in ("4.0.0","5.0.0","6.0.0","8.0.0"):
-                result["signatures"]=custody_signatures.verify_emergency(core,fingerprint,checkpoint_pin,args,checkpoint,result["recoveryKeys"])
-            digest=custody_publication.append_verified(core,args.publication_store,
-                     args.expected_previous_publication,result["signatures"]["publicationBytes"],
-                     args.publication_hash,checkpoint_pin(checkpoint),args.signing_policy_hash,
-                     result,history_commitment,previous_policy=result["signatures"].get("previousPolicyHash"),
-                     emergency_policy=result["signatures"].get("emergencyPolicyHash"),
-                     successor_policy=result["signatures"].get("successorPolicyHash"))
+            digest=adopt_publication(args,checkpoint,result)
             print("Committed local candidate publication SHA-256: "+digest)
             print("Independent current-anchor distribution and institutional authority remain required.")
         elif args.mode == "inspect-lineage":

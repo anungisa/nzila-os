@@ -534,3 +534,8 @@ No production activation, canonical doctrine change or waiver.
 ## C01.5 — distributed checkpoint comparison
 
 At e3267633 all seven targeted jobs passed (306 OCI tests). Added read-only pinned snapshot comparison and ten synthetic cases (316 targeted inventory). Exact ordered histories distinguish equality, prefixes and forks, with no automatic adoption. Signed event transport, historical signature replay, independent anchor distribution, adjudication and integrated qualification remain outstanding. No production activation or waiver.
+
+
+## C01.5 — portable signed journal replay candidate
+
+At 90ca85cc all seven targeted jobs passed (316 OCI tests). Replay now consumes a bounded exact directory transport, independently pinned index/genesis/final anchors, full lineage and role signature evidence for every event. A private new journal is constructed through the same verified adoption path; optional local prefix check refuses divergence; no overwrite. Eight real GnuPG integration cases (including CLI, dual-policy succession, tamper and no-clobber) bring the targeted inventory to 324. Historical-time signature qualification, automated evidence export, complete emergency CLI replay, external anchor authentication, distribution, fork resolution and independent acceptance remain open. No production activation or waiver.
