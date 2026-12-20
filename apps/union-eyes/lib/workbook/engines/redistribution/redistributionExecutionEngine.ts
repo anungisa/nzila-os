@@ -38,6 +38,7 @@ export type ExecutionSignalSeverity = 'note' | 'observation' | 'warning' | 'crit
 export type ExecutionSignalCategory =
   | 'execution_refused_reciprocity_missing'
   | 'execution_refused_no_consented_carrier'
+  | 'execution_deferred_residual_not_comparable'
   | 'execution_offered'
   | 'carrier_consent_withdrawn_recorded'
   | 'residual_concentration_reading'
@@ -75,6 +76,8 @@ function severityFor(category: ExecutionSignalCategory): ExecutionSignalSeverity
       return 'critical';
     case 'execution_refused_no_consented_carrier':
       return 'critical';
+    case 'execution_deferred_residual_not_comparable':
+      return 'observation';
     case 'execution_offered':
       return 'observation';
     case 'carrier_consent_withdrawn_recorded':
@@ -120,6 +123,11 @@ export function runRedistributionExecutionEngine(
         withdrawnIds: consent.withdrawnIds,
       },
     });
+  } else if (residual.overall === 'not_comparable') {
+    disposition = 'deferred';
+    signals.push({ signalId: 'execution:deferred_residual', severity: 'observation',
+      category: 'execution_deferred_residual_not_comparable',
+      statement: 'Execution deferred. Comparable process coverage has not been established.', evidence: {} });
   } else {
     disposition = 'offered';
     signals.push({

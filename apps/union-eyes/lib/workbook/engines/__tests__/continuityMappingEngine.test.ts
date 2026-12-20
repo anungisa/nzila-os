@@ -50,3 +50,23 @@ describe('continuityMappingEngine', () => {
     expect(text).not.toMatch(BLAME);
   });
 });
+
+
+describe('C01.1 — structural coverage and load-bearing articulation', () => {
+  it('does not present an incomplete mapping as broadly distributed', () => {
+    const out = runContinuityMapping(empty());
+    expect(out.coverageComplete).toBe(false);
+    expect(out.overallPosture).toBe('observed');
+    expect(out.topology.every(a => a.coverage === 'unknown')).toBe(true);
+    expect(out.signals.some(s => s.category === 'distributed_landscape_healthy')).toBe(false);
+  });
+
+  it('preserves a known structural concern despite missing optional evidence', () => {
+    const out = runContinuityMapping({
+      ...empty(), operationalSurface: { processCount: 5, singleCarrierProcessCount: 5, undocumentedProcessCount: 5 },
+    });
+    expect(out.coverageComplete).toBe(false);
+    expect(out.overallPosture).toBe('critical');
+    expect(out.topology.find(a => a.axisId === 'operational_surface')?.coverage).toBe('declared');
+  });
+});

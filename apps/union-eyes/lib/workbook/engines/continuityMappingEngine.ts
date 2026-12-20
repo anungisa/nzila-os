@@ -70,6 +70,7 @@ export interface ContinuityLandscapeResult {
   readonly signals: readonly TopologySignal[];
   readonly preview: string;
   readonly overallPosture: TopologyPosture;
+  readonly coverageComplete: boolean;
 }
 
 export const ENGINE_VERSION = '2.0.0';
@@ -100,6 +101,7 @@ export function runContinuityMapping(
 
   const signals = synthesizeSignals(topology, surfaceZones, dependencyGraph);
 
+  const coverageComplete = topology.length > 0 && topology.every(a => a.coverage === 'declared');
   const overallPosture = aggregatePosture(topology);
   const status: ContinuityLandscapeResult['status'] =
     input.holders.length === 0 ? 'self-guided' : 'facilitated';
@@ -112,11 +114,12 @@ export function runContinuityMapping(
     signals,
     preview: buildPreview(topology, overallPosture, input.holders.length),
     overallPosture,
+    coverageComplete,
   };
 }
 
 function aggregatePosture(topology: readonly TopologyAxis[]): TopologyPosture {
-  if (topology.length === 0) return 'distributed';
+  if (topology.length === 0) return 'observed';
   const order: readonly TopologyPosture[] = [
     'distributed',
     'observed',
@@ -124,7 +127,7 @@ function aggregatePosture(topology: readonly TopologyAxis[]): TopologyPosture {
     'fragile',
     'critical',
   ];
-  let worst: TopologyPosture = 'distributed';
+  let worst: TopologyPosture = topology.some(a => a.coverage === 'unknown') ? 'observed' : 'distributed';
   for (const axis of topology) {
     if (order.indexOf(axis.posture) > order.indexOf(worst)) worst = axis.posture;
   }
@@ -183,8 +186,8 @@ function synthesizeSignals(
       signalId: 'undocumented_operational_surface',
       severity: undocumented.share >= 0.25 ? 'warning' : 'observation',
       category: 'undocumented_operational_surface',
-      statement: `${undocumented.processCount} operational process${undocumented.processCount === 1 ? ' is' : 'es are'} undocumented and single-carrier.`,
-      evidence: { processCount: undocumented.processCount, share: undocumented.share },
+      statement: `The estimated upper bound is ${undocumented.processCount} undocumented single-carrier processes; the actual overlap is not established.`,
+      evidence: { estimatedUpperBound: undocumented.processCount, estimatedShare: undocumented.share },
     });
   }
 
@@ -193,13 +196,13 @@ function synthesizeSignals(
       signalId: 'graph_articulation_concentration',
       severity: graph.metrics.criticalArticulationCount >= 3 ? 'warning' : 'observation',
       category: 'graph_articulation_concentration',
-      statement: `${graph.metrics.criticalArticulationCount} node${graph.metrics.criticalArticulationCount === 1 ? '' : 's'} would sever a load-bearing dependency if removed.`,
+      statement: `${graph.metrics.criticalArticulationCount} node${graph.metrics.criticalArticulationCount === 1 ? '' : 's'} would disconnect part of the declared load-bearing graph if removed.`,
       evidence: { count: graph.metrics.criticalArticulationCount },
     });
   }
 
-  const distributedCount = topology.filter((a) => a.posture === 'distributed').length;
-  if (distributedCount >= 4 && fragileAxes.length === 0) {
+  const distributedCount = topology.filter((a) => a.coverage === 'declared' && a.posture === 'distributed').length;
+  if (topology.length > 0 && topology.every(a => a.coverage === 'declared') && distributedCount >= 4 && fragileAxes.length === 0) {
     signals.push({
       signalId: 'distributed_landscape_healthy',
       severity: 'note',
@@ -219,9 +222,10 @@ function buildPreview(
   holderCount: number,
 ): string {
   if (holderCount === 0) {
-    return 'No continuity carriers have been named yet — the continuity landscape will populate as the Memory Holders module is completed.';
+    return 'No continuity carriers have been named yet. Declared process concerns remain visible; the mapping is incomplete.';
   }
-  const worst = [...topology].sort((a, b) => b.value - a.value)[0];
+  const worst = topology.filter(a => a.coverage === 'declared').sort((a, b) => b.value - a.value)[0];
+  if (!worst) return 'The continuity mapping does not yet have sufficient declared information.';
   switch (posture) {
     case 'critical':
       return `The continuity landscape shows critical posture, most acutely on ${describeAxis(worst.axisId)}.`;
@@ -230,7 +234,7 @@ function buildPreview(
     case 'concentrated':
       return `The continuity landscape shows concentrated posture, most visibly on ${describeAxis(worst.axisId)}.`;
     case 'observed':
-      return `The continuity landscape is observed but uneven, most visibly on ${describeAxis(worst.axisId)}.`;
+      return `The continuity landscape is observed or incomplete, with the strongest declared signal on ${describeAxis(worst.axisId)}.`;
     default:
       return 'The continuity landscape appears broadly distributed across the named axes.';
   }

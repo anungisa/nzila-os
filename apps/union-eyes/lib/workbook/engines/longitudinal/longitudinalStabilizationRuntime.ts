@@ -43,8 +43,25 @@ export function runLongitudinalStabilizationRuntime(
   input: LongitudinalRuntimeInput,
 ): LongitudinalRuntimeResult {
   const k = input.kAnonymityFloor ?? DEFAULT_K;
-  const kFloorMet =
-    input.ledger.totalInterventionEvents >= k && input.ledger.distinctWorkflowParticipations >= k;
+  const { totalInterventionEvents, distinctWorkflowParticipations, irreversiblyRatifiedCount, regressedCount } = input.ledger;
+  const validCounts = [totalInterventionEvents, distinctWorkflowParticipations, irreversiblyRatifiedCount, regressedCount]
+    .every(value => Number.isSafeInteger(value) && value >= 0)
+    && distinctWorkflowParticipations <= totalInterventionEvents
+    && irreversiblyRatifiedCount <= totalInterventionEvents
+    && regressedCount <= totalInterventionEvents;
+  const kFloorMet = Number.isSafeInteger(k) && k >= DEFAULT_K && validCounts
+    && totalInterventionEvents >= k && distinctWorkflowParticipations >= k;
+  if (!kFloorMet) {
+    return Object.freeze({
+      engineVersion: ENGINE_VERSION,
+      kFloorMet: false,
+      contributingInputs: Object.freeze([]),
+      evolutionDirection: 'unknown',
+      maturityCurrentStage: 'unknown',
+      ledgerDirection: 'unknown',
+      statement: 'Longitudinal envelope is withheld; k-anonymity floor or input validity requirement is not met.',
+    });
+  }
 
   const ledgerDirection = ledgerClassify(input.ledger);
 
@@ -60,9 +77,7 @@ export function runLongitudinalStabilizationRuntime(
     evolutionDirection: input.evolution.direction,
     maturityCurrentStage: input.maturity.currentStage,
     ledgerDirection,
-    statement: kFloorMet
-      ? `Longitudinal envelope is composed from ${contributingInputs.length} contributing input(s); k-anonymity floor is met.`
-      : `Longitudinal envelope is withheld; k-anonymity floor (k=${k}) is not met.`,
+    statement: `Longitudinal envelope is composed from ${contributingInputs.length} contributing input(s); k-anonymity floor is met.`,
   };
 }
 

@@ -148,7 +148,7 @@ describe('Phase C — reliability study orchestration', () => {
     expect(result.meetsProcurementFloor).toBe(false);
   });
 
-  it('a strong, sufficiently-large study can meet the procurement floor', () => {
+  it('a strong, sufficiently-large partial study cannot meet the full procurement floor', () => {
     // 20 institutions, 2 raters in near-perfect composite + band agreement.
     const subjects = Array.from({ length: 20 }, (_, i) => {
       const composite = 30 + i * 3;
@@ -170,7 +170,8 @@ describe('Phase C — reliability study orchestration', () => {
     expect(result.compositeAgreement.verdict).toBe('meets');
     expect(result.bandExactAgreement.verdict).toBe('meets');
     expect(result.evidenceAgreement.verdict).toBe('meets');
-    expect(result.meetsProcurementFloor).toBe(true);
+    expect(result.answerAgreement.verdict).toBe('insufficient');
+    expect(result.meetsProcurementFloor).toBe(false);
   });
 
   it('is version-pinned and deterministic', () => {
@@ -212,5 +213,48 @@ describe('Phase C — reliability feeds confidence (closing the loop)', () => {
     });
     expect(study.reviewerVarianceByItem['f.agree']).toBe(0);
     expect(study.recommendedReviewerVariance).toBe(0);
+  });
+});
+
+
+describe('CE-11 — reliability input integrity and complete metric coverage', () => {
+  const good: ReliabilityStudyInput = {
+    raters: ['r1', 'r2'],
+    questionBankVersion: 'fixture-q1', evidenceTaxonomyVersion: 'fixture-e1',
+    answerItems: Array.from({ length: 20 }, (_, i) => ({
+      itemId: 'q' + i, categories: 2, ratings: { r1: i % 2, r2: i % 2 },
+    })),
+    evidenceItems: Array.from({ length: 20 }, (_, i) => ({
+      itemId: 'e' + i, ratings: { r1: i % 6, r2: i % 6 },
+    })),
+    subjects: Array.from({ length: 20 }, (_, i) => ({
+      subjectId: 's' + i, composite: { r1: i * 5, r2: i * 5 },
+      band: { r1: Math.floor(i / 4), r2: Math.floor(i / 4) },
+    })),
+  };
+  it('distinguishes complete synthetic numeric targets from empirical qualification', () => {
+    const result = runReliabilityStudy(good);
+    expect(result.meetsProcurementFloor).toBe(true);
+    expect(result.empiricalQualificationEstablished).toBe(false);
+    expect(result.questionBankVersion).toBe('fixture-q1');
+    expect(result.evidenceTaxonomyVersion).toBe('fixture-e1');
+    expect(runReliabilityStudy({ ...good, questionBankVersion: undefined }).meetsProcurementFloor).toBe(false);
+  });
+  it('refuses duplicate raters and repeated observations inflating sample size', () => {
+    expect(() => runReliabilityStudy({ ...good, raters: ['r1', 'r1'] })).toThrow();
+    expect(() => runReliabilityStudy({ ...good, subjects: Array(20).fill(good.subjects![0]) })).toThrow();
+    expect(() => runReliabilityStudy({ ...good, evidenceItems: Array(20).fill(good.evidenceItems![0]) })).toThrow();
+  });
+  it('refuses missing or foreign rater ratings, nonfinite and out-of-domain values', () => {
+    const invalidRatings: Record<string, number>[] = [{ r1: 0 }, { r1: 0, r2: 0, extra: 0 }, { r1: NaN, r2: 1 }, { r1: 0.5, r2: 1 }, { r1: 6, r2: 1 }];
+    for (const ratings of invalidRatings) {
+      expect(() => runReliabilityStudy({ ...good, evidenceItems: [{ itemId: 'e1', ratings }] })).toThrow();
+    }
+    expect(() => runReliabilityStudy({ ...good, subjects: [{ subjectId: 's1', composite: { r1: 101, r2: 90 }, band: { r1: 4, r2: 4 } }] })).toThrow();
+    expect(() => runReliabilityStudy({ ...good, subjects: [{ subjectId: 's1', composite: { r1: 90, r2: 90 }, band: { r1: 5, r2: 4 } }] })).toThrow();
+  });
+  it('rejects unsafe item IDs and mixed nominal category counts for pooled estimates', () => {
+    expect(() => runReliabilityStudy({ ...good, evidenceItems: [{ itemId: '__proto__', ratings: { r1: 1, r2: 1 } }] })).toThrow();
+    expect(() => runReliabilityStudy({ ...good, answerItems: [{ itemId: 'q1', categories: 2, ratings: { r1: 0, r2: 1 } }, { itemId: 'q2', categories: 3, ratings: { r1: 1, r2: 2 } }] })).toThrow();
   });
 });

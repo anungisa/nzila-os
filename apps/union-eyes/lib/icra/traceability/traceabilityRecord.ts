@@ -28,6 +28,7 @@ import { isAtLeast } from '../evidence-strength/evidenceTaxonomy';
 import type { Finding } from '../findings/finding';
 
 export interface ChainIntegrity {
+  readonly findingIdsAreUnique: boolean;
   readonly everyFindingHasEvidence: boolean;
   readonly everyFindingHasConfidence: boolean;
   readonly everyFindingHasObligation: boolean;
@@ -115,6 +116,7 @@ function computeChainIntegrity(
   findingCitations: readonly FindingCitations[],
   surfacedRecommendationIds: ReadonlySet<string> | null,
 ): ChainIntegrity {
+  const findingIdsAreUnique = new Set(findings.map((f) => f.findingId)).size === findings.length;
   const everyFindingHasEvidence = findings.every((f) => f.evidenceLevel != null);
   const everyFindingHasConfidence = findings.every((f) => f.confidence != null);
   const everyFindingHasObligation = findings.every((f) => f.obligationClasses.length >= 1);
@@ -137,7 +139,7 @@ function computeChainIntegrity(
   const evidenceByFinding = new Map(findings.map((f) => [f.findingId, f.evidenceLevel]));
   const everyAssertedCitationMeetsEvidenceFloor = findingCitations.every((fc) => {
     const evidence = evidenceByFinding.get(fc.findingId);
-    if (evidence == null) return true;
+    if (evidence == null) return false;
     return fc.citations.every((c) =>
       c.assertion === 'asserted'
         ? isAtLeast(evidence, ASSERTION_FLOOR_BY_KIND[c.kind])
@@ -146,6 +148,7 @@ function computeChainIntegrity(
   });
 
   return Object.freeze({
+    findingIdsAreUnique,
     everyFindingHasEvidence,
     everyFindingHasConfidence,
     everyFindingHasObligation,
@@ -155,6 +158,7 @@ function computeChainIntegrity(
     everySurfacedRecommendationHasFinding,
     everyAssertedCitationMeetsEvidenceFloor,
     intact:
+      findingIdsAreUnique &&
       everyFindingHasEvidence &&
       everyFindingHasConfidence &&
       everyFindingHasObligation &&
@@ -165,6 +169,21 @@ function computeChainIntegrity(
       // can see the property was not proven.
       (everySurfacedRecommendationHasFinding !== false),
   });
+}
+
+/**
+ * The receipt owns a detached JSON-compatible object graph. Do not freeze
+ * caller-owned findings or shared catalogue references as a side effect.
+ */
+function immutableSnapshot<T>(value: T): T {
+  const snapshot = structuredClone(value);
+  function freezeTree(node: unknown): void {
+    if (node === null || typeof node !== 'object' || Object.isFrozen(node)) return;
+    for (const child of Object.values(node)) freezeTree(child);
+    Object.freeze(node);
+  }
+  freezeTree(snapshot);
+  return snapshot;
 }
 
 /**
@@ -182,7 +201,11 @@ export function buildTraceabilityRecord(
   findings: readonly Finding[],
   surfacedRecommendationIds?: ReadonlySet<string>,
 ): TraceabilityRecord {
-  const findingCitations = deriveFindingCitations(findings);
+  if (assessmentId !== trace.assessmentId) {
+    throw new Error('OCI_TRACE_ASSESSMENT_MISMATCH');
+  }
+  const snapshot = immutableSnapshot(findings);
+  const findingCitations = immutableSnapshot(deriveFindingCitations(snapshot));
   return Object.freeze({
     assessmentId,
     scoringVersion: trace.scoringVersion,
@@ -190,10 +213,10 @@ export function buildTraceabilityRecord(
     obligationTaxonomyVersion: OBLIGATION_TAXONOMY_VERSION,
     consequenceModelVersion: CONSEQUENCE_MODEL_VERSION,
     sourceInstrumentCatalogueVersion: SOURCE_INSTRUMENT_CATALOGUE_VERSION,
-    findings,
+    findings: snapshot,
     findingCitations,
     chainIntegrity: computeChainIntegrity(
-      findings,
+      snapshot,
       findingCitations,
       surfacedRecommendationIds ?? null,
     ),

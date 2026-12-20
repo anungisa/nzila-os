@@ -242,3 +242,83 @@ jobs:
           path: artifacts/ue-native-pg/
           if-no-files-found: warn
           retention-days: 7
+
+  # A separate, narrowly scoped proof of the inactive OCI SQL candidate. This
+  # does not replace the combined-schema acceptance matrix above and uses no
+  # installed production schema, customer data, or production credentials.
+  oci-isolated-journal:
+    name: OCI isolated native journal PostgreSQL ${{ matrix.pg }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: ['15', '16']
+    services:
+      postgres:
+        image: postgres:${{ matrix.pg }}-alpine
+        env:
+          POSTGRES_PASSWORD: synthetic-${{ github.run_id }}-${{ github.run_attempt }}
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup-monorepo
+      - name: Establish isolated fixture roles and verify source
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          docker exec "$CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE ROLE union_eyes_runtime NOLOGIN NOBYPASSRLS; CREATE ROLE union_eyes_system NOLOGIN NOBYPASSRLS;'
+      - name: Execute the seven native journal, recording and audit cases
+        shell: bash
+        env:
+          UE_AUTHORITY_PG_URL: postgres://postgres:synthetic-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:${{ job.services.postgres.ports[5432] }}/postgres
+          NODE_OPTIONS: --max-old-space-size=3072
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/oci-native-journal
+          pnpm --filter @nzila/union-eyes exec vitest run --config vitest.native.config.ts --maxWorkers=1 \
+            db/__tests__/oci-decision-journal-candidate.postgres.test.ts \
+            --reporter=default --reporter=json --outputFile=../../artifacts/oci-native-journal/results.json
+      - name: Require all native assertions and write limited-scope receipt
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PG_MAJOR: ${{ matrix.pg }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs'
+          const dir = 'artifacts/oci-native-journal'
+          const r = JSON.parse(readFileSync(dir + '/results.json', 'utf8'))
+          if (!r.success || r.numTotalTests !== 7 || r.numPassedTests !== 7 ||
+              r.numFailedTests || r.numPendingTests || r.numTodoTests ||
+              r.testResults?.length !== 1 ||
+              !r.testResults[0].name.endsWith('/oci-decision-journal-candidate.postgres.test.ts') ||
+              r.testResults[0].assertionResults.some(a => a.status !== 'passed'))
+            throw new Error('Incomplete OCI isolated native qualification')
+          writeFileSync(dir + '/receipt.json', JSON.stringify({
+            sourceSha: process.env.SOURCE_SHA, postgresMajor: process.env.PG_MAJOR,
+            runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT,
+            total: 7, passed: 7, evidenceClass: 'ISOLATED_NATIVE_POSTGRES_FIXTURE',
+            combinedSchemaQualified: false, productionAuthorized: false, independentReview: false,
+          }, null, 2) + '\n')
+          NODE
+      - name: Preserve isolated native qualification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oci-native-journal-pg${{ matrix.pg }}-${{ github.event.pull_request.head.sha || github.sha }}
+          path: artifacts/oci-native-journal/
+          retention-days: 30
+          if-no-files-found: warn

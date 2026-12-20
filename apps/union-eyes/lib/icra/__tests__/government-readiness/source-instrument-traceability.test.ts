@@ -88,9 +88,10 @@ describe('Phase G — source instrument traceability', () => {
     }
   });
 
-  it('policy/standard citations assert at DOCUMENTED, statutes do not', () => {
+  it('unverified policy references remain candidates even when the evidence floor is met', () => {
     const policy = mapObligationsToCitations(['policy'], 'DOCUMENTED');
-    expect(policy.some((c) => c.assertion === 'asserted')).toBe(true);
+    expect(policy.some((c) => c.assertion === 'referenced')).toBe(true);
+    expect(policy.every((c) => !c.defensible)).toBe(true);
 
     const statutory = mapObligationsToCitations(['statutory'], 'DOCUMENTED');
     // Statutory instrument is named but only `referenced` below VERIFIED.
@@ -151,5 +152,25 @@ describe('Phase G — source instrument traceability', () => {
     });
     const record = buildTraceabilityRecord('phase-g-json', trace, findings);
     expect(() => JSON.parse(JSON.stringify(record))).not.toThrow();
+  });
+});
+
+
+describe('CE-10 — legal reference truthfulness', () => {
+  it('does not present unverified or merely confirmed source references as applicable duties', () => {
+    const seed = SOURCE_INSTRUMENTS['si.enabling_statute'];
+    for (const verificationStatus of ['UNVERIFIED', 'VALIDATOR_CONFIRMED', 'AUTHORITATIVE'] as const) {
+      const c = buildCitation({ ...seed, verificationStatus }, 'CROSS_VALIDATED');
+      expect(c.assertion).toBe('referenced');
+      expect(c.defensible).toBe(false);
+    }
+  });
+  it('does not turn a verified clause and effective date into an institutional applicability determination', () => {
+    const c = buildCitation({
+      ...SOURCE_INSTRUMENTS['si.governance_bylaws'], verificationStatus: 'AUTHORITATIVE',
+      clauseRef: 'fixture clause', effectiveDate: '2026-01-01',
+    }, 'CROSS_VALIDATED');
+    expect(c.assertion).toBe('referenced');
+    expect(c.defensible).toBe(false);
   });
 });

@@ -155,12 +155,14 @@ describe('residualConcentrationReader', () => {
     expect(out.overall).toBe('unchanged');
   });
 
-  it('reads "worsened" if a process was lost entirely', () => {
+  it('distinguishes an omitted process from a reported loss', () => {
     const out = readResidualConcentration({
       pre: [{ processId: 'p1', carrierCount: 2 }],
       post: [],
     });
-    expect(out.overall).toBe('worsened');
+    expect(out.overall).toBe('not_comparable');
+    expect(out.perProcess[0].postCarrierCount).toBeNull();
+    expect(readResidualConcentration({ pre: [{ processId: 'p1', carrierCount: 2 }], post: [{ processId: 'p1', carrierCount: 0 }] }).overall).toBe('worsened');
   });
 
   it('reads "partially_relieved" on mixed outcomes', () => {
@@ -273,5 +275,25 @@ describe('runRedistributionExecutionEngine', () => {
       .replace(/anti-surveillance/g, '');
     expect(text).not.toMatch(FORBIDDEN);
     expect(text).not.toMatch(BLAME);
+  });
+});
+
+
+describe('C01.1 — residual concentration comparison integrity', () => {
+  it('never treats a newly mapped process as a known zero baseline', () => {
+    const out = readResidualConcentration({ pre: [{ processId: 'a', carrierCount: 1 }], post: [{ processId: 'a', carrierCount: 3 }, { processId: 'b', carrierCount: 2 }] });
+    expect(out.overall).toBe('not_comparable');
+    expect(out.perProcess.find(p => p.processId === 'b')).toMatchObject({ preCarrierCount: null, reading: 'not_comparable' });
+  });
+  it('preserves a known regression even if scope is incomplete', () => {
+    expect(readResidualConcentration({ pre: [{ processId: 'a', carrierCount: 2 }], post: [{ processId: 'a', carrierCount: 1 }, { processId: 'b', carrierCount: 2 }] }).overall).toBe('worsened');
+  });
+  it('refuses duplicate and invalid measurements', () => {
+    for (const pre of [[{ processId: 'a', carrierCount: -1 }], [{ processId: 'a', carrierCount: NaN }], [{ processId: 'a', carrierCount: 1 }, { processId: 'a', carrierCount: 2 }]]) {
+      expect(() => readResidualConcentration({ pre, post: [] })).toThrow();
+    }
+  });
+  it('does not report empty comparison as unchanged', () => {
+    expect(readResidualConcentration({ pre: [], post: [] }).overall).toBe('not_comparable');
   });
 });

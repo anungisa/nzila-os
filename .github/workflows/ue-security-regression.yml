@@ -86,3 +86,75 @@ jobs:
           path: artifacts/ue-security-regression/
           if-no-files-found: warn
           retention-days: 30
+
+  oci-journal-candidate:
+    name: OCI isolated journal and decision-binding qualification
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact source commit
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup-monorepo
+      - name: Execute isolated OCI qualification
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          mkdir -p artifacts/oci-journal-candidate
+          pnpm exec vitest run --project union-eyes \
+            apps/union-eyes/db/__tests__/oci-decision-journal-candidate.pglite.test.ts \
+            apps/union-eyes/lib/workbook/__tests__/institutional-decision-binding.test.ts \
+            apps/union-eyes/lib/workbook/__tests__/institutional-approval.test.ts \
+            apps/union-eyes/lib/workbook/__tests__/institutional-mandate.test.ts \
+            apps/union-eyes/lib/workbook/__tests__/institutional-mandate-source.test.ts \
+            apps/union-eyes/lib/workbook/__tests__/institutional-recording-command.test.ts \
+            apps/union-eyes/lib/workbook/engines/__tests__/operationalDependencyExercise.test.ts \
+            apps/union-eyes/lib/workbook/engines/__tests__/operationalExerciseObservation.test.ts \
+            apps/union-eyes/lib/workbook/engines/__tests__/operationalContinuityCampaign.test.ts \
+            apps/union-eyes/lib/workbook/engines/__tests__/operationalRecoverySequence.test.ts \
+            apps/union-eyes/lib/workbook/engines/__tests__/institutionalArchive.test.ts \
+            apps/union-eyes/lib/workbook/engines/__tests__/institutionalSuccessionExercise.test.ts \
+            apps/union-eyes/lib/workbook/engines/__tests__/institutionalDeliveryRegister.test.ts \
+            apps/union-eyes/lib/workbook/engines/__tests__/institutionalClosureReview.test.ts \
+            apps/union-eyes/lib/workbook/__tests__/institutionalDeliveryView.test.ts \
+            apps/union-eyes/components/oci/__tests__/InstitutionalDeliveryPanel.test.tsx \
+            apps/union-eyes/lib/workbook/engines/__tests__/institutionalOfflineRestore.test.ts \
+            --reporter=default --reporter=json --outputFile=artifacts/oci-journal-candidate/vitest.json
+      - name: Refuse incomplete or skipped qualification
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs')
+          const result = JSON.parse(fs.readFileSync('artifacts/oci-journal-candidate/vitest.json', 'utf8'))
+          const required = ['oci-decision-journal-candidate.pglite.test.ts', 'institutional-decision-binding.test.ts', 'institutional-approval.test.ts', 'institutional-mandate.test.ts', 'institutional-mandate-source.test.ts', 'institutional-recording-command.test.ts', 'operationalDependencyExercise.test.ts', 'operationalExerciseObservation.test.ts', 'operationalContinuityCampaign.test.ts', 'operationalRecoverySequence.test.ts', 'institutionalArchive.test.ts', 'institutionalSuccessionExercise.test.ts', 'institutionalDeliveryRegister.test.ts', 'institutionalClosureReview.test.ts', 'institutionalDeliveryView.test.ts', 'InstitutionalDeliveryPanel.test.tsx', 'institutionalOfflineRestore.test.ts']
+          const files = result.testResults || []
+          for (const name of required) {
+            if (!files.some(f => f.name.endsWith('/' + name) && f.status === 'passed' && f.assertionResults.length > 0)) {
+              throw new Error('Missing executed qualification: ' + name)
+            }
+          }
+          if (!result.success || result.numFailedTests || result.numPendingTests || result.numTodoTests ||
+              result.numTotalTests < 174 || result.numPassedTests !== result.numTotalTests) {
+            throw new Error('Incomplete OCI candidate qualification')
+          }
+          fs.writeFileSync('artifacts/oci-journal-candidate/receipt.json', JSON.stringify({
+            sourceSha: process.env.EXPECTED_SHA, runId: process.env.GITHUB_RUN_ID,
+            runAttempt: process.env.GITHUB_RUN_ATTEMPT, total: result.numTotalTests, passed: result.numPassedTests,
+            evidenceClass: 'ISOLATED_SQL_AND_UNIT_TEST', productionAuthorized: false,
+            independentReview: false
+          }, null, 2) + '\n')
+          NODE
+      - name: Upload exact-source evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oci-journal-candidate-${{ github.event.pull_request.head.sha || github.sha }}
+          path: artifacts/oci-journal-candidate/
+          if-no-files-found: warn
+          retention-days: 30
