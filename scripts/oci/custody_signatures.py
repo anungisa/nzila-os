@@ -10,7 +10,7 @@ MAX_SIGNATURE = 64 * 1024
 MAX_STATUS = 256 * 1024
 
 
-def verify(core, fingerprint, checkpoint_pin, args, checkpoint, recovery_keys, outgoing=False):
+def verify(core, fingerprint, checkpoint_pin, args, checkpoint, recovery_keys, outgoing=False, role=None):
     # A trusted independent policy pin, not a policy supplied by the archive,
     # anchors this candidate. The caller must establish institutional authority.
     core.require(core.digest(args.signing_policy_hash) and core.digest(args.publication_hash))
@@ -33,19 +33,36 @@ def verify(core, fingerprint, checkpoint_pin, args, checkpoint, recovery_keys, o
     core.require(core.sha(publication) == args.publication_hash)
     record = core.parse_json(publication)
     fields = "version purpose checkpoint signingPolicyHash custodyHead historyHash resolutionHash authorityRef"
-    if type(record) is dict and record.get("version") in ("2.0.0", "3.0.0"):
+    if type(record) is dict and record.get("version") in ("2.0.0", "3.0.0", "4.0.0", "5.0.0"):
         fields += " sequence previousPublicationHash"
         core.require(type(record.get("sequence")) is int and 1 <= record["sequence"] <= 1000
                      and core.digest(record.get("previousPublicationHash")))
-        if record["version"] == "3.0.0":
+        if record["version"] in ("3.0.0", "5.0.0"):
             fields += " previousSigningPolicyHash"
             core.require(core.digest(record.get("previousSigningPolicyHash"))
                          and record["previousSigningPolicyHash"] != record.get("signingPolicyHash")
                          and record["sequence"] >= 2)
+        if record["version"] == "4.0.0":
+            fields += " emergencySigningPolicyHash successorSigningPolicyHash mandateRef trigger"
+            core.require(core.digest(record.get("emergencySigningPolicyHash"))
+                         and core.digest(record.get("successorSigningPolicyHash"))
+                         and len({record["emergencySigningPolicyHash"],record["successorSigningPolicyHash"],record.get("signingPolicyHash")})==3
+                         and core.ref(record.get("mandateRef")) and record.get("trigger")=="permanent_quorum_loss"
+                         and record["sequence"]>=2)
+        if record["version"] == "5.0.0":
+            fields += " emergencySigningPolicyHash mandatePublicationHash trigger triggerEvidenceRef"
+            core.require(core.digest(record.get("emergencySigningPolicyHash"))
+                         and core.digest(record.get("mandatePublicationHash"))
+                         and record["mandatePublicationHash"]==record["previousPublicationHash"]
+                         and len({record["emergencySigningPolicyHash"],record["previousSigningPolicyHash"],record.get("signingPolicyHash")})==3
+                         and record.get("trigger")=="permanent_quorum_loss"
+                         and core.ref(record.get("triggerEvidenceRef")) and record["sequence"]>=3)
     core.require(not outgoing or (type(record) is dict and record.get("version") == "3.0.0"))
-    policy_field = "previousSigningPolicyHash" if outgoing else "signingPolicyHash"
+    core.require(role is None or (not outgoing and role in ("emergency","successor") and
+                 record.get("version") in (("4.0.0","5.0.0") if role=="emergency" else ("4.0.0",))))
+    policy_field = "previousSigningPolicyHash" if outgoing else ({"emergency":"emergencySigningPolicyHash","successor":"successorSigningPolicyHash"}.get(role,"signingPolicyHash"))
     core.require(core.exact(record, fields)
-                 and record["version"] in ("1.0.0", "2.0.0", "3.0.0") and record["purpose"] == "oci-custody-publication"
+                 and record["version"] in ("1.0.0", "2.0.0", "3.0.0", "4.0.0", "5.0.0") and record["purpose"] == "oci-custody-publication"
                  and record["checkpoint"] == checkpoint_pin(checkpoint)
                  and record[policy_field] == args.signing_policy_hash
                  and record["custodyHead"] == args.custody_hash
@@ -112,3 +129,28 @@ def verify_transition(core, fingerprint, checkpoint_pin, args, checkpoint, recov
                  and set(outgoing["policySigners"]) != set(current["policySigners"]))
     return {**current,"previousPolicyHash":prior.signing_policy_hash}
 
+
+
+def verify_emergency(core, fingerprint, checkpoint_pin, args, checkpoint, recovery_keys):
+    current=verify(core,fingerprint,checkpoint_pin,args,checkpoint,recovery_keys)
+    record=core.parse_json(current["publicationBytes"])
+    core.require(record["version"] in ("4.0.0","5.0.0"))
+    def verify_role(role):
+        prior=SimpleNamespace(**vars(args))
+        prior.signing_policy=getattr(args,role+"_signing_policy")
+        prior.signing_policy_hash=getattr(args,role+"_signing_policy_hash")
+        prior.signing_public_keys=getattr(args,role+"_signing_public_keys")
+        prior.publication_signature=getattr(args,role+"_publication_signature")
+        proof=verify(core,fingerprint,checkpoint_pin,prior,checkpoint,recovery_keys,role=role)
+        core.require(proof["publicationBytes"]==current["publicationBytes"])
+        return proof
+    emergency=verify_role("emergency")
+    seen=set(current["policySigners"])
+    core.require(not seen.intersection(emergency["policySigners"]))
+    seen.update(emergency["policySigners"])
+    result={**current,"emergencyPolicyHash":record["emergencySigningPolicyHash"]}
+    if record["version"]=="4.0.0":
+        successor=verify_role("successor")
+        core.require(not seen.intersection(successor["policySigners"]))
+        result["successorPolicyHash"]=record["successorSigningPolicyHash"]
+    return result

@@ -490,3 +490,23 @@ activation, automatic distributed authority or scoring change.
 ## C01.5 — signing-policy succession candidate
 
 At a00cb9ea, CAS job 156304834913 passed 16/16 and signature job 156304835067 passed 17/17; lineage, quorum and encryption passed. A child branch preserves parent diagnostics. The v3 dedicated handover binds outgoing and incoming policy hashes to exact publication bytes, requires both two-of-three primary signature thresholds and a changed signer set, and preserves custody head, history and resolution. Atomic adoption compares the outgoing policy to current state and disallows prior policy hash reuse. Eight synthetic transaction cases and six real-GnuPG cases raise the targeted inventory to 272. Complete signed CLI handover execution remains to qualify. Outgoing quorum loss, historical signer-key retirement beyond hash reuse, lawful authority, actual custody, external distribution, combined runtime qualification and independent review remain open. No production activation, scoring change or waiver.
+
+
+## C01.5 — precommitted emergency constitutional succession
+
+At 5a94257a, signing job 156306237195 passed 23/23 and local journal job
+156306237212 passed 24/24; earlier lineage, quorum and encryption passed.
+Parent inherited OCI and R51–55 were in progress at preparation; separate
+child preserves diagnostics. V4 mandate registration requires ordinary,
+emergency and predetermined successor two-of-three signatures on exact
+bytes, pairwise disjoint declared signer fingerprints and unchanged custody
+state. V5 activation requires emergency and predetermined successor signatures,
+the exact immediately preceding mandate, its narrow trigger and an opaque
+evidence reference. A local atomic event checks prior policy, exact mandate
+and state, no replay or policy hash reuse. An intervening publication expires
+the mandate; this deliberate bounded profile does not cover standing mandates.
+Eleven synthetic journal cases and seven real-GnuPG cases raise targeted
+inventory to 290. Full signed CLI integration, evidence-resolved competent
+authority, actual quorum loss, signer-key retirement beyond policy hash,
+distribution, institutional continuity and independent review remain open.
+No production activation, canonical change or gate waiver.

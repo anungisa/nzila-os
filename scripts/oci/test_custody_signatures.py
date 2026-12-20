@@ -21,7 +21,7 @@ class SignatureTests(unittest.TestCase):
     def setUpClass(cls):
         tmp=tempfile.TemporaryDirectory(prefix="oci-signers-");cls.addClassCleanup(tmp.cleanup)
         cls.root=Path(tmp.name);cls.homes={}
-        for i in range(4):
+        for i in range(9):
             home=cls.root/str(i);home.mkdir(mode=0o700)
             def cleanup(h):
                 subprocess.run(["gpgconf","--homedir",str(h),"--kill","all"],
@@ -123,7 +123,7 @@ class SignatureTests(unittest.TestCase):
         old_policy=self.dir/"old-policy.json"
         old_policy.write_bytes(self.policy.read_bytes())
         old_hash=core.sha(old_policy.read_bytes())
-        self.p["signers"]=self.keys[1:]
+        self.p["signers"]=self.keys[1:4]
         self.r.update(version="3.0.0",sequence=2,previousPublicationHash="d"*64,
                       previousSigningPolicyHash=old_hash)
         self.save()
@@ -168,6 +168,66 @@ class SignatureTests(unittest.TestCase):
             copy=self.dir/("same-signer-"+str(i));copy.write_bytes(path.read_bytes());old_sigs.append(copy)
         self.args.previous_publication_signature=old_sigs
         with self.assertRaises(ValueError):self.verify_transition()
+    def make_role(self,name,keys):
+        path=self.dir/(name+".json")
+        path.write_bytes(core.json_bytes({**self.p,"signers":keys}))
+        return path,core.sha(path.read_bytes())
+    def role_sign(self,name,keys):
+        self.sign(keys);paths=[]
+        for i,path in enumerate(self.args.publication_signature):
+            copy=self.dir/(name+"-"+str(i));copy.write_bytes(path.read_bytes());paths.append(copy)
+        return paths
+    def emergency_fixture(self,activation=False,overlap=False):
+        emergency_keys=self.keys[2:5] if overlap else self.keys[3:6]
+        successor_keys=self.keys[6:9]
+        ep,eh=self.make_role("emergency",emergency_keys)
+        sp,sh=self.make_role("successor",successor_keys)
+        old_hash=self.args.signing_policy_hash
+        if activation:
+            self.p["signers"]=successor_keys
+            self.r.update(version="5.0.0",sequence=3,previousPublicationHash="d"*64,
+                          previousSigningPolicyHash=old_hash,emergencySigningPolicyHash=eh,
+                          mandatePublicationHash="d"*64,trigger="permanent_quorum_loss",
+                          triggerEvidenceRef="attestation-1")
+        else:
+            self.r.update(version="4.0.0",sequence=2,previousPublicationHash="d"*64,
+                          emergencySigningPolicyHash=eh,successorSigningPolicyHash=sh,
+                          mandateRef="constitution-1",trigger="permanent_quorum_loss")
+        self.save()
+        self.args.emergency_signing_policy=ep
+        self.args.emergency_signing_policy_hash=eh
+        self.args.emergency_signing_public_keys=self.pub
+        self.args.emergency_publication_signature=self.role_sign("emergency",emergency_keys[:2])
+        self.args.successor_signing_policy=sp if not activation else None
+        self.args.successor_signing_policy_hash=sh if not activation else None
+        self.args.successor_signing_public_keys=self.pub if not activation else None
+        self.args.successor_publication_signature=self.role_sign("successor",successor_keys[:2]) if not activation else None
+        self.sign(successor_keys[:2] if activation else self.keys[:2])
+    def verify_emergency(self):
+        return q.custody_signatures.verify_emergency(core,q.fingerprint,q.checkpoint_pin,self.args,PIN,RECOVERY)
+    def test_mandate_three_distinct_policy_quorums(self):
+        self.emergency_fixture()
+        result=self.verify_emergency()
+        self.assertEqual(result["successorPolicyHash"],self.r["successorSigningPolicyHash"])
+    def test_activation_emergency_and_predesignated_successor_signatures(self):
+        self.emergency_fixture(activation=True)
+        result=self.verify_emergency()
+        self.assertEqual(result["emergencyPolicyHash"],self.r["emergencySigningPolicyHash"])
+    def test_mandate_overlap_refused(self):
+        self.emergency_fixture(overlap=True)
+        with self.assertRaises(ValueError):self.verify_emergency()
+    def test_mandate_missing_successor_acknowledgment_refused(self):
+        self.emergency_fixture();self.args.successor_publication_signature=self.args.successor_publication_signature[:1]
+        with self.assertRaises(ValueError):self.verify_emergency()
+    def test_activation_missing_emergency_quorum_refused(self):
+        self.emergency_fixture(activation=True);self.args.emergency_publication_signature=self.args.emergency_publication_signature[:1]
+        with self.assertRaises(ValueError):self.verify_emergency()
+    def test_emergency_policy_substitution_refused(self):
+        self.emergency_fixture();self.args.emergency_signing_policy_hash="0"*64
+        with self.assertRaises(ValueError):self.verify_emergency()
+    def test_mandate_tampering_refused_even_with_current_signatures(self):
+        self.emergency_fixture();self.r["mandateRef"]="changed";self.save();self.sign(self.keys[:2])
+        with self.assertRaises(ValueError):self.verify_emergency()
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()

@@ -324,3 +324,44 @@ is established by a local commit.
 ## Signing-policy succession (candidate)
 
 Version 3 publication adds previousSigningPolicyHash to the v2 fields; signingPolicyHash names the incoming policy. Both independently authenticated policies must supply two distinct approved primary signatures on the same exact publication, with different signer sets. Sequence increases by one and the custody head, content checkpoint, inventory and resolution remain unchanged. An overlapping signer may sign under both policies; this does not prove four independent people. Use the usual publish arguments for the incoming policy plus --previous-signing-policy OLD_POLICY.json --previous-signing-policy-hash CURRENT_OLD_POLICY_HASH --previous-signing-public-keys OLD_PUBLIC.gpg --previous-publication-signature OLD_A.sig --previous-publication-signature OLD_B.sig. The journal compares the outgoing policy against current state under the write lock and refuses reuse of an earlier policy hash. Subsequent v2 publications require the incoming policy. Independently retain both policies and signature evidence; the journal stores their hash commitments, not signatures. No emergency succession without outgoing quorum, historical key-level retirement, legal competence, independent controllers or authenticated external distribution is established. Loss of quorum fails closed.
+
+
+## Precommitted emergency constitutional succession (candidate)
+
+Emergency authority is not an administrator override. Before loss of ordinary
+quorum, a version 4 publication uses the v2 fields and adds
+emergencySigningPolicyHash, successorSigningPolicyHash, mandateRef and trigger
+(the sole permitted value is permanent_quorum_loss). The outgoing ordinary
+policy, independently controlled emergency policy and exact predesignated
+successor policy each sign the same bytes under their own two-of-three
+threshold. Their declared primary fingerprints must be pairwise disjoint and
+separate from recovery keys. The ordinary policy remains current. Registration
+does not change custody head, inventory or resolution. The institution must
+independently establish the constitutional instrument, competent authorities
+and separately retained policy pins.
+
+Version 5 is the emergency activation candidate: v2 fields plus
+previousSigningPolicyHash, emergencySigningPolicyHash, mandatePublicationHash,
+trigger and triggerEvidenceRef. It must immediately follow the exact registered
+v4 publication, with the same content and custody state, and use precisely the
+predesignated successor policy and emergency policy. Both sign the same
+activation bytes. The trigger evidence reference is an opaque pointer to the
+institution's independent determination; cryptography cannot prove quorum loss.
+No ordinary publication can substitute for the mandate, and any intervening
+publication invalidates this bounded one-step mandate. A new mandate must be
+adopted while ordinary quorum remains available. The prior policy remains
+historically recorded and cannot be reactivated by its old policy hash.
+This is intentionally a narrow one-use, exact-state profile, not standing
+emergency authorization across subsequent custody changes.
+
+For v4 use the ordinary policy in the normal publish arguments and add the
+four --emergency-signing-policy, --emergency-signing-policy-hash,
+--emergency-signing-public-keys, --emergency-publication-signature arguments
+(repeat signature for each signer), plus the analogous --successor-* set.
+For v5 use the incoming policy as the normal policy and the --emergency-* set
+only. The local compare-and-swap journal checks mandate, predecessor, scope,
+state and current policy atomically. All external evidence must be lawfully
+established and independently retained. No live institutional emergency,
+legal authority, emergency trigger proof, human independence, constitutional
+validity, or production activation is implied. No route for post-loss mandate
+creation, administrative bypass, or lowered threshold exists in this candidate.

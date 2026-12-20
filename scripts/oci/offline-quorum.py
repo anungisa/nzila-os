@@ -396,6 +396,11 @@ def main():
     publish.add_argument("--previous-signing-policy-hash")
     publish.add_argument("--previous-signing-public-keys",type=Path)
     publish.add_argument("--previous-publication-signature",type=Path,action="append")
+    for role in ("emergency","successor"):
+        publish.add_argument("--"+role+"-signing-policy",type=Path)
+        publish.add_argument("--"+role+"-signing-policy-hash")
+        publish.add_argument("--"+role+"-signing-public-keys",type=Path)
+        publish.add_argument("--"+role+"-publication-signature",type=Path,action="append")
     args = parser.parse_args()
     os.umask(0o077)
     try:
@@ -414,15 +419,23 @@ def main():
             core.require(result is not None and "signatures" in result)
             prior_options=(args.previous_signing_policy,args.previous_signing_policy_hash,
                            args.previous_signing_public_keys,args.previous_publication_signature)
-            rotating=core.parse_json(result["signatures"]["publicationBytes"])["version"]=="3.0.0"
+            version=core.parse_json(result["signatures"]["publicationBytes"])["version"]
+            rotating=version=="3.0.0"
+            for role,required in (("emergency",version in ("4.0.0","5.0.0")),("successor",version=="4.0.0")):
+                options=[getattr(args,role+"_"+suffix) for suffix in ("signing_policy","signing_policy_hash","signing_public_keys","publication_signature")]
+                core.require(all(x is not None for x in options) if required else all(x is None for x in options))
             core.require(all(x is not None for x in prior_options) if rotating else all(x is None for x in prior_options))
             if rotating:
                 result["signatures"]=custody_signatures.verify_transition(core,fingerprint,checkpoint_pin,
                                                 args,checkpoint,result["recoveryKeys"])
+            if version in ("4.0.0","5.0.0"):
+                result["signatures"]=custody_signatures.verify_emergency(core,fingerprint,checkpoint_pin,args,checkpoint,result["recoveryKeys"])
             digest=custody_publication.append_verified(core,args.publication_store,
                      args.expected_previous_publication,result["signatures"]["publicationBytes"],
                      args.publication_hash,checkpoint_pin(checkpoint),args.signing_policy_hash,
-                     result,history_commitment,previous_policy=result["signatures"].get("previousPolicyHash"))
+                     result,history_commitment,previous_policy=result["signatures"].get("previousPolicyHash"),
+                     emergency_policy=result["signatures"].get("emergencyPolicyHash"),
+                     successor_policy=result["signatures"].get("successorPolicyHash"))
             print("Committed local candidate publication SHA-256: "+digest)
             print("Independent current-anchor distribution and institutional authority remain required.")
         elif args.mode == "inspect-lineage":

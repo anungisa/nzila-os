@@ -151,6 +151,85 @@ class PublicationTests(unittest.TestCase):
             self.rotate(self.succession(second,old="f"*64,new=POLICY,sequence=3),second,old="f"*64,new=POLICY)
     def test_rotation_requires_existing_publication(self):
         with self.assertRaises(ValueError):self.rotate(self.succession(ZERO,sequence=1),ZERO)
+    def mandate(self,first):
+        raw,lineage=self.candidate(2,first,self.one,[self.one],[self.one])
+        record=c.parse_json(raw)
+        record.update(version="4.0.0",emergencySigningPolicyHash="e"*64,
+                      successorSigningPolicyHash="f"*64,mandateRef="constitution-1",
+                      trigger="permanent_quorum_loss")
+        return c.json_bytes(record),lineage
+    def activate(self,mandate,sequence=3):
+        raw,lineage=self.candidate(sequence,mandate,self.one,[self.one],[self.one],policy="f"*64)
+        record=c.parse_json(raw)
+        record.update(version="5.0.0",previousSigningPolicyHash=POLICY,
+                      emergencySigningPolicyHash="e"*64,mandatePublicationHash=mandate,
+                      trigger="permanent_quorum_loss",triggerEvidenceRef="attestation-1")
+        return c.json_bytes(record),lineage
+    def emergency_append(self,candidate,expected,policy=POLICY,successor=None,emergency="e"*64):
+        raw,lineage=candidate
+        return p.append_verified(c,self.store,expected,raw,c.sha(raw),PIN,policy,lineage,
+                 q.history_commitment,emergency_policy=emergency,successor_policy=successor)
+    def register(self,first):
+        return self.emergency_append(self.mandate(first),first,successor="f"*64)
+    def test_precommitted_emergency_succession_preserves_state(self):
+        first=self.first();mandate=self.register(first)
+        final=self.emergency_append(self.activate(mandate),mandate,policy="f"*64)
+        state=p.inspect(c,self.store,final,PIN,"f"*64,q.history_commitment)
+        self.assertEqual(state["record"]["custodyHead"],self.one)
+        self.assertEqual(state["sequence"],3)
+    def test_emergency_without_mandate_refused(self):
+        first=self.first()
+        with self.assertRaises(ValueError):
+            self.emergency_append(self.activate(first,sequence=2),first,policy="f"*64)
+    def test_mandate_requires_emergency_and_successor_verification(self):
+        first=self.first()
+        with self.assertRaises(ValueError):self.emergency_append(self.mandate(first),first)
+        with self.assertRaises(ValueError):self.emergency_append(self.mandate(first),first,successor="f"*64,emergency=None)
+    def test_emergency_requires_separate_verification(self):
+        first=self.first();mandate=self.register(first)
+        with self.assertRaises(ValueError):
+            self.emergency_append(self.activate(mandate),mandate,policy="f"*64,emergency=None)
+    def test_unapproved_successor_refused(self):
+        first=self.first();mandate=self.register(first)
+        raw,lineage=self.activate(mandate);record=c.parse_json(raw)
+        record["signingPolicyHash"]="d"*64
+        with self.assertRaises(ValueError):self.emergency_append((c.json_bytes(record),lineage),mandate,policy="d"*64)
+    def test_unapproved_emergency_policy_refused(self):
+        first=self.first();mandate=self.register(first)
+        raw,lineage=self.activate(mandate);record=c.parse_json(raw)
+        record["emergencySigningPolicyHash"]="d"*64
+        with self.assertRaises(ValueError):self.emergency_append((c.json_bytes(record),lineage),mandate,policy="f"*64,emergency="d"*64)
+    def test_emergency_cannot_change_custody_state(self):
+        first=self.first();mandate=self.register(first)
+        raw,lineage=self.activate(mandate);record=c.parse_json(raw)
+        record["custodyHead"]=self.two;record["historyHash"]=q.history_commitment([self.one,self.two])
+        lineage={"recordHashes":[self.one,self.two],"selectedAncestors":[self.two,self.one]}
+        with self.assertRaises(ValueError):self.emergency_append((c.json_bytes(record),lineage),mandate,policy="f"*64)
+    def test_intervening_publication_invalidates_mandate(self):
+        first=self.first();mandate=self.register(first)
+        third=self.append(self.candidate(3,mandate,self.two,[self.one,self.two],[self.two,self.one]),mandate)
+        raw,lineage=self.activate(mandate,sequence=4);record=c.parse_json(raw)
+        record["previousPublicationHash"]=third
+        record["custodyHead"]=self.two;record["historyHash"]=q.history_commitment([self.one,self.two])
+        lineage={"recordHashes":[self.one,self.two],"selectedAncestors":[self.two,self.one]}
+        with self.assertRaises(ValueError):self.emergency_append((c.json_bytes(record),lineage),third,policy="f"*64)
+    def test_mandate_single_use_and_old_policy_refused(self):
+        first=self.first();mandate=self.register(first)
+        final=self.emergency_append(self.activate(mandate),mandate,policy="f"*64)
+        with self.assertRaises(ValueError):self.emergency_append(self.activate(mandate),mandate,policy="f"*64)
+        with self.assertRaises(ValueError):self.current(final)
+    def test_emergency_trigger_is_narrow_and_evidence_reference_required(self):
+        first=self.first();mandate=self.register(first)
+        raw,lineage=self.activate(mandate);record=c.parse_json(raw)
+        record["trigger"]="convenience"
+        with self.assertRaises(ValueError):self.emergency_append((c.json_bytes(record),lineage),mandate,policy="f"*64)
+        record["trigger"]="permanent_quorum_loss";record["triggerEvidenceRef"]=""
+        with self.assertRaises(ValueError):self.emergency_append((c.json_bytes(record),lineage),mandate,policy="f"*64)
+    def test_mandate_registration_cannot_change_custody(self):
+        first=self.first();raw,lineage=self.mandate(first);record=c.parse_json(raw)
+        record["custodyHead"]=self.two;record["historyHash"]=q.history_commitment([self.one,self.two])
+        lineage={"recordHashes":[self.one,self.two],"selectedAncestors":[self.two,self.one]}
+        with self.assertRaises(ValueError):self.emergency_append((c.json_bytes(record),lineage),first,successor="f"*64)
     def test_tampered_persisted_record_refused(self):
         first=self.first()
         with sqlite3.connect(self.store) as conn:
