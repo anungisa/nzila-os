@@ -380,6 +380,181 @@ FOR EACH STATEMENT EXECUTE FUNCTION oci_ce_candidate.reject_mutation();
 ALTER TABLE oci_ce_candidate.recourse_holds ENABLE ROW LEVEL SECURITY;
 ALTER TABLE oci_ce_candidate.recourse_holds FORCE ROW LEVEL SECURITY;
 
+-- A resolution is a separate immutable proposal. The journal records the
+-- reconsideration itself; this ceremony authorizes the proposed removal of
+-- exactly one protective hold. Neither fixture artifact is publication authority.
+CREATE TABLE oci_ce_candidate.recourse_resolutions (
+  id uuid PRIMARY KEY,
+  organization_id uuid NOT NULL,
+  subject_id uuid NOT NULL,
+  review_id uuid NOT NULL REFERENCES oci_ce_candidate.recourse_holds(review_id),
+  contested_head text NOT NULL CHECK (contested_head ~ '^[0-9a-f]{64}$'),
+  resolution_head text NOT NULL CHECK (resolution_head ~ '^[0-9a-f]{64}$'),
+  approval_request_id uuid NOT NULL UNIQUE REFERENCES public.ue_authority_approval_requests(id) DEFERRABLE INITIALLY DEFERRED,
+  rationale_hash text NOT NULL CHECK (rationale_hash ~ '^[0-9a-f]{64}$'),
+  consent_hash text NOT NULL CHECK (consent_hash ~ '^[0-9a-f]{64}$'),
+  proposed_at timestamptz NOT NULL,
+  proposal_hash text NOT NULL UNIQUE CHECK (proposal_hash ~ '^[0-9a-f]{64}$'),
+  CHECK (id <> approval_request_id AND contested_head <> resolution_head),
+  FOREIGN KEY (organization_id, subject_id) REFERENCES oci_ce_candidate.subjects(organization_id,id),
+  UNIQUE (organization_id, subject_id, review_id, id)
+);
+
+CREATE TABLE oci_ce_candidate.recourse_releases (
+  resolution_id uuid PRIMARY KEY,
+  organization_id uuid NOT NULL,
+  subject_id uuid NOT NULL,
+  review_id uuid NOT NULL UNIQUE REFERENCES oci_ce_candidate.recourse_holds(review_id),
+  recorded_at text NOT NULL,
+  release_hash text NOT NULL UNIQUE CHECK (release_hash ~ '^[0-9a-f]{64}$'),
+  FOREIGN KEY (organization_id, subject_id, review_id, resolution_id)
+    REFERENCES oci_ce_candidate.recourse_resolutions(organization_id,subject_id,review_id,id)
+);
+
+-- Caller holds the subject row lock. A hold can only be released against a
+-- current adopted head after a later dispute and reconsideration. Terminal
+-- subjects need no reopening; retain their protective holds.
+CREATE FUNCTION oci_ce_candidate.assert_resolution_scope(
+  root oci_ce_candidate.subjects, target_review uuid, contested text, resolved text, grant_hash text
+) RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, oci_ce_candidate
+AS $fn$
+DECLARE
+  original_hold oci_ce_candidate.recourse_holds%ROWTYPE;
+  contested_sequence integer;
+BEGIN
+  PERFORM oci_ce_candidate.assert_scope(root.organization_id, root.workbook_id, root.assessment_id);
+  IF root.state <> 'adopted' OR root.head_hash IS DISTINCT FROM resolved OR contested = resolved THEN
+    RAISE EXCEPTION 'OCI resolution requires current reconsidered adoption';
+  END IF;
+  SELECT * INTO STRICT original_hold FROM oci_ce_candidate.recourse_holds h
+    WHERE h.organization_id = root.organization_id AND h.subject_id = root.id
+      AND h.review_id = target_review AND h.contested_head = contested;
+  IF EXISTS (SELECT 1 FROM oci_ce_candidate.recourse_releases x WHERE x.review_id = target_review) THEN
+    RAISE EXCEPTION 'OCI hold already resolved';
+  END IF;
+  SELECT e.sequence INTO STRICT contested_sequence FROM oci_ce_candidate.events e
+    WHERE e.organization_id = root.organization_id AND e.subject_id = root.id AND e.event_hash = contested;
+  IF NOT EXISTS (
+    SELECT 1 FROM oci_ce_candidate.events e
+      WHERE e.organization_id = root.organization_id AND e.subject_id = root.id
+        AND e.sequence > contested_sequence AND e.sequence < root.event_count
+        AND e.decision = 'disputed'
+        AND e.recorded_at >= oci_ce_candidate.utc_text(original_hold.recorded_at)
+  ) OR NOT EXISTS (
+    SELECT 1 FROM oci_ce_candidate.events e
+      WHERE e.organization_id = root.organization_id AND e.subject_id = root.id
+        AND e.sequence = root.event_count AND e.event_hash = resolved
+        AND e.decision = 'adopted' AND e.consent_hash = grant_hash
+  ) THEN RAISE EXCEPTION 'OCI no exact subsequent reconsideration'; END IF;
+  IF oci_ce_candidate.current_consent_hash(root.organization_id,root.workbook_id) IS DISTINCT FROM grant_hash THEN
+    RAISE EXCEPTION 'OCI resolution consent not current';
+  END IF;
+END
+$fn$;
+
+CREATE FUNCTION oci_ce_candidate.recourse_resolution_insert() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, oci_ce_candidate
+AS $fn$
+DECLARE root oci_ce_candidate.subjects%ROWTYPE;
+BEGIN
+  SELECT * INTO STRICT root FROM oci_ce_candidate.subjects s
+    WHERE s.organization_id = NEW.organization_id AND s.id = NEW.subject_id FOR UPDATE;
+  PERFORM oci_ce_candidate.assert_resolution_scope(root, NEW.review_id, NEW.contested_head,
+    NEW.resolution_head, NEW.consent_hash);
+  IF EXISTS (SELECT 1 FROM public.ue_authority_approval_requests WHERE id = NEW.approval_request_id) THEN
+    RAISE EXCEPTION 'OCI resolution must precede its approval request';
+  END IF;
+  PERFORM 1 FROM public.ue_authority_reviews r WHERE r.id = NEW.review_id
+    AND r.organization_id = NEW.organization_id
+    AND r.review_type IN ('complaint','appeal','reconsideration') FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'OCI scoped review missing'; END IF;
+  NEW.proposed_at := date_trunc('milliseconds', transaction_timestamp());
+  IF EXISTS (SELECT 1 FROM oci_ce_candidate.events e
+    WHERE e.organization_id = root.organization_id AND e.subject_id = root.id
+      AND e.sequence = root.event_count AND e.recorded_at > oci_ce_candidate.utc_text(NEW.proposed_at))
+  THEN RAISE EXCEPTION 'OCI resolution clock precedes reconsideration'; END IF;
+  NEW.proposal_hash := oci_ce_candidate.digest(jsonb_build_array(
+    '1.0.0','oci.recourse-resolution',NEW.id::text,NEW.organization_id::text,root.subject_hash,
+    NEW.review_id::text,NEW.contested_head,NEW.resolution_head,NEW.approval_request_id::text,
+    NEW.rationale_hash,NEW.consent_hash,oci_ce_candidate.utc_text(NEW.proposed_at)));
+  RETURN NEW;
+END
+$fn$;
+CREATE TRIGGER oci_recourse_resolution_insert BEFORE INSERT ON oci_ce_candidate.recourse_resolutions
+FOR EACH ROW EXECUTE FUNCTION oci_ce_candidate.recourse_resolution_insert();
+
+CREATE FUNCTION oci_ce_candidate.resolution_request_at_commit() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, oci_ce_candidate
+AS $fn$
+BEGIN
+  PERFORM 1 FROM public.ue_authority_approval_requests r
+    WHERE r.id = NEW.approval_request_id AND r.organization_id = NEW.organization_id
+      AND r.subject_type = 'oci_recourse_resolution' AND r.subject_id = NEW.id
+      AND r.created_at = transaction_timestamp()
+      AND date_trunc('milliseconds',r.created_at) = NEW.proposed_at
+      AND r.status = 'open' AND r.decided_at IS NULL
+      AND r.risk_class IN ('high','critical') AND r.required_approvals >= 2;
+  IF NOT FOUND THEN RAISE EXCEPTION 'OCI resolution approval not bound'; END IF;
+  RETURN NULL;
+END
+$fn$;
+CREATE CONSTRAINT TRIGGER oci_resolution_request_at_commit
+AFTER INSERT ON oci_ce_candidate.recourse_resolutions DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW EXECUTE FUNCTION oci_ce_candidate.resolution_request_at_commit();
+
+CREATE FUNCTION oci_ce_candidate.recourse_release_insert() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, oci_ce_candidate
+AS $fn$
+DECLARE
+  proposal oci_ce_candidate.recourse_resolutions%ROWTYPE;
+  root oci_ce_candidate.subjects%ROWTYPE;
+  recorded timestamptz;
+BEGIN
+  SELECT * INTO STRICT proposal FROM oci_ce_candidate.recourse_resolutions WHERE id = NEW.resolution_id;
+  SELECT * INTO STRICT root FROM oci_ce_candidate.subjects s
+    WHERE s.organization_id = proposal.organization_id AND s.id = proposal.subject_id FOR UPDATE;
+  PERFORM oci_ce_candidate.assert_resolution_scope(root,proposal.review_id,proposal.contested_head,
+    proposal.resolution_head,proposal.consent_hash);
+  PERFORM 1 FROM public.ue_authority_reviews r WHERE r.id = proposal.review_id
+    AND r.organization_id = proposal.organization_id AND r.status = 'closed'
+    AND r.review_type IN ('complaint','appeal','reconsideration') FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'OCI review remains open or unavailable'; END IF;
+  recorded := clock_timestamp();
+  -- Fixture historical approval state only. Actual voter authority, custody,
+  -- institutional instrument and canonical audit remain separate gates.
+  PERFORM 1 FROM public.ue_authority_approval_requests r
+    WHERE r.id = proposal.approval_request_id AND r.organization_id = proposal.organization_id
+      AND r.subject_type = 'oci_recourse_resolution' AND r.subject_id = proposal.id
+      AND r.status = 'satisfied' AND r.risk_class IN ('high','critical') AND r.required_approvals >= 2
+      AND date_trunc('milliseconds',r.created_at) = proposal.proposed_at
+      AND r.decided_at >= r.created_at AND r.decided_at <= recorded FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'OCI resolution approval not established'; END IF;
+  NEW.organization_id := proposal.organization_id;
+  NEW.subject_id := proposal.subject_id;
+  NEW.review_id := proposal.review_id;
+  NEW.recorded_at := oci_ce_candidate.utc_text(recorded);
+  NEW.release_hash := oci_ce_candidate.digest(jsonb_build_array(
+    '1.0.0','oci.recourse-release',proposal.proposal_hash,NEW.recorded_at));
+  RETURN NEW;
+END
+$fn$;
+CREATE TRIGGER oci_recourse_release_insert BEFORE INSERT ON oci_ce_candidate.recourse_releases
+FOR EACH ROW EXECUTE FUNCTION oci_ce_candidate.recourse_release_insert();
+
+CREATE TRIGGER oci_recourse_resolution_immutable BEFORE UPDATE OR DELETE ON oci_ce_candidate.recourse_resolutions
+FOR EACH ROW EXECUTE FUNCTION oci_ce_candidate.reject_mutation();
+CREATE TRIGGER oci_recourse_resolution_no_truncate BEFORE TRUNCATE ON oci_ce_candidate.recourse_resolutions
+FOR EACH STATEMENT EXECUTE FUNCTION oci_ce_candidate.reject_mutation();
+CREATE TRIGGER oci_recourse_release_immutable BEFORE UPDATE OR DELETE ON oci_ce_candidate.recourse_releases
+FOR EACH ROW EXECUTE FUNCTION oci_ce_candidate.reject_mutation();
+CREATE TRIGGER oci_recourse_release_no_truncate BEFORE TRUNCATE ON oci_ce_candidate.recourse_releases
+FOR EACH STATEMENT EXECUTE FUNCTION oci_ce_candidate.reject_mutation();
+ALTER TABLE oci_ce_candidate.recourse_resolutions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE oci_ce_candidate.recourse_resolutions FORCE ROW LEVEL SECURITY;
+ALTER TABLE oci_ce_candidate.recourse_releases ENABLE ROW LEVEL SECURITY;
+ALTER TABLE oci_ce_candidate.recourse_releases FORCE ROW LEVEL SECURITY;
+
 -- Non-authorizing inspection only; no posture returns allow.
 CREATE FUNCTION oci_ce_candidate.disclosure_posture(org uuid, subject uuid) RETURNS text
 LANGUAGE plpgsql SET search_path = pg_catalog, oci_ce_candidate
@@ -393,7 +568,9 @@ BEGIN
     WHERE s.organization_id = org AND s.id = subject FOR SHARE;
   IF NOT FOUND THEN RETURN 'authority_unestablished'; END IF;
   IF EXISTS (SELECT 1 FROM oci_ce_candidate.recourse_holds h
-    WHERE h.organization_id = org AND h.subject_id = subject)
+    WHERE h.organization_id = org AND h.subject_id = subject
+      AND NOT EXISTS (SELECT 1 FROM oci_ce_candidate.recourse_releases x
+        WHERE x.organization_id = h.organization_id AND x.subject_id = h.subject_id AND x.review_id = h.review_id))
   THEN RETURN 'recourse_held'; END IF;
   current_grant := oci_ce_candidate.current_consent_hash(root.organization_id, root.workbook_id);
   IF current_grant IS NULL THEN RETURN 'consent_unestablished'; END IF;
