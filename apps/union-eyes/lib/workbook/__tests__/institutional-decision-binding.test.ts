@@ -22,10 +22,11 @@ const first: DecisionEvent = {
   rationaleRef: 'institutional-minute-a', instrumentRef: governingInstrumentHash,
   replacementCandidateHash: null,
 };
+const { recordedAt: _recordedAt, ...intent } = first;
 const proposal: InstitutionalDecisionProposal = {
   version: '1.0.0', ceremonyId: ceremony, workbookId: workbook, subject,
   approvalRequestId: approval, governingInstrumentHash, consentHash,
-  checkpoint: { count: 0, headHash: null }, event: first,
+  checkpoint: { count: 0, headHash: null }, proposedAt: '2026-12-20T09:00:00.000Z', event: intent,
 };
 const pinned: PinnedDecisionContext = {
   proposalHash: hashInstitutionalDecisionProposal(proposal),
@@ -58,8 +59,8 @@ describe('OCI immutable decision ceremony binding', () => {
       { ...proposal, subject: { ...subject, candidateHash: 'f'.repeat(64) } },
       { ...proposal, governingInstrumentHash: 'f'.repeat(64) },
       { ...proposal, consentHash: 'f'.repeat(64) },
-      { ...proposal, event: { ...first, rationaleRef: 'changed' } },
-      { ...proposal, event: { ...first, decision: 'declined' as const } },
+      { ...proposal, event: { ...intent, rationaleRef: 'changed' } },
+      { ...proposal, event: { ...intent, decision: 'declined' as const } },
     ]) {
       const exec = db();
       expect((await inspectInstitutionalDecisionProposal(exec, current, pinned, changed, [], asOf)).status).toBe('unestablished');
@@ -76,12 +77,12 @@ describe('OCI immutable decision ceremony binding', () => {
   });
   it('refuses reusing a ceremony or approval for another event, even under a fresh hash', async () => {
     const checkpoint = { count: 1, headHash: hashDecisionEvent(first) };
-    const next = { ...proposal, checkpoint, event: { ...first, sequence: 2, previousHash: checkpoint.headHash, decision: 'disputed' as const } };
+    const next = { ...proposal, checkpoint, event: { ...intent, sequence: 2, previousHash: checkpoint.headHash, decision: 'disputed' as const } };
     const pin = { ...pinned, checkpoint, proposalHash: hashInstitutionalDecisionProposal(next) };
     expect((await inspectInstitutionalDecisionProposal(db(), current, pin, next, [first], asOf)).status).toBe('unestablished');
   });
   it('refuses a coherent-looking proposal with incorrect embedded references', async () => {
-    for (const event of [{ ...first, authorityRef: ceremony }, { ...first, consentRef: 'f'.repeat(64) }, { ...first, instrumentRef: 'f'.repeat(64) }, { ...first, decisionRef: approval }]) {
+    for (const event of [{ ...intent, authorityRef: ceremony }, { ...intent, consentRef: 'f'.repeat(64) }, { ...intent, instrumentRef: 'f'.repeat(64) }, { ...intent, decisionRef: approval }]) {
       const next = { ...proposal, event };
       const pin = { ...pinned, proposalHash: hashInstitutionalDecisionProposal(next) };
       expect((await inspectInstitutionalDecisionProposal(db(), current, pin, next, [], asOf)).status).toBe('unestablished');
@@ -95,12 +96,28 @@ describe('OCI immutable decision ceremony binding', () => {
   });
 });
 
-it('refuses an approval recorded after the proposed decision event', async () => {
+it('refuses approval outside the proposal-to-recording window', async () => {
+  for (const timestamp of ['2026-12-20T08:59:00.000Z', '2026-12-20T12:01:00.000Z']) {
+    const exec = db();
+    const original = await exec.query();
+    exec.query.mockClear();
+    exec.query.mockResolvedValue({ rows: original.rows.map((row: Record<string, unknown>) => ({
+      ...row, decided_at: timestamp, vote_decided_at: timestamp,
+    })) });
+    expect((await inspectInstitutionalDecisionProposal(exec, current, pinned, proposal, [], asOf)).status).toBe('unestablished');
+  }
+});
+
+it('does not let a caller supply the eventual recording timestamp inside the approval intent', async () => {
+  const next = { ...proposal, event: { ...intent, recordedAt: first.recordedAt } };
+  const pin = { ...pinned, proposalHash: hashInstitutionalDecisionProposal(next) };
   const exec = db();
-  const original = await exec.query();
-  exec.query.mockClear();
-  exec.query.mockResolvedValue({ rows: original.rows.map((row: Record<string, unknown>) => ({
-    ...row, decided_at: '2026-12-20T11:00:00.000Z', vote_decided_at: '2026-12-20T11:00:00.000Z',
-  })) });
-  expect((await inspectInstitutionalDecisionProposal(exec, current, pinned, proposal, [], asOf)).status).toBe('unestablished');
+  expect((await inspectInstitutionalDecisionProposal(exec, current, pin, next, [], asOf)).status).toBe('unestablished');
+  expect(exec.query).not.toHaveBeenCalled();
+});
+
+it('refuses a proposal dated after the current transaction clock', async () => {
+  const next = { ...proposal, proposedAt: '2026-12-20T13:00:00.000Z' };
+  const pin = { ...pinned, proposalHash: hashInstitutionalDecisionProposal(next) };
+  expect((await inspectInstitutionalDecisionProposal(db(), current, pin, next, [], asOf)).status).toBe('unestablished');
 });
