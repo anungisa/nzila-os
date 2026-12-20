@@ -94,3 +94,13 @@ describe('OCI immutable decision ceremony binding', () => {
     });
   });
 });
+
+it('refuses an approval recorded after the proposed decision event', async () => {
+  const exec = db();
+  const original = await exec.query();
+  exec.query.mockClear();
+  exec.query.mockResolvedValue({ rows: original.rows.map((row: Record<string, unknown>) => ({
+    ...row, decided_at: '2026-12-20T11:00:00.000Z', vote_decided_at: '2026-12-20T11:00:00.000Z',
+  })) });
+  expect((await inspectInstitutionalDecisionProposal(exec, current, pinned, proposal, [], asOf)).status).toBe('unestablished');
+});

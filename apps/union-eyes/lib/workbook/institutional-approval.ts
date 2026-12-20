@@ -55,6 +55,8 @@ function instant(value: unknown): number {
 export async function inspectCollectiveApproval(
   exec: SqlExecutor,
   binding: CollectiveApprovalBinding,
+  /** Optional latest permissible approval instant for a subsequent decision event. */
+  notAfter?: string,
 ): Promise<ApprovalInspection> {
   if (![binding.institutionId, binding.subjectId, binding.approvalRequestId].every(isUuid)) {
     return refusal('unestablished');
@@ -82,6 +84,9 @@ export async function inspectCollectiveApproval(
   if (first.status !== 'satisfied') return refusal('not_satisfied');
 
   const decidedAt = instant(first.decided_at);
+  if (notAfter !== undefined && (!Number.isFinite(instant(notAfter)) || decidedAt > instant(notAfter))) {
+    return refusal('unestablished');
+  }
   if (!['high', 'critical'].includes(first.risk_class) || !Number.isSafeInteger(first.required_approvals) ||
       first.required_approvals < 2 || !isPrincipalId(first.proposed_by) ||
       (first.subject_author_id !== null && !isPrincipalId(first.subject_author_id)) ||
