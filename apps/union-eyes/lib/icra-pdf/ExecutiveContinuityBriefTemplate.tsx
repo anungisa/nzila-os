@@ -726,17 +726,17 @@ function RecommendationsPage({ data }: { data: PdfReportData }) {
   return (
     <Page size={PAGE.size} style={S.page}>
       <Text style={S.sectionLabel}>Section 6</Text>
-      <Text style={S.sectionHeading}>Continuity Transformation Recommendations</Text>
+      <Text style={S.sectionHeading}>Continuity Planning Guidance</Text>
 
       <View style={S.divider} />
 
       <Text style={[S.bodySmall, { marginBottom: SPACE.lg, color: COLORS.ink40 }]}>
-        These recommendations are calibrated to the specific continuity posture of this institution. They are organized by planning horizon and represent a continuity-first approach to institutional development — not digital transformation hype, not consulting boilerplate.
+        Self-assessment guidance: these are optional planning suggestions derived from the assessment profile, not independently verified findings or an adopted stabilization plan. Evidence-to-finding linkage has not been established for this report. The institution determines which suggestions, if any, to investigate or adopt.
       </Text>
 
       {immediate.length > 0 && (
         <View>
-          <Text style={S.subsectionHeading}>Immediate Stabilization (90-Day Priorities)</Text>
+          <Text style={S.subsectionHeading}>Possible near-term actions (90-day horizon)</Text>
           {immediate.map((rec, idx) => (
             <RecommendationBlock
               key={idx}
