@@ -3,6 +3,10 @@
  * not exercise the real authority-kernel mandate, audit or native grants.
  */
 import { PGlite } from '@electric-sql/pglite';
+import { drizzle } from 'drizzle-orm/pglite';
+import { sql } from 'drizzle-orm';
+import type { RLSTx } from '../../lib/db/with-rls-context';
+import { persistAtomicAudit } from '../../lib/audit/atomic-audit';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -22,7 +26,12 @@ const subject = '44444444-4444-4444-8444-444444444444';
 const ceremony = '55555555-5555-4555-8555-555555555555';
 const approval = '66666666-6666-4666-8666-666666666666';
 const candidateHash = 'a'.repeat(64);
-const evidenceBundleHash = 'b'.repeat(64);
+const evidenceDocument = 'abababab-abab-4bab-8bab-abababababab';
+const evidenceVersion = 'b'.repeat(64);
+const evidenceManifest = [[evidenceDocument, 1, evidenceVersion]];
+const evidenceBundleHash = createHash('sha256').update(JSON.stringify([
+  '1.0.0','oci.evidence-bundle',org,workbook,assessment,candidateHash,evidenceManifest,
+])).digest('hex');
 const consent = { noticeVersion: 'ue-workbook-persistence-2026-11-09',
   purposes: ['persist', 'process', 'share', 'checkout'], granted: true,
   grantedAt: '2026-12-01T12:00:00.000Z', withdrawnAt: null };
@@ -38,6 +47,43 @@ beforeEach(async () => {
   db = new PGlite();
   await db.exec(`
     CREATE TABLE public.workbooks (id uuid PRIMARY KEY, claimed_org_id uuid, consent jsonb);
+    CREATE TABLE public.documents (
+      id uuid PRIMARY KEY, organization_id uuid NOT NULL, status text NOT NULL DEFAULT 'active',
+      privacy_label text NOT NULL DEFAULT 'public_internal', deleted_at timestamptz,
+      contains_pii boolean NOT NULL DEFAULT false, contains_medical_sensitive boolean NOT NULL DEFAULT false,
+      contains_legal_privilege boolean NOT NULL DEFAULT false,
+      member_pii boolean DEFAULT false, medical_sensitive boolean DEFAULT false,
+      disciplinary_sensitive boolean DEFAULT false, is_confidential boolean DEFAULT false
+    );
+    CREATE TABLE public.document_versions (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid NOT NULL,
+      document_id uuid NOT NULL REFERENCES public.documents(id), version_no int NOT NULL,
+      content_hash text NOT NULL, UNIQUE(document_id,version_no)
+    );
+    CREATE TABLE public.document_links (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid NOT NULL,
+      document_id uuid NOT NULL REFERENCES public.documents(id)
+    );
+    CREATE TABLE public.case_documents (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid NOT NULL,
+      document_id uuid NOT NULL REFERENCES public.documents(id)
+    );
+    CREATE SCHEMA audit_security;
+    CREATE TABLE audit_security.audit_logs(
+      audit_id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid, user_id varchar(255),
+      action varchar(100) NOT NULL CHECK(action <> ''), resource_type varchar(50) NOT NULL,
+      resource_id uuid, old_values jsonb, new_values jsonb, ip_address varchar(45), user_agent text,
+      session_id uuid, correlation_id uuid, severity varchar(20) DEFAULT 'info', outcome varchar(20) DEFAULT 'success',
+      error_message text, metadata jsonb DEFAULT '{}'::jsonb, archived boolean NOT NULL DEFAULT false,
+      archived_at timestamptz, archived_path text, created_at timestamptz DEFAULT now()
+    );
+    CREATE TABLE public.audit_logs(
+      id uuid PRIMARY KEY, audit_id uuid NOT NULL, created_at timestamptz NOT NULL,
+      updated_at timestamptz NOT NULL, organization_id uuid NOT NULL,
+      action varchar(100) NOT NULL CHECK(action <> ''), resource_type varchar(255) NOT NULL,
+      resource_id text, user_id text, ip_address inet, user_agent text, details jsonb,
+      changes jsonb, content_hash text NOT NULL, previous_hash text
+    );
     CREATE TABLE public.ue_authority_reviews (id uuid PRIMARY KEY, organization_id uuid NOT NULL,
       review_type text NOT NULL, status text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
     CREATE TABLE public.icra_assessments (id uuid PRIMARY KEY, claimed_org_id uuid);
@@ -52,11 +98,16 @@ beforeEach(async () => {
   `);
   await db.query('INSERT INTO public.workbooks VALUES ($1,$2,$3::jsonb)', [workbook, org, JSON.stringify(consent)]);
   await db.query('INSERT INTO public.icra_assessments VALUES ($1,$2)', [assessment, org]);
+  await db.query('INSERT INTO public.documents(id,organization_id) VALUES ($1,$2)', [evidenceDocument,org]);
+  await db.query('INSERT INTO public.document_versions(organization_id,document_id,version_no,content_hash) VALUES ($1,$2,1,$3)',[org,evidenceDocument,evidenceVersion]);
   await db.exec(ddl);
 });
-afterEach(async () => { await db.close(); });
+afterEach(async () => { vi.unstubAllEnvs(); await db.close(); });
 
 async function seedSubject() {
+  await db.query(`INSERT INTO oci_ce_candidate.evidence_bundles
+    (organization_id,workbook_id,assessment_id,candidate_hash,manifest)
+    VALUES ($1,$2,$3,$4,$5::jsonb)`, [org,workbook,assessment,candidateHash,JSON.stringify(evidenceManifest)]);
   await db.query(`INSERT INTO oci_ce_candidate.subjects
     (id, organization_id, workbook_id, assessment_id, candidate_hash, evidence_hash)
     VALUES ($1,$2,$3,$4,$5,$6)`, [subject, org, workbook, assessment, candidateHash, evidenceBundleHash]);
@@ -384,5 +435,102 @@ describe('OCI independently bound recourse resolution candidate', () => {
     await record(nextCeremony);
     await expect(release()).rejects.toThrow();
     expect(await readPosture()).toBe('recourse_held');
+  });
+});
+
+
+describe('OCI evidence custody and existing atomic audit qualification', () => {
+  it('pins a nonempty canonical manifest to the institutional candidate', async () => {
+    await seedSubject();
+    const rows = (await db.query('SELECT bundle_hash FROM oci_ce_candidate.evidence_bundles')).rows;
+    expect(rows).toEqual([{bundle_hash:evidenceBundleHash}]);
+    await expect(db.exec('DELETE FROM oci_ce_candidate.evidence_bundles')).rejects.toThrow();
+    await expect(db.exec('TRUNCATE oci_ce_candidate.evidence_bundles')).rejects.toThrow();
+  });
+  it('rejects inaccessible, sensitive, foreign or case-linked evidence and ambiguous manifests', async () => {
+    for (const statement of [
+      "UPDATE public.documents SET privacy_label='privileged'",
+      "UPDATE public.documents SET contains_pii=true",
+      "UPDATE public.documents SET status='archived'",
+      "UPDATE public.documents SET organization_id='"+other+"'",
+    ]) {
+      await db.exec(statement);
+      await expect(seedSubject()).rejects.toThrow();
+      await db.query("UPDATE public.documents SET privacy_label='public_internal', contains_pii=false, status='active', organization_id=$1",[org]);
+    }
+    await db.query('INSERT INTO public.case_documents(organization_id,document_id) VALUES ($1,$2)',[org,evidenceDocument]);
+    await expect(seedSubject()).rejects.toThrow();
+    await db.exec('DELETE FROM public.case_documents');
+    for (const manifest of [[], [...evidenceManifest,...evidenceManifest], [[evidenceDocument,1,'0'.repeat(64)]]]) {
+      await expect(db.query(`INSERT INTO oci_ce_candidate.evidence_bundles
+        (organization_id,workbook_id,assessment_id,candidate_hash,manifest) VALUES ($1,$2,$3,$4,$5::jsonb)`,
+        [org,workbook,assessment,candidateHash,JSON.stringify(manifest)])).rejects.toThrow();
+    }
+  });
+  it('refuses adoption when a pinned evidence version becomes stale after approval', async () => {
+    await seedSubject();
+    await propose();
+    await satisfy();
+    await db.query('INSERT INTO public.document_versions(organization_id,document_id,version_no,content_hash) VALUES ($1,$2,2,$3)',[org,evidenceDocument,'2'.repeat(64)]);
+    await expect(record()).rejects.toThrow();
+    expect((await db.query('SELECT event_count FROM oci_ce_candidate.subjects')).rows[0]).toEqual({event_count:0});
+  });
+  it('withholds adopted evidence that later becomes stale but permits protective dispute', async () => {
+    await seedSubject();
+    await propose();
+    await satisfy();
+    const first = (await record()).rows[0]!;
+    await db.query("UPDATE public.documents SET status='archived' WHERE id=$1",[evidenceDocument]);
+    expect(await readPosture()).toBe('evidence_unestablished');
+    const disputeCeremony = '77777777-7777-4777-8777-777777777777';
+    const disputeApproval = '88888888-8888-4888-8888-888888888888';
+    await propose(disputeCeremony,disputeApproval,'disputed',1,first.event_hash);
+    await satisfy(disputeApproval);
+    await record(disputeCeremony);
+    expect(await readPosture()).toBe('not_adopted');
+  });
+  it('commits a journal event with the existing atomic audit writer and rolls the entire transaction back on audit failure', async () => {
+    vi.stubEnv('UE_CANONICAL_BOOTSTRAP_V2','0');
+    await seedSubject();
+    await propose();
+    await satisfy();
+    const client = drizzle(db);
+    const recordAudited = (action: string) => client.transaction(async tx => {
+      const result = await tx.execute(sql`INSERT INTO oci_ce_candidate.events(ceremony_id) VALUES (${ceremony}::uuid) RETURNING event_hash`);
+      const eventHash = (result as unknown as {rows: {event_hash:string}[]}).rows[0]!.event_hash;
+      await persistAtomicAudit(tx as unknown as RLSTx, {
+        organizationId:org, userId:'fixture-actor', action, resourceType:'oci_decision_event',
+        resourceId:ceremony, details:{eventHash, evidenceBundleHash},
+      });
+    });
+    await expect(recordAudited('')).rejects.toThrow();
+    expect((await db.query('SELECT event_count FROM oci_ce_candidate.subjects')).rows[0]).toEqual({event_count:0});
+    expect((await db.query('SELECT count(*)::int AS n FROM oci_ce_candidate.events')).rows[0]).toEqual({n:0});
+    expect((await db.query('SELECT count(*)::int AS n FROM audit_security.audit_logs')).rows[0]).toEqual({n:0});
+    await recordAudited('oci.decision.record');
+    expect((await db.query('SELECT event_count FROM oci_ce_candidate.subjects')).rows[0]).toEqual({event_count:1});
+    expect((await db.query('SELECT count(*)::int AS n FROM audit_security.audit_logs')).rows[0]).toEqual({n:1});
+  });
+  it('uses the canonical audit path in v2 mode in the same fixture transaction', async () => {
+    vi.stubEnv('UE_CANONICAL_BOOTSTRAP_V2','1');
+    await seedSubject();
+    await propose();
+    await satisfy();
+    const client = drizzle(db);
+    const recordAudited = (action: string) => client.transaction(async tx => {
+      const result = await tx.execute(sql`INSERT INTO oci_ce_candidate.events(ceremony_id) VALUES (${ceremony}::uuid) RETURNING event_hash`);
+      const eventHash = (result as unknown as {rows:{event_hash:string}[]}).rows[0]!.event_hash;
+      await persistAtomicAudit(tx as unknown as RLSTx, {
+        organizationId:org,userId:'fixture-actor',action,resourceType:'oci_decision_event',
+        resourceId:ceremony,details:{eventHash,evidenceBundleHash},
+      });
+    });
+    await expect(recordAudited('')).rejects.toThrow();
+    expect((await db.query('SELECT event_count FROM oci_ce_candidate.subjects')).rows[0]).toEqual({event_count:0});
+    expect((await db.query('SELECT count(*)::int AS n FROM public.audit_logs')).rows[0]).toEqual({n:0});
+    await recordAudited('oci.decision.record');
+    const row = (await db.query<{details:{eventHash:string},content_hash:string}>('SELECT details,content_hash FROM public.audit_logs')).rows[0]!;
+    expect(row.content_hash).toMatch(/^[a-f0-9]{64}$/);
+    expect((await db.query('SELECT head_hash FROM oci_ce_candidate.subjects')).rows[0]).toEqual({head_hash:row.details.eventHash});
   });
 });
