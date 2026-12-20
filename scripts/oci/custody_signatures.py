@@ -10,10 +10,7 @@ MAX_SIGNATURE = 64 * 1024
 MAX_STATUS = 256 * 1024
 
 
-def verify(core, fingerprint, checkpoint_pin, args, checkpoint, recovery_keys, outgoing=False, role=None):
-    # A trusted independent policy pin, not a policy supplied by the archive,
-    # anchors this candidate. The caller must establish institutional authority.
-    core.require(core.digest(args.signing_policy_hash) and core.digest(args.publication_hash))
+def load_policy(core,fingerprint,checkpoint_pin,args,checkpoint,recovery_keys):
     policy_bytes = core.read_regular(args.signing_policy, core.MAX_CHECKPOINT)
     core.require(core.sha(policy_bytes) == args.signing_policy_hash)
     policy = core.parse_json(policy_bytes)
@@ -29,6 +26,60 @@ def verify(core, fingerprint, checkpoint_pin, args, checkpoint, recovery_keys, o
                  and not set(signers).intersection(recovery_keys))
     public_keys = core.read_regular(args.signing_public_keys, MAX_KEYRING)
     core.require(core.sha(public_keys) == policy["publicKeysHash"])
+    return signers, public_keys
+
+
+def verify_detached(core,public_keys,signers,publication,signature_paths):
+    # Copy the exact validated public metadata to a private, fresh GPG home.
+    # Never import any secret keys from an externally supplied key bundle.
+    core.require(type(signature_paths) is list and 2 <= len(signature_paths) <= 3)
+    signatures = [core.read_regular(p, MAX_SIGNATURE) for p in signature_paths]
+    with tempfile.TemporaryDirectory(prefix="oci-public-signatures-") as directory:
+        home = Path(directory)
+        cmd = ["gpg","--no-options","--homedir",str(home),"--batch","--no-tty",
+               "--disable-dirmngr","--no-auto-key-retrieve","--no-auto-key-import","--status-fd","1"]
+        def run(*options):
+            result = subprocess.run(cmd+list(options), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                    timeout=30, check=False)
+            core.require(result.returncode == 0 and len(result.stdout) <= MAX_STATUS)
+            return result.stdout
+        pub = home/"public.gpg";pub.write_bytes(public_keys)
+        # Show-only inspection before import; only primary signing keys are
+        # accepted as signers, never two subkeys of a single primary.
+        listing = run("--with-colons","--import-options","show-only","--dry-run","--import",str(pub))
+        rows = [line.split(b":") for line in listing.splitlines() if b":" in line]
+        core.require(not any(row[0] in (b"sec",b"ssb") for row in rows))
+        run("--import",str(pub))
+        secret = run("--with-colons","--list-secret-keys")
+        core.require(not any(line.startswith((b"sec:",b"ssb:")) for line in secret.splitlines()))
+        data = home/"publication.json";data.write_bytes(publication)
+        verified = set()
+        for i, signature in enumerate(signatures):
+            path = home/("signature-"+str(i));path.write_bytes(signature)
+            status = run("--verify",str(path),str(data))
+            lines = [line.decode("ascii",errors="replace").split() for line in status.splitlines()
+                     if line.startswith(b"[GNUPG:] ")]
+            valid = [line for line in lines if len(line)>1 and line[1]=="VALIDSIG"]
+            bad = {"BADSIG","ERRSIG","NO_PUBKEY","EXPSIG","EXPKEYSIG","REVKEYSIG",
+                   "KEYEXPIRED","SIGEXPIRED","KEYREVOKED","FAILURE","ERROR","NODATA"}
+            core.require(len(valid)==1 and sum(line[1]=="GOODSIG" for line in lines if len(line)>1)==1
+                         and not any(line[1] in bad for line in lines if len(line)>1))
+            row=valid[0]
+            # VALIDSIG: fingerprint, date, timestamp, expiry, version,
+            # reserved, public-key algorithm, hash algorithm, class, primary.
+            core.require(len(row)==12 and row[2]==row[11] and row[2] in signers
+                         and row[9] in ("8","9","10") and row[10]=="00"
+                         and row[2] not in verified)
+            verified.add(row[2])
+        core.require(len(verified)>=2)
+    return verified
+
+
+def verify(core, fingerprint, checkpoint_pin, args, checkpoint, recovery_keys, outgoing=False, role=None):
+    # A trusted independent policy pin, not a policy supplied by the archive,
+    # anchors this candidate. The caller must establish institutional authority.
+    core.require(core.digest(args.signing_policy_hash) and core.digest(args.publication_hash))
+    signers, public_keys = load_policy(core,fingerprint,checkpoint_pin,args,checkpoint,recovery_keys)
     publication = core.read_regular(args.publication, core.MAX_CHECKPOINT)
     core.require(core.sha(publication) == args.publication_hash)
     record = core.parse_json(publication)
@@ -94,48 +145,7 @@ def verify(core, fingerprint, checkpoint_pin, args, checkpoint, recovery_keys, o
                  and record["historyHash"] == args.history_hash
                  and record["resolutionHash"] == args.resolution_hash
                  and core.ref(record["authorityRef"]))
-    # Copy the exact validated public metadata to a private, fresh GPG home.
-    # Never import any secret keys from an externally supplied key bundle.
-    core.require(type(args.publication_signature) is list and 2 <= len(args.publication_signature) <= 3)
-    signatures = [core.read_regular(p, MAX_SIGNATURE) for p in args.publication_signature]
-    with tempfile.TemporaryDirectory(prefix="oci-public-signatures-") as directory:
-        home = Path(directory)
-        cmd = ["gpg","--no-options","--homedir",str(home),"--batch","--no-tty",
-               "--disable-dirmngr","--no-auto-key-retrieve","--no-auto-key-import","--status-fd","1"]
-        def run(*options):
-            result = subprocess.run(cmd+list(options), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                    timeout=30, check=False)
-            core.require(result.returncode == 0 and len(result.stdout) <= MAX_STATUS)
-            return result.stdout
-        pub = home/"public.gpg";pub.write_bytes(public_keys)
-        # Show-only inspection before import; only primary signing keys are
-        # accepted as signers, never two subkeys of a single primary.
-        listing = run("--with-colons","--import-options","show-only","--dry-run","--import",str(pub))
-        rows = [line.split(b":") for line in listing.splitlines() if b":" in line]
-        core.require(not any(row[0] in (b"sec",b"ssb") for row in rows))
-        run("--import",str(pub))
-        secret = run("--with-colons","--list-secret-keys")
-        core.require(not any(line.startswith((b"sec:",b"ssb:")) for line in secret.splitlines()))
-        data = home/"publication.json";data.write_bytes(publication)
-        verified = set()
-        for i, signature in enumerate(signatures):
-            path = home/("signature-"+str(i));path.write_bytes(signature)
-            status = run("--verify",str(path),str(data))
-            lines = [line.decode("ascii",errors="replace").split() for line in status.splitlines()
-                     if line.startswith(b"[GNUPG:] ")]
-            valid = [line for line in lines if len(line)>1 and line[1]=="VALIDSIG"]
-            bad = {"BADSIG","ERRSIG","NO_PUBKEY","EXPSIG","EXPKEYSIG","REVKEYSIG",
-                   "KEYEXPIRED","SIGEXPIRED","KEYREVOKED","FAILURE","ERROR","NODATA"}
-            core.require(len(valid)==1 and sum(line[1]=="GOODSIG" for line in lines if len(line)>1)==1
-                         and not any(line[1] in bad for line in lines if len(line)>1))
-            row=valid[0]
-            # VALIDSIG: fingerprint, date, timestamp, expiry, version,
-            # reserved, public-key algorithm, hash algorithm, class, primary.
-            core.require(len(row)==12 and row[2]==row[11] and row[2] in signers
-                         and row[9] in ("8","9","10") and row[10]=="00"
-                         and row[2] not in verified)
-            verified.add(row[2])
-        core.require(len(verified)>=policy["threshold"])
+    verified = verify_detached(core,public_keys,signers,publication,args.publication_signature)
     return {"verifiedSignatureCount":len(verified),"institutionalAuthorityVerified":False,
             "freshnessVerified":False,"publicationBytes":publication,"policySigners":signers}
 

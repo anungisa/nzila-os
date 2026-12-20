@@ -463,3 +463,31 @@ keys are intentionally retained; only verified public-key bundles.
 Trusted local filesystem, protected evidence storage and independently
 established disclosure authority remain required. Full power-loss
 qualification, historical-time signature checks and consent remain open.
+
+
+## Local sovereign release authorization (candidate)
+
+Candidate export is still private preparation. Use release-transport-digest
+with checkpoint, publication-store, final-policy-hash, final-publication-hash
+and transport arguments to compute an exact whole-package commitment against
+retained evidence. The signed grant contains version=1.0.0,
+purpose=oci-release-authorization, checkpoint, signingPolicyHash,
+publicationHash, authorityRef, transportHash, recipientRef, recipientKey
+(primary fingerprint declaration), purposeRef, scope=complete-publication-history
+and releaseId. Current policy quorum signs exact bytes. Use release-decision
+--action register with decision/hash, the same pinned store/transport arguments,
+current history directory and optional resolution, signing policy/hash, public
+keys, repeated publication-signature, recipient-ref, recipient-key and
+purpose-ref. Inspect uses the same inputs and independently checks exact
+transport, current journal and local registered/nonrevoked grant. Revocation
+uses --action revoke, no transport or recipient/purpose arguments, and signed
+version=1.0.0, purpose=oci-release-revocation, checkpoint, signingPolicyHash,
+publicationHash, authorityRef, grantHash, revocationEvidenceRef. It preserves
+the grant and appends an immutable local revocation. Current publication or
+policy changes invalidate the grant; obtain a fresh decision. The local
+registry retains exact signed decisions and proof bytes. It is not replicated
+by the publication transport. A copied or rolled-back release registry can
+conceal revocation; independent current revocation distribution is required.
+No recipient key possession, encryption, lawful transfer, consent, calendar
+expiry, actual disclosure or cross-copy freshness established. No file
+transmission occurs. A signed declaration is not legal evidence by itself.

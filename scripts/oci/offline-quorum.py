@@ -586,6 +586,143 @@ def replay_publications(args,checkpoint):
     print("Historical signatures rechecked under supplied current key material; legal authority and freshness remain unverified.")
 
 
+RELEASE_DDL=(
+    "CREATE TABLE IF NOT EXISTS release_decisions (grant_hash TEXT NOT NULL, action TEXT NOT NULL CHECK(action IN ('grant','revoke')), decision_hash TEXT NOT NULL UNIQUE, raw BLOB NOT NULL, proof BLOB NOT NULL, proof_hash TEXT NOT NULL, PRIMARY KEY(grant_hash,action))",
+    "CREATE TRIGGER IF NOT EXISTS release_no_update BEFORE UPDATE ON release_decisions BEGIN SELECT RAISE(ABORT,'immutable release'); END",
+    "CREATE TRIGGER IF NOT EXISTS release_no_delete BEFORE DELETE ON release_decisions BEGIN SELECT RAISE(ABORT,'immutable release'); END",
+)
+
+
+def release_transport_digest(args,checkpoint):
+    # Match the exact candidate against retained evidence; index hash alone
+    # would not bind the individual policy, signature and history bytes.
+    entries=custody_publication.evidence_snapshot(core,args.publication_store,args.final_publication_hash,
+               checkpoint_pin(checkpoint),args.final_policy_hash,history_commitment)
+    transport_preflight(args.transport)
+    expected={"index.json":core.json_bytes({"version":"1.0.0","purpose":"oci-publication-transport",
+                      "checkpoint":checkpoint_pin(checkpoint),"publications":[x[0] for x in entries]})}
+    for i,(digest,raw,evidence) in enumerate(entries,1):
+        files=core.parse_json(evidence)
+        core.require(type(files) is dict and "publication.json" in files)
+        core.require(base64.b64decode(files["publication.json"],validate=True)==raw and core.sha(raw)==digest)
+        for name,encoded in files.items():
+            limit=evidence_paths(name)
+            core.require(type(encoded) is str and len(encoded)<=4*((limit+2)//3))
+            data=base64.b64decode(encoded,validate=True)
+            core.require(len(data)<=limit)
+            expected["%04d/"%i+name]=data
+    tree={}
+    for name in expected:
+        parts=name.split("/")
+        for i in range(len(parts)):
+            parent="/".join(parts[:i])
+            tree.setdefault(parent,set()).add(parts[i])
+    for parent,names in tree.items():
+        core.require_directory(args.transport/parent,names)
+    manifest=[]
+    for name,data in sorted(expected.items()):
+        core.require(core.read_regular(args.transport/name,len(data))==data)
+        manifest.append([name,len(data),core.sha(data)])
+    return core.sha(core.json_bytes(["oci-release-transport-v1",manifest]))
+
+
+def release_decision(args,checkpoint):
+    # Registration is a local authority record, not transfer. Inspection
+    # rechecks current state and the exact package; it cannot guarantee
+    # freshness at a different replica or reserve a future transmission.
+    raw=core.read_regular(args.decision,core.MAX_CHECKPOINT)
+    core.require(core.sha(raw)==args.decision_hash and core.digest(args.decision_hash))
+    decision=core.parse_json(raw)
+    core.require(type(decision) is dict)
+    revoking=args.action=="revoke"
+    fields="version purpose checkpoint signingPolicyHash publicationHash authorityRef"
+    if revoking:
+        fields+=" grantHash revocationEvidenceRef"
+    else:
+        fields+=" transportHash recipientRef recipientKey purposeRef scope releaseId"
+    core.require(core.exact(decision,fields) and decision["version"]=="1.0.0"
+                 and decision["purpose"]==("oci-release-revocation" if revoking else "oci-release-authorization")
+                 and decision["checkpoint"]==checkpoint_pin(checkpoint)
+                 and decision["signingPolicyHash"]==args.final_policy_hash==args.signing_policy_hash
+                 and decision["publicationHash"]==args.final_publication_hash
+                 and core.ref(decision["authorityRef"]))
+    if revoking:
+        core.require(args.transport is None and args.recipient_ref is None and args.recipient_key is None
+                     and args.purpose_ref is None and core.digest(decision["grantHash"])
+                     and core.ref(decision["revocationEvidenceRef"]))
+        grant=decision["grantHash"]
+    else:
+        core.require(args.transport is not None and core.ref(decision["recipientRef"])
+                     and fingerprint(decision["recipientKey"]) and core.ref(decision["purposeRef"])
+                     and core.ref(decision["releaseId"]) and decision["scope"]=="complete-publication-history"
+                     and decision["recipientRef"]==args.recipient_ref
+                     and decision["recipientKey"]==args.recipient_key
+                     and decision["purposeRef"]==args.purpose_ref
+                     and decision["transportHash"]==release_transport_digest(args,checkpoint))
+        grant=args.decision_hash
+    journal=custody_publication
+    conn=journal.connect(core,args.publication_store)
+    try:
+        if args.action=="inspect":
+            conn.execute("PRAGMA query_only=ON")
+            conn.execute("BEGIN")
+        else:
+            conn.execute("BEGIN IMMEDIATE")
+        state=journal.read_current(core,conn,args.final_publication_hash,checkpoint_pin(checkpoint),
+                                   args.final_policy_hash,history_commitment)
+        core.require(state["record"] is not None)
+        current=state["record"]
+        lineage=inspect_lineage(args.history,current["historyHash"],current["custodyHead"],
+                 checkpoint,args.resolution,current["resolutionHash"])
+        # Verify and retain a snapshot of the exact proof bytes.
+        policy=core.read_regular(args.signing_policy,core.MAX_CHECKPOINT)
+        public=core.read_regular(args.signing_public_keys,custody_signatures.MAX_KEYRING)
+        core.require(type(args.publication_signature) is list and 2<=len(args.publication_signature)<=3)
+        signatures=[core.read_regular(path,custody_signatures.MAX_SIGNATURE) for path in args.publication_signature]
+        with tempfile.TemporaryDirectory(prefix="oci-release-proof-") as directory:
+            root=Path(directory)
+            for name,data in [("policy",policy),("public",public),*[(str(i),data) for i,data in enumerate(signatures)]]:
+                core.write_exclusive(root/name,data)
+            proof_args=SimpleNamespace(signing_policy=root/"policy",signing_policy_hash=args.signing_policy_hash,
+                                       signing_public_keys=root/"public")
+            signers,keys=custody_signatures.load_policy(core,fingerprint,checkpoint_pin,proof_args,
+                                                       checkpoint,lineage["recoveryKeys"])
+            if not revoking:
+                core.require(decision["recipientKey"] not in set(signers)|set(lineage["recoveryKeys"]))
+            custody_signatures.verify_detached(core,keys,signers,raw,[root/str(i) for i in range(len(signatures))])
+        proof=core.json_bytes([base64.b64encode(x).decode("ascii") for x in [policy,public,*signatures]])
+        if args.action!="inspect":
+            for statement in RELEASE_DDL:conn.execute(statement)
+        rows=conn.execute("SELECT action,decision_hash,raw,proof,proof_hash FROM release_decisions WHERE grant_hash=?",(grant,)).fetchall()
+        for action,digest,data,stored,stored_hash in rows:
+            core.require(core.sha(data)==digest and core.sha(stored)==stored_hash)
+        actions={row[0]:row for row in rows}
+        if args.action=="register":
+            core.require(not actions)
+            action="grant"
+        elif revoking:
+            core.require(set(actions)=={"grant"})
+            old=core.parse_json(actions["grant"][2])
+            core.require(old["checkpoint"]==decision["checkpoint"] and old["publicationHash"]==decision["publicationHash"]
+                         and old["signingPolicyHash"]==decision["signingPolicyHash"])
+            action="revoke"
+        else:
+            core.require(set(actions)=={"grant"} and actions["grant"][2]==raw)
+            conn.commit()
+            print("Local release authorization is registered, current and not revoked. No disclosure performed.")
+            return
+        conn.execute("INSERT INTO release_decisions VALUES(?,?,?,?,?,?)",
+                     (grant,action,args.decision_hash,raw,proof,core.sha(proof)))
+        pages=conn.execute("PRAGMA page_count").fetchone()[0]
+        page_size=conn.execute("PRAGMA page_size").fetchone()[0]
+        core.require(pages*page_size<=journal.MAX_DB)
+        conn.commit()
+        print("Recorded local release "+action+" SHA-256: "+args.decision_hash)
+        print("Independent legal authority, recipient control and external revocation freshness remain unverified.")
+    finally:
+        conn.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="mode", required=True)
@@ -655,6 +792,26 @@ def main():
     export.add_argument("--final-policy-hash",required=True)
     export.add_argument("--final-publication-hash",required=True)
     export.add_argument("--destination",required=True,type=Path)
+    for mode in ("release-transport-digest","release-decision"):
+        sub=commands.add_parser(mode)
+        sub.add_argument("--checkpoint",required=True,type=Path)
+        sub.add_argument("--publication-store",required=True,type=Path)
+        sub.add_argument("--final-policy-hash",required=True)
+        sub.add_argument("--final-publication-hash",required=True)
+        sub.add_argument("--transport",type=Path,required=mode=="release-transport-digest")
+        if mode=="release-decision":
+            sub.add_argument("--action",choices=("register","revoke","inspect"),required=True)
+            sub.add_argument("--decision",type=Path,required=True)
+            sub.add_argument("--decision-hash",required=True)
+            sub.add_argument("--history",type=Path,required=True)
+            sub.add_argument("--resolution",type=Path)
+            sub.add_argument("--signing-policy",type=Path,required=True)
+            sub.add_argument("--signing-policy-hash",required=True)
+            sub.add_argument("--signing-public-keys",type=Path,required=True)
+            sub.add_argument("--publication-signature",type=Path,action="append",required=True)
+            sub.add_argument("--recipient-ref")
+            sub.add_argument("--recipient-key")
+            sub.add_argument("--purpose-ref")
     args = parser.parse_args()
     os.umask(0o077)
     try:
@@ -671,6 +828,10 @@ def main():
             replay_publications(args,checkpoint)
         elif args.mode == "export-publications":
             export_publications(args,checkpoint)
+        elif args.mode == "release-transport-digest":
+            print("Exact candidate transport SHA-256: "+release_transport_digest(args,checkpoint))
+        elif args.mode == "release-decision":
+            release_decision(args,checkpoint)
         elif args.mode == "publish":
             core.require(args.history is not None and all(getattr(args,name,None) is not None for name in SIGNATURE_OPTIONS))
             digest=publish_with_evidence(args,checkpoint)

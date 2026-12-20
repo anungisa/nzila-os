@@ -544,3 +544,8 @@ At 90ca85cc all seven targeted jobs passed (316 OCI tests). Replay now consumes 
 ## C01.5 — transactional evidence retention and transport generation
 
 At 68b8701b all seven targeted jobs passed (324 OCI tests). Normal publish snapshots the exact inputs before verification; publication and bounded immutable evidence rows commit together. Replay also retains original evidence. Export reads a pinned snapshot, rejects missing or altered retained bytes, creates an exclusive directory and writes the index last. Eight additional real-GnuPG/integration cases (332 targeted inventory), including normal CLI publication, roundtrip after loss of source transport, evidence-insert rollback and no-clobber. Legacy evidence gaps require verified reconstruction. Export authorization, historical-time validation, emergency lifecycle integration, external checkpoints, fork adjudication, power-loss qualification and independent acceptance remain open. No production activation or waiver.
+
+
+## C01.5 — local sovereign release authorization candidate
+
+At 8fc5692f, 50/50 cryptographic/evidence cases and custody, lineage, CAS jobs passed; inherited governance/R51–55 running at preparation. Exact complete-package digest compared to retained evidence; current policy signs recipient, purpose, scope, authority reference and current publication. Local immutable registration and revocation, independent package and current state inspection, ten additional real-GnuPG cases (342 targeted inventory). Revocation registry is local and not included in journal replay; no distributed freshness, recipient control, legal authority, encryption or actual disclosure. No production activation or waiver.

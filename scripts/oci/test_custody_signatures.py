@@ -409,6 +409,71 @@ class SignatureTests(unittest.TestCase):
             q.transport_event(root,digest,PIN,store,"0"*64)
         state=q.custody_publication.inspect(core,store,"0"*64,PIN,args.genesis_policy_hash,q.history_commitment)
         self.assertEqual(state["sequence"],0)
+    def release_fixture(self):
+        replay=self.replay_fixture();q.replay_publications(replay,PIN)
+        root=replay.transport/"0002";current=root/"current"
+        args=SimpleNamespace(publication_store=replay.destination,final_publication_hash=replay.final_publication_hash,
+                 final_policy_hash=replay.final_policy_hash,transport=replay.transport,action="register",
+                 history=root/"history",resolution=None,signing_policy=current/"policy.json",
+                 signing_policy_hash=replay.final_policy_hash,signing_public_keys=current/"public.gpg",
+                 recipient_ref="recipient-1",recipient_key=self.keys[8],purpose_ref="continuity-review",
+                 decision=self.dir/"release.json")
+        decision={"version":"1.0.0","purpose":"oci-release-authorization","checkpoint":PIN,
+                  "signingPolicyHash":args.final_policy_hash,"publicationHash":args.final_publication_hash,
+                  "authorityRef":"release-minute","transportHash":q.release_transport_digest(args,PIN),
+                  "recipientRef":args.recipient_ref,"recipientKey":args.recipient_key,
+                  "purposeRef":args.purpose_ref,"scope":"complete-publication-history","releaseId":"release-1"}
+        self.sign_release(args,decision)
+        return args,decision
+    def sign_release(self,args,decision,keys=None):
+        args.decision.write_bytes(core.json_bytes(decision));args.decision_hash=core.sha(args.decision.read_bytes())
+        sigs=[]
+        for i,key in enumerate(keys or self.keys[1:3]):
+            path=self.dir/("release-sig-"+str(i));path.unlink(missing_ok=True)
+            self.gpg(self.homes[key],"--pinentry-mode","loopback","--passphrase","","--local-user",key+"!",
+                     "--digest-algo","SHA256","--output",str(path),"--detach-sign",str(args.decision))
+            sigs.append(path)
+        args.publication_signature=sigs
+    def test_release_registration_and_inspection(self):
+        args,_=self.release_fixture();q.release_decision(args,PIN)
+        args.action="inspect";q.release_decision(args,PIN)
+    def test_release_unregistered_refused(self):
+        import sqlite3
+        args,_=self.release_fixture();args.action="inspect"
+        with self.assertRaises((ValueError,sqlite3.Error)):q.release_decision(args,PIN)
+    def test_release_wrong_recipient_refused(self):
+        args,_=self.release_fixture();args.recipient_ref="other"
+        with self.assertRaises(ValueError):q.release_decision(args,PIN)
+    def test_release_wrong_purpose_refused(self):
+        args,_=self.release_fixture();args.purpose_ref="other"
+        with self.assertRaises(ValueError):q.release_decision(args,PIN)
+    def test_release_transport_tamper_refused(self):
+        args,_=self.release_fixture()
+        (args.transport/"0002"/"current"/"signature-1.sig").write_bytes(b"tampered")
+        with self.assertRaises(ValueError):q.release_decision(args,PIN)
+    def test_release_extra_file_refused(self):
+        args,_=self.release_fixture();(args.transport/"extra").write_bytes(b"extra")
+        with self.assertRaises(ValueError):q.release_decision(args,PIN)
+    def test_release_missing_quorum_refused(self):
+        args,_=self.release_fixture();args.publication_signature=args.publication_signature[:1]
+        with self.assertRaises(ValueError):q.release_decision(args,PIN)
+    def test_release_duplicate_grant_refused(self):
+        args,_=self.release_fixture();q.release_decision(args,PIN)
+        with self.assertRaises(ValueError):q.release_decision(args,PIN)
+    def test_release_revocation_without_transport_blocks_inspection(self):
+        args,grant=self.release_fixture();q.release_decision(args,PIN)
+        rev=SimpleNamespace(**vars(args));rev.action="revoke";rev.transport=None
+        rev.recipient_ref=rev.recipient_key=rev.purpose_ref=None;rev.decision=self.dir/"revocation.json"
+        self.sign_release(rev,{"version":"1.0.0","purpose":"oci-release-revocation","checkpoint":PIN,
+                   "signingPolicyHash":args.final_policy_hash,"publicationHash":args.final_publication_hash,
+                   "authorityRef":"revoke-minute","grantHash":args.decision_hash,"revocationEvidenceRef":"review-1"})
+        q.release_decision(rev,PIN)
+        self.sign_release(args,grant);args.action="inspect"
+        with self.assertRaises(ValueError):q.release_decision(args,PIN)
+    def test_release_recipient_signer_overlap_refused(self):
+        args,decision=self.release_fixture();args.recipient_key=decision["recipientKey"]=self.keys[1]
+        self.sign_release(args,decision)
+        with self.assertRaises(ValueError):q.release_decision(args,PIN)
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()
