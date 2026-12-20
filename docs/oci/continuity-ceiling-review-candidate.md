@@ -441,3 +441,24 @@ separate exact-head execution required. No automatic adjudication, signer
 authority, completeness beyond the trusted inventory, atomic publication,
 distributed freshness, live key custody or independent verdict is claimed.
 No production activation, destructive operations or canonical scoring change.
+
+
+## C01.5 — institution-pinned detached signature verification
+
+At 534b4351 exact-head jobs 156292372501 (16/16), 156292372638 (174/174),
+156292372734 (24/24), 156292372791 (11/11) and R51–55 156292372857 passed.
+The new optional signature tier requires the complete pinned lineage and
+two distinct approved primary OpenPGP signing keys under an independently
+pinned three-signer policy. It binds exact publication bytes to the content
+checkpoint, policy, custody head, inventory and fork disposition, and
+rejects direct fingerprint overlap with recovery keys in the declared
+history. GnuPG detached verification uses a fresh local public-key home,
+explicit fingerprint/digest/class checks and failure-status refusal; no
+signatures are issued. Fourteen synthetic real-GnuPG tests expand the
+targeted inventory to 239. The signed publication does not establish lawful
+competence, independent human custodianship, key/subkey alias separation,
+current revocation data or freshness; independently current policy and
+publication pins, trusted runtime/clock, external key lifecycle and
+publication conflict controls remain required. Legacy unsigned modes are
+not authority-enforcing. No production activation, scoring change,
+destructive action, independent acceptance or gate waiver.

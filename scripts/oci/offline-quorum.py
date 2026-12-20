@@ -16,6 +16,10 @@ spec = importlib.util.spec_from_file_location("oci_offline_restore",
                                                Path(__file__).resolve().with_name("offline-restore.py"))
 core = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(core)
+signature_spec = importlib.util.spec_from_file_location("oci_custody_signatures",
+                                               Path(__file__).resolve().with_name("custody_signatures.py"))
+custody_signatures = importlib.util.module_from_spec(signature_spec)
+signature_spec.loader.exec_module(custody_signatures)
 MAX_OUTER = core.MAX_CIPHERTEXT + 2 * 1024 * 1024
 MAX_CATALOG = 32 * 1024
 MAX_RECORD = 256 * 1024
@@ -197,7 +201,9 @@ def inspect_lineage(history, expected_inventory, expected_head, checkpoint,
     core.require(not set(records[expected_head]["keys"]).intersection(compromised))
     return {"recordCount":len(records),"headCount":len(heads),
             "selectedHead":expected_head,"resolutionPresent":resolution_path is not None,
-            "authorityVerified":False}
+            "authorityVerified":False,
+            "recoveryKeys":sorted({key for record in records.values()
+                                    for key in record["keys"]+record["retiredKeys"]})}
 
 
 def add_lineage_arguments(parser):
@@ -207,15 +213,36 @@ def add_lineage_arguments(parser):
     parser.add_argument("--resolution-hash")
 
 
+SIGNATURE_OPTIONS = ("signing_policy","signing_policy_hash","signing_public_keys",
+                     "publication","publication_hash","publication_signature")
+
+
+def signature_arguments_present(args):
+    return any(getattr(args, name, None) is not None for name in SIGNATURE_OPTIONS)
+
+
+def add_signature_arguments(parser):
+    parser.add_argument("--signing-policy", type=Path)
+    parser.add_argument("--signing-policy-hash")
+    parser.add_argument("--signing-public-keys", type=Path)
+    parser.add_argument("--publication", type=Path)
+    parser.add_argument("--publication-hash")
+    parser.add_argument("--publication-signature", type=Path, action="append")
+
+
 def check_lineage_arguments(args, checkpoint):
     core.require((args.history is None) == (args.history_hash is None)
                  and (args.resolution is None) == (args.resolution_hash is None))
     if args.history is None:
-        core.require(args.resolution is None)
+        core.require(args.resolution is None and not signature_arguments_present(args))
         return
     core.require(core.digest(args.custody_hash))
-    inspect_lineage(args.history, args.history_hash, args.custody_hash, checkpoint,
+    result = inspect_lineage(args.history, args.history_hash, args.custody_hash, checkpoint,
                     args.resolution, args.resolution_hash)
+    if signature_arguments_present(args):
+        core.require(all(getattr(args, name, None) is not None for name in SIGNATURE_OPTIONS))
+        custody_signatures.verify(core, fingerprint, checkpoint_pin, args, checkpoint,
+                                  result["recoveryKeys"])
 
 
 def read_pinned_record(path, expected, checkpoint):
@@ -275,7 +302,7 @@ def check_managed_anchor(args, catalog, checkpoint):
     if args.custody_record is not None:
         record = read_pinned_record(args.custody_record, args.custody_hash, checkpoint)
         core.require(record["catalogHash"] == args.catalog_hash and record["keys"] == catalog["keys"])
-    if getattr(args, "history", None) is not None or getattr(args, "history_hash", None) is not None or getattr(args, "resolution", None) is not None or getattr(args, "resolution_hash", None) is not None:
+    if getattr(args, "history", None) is not None or getattr(args, "history_hash", None) is not None or getattr(args, "resolution", None) is not None or getattr(args, "resolution_hash", None) is not None or signature_arguments_present(args):
         core.require(args.custody_record is not None)
         check_lineage_arguments(args, checkpoint)
 
@@ -332,10 +359,12 @@ def main():
             sub.add_argument("--custody-record", type=Path)
             sub.add_argument("--custody-hash")
             add_lineage_arguments(sub)
+            add_signature_arguments(sub)
     lineage = commands.add_parser("inspect-lineage")
     lineage.add_argument("--checkpoint", required=True, type=Path)
     lineage.add_argument("--custody-hash", required=True)
     add_lineage_arguments(lineage)
+    add_signature_arguments(lineage)
     args = parser.parse_args()
     os.umask(0o077)
     try:

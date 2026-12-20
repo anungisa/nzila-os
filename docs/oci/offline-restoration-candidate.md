@@ -233,3 +233,49 @@ institutional custody, complete inventory capture, lawful adjudication,
 independent signing/publication and rollback-resistant distribution remain
 required. No files are removed or altered by lineage inspection. The
 candidate bounds the history to 1,000 records and 64 MiB.
+
+
+## Institution-pinned detached signing authority (candidate)
+
+Signing and encryption keys are separate. The institution independently
+establishes a signing policy for the same content checkpoint: a JSON object
+with version (1.0.0), checkpoint (normalized content checkpoint), signers
+(sorted three distinct uppercase 40-hex primary signing fingerprints),
+publicKeysHash (SHA-256 of the exact exported public-key bundle), and
+threshold (integer 2). Retain an independently authenticated policy hash.
+No signing fingerprint may match a recovery fingerprint in the complete
+declared custody history. This check does not identify common controllers
+or every possible encryption-subkey alias; institutions must establish
+independent key custody and role separation. Never provide private keys.
+
+A publication JSON object contains version (1.0.0), purpose
+(oci-custody-publication), checkpoint, signingPolicyHash, custodyHead,
+historyHash, resolutionHash (null without a fork disposition), and
+authorityRef (opaque decision reference). Sign its exact bytes using two
+or three independently controlled approved primary signing keys, with
+detached binary-document OpenPGP signatures and SHA-256/384/512. Each
+signer produces a separate signature file using their own trusted local
+GnuPG environment. The verifier does not create signatures. Retain an
+independently current publication hash; signatures alone do not prove
+freshness or resolve conflicting signed publications.
+
+For full-history inspect-lineage, unwrap and recover, additionally pass
+--signing-policy policy.json --signing-policy-hash INDEPENDENT_POLICY_HASH
+--signing-public-keys public.gpg --publication publication.json
+--publication-hash INDEPENDENT_CURRENT_PUBLICATION_HASH
+--publication-signature signer-a.sig --publication-signature signer-b.sig.
+All signature arguments must be provided together with the complete
+lineage and, for recovery, the current custody record. At both stages
+verify against independently current values. Verification uses a fresh
+private local GnuPG home, a bounded public-key export, detached signature
+status checks, exact primary signing fingerprints, approved digest
+algorithms, distinct signers and explicit failure/expiry/revocation status
+refusal. Use a trusted GnuPG runtime on network-isolated storage. No
+private keys are required or intended to be imported. No automated
+institutional signing, durable current-head publication, external
+revocation discovery, trusted clock, signer competence, or proof of
+individual control is supplied. Legacy unsigned candidate modes remain
+available for isolated exercises; they are not an authenticated
+institutional workflow. The independently maintained policy/key material
+must include current revocation information; an old keyring cannot
+establish current validity.
