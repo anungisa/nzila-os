@@ -3,6 +3,9 @@
  * and superuser mutations exercise structural locking, not production roles.
  */
 import pg from 'pg';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import type { RLSTx } from '../../lib/db/with-rls-context';
+import { appendCanonicalAuditLog } from '../../lib/audit/canonical-audit-chain';
 import { randomUUID, createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -73,19 +76,18 @@ describe.skipIf(!url)('OCI isolated journal on native PostgreSQL',()=>{
     await setup.query('INSERT INTO oci_ce_candidate.evidence_bundles(organization_id,workbook_id,assessment_id,candidate_hash,manifest) VALUES ($1,$2,$3,$4,$5::jsonb)',[org,workbook,assessment,candidate,JSON.stringify(manifest)]);
     await setup.query('INSERT INTO oci_ce_candidate.subjects(id,organization_id,workbook_id,assessment_id,candidate_hash,evidence_hash) VALUES ($1,$2,$3,$4,$5,$6)',[subject,org,workbook,assessment,candidate,evidenceHash]);
   });
-  async function propose(){
-    const ceremony=randomUUID(), approval=randomUUID();
+  async function propose(ceremony=randomUUID(),approval=randomUUID(),withActors=false){
     await setup.query('BEGIN');
     try{
       await setup.query(`INSERT INTO oci_ce_candidate.ceremonies
         (id,organization_id,subject_id,approval_request_id,expected_count,expected_head,decision,consent_hash,instrument_hash,rationale_hash)
         VALUES ($1,$2,$3,$4,0,NULL,'adopted',$5,$6,$7)`,[ceremony,org,subject,approval,consentHash,instrumentHash,'e'.repeat(64)]);
       await setup.query(`INSERT INTO public.ue_authority_approval_requests
-        (id,organization_id,subject_type,subject_id,status,risk_class,required_approvals)
-        VALUES ($1,$2,'oci_decision_subject',$3,'open','high',2)`,[approval,org,ceremony]);
+        (id,organization_id,subject_type,subject_id,status,risk_class,required_approvals,proposed_by,subject_author_id)
+        VALUES ($1,$2,'oci_decision_subject',$3,'open','high',2,$4,$5)`,[approval,org,ceremony,withActors?'proposer':null,withActors?'author':null]);
       await setup.query('COMMIT');
     }catch(error){await setup.query('ROLLBACK');throw error;}
-    await setup.query("UPDATE public.ue_authority_approval_requests SET status='satisfied',decided_at=clock_timestamp() WHERE id=$1",[approval]);
+    if(!withActors)await setup.query("UPDATE public.ue_authority_approval_requests SET status='satisfied',decided_at=clock_timestamp() WHERE id=$1",[approval]);
     return ceremony;
   }
   const record=(c:pg.Client,id:string)=>c.query('INSERT INTO oci_ce_candidate.events(ceremony_id) VALUES ($1) RETURNING event_hash',[id]);
@@ -141,4 +143,103 @@ describe.skipIf(!url)('OCI isolated journal on native PostgreSQL',()=>{
       }finally{await b.query('RESET ROLE');}
     }
   });
+  async function seedCommandMandate(ceremony:string,holder:string,power:string) {
+    const proposal=randomUUID(), grant=randomUUID(), request=randomUUID();
+    await setup.query('BEGIN');
+    try {
+      await setup.query(`INSERT INTO oci_ce_candidate.mandate_issuance_proposals
+        (id,organization_id,workbook_id,assessment_id,instrument_hash,mandate_id,approval_request_id,
+         issuer_user_id,holder_user_id,ceremony_id,powers,effective_at,expires_at)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,'issuance-officer',$8,$9,ARRAY[$10]::text[],
+          date_trunc('milliseconds',transaction_timestamp()),
+          date_trunc('milliseconds',transaction_timestamp())+interval '30 days')`,
+        [proposal,org,workbook,assessment,instrumentHash,grant,request,holder,ceremony,power]);
+      await setup.query(`INSERT INTO public.ue_authority_approval_requests
+        (id,organization_id,subject_type,subject_id,status,risk_class,required_approvals,proposed_by,subject_author_id)
+        VALUES ($1,$2,'oci_mandate_issuance',$3,'open','high',2,'issuance-officer',$4)`,[request,org,proposal,holder]);
+      await setup.query('COMMIT');
+    } catch(error){await setup.query('ROLLBACK');throw error;}
+    for(const voter of ['grant-reviewer-a','grant-reviewer-b'])await setup.query(`INSERT INTO public.ue_authority_approval_decisions
+      (organization_id,approval_request_id,approver_user_id,authority_line_user_id,decision)
+      VALUES ($1,$2,$3,$3,'approved')`,[org,request,voter]);
+    await setup.query("UPDATE public.ue_authority_approval_requests SET status='satisfied',decided_at=clock_timestamp() WHERE id=$1",[request]);
+    await setup.query(`INSERT INTO public.ue_authority_mandates
+      (id,organization_id,principal_user_id,kind,powers,scope,source_instrument,granted_by,
+       effective_at,expires_at,issuance_rule_id,approval_request_id,requires_acceptance)
+      SELECT mandate_id,organization_id,holder_user_id,'executive_office',powers,
+        jsonb_build_object('resourceIds',jsonb_build_array(ceremony_id::text)),
+        'sha256:'||instrument_hash,issuer_user_id,effective_at,expires_at,$2,approval_request_id,true
+      FROM oci_ce_candidate.mandate_issuance_proposals WHERE id=$1`,[proposal,issuanceRule]);
+    await setup.query(`INSERT INTO public.ue_authority_acceptances
+      (organization_id,instrument_type,instrument_id,accepted_by) VALUES ($1,'mandate',$2,$3)`,[org,grant,holder]);
+    await setup.query('INSERT INTO oci_ce_candidate.mandate_issuance_receipts(proposal_id) VALUES ($1)',[proposal]);
+    return grant;
+  }
+  
+  async function setupBound(){
+    const id=randomUUID(), request=randomUUID();
+    const recorder=await seedCommandMandate(id,'recorder','oci:record');
+    await seedCommandMandate(id,'proposer','oci:open');
+    const voterA=await seedCommandMandate(id,'decision-voter-a','oci:vote');
+    await seedCommandMandate(id,'decision-voter-b','oci:vote');
+    await propose(id,request,true);
+    for(const voter of ['decision-voter-a','decision-voter-b'])await setup.query(
+      `INSERT INTO public.ue_authority_approval_decisions
+      (organization_id,approval_request_id,approver_user_id,authority_line_user_id,decision)
+      VALUES ($1,$2,$3,$3,'approved')`,[org,request,voter]);
+    await setup.query("UPDATE public.ue_authority_approval_requests SET status='satisfied',decided_at=clock_timestamp() WHERE id=$1",[request]);
+    return {id,recorder,voterA};
+  }
+  async function bound(c:pg.Client, id:string, grant:string, audit=true){
+    await c.query("SELECT set_config('app.current_user_id','recorder',true),set_config('app.current_org_id',$1,true)",[org]);
+    const hash=(await c.query('SELECT oci_ce_candidate.record_bound_decision($1,$2,$3) AS event_hash',[org,id,grant])).rows[0].event_hash as string;
+    if(audit)await appendCanonicalAuditLog(drizzle(c) as unknown as RLSTx,{
+      organizationId:org,userId:'recorder',action:'oci.decision.record',resourceType:'oci_decision_event',
+      resourceId:id,details:{eventHash:hash},
+    });
+    return hash;
+  }
+  it('serializes duplicate receipt-bound recording and commits one canonical audit',async()=>{
+    const {id,recorder}=await setupBound();
+    const pid=await blocked();
+    await a.query('BEGIN');await b.query('BEGIN');
+    try{
+      const hash=await bound(a,id,recorder);
+      const contender=bound(b,id,recorder).then(value=>({ok:true as const,value}),error=>({ok:false as const,error}));
+      await waitForLock(pid);
+      await a.query('COMMIT');
+      const result=await contender;
+      expect(result.ok).toBe(false);
+      if(!result.ok)expect(String(result.error)).toMatch(/already bound|checkpoint changed/);
+      expect((await setup.query('SELECT event_count,head_hash FROM oci_ce_candidate.subjects')).rows[0]).toEqual({event_count:1,head_hash:hash});
+      expect((await setup.query('SELECT count(*)::int AS n FROM public.audit_logs')).rows[0]).toEqual({n:1});
+    }finally{await a.query('ROLLBACK');await b.query('ROLLBACK');}
+  });
+  it('refuses bound recording after a concurrent voter revocation commits',async()=>{
+    const {id,recorder,voterA}=await setupBound();
+    const pid=await blocked();
+    await a.query('BEGIN');await b.query('BEGIN');
+    try{
+      await a.query("UPDATE public.ue_authority_mandates SET status='revoked',revoked_at=clock_timestamp() WHERE id=$1",[voterA]);
+      const contender=bound(b,id,recorder).then(value=>({ok:true as const,value}),error=>({ok:false as const,error}));
+      await waitForLock(pid);
+      await a.query('COMMIT');
+      const result=await contender;
+      expect(result.ok).toBe(false);
+      if(!result.ok)expect(String(result.error)).toMatch(/current voter receipt/);
+      expect((await setup.query('SELECT event_count FROM oci_ce_candidate.subjects')).rows[0]).toEqual({event_count:0});
+      expect((await setup.query('SELECT count(*)::int AS n FROM public.audit_logs')).rows[0]).toEqual({n:0});
+    }finally{await a.query('ROLLBACK');await b.query('ROLLBACK');}
+  });
+  it('rejects native commit without the mandatory canonical audit entry',async()=>{
+    const {id,recorder}=await setupBound();
+    await b.query('BEGIN');
+    try{
+      expect(await bound(b,id,recorder,false)).toMatch(/^[a-f0-9]{64}$/);
+      await expect(b.query('COMMIT')).rejects.toThrow(/canonical audit/);
+      expect((await setup.query('SELECT event_count FROM oci_ce_candidate.subjects')).rows[0]).toEqual({event_count:0});
+      expect((await setup.query('SELECT count(*)::int AS n FROM oci_ce_candidate.bound_recordings')).rows[0]).toEqual({n:0});
+    }finally{await b.query('ROLLBACK');}
+  });
+
 });
