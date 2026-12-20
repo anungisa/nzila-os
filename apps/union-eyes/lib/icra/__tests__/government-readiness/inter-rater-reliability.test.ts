@@ -246,7 +246,8 @@ describe('CE-11 — reliability input integrity and complete metric coverage', (
     expect(() => runReliabilityStudy({ ...good, evidenceItems: Array(20).fill(good.evidenceItems![0]) })).toThrow();
   });
   it('refuses missing or foreign rater ratings, nonfinite and out-of-domain values', () => {
-    for (const ratings of [{ r1: 0 }, { r1: 0, r2: 0, extra: 0 }, { r1: NaN, r2: 1 }, { r1: 0.5, r2: 1 }, { r1: 6, r2: 1 }]) {
+    const invalidRatings: Record<string, number>[] = [{ r1: 0 }, { r1: 0, r2: 0, extra: 0 }, { r1: NaN, r2: 1 }, { r1: 0.5, r2: 1 }, { r1: 6, r2: 1 }];
+    for (const ratings of invalidRatings) {
       expect(() => runReliabilityStudy({ ...good, evidenceItems: [{ itemId: 'e1', ratings }] })).toThrow();
     }
     expect(() => runReliabilityStudy({ ...good, subjects: [{ subjectId: 's1', composite: { r1: 101, r2: 90 }, band: { r1: 4, r2: 4 } }] })).toThrow();

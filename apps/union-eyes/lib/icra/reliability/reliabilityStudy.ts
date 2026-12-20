@@ -29,7 +29,7 @@ import {
   type Pair,
 } from './interRaterReliability';
 
-export const RELIABILITY_STUDY_VERSION = '1.0.0';
+export const RELIABILITY_STUDY_VERSION = '1.1.0';
 
 /** Minimum panel to support any reliability CLAIM (doctrine §3.3). */
 export const MIN_RATERS = 2;
@@ -91,6 +91,10 @@ export interface MetricResult {
 
 export interface ReliabilityStudyResult {
   readonly studyVersion: string;
+  readonly questionBankVersion: string | null;
+  readonly evidenceTaxonomyVersion: string | null;
+  /** Arithmetic agreement alone never establishes empirical qualification. */
+  readonly empiricalQualificationEstablished: false;
   readonly raterCount: number;
   readonly answerAgreement: MetricResult;
   readonly evidenceAgreement: MetricResult;
@@ -101,7 +105,7 @@ export interface ReliabilityStudyResult {
   readonly reviewerVarianceByItem: Readonly<Record<string, number>>;
   /** Conservative panel-wide variance (max of item variances). */
   readonly recommendedReviewerVariance: number;
-  /** True only when every applicable metric meets its threshold with enough data. */
+  /** Numeric targets only: all five metrics, adequate counts and pinned versions. Not procurement authorization. */
   readonly meetsProcurementFloor: boolean;
   readonly notes: readonly string[];
 }
@@ -111,7 +115,7 @@ function verdictFor(
   threshold: number,
   enoughData: boolean,
 ): Verdict {
-  if (!enoughData || value == null) return 'insufficient';
+  if (!enoughData || value == null || !Number.isFinite(value)) return 'insufficient';
   return value >= threshold ? 'meets' : 'below';
 }
 
@@ -138,6 +142,29 @@ function toPairs(ratings: Readonly<Record<RaterId, number>>): Pair[] {
   return pairs;
 }
 
+function safeReference(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value)
+    && !Object.hasOwn(Object.prototype, value);
+}
+
+function validateUniqueReferences(values: readonly string[]): void {
+  if (!values.every(safeReference) || new Set(values).size !== values.length) {
+    throw new Error('OCI_INVALID_RELIABILITY_REFERENCES');
+  }
+}
+
+function validateRatings(ratings: Readonly<Record<RaterId, number>>, raters: readonly RaterId[], valid: (value: number) => boolean): void {
+  if (!ratings || typeof ratings !== 'object' || Array.isArray(ratings) ||
+      Object.keys(ratings).length !== raters.length ||
+      !raters.every(rater => Object.hasOwn(ratings, rater) && valid(ratings[rater]))) {
+    throw new Error('OCI_INVALID_RELIABILITY_RATINGS');
+  }
+}
+
+function category(value: number, count: number): boolean {
+  return Number.isSafeInteger(value) && value >= 0 && value < count;
+}
+
 /**
  * Run the reliability study. Pure and deterministic. Metrics with too little
  * data are reported with an `insufficient` verdict rather than a fabricated
@@ -151,6 +178,25 @@ export function runReliabilityStudy(
   const evidenceItems = input.evidenceItems ?? [];
   const subjects = input.subjects ?? [];
   const notes: string[] = [];
+
+  validateUniqueReferences(input.raters);
+  validateUniqueReferences(answerItems.map(item => item.itemId));
+  validateUniqueReferences(evidenceItems.map(item => item.itemId));
+  validateUniqueReferences(subjects.map(subject => subject.subjectId));
+  const nominalCategoryCount = answerItems[0]?.categories;
+  for (const item of answerItems) {
+    if (!Number.isSafeInteger(item.categories) || item.categories < 2 || item.categories > 100 ||
+        item.categories !== nominalCategoryCount) throw new Error('OCI_INCOMPARABLE_NOMINAL_CATEGORIES');
+    validateRatings(item.ratings, input.raters, value => category(value, item.categories));
+  }
+  for (const item of evidenceItems) validateRatings(item.ratings, input.raters, value => category(value, 6));
+  for (const subject of subjects) {
+    validateRatings(subject.composite, input.raters, value => Number.isFinite(value) && value >= 0 && value <= 100);
+    validateRatings(subject.band, input.raters, value => category(value, 5));
+  }
+  const questionBankVersion = safeReference(input.questionBankVersion) ? input.questionBankVersion : null;
+  const evidenceTaxonomyVersion = safeReference(input.evidenceTaxonomyVersion) ? input.evidenceTaxonomyVersion : null;
+  if (!questionBankVersion || !evidenceTaxonomyVersion) notes.push('study versions not fully pinned');
 
   const panelOk = raterCount >= MIN_RATERS;
   if (!panelOk) notes.push(`reviewer panel below minimum (${raterCount} < ${MIN_RATERS})`);
@@ -263,15 +309,16 @@ export function runReliabilityStudy(
     ),
   });
 
-  const applicable = [
+  const requiredMetrics = [
     answerAgreement,
     evidenceAgreement,
     compositeAgreement,
     bandExactAgreement,
     bandWithinOneAgreement,
-  ].filter((m) => m.value != null);
-  const meetsProcurementFloor =
-    applicable.length > 0 && applicable.every((m) => m.verdict === 'meets');
+  ];
+  const meetsProcurementFloor = Boolean(questionBankVersion && evidenceTaxonomyVersion) &&
+    requiredMetrics.every((m) => m.verdict === 'meets');
+  notes.push('Numeric agreement only; empirical provenance, sampling and independent review are not established by this engine.');
 
   if (!meetsProcurementFloor) {
     notes.push('procurement reliability floor NOT yet met (or insufficient data) — honest hold');
@@ -279,6 +326,9 @@ export function runReliabilityStudy(
 
   return Object.freeze({
     studyVersion: RELIABILITY_STUDY_VERSION,
+    questionBankVersion,
+    evidenceTaxonomyVersion,
+    empiricalQualificationEstablished: false,
     raterCount,
     answerAgreement,
     evidenceAgreement,
