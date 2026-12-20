@@ -45,57 +45,8 @@ let db: PGlite;
 
 beforeEach(async () => {
   db = new PGlite();
-  await db.exec(`
-    CREATE TABLE public.workbooks (id uuid PRIMARY KEY, claimed_org_id uuid, consent jsonb);
-    CREATE TABLE public.documents (
-      id uuid PRIMARY KEY, organization_id uuid NOT NULL, status text NOT NULL DEFAULT 'active',
-      privacy_label text NOT NULL DEFAULT 'public_internal', deleted_at timestamptz,
-      contains_pii boolean NOT NULL DEFAULT false, contains_medical_sensitive boolean NOT NULL DEFAULT false,
-      contains_legal_privilege boolean NOT NULL DEFAULT false,
-      member_pii boolean DEFAULT false, medical_sensitive boolean DEFAULT false,
-      disciplinary_sensitive boolean DEFAULT false, is_confidential boolean DEFAULT false
-    );
-    CREATE TABLE public.document_versions (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid NOT NULL,
-      document_id uuid NOT NULL REFERENCES public.documents(id), version_no int NOT NULL,
-      content_hash text NOT NULL, UNIQUE(document_id,version_no)
-    );
-    CREATE TABLE public.document_links (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid NOT NULL,
-      document_id uuid NOT NULL REFERENCES public.documents(id)
-    );
-    CREATE TABLE public.case_documents (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid NOT NULL,
-      document_id uuid NOT NULL REFERENCES public.documents(id)
-    );
-    CREATE SCHEMA audit_security;
-    CREATE TABLE audit_security.audit_logs(
-      audit_id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid, user_id varchar(255),
-      action varchar(100) NOT NULL CHECK(action <> ''), resource_type varchar(50) NOT NULL,
-      resource_id uuid, old_values jsonb, new_values jsonb, ip_address varchar(45), user_agent text,
-      session_id uuid, correlation_id uuid, severity varchar(20) DEFAULT 'info', outcome varchar(20) DEFAULT 'success',
-      error_message text, metadata jsonb DEFAULT '{}'::jsonb, archived boolean NOT NULL DEFAULT false,
-      archived_at timestamptz, archived_path text, created_at timestamptz DEFAULT now()
-    );
-    CREATE TABLE public.audit_logs(
-      id uuid PRIMARY KEY, audit_id uuid NOT NULL, created_at timestamptz NOT NULL,
-      updated_at timestamptz NOT NULL, organization_id uuid NOT NULL,
-      action varchar(100) NOT NULL CHECK(action <> ''), resource_type varchar(255) NOT NULL,
-      resource_id text, user_id text, ip_address inet, user_agent text, details jsonb,
-      changes jsonb, content_hash text NOT NULL, previous_hash text
-    );
-    CREATE TABLE public.ue_authority_reviews (id uuid PRIMARY KEY, organization_id uuid NOT NULL,
-      review_type text NOT NULL, status text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
-    CREATE TABLE public.icra_assessments (id uuid PRIMARY KEY, claimed_org_id uuid);
-    CREATE TABLE public.ue_authority_approval_requests (
-      id uuid PRIMARY KEY, organization_id uuid NOT NULL, subject_type text NOT NULL,
-      subject_id uuid NOT NULL, status text NOT NULL, risk_class text NOT NULL,
-      required_approvals int NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
-      decided_at timestamptz
-    );
-    CREATE ROLE union_eyes_runtime NOLOGIN NOBYPASSRLS;
-    CREATE ROLE union_eyes_system NOLOGIN NOBYPASSRLS;
-  `);
+  await db.exec(readFileSync(resolve(__dirname, '../qualification/oci-decision-journal-fixture.sql'), 'utf8'));
+  await db.exec('CREATE ROLE union_eyes_runtime NOLOGIN NOBYPASSRLS; CREATE ROLE union_eyes_system NOLOGIN NOBYPASSRLS;');
   await db.query('INSERT INTO public.workbooks VALUES ($1,$2,$3::jsonb)', [workbook, org, JSON.stringify(consent)]);
   await db.query('INSERT INTO public.icra_assessments VALUES ($1,$2)', [assessment, org]);
   await db.query('INSERT INTO public.documents(id,organization_id) VALUES ($1,$2)', [evidenceDocument,org]);

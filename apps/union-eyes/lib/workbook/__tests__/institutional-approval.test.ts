@@ -67,3 +67,33 @@ describe('OCI existing-kernel collective approval inspection', () => {
     }
   });
 });
+
+describe('OCI reserved approval subjects are not generic approval authority', () => {
+  it('refuses generic issuance of OCI decision and recourse subjects before any storage write', async () => {
+    const { openApprovalRequest } = await import('../../authority/store/mutations');
+    for (const subjectType of ['oci_decision_subject','oci_recourse_resolution','OCI_DECISION_SUBJECT',' oci_future_subject ']) {
+      const db = executor([]);
+      await expect(openApprovalRequest(db, { organizationId:binding.institutionId,
+        subjectType,subjectId:binding.subjectId,proposedBy:'proposer',
+        riskClass:'high',requiredApprovals:2,namedApproverIds:['reviewer-a','reviewer-b'],
+      })).rejects.toThrow(/OCI_APPROVAL_SOURCE_NOT_QUALIFIED/);
+      expect(db.query).not.toHaveBeenCalled();
+    }
+  });
+  it('refuses generic votes even for named approvers or executive mandates on reserved subjects', async () => {
+    const { decide } = await import('../../authority/kernel');
+    const { APPROVAL_ID, NOW, ORG, U, facts, mandate, ref, request: authorityRequest } = await import('../../authority/__tests__/fixtures');
+    for (const subjectType of ['oci_decision_subject','oci_recourse_resolution']) {
+      const resource = {
+        kind:'approval_request' as const,id:APPROVAL_ID,organizationId:ORG,subjectType,
+        subjectId:binding.subjectId,proposedBy:U.registrar,subjectAuthorId:U.other,
+        requiredApprovals:2,status:'open' as const,namedApproverIds:[U.president],
+        eligibleCapacities:[],decisions:[],adverseUserIds:[],riskClass:'high' as const,
+      };
+      const ctx = facts(U.president,['executive'],{mandates:[mandate({
+        principalUserId:U.president,kind:'executive_office',powers:['approve'],scope:{},grantedBy:U.other,
+      })]});
+      expect(decide(authorityRequest(U.president,'governance:approve',ref('approval_request',APPROVAL_ID)),ctx,resource,NOW).effect).toBe('deny');
+    }
+  });
+});
