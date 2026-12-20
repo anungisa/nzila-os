@@ -20,6 +20,20 @@ AS $fn$
   SELECT to_char(value AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
 $fn$;
 
+-- An immutable metadata manifest, not a copy of evidence content or a claim
+-- of authorization. No retention FK to source documents: an authorized source
+-- deletion makes the evidence unavailable without rewriting the historical pin.
+CREATE TABLE oci_ce_candidate.evidence_bundles (
+  organization_id uuid NOT NULL,
+  workbook_id uuid NOT NULL REFERENCES public.workbooks(id),
+  assessment_id uuid NOT NULL REFERENCES public.icra_assessments(id),
+  candidate_hash text NOT NULL CHECK (candidate_hash ~ '^[0-9a-f]{64}$'),
+  manifest jsonb NOT NULL,
+  bundle_hash text NOT NULL CHECK (bundle_hash ~ '^[0-9a-f]{64}$'),
+  created_at timestamptz NOT NULL,
+  PRIMARY KEY (organization_id,workbook_id,assessment_id,candidate_hash,bundle_hash)
+);
+
 CREATE TABLE oci_ce_candidate.subjects (
   id uuid PRIMARY KEY,
   organization_id uuid NOT NULL,
@@ -33,6 +47,8 @@ CREATE TABLE oci_ce_candidate.subjects (
   head_hash text CHECK (head_hash ~ '^[0-9a-f]{64}$'),
   state text NOT NULL DEFAULT 'draft' CHECK (state IN ('draft','adopted','declined','deferred','disputed','withdrawn','superseded')),
   UNIQUE (organization_id, id),
+  FOREIGN KEY (organization_id,workbook_id,assessment_id,candidate_hash,evidence_hash)
+    REFERENCES oci_ce_candidate.evidence_bundles(organization_id,workbook_id,assessment_id,candidate_hash,bundle_hash),
   CHECK ((event_count = 0 AND head_hash IS NULL AND state = 'draft')
       OR (event_count > 0 AND head_hash IS NOT NULL AND state <> 'draft'))
 );
@@ -127,6 +143,99 @@ BEGIN
 END
 $fn$;
 
+-- Strict, deliberately narrow fixture policy: current versioned, unlinked,
+-- non-sensitive public_internal documents only. A document metadata row is
+-- not proof of actual content, independent review, evidence-use authority or
+-- absence of sensitive information. Production must resolve those separately.
+-- Parent FOR UPDATE also conflicts with FK KEY SHARE on new version/link rows
+-- in this fixture; native lock ordering/visibility needs separate proof.
+CREATE FUNCTION oci_ce_candidate.manifest_current(org uuid, manifest jsonb) RETURNS boolean
+LANGUAGE plpgsql SET search_path = pg_catalog, oci_ce_candidate
+AS $fn$
+DECLARE
+  item jsonb;
+  doc uuid;
+  last_doc text := '';
+  doc_text text;
+  version_number integer;
+  current_number integer;
+  current_hash text;
+BEGIN
+  IF jsonb_typeof(manifest) IS DISTINCT FROM 'array' THEN RETURN false; END IF;
+  IF jsonb_array_length(manifest) NOT BETWEEN 1 AND 100 THEN RETURN false; END IF;
+  FOR item IN SELECT value FROM jsonb_array_elements(manifest) LOOP
+    IF jsonb_typeof(item) IS DISTINCT FROM 'array' THEN RETURN false; END IF;
+    IF jsonb_array_length(item) <> 3 OR jsonb_typeof(item->0) IS DISTINCT FROM 'string'
+      OR jsonb_typeof(item->1) IS DISTINCT FROM 'number'
+      OR jsonb_typeof(item->2) IS DISTINCT FROM 'string' THEN RETURN false; END IF;
+    doc_text := item->>0;
+    IF doc_text !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      OR doc_text COLLATE "C" <= last_doc COLLATE "C"
+      OR (item->>1) !~ '^[1-9][0-9]{0,8}$'
+      OR (item->>2) !~ '^[0-9a-f]{64}$'
+    THEN RETURN false; END IF;
+    last_doc := doc_text;
+    doc := doc_text::uuid;
+    version_number := (item->>1)::integer;
+    PERFORM 1 FROM public.documents d WHERE d.id = doc AND d.organization_id = org
+      AND d.status = 'active' AND d.deleted_at IS NULL AND d.privacy_label = 'public_internal'
+      AND d.contains_pii IS FALSE AND d.contains_medical_sensitive IS FALSE
+      AND d.contains_legal_privilege IS FALSE AND d.member_pii IS FALSE
+      AND d.medical_sensitive IS FALSE AND d.disciplinary_sensitive IS FALSE
+      AND d.is_confidential IS FALSE FOR UPDATE;
+    IF NOT FOUND THEN RETURN false; END IF;
+    IF EXISTS (SELECT 1 FROM public.document_links l WHERE l.document_id = doc)
+       OR EXISTS (SELECT 1 FROM public.case_documents l WHERE l.document_id = doc)
+    THEN RETURN false; END IF;
+    -- Do not filter out a contradictory foreign version before deciding what
+    -- is latest. A visible cross-organization version is itself a refusal.
+    IF EXISTS (SELECT 1 FROM public.document_versions v WHERE v.document_id = doc AND v.organization_id <> org)
+    THEN RETURN false; END IF;
+    SELECT v.version_no,v.content_hash INTO current_number,current_hash
+      FROM public.document_versions v WHERE v.document_id = doc AND v.organization_id = org
+      ORDER BY v.version_no DESC LIMIT 1 FOR SHARE;
+    IF NOT FOUND OR current_number IS DISTINCT FROM version_number
+       OR current_hash IS DISTINCT FROM (item->>2)
+    THEN RETURN false; END IF;
+  END LOOP;
+  RETURN true;
+END
+$fn$;
+
+CREATE FUNCTION oci_ce_candidate.evidence_bundle_insert() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, oci_ce_candidate
+AS $fn$
+BEGIN
+  PERFORM oci_ce_candidate.assert_scope(NEW.organization_id,NEW.workbook_id,NEW.assessment_id);
+  IF NOT oci_ce_candidate.manifest_current(NEW.organization_id,NEW.manifest) THEN
+    RAISE EXCEPTION 'OCI evidence manifest unavailable or inadmissible';
+  END IF;
+  NEW.bundle_hash := oci_ce_candidate.digest(jsonb_build_array('1.0.0','oci.evidence-bundle',
+    NEW.organization_id::text,NEW.workbook_id::text,NEW.assessment_id::text,NEW.candidate_hash,NEW.manifest));
+  NEW.created_at := clock_timestamp();
+  RETURN NEW;
+END
+$fn$;
+CREATE TRIGGER oci_evidence_bundle_insert BEFORE INSERT ON oci_ce_candidate.evidence_bundles
+FOR EACH ROW EXECUTE FUNCTION oci_ce_candidate.evidence_bundle_insert();
+
+CREATE FUNCTION oci_ce_candidate.evidence_current(root oci_ce_candidate.subjects) RETURNS boolean
+LANGUAGE plpgsql SET search_path = pg_catalog, oci_ce_candidate
+AS $fn$
+DECLARE pinned oci_ce_candidate.evidence_bundles%ROWTYPE;
+BEGIN
+  SELECT * INTO pinned FROM oci_ce_candidate.evidence_bundles b
+    WHERE b.organization_id = root.organization_id AND b.workbook_id = root.workbook_id
+      AND b.assessment_id = root.assessment_id AND b.candidate_hash = root.candidate_hash
+      AND b.bundle_hash = root.evidence_hash FOR SHARE;
+  IF NOT FOUND OR pinned.bundle_hash IS DISTINCT FROM oci_ce_candidate.digest(jsonb_build_array(
+      '1.0.0','oci.evidence-bundle',root.organization_id::text,root.workbook_id::text,
+      root.assessment_id::text,root.candidate_hash,pinned.manifest))
+  THEN RETURN false; END IF;
+  RETURN oci_ce_candidate.manifest_current(root.organization_id,pinned.manifest);
+END
+$fn$;
+
 CREATE FUNCTION oci_ce_candidate.subject_insert() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, oci_ce_candidate
 AS $fn$
@@ -165,6 +274,10 @@ BEGIN
   PERFORM oci_ce_candidate.assert_scope(root.organization_id, root.workbook_id, root.assessment_id);
   IF oci_ce_candidate.current_consent_hash(root.organization_id, root.workbook_id) IS DISTINCT FROM NEW.consent_hash
   THEN RAISE EXCEPTION 'OCI proposal consent not current'; END IF;
+  -- Stale evidence must not prevent a protective dispute or withdrawal.
+  IF NEW.decision = 'adopted' AND NOT oci_ce_candidate.evidence_current(root) THEN
+    RAISE EXCEPTION 'OCI proposal evidence not current';
+  END IF;
   IF NEW.expected_count <> root.event_count OR NEW.expected_head IS DISTINCT FROM root.head_hash
       OR NOT oci_ce_candidate.transition_allowed(root.state, NEW.decision) THEN
     RAISE EXCEPTION 'OCI stale or invalid proposed transition';
@@ -237,6 +350,9 @@ BEGIN
   PERFORM oci_ce_candidate.assert_scope(root.organization_id, root.workbook_id, root.assessment_id);
   IF oci_ce_candidate.current_consent_hash(root.organization_id, root.workbook_id) IS DISTINCT FROM proposal.consent_hash
   THEN RAISE EXCEPTION 'OCI recording consent not current'; END IF;
+  IF proposal.decision = 'adopted' AND NOT oci_ce_candidate.evidence_current(root) THEN
+    RAISE EXCEPTION 'OCI recording evidence not current';
+  END IF;
   IF root.event_count <> proposal.expected_count OR root.head_hash IS DISTINCT FROM proposal.expected_head
       OR NOT oci_ce_candidate.transition_allowed(root.state, proposal.decision) THEN
     RAISE EXCEPTION 'OCI checkpoint changed or transition forbidden';
@@ -447,6 +563,9 @@ BEGIN
         AND e.sequence = root.event_count AND e.event_hash = resolved
         AND e.decision = 'adopted' AND e.consent_hash = grant_hash
   ) THEN RAISE EXCEPTION 'OCI no exact subsequent reconsideration'; END IF;
+  IF NOT oci_ce_candidate.evidence_current(root) THEN
+    RAISE EXCEPTION 'OCI resolution evidence not current';
+  END IF;
   IF oci_ce_candidate.current_consent_hash(root.organization_id,root.workbook_id) IS DISTINCT FROM grant_hash THEN
     RAISE EXCEPTION 'OCI resolution consent not current';
   END IF;
@@ -579,9 +698,17 @@ BEGIN
     WHERE e.organization_id = root.organization_id AND e.subject_id = root.id
       AND e.sequence = root.event_count AND e.event_hash = root.head_hash;
   IF current_grant IS DISTINCT FROM event_grant THEN RETURN 'consent_unestablished'; END IF;
+  IF NOT oci_ce_candidate.evidence_current(root) THEN RETURN 'evidence_unestablished'; END IF;
   RETURN 'authority_unestablished';
 END
 $fn$;
+
+CREATE TRIGGER oci_evidence_bundle_immutable BEFORE UPDATE OR DELETE ON oci_ce_candidate.evidence_bundles
+FOR EACH ROW EXECUTE FUNCTION oci_ce_candidate.reject_mutation();
+CREATE TRIGGER oci_evidence_bundle_no_truncate BEFORE TRUNCATE ON oci_ce_candidate.evidence_bundles
+FOR EACH STATEMENT EXECUTE FUNCTION oci_ce_candidate.reject_mutation();
+ALTER TABLE oci_ce_candidate.evidence_bundles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE oci_ce_candidate.evidence_bundles FORCE ROW LEVEL SECURITY;
 
 REVOKE ALL ON ALL TABLES IN SCHEMA oci_ce_candidate FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA oci_ce_candidate FROM PUBLIC;
