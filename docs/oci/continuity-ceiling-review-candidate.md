@@ -67,3 +67,20 @@ Current state: proposal, internal challenge only. No runtime test, independent r
 - Remaining CE-02: inventory web/results/email/other export consumers, classify each recommendation as general guidance or evidence-linked, reconcile versioned recommendation identity and actual payloads, bind findings to assessment/evidence/adoption, pass exact rendered set through a publication gate, reject mismatched or missing proof, and verify rendered output. Preserve frozen score math. The current PDF mapper also defaults missing burden score to 50; audit display and narrative consumers before changing this separate data-truth defect.
 - CE-03 onwards: architecture review required before implementing new lifecycle or runtime contracts. No additional canonical claims or P5 work.
 - Historical PR checks showed branch naming failure, several successes and multiple pending runs; no independent review. Results on old head do not qualify new head. No local tests executed in connector session.
+
+
+## Increment 3 — bounded recommendation candidate projection (2026-12-20)
+
+The scoring profile, PDF planning suggestions and evidence-derived findings are distinct products of computation. The web results surface (ICRAProfile) now labels its cross-dimensional outputs assessment signals and its next steps optional self-assessment guidance. This is an English-copy correction in the existing surface; complete localization and rendering qualification remain open. The email-results handler sends a link rather than rendering recommendations itself; the result and profile APIs and downstream consumers still need a complete census.
+
+A new server-side pure candidate projection in lib/icra/traceability/recommendationCandidates.ts derives findings from the supplied scoring trace and reviewer evidence inputs, maps exact finding-rule IDs to neutral action titles, and passes the actual projected ID set to the traceability builder. It binds the draft to the canonical substantive scoring payload hash, returns immutable supporting finding references, refuses unknown IDs, and never accepts caller-provided findings, arbitrary recommendation text or adoption state. Empty evidence yields no evidence-linked recommendations. Legacy rec_* and independently generated PDF copy are not silently aliased to the candidate catalog. No scoring core changes.
+
+Adversarial review (internal source inspection only):
+- Cross-assessment replay: assessment ID is carried in the canonical scoring digest. A hash is not a signature or proof of evidence origin.
+- Orphans: exact generated candidate set is checked; this does not prove that any downstream rendered set equals it.
+- Missing evidence: no finding-backed candidate can be generated solely from band or commercial CTA.
+- Adoption spoof: result is always draft_only; supplied reviewer evidence is not itself authenticated, authorized or validated by this pure function.
+- Catalogue drift: unrecognized finding-rule ID refuses generation rather than silently inventing a mapping.
+- Integrity: detached snapshots; no trusted persisted receipt, tenant scope, durable adoption or publication authority is established.
+
+CE-02 exit still requires verified evidence custody and institutionally authorized publication, integration and rendered-output tests across actual consumers. The new projection intentionally is not wired into production report routes; no schema, adoption transitions, external legal claims, scoring, P5 or commercial gates change. CE-03 must bind institution scope, candidate content/version, decision authority, consent status and monotonic event history to adoption; withdrawal or supersession must invalidate future publication. A proposed decision model is subject to architecture challenge before runtime implementation. An independent exact-head review and execution of the scoped and required CI suites remain outstanding.
