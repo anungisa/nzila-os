@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  hashDecisionSubject, hashDecisionEvent, inspectDecisionLineage,
-  type DecisionSubject, type DecisionEvent,
+  hashDecisionSubject, hashDecisionEvent, inspectDecisionLineage, inspectReconstructionCoverage,
+  type DecisionSubject, type DecisionEvent, type DecisionSourceStatus,
 } from '../../traceability/decisionLineage';
 
 const subject: DecisionSubject = {
@@ -80,5 +80,49 @@ describe('OCI decision lineage structural replay (never publication authority)',
     expect(inspect([a, { ...b, replacementCandidateHash: subject.candidateHash }]).status).toBe('invalid');
     expect(inspect([a, { ...b, replacementCandidateHash: 'c'.repeat(64) }])).toMatchObject({ status: 'structurally_consistent', state: 'superseded', publicationAuthorized: false });
     expect(inspect([{ ...a, approved: true } as DecisionEvent]).status).toBe('invalid');
+  });
+});
+
+describe('OCI reconstruction source coverage (not substantive verification)', () => {
+  const a = event('adopted');
+  const checkpoint = { count: 1, headHash: hashDecisionEvent(a) };
+  const available: DecisionSourceStatus[] = [
+    { subjectHash: a.subjectHash, kind: 'evidence_bundle', ref: subject.evidenceBundleHash, availability: 'available' },
+    { subjectHash: a.subjectHash, kind: 'authority', ref: a.authorityRef, availability: 'available' },
+    { subjectHash: a.subjectHash, kind: 'consent', ref: a.consentRef, availability: 'available' },
+    { subjectHash: a.subjectHash, kind: 'decision', ref: a.decisionRef, availability: 'available' },
+    { subjectHash: a.subjectHash, kind: 'rationale', ref: a.rationaleRef, availability: 'available' },
+    { subjectHash: a.subjectHash, kind: 'instrument', ref: a.instrumentRef, availability: 'available' },
+  ];
+
+  it('reports complete reference coverage without asserting reconstruction or publication', () => {
+    expect(inspectReconstructionCoverage(subject, [a], checkpoint, asOf, available)).toMatchObject({
+      status: 'references_available', reconstructionVerified: false, publicationAuthorized: false, gaps: [],
+    });
+  });
+
+  it('distinguishes unavailable, contested, revoked and missing records', () => {
+    const inventory = available.filter((s) => s.kind !== 'rationale').map((s): DecisionSourceStatus => ({
+      ...s, availability: s.kind === 'authority' ? 'revoked' : s.kind === 'instrument' ? 'contested' :
+        s.kind === 'decision' ? 'inaccessible' : s.availability,
+    }));
+    const result = inspectReconstructionCoverage(subject, [a], checkpoint, asOf, inventory);
+    expect(result).toMatchObject({ status: 'reference_gaps', reconstructionVerified: false, publicationAuthorized: false });
+    if (result.status !== 'reference_gaps') throw new Error('expected gaps');
+    expect(result.gaps.map((g) => [g.kind, g.availability])).toEqual([
+      ['authority', 'revoked'], ['decision', 'inaccessible'], ['rationale', 'missing'], ['instrument', 'contested'],
+    ]);
+  });
+
+  it('refuses inconsistent lineage, duplicate records and cross-subject inventory', () => {
+    expect(inspectReconstructionCoverage(subject, [], checkpoint, asOf, available).status).toBe('invalid');
+    expect(inspectReconstructionCoverage(subject, [a], checkpoint, asOf, [...available, available[0]!]).status).toBe('invalid');
+    expect(inspectReconstructionCoverage(subject, [a], checkpoint, asOf, [{ ...available[0]!, subjectHash: 'c'.repeat(64) }]).status).toBe('invalid');
+  });
+
+  it('does not mistake an empty history for a successful reconstruction', () => {
+    expect(inspectReconstructionCoverage(subject, [], { count: 0, headHash: null }, asOf, [])).toMatchObject({
+      status: 'no_decisions', reconstructionVerified: false, publicationAuthorized: false,
+    });
   });
 });
