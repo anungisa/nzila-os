@@ -338,3 +338,29 @@ A separate Python standard-library-only restore program consumes the existing ma
 At c3158b4b, exact-head job 156265144336 passed 167/167 tests across seventeen suites and R51–55 regression passed (156265144691). Native runtime security and invitation/revocation jobs passed; combined source provenance, native acceptance, full regression, HTTP/browser acceptance and supply-chain gates did not pass. No release approval follows.
 
 The additive offline verification mode reuses manifest validation and compares a quiescent restored directory with a separately retained checkpoint without the original bundle. Exact bounded directory membership and file types, payload lengths and hashes, and exact receipt values must match. It refuses symlink substitution at the destination root, payload directories and files; no writes, receipt promotion or automatic repair. The checkpoint remains externally authenticated by the institution; filesystem races and checkpoint substitution remain explicit limitations. A receipt is reproducible data, not proof of actor identity, timing, custody, semantic reconstruction or operational continuity. Seven new cases expand the exact-head target to 174. Independent institution-controlled export, key custody, encrypted transport, semantic reconstruction, actual disconnected exercise and combined-schema/source-plan qualification remain open. No scoring, production route, migration, merge, deployment or independent verdict.
+
+
+## C01.5 — single-recipient institution-controlled encrypted custody
+
+The parent 5a93cf61 readback qualification was still running at preparation.
+A child feature branch preserves that exact-head run without cancellation.
+The new optional POSIX path delegates encryption to the locally installed
+GnuPG runtime, not a custom crypto algorithm. It binds a separately confirmed
+full encryption-key fingerprint, disables automatic remote key discovery,
+uses a local keyring and a bounded single-recipient integrity-protected
+OpenPGP profile (AES-256 on encryption, exact decryption key and successful
+MDC status on decrypt). Dedicated status and output pipes are bounded and
+time-limited; human GnuPG diagnostics are not emitted. Plaintext is verified
+against the independent checkpoint before encryption and again after
+successful decryption, before restoration. No intermediate plaintext file,
+key generation or automatic overwrite is introduced. Eleven synthetic
+GnuPG integration cases cover public-only encryption and private restore,
+wrong recipient, missing key, modified/truncated ciphertext, wrong scope,
+plaintext substitution, overwrite refusal, invalid key pin and invalid
+source commitment. A dedicated exact-head CI job refuses missing test counts.
+Local GnuPG command/profile smoke test used throwaway keys; full new source
+qualification is separate. Trusted local runtime/filesystem, independent
+fingerprint and checkpoint authentication, institution-managed key custody,
+memory/swap, plaintext-at-rest protection, actual recovery and semantic
+validation, quorum, rotation, revocation and production export authorization
+remain residual gates. No independent verdict, merge or production activation.
