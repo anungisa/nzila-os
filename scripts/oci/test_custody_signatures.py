@@ -643,6 +643,80 @@ class SignatureTests(unittest.TestCase):
         opened,_,prepared=self.revocation_fixture()
         opened.previous_revocation_checkpoint=prepared.destination;opened.previous_revocation_hash=opened.revocation_hash
         with self.assertRaises(ValueError):q.open_release(opened,PIN,require_revocation=True)
+    def fork_fixture(self):
+        import shutil
+        left=self.replay_fixture()
+        right=self.dir/"rival";shutil.copytree(left.transport,right)
+        self.r["authorityRef"]="rival-minute";self.save()
+        old=self.role_sign("rival-old",self.keys[:2]);self.sign(self.keys[1:3])
+        terminal=right/"0002"
+        (terminal/"publication.json").write_bytes(self.publication.read_bytes())
+        for role,sigs in (("previous",old),("current",self.args.publication_signature)):
+            for i,sig in enumerate(sigs,1):(terminal/role/("signature-%d.sig"%i)).write_bytes(sig.read_bytes())
+        index=core.parse_json((right/"index.json").read_bytes())
+        index["publications"][-1]=self.args.publication_hash
+        (right/"index.json").write_bytes(core.json_bytes(index))
+        policy,policy_hash=self.make_role("adjudicator",self.keys[6:9])
+        args=SimpleNamespace(left_transport=left.transport,left_index_hash=left.transport_hash,
+                 left_publication_hash=left.final_publication_hash,left_policy_hash=left.final_policy_hash,
+                 right_transport=right,right_index_hash=core.sha((right/"index.json").read_bytes()),
+                 right_publication_hash=self.args.publication_hash,right_policy_hash=self.args.signing_policy_hash,
+                 genesis_policy_hash=left.genesis_policy_hash,adjudicator_policy=policy,
+                 adjudicator_policy_hash=policy_hash,adjudicator_public_keys=self.pub,
+                 mandate_ref="preexisting-constitution",decision=self.dir/"fork.json",destination=self.dir/"dossier")
+        a=q.fork_branch(args,PIN,"left",self.dir/"left-test.sqlite")
+        b=q.fork_branch(args,PIN,"right",self.dir/"right-test.sqlite")
+        decision={"version":"1.0.0","purpose":"oci-publication-fork-adjudication","checkpoint":PIN,
+                  "genesisPolicyHash":args.genesis_policy_hash,"adjudicatorPolicyHash":policy_hash,
+                  "mandateRef":args.mandate_ref,"incidentRef":"split-1","authorityRef":"adjudication-minute",
+                  "commonSequence":1,"commonAnchor":index["publications"][0],
+                  "branches":sorted([a[0],b[0]],key=lambda item:item["publicationHash"]),
+                  "selectedPublicationHash":a[0]["publicationHash"]}
+        self.sign_fork(args,decision)
+        return args,decision
+    def sign_fork(self,args,decision,keys=None):
+        args.decision.write_bytes(core.json_bytes(decision));args.decision_hash=core.sha(args.decision.read_bytes())
+        paths=[]
+        for i,key in enumerate(keys or self.keys[6:8]):
+            path=self.dir/("fork-sig-%d"%i);path.unlink(missing_ok=True)
+            self.gpg(self.homes[key],"--pinentry-mode","loopback","--passphrase","","--local-user",key+"!",
+                     "--digest-algo","SHA256","--output",str(path),"--detach-sign",str(args.decision))
+            paths.append(path)
+        args.adjudicator_signature=paths
+    def test_fork_adjudication_preserves_both_branches(self):
+        args,decision=self.fork_fixture();q.adjudicate_fork(args,PIN)
+        receipt=core.parse_json((args.destination/"receipt.json").read_bytes())
+        self.assertFalse(receipt["authorityActivated"])
+        self.assertEqual(receipt["selectedPublicationHash"],decision["selectedPublicationHash"])
+        self.assertTrue((args.destination/"left.sqlite").exists())
+        self.assertTrue((args.destination/"right.sqlite").exists())
+    def test_fork_adjudication_missing_branch_refused(self):
+        args,decision=self.fork_fixture();decision["branches"]=decision["branches"][:1]
+        self.sign_fork(args,decision)
+        with self.assertRaises(ValueError):q.adjudicate_fork(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_fork_adjudication_nondivergent_refused(self):
+        args,_=self.fork_fixture()
+        for suffix in ("transport","index_hash","publication_hash","policy_hash"):
+            setattr(args,"right_"+suffix,getattr(args,"left_"+suffix))
+        with self.assertRaises(ValueError):q.adjudicate_fork(args,PIN)
+    def test_fork_adjudication_wrong_ancestor_refused(self):
+        args,decision=self.fork_fixture();decision["commonAnchor"]="d"*64;self.sign_fork(args,decision)
+        with self.assertRaises(ValueError):q.adjudicate_fork(args,PIN)
+    def test_fork_adjudication_branch_signer_overlap_refused(self):
+        args,decision=self.fork_fixture()
+        args.adjudicator_policy,args.adjudicator_policy_hash=self.make_role("overlap",self.keys[:3])
+        decision["adjudicatorPolicyHash"]=args.adjudicator_policy_hash
+        self.sign_fork(args,decision,self.keys[:2])
+        with self.assertRaises(ValueError):q.adjudicate_fork(args,PIN)
+    def test_fork_adjudication_missing_quorum_refused(self):
+        args,_=self.fork_fixture();args.adjudicator_signature=args.adjudicator_signature[:1]
+        with self.assertRaises(ValueError):q.adjudicate_fork(args,PIN)
+    def test_fork_adjudication_existing_dossier_untouched(self):
+        args,_=self.fork_fixture();args.destination.mkdir()
+        (args.destination/"keep").write_bytes(b"keep")
+        with self.assertRaises(OSError):q.adjudicate_fork(args,PIN)
+        self.assertEqual((args.destination/"keep").read_bytes(),b"keep")
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()

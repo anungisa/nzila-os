@@ -974,6 +974,95 @@ def open_release(args,checkpoint,require_revocation=False):
         print("Historical candidate only. Revocation freshness and lawful adoption remain unverified.")
 
 
+def fork_branch(args,checkpoint,side,store):
+    transport=getattr(args,side+"_transport")
+    anchor=getattr(args,side+"_publication_hash")
+    policy=getattr(args,side+"_policy_hash")
+    replay_publications(SimpleNamespace(transport=transport,transport_hash=getattr(args,side+"_index_hash"),
+          genesis_policy_hash=args.genesis_policy_hash,final_policy_hash=policy,final_publication_hash=anchor,
+          destination=store,local_store=None,local_publication_hash=None,local_policy_hash=None),checkpoint)
+    snapshot=custody_publication.checkpoint_history(core,store,anchor,checkpoint_pin(checkpoint),policy,history_commitment)
+    digest=release_transport_digest(SimpleNamespace(transport=transport,publication_store=store,
+                  final_publication_hash=anchor,final_policy_hash=policy),checkpoint)
+    entries=custody_publication.evidence_snapshot(core,store,anchor,checkpoint_pin(checkpoint),policy,history_commitment)
+    recovery=set();signers=set();compromised=set();records={}
+    for _,_,evidence in entries:
+        files=core.parse_json(evidence)
+        for name,encoded in files.items():
+            if name.startswith("history/"):
+                record=inspect_record(core.parse_json(base64.b64decode(encoded,validate=True)),checkpoint)
+                records[name[8:-5]]=record
+                recovery.update(record["keys"]+record["retiredKeys"])
+            elif re.fullmatch(r"(current|previous|emergency|successor)/policy\.json",name):
+                signing=core.parse_json(base64.b64decode(encoded,validate=True))
+                signers.update(signing["signers"])
+    for record in records.values():
+        if record["change"]=="compromise_replacement":
+            predecessor=records[record["previousRecordHash"]]
+            compromised.update(set(predecessor["keys"])-set(record["keys"]))
+    terminal=core.parse_json(entries[-1][1])
+    return {"publicationHash":anchor,"signingPolicyHash":policy,"transportHash":digest},snapshot,signers,recovery,compromised,set(records[terminal["custodyHead"]]["keys"])
+
+
+def adjudicate_fork(args,checkpoint):
+    """Preserve both independently replayed branches; no authority activation."""
+    core.require(all(core.digest(x) for x in (args.genesis_policy_hash,args.decision_hash,args.adjudicator_policy_hash))
+                 and core.ref(args.mandate_ref))
+    raw=core.read_regular(args.decision,core.MAX_CHECKPOINT)
+    core.require(core.sha(raw)==args.decision_hash)
+    decision=core.parse_json(raw)
+    core.require(core.exact(decision,"version purpose checkpoint genesisPolicyHash adjudicatorPolicyHash mandateRef incidentRef authorityRef commonSequence commonAnchor branches selectedPublicationHash")
+                 and decision["version"]=="1.0.0" and decision["purpose"]=="oci-publication-fork-adjudication"
+                 and decision["checkpoint"]==checkpoint_pin(checkpoint)
+                 and decision["genesisPolicyHash"]==args.genesis_policy_hash
+                 and decision["adjudicatorPolicyHash"]==args.adjudicator_policy_hash
+                 and decision["mandateRef"]==args.mandate_ref and core.ref(decision["incidentRef"])
+                 and core.ref(decision["authorityRef"]) and type(decision["commonSequence"]) is int
+                 and core.digest(decision["commonAnchor"]) and core.digest(decision["selectedPublicationHash"]))
+    with tempfile.TemporaryDirectory(prefix=".oci-fork-",dir=args.destination.parent) as directory:
+        root=Path(directory)
+        left=fork_branch(args,checkpoint,"left",root/"left.sqlite")
+        right=fork_branch(args,checkpoint,"right",root/"right.sqlite")
+        comparison=custody_publication.compare_checkpoints(core,left[1],right[1])
+        core.require(comparison["status"]=="divergent" and comparison["commonSequence"]>0
+                     and decision["commonSequence"]==comparison["commonSequence"]
+                     and decision["commonAnchor"]==comparison["commonAnchor"])
+        descriptors=sorted([left[0],right[0]],key=lambda item:item["publicationHash"])
+        core.require(decision["branches"]==descriptors and decision["selectedPublicationHash"] in
+                     {item["publicationHash"] for item in descriptors})
+        selected=left if decision["selectedPublicationHash"]==left[0]["publicationHash"] else right
+        # A compromise recorded on either branch must not be silently ignored.
+        core.require(not selected[5].intersection(left[4]|right[4]))
+        policy=core.read_regular(args.adjudicator_policy,core.MAX_CHECKPOINT)
+        public=core.read_regular(args.adjudicator_public_keys,custody_signatures.MAX_KEYRING)
+        core.require(type(args.adjudicator_signature) is list and 2<=len(args.adjudicator_signature)<=3)
+        signatures=[core.read_regular(path,custody_signatures.MAX_SIGNATURE) for path in args.adjudicator_signature]
+        core.write_exclusive(root/"policy.json",policy);core.write_exclusive(root/"public.gpg",public)
+        signature_paths=[]
+        for i,data in enumerate(signatures,1):
+            path=root/("signature-%d.sig"%i);core.write_exclusive(path,data);signature_paths.append(path)
+        signers,keys=custody_signatures.load_policy(core,fingerprint,checkpoint_pin,
+                   SimpleNamespace(signing_policy=root/"policy.json",signing_policy_hash=args.adjudicator_policy_hash,
+                                   signing_public_keys=root/"public.gpg"),checkpoint,sorted(left[3]|right[3]))
+        core.require(not set(signers).intersection(left[2]|right[2]))
+        custody_signatures.verify_detached(core,keys,signers,raw,signature_paths)
+        core.write_exclusive(root/"decision.json",raw)
+        receipt=core.json_bytes({"version":"1.0.0","status":"fork_adjudication_candidate",
+                "decisionHash":args.decision_hash,"commonAnchor":comparison["commonAnchor"],
+                "branches":descriptors,"selectedPublicationHash":decision["selectedPublicationHash"],
+                "leftJournalHash":core.sha(core.read_regular(root/"left.sqlite",custody_publication.MAX_DB)),
+                "rightJournalHash":core.sha(core.read_regular(root/"right.sqlite",custody_publication.MAX_DB)),
+                "authorityActivated":False,"releaseStateReconciled":False,"institutionalAuthorityVerified":False})
+        # Exclusive dossier; completion marker last. Never replace a journal
+        # or discard a losing history. An interrupted dossier is incomplete.
+        args.destination.mkdir(mode=0o700)
+        for path in root.iterdir():
+            os.link(path,args.destination/path.name)
+        core.write_exclusive(args.destination/"receipt.json",receipt)
+    print("Signed fork adjudication candidate preserved: "+args.decision_hash)
+    print("Both histories retained. No journal adoption, release-state reconciliation or authority activation performed.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="mode", required=True)
@@ -1095,6 +1184,21 @@ def main():
     prepare.add_argument("--previous-revocation-checkpoint",type=Path)
     prepare.add_argument("--previous-revocation-hash")
     prepare.add_argument("--destination",required=True,type=Path)
+    fork=commands.add_parser("adjudicate-fork")
+    fork.add_argument("--checkpoint",required=True,type=Path)
+    fork.add_argument("--genesis-policy-hash",required=True)
+    for side in ("left","right"):
+        fork.add_argument("--"+side+"-transport",required=True,type=Path)
+        for suffix in ("index-hash","publication-hash","policy-hash"):
+            fork.add_argument("--"+side+"-"+suffix,required=True)
+    fork.add_argument("--decision",required=True,type=Path)
+    fork.add_argument("--decision-hash",required=True)
+    fork.add_argument("--mandate-ref",required=True)
+    fork.add_argument("--adjudicator-policy",required=True,type=Path)
+    fork.add_argument("--adjudicator-policy-hash",required=True)
+    fork.add_argument("--adjudicator-public-keys",required=True,type=Path)
+    fork.add_argument("--adjudicator-signature",required=True,type=Path,action="append")
+    fork.add_argument("--destination",required=True,type=Path)
     args = parser.parse_args()
     os.umask(0o077)
     try:
@@ -1123,6 +1227,8 @@ def main():
             open_release(args,checkpoint,require_revocation=True)
         elif args.mode == "prepare-revocation-checkpoint":
             prepare_revocation_checkpoint(args,checkpoint)
+        elif args.mode == "adjudicate-fork":
+            adjudicate_fork(args,checkpoint)
         elif args.mode == "publish":
             core.require(args.history is not None and all(getattr(args,name,None) is not None for name in SIGNATURE_OPTIONS))
             digest=publish_with_evidence(args,checkpoint)

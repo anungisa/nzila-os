@@ -569,3 +569,35 @@ stale independently supplied pin can still hide a later checkpoint.
 External trusted freshness, fork detection across custodians and legal
 authority are required. Revocation cannot retract ciphertext or plaintext
 already held by a recipient.
+
+
+## Distributed publication fork adjudication candidate
+
+Use adjudicate-fork with checkpoint, independently authenticated
+genesis-policy-hash, left/right-transport, left/right-index-hash,
+left/right-publication-hash, left/right-policy-hash, decision/hash,
+mandate-ref, adjudicator-policy/hash, adjudicator-public-keys, repeated
+adjudicator-signature and destination. The two complete branches are
+independently replayed; a common nonempty prefix and actual divergence
+are mandatory. The signed decision has exact fields version=1.0.0,
+purpose=oci-publication-fork-adjudication, checkpoint, genesisPolicyHash,
+adjudicatorPolicyHash, mandateRef, incidentRef, authorityRef,
+commonSequence, commonAnchor, branches (sorted descriptors of exact
+publicationHash, signingPolicyHash and whole-package transportHash)
+and selectedPublicationHash. Independent adjudicator quorum must be
+disjoint from declared historical signer and recovery fingerprints on
+both branches. Selected custody keys reported compromised on either
+branch are refused. The adjudicator policy pin and mandate reference
+must have been independently established before the dispute; the
+program cannot prove constitutional competence or discover hidden branches.
+
+The exclusive output dossier contains both replayed journals, decision,
+adjudicator policy/keyring and signatures. Receipt is written last,
+identifies both histories and selected candidate, and expressly denies
+authority activation and release-state reconciliation. Incomplete
+dossiers must not be used. Neither original history is mutated or
+discarded. This is a bounded two-branch adjudication evidence profile,
+not consensus, automatic fork healing, or a new authoritative journal.
+A further governed convergence event must retain all competing evidence,
+resolve signing/recovery conflicts and release revocations, and be
+independently accepted before any operational adoption.
