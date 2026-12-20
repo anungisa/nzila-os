@@ -168,6 +168,21 @@ function computeChainIntegrity(
 }
 
 /**
+ * The receipt owns a detached JSON-compatible object graph. Do not freeze
+ * caller-owned findings or shared catalogue references as a side effect.
+ */
+function immutableSnapshot<T>(value: T): T {
+  const snapshot = structuredClone(value);
+  function freezeTree(node: unknown): void {
+    if (node === null || typeof node !== 'object' || Object.isFrozen(node)) return;
+    for (const child of Object.values(node)) freezeTree(child);
+    Object.freeze(node);
+  }
+  freezeTree(snapshot);
+  return snapshot;
+}
+
+/**
  * Build a version-pinned, append-only traceability record from a scoring trace
  * and its derived findings. Pure and deterministic; contains no PII.
  *
@@ -182,7 +197,8 @@ export function buildTraceabilityRecord(
   findings: readonly Finding[],
   surfacedRecommendationIds?: ReadonlySet<string>,
 ): TraceabilityRecord {
-  const findingCitations = deriveFindingCitations(findings);
+  const snapshot = immutableSnapshot(findings);
+  const findingCitations = immutableSnapshot(deriveFindingCitations(snapshot));
   return Object.freeze({
     assessmentId,
     scoringVersion: trace.scoringVersion,
@@ -190,10 +206,10 @@ export function buildTraceabilityRecord(
     obligationTaxonomyVersion: OBLIGATION_TAXONOMY_VERSION,
     consequenceModelVersion: CONSEQUENCE_MODEL_VERSION,
     sourceInstrumentCatalogueVersion: SOURCE_INSTRUMENT_CATALOGUE_VERSION,
-    findings,
+    findings: snapshot,
     findingCitations,
     chainIntegrity: computeChainIntegrity(
-      findings,
+      snapshot,
       findingCitations,
       surfacedRecommendationIds ?? null,
     ),
