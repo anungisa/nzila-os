@@ -64,7 +64,7 @@ export function hashOperationalDependencyMap(map: OperationalDependencyMap): str
     map.nodes.map((node) => [node.id, node.kind, node.baseline, node.complete, node.requires])]);
 }
 
-function refuse(reason: Extract<OperationalDisruptionProjection, { status: 'invalid' }>['reason']): OperationalDisruptionProjection {
+function refuse(reason: Extract<OperationalDisruptionProjection, { status: 'invalid' }>['reason']): Extract<OperationalDisruptionProjection,{status:'invalid'}> {
   return Object.freeze({ status: 'invalid', reason, observed: false });
 }
 
@@ -77,10 +77,15 @@ function or(left: Availability, right: Availability): Availability {
   return left === 'unavailable' && right === 'unavailable' ? 'unavailable' : 'unknown';
 }
 
-export function projectOperationalDisruption(
+export type OperationalResourceProjection =
+  | Extract<OperationalDisruptionProjection,{status:'invalid'}>
+  | (Extract<OperationalDisruptionProjection,{status:'hypothetical'}> & {readonly resources:readonly ProjectedService[]});
+
+/** Same validated dependency evaluation, with resource-level results for recovery planning. */
+export function projectOperationalResources(
   map: OperationalDependencyMap,
   scenario: DisruptionScenario,
-): OperationalDisruptionProjection {
+): OperationalResourceProjection {
   if (!exactKeys(map, ['institutionId', 'workbookId', 'nodes']) ||
       !isId(map.institutionId) || !isId(map.workbookId) ||
       !Array.isArray(map.nodes) || map.nodes.length === 0 || map.nodes.length > 500) {
@@ -159,5 +164,13 @@ export function projectOperationalDisruption(
     status: 'hypothetical', mapHash,
     scenarioHash: digest([OPERATIONAL_DEPENDENCY_VERSION, 'scenario', mapHash, [...failed].sort(lexical)]),
     observed: false, services: Object.freeze(services),
+    resources: Object.freeze([...resolved.entries()].sort(([a],[b])=>lexical(a,b)).map(([id,availability])=>Object.freeze({id,availability}))),
   });
+}
+
+/** Preserve the original service-only projection contract and scenario digest. */
+export function projectOperationalDisruption(map:OperationalDependencyMap,scenario:DisruptionScenario):OperationalDisruptionProjection {
+  const p=projectOperationalResources(map,scenario);
+  if(p.status==='invalid')return p;
+  return Object.freeze({status:p.status,mapHash:p.mapHash,scenarioHash:p.scenarioHash,observed:p.observed,services:p.services});
 }
