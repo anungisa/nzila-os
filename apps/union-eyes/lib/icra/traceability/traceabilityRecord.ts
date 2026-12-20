@@ -28,6 +28,7 @@ import { isAtLeast } from '../evidence-strength/evidenceTaxonomy';
 import type { Finding } from '../findings/finding';
 
 export interface ChainIntegrity {
+  readonly findingIdsAreUnique: boolean;
   readonly everyFindingHasEvidence: boolean;
   readonly everyFindingHasConfidence: boolean;
   readonly everyFindingHasObligation: boolean;
@@ -115,6 +116,7 @@ function computeChainIntegrity(
   findingCitations: readonly FindingCitations[],
   surfacedRecommendationIds: ReadonlySet<string> | null,
 ): ChainIntegrity {
+  const findingIdsAreUnique = new Set(findings.map((f) => f.findingId)).size === findings.length;
   const everyFindingHasEvidence = findings.every((f) => f.evidenceLevel != null);
   const everyFindingHasConfidence = findings.every((f) => f.confidence != null);
   const everyFindingHasObligation = findings.every((f) => f.obligationClasses.length >= 1);
@@ -137,7 +139,7 @@ function computeChainIntegrity(
   const evidenceByFinding = new Map(findings.map((f) => [f.findingId, f.evidenceLevel]));
   const everyAssertedCitationMeetsEvidenceFloor = findingCitations.every((fc) => {
     const evidence = evidenceByFinding.get(fc.findingId);
-    if (evidence == null) return true;
+    if (evidence == null) return false;
     return fc.citations.every((c) =>
       c.assertion === 'asserted'
         ? isAtLeast(evidence, ASSERTION_FLOOR_BY_KIND[c.kind])
@@ -146,6 +148,7 @@ function computeChainIntegrity(
   });
 
   return Object.freeze({
+    findingIdsAreUnique,
     everyFindingHasEvidence,
     everyFindingHasConfidence,
     everyFindingHasObligation,
@@ -155,6 +158,7 @@ function computeChainIntegrity(
     everySurfacedRecommendationHasFinding,
     everyAssertedCitationMeetsEvidenceFloor,
     intact:
+      findingIdsAreUnique &&
       everyFindingHasEvidence &&
       everyFindingHasConfidence &&
       everyFindingHasObligation &&
@@ -197,6 +201,9 @@ export function buildTraceabilityRecord(
   findings: readonly Finding[],
   surfacedRecommendationIds?: ReadonlySet<string>,
 ): TraceabilityRecord {
+  if (assessmentId !== trace.assessmentId) {
+    throw new Error('OCI_TRACE_ASSESSMENT_MISMATCH');
+  }
   const snapshot = immutableSnapshot(findings);
   const findingCitations = immutableSnapshot(deriveFindingCitations(snapshot));
   return Object.freeze({
