@@ -111,7 +111,7 @@ describe('OCI offline independent readback',()=>{
   it('rejects extra files, directories and missing payloads',()=>{
     const f=fixture();expect(f.run().status).toBe(0);
     const extra=join(f.dest,'extra.txt');writeFileSync(extra,'extra');expect(f.verify().status).not.toBe(0);unlinkSync(extra);
-    const dir=join(f.dest,'payloads','extra');mkdirSync(dir);expect(f.verify().status).not.toBe(0);rmSync(dir);
+    const dir=join(f.dest,'payloads','extra');mkdirSync(dir);expect(f.verify().status).not.toBe(0);rmSync(dir,{recursive:true});
     unlinkSync(join(f.dest,'payloads',f.bundle.manifest.entries[0]!.path));expect(f.verify().status).not.toBe(0);
   });
   it('refuses symlink substitution at payload and directory boundaries even when bytes match',()=>{

@@ -338,3 +338,83 @@ A separate Python standard-library-only restore program consumes the existing ma
 At c3158b4b, exact-head job 156265144336 passed 167/167 tests across seventeen suites and R51–55 regression passed (156265144691). Native runtime security and invitation/revocation jobs passed; combined source provenance, native acceptance, full regression, HTTP/browser acceptance and supply-chain gates did not pass. No release approval follows.
 
 The additive offline verification mode reuses manifest validation and compares a quiescent restored directory with a separately retained checkpoint without the original bundle. Exact bounded directory membership and file types, payload lengths and hashes, and exact receipt values must match. It refuses symlink substitution at the destination root, payload directories and files; no writes, receipt promotion or automatic repair. The checkpoint remains externally authenticated by the institution; filesystem races and checkpoint substitution remain explicit limitations. A receipt is reproducible data, not proof of actor identity, timing, custody, semantic reconstruction or operational continuity. Seven new cases expand the exact-head target to 174. Independent institution-controlled export, key custody, encrypted transport, semantic reconstruction, actual disconnected exercise and combined-schema/source-plan qualification remain open. No scoring, production route, migration, merge, deployment or independent verdict.
+
+
+## C01.5 — single-recipient institution-controlled encrypted custody
+
+The parent 5a93cf61 readback qualification was still running at preparation.
+A child feature branch preserves that exact-head run without cancellation.
+The new optional POSIX path delegates encryption to the locally installed
+GnuPG runtime, not a custom crypto algorithm. It binds a separately confirmed
+full encryption-key fingerprint, disables automatic remote key discovery,
+uses a local keyring and a bounded single-recipient integrity-protected
+OpenPGP profile (AES-256 on encryption, exact decryption key and successful
+MDC status on decrypt). Dedicated status and output pipes are bounded and
+time-limited; human GnuPG diagnostics are not emitted. Plaintext is verified
+against the independent checkpoint before encryption and again after
+successful decryption, before restoration. No intermediate plaintext file,
+key generation or automatic overwrite is introduced. Eleven synthetic
+GnuPG integration cases cover public-only encryption and private restore,
+wrong recipient, missing key, modified/truncated ciphertext, wrong scope,
+plaintext substitution, overwrite refusal, invalid key pin and invalid
+source commitment. A dedicated exact-head CI job refuses missing test counts.
+Local GnuPG command/profile smoke test used throwaway keys; full new source
+qualification is separate. Trusted local runtime/filesystem, independent
+fingerprint and checkpoint authentication, institution-managed key custody,
+memory/swap, plaintext-at-rest protection, actual recovery and semantic
+validation, quorum, rotation, revocation and production export authorization
+remain residual gates. No independent verdict, merge or production activation.
+
+
+### Inherited readback gate correction
+
+The preserved 5a93cf61 exact-head job 156278556139 executed 174 tests with 173 passing and one failed fixture (EISDIR from rmSync on an empty directory). The test had already confirmed refusal of extra files and directories, but never reached its missing-payload assertion. This child increment changes only the fixture cleanup to recursive removal of its own synthetic temporary directory; all refusal assertions and the 174-test floor remain intact. Parent R51–55 job 156278555910 passed. The corrected inherited suite and separate 11-case GnuPG gate require new exact-head execution. No previous failure is waived.
+
+
+## C01.5 — bounded redundant dual-key recovery
+
+At 98c60e82 exact-head jobs 156280541903 (174/174 across seventeen suites),
+156280542020 (11/11 GnuPG cases), and 156280541684 (R51–55) passed. Combined
+bootstrap/source provenance, full regression, native acceptance and
+HTTP/browser acceptance still failed. The candidate extends the existing
+local GnuPG profile using three nested two-key envelopes, covering all three
+pairs of distinct pinned encryption fingerprints. This is not threshold
+secret sharing or proof of independent custodians. A separately authenticated
+catalog hash pins the full pair inventory, exact scope/coverage checkpoint and
+both ciphertext commitments. Outer unwrap yields only inner ciphertext;
+separate final recovery checks its hash, exact inner key, cryptographic
+integrity and full independent manifest commitment before restoring.
+Twelve synthetic integration cases cover all pairs with separate keyrings,
+single-key refusal, incorrect outer key, duplicate keys, catalog/outer/inner
+tampering, cross-scope replay, pair substitution, overwrite, missing/duplicate
+pair and unverified bundle. Dedicated exact-head gate; no actual custodian,
+live keys or production export. Key aliasing/common control, collusion,
+plaintext creation-stage access, catalog authentication, old-copy retention,
+rotation, revocation, real succession and institutional authorization remain
+explicit residual gates. No scoring change, deployment, merge or independent
+verdict.
+
+
+## C01.5 — versioned cryptographic custody transitions
+
+At 3d6657b0 targeted jobs 156287943869 (174/174), 156287944107 (11/11),
+156287944305 (12/12) and R51–55 156287944227 passed. Combined bootstrap,
+native acceptance, full regression and HTTP/browser acceptance remained
+failed. New additive custody-record preparation inspects the exact three
+outer envelopes and catalogue against the same content checkpoint, pins
+generation, predecessor record hash, current catalog, keys, cumulative
+retired fingerprints and opaque authority reference. Planned/compromise
+replacement changes exactly one fingerprint; full rotation changes three;
+retired keys may not reenter the same pinned lineage. Managed unwrap and
+recover optionally require both a separately authenticated current record
+and its hash, and refuse superseded catalogue/record/inner-envelope use
+against that current pin. Legacy standalone candidate operations remain
+explicitly ungoverned, not production policy. Twelve additional actual
+synthetic GnuPG/record cases expand the quorum gate to 24 (209 total
+targeted OCI tests). No content change, automated authority verification,
+durable compare-and-swap, authenticated record publication, actual
+custodian consent, enforced freshness, historical copy revocation or
+separate institutional review. Independent current anchor distribution,
+fork resolution, actual recovery tests before adoption, key custody
+transition and retention remain mandatory external gates. No destructive
+changes, scoring changes, merge or production activation.

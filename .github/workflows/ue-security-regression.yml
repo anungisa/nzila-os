@@ -6,6 +6,7 @@ on:
       - 'apps/union-eyes/**'
       - 'docs/union-eyes/convergence/remediation/**'
       - 'packages/**'
+      - 'scripts/oci/**'
       - '.github/workflows/ue-security-regression.yml'
   workflow_dispatch:
 
@@ -156,5 +157,62 @@ jobs:
         with:
           name: oci-journal-candidate-${{ github.event.pull_request.head.sha || github.sha }}
           path: artifacts/oci-journal-candidate/
+          if-no-files-found: warn
+          retention-days: 30
+
+  oci-encrypted-custody:
+    name: OCI synthetic offline encrypted custody
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Execute exact-source GnuPG integration
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          mkdir -p artifacts/oci-encrypted-custody
+          gpg --version | head -n 3 > artifacts/oci-encrypted-custody/runtime.txt
+          python3 -I scripts/oci/test_offline_custody.py -v 2>&1 | tee artifacts/oci-encrypted-custody/tests.txt
+          grep -E '^Ran 11 tests? in ' artifacts/oci-encrypted-custody/tests.txt
+          grep -Fx 'OK' artifacts/oci-encrypted-custody/tests.txt
+          printf '%s\n' "$EXPECTED_SHA" > artifacts/oci-encrypted-custody/source-sha.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oci-encrypted-custody-${{ github.event.pull_request.head.sha || github.sha }}
+          path: artifacts/oci-encrypted-custody/
+          if-no-files-found: warn
+          retention-days: 30
+
+  oci-offline-quorum:
+    name: OCI synthetic two-of-three offline recovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Execute exact-source quorum integration
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          mkdir -p artifacts/oci-offline-quorum
+          python3 -I scripts/oci/test_offline_quorum.py -v 2>&1 | tee artifacts/oci-offline-quorum/tests.txt
+          grep -E '^Ran 24 tests? in ' artifacts/oci-offline-quorum/tests.txt
+          grep -Fx 'OK' artifacts/oci-offline-quorum/tests.txt
+          printf '%s\n' "$EXPECTED_SHA" > artifacts/oci-offline-quorum/source-sha.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oci-offline-quorum-${{ github.event.pull_request.head.sha || github.sha }}
+          path: artifacts/oci-offline-quorum/
           if-no-files-found: warn
           retention-days: 30
