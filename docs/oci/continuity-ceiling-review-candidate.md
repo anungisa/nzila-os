@@ -579,3 +579,8 @@ At 5587aca2 all seven targeted jobs passed (370 OCI tests). Added converge-fork:
 ## C01.5 — constitutionally governed local authority epoch candidate
 
 At 3926b7ab all seven targeted jobs passed (378 OCI tests). Added create-authority-epoch, with independently reverified convergence dossier, exact new-policy signed epoch genesis and immutable charter/genesis boundary. Enforces known prior-key retirement across subsequent signing roles and new/active recovery records at append and structural replay. Reserved genesis marker refused by legacy journal. Standard export refuses epoch store pending dedicated portable profile; no grant/mandate imports. Eight new integration cases (386 targeted inventory). No external activation, legal authority or distributed freshness; local trusted filesystem, historical-time validation, general retirement accumulation and independent acceptance remain outstanding.
+
+
+## C01.5 — portable constitutional epoch replay candidate
+
+At 423791bd all seven targeted jobs passed (386 OCI tests). Dedicated epoch export requires exact constitutional/genesis/terminal pins and retains evidence; dedicated replay re-verifies all original convergence proofs and reconstructs genesis plus subsequent events under local retirement restrictions. Optional same-epoch prefix verification, legacy downgrade refusal, exclusive dossier and no sender epoch database dependency. Eight integration cases (394 targeted inventory). Original convergence inputs must accompany the separate epoch transport; no authorization, release-state migration, global activation, historical-time proof, continuous retirement accumulator or independent acceptance. No production change or waiver.

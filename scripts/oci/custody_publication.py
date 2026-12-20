@@ -452,7 +452,7 @@ def compare_stores(core,left_path,left_anchor,left_policy,right_path,right_ancho
     return compare_checkpoints(core,left,right)
 
 
-def evidence_snapshot(core,path,expected,checkpoint,policy,commitment):
+def evidence_snapshot(core,path,expected,checkpoint,policy,commitment,epoch_pins=None):
     """Read pinned history and exact retained evidence in one read transaction."""
     meta=path.lstat()
     core.require(stat.S_ISREG(meta.st_mode) and 0<meta.st_size<=MAX_DB)
@@ -463,7 +463,12 @@ def evidence_snapshot(core,path,expected,checkpoint,policy,commitment):
         state=read_current(core,conn,expected,checkpoint,policy,commitment)
         # Legacy transport does not carry a verified epoch boundary. Refuse
         # rather than permit a portable copy to lose retirement enforcement.
-        core.require(state["sequence"]>0 and "epoch" not in state)
+        core.require(state["sequence"]>0)
+        if epoch_pins is None:
+            core.require("epoch" not in state)
+        else:
+            boundary=epoch_boundary(core,conn,checkpoint)
+            core.require(boundary is not None and epoch_pins==(boundary["hash"],boundary["genesis"]))
         core.require(conn.execute("SELECT count(*) FROM publication_evidence").fetchone()[0]==state["sequence"])
         entries=[];total=0
         for digest,raw,evidence,proof in conn.execute(

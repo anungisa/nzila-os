@@ -1119,9 +1119,83 @@ def build_epoch_candidate(args,checkpoint,root):
             "externalAuthorityActivated":False,"portableEpochReplayQualified":False}
 
 
-def adjudicate_fork(args,checkpoint,converge=False,activate=False):
+def export_epoch(args,checkpoint):
+    core.require(all(core.digest(x) for x in (args.convergence_hash,args.epoch_genesis_hash,
+                      args.epoch_final_publication_hash,args.epoch_final_policy_hash)))
+    entries=custody_publication.evidence_snapshot(core,args.publication_store,args.epoch_final_publication_hash,
+              checkpoint_pin(checkpoint),args.epoch_final_policy_hash,history_commitment,
+              epoch_pins=(args.convergence_hash,args.epoch_genesis_hash))
+    index=core.json_bytes({"version":"1.0.0","purpose":"oci-authority-epoch-transport",
+            "checkpoint":checkpoint_pin(checkpoint),"convergenceHash":args.convergence_hash,
+            "genesisHash":args.epoch_genesis_hash,"terminalPolicyHash":args.epoch_final_policy_hash,
+            "publications":[row[0] for row in entries]})
+    args.destination.mkdir(mode=0o700)
+    try:
+        for i,(digest,raw,evidence) in enumerate(entries,1):
+            core.require(core.sha(raw)==digest)
+            materialize_evidence(args.destination/("%04d"%i),evidence,raw)
+        transport_preflight(args.destination)
+        core.write_exclusive(args.destination/"index.json",index)
+    except BaseException:
+        shutil.rmtree(args.destination)
+        raise
+    print("Candidate epoch transport index SHA-256: "+core.sha(index))
+    print("Original signed convergence evidence and independent pins required for replay. No release authorization.")
+    return core.sha(index)
+
+
+def epoch_transport_index(args,checkpoint):
+    transport_preflight(args.epoch_transport)
+    raw=core.read_regular(args.epoch_transport/"index.json",256*1024)
+    core.require(all(core.digest(x) for x in (args.epoch_index_hash,args.epoch_genesis_hash,
+                        args.epoch_final_policy_hash,args.epoch_final_publication_hash,args.convergence_hash))
+                 and core.sha(raw)==args.epoch_index_hash)
+    index=core.parse_json(raw)
+    core.require(core.exact(index,"version purpose checkpoint convergenceHash genesisHash terminalPolicyHash publications")
+                 and index["version"]=="1.0.0" and index["purpose"]=="oci-authority-epoch-transport"
+                 and index["checkpoint"]==checkpoint_pin(checkpoint)
+                 and index["convergenceHash"]==args.convergence_hash
+                 and index["genesisHash"]==args.epoch_genesis_hash
+                 and index["terminalPolicyHash"]==args.epoch_final_policy_hash)
+    hashes=index["publications"]
+    core.require(type(hashes) is list and 0<len(hashes)<=custody_publication.MAX_EVENTS
+                 and all(core.digest(x) for x in hashes) and len(set(hashes))==len(hashes)
+                 and hashes[0]==args.epoch_genesis_hash and hashes[-1]==args.epoch_final_publication_hash)
+    folders=["%04d"%i for i in range(1,len(hashes)+1)]
+    core.require_directory(args.epoch_transport,{"index.json",*folders})
+    return hashes,folders
+
+
+def replay_epoch_candidate(args,checkpoint,root):
+    # This is called after the original branches, adjudication and convergence
+    # have been independently reverified, not after reading a sender receipt.
+    hashes,folders=epoch_transport_index(args,checkpoint)
+    local=(args.epoch_local_store,args.epoch_local_publication_hash,args.epoch_local_policy_hash)
+    core.require(all(x is None for x in local) or all(x is not None for x in local))
+    if args.epoch_local_store is not None:
+        retained=custody_publication.evidence_snapshot(core,args.epoch_local_store,args.epoch_local_publication_hash,
+                   checkpoint_pin(checkpoint),args.epoch_local_policy_hash,history_commitment,
+                   epoch_pins=(args.convergence_hash,args.epoch_genesis_hash))
+        core.require(hashes[:len(retained)]==[row[0] for row in retained])
+    genesis_args=SimpleNamespace(**{**vars(args),"epoch_genesis":args.epoch_transport/folders[0]})
+    build_epoch_candidate(genesis_args,checkpoint,root)
+    store=root/"epoch.sqlite";expected=hashes[0]
+    for folder,digest in zip(folders[1:],hashes[1:]):
+        expected=transport_event(args.epoch_transport/folder,digest,checkpoint,store,expected)
+    state=custody_publication.inspect(core,store,args.epoch_final_publication_hash,checkpoint_pin(checkpoint),
+                                     args.epoch_final_policy_hash,history_commitment)
+    core.require(state.get("epoch")==args.convergence_hash and state["sequence"]==len(hashes))
+    return {"epochHash":args.convergence_hash,"genesisHash":args.epoch_genesis_hash,
+            "finalPublicationHash":args.epoch_final_publication_hash,"signingPolicyHash":args.epoch_final_policy_hash,
+            "journalHash":core.sha(core.read_regular(store,custody_publication.MAX_DB)),
+            "localRetirementEnforced":True,"priorGrantsImported":False,"priorMandatesImported":False,
+            "externalAuthorityActivated":False,"portableEpochReplayVerified":True,
+            "releaseStateReconciled":False}
+
+
+def adjudicate_fork(args,checkpoint,converge=False,activate=False,replay_epoch=False):
     """Preserve both independently replayed branches; no authority activation."""
-    core.require(not activate or converge)
+    core.require((not activate or converge) and (not replay_epoch or (converge and activate)))
     core.require(all(core.digest(x) for x in (args.genesis_policy_hash,args.decision_hash,args.adjudicator_policy_hash))
                  and core.ref(args.mandate_ref))
     raw=core.read_regular(args.decision,core.MAX_CHECKPOINT)
@@ -1164,7 +1238,7 @@ def adjudicate_fork(args,checkpoint,converge=False,activate=False):
         custody_signatures.verify_detached(core,keys,signers,raw,signature_paths)
         core.write_exclusive(root/"decision.json",raw)
         convergence=verify_convergence(args,checkpoint,root,left,right,selected,decision,signers,keys) if converge else None
-        epoch=build_epoch_candidate(args,checkpoint,root) if activate else None
+        epoch=(replay_epoch_candidate(args,checkpoint,root) if replay_epoch else build_epoch_candidate(args,checkpoint,root)) if activate else None
         receipt=core.json_bytes({"version":"1.0.0","status":"local_authority_epoch_candidate" if activate else ("post_fork_convergence_candidate" if converge else "fork_adjudication_candidate"),
                 "decisionHash":args.decision_hash,"commonAnchor":comparison["commonAnchor"],
                 "branches":descriptors,"selectedPublicationHash":decision["selectedPublicationHash"],
@@ -1307,7 +1381,7 @@ def main():
     prepare.add_argument("--previous-revocation-checkpoint",type=Path)
     prepare.add_argument("--previous-revocation-hash")
     prepare.add_argument("--destination",required=True,type=Path)
-    for mode in ("adjudicate-fork","converge-fork","create-authority-epoch"):
+    for mode in ("adjudicate-fork","converge-fork","create-authority-epoch","replay-authority-epoch"):
         fork=commands.add_parser(mode)
         fork.add_argument("--checkpoint",required=True,type=Path)
         fork.add_argument("--genesis-policy-hash",required=True)
@@ -1323,7 +1397,7 @@ def main():
         fork.add_argument("--adjudicator-public-keys",required=True,type=Path)
         fork.add_argument("--adjudicator-signature",required=True,type=Path,action="append")
         fork.add_argument("--destination",required=True,type=Path)
-        if mode in ("converge-fork","create-authority-epoch"):
+        if mode in ("converge-fork","create-authority-epoch","replay-authority-epoch"):
             for side in ("left","right"):
                 fork.add_argument("--"+side+"-revocation-checkpoint",required=True,type=Path)
                 fork.add_argument("--"+side+"-revocation-hash",required=True)
@@ -1340,6 +1414,19 @@ def main():
         if mode=="create-authority-epoch":
             fork.add_argument("--epoch-genesis",required=True,type=Path)
             fork.add_argument("--epoch-genesis-hash",required=True)
+        if mode=="replay-authority-epoch":
+            fork.add_argument("--epoch-transport",required=True,type=Path)
+            for name in ("epoch-index-hash","epoch-genesis-hash","epoch-final-publication-hash","epoch-final-policy-hash"):
+                fork.add_argument("--"+name,required=True)
+            fork.add_argument("--epoch-local-store",type=Path)
+            fork.add_argument("--epoch-local-publication-hash")
+            fork.add_argument("--epoch-local-policy-hash")
+    epoch_export=commands.add_parser("export-authority-epoch")
+    epoch_export.add_argument("--checkpoint",required=True,type=Path)
+    epoch_export.add_argument("--publication-store",required=True,type=Path)
+    for name in ("convergence-hash","epoch-genesis-hash","epoch-final-publication-hash","epoch-final-policy-hash"):
+        epoch_export.add_argument("--"+name,required=True)
+    epoch_export.add_argument("--destination",required=True,type=Path)
     args = parser.parse_args()
     os.umask(0o077)
     try:
@@ -1374,6 +1461,10 @@ def main():
             adjudicate_fork(args,checkpoint,converge=True)
         elif args.mode == "create-authority-epoch":
             adjudicate_fork(args,checkpoint,converge=True,activate=True)
+        elif args.mode == "replay-authority-epoch":
+            adjudicate_fork(args,checkpoint,converge=True,activate=True,replay_epoch=True)
+        elif args.mode == "export-authority-epoch":
+            export_epoch(args,checkpoint)
         elif args.mode == "publish":
             core.require(args.history is not None and all(getattr(args,name,None) is not None for name in SIGNATURE_OPTIONS))
             digest=publish_with_evidence(args,checkpoint)

@@ -663,3 +663,33 @@ SQLite schema remain trusted; independent pins, actual legal authorization,
 all-branch completeness and cross-epoch distribution must be established.
 Retirement is enforced for the convergence charter's known historical keys,
 not yet a general retirement accumulator for later succession events.
+
+
+## Portable authority epoch journal (candidate)
+
+export-authority-epoch takes checkpoint, publication-store, convergence-hash,
+epoch-genesis-hash, epoch-final-publication-hash, epoch-final-policy-hash
+and exclusive destination. All four pins are required. One read transaction
+checks the retained immutable epoch boundary, exact terminal state and
+evidence; the index has separate purpose oci-authority-epoch-transport,
+convergenceHash, genesisHash, terminalPolicyHash and ordered publications.
+Index is the completion marker. No release authorization is implied.
+
+replay-authority-epoch takes all converge-fork arguments (original independently
+pinned branch transports, adjudication, signed branch registries, charter and
+incoming policy proofs) plus epoch-transport, epoch-index-hash, epoch-genesis-hash,
+epoch-final-publication-hash and epoch-final-policy-hash. Optional
+epoch-local-store, epoch-local-publication-hash and epoch-local-policy-hash
+must be supplied together, belong to the same constitutional boundary and
+be an exact prefix. Full original proofs are independently reverified,
+then the epoch boundary is rebuilt from signed genesis and every later
+publication is replayed under retirement restrictions. No sender epoch
+database or receipt is trusted. Both original histories remain in the new
+exclusive dossier. Legacy replay refuses the reserved genesis marker
+even if an attacker repackages the events under a legacy index.
+
+The epoch transport is a separate component, not a self-contained bundle
+of original convergence proofs; retain those alongside it. No export
+permission, release-registry migration, external activation, historical
+time proof or distributed freshness is implied. Subsequent signer-key
+retirement accumulation and integrated epoch release transport remain open.
