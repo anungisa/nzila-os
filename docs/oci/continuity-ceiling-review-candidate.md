@@ -554,3 +554,8 @@ At 8fc5692f, 50/50 cryptographic/evidence cases and custody, lineage, CAS jobs p
 ## C01.5 — recipient-bound encrypted release preparation
 
 At 554efc0d all seven targeted jobs passed (342 OCI tests). Current signed local grant and exact retained transport snapshot verified under a write lock before exclusive ciphertext creation. Exact primary encryption fingerprint, public-only single-key ring, bounded in-memory envelope and existing GnuPG profile. Six real cryptographic cases (348 targeted inventory) include roundtrip, wrong key, secret material, revocation, no-clobber and altered transport. Recipient-side verified opening, subkey profile, distributed revocation, historical-time validation, external authority and independent qualification remain open. No production activation or transfer.
+
+
+## C01.5 — verified recipient-side opening
+
+At 47a83af6 all seven targeted jobs passed (348 OCI tests). Open-release verifies exact ciphertext/recipient/grant/genesis/terminal pins, the signed grant and complete package commitment, then replays the full journal in private staging before exclusive candidate output. Eight real integration cases (356 targeted inventory), including sender database and transport loss, wrong pins/purpose, no-clobber and CLI. No release registry adoption, distributed freshness, trusted historical time, legal authority or production activation. Decrypted staging requires protected storage; cleanup is not secure erasure. Independent acceptance remains outstanding.

@@ -515,3 +515,28 @@ to implement. Revocation blocks new local encryption but cannot retract
 previous ciphertext or decrypted bytes. No delivery, recipient possession,
 legal authority, independent revocation distribution or power-loss
 qualification is implied.
+
+
+## Verified recipient opening (candidate)
+
+Run open-release with --checkpoint, --ciphertext, --ciphertext-hash,
+--gpg-home, --recipient-key, --recipient-ref, --purpose-ref, --grant-hash,
+--genesis-policy-hash, --final-policy-hash, --final-publication-hash and
+--destination NEW.sqlite. All pins and expected identity/purpose must
+be established independently of the received envelope. Optional
+--local-store, --local-publication-hash and --local-policy-hash require
+a compatible existing prefix. The receiver checks the ciphertext pin,
+exact decryption key, envelope scope, signed grant, complete transport
+commitment, terminal policy signatures and full historical replay.
+Only a new candidate journal is made visible after verification, with
+no existing journal overwritten. The private staging directory contains
+decrypted institutional evidence; use a protected, quiescent local
+filesystem. Temporary directory cleanup is not secure erasure.
+No original sender database or online Nzila service is needed.
+Current key material and current GnuPG clock are used, not historical
+trusted timestamps. The release grant is independently pinned but this
+does not establish distributed revocation freshness; do not activate
+or rely on this candidate until the institutional authority and current
+revocation disposition have been independently established. The release
+registry is not transferred or silently marked active. No disclosure,
+legal consent or production activation is implied.

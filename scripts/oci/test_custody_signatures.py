@@ -529,6 +529,57 @@ class SignatureTests(unittest.TestCase):
         (args.transport/"0002"/"current"/"signature-1.sig").write_bytes(b"tampered")
         with self.assertRaises(ValueError):q.release_decision(args,PIN,encrypt=True)
         self.assertFalse(args.destination.exists())
+    def open_fixture(self):
+        args,grant,home=self.encryption_fixture()
+        q.release_decision(args,PIN,encrypt=True)
+        genesis=core.parse_json((args.transport/"0001"/"publication.json").read_bytes())["signingPolicyHash"]
+        opened=SimpleNamespace(ciphertext=args.destination,ciphertext_hash=core.sha(args.destination.read_bytes()),
+                    gpg_home=home,recipient_key=args.recipient_key,recipient_ref=args.recipient_ref,
+                    purpose_ref=args.purpose_ref,grant_hash=args.decision_hash,genesis_policy_hash=genesis,
+                    final_policy_hash=args.final_policy_hash,final_publication_hash=args.final_publication_hash,
+                    destination=self.dir/"recipient.sqlite",local_store=None,local_publication_hash=None,local_policy_hash=None)
+        return opened,args
+    def test_open_release_independent_recipient_replay(self):
+        import shutil
+        opened,args=self.open_fixture()
+        shutil.rmtree(args.transport);args.publication_store.unlink()
+        q.open_release(opened,PIN)
+        state=q.custody_publication.inspect(core,opened.destination,opened.final_publication_hash,PIN,
+                     opened.final_policy_hash,q.history_commitment)
+        self.assertEqual(state["sequence"],2)
+    def test_open_release_wrong_recipient_refused(self):
+        opened,_=self.open_fixture();opened.recipient_ref="other"
+        with self.assertRaises(ValueError):q.open_release(opened,PIN)
+        self.assertFalse(opened.destination.exists())
+    def test_open_release_wrong_purpose_refused(self):
+        opened,_=self.open_fixture();opened.purpose_ref="other"
+        with self.assertRaises(ValueError):q.open_release(opened,PIN)
+        self.assertFalse(opened.destination.exists())
+    def test_open_release_wrong_grant_pin_refused(self):
+        opened,_=self.open_fixture();opened.grant_hash="d"*64
+        with self.assertRaises(ValueError):q.open_release(opened,PIN)
+        self.assertFalse(opened.destination.exists())
+    def test_open_release_wrong_genesis_refused(self):
+        opened,_=self.open_fixture();opened.genesis_policy_hash="d"*64
+        with self.assertRaises(ValueError):q.open_release(opened,PIN)
+        self.assertFalse(opened.destination.exists())
+    def test_open_release_wrong_ciphertext_pin_refused(self):
+        opened,_=self.open_fixture();opened.ciphertext_hash="d"*64
+        with self.assertRaises(ValueError):q.open_release(opened,PIN)
+        self.assertFalse(opened.destination.exists())
+    def test_open_release_existing_destination_untouched(self):
+        opened,_=self.open_fixture();opened.destination.write_bytes(b"keep")
+        with self.assertRaises(OSError):q.open_release(opened,PIN)
+        self.assertEqual(opened.destination.read_bytes(),b"keep")
+    def test_open_release_cli(self):
+        opened,_=self.open_fixture()
+        command=["python3","-I",str(script),"open-release","--checkpoint",str(self.checkpoint)]
+        for name in ("ciphertext","ciphertext_hash","gpg_home","recipient_key","recipient_ref","purpose_ref",
+                     "grant_hash","genesis_policy_hash","final_policy_hash","final_publication_hash","destination"):
+            command.extend(["--"+name.replace("_","-"),str(getattr(opened,name))])
+        result=subprocess.run(command,capture_output=True,timeout=60)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertTrue(opened.destination.exists())
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()

@@ -784,6 +784,98 @@ def encrypt_release_bytes(args,checkpoint,decision,raw,proof,files):
     print("Local grant checked during encryption; no transmission or external freshness claimed.")
 
 
+def open_release(args,checkpoint):
+    """Verify a received envelope and build a new candidate, never activate it."""
+    core.require(fingerprint(args.recipient_key) and core.ref(args.recipient_ref)
+                 and core.ref(args.purpose_ref) and all(core.digest(x) for x in
+                 (args.ciphertext_hash,args.grant_hash,args.genesis_policy_hash,
+                  args.final_policy_hash,args.final_publication_hash)))
+    cipher=core.read_regular(args.ciphertext,core.MAX_CIPHERTEXT)
+    core.require(core.sha(cipher)==args.ciphertext_hash)
+    with tempfile.TemporaryFile(mode="w+b") as source:
+        source.write(cipher);source.seek(0)
+        payload=core.run_gpg(source,args.gpg_home,args.recipient_key,False)
+    envelope=core.parse_json(payload)
+    core.require(core.exact(envelope,"version purpose checkpoint grantHash grant proof files")
+                 and envelope["version"]=="1.0.0" and envelope["purpose"]=="oci-encrypted-release"
+                 and envelope["checkpoint"]==checkpoint_pin(checkpoint)
+                 and envelope["grantHash"]==args.grant_hash)
+    def decode(encoded,limit):
+        core.require(type(encoded) is str and len(encoded)<=4*((limit+2)//3))
+        data=base64.b64decode(encoded,validate=True)
+        core.require(len(data)<=limit)
+        return data
+    raw=decode(envelope["grant"],core.MAX_CHECKPOINT)
+    core.require(core.sha(raw)==args.grant_hash)
+    grant=core.parse_json(raw)
+    core.require(core.exact(grant,"version purpose checkpoint signingPolicyHash publicationHash authorityRef transportHash recipientRef recipientKey purposeRef scope releaseId")
+                 and grant["version"]=="1.0.0" and grant["purpose"]=="oci-release-authorization"
+                 and grant["checkpoint"]==checkpoint_pin(checkpoint)
+                 and grant["signingPolicyHash"]==args.final_policy_hash
+                 and grant["publicationHash"]==args.final_publication_hash
+                 and grant["recipientRef"]==args.recipient_ref and grant["recipientKey"]==args.recipient_key
+                 and grant["purposeRef"]==args.purpose_ref and grant["scope"]=="complete-publication-history"
+                 and core.ref(grant["releaseId"]) and core.ref(grant["authorityRef"])
+                 and core.digest(grant["transportHash"]))
+    proof=core.parse_json(decode(envelope["proof"],2*1024*1024))
+    core.require(type(proof) is list and len(proof) in (4,5))
+    proof_bytes=[decode(item,limit) for item,limit in zip(proof,
+          [core.MAX_CHECKPOINT,custody_signatures.MAX_KEYRING]+[custody_signatures.MAX_SIGNATURE]*(len(proof)-2))]
+    files=envelope["files"]
+    core.require(type(files) is dict and 0<len(files)<=MAX_TRANSPORT_ENTRIES and "index.json" in files)
+    decoded={};total=0
+    for name,encoded in files.items():
+        if name=="index.json":
+            limit=256*1024
+        else:
+            match=re.fullmatch(r"([0-9]{4})/(.+)",name)
+            core.require(match is not None and 1<=int(match[1])<=custody_publication.MAX_EVENTS)
+            limit=evidence_paths(match[2])
+        data=decode(encoded,limit);total+=len(data)
+        core.require(total<=MAX_TRANSPORT_BYTES)
+        decoded[name]=data
+    manifest=[[name,len(data),core.sha(data)] for name,data in sorted(decoded.items())]
+    core.require(core.sha(core.json_bytes(["oci-release-transport-v1",manifest]))==grant["transportHash"])
+    index=core.parse_json(decoded["index.json"])
+    core.require(core.exact(index,"version purpose checkpoint publications")
+                 and index["version"]=="1.0.0" and index["purpose"]=="oci-publication-transport"
+                 and index["checkpoint"]==checkpoint_pin(checkpoint))
+    hashes=index["publications"]
+    core.require(type(hashes) is list and 0<len(hashes)<=custody_publication.MAX_EVENTS
+                 and all(core.digest(x) for x in hashes) and len(set(hashes))==len(hashes)
+                 and hashes[-1]==args.final_publication_hash)
+    # Private staging contains decrypted evidence; caller must use a trusted
+    # protected filesystem. No plaintext is published if verification fails.
+    with tempfile.TemporaryDirectory(prefix=".oci-open-",dir=args.destination.parent) as directory:
+        root=Path(directory);transport=root/"transport";transport.mkdir(mode=0o700)
+        for name,data in decoded.items():
+            path=transport/name;path.parent.mkdir(mode=0o700,exist_ok=True);core.write_exclusive(path,data)
+        terminal=transport/("%04d"%len(hashes))
+        terminal_raw=core.read_regular(terminal/"publication.json",core.MAX_CHECKPOINT)
+        core.require(core.sha(terminal_raw)==args.final_publication_hash)
+        record=core.parse_json(terminal_raw)
+        core.require(type(record) is dict and record.get("signingPolicyHash")==args.final_policy_hash
+                     and core.digest(record.get("historyHash")) and core.digest(record.get("custodyHead"))
+                     and "resolutionHash" in record)
+        lineage=inspect_lineage(terminal/"history",record["historyHash"],record["custodyHead"],checkpoint,
+                  terminal/"resolution.json" if record["resolutionHash"] is not None else None,record["resolutionHash"])
+        for i,data in enumerate(proof_bytes):core.write_exclusive(root/("proof-%d"%i),data)
+        policy_args=SimpleNamespace(signing_policy=root/"proof-0",signing_policy_hash=args.final_policy_hash,
+                                    signing_public_keys=root/"proof-1")
+        signers,public=custody_signatures.load_policy(core,fingerprint,checkpoint_pin,policy_args,checkpoint,lineage["recoveryKeys"])
+        core.require(args.recipient_key not in set(signers)|set(lineage["recoveryKeys"]))
+        custody_signatures.verify_detached(core,public,signers,raw,[root/("proof-%d"%i) for i in range(2,len(proof_bytes))])
+        staged=root/"candidate.sqlite"
+        replay_publications(SimpleNamespace(transport=transport,transport_hash=core.sha(decoded["index.json"]),
+                 genesis_policy_hash=args.genesis_policy_hash,final_policy_hash=args.final_policy_hash,
+                 final_publication_hash=args.final_publication_hash,destination=staged,
+                 local_store=args.local_store,local_publication_hash=args.local_publication_hash,
+                 local_policy_hash=args.local_policy_hash),checkpoint)
+        os.link(staged,args.destination)
+    print("Verified recipient candidate journal created: "+args.final_publication_hash)
+    print("Grant signatures, recipient binding and exact history checked. Revocation freshness and lawful adoption remain unverified.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="mode", required=True)
@@ -878,6 +970,17 @@ def main():
             sub.add_argument("--recipient-ref")
             sub.add_argument("--recipient-key")
             sub.add_argument("--purpose-ref")
+    opened=commands.add_parser("open-release")
+    opened.add_argument("--checkpoint",required=True,type=Path)
+    opened.add_argument("--ciphertext",required=True,type=Path)
+    opened.add_argument("--ciphertext-hash",required=True)
+    opened.add_argument("--gpg-home",required=True,type=Path)
+    for name in ("recipient-key","recipient-ref","purpose-ref","grant-hash","genesis-policy-hash","final-policy-hash","final-publication-hash"):
+        opened.add_argument("--"+name,required=True)
+    opened.add_argument("--destination",required=True,type=Path)
+    opened.add_argument("--local-store",type=Path)
+    opened.add_argument("--local-publication-hash")
+    opened.add_argument("--local-policy-hash")
     args = parser.parse_args()
     os.umask(0o077)
     try:
@@ -900,6 +1003,8 @@ def main():
             release_decision(args,checkpoint)
         elif args.mode == "encrypt-release":
             release_decision(args,checkpoint,encrypt=True)
+        elif args.mode == "open-release":
+            open_release(args,checkpoint)
         elif args.mode == "publish":
             core.require(args.history is not None and all(getattr(args,name,None) is not None for name in SIGNATURE_OPTIONS))
             digest=publish_with_evidence(args,checkpoint)
