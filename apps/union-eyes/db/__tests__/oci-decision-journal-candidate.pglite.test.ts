@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { hashDecisionSubject, hashDecisionEvent } from '../../lib/icra/traceability/decisionLineage';
+import { hashInstitutionalDecisionProposal } from '../../lib/workbook/institutional-decision-binding';
 
 const ddl = readFileSync(resolve(__dirname, '../qualification/oci-decision-journal-candidate.sql'), 'utf8');
 const org = '11111111-1111-4111-8111-111111111111';
@@ -31,7 +32,7 @@ beforeEach(async () => {
     CREATE TABLE public.ue_authority_approval_requests (
       id uuid PRIMARY KEY, organization_id uuid NOT NULL, subject_type text NOT NULL,
       subject_id uuid NOT NULL, status text NOT NULL, risk_class text NOT NULL,
-      required_approvals int NOT NULL, created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+      required_approvals int NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
       decided_at timestamptz
     );
     CREATE ROLE union_eyes_runtime NOLOGIN NOBYPASSRLS;
@@ -80,6 +81,18 @@ describe('OCI isolated durable decision journal candidate', () => {
   it('binds scope, pins the proposal, advances a checkpoint and matches TypeScript event hashes', async () => {
     await seedSubject();
     await propose();
+    const pin = (await db.query<{ proposal_hash: string; proposed_at: string }>(
+      'SELECT proposal_hash, oci_ce_candidate.utc_text(proposed_at) AS proposed_at FROM oci_ce_candidate.ceremonies WHERE id=$1', [ceremony],
+    )).rows[0]!;
+    const scoped = { institutionId: org, assessmentId: assessment, candidateHash, evidenceBundleHash };
+    expect(pin.proposal_hash).toBe(hashInstitutionalDecisionProposal({
+      version: '1.0.0', ceremonyId: ceremony, workbookId: workbook, subject: scoped,
+      approvalRequestId: approval, governingInstrumentHash: instrumentHash, consentHash,
+      checkpoint: { count: 0, headHash: null }, proposedAt: pin.proposed_at,
+      event: { subjectHash: hashDecisionSubject(scoped), sequence: 1, previousHash: null,
+        decision: 'adopted', authorityRef: approval, consentRef: consentHash, decisionRef: ceremony,
+        rationaleRef: rationaleHash, instrumentRef: instrumentHash, replacementCandidateHash: null },
+    }));
     await satisfy();
     const result = await record();
     const row = result.rows[0]!;
@@ -104,7 +117,7 @@ describe('OCI isolated durable decision journal candidate', () => {
     const root = await db.query('SELECT event_count FROM oci_ce_candidate.subjects WHERE id=$1', [subject]);
     expect(root.rows[0]).toEqual({ event_count: 0 });
   });
-  it('refuses pre-existing or wrong-subject approval binding at deferred commit', async () => {
+  it('refuses wrong-subject approval binding at deferred commit', async () => {
     await seedSubject();
     await db.exec('BEGIN');
     await db.query(`INSERT INTO oci_ce_candidate.ceremonies
@@ -116,6 +129,23 @@ describe('OCI isolated durable decision journal candidate', () => {
       VALUES ($1,$2,'policy',$3,'open','high',2)`, [approval, org, ceremony]);
     await expect(db.exec('COMMIT')).rejects.toThrow();
     await db.exec('ROLLBACK');
+  });
+  it('refuses an already-open kernel request as a new proposal', async () => {
+    await seedSubject();
+    await db.query(`INSERT INTO public.ue_authority_approval_requests
+      (id, organization_id, subject_type, subject_id, status, risk_class, required_approvals)
+      VALUES ($1,$2,'oci_decision_subject',$3,'open','high',2)`, [approval, org, ceremony]);
+    await expect(db.query(`INSERT INTO oci_ce_candidate.ceremonies
+      (id, organization_id, subject_id, approval_request_id, expected_count, expected_head, decision, consent_hash, instrument_hash, rationale_hash)
+      VALUES ($1,$2,$3,$4,0,NULL,'adopted',$5,$6,$7)`,
+      [ceremony, org, subject, approval, consentHash, instrumentHash, rationaleHash])).rejects.toThrow();
+  });
+  it('refuses changed claimed institution scope after proposal', async () => {
+    await seedSubject();
+    await propose();
+    await satisfy();
+    await db.query('UPDATE public.workbooks SET claimed_org_id=$1 WHERE id=$2', [other, workbook]);
+    await expect(record()).rejects.toThrow();
   });
   it('refuses stale competing ceremonies and preserves a new disputed state', async () => {
     const c2 = '77777777-7777-4777-8777-777777777777';

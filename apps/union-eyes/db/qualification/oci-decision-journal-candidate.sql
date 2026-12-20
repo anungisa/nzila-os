@@ -140,7 +140,15 @@ BEGIN
         AND s.candidate_hash = NEW.replacement_candidate_hash
     )
   ) THEN RAISE EXCEPTION 'OCI replacement not registered in the same scope'; END IF;
-  NEW.proposed_at := date_trunc('milliseconds', clock_timestamp());
+  -- The real kernel's request created_at defaults to now(), i.e. transaction_timestamp().
+  -- This pin is the transaction clock; the prior-absence and deferred open-request
+  -- checks enforce the creation order inside that transaction.
+  NEW.proposed_at := date_trunc('milliseconds', transaction_timestamp());
+  IF root.event_count > 0 AND NOT EXISTS (
+    SELECT 1 FROM oci_ce_candidate.events e WHERE e.organization_id = root.organization_id
+      AND e.subject_id = root.id AND e.sequence = root.event_count
+      AND e.event_hash = root.head_hash AND e.recorded_at <= oci_ce_candidate.utc_text(NEW.proposed_at)
+  ) THEN RAISE EXCEPTION 'OCI proposal clock or historical checkpoint invalid'; END IF;
   NEW.proposal_hash := oci_ce_candidate.digest(jsonb_build_array(
     '1.0.0','oci.institutional-decision-ceremony','1.0.0', NEW.id::text, root.workbook_id::text,
     root.subject_hash, NEW.approval_request_id::text, NEW.instrument_hash, NEW.consent_hash,
@@ -164,7 +172,9 @@ BEGIN
   PERFORM 1 FROM public.ue_authority_approval_requests r
     WHERE r.id = NEW.approval_request_id AND r.organization_id = NEW.organization_id
       AND r.subject_type = 'oci_decision_subject' AND r.subject_id = NEW.id
-      AND r.created_at >= NEW.proposed_at AND r.status = 'open' AND r.decided_at IS NULL
+      AND r.created_at = transaction_timestamp()
+      AND date_trunc('milliseconds', r.created_at) = NEW.proposed_at
+      AND r.status = 'open' AND r.decided_at IS NULL
       AND r.risk_class IN ('high','critical') AND r.required_approvals >= 2;
   IF NOT FOUND THEN RAISE EXCEPTION 'OCI approval request not bound to proposal'; END IF;
   RETURN NULL;
@@ -177,9 +187,10 @@ FOR EACH ROW EXECUTE FUNCTION oci_ce_candidate.ceremony_request_at_commit();
 CREATE FUNCTION oci_ce_candidate.event_insert() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, oci_ce_candidate
 AS $fn$
-DECLARE proposal oci_ce_candidate.ceremonies%ROWTYPE;
-DECLARE root oci_ce_candidate.subjects%ROWTYPE;
-DECLARE recorded timestamptz;
+DECLARE
+  proposal oci_ce_candidate.ceremonies%ROWTYPE;
+  root oci_ce_candidate.subjects%ROWTYPE;
+  recorded timestamptz;
 BEGIN
   SELECT * INTO STRICT proposal FROM oci_ce_candidate.ceremonies WHERE id = NEW.ceremony_id;
   SELECT * INTO STRICT root FROM oci_ce_candidate.subjects
@@ -189,27 +200,24 @@ BEGIN
       OR NOT oci_ce_candidate.transition_allowed(root.state, proposal.decision) THEN
     RAISE EXCEPTION 'OCI checkpoint changed or transition forbidden';
   END IF;
-  recorded := date_trunc('milliseconds', clock_timestamp());
+  recorded := clock_timestamp();
   -- Structural historical satisfaction ONLY. Does not replace actual kernel
   -- vote/mandate inspection, live consent, or institutional command authority.
   PERFORM 1 FROM public.ue_authority_approval_requests r
     WHERE r.id = proposal.approval_request_id AND r.organization_id = root.organization_id
       AND r.subject_type = 'oci_decision_subject' AND r.subject_id = proposal.id
       AND r.status = 'satisfied' AND r.risk_class IN ('high','critical') AND r.required_approvals >= 2
-      AND r.created_at >= proposal.proposed_at AND r.decided_at >= r.created_at
-      AND r.decided_at <= clock_timestamp();
+      AND date_trunc('milliseconds', r.created_at) = proposal.proposed_at
+      AND r.decided_at >= r.created_at AND r.decided_at <= recorded;
   IF NOT FOUND THEN RAISE EXCEPTION 'OCI recorded approval not established'; END IF;
-  -- Use a fresh millisecond timestamp rounded upward if an approval has
-  -- sub-millisecond precision; never store a time before the actual approval.
-  SELECT greatest(recorded, date_trunc('milliseconds', r.decided_at)
-    + CASE WHEN r.decided_at = date_trunc('milliseconds', r.decided_at)
-        THEN interval '0 milliseconds' ELSE interval '1 millisecond' END)
-    INTO recorded FROM public.ue_authority_approval_requests r WHERE r.id = proposal.approval_request_id;
-  IF root.event_count > 0 AND EXISTS (
+  -- Check actual ordering at full database precision above, then encode the
+  -- existing TypeScript protocol's millisecond precision. Never invent a future instant.
+  IF root.event_count > 0 AND NOT EXISTS (
     SELECT 1 FROM oci_ce_candidate.events e
     WHERE e.organization_id = root.organization_id AND e.subject_id = root.id
-      AND e.sequence = root.event_count AND e.recorded_at > oci_ce_candidate.utc_text(recorded)
-  ) THEN RAISE EXCEPTION 'OCI recording clock precedes history'; END IF;
+      AND e.sequence = root.event_count AND e.event_hash = root.head_hash
+      AND e.recorded_at <= oci_ce_candidate.utc_text(recorded)
+  ) THEN RAISE EXCEPTION 'OCI recording clock or historical checkpoint invalid'; END IF;
 
   NEW.organization_id := root.organization_id;
   NEW.subject_id := root.id;
