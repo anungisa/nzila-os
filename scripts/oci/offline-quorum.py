@@ -421,14 +421,14 @@ def main():
                            args.previous_signing_public_keys,args.previous_publication_signature)
             version=core.parse_json(result["signatures"]["publicationBytes"])["version"]
             rotating=version=="3.0.0"
-            for role,required in (("emergency",version in ("4.0.0","5.0.0")),("successor",version=="4.0.0")):
+            for role,required in (("emergency",version in ("4.0.0","5.0.0","6.0.0","8.0.0")),("successor",version in ("4.0.0","6.0.0"))):
                 options=[getattr(args,role+"_"+suffix) for suffix in ("signing_policy","signing_policy_hash","signing_public_keys","publication_signature")]
                 core.require(all(x is not None for x in options) if required else all(x is None for x in options))
             core.require(all(x is not None for x in prior_options) if rotating else all(x is None for x in prior_options))
             if rotating:
                 result["signatures"]=custody_signatures.verify_transition(core,fingerprint,checkpoint_pin,
                                                 args,checkpoint,result["recoveryKeys"])
-            if version in ("4.0.0","5.0.0"):
+            if version in ("4.0.0","5.0.0","6.0.0","8.0.0"):
                 result["signatures"]=custody_signatures.verify_emergency(core,fingerprint,checkpoint_pin,args,checkpoint,result["recoveryKeys"])
             digest=custody_publication.append_verified(core,args.publication_store,
                      args.expected_previous_publication,result["signatures"]["publicationBytes"],

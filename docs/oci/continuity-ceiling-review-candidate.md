@@ -510,3 +510,22 @@ inventory to 290. Full signed CLI integration, evidence-resolved competent
 authority, actual quorum loss, signer-key retirement beyond policy hash,
 distribution, institutional continuity and independent review remain open.
 No production activation, canonical change or gate waiver.
+
+
+## C01.5 — bounded standing constitutional mandates
+
+At 632e4fc4, exact-head signature 30/30, journal 35/35, inherited OCI
+174/174, encrypted custody, quorum, lineage and R51–55 all passed.
+V6 standing registration/renewal binds an exact prior mandate and an
+inclusive event-count expiry within 32 publications; three separate
+two-of-three policy quorums are required. V7 signed suspension/revocation
+and V8 activation are same-current-state events; v8 requires the exact
+active mandate, current predecessor and designated emergency/successor
+policies. Routine publication preserves mandate state; policy succession
+or activation invalidates it. No unsigned resume or silent legacy
+replacement. Twelve synthetic journal cases and four real-GnuPG cases
+raise the targeted inventory to 306. Event-count expiry does not prove
+calendar freshness. Integrated real signed CLI lifecycle, verified
+constitutional competence and trigger evidence, distribution/reconciliation,
+historical signer retirement and independent acceptance remain open.
+No production activation, canonical doctrine change or waiver.

@@ -230,6 +230,84 @@ class PublicationTests(unittest.TestCase):
         record["custodyHead"]=self.two;record["historyHash"]=q.history_commitment([self.one,self.two])
         lineage={"recordHashes":[self.one,self.two],"selectedAncestors":[self.two,self.one]}
         with self.assertRaises(ValueError):self.emergency_append((c.json_bytes(record),lineage),first,successor="f"*64)
+    def standing_register(self,previous,sequence=2,head=None,inventory=None,prior=None,expiry=8):
+        head=head or self.one;inventory=inventory or [self.one]
+        raw,lineage=self.candidate(sequence,previous,head,inventory,inventory)
+        record=c.parse_json(raw)
+        record.update(version="6.0.0",emergencySigningPolicyHash="e"*64,
+                      successorSigningPolicyHash="f"*64,mandateRef="constitution-2",
+                      trigger="permanent_quorum_loss",previousStandingMandateHash=prior,
+                      expiresAtSequence=expiry)
+        return self.emergency_append((c.json_bytes(record),lineage),previous,successor="f"*64)
+    def standing_control(self,previous,mandate,sequence=3,action="suspend"):
+        raw,lineage=self.candidate(sequence,previous,self.one,[self.one],[self.one])
+        record=c.parse_json(raw)
+        record.update(version="7.0.0",standingMandateHash=mandate,mandateAction=action,
+                      actionEvidenceRef="decision-1")
+        return self.append((c.json_bytes(record),lineage),previous)
+    def standing_activate(self,previous,mandate,sequence=3,head=None,inventory=None):
+        head=head or self.one;inventory=inventory or [self.one]
+        raw,lineage=self.candidate(sequence,previous,head,inventory,inventory,policy="f"*64)
+        record=c.parse_json(raw)
+        record.update(version="8.0.0",previousSigningPolicyHash=POLICY,
+                      emergencySigningPolicyHash="e"*64,mandatePublicationHash=mandate,
+                      trigger="permanent_quorum_loss",triggerEvidenceRef="attestation-1")
+        return self.emergency_append((c.json_bytes(record),lineage),previous,policy="f"*64)
+    def test_standing_mandate_survives_ordinary_custody_publication(self):
+        first=self.first();mandate=self.standing_register(first)
+        third=self.append(self.candidate(3,mandate,self.two,[self.one,self.two],[self.two,self.one]),mandate)
+        final=self.standing_activate(third,mandate,4,self.two,[self.one,self.two])
+        self.assertEqual(p.inspect(c,self.store,final,PIN,"f"*64,q.history_commitment)["sequence"],4)
+    def test_standing_suspension_blocks_activation(self):
+        first=self.first();mandate=self.standing_register(first)
+        suspended=self.standing_control(mandate,mandate)
+        with self.assertRaises(ValueError):self.standing_activate(suspended,mandate,4)
+    def test_standing_revocation_blocks_activation(self):
+        first=self.first();mandate=self.standing_register(first)
+        revoked=self.standing_control(mandate,mandate,action="revoke")
+        with self.assertRaises(ValueError):self.standing_activate(revoked,mandate,4)
+    def test_suspended_mandate_can_be_revoked(self):
+        first=self.first();mandate=self.standing_register(first)
+        suspended=self.standing_control(mandate,mandate)
+        revoked=self.standing_control(suspended,mandate,4,"revoke")
+        self.assertEqual(self.current(revoked)["standing"]["status"],"revoked")
+    def test_renewal_requires_exact_previous_mandate(self):
+        first=self.first();mandate=self.standing_register(first)
+        with self.assertRaises(ValueError):self.standing_register(mandate,sequence=3,prior="d"*64)
+        renewed=self.standing_register(mandate,sequence=3,prior=mandate)
+        with self.assertRaises(ValueError):self.standing_activate(renewed,mandate,4)
+        final=self.standing_activate(renewed,renewed,4)
+        self.assertEqual(p.inspect(c,self.store,final,PIN,"f"*64,q.history_commitment)["sequence"],4)
+    def test_suspended_mandate_requires_fresh_three_policy_renewal(self):
+        first=self.first();mandate=self.standing_register(first)
+        suspended=self.standing_control(mandate,mandate)
+        renewed=self.standing_register(suspended,sequence=4,prior=mandate)
+        self.assertEqual(self.current(renewed)["standing"]["status"],"active")
+    def test_expired_mandate_refused(self):
+        first=self.first();mandate=self.standing_register(first,expiry=3)
+        third=self.append(self.candidate(3,mandate,self.two,[self.one,self.two],[self.two,self.one]),mandate)
+        with self.assertRaises(ValueError):self.standing_activate(third,mandate,4,self.two,[self.one,self.two])
+    def test_expiry_boundary_is_inclusive(self):
+        first=self.first();mandate=self.standing_register(first,expiry=3)
+        final=self.standing_activate(mandate,mandate,3)
+        self.assertEqual(p.inspect(c,self.store,final,PIN,"f"*64,q.history_commitment)["sequence"],3)
+    def test_mandate_lifetime_is_bounded(self):
+        first=self.first()
+        for expiry in (2,35,True):
+            with self.assertRaises(ValueError):self.standing_register(first,expiry=expiry)
+    def test_standing_activation_cannot_mutate_current_custody(self):
+        first=self.first();mandate=self.standing_register(first)
+        with self.assertRaises(ValueError):self.standing_activate(mandate,mandate,3,self.two,[self.one,self.two])
+    def test_ordinary_policy_succession_invalidates_standing_mandate(self):
+        first=self.first();mandate=self.standing_register(first)
+        third=self.rotate(self.succession(mandate,sequence=3),mandate)
+        state=p.inspect(c,self.store,third,PIN,"f"*64,q.history_commitment)
+        self.assertIsNone(state["standing"])
+    def test_legacy_mandate_cannot_silently_replace_live_standing_mandate(self):
+        first=self.first();mandate=self.standing_register(first)
+        raw,lineage=self.mandate(mandate);record=c.parse_json(raw);record["sequence"]=3
+        with self.assertRaises(ValueError):
+            self.emergency_append((c.json_bytes(record),lineage),mandate,successor="f"*64)
     def test_tampered_persisted_record_refused(self):
         first=self.first()
         with sqlite3.connect(self.store) as conn:

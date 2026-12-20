@@ -228,6 +228,33 @@ class SignatureTests(unittest.TestCase):
     def test_mandate_tampering_refused_even_with_current_signatures(self):
         self.emergency_fixture();self.r["mandateRef"]="changed";self.save();self.sign(self.keys[:2])
         with self.assertRaises(ValueError):self.verify_emergency()
+    def standing_fixture(self,activation=False):
+        self.emergency_fixture(activation=activation)
+        if activation:
+            self.r.update(version="8.0.0",mandatePublicationHash="e"*64)
+        else:
+            self.r.update(version="6.0.0",previousStandingMandateHash=None,expiresAtSequence=20)
+        self.save()
+        self.args.emergency_publication_signature=self.role_sign("standing-emergency",self.keys[3:5])
+        if not activation:
+            self.args.successor_publication_signature=self.role_sign("standing-successor",self.keys[6:8])
+        self.sign(self.keys[6:8] if activation else self.keys[:2])
+    def test_standing_registration_requires_three_quorums(self):
+        self.standing_fixture()
+        self.assertEqual(self.verify_emergency()["successorPolicyHash"],self.r["successorSigningPolicyHash"])
+    def test_standing_activation_can_reference_earlier_mandate(self):
+        self.standing_fixture(activation=True)
+        self.assertEqual(self.verify_emergency()["emergencyPolicyHash"],self.r["emergencySigningPolicyHash"])
+    def test_standing_expiry_tamper_refused(self):
+        self.standing_fixture();self.r["expiresAtSequence"]=21;self.save();self.sign(self.keys[:2])
+        with self.assertRaises(ValueError):self.verify_emergency()
+    def test_standing_control_is_ordinary_signed_event(self):
+        self.r.update(version="7.0.0",sequence=3,previousPublicationHash="d"*64,
+                      standingMandateHash="e"*64,mandateAction="suspend",actionEvidenceRef="minute-2")
+        self.save();self.sign(self.keys[:2])
+        self.assertEqual(self.verify()["verifiedSignatureCount"],2)
+        self.r["mandateAction"]="resume";self.save();self.sign(self.keys[:2])
+        with self.assertRaises(ValueError):self.verify()
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()

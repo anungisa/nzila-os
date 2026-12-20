@@ -365,3 +365,35 @@ established and independently retained. No live institutional emergency,
 legal authority, emergency trigger proof, human independence, constitutional
 validity, or production activation is implied. No route for post-loss mandate
 creation, administrative bypass, or lowered threshold exists in this candidate.
+
+
+## Standing constitutional mandates (candidate)
+
+The narrow one-step v4/v5 mandate remains supported. V6 registers or
+renews a standing mandate using the v4 fields plus previousStandingMandateHash
+(null only when no standing mandate exists in the current authority epoch)
+and expiresAtSequence. It requires the same three independently pinned,
+pairwise disjoint two-of-three signing policies. Expiry is inclusive and
+at most 32 publication sequences after registration, capped at 1000. This
+is a bounded event-count lifetime, not a calendar expiry; elapsed wall time
+or inactivity alone does not expire it. An independent calendar review
+and suspension/renewal process is still required.
+
+V7 is a normal-policy signed control event with the v2 fields plus
+standingMandateHash, mandateAction (suspend or revoke), and actionEvidenceRef.
+It binds the exact current mandate. A suspended mandate cannot activate;
+it can be revoked or superseded only by a fresh v6 three-policy renewal.
+Revocation remains terminal for that exact mandate. No unsigned resume.
+V8 activation uses the v5 fields but may refer to a previously registered
+standing mandate rather than the immediately preceding publication. It
+requires emergency and predesignated successor signatures, an active
+unexpired exact mandate and the unchanged current custody state at activation.
+A routine v2 publication preserves standing state; ordinary policy transfer
+or emergency activation clears it. Legacy v4 cannot silently replace an
+active or suspended standing mandate. All operations use the existing
+publish arguments and role signature options. The local journal derives
+mandate state by replay and compares current predecessor inside the atomic
+append. A renewal is a new mandate digest; the old digest cannot activate.
+No external clock proof, actual constitutional authority, trigger evidence
+verification, cross-copy consensus or independently distributed checkpoint
+is supplied. Keep separate evidence of every mandate and control event.
