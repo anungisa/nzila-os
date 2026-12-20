@@ -308,6 +308,65 @@ class PublicationTests(unittest.TestCase):
         raw,lineage=self.mandate(mandate);record=c.parse_json(raw);record["sequence"]=3
         with self.assertRaises(ValueError):
             self.emergency_append((c.json_bytes(record),lineage),mandate,successor="f"*64)
+    def compare(self,other,left,right,lp=POLICY,rp=POLICY):
+        return p.compare_stores(c,self.store,left,lp,other,right,rp,PIN,q.history_commitment)
+    def copy_store(self):
+        other=self.root/"copy.sqlite";other.write_bytes(self.store.read_bytes());return other
+    def test_reconciliation_identical(self):
+        first=self.first();other=self.copy_store()
+        before=other.read_bytes()
+        result=self.compare(other,first,first)
+        self.assertEqual(result["status"],"identical")
+        self.assertFalse(result["adoptionAuthorized"])
+        self.assertEqual(other.read_bytes(),before)
+    def test_reconciliation_right_prefix(self):
+        first=self.first();other=self.copy_store()
+        second=self.append(self.candidate(2,first,self.two,[self.one,self.two],[self.two,self.one]),first)
+        result=self.compare(other,second,first)
+        self.assertEqual(result["status"],"right_prefix")
+        self.assertEqual(result["leftSuffix"],[second])
+        self.assertEqual(result["commonAnchor"],first)
+    def test_reconciliation_left_prefix(self):
+        first=self.first();other=self.copy_store()
+        raw,lineage=self.candidate(2,first,self.two,[self.one,self.two],[self.two,self.one])
+        second=p.append_verified(c,other,first,raw,c.sha(raw),PIN,POLICY,lineage,q.history_commitment)
+        self.assertEqual(self.compare(other,first,second)["status"],"left_prefix")
+    def test_reconciliation_divergence_never_selects_longest(self):
+        first=self.first();other=self.copy_store()
+        second=self.append(self.candidate(2,first,self.two,[self.one,self.two],[self.two,self.one]),first)
+        raw,lineage=self.candidate(2,first,self.three,[self.one,self.three],[self.three,self.one])
+        rival=p.append_verified(c,other,first,raw,c.sha(raw),PIN,POLICY,lineage,q.history_commitment)
+        result=self.compare(other,second,rival)
+        self.assertEqual(result["status"],"divergent")
+        self.assertEqual(result["commonSequence"],1)
+        self.assertFalse(result["adoptionAuthorized"])
+    def test_reconciliation_stale_anchor_refused(self):
+        first=self.first();other=self.copy_store()
+        second=self.append(self.candidate(2,first,self.two,[self.one,self.two],[self.two,self.one]),first)
+        with self.assertRaises(ValueError):self.compare(other,first,first)
+        with self.assertRaises(ValueError):self.compare(other,second,second)
+    def test_reconciliation_wrong_policy_refused(self):
+        first=self.first();other=self.copy_store()
+        with self.assertRaises(ValueError):self.compare(other,first,first,rp="f"*64)
+    def test_reconciliation_empty_prefix(self):
+        other=self.copy_store();first=self.first()
+        result=self.compare(other,first,ZERO)
+        self.assertEqual(result["status"],"right_prefix")
+        self.assertEqual(result["commonSequence"],0)
+    def test_reconciliation_cross_scope_refused(self):
+        first=self.first()
+        a=p.checkpoint_history(c,self.store,first,PIN,POLICY,q.history_commitment)
+        with self.assertRaises(ValueError):p.compare_checkpoints(c,a,{**a,"checkpoint":{**PIN,"workbookId":"other"}})
+    def test_reconciliation_duplicate_digest_refused(self):
+        first=self.first()
+        a=p.checkpoint_history(c,self.store,first,PIN,POLICY,q.history_commitment)
+        with self.assertRaises(ValueError):p.compare_checkpoints(c,a,{**a,"hashes":[first,first]})
+    def test_reconciliation_policy_succession_prefix(self):
+        first=self.first();other=self.copy_store()
+        second=self.rotate(self.succession(first),first)
+        result=self.compare(other,second,first,lp="f"*64)
+        self.assertEqual(result["status"],"right_prefix")
+        self.assertFalse(result["signaturesReverified"])
     def test_tampered_persisted_record_refused(self):
         first=self.first()
         with sqlite3.connect(self.store) as conn:

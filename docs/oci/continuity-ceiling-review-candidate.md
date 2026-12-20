@@ -529,3 +529,8 @@ calendar freshness. Integrated real signed CLI lifecycle, verified
 constitutional competence and trigger evidence, distribution/reconciliation,
 historical signer retirement and independent acceptance remain open.
 No production activation, canonical doctrine change or waiver.
+
+
+## C01.5 — distributed checkpoint comparison
+
+At e3267633 all seven targeted jobs passed (306 OCI tests). Added read-only pinned snapshot comparison and ten synthetic cases (316 targeted inventory). Exact ordered histories distinguish equality, prefixes and forks, with no automatic adoption. Signed event transport, historical signature replay, independent anchor distribution, adjudication and integrated qualification remain outstanding. No production activation or waiver.

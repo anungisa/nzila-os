@@ -267,3 +267,52 @@ def append_verified(core,path,expected,raw,digest,checkpoint,policy,lineage,comm
         return digest
     finally:
         conn.close()
+
+
+def checkpoint_history(core,path,expected,checkpoint,policy,commitment):
+    """Read one consistent snapshot against an independently retained anchor."""
+    meta=path.lstat()
+    core.require(stat.S_ISREG(meta.st_mode) and 0<meta.st_size<=MAX_DB)
+    conn=sqlite3.connect(path.resolve().as_uri()+"?mode=ro",uri=True,timeout=10,isolation_level=None)
+    try:
+        conn.execute("PRAGMA query_only=ON")
+        conn.execute("BEGIN")
+        state=read_current(core,conn,expected,checkpoint,policy,commitment)
+        hashes=[row[0] for row in conn.execute("SELECT digest FROM publications ORDER BY sequence")]
+        core.require(len(hashes)==state["sequence"])
+        conn.commit()
+        return {"checkpoint":checkpoint,"anchor":expected,"policy":state["policy"],"hashes":hashes}
+    finally:
+        conn.close()
+
+
+def compare_checkpoints(core,left,right):
+    """Structural comparison only. Never authorizes adoption or chooses a fork."""
+    for item in (left,right):
+        core.require(core.exact(item,"checkpoint anchor policy hashes")
+                     and type(item["hashes"]) is list and len(item["hashes"])<=MAX_EVENTS
+                     and all(core.digest(x) for x in item["hashes"])
+                     and len(set(item["hashes"]))==len(item["hashes"])
+                     and item["anchor"]==(item["hashes"][-1] if item["hashes"] else ZERO)
+                     and (core.digest(item["policy"]) if item["hashes"] else item["policy"] is None))
+    core.require(left["checkpoint"]==right["checkpoint"])
+    a,b=left["hashes"],right["hashes"]
+    common=0
+    for x,y in zip(a,b):
+        if x!=y:break
+        common+=1
+    if common==len(a)==len(b):
+        core.require(left["policy"]==right["policy"])
+        status="identical"
+    elif common==len(a):status="left_prefix"
+    elif common==len(b):status="right_prefix"
+    else:status="divergent"
+    return {"status":status,"commonSequence":common,"commonAnchor":a[common-1] if common else ZERO,
+            "leftSuffix":a[common:],"rightSuffix":b[common:],
+            "adoptionAuthorized":False,"freshnessVerified":False,"signaturesReverified":False}
+
+
+def compare_stores(core,left_path,left_anchor,left_policy,right_path,right_anchor,right_policy,checkpoint,commitment):
+    left=checkpoint_history(core,left_path,left_anchor,checkpoint,left_policy,commitment)
+    right=checkpoint_history(core,right_path,right_anchor,checkpoint,right_policy,commitment)
+    return compare_checkpoints(core,left,right)

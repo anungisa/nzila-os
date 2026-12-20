@@ -397,3 +397,8 @@ append. A renewal is a new mandate digest; the old digest cannot activate.
 No external clock proof, actual constitutional authority, trigger evidence
 verification, cross-copy consensus or independently distributed checkpoint
 is supplied. Keep separate evidence of every mandate and control event.
+
+
+## Distributed checkpoint comparison (candidate)
+
+Read-only SQLite snapshots are replayed against separately authenticated current anchors and policy pins. Compare exact ordered digest histories, reporting identical, left_prefix, right_prefix or divergent, common ancestor and missing digest suffixes. No longest-chain rule, write, signature re-verification, freshness proof or adoption authorization. A prefix is only a candidate for separately verified replay; divergence requires institutional adjudication. Snapshots are independently consistent, not a simultaneous distributed snapshot. Trusted local filesystem remains required.
