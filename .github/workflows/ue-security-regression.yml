@@ -128,7 +128,7 @@ jobs:
             }
           }
           if (!result.success || result.numFailedTests || result.numPendingTests || result.numTodoTests ||
-              result.numTotalTests < 73 || result.numPassedTests !== result.numTotalTests) {
+              result.numTotalTests < 77 || result.numPassedTests !== result.numTotalTests) {
             throw new Error('Incomplete OCI candidate qualification')
           }
           fs.writeFileSync('artifacts/oci-journal-candidate/receipt.json', JSON.stringify({

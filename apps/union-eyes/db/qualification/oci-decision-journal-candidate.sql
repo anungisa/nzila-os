@@ -1084,6 +1084,7 @@ CREATE TABLE oci_ce_candidate.bound_recordings (
   recorder_receipt_hash text NOT NULL CHECK(recorder_receipt_hash ~ '^[0-9a-f]{64}$'),
   opener_receipt_hash text NOT NULL CHECK(opener_receipt_hash ~ '^[0-9a-f]{64}$'),
   vote_receipts jsonb NOT NULL,
+  recorded_at timestamptz NOT NULL,
   event_hash text NOT NULL UNIQUE REFERENCES oci_ce_candidate.events(event_hash),
   FOREIGN KEY(organization_id,subject_id,ceremony_id)
     REFERENCES oci_ce_candidate.ceremonies(organization_id,subject_id,id)
@@ -1190,11 +1191,42 @@ BEGIN
   INSERT INTO oci_ce_candidate.events(ceremony_id) VALUES(p.id)
     RETURNING events.event_hash INTO hash;
   INSERT INTO oci_ce_candidate.bound_recordings(ceremony_id,organization_id,subject_id,actor_user_id,
-    recorder_mandate_id,recorder_receipt_hash,opener_receipt_hash,vote_receipts,event_hash)
-    VALUES(p.id,org,root.id,actor,recorder_mandate,recorder_receipt,opener_receipt,vote_pins,hash);
+    recorder_mandate_id,recorder_receipt_hash,opener_receipt_hash,vote_receipts,recorded_at,event_hash)
+    VALUES(p.id,org,root.id,actor,recorder_mandate,recorder_receipt,opener_receipt,vote_pins,clock_timestamp(),hash);
   RETURN hash;
 END
 $fn$;
+-- A bound recording must commit with exactly one matching canonical audit
+-- entry written after it in the same top-level fixture transaction. The
+-- actual canonical audit writer supplies the hash; this does not duplicate
+-- its hash-chain algorithm or claim to verify production audit authorship.
+-- Subtransaction/savepoint handling is not qualified by this fixture.
+CREATE FUNCTION oci_ce_candidate.bound_recording_audit_at_commit() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog,oci_ce_candidate
+AS $fn$
+DECLARE
+  total integer;
+  matching integer;
+BEGIN
+  SELECT count(*), count(*) FILTER (WHERE
+    a.user_id=NEW.actor_user_id AND a.details->>'eventHash'=NEW.event_hash
+      AND a.created_at>=NEW.recorded_at AND a.created_at<=clock_timestamp()
+      AND a.content_hash ~ '^[0-9a-f]{64}$')
+    INTO total,matching
+  FROM public.audit_logs a
+  WHERE a.organization_id=NEW.organization_id
+    AND a.action='oci.decision.record' AND a.resource_type='oci_decision_event'
+    AND a.resource_id=NEW.ceremony_id::text
+    AND a.xmin=pg_current_xact_id()::xid;
+  IF total<>1 OR matching<>1
+  THEN RAISE EXCEPTION 'OCI mandatory canonical audit not established'; END IF;
+  RETURN NULL;
+END
+$fn$;
+CREATE CONSTRAINT TRIGGER oci_bound_recording_audit_at_commit
+AFTER INSERT ON oci_ce_candidate.bound_recordings DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW EXECUTE FUNCTION oci_ce_candidate.bound_recording_audit_at_commit();
+
 CREATE TRIGGER oci_bound_recording_immutable BEFORE UPDATE OR DELETE ON oci_ce_candidate.bound_recordings
 FOR EACH ROW EXECUTE FUNCTION oci_ce_candidate.reject_mutation();
 CREATE TRIGGER oci_bound_recording_no_truncate BEFORE TRUNCATE ON oci_ce_candidate.bound_recordings
