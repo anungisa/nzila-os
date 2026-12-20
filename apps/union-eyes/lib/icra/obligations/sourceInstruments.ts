@@ -262,8 +262,8 @@ export interface Citation {
   /** Gated by the finding's evidence level against the instrument's assertion floor. */
   readonly assertion: CitationAssertion;
   /**
-   * True only when the citation is BOTH evidence-asserted AND independently
-   * verified. With the UNVERIFIED seed this is always false — honest by design.
+   * Reserved for a separately authorized applicability determination.
+   * The reference-only builder always returns false.
    */
   readonly defensible: boolean;
   /** Short, auditor-facing reason for the assertion level. */
@@ -284,23 +284,22 @@ export function citationAssertionFor(
   return isAtLeast(evidenceLevel, ASSERTION_FLOOR_BY_KIND[kind]) ? 'asserted' : 'referenced';
 }
 
-/** Build a single, fully-gated Citation from an instrument + evidence level. */
+/** Build a reference-only Citation; institutional applicability requires separate authority. */
 export function buildCitation(
   instrument: SourceInstrument,
   evidenceLevel: EvidenceLevel,
 ): Citation {
-  const assertion = citationAssertionFor(instrument.kind, evidenceLevel);
-  const verified = isVerifiedAtLeast(instrument.verificationStatus, 'VALIDATOR_CONFIRMED');
-  const defensible = assertion === 'asserted' && verified;
-
-  const rationale =
-    assertion === 'asserted'
-      ? verified
-        ? 'Evidence meets the assertion floor and the instrument is validator-confirmed.'
-        : 'Evidence meets the assertion floor, but the instrument reference is UNVERIFIED — present as candidate, not authority.'
-      : assertion === 'referenced'
-        ? `Named as a candidate source; evidence is below the ${ASSERTION_FLOOR_BY_KIND[instrument.kind]} floor required to assert this ${instrument.kind}.`
-        : 'No admissible evidence to surface this source.';
+  // The evidence floor is necessary but never sufficient to establish legal
+  // applicability. This API has no institution, adjudicated jurisdiction,
+  // effective-as-of date or competent authority decision. Keep it reference-only.
+  const floor = citationAssertionFor(instrument.kind, evidenceLevel);
+  const assertion: CitationAssertion = floor === 'withheld' ? 'withheld' : 'referenced';
+  const defensible = false;
+  const rationale = floor === 'withheld'
+    ? 'No admissible evidence to surface this source.'
+    : floor === 'referenced'
+      ? `Named as a candidate source; evidence is below the ${ASSERTION_FLOOR_BY_KIND[instrument.kind]} floor for this ${instrument.kind}.`
+      : 'Evidence meets the reference threshold; institutional applicability and competent authority review are not established.';
 
   return Object.freeze({
     instrumentId: instrument.id,

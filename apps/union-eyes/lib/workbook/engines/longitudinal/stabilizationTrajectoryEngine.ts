@@ -31,7 +31,7 @@ export function readStabilizationTrajectory(
       engineVersion: ENGINE_VERSION,
       trajectory: 'not_yet_readable',
       kFloorMet: false,
-      contributingInputCount: envelope.contributingInputs.length,
+      contributingInputCount: 0,
       statement: 'Longitudinal trajectory is not yet readable; k-anonymity floor is not met.',
     };
   }
