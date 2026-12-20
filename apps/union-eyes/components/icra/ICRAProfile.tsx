@@ -390,7 +390,7 @@ export function ICRAProfile({
         <section className="space-y-6">
           <header className="space-y-3 border-b border-stone-200 pb-5">
             <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-400">
-              Part I · Cross-dimensional findings
+              Part I · Cross-dimensional assessment signals
             </p>
             <h2 className="font-sans text-2xl font-semibold leading-tight tracking-tight text-stone-900 md:text-[1.7rem]">
               {COPY.results.insightsTitle}
@@ -398,8 +398,8 @@ export function ICRAProfile({
             <p className="max-w-2xl text-sm leading-relaxed text-stone-600">
               These are the institutional patterns this assessment surfaces — derived not from
               any single answer, but from the relationships between continuity dimensions.
-              Each finding names a recognizable pattern, places it in doctrine, and points to
-              where it shows up in operational life.
+              These are assessment-derived signals, not independently verified or institutionally
+              adopted findings. They are starting points for institutional review.
             </p>
           </header>
           <div className="space-y-5">
@@ -589,9 +589,8 @@ export function ICRAProfile({
             </h2>
             <p className="max-w-2xl text-sm leading-relaxed text-stone-600">
               The Reflection above names what is visible. The Leadership Briefing Report is
-              where the analysis becomes actionable — chapter by chapter, with the evidence
-              traceable back to the questions you answered. Each chapter below is part of the
-              same issued document.
+              where assessment-derived planning guidance is organized chapter by chapter. The
+              report does not establish independently verified evidence or institutional adoption.
             </p>
           </header>
           <div className="space-y-6">
@@ -745,6 +744,10 @@ export function ICRAProfile({
           <h2 className="font-sans text-xl font-semibold tracking-tight text-stone-900">
             {COPY.results.recommendationsTitle}
           </h2>
+          <p className="text-sm leading-relaxed text-stone-600">
+            These optional next steps are based on your self-assessment, not adopted findings or
+            ratified actions. Your institution decides whether to investigate or adopt them.
+          </p>
           <div className="grid gap-4 md:grid-cols-2">
             {visibleRecommendations.map((rec) => (
               <div
