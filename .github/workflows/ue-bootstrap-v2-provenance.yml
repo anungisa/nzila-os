@@ -92,8 +92,14 @@ jobs:
           overlay=apps/union-eyes/lib/operations/catalog-v2-decisions.json
           census=docs/union-eyes/staging/evidence/ue-v2-step1-qualification-20261117/transitive-authority-census-v1.json
           (cd apps/union-eyes && pnpm exec tsx scripts/bootstrap-v2/plan.ts --self-test)
-          pnpm exec tsx tooling/scripts/write-union-eyes-current-catalog.ts --write
-          pnpm exec tsx apps/union-eyes/scripts/reality/transitive-authority-census.ts
+          # Preserve the plan immediately even if a subsequent compiler fails.
+          cp "$plan" "$dir/source-plan.json"
+          printf '%s\n' "$SOURCE_SHA" > "$dir/source-sha.txt"
+          (cd "$dir" && sha256sum source-plan.json source-sha.txt > SHA256SUMS)
+          (cd apps/union-eyes && pnpm exec tsx ../../tooling/scripts/write-union-eyes-current-catalog.ts --write)
+          cp "$overlay" "$dir/catalog-overlay.json"
+          (cd "$dir" && sha256sum catalog-overlay.json >> SHA256SUMS)
+          (cd apps/union-eyes && pnpm exec tsx scripts/reality/transitive-authority-census.ts)
           git diff --no-ext-diff -- "$plan" "$overlay" "$census" > "$dir/source-derived.patch"
           cp "$plan" "$dir/source-plan.json"
           cp "$overlay" "$dir/catalog-overlay.json"
