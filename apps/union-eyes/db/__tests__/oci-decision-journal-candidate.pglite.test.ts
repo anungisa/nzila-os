@@ -3,6 +3,7 @@
  * not exercise the real authority-kernel mandate, audit or native grants.
  */
 import { PGlite } from '@electric-sql/pglite';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -19,7 +20,13 @@ const ceremony = '55555555-5555-4555-8555-555555555555';
 const approval = '66666666-6666-4666-8666-666666666666';
 const candidateHash = 'a'.repeat(64);
 const evidenceBundleHash = 'b'.repeat(64);
-const consentHash = 'c'.repeat(64);
+const consent = { noticeVersion: 'ue-workbook-persistence-2026-11-09',
+  purposes: ['persist', 'process', 'share', 'checkout'], granted: true,
+  grantedAt: '2026-12-01T12:00:00.000Z', withdrawnAt: null };
+const consentHash = createHash('sha256').update(JSON.stringify([
+  'oci.workbook-consent.v1', org, workbook, consent.noticeVersion,
+  [...consent.purposes].sort(), true, consent.grantedAt, null,
+])).digest('hex');
 const instrumentHash = 'd'.repeat(64);
 const rationaleHash = 'e'.repeat(64);
 let db: PGlite;
@@ -27,7 +34,9 @@ let db: PGlite;
 beforeEach(async () => {
   db = new PGlite();
   await db.exec(`
-    CREATE TABLE public.workbooks (id uuid PRIMARY KEY, claimed_org_id uuid);
+    CREATE TABLE public.workbooks (id uuid PRIMARY KEY, claimed_org_id uuid, consent jsonb);
+    CREATE TABLE public.ue_authority_reviews (id uuid PRIMARY KEY, organization_id uuid NOT NULL,
+      review_type text NOT NULL, status text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
     CREATE TABLE public.icra_assessments (id uuid PRIMARY KEY, claimed_org_id uuid);
     CREATE TABLE public.ue_authority_approval_requests (
       id uuid PRIMARY KEY, organization_id uuid NOT NULL, subject_type text NOT NULL,
@@ -38,7 +47,7 @@ beforeEach(async () => {
     CREATE ROLE union_eyes_runtime NOLOGIN NOBYPASSRLS;
     CREATE ROLE union_eyes_system NOLOGIN NOBYPASSRLS;
   `);
-  await db.query('INSERT INTO public.workbooks VALUES ($1,$2)', [workbook, org]);
+  await db.query('INSERT INTO public.workbooks VALUES ($1,$2,$3::jsonb)', [workbook, org, JSON.stringify(consent)]);
   await db.query('INSERT INTO public.icra_assessments VALUES ($1,$2)', [assessment, org]);
   await db.exec(ddl);
 });
@@ -187,5 +196,76 @@ describe('OCI isolated durable decision journal candidate', () => {
       await expect(db.query('INSERT INTO oci_ce_candidate.events(ceremony_id) VALUES ($1)', [ceremony])).rejects.toThrow();
       await db.exec('RESET ROLE');
     }
+  });
+});
+
+const review = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+async function readPosture() {
+  return (await db.query<{ posture: string }>(
+    'SELECT oci_ce_candidate.disclosure_posture($1,$2) AS posture', [org, subject],
+  )).rows[0]!.posture;
+}
+async function hold(head: string, reviewOrg = org) {
+  await db.query("INSERT INTO public.ue_authority_reviews (id, organization_id, review_type, status) VALUES ($1,$2,'reconsideration','open')", [review, reviewOrg]);
+  await db.query(`INSERT INTO oci_ce_candidate.recourse_holds
+    (organization_id, subject_id, review_id, contested_head) VALUES ($1,$2,$3,$4)`,
+    [org, subject, review, head]);
+}
+
+describe('OCI consent and recourse qualification boundary', () => {
+  it('matches the current consent digest and refuses a changed grant after approval', async () => {
+    await seedSubject();
+    const row = (await db.query<{ digest: string }>('SELECT oci_ce_candidate.current_consent_hash($1,$2) AS digest', [org, workbook])).rows[0]!;
+    expect(row.digest).toBe(consentHash);
+    await propose();
+    await satisfy();
+    await db.query('UPDATE public.workbooks SET consent=$1::jsonb WHERE id=$2',
+      [JSON.stringify({ ...consent, withdrawnAt: '2026-12-10T12:00:00.000Z' }), workbook]);
+    await expect(record()).rejects.toThrow();
+    expect(await readPosture()).toBe('consent_unestablished');
+  });
+  it('refuses malformed purpose sets and replaced consent records', async () => {
+    await seedSubject();
+    for (const replacement of [
+      { ...consent, purposes: ['persist','process','share','checkout','checkout'] },
+      { ...consent, grantedAt: 'not-a-date' },
+      { ...consent, grantedAt: '2999-12-01T12:00:00.000Z' },
+    ]) {
+      await db.query('UPDATE public.workbooks SET consent=$1::jsonb WHERE id=$2', [JSON.stringify(replacement), workbook]);
+      await expect(propose()).rejects.toThrow();
+    }
+    await db.query('UPDATE public.workbooks SET consent=$1::jsonb WHERE id=$2', [JSON.stringify(consent), workbook]);
+    await propose();
+    await satisfy();
+    await db.query('UPDATE public.workbooks SET consent=$1::jsonb WHERE id=$2',
+      [JSON.stringify({ ...consent, grantedAt: '2026-12-02T12:00:00.000Z' }), workbook]);
+    await expect(record()).rejects.toThrow();
+  });
+  it('holds a contested adopted subject without changing history and never treats review closure as release', async () => {
+    await seedSubject();
+    await propose();
+    await satisfy();
+    const first = (await record()).rows[0]!;
+    expect(await readPosture()).toBe('authority_unestablished');
+    await hold(first.event_hash);
+    expect(await readPosture()).toBe('recourse_held');
+    const state = (await db.query('SELECT state,event_count FROM oci_ce_candidate.subjects WHERE id=$1',[subject])).rows[0];
+    expect(state).toEqual({ state:'adopted', event_count:1 });
+    await db.query("UPDATE public.ue_authority_reviews SET status='closed' WHERE id=$1",[review]);
+    expect(await readPosture()).toBe('recourse_held');
+    await expect(db.exec('DELETE FROM oci_ce_candidate.recourse_holds')).rejects.toThrow();
+    await expect(db.exec('TRUNCATE oci_ce_candidate.recourse_holds')).rejects.toThrow();
+  });
+  it('rejects foreign reviews and incorrect contested checkpoints', async () => {
+    await seedSubject();
+    await propose();
+    await satisfy();
+    const first = (await record()).rows[0]!;
+    await expect(hold(first.event_hash, other)).rejects.toThrow();
+    await db.query('UPDATE public.ue_authority_reviews SET organization_id=$1 WHERE id=$2',[org, review]);
+    await expect(db.query(`INSERT INTO oci_ce_candidate.recourse_holds
+      (organization_id,subject_id,review_id,contested_head) VALUES ($1,$2,$3,$4)`,
+      [org,subject,review,'f'.repeat(64)])).rejects.toThrow();
+    expect(await readPosture()).toBe('authority_unestablished');
   });
 });
