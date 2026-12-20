@@ -154,3 +154,90 @@ export function inspectDecisionLineage(
   return Object.freeze({ status: 'structurally_consistent', state, count: events.length,
     headHash, publicationAuthorized: false });
 }
+
+export type DecisionSourceKind = 'evidence_bundle' | 'authority' | 'consent' | 'decision' | 'rationale' | 'instrument';
+export type SourceAvailability = 'available' | 'missing' | 'inaccessible' | 'contested' | 'revoked';
+
+export interface DecisionSourceStatus {
+  readonly subjectHash: string;
+  readonly kind: DecisionSourceKind;
+  readonly ref: string;
+  readonly availability: SourceAvailability;
+}
+
+export interface ReconstructionGap {
+  readonly kind: DecisionSourceKind;
+  readonly ref: string;
+  readonly availability: Exclude<SourceAvailability, 'available'>;
+}
+
+export type ReconstructionCoverage =
+  | { readonly status: 'invalid'; readonly reason: 'invalid_lineage' | 'invalid_inventory';
+      readonly reconstructionVerified: false; readonly publicationAuthorized: false }
+  | { readonly status: 'no_decisions' | 'references_available' | 'reference_gaps';
+      readonly gaps: readonly ReconstructionGap[];
+      readonly reconstructionVerified: false; readonly publicationAuthorized: false };
+
+const SOURCE_KEYS = ['subjectHash', 'kind', 'ref', 'availability'];
+const AVAILABILITY: readonly SourceAvailability[] = ['available', 'missing', 'inaccessible', 'contested', 'revoked'];
+
+/**
+ * Reports supplied reference availability, not the accuracy or sufficiency of
+ * source content. No source fetch, disclosure, authorization or legal opinion.
+ * A future trusted resolver must independently establish all inventory states.
+ */
+export function inspectReconstructionCoverage(
+  subject: DecisionSubject,
+  events: readonly DecisionEvent[],
+  expected: DecisionCheckpoint,
+  asOf: string,
+  inventory: readonly DecisionSourceStatus[],
+): ReconstructionCoverage {
+  const refuse = (reason: 'invalid_lineage' | 'invalid_inventory'): ReconstructionCoverage =>
+    Object.freeze({ status: 'invalid', reason, reconstructionVerified: false, publicationAuthorized: false });
+
+  if (inspectDecisionLineage(subject, events, expected, asOf).status === 'invalid') {
+    return refuse('invalid_lineage');
+  }
+  if (!Array.isArray(inventory)) return refuse('invalid_inventory');
+
+  const subjectHash = hashDecisionSubject(subject);
+  const required = new Map<string, { kind: DecisionSourceKind; ref: string }>();
+  const keyFor = (kind: DecisionSourceKind, ref: string) => JSON.stringify([kind, ref]);
+  const requireSource = (kind: DecisionSourceKind, ref: string) => {
+    required.set(keyFor(kind, ref), { kind, ref });
+  };
+
+  if (events.length > 0) requireSource('evidence_bundle', subject.evidenceBundleHash);
+  for (const event of events) {
+    requireSource('authority', event.authorityRef);
+    requireSource('consent', event.consentRef);
+    requireSource('decision', event.decisionRef);
+    requireSource('rationale', event.rationaleRef);
+    requireSource('instrument', event.instrumentRef);
+  }
+
+  const observed = new Map<string, SourceAvailability>();
+  for (const source of inventory) {
+    if (!hasExactKeys(source, SOURCE_KEYS) || source.subjectHash !== subjectHash ||
+        !isRef(source.ref) || !AVAILABILITY.includes(source.availability)) {
+      return refuse('invalid_inventory');
+    }
+    const key = keyFor(source.kind, source.ref);
+    if (!required.has(key) || observed.has(key)) return refuse('invalid_inventory');
+    observed.set(key, source.availability);
+  }
+
+  const gaps: ReconstructionGap[] = [];
+  for (const [key, source] of required) {
+    const availability = observed.get(key) ?? 'missing';
+    if (availability !== 'available') gaps.push(Object.freeze({ ...source, availability }));
+  }
+
+  return Object.freeze({
+    status: events.length === 0 ? 'no_decisions' : gaps.length > 0 ? 'reference_gaps' : 'references_available',
+    gaps: Object.freeze(gaps),
+    reconstructionVerified: false,
+    publicationAuthorized: false,
+  });
+}
