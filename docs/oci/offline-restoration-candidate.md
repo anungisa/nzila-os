@@ -279,3 +279,43 @@ available for isolated exercises; they are not an authenticated
 institutional workflow. The independently maintained policy/key material
 must include current revocation information; an old keyring cannot
 establish current validity.
+
+
+## Local atomic custody publication (candidate)
+
+For a single institution-owned trusted POSIX filesystem and cooperating
+writers, initialize an exclusive SQLite journal with
+`python3 -I offline-quorum.py init-publication-store --destination publication.sqlite`.
+Do not place this database on a shared network filesystem, copy it while
+active, or give untrusted actors database/file access. Version 2 publication
+objects add integer sequence and previousPublicationHash to the exact signed
+version 1 fields (genesis sequence 1 and 64 zeroes as predecessor). Sign all
+fields. Prepare the entire independently pinned lineage and signing inputs
+as above, then invoke offline-quorum.py publish with those inspect-lineage
+arguments plus --publication-store publication.sqlite and
+--expected-previous-publication INDEPENDENT_CURRENT_PUBLICATION_HASH.
+Genesis requires the independently established empty anchor (64 zeroes).
+The CLI re-verifies the exact detached signatures and lineage before a local
+BEGIN IMMEDIATE compare-and-swap insert. It refuses duplicate publication,
+stale predecessor, sequence gap, missing previously published inventory,
+a successor outside the selected lineage, and unchanged head/inventory.
+A same-head extension can record new competing history with valid current
+fork disposition. Switching to a previously rejected branch is deliberately
+not allowed by this candidate; requires a separately reviewed procedure.
+No signing policy change is accepted within this journal version.
+
+After successful commit, independently authenticate/distribute the returned
+publication hash. Retain the previous audit evidence. Full-history managed
+unwrap/recover may add --publication-store publication.sqlite to require
+the signed publication match the stored current state; both stages still
+need independent current pins. The store read is a point-in-time check,
+not a lock held through recovery. A local store does not solve distributed
+consensus, competing copies, external checkpoint publication, crash during
+external anchor distribution, host compromise, malicious database writer,
+offline clock trust or physical rollback. Triggers prevent ordinary SQL
+update/delete, not a privileged file owner. The external current hash
+detects an older copy; it cannot authenticate itself. Store rows pin exact
+publication bytes and declared inventory, not durable copies of signatures
+or all historical evidence. Retain those separately. No actual legal
+authority, runtime consent, production export or institutional adoption
+is established by a local commit.

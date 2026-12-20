@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sqlite3
 import sys
 import tempfile
 
@@ -20,6 +21,10 @@ signature_spec = importlib.util.spec_from_file_location("oci_custody_signatures"
                                                Path(__file__).resolve().with_name("custody_signatures.py"))
 custody_signatures = importlib.util.module_from_spec(signature_spec)
 signature_spec.loader.exec_module(custody_signatures)
+publication_spec = importlib.util.spec_from_file_location("oci_custody_publication",
+                                               Path(__file__).resolve().with_name("custody_publication.py"))
+custody_publication = importlib.util.module_from_spec(publication_spec)
+publication_spec.loader.exec_module(custody_publication)
 MAX_OUTER = core.MAX_CIPHERTEXT + 2 * 1024 * 1024
 MAX_CATALOG = 32 * 1024
 MAX_RECORD = 256 * 1024
@@ -199,7 +204,13 @@ def inspect_lineage(history, expected_inventory, expected_head, checkpoint,
     # Conservative fail-closed compromise disposition: an active key reported
     # compromised anywhere in the pinned graph cannot survive adjudication.
     core.require(not set(records[expected_head]["keys"]).intersection(compromised))
-    return {"recordCount":len(records),"headCount":len(heads),
+    selected_ancestors = []
+    cursor = expected_head
+    while cursor is not None:
+        selected_ancestors.append(cursor)
+        cursor = records[cursor]["previousRecordHash"]
+    return {"recordHashes":sorted(records),"selectedAncestors":selected_ancestors,
+            "recordCount":len(records),"headCount":len(heads),
             "selectedHead":expected_head,"resolutionPresent":resolution_path is not None,
             "authorityVerified":False,
             "recoveryKeys":sorted({key for record in records.values()
@@ -241,8 +252,9 @@ def check_lineage_arguments(args, checkpoint):
                     args.resolution, args.resolution_hash)
     if signature_arguments_present(args):
         core.require(all(getattr(args, name, None) is not None for name in SIGNATURE_OPTIONS))
-        custody_signatures.verify(core, fingerprint, checkpoint_pin, args, checkpoint,
+        result["signatures"] = custody_signatures.verify(core, fingerprint, checkpoint_pin, args, checkpoint,
                                   result["recoveryKeys"])
+    return result
 
 
 def read_pinned_record(path, expected, checkpoint):
@@ -302,9 +314,14 @@ def check_managed_anchor(args, catalog, checkpoint):
     if args.custody_record is not None:
         record = read_pinned_record(args.custody_record, args.custody_hash, checkpoint)
         core.require(record["catalogHash"] == args.catalog_hash and record["keys"] == catalog["keys"])
-    if getattr(args, "history", None) is not None or getattr(args, "history_hash", None) is not None or getattr(args, "resolution", None) is not None or getattr(args, "resolution_hash", None) is not None or signature_arguments_present(args):
+    if getattr(args, "history", None) is not None or getattr(args, "history_hash", None) is not None or getattr(args, "resolution", None) is not None or getattr(args, "resolution_hash", None) is not None or signature_arguments_present(args) or getattr(args,"publication_store",None) is not None:
         core.require(args.custody_record is not None)
-        check_lineage_arguments(args, checkpoint)
+        result = check_lineage_arguments(args, checkpoint)
+        if getattr(args, "publication_store", None) is not None:
+            core.require(result is not None and "signatures" in result)
+            current = custody_publication.inspect(core,args.publication_store,args.publication_hash,
+                            checkpoint_pin(checkpoint),args.signing_policy_hash,history_commitment)
+            core.require(current["sequence"]>0)
 
 
 def operate(args, checkpoint):
@@ -360,26 +377,50 @@ def main():
             sub.add_argument("--custody-hash")
             add_lineage_arguments(sub)
             add_signature_arguments(sub)
+            sub.add_argument("--publication-store",type=Path)
     lineage = commands.add_parser("inspect-lineage")
     lineage.add_argument("--checkpoint", required=True, type=Path)
     lineage.add_argument("--custody-hash", required=True)
     add_lineage_arguments(lineage)
     add_signature_arguments(lineage)
+    init=commands.add_parser("init-publication-store")
+    init.add_argument("--destination",required=True,type=Path)
+    publish=commands.add_parser("publish")
+    publish.add_argument("--checkpoint",required=True,type=Path)
+    publish.add_argument("--custody-hash",required=True)
+    publish.add_argument("--publication-store",required=True,type=Path)
+    publish.add_argument("--expected-previous-publication",required=True)
+    add_lineage_arguments(publish)
+    add_signature_arguments(publish)
     args = parser.parse_args()
     os.umask(0o077)
     try:
+        if args.mode == "init-publication-store":
+            custody_publication.initialize(core,args.destination)
+            print("Empty local candidate publication journal initialized.")
+            return 0
         checkpoint = core.load(args.checkpoint, core.MAX_CHECKPOINT)
         if args.mode == "create":
             create(args, checkpoint)
         elif args.mode == "record":
             prepare_record(args, checkpoint)
+        elif args.mode == "publish":
+            core.require(args.history is not None and all(getattr(args,name,None) is not None for name in SIGNATURE_OPTIONS))
+            result=check_lineage_arguments(args,checkpoint)
+            core.require(result is not None and "signatures" in result)
+            digest=custody_publication.append_verified(core,args.publication_store,
+                     args.expected_previous_publication,result["signatures"]["publicationBytes"],
+                     args.publication_hash,checkpoint_pin(checkpoint),args.signing_policy_hash,
+                     result,history_commitment)
+            print("Committed local candidate publication SHA-256: "+digest)
+            print("Independent current-anchor distribution and institutional authority remain required.")
         elif args.mode == "inspect-lineage":
             core.require(args.history is not None)
             check_lineage_arguments(args, checkpoint)
             print("Pinned custody lineage structurally consistent. Institutional authority remains unverified.")
         else:
             operate(args, checkpoint)
-    except (OSError, ValueError, TypeError, RecursionError, subprocess.TimeoutExpired):
+    except (OSError, ValueError, TypeError, RecursionError, subprocess.TimeoutExpired, sqlite3.Error):
         print("Quorum operation refused or incomplete. No verified recovery claimed.", file=sys.stderr)
         return 1
     return 0

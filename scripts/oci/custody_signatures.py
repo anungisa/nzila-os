@@ -31,8 +31,13 @@ def verify(core, fingerprint, checkpoint_pin, args, checkpoint, recovery_keys):
     publication = core.read_regular(args.publication, core.MAX_CHECKPOINT)
     core.require(core.sha(publication) == args.publication_hash)
     record = core.parse_json(publication)
-    core.require(core.exact(record, "version purpose checkpoint signingPolicyHash custodyHead historyHash resolutionHash authorityRef")
-                 and record["version"] == "1.0.0" and record["purpose"] == "oci-custody-publication"
+    fields = "version purpose checkpoint signingPolicyHash custodyHead historyHash resolutionHash authorityRef"
+    if type(record) is dict and record.get("version") == "2.0.0":
+        fields += " sequence previousPublicationHash"
+        core.require(type(record.get("sequence")) is int and 1 <= record["sequence"] <= 1000
+                     and core.digest(record.get("previousPublicationHash")))
+    core.require(core.exact(record, fields)
+                 and record["version"] in ("1.0.0", "2.0.0") and record["purpose"] == "oci-custody-publication"
                  and record["checkpoint"] == checkpoint_pin(checkpoint)
                  and record["signingPolicyHash"] == args.signing_policy_hash
                  and record["custodyHead"] == args.custody_hash
@@ -82,4 +87,4 @@ def verify(core, fingerprint, checkpoint_pin, args, checkpoint, recovery_keys):
             verified.add(row[2])
         core.require(len(verified)>=policy["threshold"])
     return {"verifiedSignatureCount":len(verified),"institutionalAuthorityVerified":False,
-            "freshnessVerified":False}
+            "freshnessVerified":False,"publicationBytes":publication}

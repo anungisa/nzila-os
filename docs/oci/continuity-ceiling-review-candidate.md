@@ -462,3 +462,26 @@ publication pins, trusted runtime/clock, external key lifecycle and
 publication conflict controls remain required. Legacy unsigned modes are
 not authority-enforcing. No production activation, scoring change,
 destructive action, independent acceptance or gate waiver.
+
+
+## C01.5 — local atomic custody publication candidate
+
+At ecc7f60c, signature job 156303629571 passed 14/14 and earlier recovery,
+encryption and lineage jobs passed; inherited OCI and R51–55 were running
+at preparation. A child branch preserves parent diagnostics. New signed
+v2 publication pins sequence and previous publication digest. An exclusive
+institution-owned SQLite journal uses BEGIN IMMEDIATE, exact independent
+expected-current hash and a single append transaction, checks all retained
+rows and cumulative inventory, prevents ordinary row mutation, and refuses
+duplicate/stale/gapped/non-descendant adoption. Full lineage and exact
+signatures are verified by the CLI before the local commit. Optional
+managed recovery checks the current signed publication against the store.
+Sixteen synthetic transaction tests (including concurrent competing
+writers and stale database copy) and three real signature v2 cases raise
+the targeted inventory to 258. The transaction tests exercise the internal
+already-verified input seam; integrated real signed CLI adoption remains
+to qualify. Local database trust, external checkpoint publication and
+reconciliation after interrupted distribution, independent signature
+retention, signer succession, distributed competing copies, recovery races,
+legal competence and independent acceptance remain open. No production
+activation, automatic distributed authority or scoring change.
