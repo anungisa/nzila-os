@@ -25,25 +25,28 @@ const plan=record('governance_continuity_plan');
 const deferred=record('deferred_items_list');
 const closure=record('closure_minute');
 const inspect=(records:readonly DeliveryRecord[],s=scope)=>inspectInstitutionalDelivery(s,records,asOf);
+function first(records:readonly DeliveryRecord[]){const result=inspect(records);if(result.status!=='reported')throw Error('expected reported');expect(result.artifacts).toHaveLength(12);return result.artifacts[0];}
 describe('OCI canonical delivery artifact register',()=>{
   it('retains every canonical artifact slot and distinguishes absent from recorded adoption',()=>{
     const result=inspect([reading]);
     expect(result).toMatchObject({status:'reported',authorityVerified:false,publicationAuthorized:false,closureAuthorized:false,
-      artifacts:[{kind:'institutional_reading_note',adoptionRole:'sponsor',reading:'recorded_adoption'},
-        {kind:'recognition_statement',reading:'not_supplied'}]});
-    if(result.status==='reported')expect(result.artifacts).toHaveLength(12);
+    });
+    if(result.status!=='reported')throw Error('fixture');
+    expect(result.artifacts).toHaveLength(12);
+    expect(result.artifacts.slice(0,2)).toMatchObject([{kind:'institutional_reading_note',adoptionRole:'sponsor',reading:'recorded_adoption'},
+        {kind:'recognition_statement',reading:'not_supplied'}]);
   });
   it('keeps facilitator drafts and institutional decisions distinct',()=>{
     const r={...reading,events:[],checkpoint:{count:0,headHash:null},inventory:[]};
-    expect(inspect([r])).toMatchObject({artifacts:[{reading:'draft',draftRole:'facilitator',adoptionRole:'sponsor'}]});
-    expect(inspect([record('institutional_reading_note','declined')])).toMatchObject({artifacts:[{reading:'recorded_decline'}]});
-    expect(inspect([record('institutional_reading_note','deferred')])).toMatchObject({artifacts:[{reading:'recorded_deferral'}]});
+    expect(first([r])).toMatchObject({reading:'draft',draftRole:'facilitator',adoptionRole:'sponsor'});
+    expect(first([record('institutional_reading_note','declined')])).toMatchObject({reading:'recorded_decline'});
+    expect(first([record('institutional_reading_note','deferred')])).toMatchObject({reading:'recorded_deferral'});
   });
   it('retains missing or revoked source references as a distinct limitation on recorded adoption',()=>{
     const r={...reading,inventory:reading.inventory.slice(1)};
-    expect(inspect([r])).toMatchObject({artifacts:[{reading:'recorded_adoption_with_reference_gaps',referenceGaps:[{kind:'evidence_bundle'}]}]});
-    expect(inspect([{...reading,inventory:reading.inventory.map(i=>i.kind==='authority'?{...i,availability:'revoked' as const}:i)}]))
-      .toMatchObject({artifacts:[{reading:'recorded_adoption_with_reference_gaps'}]});
+    expect(first([r])).toMatchObject({reading:'recorded_adoption_with_reference_gaps',referenceGaps:[{kind:'evidence_bundle'}]});
+    expect(first([{...reading,inventory:reading.inventory.map(i=>i.kind==='authority'?{...i,availability:'revoked' as const}:i)}]))
+      .toMatchObject({reading:'recorded_adoption_with_reference_gaps',referenceGaps:[{kind:'authority',availability:'revoked'}]});
   });
   it('refuses cross-institution, cross-workbook, engagement and content substitution',()=>{
     for(const s of [{...scope,institutionId:'org-b'},{...scope,workbookId:'wb-b'},{...scope,engagementRef:'other'}])
@@ -63,7 +66,7 @@ describe('OCI canonical delivery artifact register',()=>{
         recordedAt:'2026-12-20T10:00:00.000Z',decisionRef:'second-decision'};
       const r={...reading,events:[prior,e],checkpoint:{count:2,headHash:hashDecisionEvent(e)},
         inventory:[...reading.inventory,{subjectHash:e.subjectHash,kind:'decision' as const,ref:e.decisionRef,availability:'available' as const}]};
-      expect(inspect([r])).toMatchObject({artifacts:[{reading:decision==='disputed'?'recorded_dispute':'recorded_withdrawal'}]});
+      expect(first([r])).toMatchObject({reading:decision==='disputed'?'recorded_dispute':'recorded_withdrawal'});
     }
   });
   it('keeps governance ratification, sponsor closure and institution-owned successor artifacts distinct',()=>{

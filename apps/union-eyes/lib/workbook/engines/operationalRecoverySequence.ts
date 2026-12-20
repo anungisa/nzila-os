@@ -98,7 +98,7 @@ export function inspectOperationalRecovery(map:OperationalDependencyMap,scenario
   const complete=new Set<string>();
   const firstAvailable=new Map(initial.services.filter(s=>s.availability==='available').map(s=>[s.id,0]));
   const steps:RecoveryStepReading[]=[];
-  for(const s of plan.steps){
+  for(const s of plan.steps as readonly RecoveryStep[]){
     const availability=new Map(current.resources.map(n=>[n.id,n.availability]));
     const unavailable=s.requires.filter(id=>availability.get(id)==='unavailable');
     const unknown=s.requires.filter(id=>availability.get(id)==='unknown');
