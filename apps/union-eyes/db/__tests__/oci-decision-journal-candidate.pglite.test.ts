@@ -557,3 +557,91 @@ describe('OCI exact governing instrument and issuance-rule source candidate', ()
     expect(await readPosture()).toBe('recourse_held');
   });
 });
+
+const issueId='a1010101-0101-4101-8101-010101010101';
+const grantId='a2020202-0202-4202-8202-020202020202';
+const issueApproval='a3030303-0303-4303-8303-030303030303';
+async function pinIssuance(over: {holder?:string; powers?:string[]; days?:number; issuer?:string} = {}) {
+  const holder=over.holder??'holder', issuer=over.issuer??'issuer';
+  const powers=over.powers??['oci:open','oci:vote'];
+  await db.exec('BEGIN');
+  try {
+    await db.query(`INSERT INTO oci_ce_candidate.mandate_issuance_proposals
+      (id,organization_id,workbook_id,assessment_id,instrument_hash,mandate_id,approval_request_id,
+       issuer_user_id,holder_user_id,ceremony_id,powers,effective_at,expires_at)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::text[],
+        date_trunc('milliseconds',transaction_timestamp())+interval '1 minute',
+        date_trunc('milliseconds',transaction_timestamp())+interval '1 minute'+$12::int*interval '1 day')`,
+      [issueId,org,workbook,assessment,instrumentHash,grantId,issueApproval,issuer,holder,ceremony,powers,over.days??30]);
+    await db.query(`INSERT INTO public.ue_authority_approval_requests
+      (id,organization_id,subject_type,subject_id,status,risk_class,required_approvals,proposed_by,subject_author_id)
+      VALUES ($1,$2,'oci_mandate_issuance',$3,'open','high',2,$4,$5)`,[issueApproval,org,issueId,issuer,holder]);
+    await db.exec('COMMIT');
+  } catch(error){await db.exec('ROLLBACK');throw error;}
+}
+async function voteIssuance(voters=['voter-a','voter-b'], delegated=false) {
+  for(const v of voters)await db.query(`INSERT INTO public.ue_authority_approval_decisions
+    (organization_id,approval_request_id,approver_user_id,authority_line_user_id,delegation_id,decision)
+    VALUES ($1,$2,$3,$3,$4,'approved')`,[org,issueApproval,v,delegated?approval:null]);
+  await satisfy(issueApproval);
+}
+async function materializeGrant() {
+  await db.query(`INSERT INTO public.ue_authority_mandates
+    (id,organization_id,principal_user_id,kind,powers,scope,source_instrument,granted_by,
+     effective_at,expires_at,issuance_rule_id,approval_request_id,requires_acceptance)
+    SELECT mandate_id,organization_id,holder_user_id,'executive_office',powers,
+      jsonb_build_object('resourceIds',jsonb_build_array(ceremony_id::text)),
+      'sha256:'||instrument_hash,issuer_user_id,effective_at,expires_at,$2,approval_request_id,true
+    FROM oci_ce_candidate.mandate_issuance_proposals WHERE id=$1`,[issueId,issuanceRule]);
+}
+async function acceptGrant(actor='holder') {
+  await db.query(`INSERT INTO public.ue_authority_acceptances
+    (organization_id,instrument_type,instrument_id,accepted_by) VALUES ($1,'mandate',$2,$3)`,[org,grantId,actor]);
+}
+const receipt=()=>db.query('INSERT INTO oci_ce_candidate.mandate_issuance_receipts(proposal_id) VALUES ($1) RETURNING receipt_hash',[issueId]);
+describe('OCI exact mandate issuance structural receipt candidate',()=>{
+  it('pins the grant before approval and records only the exact accepted grant with direct independent votes',async()=>{
+    await pinIssuance();await voteIssuance();await materializeGrant();await acceptGrant();
+    expect((await receipt()).rows).toHaveLength(1);
+    await expect(receipt()).rejects.toThrow();
+    await expect(db.exec('DELETE FROM oci_ce_candidate.mandate_issuance_proposals')).rejects.toThrow();
+    await expect(db.exec('TRUNCATE oci_ce_candidate.mandate_issuance_receipts')).rejects.toThrow();
+  });
+  it('refuses self-issued, overlong, excessive or duplicate powers',async()=>{
+    for(const over of [{holder:'issuer'},{days:91},{powers:['oci:issue']},{powers:['oci:vote','oci:vote']}])
+      await expect(pinIssuance(over)).rejects.toThrow();
+  });
+  it('refuses a satisfied flag without exact distinct independent direct votes',async()=>{
+    await pinIssuance();await voteIssuance(['holder','voter-b']);await materializeGrant();await acceptGrant();
+    await expect(receipt()).rejects.toThrow(/issuance votes/);
+  });
+  it('refuses delegated votes and missing vote evidence',async()=>{
+    await pinIssuance();await voteIssuance(['voter-a','voter-b'],true);await materializeGrant();await acceptGrant();
+    await expect(receipt()).rejects.toThrow(/issuance votes/);
+    await db.exec('DELETE FROM public.ue_authority_approval_decisions');
+    await expect(receipt()).rejects.toThrow(/issuance votes/);
+  });
+  it('refuses changes to the actual holder, powers, scope, term, or governing source',async()=>{
+    await pinIssuance();await voteIssuance();await materializeGrant();await acceptGrant();
+    for(const statement of [
+      "UPDATE public.ue_authority_mandates SET principal_user_id='other-holder'",
+      "UPDATE public.ue_authority_mandates SET powers=ARRAY['oci:record']",
+      "UPDATE public.ue_authority_mandates SET scope='{}'::jsonb",
+      "UPDATE public.ue_authority_mandates SET expires_at=expires_at+interval '1 day'",
+      "UPDATE public.ue_authority_mandates SET source_instrument='other-source'",
+    ]){
+      await db.exec('BEGIN');await db.exec(statement);
+      await expect(receipt()).rejects.toThrow(/exact mandate/);
+      await db.exec('ROLLBACK');
+    }
+  });
+  it('refuses missing or incorrect holder acceptance and retired governing rule',async()=>{
+    await pinIssuance();await voteIssuance();await materializeGrant();
+    await expect(receipt()).rejects.toThrow(/holder acceptance/);
+    await acceptGrant('other-holder');
+    await expect(receipt()).rejects.toThrow(/holder acceptance/);
+    await db.exec('DELETE FROM public.ue_authority_acceptances');await acceptGrant();
+    await db.exec("UPDATE public.ue_authority_issuance_rules SET status='retired',retired_at=clock_timestamp()");
+    await expect(receipt()).rejects.toThrow(/instrument not current/);
+  });
+});

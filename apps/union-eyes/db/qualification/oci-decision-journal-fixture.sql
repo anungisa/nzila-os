@@ -57,3 +57,24 @@ CREATE TABLE public.ue_authority_issuance_rules (
   required_independent_approvals integer NOT NULL, requires_acceptance boolean NOT NULL,
   max_term_days integer, issuer_mandate_kind text, issuer_mandate_power text
 );
+
+-- Disposable projection of existing canonical mandate, vote and acceptance rows.
+ALTER TABLE public.ue_authority_approval_requests ADD COLUMN proposed_by text, ADD COLUMN subject_author_id text;
+CREATE TABLE public.ue_authority_approval_decisions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid NOT NULL,
+  approval_request_id uuid NOT NULL REFERENCES public.ue_authority_approval_requests(id),
+  approver_user_id text NOT NULL, authority_line_user_id text NOT NULL,
+  delegation_id uuid, decision text NOT NULL, decided_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE TABLE public.ue_authority_mandates (
+  id uuid PRIMARY KEY, organization_id uuid NOT NULL, principal_user_id text NOT NULL,
+  kind text NOT NULL, powers text[] NOT NULL, scope jsonb NOT NULL, source_instrument text NOT NULL,
+  granted_by text NOT NULL, status text NOT NULL DEFAULT 'active', effective_at timestamptz NOT NULL,
+  expires_at timestamptz NOT NULL, revoked_at timestamptz, issuance_rule_id uuid,
+  approval_request_id uuid, requires_acceptance boolean NOT NULL, created_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE TABLE public.ue_authority_acceptances (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid NOT NULL,
+  instrument_type text NOT NULL, instrument_id uuid NOT NULL, accepted_by text NOT NULL,
+  accepted_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
