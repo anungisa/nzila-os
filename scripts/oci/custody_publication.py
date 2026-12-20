@@ -8,6 +8,12 @@ import stat
 ZERO = "0"*64
 MAX_EVENTS = 1000
 MAX_DB = 128 * 1024 * 1024
+MAX_EVIDENCE = 96 * 1024 * 1024
+EVIDENCE_DDL = (
+    'CREATE TABLE IF NOT EXISTS publication_evidence (digest TEXT PRIMARY KEY, evidence BLOB NOT NULL, evidence_hash TEXT NOT NULL)',
+    "CREATE TRIGGER IF NOT EXISTS evidence_no_update BEFORE UPDATE ON publication_evidence BEGIN SELECT RAISE(ABORT,'immutable evidence'); END",
+    "CREATE TRIGGER IF NOT EXISTS evidence_no_delete BEFORE DELETE ON publication_evidence BEGIN SELECT RAISE(ABORT,'immutable evidence'); END",
+)
 SCHEMA = """
 CREATE TABLE publications (
  sequence INTEGER PRIMARY KEY CHECK(sequence BETWEEN 1 AND 1000),
@@ -31,6 +37,7 @@ def initialize(core, path):
         conn.execute("PRAGMA journal_mode=DELETE")
         conn.execute("PRAGMA synchronous=FULL")
         conn.executescript(SCHEMA)
+        for statement in EVIDENCE_DDL:conn.execute(statement)
         conn.commit()
     finally:
         conn.close()
@@ -219,7 +226,7 @@ def inspect(core,path,expected,checkpoint,policy,commitment):
         conn.close()
 
 
-def append_verified(core,path,expected,raw,digest,checkpoint,policy,lineage,commitment,previous_policy=None,emergency_policy=None,successor_policy=None):
+def append_verified(core,path,expected,raw,digest,checkpoint,policy,lineage,commitment,previous_policy=None,emergency_policy=None,successor_policy=None,evidence=None):
     # Internal transaction primitive. The CLI must independently verify the
     # actual detached signatures and full lineage before calling this function.
     inventory=lineage["recordHashes"]
@@ -263,6 +270,18 @@ def append_verified(core,path,expected,raw,digest,checkpoint,policy,lineage,comm
         next_standing(core,candidate,inventory,last,digest)
         conn.execute("INSERT INTO publications(sequence,digest,raw,inventory) VALUES(?,?,?,?)",
                      (candidate["sequence"],digest,raw,json.dumps(inventory,separators=(",",":"))))
+        if evidence is not None:
+            core.require(type(evidence) is bytes and 0<len(evidence)<=MAX_EVIDENCE)
+            # DDL and evidence insert are part of the same transaction. Legacy
+            # stores are supported, but missing old evidence blocks export.
+            for statement in EVIDENCE_DDL:conn.execute(statement)
+            total=conn.execute("SELECT COALESCE(SUM(length(evidence)),0) FROM publication_evidence").fetchone()[0]
+            core.require(total+len(evidence)<=MAX_EVIDENCE)
+            conn.execute("INSERT INTO publication_evidence(digest,evidence,evidence_hash) VALUES(?,?,?)",
+                         (digest,evidence,core.sha(evidence)))
+            pages=conn.execute("PRAGMA page_count").fetchone()[0]
+            page_size=conn.execute("PRAGMA page_size").fetchone()[0]
+            core.require(pages*page_size<=MAX_DB)
         conn.commit()
         return digest
     finally:
@@ -316,3 +335,28 @@ def compare_stores(core,left_path,left_anchor,left_policy,right_path,right_ancho
     left=checkpoint_history(core,left_path,left_anchor,checkpoint,left_policy,commitment)
     right=checkpoint_history(core,right_path,right_anchor,checkpoint,right_policy,commitment)
     return compare_checkpoints(core,left,right)
+
+
+def evidence_snapshot(core,path,expected,checkpoint,policy,commitment):
+    """Read pinned history and exact retained evidence in one read transaction."""
+    meta=path.lstat()
+    core.require(stat.S_ISREG(meta.st_mode) and 0<meta.st_size<=MAX_DB)
+    conn=sqlite3.connect(path.resolve().as_uri()+"?mode=ro",uri=True,timeout=10,isolation_level=None)
+    try:
+        conn.execute("PRAGMA query_only=ON")
+        conn.execute("BEGIN")
+        state=read_current(core,conn,expected,checkpoint,policy,commitment)
+        core.require(state["sequence"]>0)
+        core.require(conn.execute("SELECT count(*) FROM publication_evidence").fetchone()[0]==state["sequence"])
+        entries=[];total=0
+        for digest,raw,evidence,proof in conn.execute(
+                "SELECT p.digest,p.raw,e.evidence,e.evidence_hash FROM publications p LEFT JOIN publication_evidence e ON p.digest=e.digest ORDER BY p.sequence"):
+            core.require(type(evidence) is bytes and bool(evidence) and core.sha(evidence)==proof)
+            total+=len(evidence)
+            core.require(total<=MAX_EVIDENCE)
+            entries.append((digest,raw,evidence))
+        core.require(len(entries)==state["sequence"])
+        conn.commit()
+        return entries
+    finally:
+        conn.close()

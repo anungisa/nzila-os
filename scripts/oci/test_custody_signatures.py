@@ -335,6 +335,80 @@ class SignatureTests(unittest.TestCase):
         result=subprocess.run(command,capture_output=True,timeout=60)
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertTrue(args.destination.exists())
+    def export_args(self,args):
+        return SimpleNamespace(publication_store=args.destination,final_publication_hash=args.final_publication_hash,
+                               final_policy_hash=args.final_policy_hash,destination=self.dir/"exported")
+    def test_evidence_roundtrip_without_original_transport(self):
+        import shutil
+        args=self.replay_fixture();q.replay_publications(args,PIN)
+        shutil.rmtree(args.transport)
+        export=self.export_args(args);pin=q.export_publications(export,PIN)
+        args.transport=export.destination;args.transport_hash=pin;args.destination=self.dir/"second.sqlite"
+        q.replay_publications(args,PIN)
+        self.assertTrue(args.destination.exists())
+    def test_evidence_tamper_blocks_export(self):
+        import sqlite3
+        args=self.replay_fixture();q.replay_publications(args,PIN)
+        with sqlite3.connect(args.destination) as conn:
+            conn.execute("DROP TRIGGER evidence_no_update")
+            conn.execute("UPDATE publication_evidence SET evidence=?",(b"{}",))
+        export=self.export_args(args)
+        with self.assertRaises(ValueError):q.export_publications(export,PIN)
+        self.assertFalse(export.destination.exists())
+    def test_evidence_is_immutable(self):
+        import sqlite3
+        args=self.replay_fixture();q.replay_publications(args,PIN)
+        with sqlite3.connect(args.destination) as conn:
+            with self.assertRaises(sqlite3.DatabaseError):conn.execute("DELETE FROM publication_evidence")
+            with self.assertRaises(sqlite3.DatabaseError):conn.execute("UPDATE publication_evidence SET evidence=?",(b"{}",))
+    def test_export_existing_destination_refused(self):
+        args=self.replay_fixture();q.replay_publications(args,PIN)
+        export=self.export_args(args);export.destination.mkdir()
+        (export.destination/"keep").write_bytes(b"keep")
+        with self.assertRaises(OSError):q.export_publications(export,PIN)
+        self.assertEqual((export.destination/"keep").read_bytes(),b"keep")
+    def test_missing_legacy_evidence_refused(self):
+        args=self.replay_fixture();q.replay_publications(args,PIN)
+        import sqlite3
+        with sqlite3.connect(args.destination) as conn:
+            conn.execute("DROP TRIGGER evidence_no_delete");conn.execute("DELETE FROM publication_evidence")
+        export=self.export_args(args)
+        with self.assertRaises(ValueError):q.export_publications(export,PIN)
+        self.assertFalse(export.destination.exists())
+    def test_evidence_path_traversal_refused(self):
+        target=self.dir/"materialized"
+        raw=core.json_bytes({"publication.json":"e30=","../escape":"e30="})
+        with self.assertRaises(ValueError):q.materialize_evidence(target,raw,b"{}")
+        self.assertFalse(target.exists())
+    def test_normal_publish_cli_preserves_evidence(self):
+        args=self.replay_fixture();root=args.transport/"0001"
+        raw=core.parse_json((root/"publication.json").read_bytes())
+        digest=core.sha((root/"publication.json").read_bytes())
+        store=self.dir/"normal.sqlite";q.custody_publication.initialize(core,store)
+        command=["python3","-I",str(script),"publish","--checkpoint",str(self.checkpoint),
+                 "--custody-hash",raw["custodyHead"],"--history",str(root/"history"),"--history-hash",raw["historyHash"],
+                 "--publication-store",str(store),"--expected-previous-publication","0"*64,
+                 "--publication",str(root/"publication.json"),"--publication-hash",digest,
+                 "--signing-policy",str(root/"current"/"policy.json"),"--signing-policy-hash",raw["signingPolicyHash"],
+                 "--signing-public-keys",str(root/"current"/"public.gpg"),
+                 "--publication-signature",str(root/"current"/"signature-1.sig"),
+                 "--publication-signature",str(root/"current"/"signature-2.sig")]
+        result=subprocess.run(command,capture_output=True,timeout=60)
+        self.assertEqual(result.returncode,0,result.stderr)
+        entries=q.custody_publication.evidence_snapshot(core,store,digest,PIN,raw["signingPolicyHash"],q.history_commitment)
+        self.assertEqual(len(entries),1)
+        self.assertEqual(entries[0][0],digest)
+    def test_evidence_failed_insert_rolls_back_publication(self):
+        import sqlite3
+        args=self.replay_fixture();root=args.transport/"0001"
+        store=self.dir/"blocked.sqlite";q.custody_publication.initialize(core,store)
+        with sqlite3.connect(store) as conn:
+            conn.execute("CREATE TRIGGER block_evidence BEFORE INSERT ON publication_evidence BEGIN SELECT RAISE(ABORT,'test'); END")
+        digest=core.sha((root/"publication.json").read_bytes())
+        with self.assertRaises(sqlite3.DatabaseError):
+            q.transport_event(root,digest,PIN,store,"0"*64)
+        state=q.custody_publication.inspect(core,store,"0"*64,PIN,args.genesis_policy_hash,q.history_commitment)
+        self.assertEqual(state["sequence"],0)
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()

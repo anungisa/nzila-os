@@ -539,3 +539,8 @@ At e3267633 all seven targeted jobs passed (306 OCI tests). Added read-only pinn
 ## C01.5 — portable signed journal replay candidate
 
 At 90ca85cc all seven targeted jobs passed (316 OCI tests). Replay now consumes a bounded exact directory transport, independently pinned index/genesis/final anchors, full lineage and role signature evidence for every event. A private new journal is constructed through the same verified adoption path; optional local prefix check refuses divergence; no overwrite. Eight real GnuPG integration cases (including CLI, dual-policy succession, tamper and no-clobber) bring the targeted inventory to 324. Historical-time signature qualification, automated evidence export, complete emergency CLI replay, external anchor authentication, distribution, fork resolution and independent acceptance remain open. No production activation or waiver.
+
+
+## C01.5 — transactional evidence retention and transport generation
+
+At 68b8701b all seven targeted jobs passed (324 OCI tests). Normal publish snapshots the exact inputs before verification; publication and bounded immutable evidence rows commit together. Replay also retains original evidence. Export reads a pinned snapshot, rejects missing or altered retained bytes, creates an exclusive directory and writes the index last. Eight additional real-GnuPG/integration cases (332 targeted inventory), including normal CLI publication, roundtrip after loss of source transport, evidence-insert rollback and no-clobber. Legacy evidence gaps require verified reconstruction. Export authorization, historical-time validation, emergency lifecycle integration, external checkpoints, fork adjudication, power-loss qualification and independent acceptance remain open. No production activation or waiver.

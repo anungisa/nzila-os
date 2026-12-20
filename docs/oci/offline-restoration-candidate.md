@@ -433,3 +433,33 @@ clock; expired/revoked keys may block replay. No historical-time validation,
 freshness proof, lawful export authorization, distributed consensus,
 automatic evidence collection or fork adjudication. Destination link
 durability after sudden power loss requires further qualification.
+
+
+## Transactional publication evidence retention (candidate)
+
+Ordinary publish snapshots exact publication, history, resolution and
+applicable role policies/public keys/signatures into a private event
+directory, then verifies and adopts those bytes. Portable replay uses
+the same retained-evidence path. An immutable evidence row and the
+publication row commit in one SQLite transaction. Failed evidence insertion
+rolls back publication. Evidence is bounded to 96 MiB aggregate encoded
+storage and the database to 128 MiB at commit. Legacy stores can append
+new retained evidence but cannot export a complete history if earlier
+evidence is missing; reconstruct from independently retained signed inputs.
+The primitive append_verified remains an internal test seam that can omit
+evidence; normal CLI publication cannot.
+
+Use offline-quorum.py export-publications --checkpoint CHECKPOINT
+--publication-store STORE --final-policy-hash INDEPENDENT_POLICY
+--final-publication-hash INDEPENDENT_HEAD --destination NEW_DIRECTORY.
+Export reads one pinned snapshot, checks retained evidence hashes and
+exact publication bytes, creates a new exclusive directory and writes the
+index last as a completion marker. No existing directory is replaced.
+An interrupted export may leave an incomplete directory; do not use it.
+Receiver must independently replay signatures, lineage and authority;
+the export is a candidate package, not an authorized release. Evidence
+hashes in the local database are not external authentication. No private
+keys are intentionally retained; only verified public-key bundles.
+Trusted local filesystem, protected evidence storage and independently
+established disclosure authority remain required. Full power-loss
+qualification, historical-time signature checks and consent remain open.
