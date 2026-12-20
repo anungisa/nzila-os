@@ -15,12 +15,15 @@ import { inspectInstitutionalMandate, type InstitutionalMandateScope } from './i
 
 export interface StoredInstitutionalMandateScope extends InstitutionalMandateScope {
   readonly approvalRequestId: string;
+  readonly workbookId: string;
+  readonly assessmentId: string;
 }
 const refusal = () => Object.freeze({status:'unestablished' as const,mandateId:null,
   commandAuthorized:false as const,publicationAuthorized:false as const});
 
 export async function inspectStoredInstitutionalMandate(exec:SqlExecutor, scope:StoredInstitutionalMandateScope) {
   if (!isUuid(scope.institutionId) || !isUuid(scope.ceremonyId) || !isUuid(scope.approvalRequestId) ||
+      !isUuid(scope.workbookId) || !isUuid(scope.assessmentId) ||
       scope.ceremonyId.toLowerCase() === scope.approvalRequestId.toLowerCase() ||
       !isPrincipalId(scope.actorUserId) || !/^[a-f0-9]{64}$/.test(scope.governingInstrumentHash) ||
       !['open','vote','record','resolve_recourse'].includes(scope.operation)) return refusal();
@@ -46,5 +49,18 @@ export async function inspectStoredInstitutionalMandate(exec:SqlExecutor, scope:
     principalUserId:scope.actorUserId,organizationId:scope.institutionId,resourceId,
   });
   if (activeRecusal(facts.recusals,scope.actorUserId,resource,scope.institutionId,now)) return refusal();
-  return inspectInstitutionalMandate(scope,facts,now);
+  const match = inspectInstitutionalMandate(scope,facts,now);
+  if (match.status !== 'matching_record' || !match.mandateId) return refusal();
+  // Candidate schema is deliberately ungranted. Only the disposable/authorized
+  // qualification context may execute this query; no fallback if unavailable.
+  const receipts = (await exec.query<{receipt_hash:string|null}>(
+    'SELECT oci_ce_candidate.current_mandate_receipt($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::text,$6::text,$7::text,$8::uuid) AS receipt_hash',
+    [scope.institutionId,scope.workbookId,scope.assessmentId,scope.ceremonyId,
+      scope.actorUserId,scope.governingInstrumentHash,scope.operation,match.mandateId])).rows;
+  for (const resourceId of resources) await assertAuthorityReadSetScope(exec,lock,{
+    principalUserId:scope.actorUserId,organizationId:scope.institutionId,resourceId,
+  });
+  if (receipts.length !== 1 || typeof receipts[0]!.receipt_hash !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(receipts[0]!.receipt_hash)) return refusal();
+  return match;
 }

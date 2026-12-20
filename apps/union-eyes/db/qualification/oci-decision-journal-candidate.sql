@@ -857,7 +857,7 @@ CREATE TABLE oci_ce_candidate.mandate_issuance_proposals (
 CREATE TABLE oci_ce_candidate.mandate_issuance_receipts (
   proposal_id uuid PRIMARY KEY REFERENCES oci_ce_candidate.mandate_issuance_proposals(id),
   mandate_id uuid NOT NULL UNIQUE,
-  recorded_at text NOT NULL,
+  recorded_at timestamptz NOT NULL,
   receipt_hash text NOT NULL UNIQUE CHECK(receipt_hash ~ '^[0-9a-f]{64}$')
 );
 
@@ -931,7 +931,12 @@ CREATE CONSTRAINT TRIGGER oci_mandate_issuance_request_at_commit
 AFTER INSERT ON oci_ce_candidate.mandate_issuance_proposals DEFERRABLE INITIALLY DEFERRED
 FOR EACH ROW EXECUTE FUNCTION oci_ce_candidate.mandate_issuance_request_at_commit();
 
-CREATE FUNCTION oci_ce_candidate.mandate_issuance_receipt_insert() RETURNS trigger
+-- Shared receipt digest verification. At recording, future grants can be
+-- documented; at current inspection the exact grant must also be effective now.
+-- Keep full timestamp precision and the actual vote/acceptance row identities.
+CREATE FUNCTION oci_ce_candidate.verified_mandate_receipt_digest(
+  proposal uuid, recorded timestamptz, require_live boolean
+) RETURNS text
 LANGUAGE plpgsql SET search_path=pg_catalog,oci_ce_candidate
 AS $fn$
 DECLARE
@@ -939,18 +944,22 @@ DECLARE
   pin oci_ce_candidate.governing_instruments%ROWTYPE;
   req public.ue_authority_approval_requests%ROWTYPE;
   m public.ue_authority_mandates%ROWTYPE;
-  recorded timestamptz;
   accepted timestamptz;
+  acceptance_id uuid;
+  vote_snapshot jsonb;
+  evaluation_time timestamptz;
   n integer;
 BEGIN
-  SELECT * INTO STRICT p FROM oci_ce_candidate.mandate_issuance_proposals WHERE id=NEW.proposal_id FOR SHARE;
+  evaluation_time := clock_timestamp();
+  IF recorded IS NULL OR NOT isfinite(recorded) OR recorded > evaluation_time
+  THEN RAISE EXCEPTION 'OCI receipt clock invalid'; END IF;
+  SELECT * INTO STRICT p FROM oci_ce_candidate.mandate_issuance_proposals WHERE id=proposal FOR SHARE;
   PERFORM oci_ce_candidate.assert_scope(p.organization_id,p.workbook_id,p.assessment_id);
   IF NOT oci_ce_candidate.instrument_current(p.organization_id,p.workbook_id,p.assessment_id,p.instrument_hash)
   THEN RAISE EXCEPTION 'OCI issuance instrument not current'; END IF;
   SELECT * INTO STRICT pin FROM oci_ce_candidate.governing_instruments g
     WHERE g.organization_id=p.organization_id AND g.workbook_id=p.workbook_id
       AND g.assessment_id=p.assessment_id AND g.instrument_hash=p.instrument_hash;
-  recorded := clock_timestamp();
   SELECT * INTO req FROM public.ue_authority_approval_requests r
     WHERE r.id=p.approval_request_id AND r.organization_id=p.organization_id
       AND r.subject_type='oci_mandate_issuance' AND r.subject_id=p.id
@@ -984,6 +993,7 @@ BEGIN
       AND x.source_instrument='sha256:'||p.instrument_hash AND x.issuance_rule_id=pin.rule_id
       AND x.approval_request_id=p.approval_request_id AND x.requires_acceptance IS TRUE
       AND x.effective_at=p.effective_at AND x.expires_at=p.expires_at AND x.expires_at>recorded
+      AND (NOT require_live OR (x.effective_at<=evaluation_time AND x.expires_at>evaluation_time))
       AND x.created_at>=req.decided_at AND x.created_at<=recorded FOR SHARE;
   IF NOT FOUND THEN RAISE EXCEPTION 'OCI exact mandate not established'; END IF;
   SELECT count(*),min(x.accepted_at) INTO n,accepted FROM public.ue_authority_acceptances x
@@ -992,14 +1002,61 @@ BEGIN
   IF n<>1 OR (SELECT count(*) FROM public.ue_authority_acceptances x
     WHERE x.instrument_type='mandate' AND x.instrument_id=m.id)<>1
   THEN RAISE EXCEPTION 'OCI holder acceptance not established'; END IF;
-  NEW.mandate_id := m.id;
-  NEW.recorded_at := oci_ce_candidate.utc_text(recorded);
-  NEW.receipt_hash := oci_ce_candidate.digest(jsonb_build_array('1.0.0','oci.mandate-issuance-receipt',
-    p.proposal_hash,m.id::text,oci_ce_candidate.utc_text(req.decided_at),
-    oci_ce_candidate.utc_text(m.created_at),oci_ce_candidate.utc_text(accepted),NEW.recorded_at));
+  SELECT x.id INTO STRICT acceptance_id FROM public.ue_authority_acceptances x
+    WHERE x.organization_id=p.organization_id AND x.instrument_type='mandate'
+      AND x.instrument_id=m.id AND x.accepted_by=p.holder_user_id AND x.accepted_at=accepted FOR SHARE;
+  -- The actual production approval and acceptance guards must serialize
+  -- concurrent source mutation. Fixture rows are not proof of those guards.
+  SELECT jsonb_agg(jsonb_build_array(v.id::text,v.organization_id::text,
+    v.approval_request_id::text,v.approver_user_id,v.authority_line_user_id,
+    v.delegation_id::text,v.decision,extract(epoch from v.decided_at)) ORDER BY v.id)
+    INTO vote_snapshot FROM public.ue_authority_approval_decisions v WHERE v.approval_request_id=req.id;
+  RETURN encode(sha256(convert_to(jsonb_build_array('1.1.0','oci.mandate-issuance-receipt',
+    p.proposal_hash,m.id::text,extract(epoch from req.created_at),extract(epoch from req.decided_at),
+    extract(epoch from m.created_at),acceptance_id::text,extract(epoch from accepted),
+    extract(epoch from recorded),vote_snapshot)::text,'UTF8')),'hex');
+END
+$fn$;
+CREATE FUNCTION oci_ce_candidate.mandate_issuance_receipt_insert() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog,oci_ce_candidate
+AS $fn$
+BEGIN
+  SELECT p.mandate_id INTO STRICT NEW.mandate_id FROM oci_ce_candidate.mandate_issuance_proposals p
+    WHERE p.id=NEW.proposal_id FOR SHARE;
+  NEW.recorded_at := clock_timestamp();
+  NEW.receipt_hash := oci_ce_candidate.verified_mandate_receipt_digest(NEW.proposal_id,NEW.recorded_at,false);
   RETURN NEW;
 END
 $fn$;
+
+-- Read-only structural inspection, never an institutional authorization.
+-- Requires the entire previously approved scope and current source state.
+CREATE FUNCTION oci_ce_candidate.current_mandate_receipt(
+  org uuid, wb uuid, assessment uuid, ceremony uuid, actor text,
+  instrument text, operation text, mandate uuid
+) RETURNS text LANGUAGE plpgsql SET search_path=pg_catalog,oci_ce_candidate
+AS $fn$
+DECLARE
+  p oci_ce_candidate.mandate_issuance_proposals%ROWTYPE;
+  r oci_ce_candidate.mandate_issuance_receipts%ROWTYPE;
+BEGIN
+  IF operation IS NULL OR operation NOT IN ('open','vote','record','resolve_recourse') THEN RETURN NULL; END IF;
+  SELECT * INTO p FROM oci_ce_candidate.mandate_issuance_proposals x
+    WHERE x.organization_id=org AND x.workbook_id=wb AND x.assessment_id=assessment
+      AND x.ceremony_id=ceremony AND x.holder_user_id=actor AND x.instrument_hash=instrument
+      AND x.mandate_id=mandate AND ('oci:'||operation)=ANY(x.powers) FOR SHARE;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  SELECT * INTO r FROM oci_ce_candidate.mandate_issuance_receipts x
+    WHERE x.proposal_id=p.id AND x.mandate_id=p.mandate_id FOR SHARE;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  IF oci_ce_candidate.verified_mandate_receipt_digest(p.id,r.recorded_at,true)
+      IS DISTINCT FROM r.receipt_hash THEN RETURN NULL; END IF;
+  RETURN r.receipt_hash;
+EXCEPTION
+  WHEN raise_exception OR no_data_found THEN RETURN NULL;
+END
+$fn$;
+
 CREATE TRIGGER oci_mandate_issuance_receipt_insert BEFORE INSERT ON oci_ce_candidate.mandate_issuance_receipts
 FOR EACH ROW EXECUTE FUNCTION oci_ce_candidate.mandate_issuance_receipt_insert();
 CREATE TRIGGER oci_mandate_issuance_proposal_immutable BEFORE UPDATE OR DELETE ON oci_ce_candidate.mandate_issuance_proposals
