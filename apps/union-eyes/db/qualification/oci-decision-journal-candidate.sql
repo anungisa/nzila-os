@@ -1072,6 +1072,136 @@ ALTER TABLE oci_ce_candidate.mandate_issuance_proposals FORCE ROW LEVEL SECURITY
 ALTER TABLE oci_ce_candidate.mandate_issuance_receipts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE oci_ce_candidate.mandate_issuance_receipts FORCE ROW LEVEL SECURITY;
 
+-- An isolated composition boundary, not a production SECURITY DEFINER
+-- or a new authority grant. The owner-only fixture can still exercise the
+-- raw journal separately. A bound recording is provenance, not an audit ledger.
+CREATE TABLE oci_ce_candidate.bound_recordings (
+  ceremony_id uuid PRIMARY KEY REFERENCES oci_ce_candidate.ceremonies(id),
+  organization_id uuid NOT NULL,
+  subject_id uuid NOT NULL,
+  actor_user_id text NOT NULL,
+  recorder_mandate_id uuid NOT NULL,
+  recorder_receipt_hash text NOT NULL CHECK(recorder_receipt_hash ~ '^[0-9a-f]{64}$'),
+  opener_receipt_hash text NOT NULL CHECK(opener_receipt_hash ~ '^[0-9a-f]{64}$'),
+  vote_receipts jsonb NOT NULL,
+  event_hash text NOT NULL UNIQUE REFERENCES oci_ce_candidate.events(event_hash),
+  FOREIGN KEY(organization_id,subject_id,ceremony_id)
+    REFERENCES oci_ce_candidate.ceremonies(organization_id,subject_id,id)
+);
+
+-- An exact and unambiguous receipt must have existed before the original
+-- act and must still pass current inspection. This deliberately stricter
+-- candidate policy requires current receipts even for historical voters.
+CREATE FUNCTION oci_ce_candidate.actor_receipt_at(
+  org uuid, wb uuid, assessment uuid, ceremony uuid, actor text,
+  instrument text, operation text, acted_at timestamptz
+) RETURNS text LANGUAGE plpgsql SET search_path=pg_catalog,oci_ce_candidate
+AS $fn$
+DECLARE
+  candidate oci_ce_candidate.mandate_issuance_proposals%ROWTYPE;
+  matched text;
+  n integer := 0;
+BEGIN
+  IF actor IS NULL OR acted_at IS NULL OR acted_at > clock_timestamp() THEN RETURN NULL; END IF;
+  FOR candidate IN SELECT p.* FROM oci_ce_candidate.mandate_issuance_proposals p
+    WHERE p.organization_id=org AND p.workbook_id=wb AND p.assessment_id=assessment
+      AND p.ceremony_id=ceremony AND p.holder_user_id=actor AND p.instrument_hash=instrument
+      AND ('oci:'||operation)=ANY(p.powers)
+    ORDER BY p.id FOR SHARE
+  LOOP
+    n := n+1;
+    IF n>1 THEN RETURN NULL; END IF;
+    IF candidate.effective_at>acted_at OR candidate.expires_at<=acted_at OR NOT EXISTS(
+      SELECT 1 FROM oci_ce_candidate.mandate_issuance_receipts x
+      WHERE x.proposal_id=candidate.id AND x.mandate_id=candidate.mandate_id
+        AND x.recorded_at<=acted_at)
+    THEN RETURN NULL; END IF;
+    matched := oci_ce_candidate.current_mandate_receipt(org,wb,assessment,ceremony,actor,
+      instrument,operation,candidate.mandate_id);
+  END LOOP;
+  RETURN matched;
+END
+$fn$;
+
+CREATE FUNCTION oci_ce_candidate.record_bound_decision(org uuid, ceremony uuid, recorder_mandate uuid)
+RETURNS text LANGUAGE plpgsql SET search_path=pg_catalog,oci_ce_candidate
+AS $fn$
+DECLARE
+  actor text;
+  p oci_ce_candidate.ceremonies%ROWTYPE;
+  root oci_ce_candidate.subjects%ROWTYPE;
+  req public.ue_authority_approval_requests%ROWTYPE;
+  v public.ue_authority_approval_decisions%ROWTYPE;
+  recorder_receipt text;
+  opener_receipt text;
+  vote_receipt text;
+  vote_pins jsonb := '[]'::jsonb;
+  voters text[] := ARRAY[]::text[];
+  hash text;
+BEGIN
+  actor := nullif(current_setting('app.current_user_id',true),'');
+  IF actor IS NULL OR nullif(current_setting('app.current_org_id',true),'') IS DISTINCT FROM org::text
+  THEN RAISE EXCEPTION 'OCI recording session not established'; END IF;
+  SELECT * INTO STRICT p FROM oci_ce_candidate.ceremonies c
+    WHERE c.organization_id=org AND c.id=ceremony FOR SHARE;
+  SELECT * INTO STRICT root FROM oci_ce_candidate.subjects x
+    WHERE x.organization_id=org AND x.id=p.subject_id FOR UPDATE;
+  PERFORM oci_ce_candidate.assert_scope(org,root.workbook_id,root.assessment_id);
+  IF EXISTS(SELECT 1 FROM oci_ce_candidate.bound_recordings b WHERE b.ceremony_id=p.id)
+  THEN RAISE EXCEPTION 'OCI recording already bound'; END IF;
+  recorder_receipt := oci_ce_candidate.current_mandate_receipt(org,root.workbook_id,root.assessment_id,
+    p.id,actor,p.instrument_hash,'record',recorder_mandate);
+  IF recorder_receipt IS NULL OR recorder_receipt IS DISTINCT FROM
+    oci_ce_candidate.actor_receipt_at(org,root.workbook_id,root.assessment_id,p.id,actor,
+      p.instrument_hash,'record',clock_timestamp())
+  THEN RAISE EXCEPTION 'OCI current recorder receipt not established'; END IF;
+  SELECT * INTO req FROM public.ue_authority_approval_requests a
+    WHERE a.id=p.approval_request_id AND a.organization_id=org
+      AND a.subject_type='oci_decision_subject' AND a.subject_id=p.id
+      AND a.status='satisfied' AND a.risk_class IN ('high','critical')
+      AND a.required_approvals>=2 AND a.required_approvals<=100
+      AND a.proposed_by IS NOT NULL AND a.subject_author_id IS NOT NULL
+      AND a.proposed_by<>a.subject_author_id
+      AND date_trunc('milliseconds',a.created_at)=p.proposed_at
+      AND a.decided_at>=a.created_at AND a.decided_at<=clock_timestamp() FOR SHARE;
+  IF NOT FOUND OR actor IN (req.proposed_by,req.subject_author_id)
+  THEN RAISE EXCEPTION 'OCI distinct recording actor and approval not established'; END IF;
+  opener_receipt := oci_ce_candidate.actor_receipt_at(org,root.workbook_id,root.assessment_id,p.id,
+    req.proposed_by,p.instrument_hash,'open',req.created_at);
+  IF opener_receipt IS NULL THEN RAISE EXCEPTION 'OCI opening receipt not established'; END IF;
+  FOR v IN SELECT a.* FROM public.ue_authority_approval_decisions a
+    WHERE a.approval_request_id=req.id ORDER BY a.id FOR SHARE
+  LOOP
+    IF cardinality(voters)>=req.required_approvals
+      OR v.organization_id IS DISTINCT FROM org OR v.decision IS DISTINCT FROM 'approved'
+      OR v.approver_user_id IS NULL OR v.approver_user_id IS DISTINCT FROM v.authority_line_user_id
+      OR v.delegation_id IS NOT NULL OR v.approver_user_id=ANY(voters)
+      OR v.approver_user_id IN (actor,req.proposed_by,req.subject_author_id)
+      OR v.decided_at IS NULL OR v.decided_at<req.created_at OR v.decided_at>req.decided_at
+    THEN RAISE EXCEPTION 'OCI exact independent votes not established'; END IF;
+    vote_receipt := oci_ce_candidate.actor_receipt_at(org,root.workbook_id,root.assessment_id,p.id,
+      v.approver_user_id,p.instrument_hash,'vote',v.decided_at);
+    IF vote_receipt IS NULL THEN RAISE EXCEPTION 'OCI current voter receipt not established'; END IF;
+    voters := array_append(voters,v.approver_user_id);
+    vote_pins := vote_pins || jsonb_build_array(jsonb_build_array(v.id::text,v.approver_user_id,
+      extract(epoch from v.decided_at),vote_receipt));
+  END LOOP;
+  IF cardinality(voters)<>req.required_approvals THEN RAISE EXCEPTION 'OCI exact vote count not established'; END IF;
+  INSERT INTO oci_ce_candidate.events(ceremony_id) VALUES(p.id)
+    RETURNING events.event_hash INTO hash;
+  INSERT INTO oci_ce_candidate.bound_recordings(ceremony_id,organization_id,subject_id,actor_user_id,
+    recorder_mandate_id,recorder_receipt_hash,opener_receipt_hash,vote_receipts,event_hash)
+    VALUES(p.id,org,root.id,actor,recorder_mandate,recorder_receipt,opener_receipt,vote_pins,hash);
+  RETURN hash;
+END
+$fn$;
+CREATE TRIGGER oci_bound_recording_immutable BEFORE UPDATE OR DELETE ON oci_ce_candidate.bound_recordings
+FOR EACH ROW EXECUTE FUNCTION oci_ce_candidate.reject_mutation();
+CREATE TRIGGER oci_bound_recording_no_truncate BEFORE TRUNCATE ON oci_ce_candidate.bound_recordings
+FOR EACH STATEMENT EXECUTE FUNCTION oci_ce_candidate.reject_mutation();
+ALTER TABLE oci_ce_candidate.bound_recordings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE oci_ce_candidate.bound_recordings FORCE ROW LEVEL SECURITY;
+
 REVOKE ALL ON ALL TABLES IN SCHEMA oci_ce_candidate FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA oci_ce_candidate FROM PUBLIC;
 -- No policy or grants. Only disposable owner/superuser fixture execution.
