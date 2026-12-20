@@ -69,3 +69,29 @@ describe('OCI traceability receipt snapshot integrity', () => {
     assertDeepFrozen(record);
   });
 });
+
+describe('OCI receipt scope and surfaced recommendation adversarial checks', () => {
+  it('refuses to issue a receipt for a different assessment', () => {
+    const { trace } = scoreAssessment('assessment-a', buildUniformAnswers(0));
+    const findings = deriveFindings(trace, evidence);
+    expect(() => buildTraceabilityRecord('assessment-b', trace, findings)).toThrow();
+  });
+
+  it('marks duplicate finding identities as invalid rather than overwriting evidence', () => {
+    const { trace } = scoreAssessment('duplicate', buildUniformAnswers(0));
+    const findings = deriveFindings(trace, evidence);
+    expect(findings.length).toBeGreaterThan(0);
+    const record = buildTraceabilityRecord('duplicate', trace, [findings[0]!, findings[0]!]);
+    expect(record.chainIntegrity.intact).toBe(false);
+  });
+
+  it('distinguishes unproven linkage from an explicit empty set or unsupported recommendation', () => {
+    const { trace } = scoreAssessment('surfaced', buildUniformAnswers(0));
+    const findings = deriveFindings(trace, evidence);
+    expect(buildTraceabilityRecord('surfaced', trace, findings).chainIntegrity.everySurfacedRecommendationHasFinding).toBeNull();
+    expect(buildTraceabilityRecord('surfaced', trace, findings, new Set()).chainIntegrity.everySurfacedRecommendationHasFinding).toBe(true);
+    const orphan = buildTraceabilityRecord('surfaced', trace, findings, new Set(['rec.unsupported']));
+    expect(orphan.chainIntegrity.everySurfacedRecommendationHasFinding).toBe(false);
+    expect(orphan.chainIntegrity.intact).toBe(false);
+  });
+});
