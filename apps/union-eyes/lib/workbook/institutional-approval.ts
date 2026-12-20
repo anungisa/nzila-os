@@ -57,6 +57,7 @@ export async function inspectCollectiveApproval(
   binding: CollectiveApprovalBinding,
   /** Optional latest permissible approval instant for a subsequent decision event. */
   notAfter?: string,
+  notBefore?: string,
 ): Promise<ApprovalInspection> {
   if (![binding.institutionId, binding.subjectId, binding.approvalRequestId].every(isUuid)) {
     return refusal('unestablished');
@@ -84,9 +85,11 @@ export async function inspectCollectiveApproval(
   if (first.status !== 'satisfied') return refusal('not_satisfied');
 
   const decidedAt = instant(first.decided_at);
-  if (notAfter !== undefined && (!Number.isFinite(instant(notAfter)) || decidedAt > instant(notAfter))) {
-    return refusal('unestablished');
-  }
+  const latest = notAfter === undefined ? Infinity : instant(notAfter);
+  const earliest = notBefore === undefined ? -Infinity : instant(notBefore);
+  if ((notAfter !== undefined && !Number.isFinite(latest)) ||
+      (notBefore !== undefined && !Number.isFinite(earliest)) || earliest > latest ||
+      decidedAt > latest || decidedAt < earliest) return refusal('unestablished');
   if (!['high', 'critical'].includes(first.risk_class) || !Number.isSafeInteger(first.required_approvals) ||
       first.required_approvals < 2 || !isPrincipalId(first.proposed_by) ||
       (first.subject_author_id !== null && !isPrincipalId(first.subject_author_id)) ||
@@ -105,7 +108,8 @@ export async function inspectCollectiveApproval(
         row.approver_user_id !== row.authority_line_user_id || row.delegation_id !== null ||
         row.decision !== 'approved' || principals.has(row.approver_user_id) ||
         row.approver_user_id === first.proposed_by || row.approver_user_id === first.subject_author_id ||
-        !Number.isFinite(instant(row.vote_decided_at)) || instant(row.vote_decided_at) > decidedAt) {
+        !Number.isFinite(instant(row.vote_decided_at)) || instant(row.vote_decided_at) > decidedAt ||
+        instant(row.vote_decided_at) < earliest) {
       return refusal('unestablished');
     }
     ids.add(row.vote_id);

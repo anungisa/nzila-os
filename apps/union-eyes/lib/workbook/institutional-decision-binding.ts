@@ -28,7 +28,9 @@ export interface InstitutionalDecisionProposal {
   readonly governingInstrumentHash: string;
   readonly consentHash: string;
   readonly checkpoint: DecisionCheckpoint;
-  readonly event: DecisionEvent;
+  readonly proposedAt: string;
+  /** Immutable decision intent; actual recording time belongs to the transaction. */
+  readonly event: Omit<DecisionEvent, 'recordedAt'>;
 }
 
 /** Independently pinned facts, never supplied by a client or reconstructed from the proposal. */
@@ -59,8 +61,14 @@ function exact(value: unknown, keys: readonly string[]): boolean {
 }
 const SUBJECT_KEYS = ['institutionId', 'assessmentId', 'candidateHash', 'evidenceBundleHash'];
 const CHECKPOINT_KEYS = ['count', 'headHash'];
-const PROPOSAL_KEYS = ['version', 'ceremonyId', 'workbookId', 'subject', 'approvalRequestId', 'governingInstrumentHash', 'consentHash', 'checkpoint', 'event'];
+const PROPOSAL_KEYS = ['version', 'ceremonyId', 'workbookId', 'subject', 'approvalRequestId', 'governingInstrumentHash', 'consentHash', 'checkpoint', 'proposedAt', 'event'];
+const INTENT_KEYS = ['subjectHash', 'sequence', 'previousHash', 'decision', 'authorityRef', 'consentRef', 'decisionRef', 'rationaleRef', 'instrumentRef', 'replacementCandidateHash'];
 const PIN_KEYS = ['proposalHash', 'subject', 'workbookId', 'governingInstrumentHash', 'consentHash', 'checkpoint'];
+function utcMillis(value: unknown): number | null {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return null;
+  const n = Date.parse(value);
+  return Number.isFinite(n) && new Date(n).toISOString() === value ? n : null;
+}
 function validSubject(subject: DecisionSubject): boolean {
   return exact(subject, SUBJECT_KEYS) && isUuid(subject.institutionId) && isUuid(subject.assessmentId) &&
     isHash(subject.candidateHash) && isHash(subject.evidenceBundleHash);
@@ -70,11 +78,14 @@ function sameCheckpoint(a: DecisionCheckpoint, b: DecisionCheckpoint): boolean {
 }
 
 export function hashInstitutionalDecisionProposal(proposal: InstitutionalDecisionProposal): string {
+  const event = proposal.event;
   return createHash('sha256').update(JSON.stringify([
     INSTITUTIONAL_DECISION_PROPOSAL_VERSION, 'oci.institutional-decision-ceremony',
     proposal.version, proposal.ceremonyId, proposal.workbookId, hashDecisionSubject(proposal.subject),
     proposal.approvalRequestId, proposal.governingInstrumentHash, proposal.consentHash,
-    proposal.checkpoint.count, proposal.checkpoint.headHash, hashDecisionEvent(proposal.event),
+    proposal.checkpoint.count, proposal.checkpoint.headHash, proposal.proposedAt,
+    [event.subjectHash, event.sequence, event.previousHash, event.decision, event.authorityRef,
+      event.consentRef, event.decisionRef, event.rationaleRef, event.instrumentRef, event.replacementCandidateHash],
   ])).digest('hex');
 }
 
@@ -91,7 +102,7 @@ export async function inspectInstitutionalDecisionProposal(
   history: readonly DecisionEvent[],
   asOf: string,
 ): Promise<DecisionProposalInspection> {
-  if (!exact(proposal, PROPOSAL_KEYS) || !exact(pinned, PIN_KEYS) ||
+  if (!current || !exact(proposal, PROPOSAL_KEYS) || !exact(pinned, PIN_KEYS) ||
       proposal.version !== INSTITUTIONAL_DECISION_PROPOSAL_VERSION ||
       ![proposal.ceremonyId, proposal.approvalRequestId, proposal.workbookId, pinned.workbookId,
         current.institutionId, current.workbookId].every(isUuid) ||
@@ -108,19 +119,23 @@ export async function inspectInstitutionalDecisionProposal(
     return outcome('unestablished');
   }
 
-  if (inspectDecisionLineage(pinned.subject, history, pinned.checkpoint, asOf).status !== 'structurally_consistent') {
+  const proposedAt = utcMillis(proposal.proposedAt);
+  const recordingAt = utcMillis(asOf);
+  if (proposedAt === null || recordingAt === null || proposedAt > recordingAt ||
+      inspectDecisionLineage(pinned.subject, history, pinned.checkpoint, proposal.proposedAt).status !== 'structurally_consistent') {
     return outcome('unestablished');
   }
 
-  const event = proposal.event;
-  if (!event || typeof event !== 'object' ||
-      event.authorityRef !== proposal.approvalRequestId ||
-      event.decisionRef !== proposal.ceremonyId ||
-      event.consentRef !== proposal.consentHash ||
-      event.instrumentRef !== proposal.governingInstrumentHash ||
+  const intent = proposal.event;
+  if (!exact(intent, INTENT_KEYS) ||
+      intent.authorityRef !== proposal.approvalRequestId ||
+      intent.decisionRef !== proposal.ceremonyId ||
+      intent.consentRef !== proposal.consentHash ||
+      intent.instrumentRef !== proposal.governingInstrumentHash ||
       history.some(previous => previous.authorityRef === proposal.approvalRequestId ||
         previous.decisionRef === proposal.ceremonyId)) return outcome('unestablished');
 
+  const event: DecisionEvent = { ...intent, recordedAt: asOf };
   // The full lineage inspector enforces exact event shape and transition rules.
   // Hash only structurally valid event fields; any serialization failure refuses.
   try {
@@ -135,7 +150,7 @@ export async function inspectInstitutionalDecisionProposal(
     institutionId: current.institutionId,
     subjectId: proposal.ceremonyId,
     approvalRequestId: proposal.approvalRequestId,
-  }, event.recordedAt);
+  }, asOf, proposal.proposedAt);
   if (approval.status === 'recorded_satisfied') return outcome('recorded_approval_matches');
   return outcome(approval.status);
 }

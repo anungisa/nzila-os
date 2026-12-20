@@ -23,6 +23,7 @@ const first: DecisionEvent = {
   replacementCandidateHash: null,
 };
 const { recordedAt: _recordedAt, ...intent } = first;
+void _recordedAt;
 const proposal: InstitutionalDecisionProposal = {
   version: '1.0.0', ceremonyId: ceremony, workbookId: workbook, subject,
   approvalRequestId: approval, governingInstrumentHash, consentHash,
