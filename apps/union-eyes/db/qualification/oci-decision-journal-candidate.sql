@@ -827,6 +827,194 @@ FOR EACH STATEMENT EXECUTE FUNCTION oci_ce_candidate.reject_mutation();
 ALTER TABLE oci_ce_candidate.governing_instruments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE oci_ce_candidate.governing_instruments FORCE ROW LEVEL SECURITY;
 
+-- Isolated issuance provenance: pin the entire proposed grant before its
+-- independent approval; inspect the canonical mandate/acceptance afterward.
+-- This is a receipt, not a writer of authority or a production command.
+CREATE TABLE oci_ce_candidate.mandate_issuance_proposals (
+  id uuid PRIMARY KEY,
+  organization_id uuid NOT NULL,
+  workbook_id uuid NOT NULL,
+  assessment_id uuid NOT NULL,
+  instrument_hash text NOT NULL,
+  mandate_id uuid NOT NULL UNIQUE,
+  approval_request_id uuid NOT NULL UNIQUE REFERENCES public.ue_authority_approval_requests(id) DEFERRABLE INITIALLY DEFERRED,
+  issuer_user_id text NOT NULL CHECK(length(issuer_user_id) BETWEEN 1 AND 255 AND issuer_user_id=btrim(issuer_user_id) AND issuer_user_id !~ '[[:cntrl:]]'),
+  holder_user_id text NOT NULL CHECK(length(holder_user_id) BETWEEN 1 AND 255 AND holder_user_id=btrim(holder_user_id) AND holder_user_id !~ '[[:cntrl:]]'),
+  ceremony_id uuid NOT NULL,
+  powers text[] NOT NULL,
+  effective_at timestamptz NOT NULL,
+  expires_at timestamptz NOT NULL,
+  proposed_at timestamptz NOT NULL,
+  required_approvals integer NOT NULL CHECK(required_approvals >= 2),
+  proposal_hash text NOT NULL UNIQUE CHECK(proposal_hash ~ '^[0-9a-f]{64}$'),
+  CHECK(issuer_user_id <> holder_user_id AND expires_at > effective_at),
+  CHECK(id <> mandate_id AND id <> approval_request_id AND mandate_id <> approval_request_id
+    AND ceremony_id <> id AND ceremony_id <> mandate_id AND ceremony_id <> approval_request_id),
+  FOREIGN KEY(organization_id,workbook_id,assessment_id,instrument_hash)
+    REFERENCES oci_ce_candidate.governing_instruments(organization_id,workbook_id,assessment_id,instrument_hash)
+);
+
+CREATE TABLE oci_ce_candidate.mandate_issuance_receipts (
+  proposal_id uuid PRIMARY KEY REFERENCES oci_ce_candidate.mandate_issuance_proposals(id),
+  mandate_id uuid NOT NULL UNIQUE,
+  recorded_at text NOT NULL,
+  receipt_hash text NOT NULL UNIQUE CHECK(receipt_hash ~ '^[0-9a-f]{64}$')
+);
+
+CREATE FUNCTION oci_ce_candidate.mandate_issuance_proposal_insert() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog,oci_ce_candidate
+AS $fn$
+DECLARE
+  pin oci_ce_candidate.governing_instruments%ROWTYPE;
+  rule public.ue_authority_issuance_rules%ROWTYPE;
+BEGIN
+  PERFORM oci_ce_candidate.assert_scope(NEW.organization_id,NEW.workbook_id,NEW.assessment_id);
+  IF NOT oci_ce_candidate.instrument_current(NEW.organization_id,NEW.workbook_id,NEW.assessment_id,NEW.instrument_hash)
+  THEN RAISE EXCEPTION 'OCI issuance instrument not current'; END IF;
+  SELECT * INTO STRICT pin FROM oci_ce_candidate.governing_instruments p
+    WHERE p.organization_id=NEW.organization_id AND p.workbook_id=NEW.workbook_id
+      AND p.assessment_id=NEW.assessment_id AND p.instrument_hash=NEW.instrument_hash;
+  SELECT * INTO STRICT rule FROM public.ue_authority_issuance_rules r
+    WHERE r.id=pin.rule_id AND r.organization_id=NEW.organization_id AND r.version=pin.rule_version FOR SHARE;
+  NEW.proposed_at := date_trunc('milliseconds',transaction_timestamp());
+  IF NOT isfinite(NEW.effective_at) OR NOT isfinite(NEW.expires_at)
+    OR NEW.effective_at < NEW.proposed_at OR NEW.expires_at <= NEW.effective_at
+    OR NEW.expires_at > NEW.effective_at + rule.max_term_days * interval '1 day'
+    OR date_trunc('milliseconds',NEW.effective_at) <> NEW.effective_at
+    OR date_trunc('milliseconds',NEW.expires_at) <> NEW.expires_at
+    OR NEW.issuer_user_id=NEW.holder_user_id
+    OR cardinality(NEW.powers) NOT BETWEEN 1 AND 4
+    OR array_ndims(NEW.powers) <> 1
+    OR array_lower(NEW.powers,1) <> 1
+    OR EXISTS(SELECT 1 FROM unnest(NEW.powers) p WHERE p IS NULL)
+    OR NOT (NEW.powers <@ rule.allowed_powers)
+    OR cardinality(NEW.powers) <> (SELECT count(DISTINCT p) FROM unnest(NEW.powers) p)
+  THEN RAISE EXCEPTION 'OCI invalid exact issuance intent'; END IF;
+  IF EXISTS(SELECT 1 FROM public.ue_authority_approval_requests WHERE id=NEW.approval_request_id)
+    OR EXISTS(SELECT 1 FROM public.ue_authority_mandates WHERE id=NEW.mandate_id)
+  THEN RAISE EXCEPTION 'OCI issuance proposal must precede approval and grant'; END IF;
+  -- Normalize powers for exact set binding, not caller array order.
+  SELECT array_agg(p ORDER BY p COLLATE "C") INTO NEW.powers FROM unnest(NEW.powers) p;
+  NEW.required_approvals := rule.required_independent_approvals;
+  -- JSONB encoding avoids the compact-tuple helper's ASCII/comma-space
+  -- assumption for arbitrary canonical principal identifiers.
+  NEW.proposal_hash := encode(sha256(convert_to(jsonb_build_array(
+    '1.0.0','oci.mandate-issuance',NEW.id::text,NEW.organization_id::text,
+    NEW.workbook_id::text,NEW.assessment_id::text,NEW.instrument_hash,pin.rule_snapshot_hash,
+    NEW.mandate_id::text,NEW.approval_request_id::text,NEW.issuer_user_id,NEW.holder_user_id,
+    NEW.ceremony_id::text,NEW.powers,oci_ce_candidate.utc_text(NEW.effective_at),
+    oci_ce_candidate.utc_text(NEW.expires_at),oci_ce_candidate.utc_text(NEW.proposed_at),NEW.required_approvals
+  )::text,'UTF8')),'hex');
+  RETURN NEW;
+END
+$fn$;
+CREATE TRIGGER oci_mandate_issuance_proposal_insert BEFORE INSERT ON oci_ce_candidate.mandate_issuance_proposals
+FOR EACH ROW EXECUTE FUNCTION oci_ce_candidate.mandate_issuance_proposal_insert();
+
+CREATE FUNCTION oci_ce_candidate.mandate_issuance_request_at_commit() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog,oci_ce_candidate
+AS $fn$
+BEGIN
+  PERFORM 1 FROM public.ue_authority_approval_requests r
+    WHERE r.id=NEW.approval_request_id AND r.organization_id=NEW.organization_id
+      AND r.subject_type='oci_mandate_issuance' AND r.subject_id=NEW.id
+      AND r.proposed_by=NEW.issuer_user_id AND r.subject_author_id=NEW.holder_user_id
+      AND r.status='open' AND r.decided_at IS NULL AND r.risk_class IN ('high','critical')
+      AND r.required_approvals=NEW.required_approvals
+      AND r.created_at=transaction_timestamp()
+      AND date_trunc('milliseconds',r.created_at)=NEW.proposed_at;
+  IF NOT FOUND THEN RAISE EXCEPTION 'OCI issuance approval not bound to exact proposal'; END IF;
+  RETURN NULL;
+END
+$fn$;
+CREATE CONSTRAINT TRIGGER oci_mandate_issuance_request_at_commit
+AFTER INSERT ON oci_ce_candidate.mandate_issuance_proposals DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW EXECUTE FUNCTION oci_ce_candidate.mandate_issuance_request_at_commit();
+
+CREATE FUNCTION oci_ce_candidate.mandate_issuance_receipt_insert() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog,oci_ce_candidate
+AS $fn$
+DECLARE
+  p oci_ce_candidate.mandate_issuance_proposals%ROWTYPE;
+  pin oci_ce_candidate.governing_instruments%ROWTYPE;
+  req public.ue_authority_approval_requests%ROWTYPE;
+  m public.ue_authority_mandates%ROWTYPE;
+  recorded timestamptz;
+  accepted timestamptz;
+  n integer;
+BEGIN
+  SELECT * INTO STRICT p FROM oci_ce_candidate.mandate_issuance_proposals WHERE id=NEW.proposal_id FOR SHARE;
+  PERFORM oci_ce_candidate.assert_scope(p.organization_id,p.workbook_id,p.assessment_id);
+  IF NOT oci_ce_candidate.instrument_current(p.organization_id,p.workbook_id,p.assessment_id,p.instrument_hash)
+  THEN RAISE EXCEPTION 'OCI issuance instrument not current'; END IF;
+  SELECT * INTO STRICT pin FROM oci_ce_candidate.governing_instruments g
+    WHERE g.organization_id=p.organization_id AND g.workbook_id=p.workbook_id
+      AND g.assessment_id=p.assessment_id AND g.instrument_hash=p.instrument_hash;
+  recorded := clock_timestamp();
+  SELECT * INTO req FROM public.ue_authority_approval_requests r
+    WHERE r.id=p.approval_request_id AND r.organization_id=p.organization_id
+      AND r.subject_type='oci_mandate_issuance' AND r.subject_id=p.id
+      AND r.proposed_by=p.issuer_user_id AND r.subject_author_id=p.holder_user_id
+      AND r.status='satisfied' AND r.risk_class IN ('high','critical')
+      AND r.required_approvals=p.required_approvals
+      AND date_trunc('milliseconds',r.created_at)=p.proposed_at
+      AND r.decided_at>=r.created_at AND r.decided_at<=recorded FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'OCI issuance approval not established'; END IF;
+  -- Fixture vote rows prove recorded shape/ordering only, not actual
+  -- live voter mandates or competent grantor authority.
+  SELECT count(*) INTO n FROM public.ue_authority_approval_decisions v
+    WHERE v.approval_request_id=req.id;
+  IF n <> p.required_approvals OR EXISTS(
+    SELECT 1 FROM public.ue_authority_approval_decisions v
+      WHERE v.approval_request_id=req.id AND (
+        v.organization_id IS DISTINCT FROM p.organization_id OR v.decision IS DISTINCT FROM 'approved'
+        OR v.delegation_id IS NOT NULL OR v.approver_user_id IS DISTINCT FROM v.authority_line_user_id
+        OR v.approver_user_id IN (p.issuer_user_id,p.holder_user_id)
+        OR length(v.approver_user_id) NOT BETWEEN 1 AND 255 OR v.approver_user_id<>btrim(v.approver_user_id)
+        OR v.approver_user_id ~ '[[:cntrl:]]'
+        OR v.decided_at<req.created_at OR v.decided_at>req.decided_at))
+    OR n <> (SELECT count(DISTINCT v.approver_user_id) FROM public.ue_authority_approval_decisions v
+      WHERE v.approval_request_id=req.id)
+  THEN RAISE EXCEPTION 'OCI issuance votes not established'; END IF;
+  SELECT * INTO m FROM public.ue_authority_mandates x
+    WHERE x.id=p.mandate_id AND x.organization_id=p.organization_id
+      AND x.principal_user_id=p.holder_user_id AND x.granted_by=p.issuer_user_id
+      AND x.kind='executive_office' AND x.status='active' AND x.revoked_at IS NULL
+      AND x.powers=p.powers AND x.scope=jsonb_build_object('resourceIds',jsonb_build_array(p.ceremony_id::text))
+      AND x.source_instrument='sha256:'||p.instrument_hash AND x.issuance_rule_id=pin.rule_id
+      AND x.approval_request_id=p.approval_request_id AND x.requires_acceptance IS TRUE
+      AND x.effective_at=p.effective_at AND x.expires_at=p.expires_at AND x.expires_at>recorded
+      AND x.created_at>=req.decided_at AND x.created_at<=recorded FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'OCI exact mandate not established'; END IF;
+  SELECT count(*),min(x.accepted_at) INTO n,accepted FROM public.ue_authority_acceptances x
+    WHERE x.organization_id=p.organization_id AND x.instrument_type='mandate' AND x.instrument_id=m.id
+      AND x.accepted_by=p.holder_user_id AND x.accepted_at>=m.created_at AND x.accepted_at<=recorded;
+  IF n<>1 OR (SELECT count(*) FROM public.ue_authority_acceptances x
+    WHERE x.instrument_type='mandate' AND x.instrument_id=m.id)<>1
+  THEN RAISE EXCEPTION 'OCI holder acceptance not established'; END IF;
+  NEW.mandate_id := m.id;
+  NEW.recorded_at := oci_ce_candidate.utc_text(recorded);
+  NEW.receipt_hash := oci_ce_candidate.digest(jsonb_build_array('1.0.0','oci.mandate-issuance-receipt',
+    p.proposal_hash,m.id::text,oci_ce_candidate.utc_text(req.decided_at),
+    oci_ce_candidate.utc_text(m.created_at),oci_ce_candidate.utc_text(accepted),NEW.recorded_at));
+  RETURN NEW;
+END
+$fn$;
+CREATE TRIGGER oci_mandate_issuance_receipt_insert BEFORE INSERT ON oci_ce_candidate.mandate_issuance_receipts
+FOR EACH ROW EXECUTE FUNCTION oci_ce_candidate.mandate_issuance_receipt_insert();
+CREATE TRIGGER oci_mandate_issuance_proposal_immutable BEFORE UPDATE OR DELETE ON oci_ce_candidate.mandate_issuance_proposals
+FOR EACH ROW EXECUTE FUNCTION oci_ce_candidate.reject_mutation();
+CREATE TRIGGER oci_mandate_issuance_proposal_no_truncate BEFORE TRUNCATE ON oci_ce_candidate.mandate_issuance_proposals
+FOR EACH STATEMENT EXECUTE FUNCTION oci_ce_candidate.reject_mutation();
+CREATE TRIGGER oci_mandate_issuance_receipt_immutable BEFORE UPDATE OR DELETE ON oci_ce_candidate.mandate_issuance_receipts
+FOR EACH ROW EXECUTE FUNCTION oci_ce_candidate.reject_mutation();
+CREATE TRIGGER oci_mandate_issuance_receipt_no_truncate BEFORE TRUNCATE ON oci_ce_candidate.mandate_issuance_receipts
+FOR EACH STATEMENT EXECUTE FUNCTION oci_ce_candidate.reject_mutation();
+ALTER TABLE oci_ce_candidate.mandate_issuance_proposals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE oci_ce_candidate.mandate_issuance_proposals FORCE ROW LEVEL SECURITY;
+ALTER TABLE oci_ce_candidate.mandate_issuance_receipts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE oci_ce_candidate.mandate_issuance_receipts FORCE ROW LEVEL SECURITY;
+
 REVOKE ALL ON ALL TABLES IN SCHEMA oci_ce_candidate FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA oci_ce_candidate FROM PUBLIC;
 -- No policy or grants. Only disposable owner/superuser fixture execution.
