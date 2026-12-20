@@ -7,7 +7,7 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { sql } from 'drizzle-orm';
 import type { RLSTx } from '../../lib/db/with-rls-context';
 import { persistAtomicAudit } from '../../lib/audit/atomic-audit';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -692,5 +692,116 @@ describe('OCI current issuance receipt inspection',()=>{
     expect(await currentReceipt()).toBeNull();
     await acceptGrant();
     expect(await currentReceipt()).toBeNull();
+  });
+});
+
+async function seedCommandMandate(holder:string,power:string) {
+  const proposal=randomUUID(), grant=randomUUID(), request=randomUUID();
+  await db.exec('BEGIN');
+  try {
+    await db.query(`INSERT INTO oci_ce_candidate.mandate_issuance_proposals
+      (id,organization_id,workbook_id,assessment_id,instrument_hash,mandate_id,approval_request_id,
+       issuer_user_id,holder_user_id,ceremony_id,powers,effective_at,expires_at)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,'issuance-officer',$8,$9,ARRAY[$10]::text[],
+        date_trunc('milliseconds',transaction_timestamp()),
+        date_trunc('milliseconds',transaction_timestamp())+interval '30 days')`,
+      [proposal,org,workbook,assessment,instrumentHash,grant,request,holder,ceremony,power]);
+    await db.query(`INSERT INTO public.ue_authority_approval_requests
+      (id,organization_id,subject_type,subject_id,status,risk_class,required_approvals,proposed_by,subject_author_id)
+      VALUES ($1,$2,'oci_mandate_issuance',$3,'open','high',2,'issuance-officer',$4)`,[request,org,proposal,holder]);
+    await db.exec('COMMIT');
+  } catch(error){await db.exec('ROLLBACK');throw error;}
+  for(const voter of ['grant-reviewer-a','grant-reviewer-b'])await db.query(`INSERT INTO public.ue_authority_approval_decisions
+    (organization_id,approval_request_id,approver_user_id,authority_line_user_id,decision)
+    VALUES ($1,$2,$3,$3,'approved')`,[org,request,voter]);
+  await satisfy(request);
+  await db.query(`INSERT INTO public.ue_authority_mandates
+    (id,organization_id,principal_user_id,kind,powers,scope,source_instrument,granted_by,
+     effective_at,expires_at,issuance_rule_id,approval_request_id,requires_acceptance)
+    SELECT mandate_id,organization_id,holder_user_id,'executive_office',powers,
+      jsonb_build_object('resourceIds',jsonb_build_array(ceremony_id::text)),
+      'sha256:'||instrument_hash,issuer_user_id,effective_at,expires_at,$2,approval_request_id,true
+    FROM oci_ce_candidate.mandate_issuance_proposals WHERE id=$1`,[proposal,issuanceRule]);
+  await db.query(`INSERT INTO public.ue_authority_acceptances
+    (organization_id,instrument_type,instrument_id,accepted_by) VALUES ($1,'mandate',$2,$3)`,[org,grant,holder]);
+  await db.query('INSERT INTO oci_ce_candidate.mandate_issuance_receipts(proposal_id) VALUES ($1)',[proposal]);
+  return grant;
+}
+async function setupBoundDecision() {
+  await seedSubject();
+  const recorder=await seedCommandMandate('recorder','oci:record');
+  await seedCommandMandate('proposer','oci:open');
+  const voterA=await seedCommandMandate('decision-voter-a','oci:vote');
+  const voterB=await seedCommandMandate('decision-voter-b','oci:vote');
+  await propose();
+  await db.query("UPDATE public.ue_authority_approval_requests SET proposed_by='proposer',subject_author_id='author' WHERE id=$1",[approval]);
+  for(const voter of ['decision-voter-a','decision-voter-b'])await db.query(`INSERT INTO public.ue_authority_approval_decisions
+    (organization_id,approval_request_id,approver_user_id,authority_line_user_id,decision)
+    VALUES ($1,$2,$3,$3,'approved')`,[org,approval,voter]);
+  await satisfy();
+  return {recorder,voterA,voterB};
+}
+async function boundRecord(grant:string,actor='recorder',tenant=org) {
+  const client=drizzle(db);
+  return client.transaction(async tx=>{
+    await tx.execute(sql`SELECT set_config('app.current_user_id',${actor},true),set_config('app.current_org_id',${tenant},true)`);
+    const result=await tx.execute(sql`SELECT oci_ce_candidate.record_bound_decision(${org}::uuid,${ceremony}::uuid,${grant}::uuid) AS event_hash`);
+    return (result as unknown as {rows:{event_hash:string}[]}).rows[0]!.event_hash;
+  });
+}
+describe('OCI isolated receipt-bound decision recording',()=>{
+  it('records only a distinct recorder with exact open and voting receipts and retains one immutable command record',async()=>{
+    const {recorder}=await setupBoundDecision();
+    const hash=await boundRecord(recorder);
+    expect(hash).toMatch(/^[a-f0-9]{64}$/);
+    expect((await db.query('SELECT head_hash,event_count FROM oci_ce_candidate.subjects')).rows[0]).toEqual({head_hash:hash,event_count:1});
+    expect((await db.query('SELECT actor_user_id,event_hash FROM oci_ce_candidate.bound_recordings')).rows[0]).toEqual({actor_user_id:'recorder',event_hash:hash});
+    await expect(boundRecord(recorder)).rejects.toThrow();
+    await expect(db.exec('DELETE FROM oci_ce_candidate.bound_recordings')).rejects.toThrow();
+  });
+  it('refuses actor or tenant substitution, a vote-only mandate and missing session',async()=>{
+    const {recorder,voterA}=await setupBoundDecision();
+    await expect(boundRecord(recorder,'other-holder')).rejects.toThrow();
+    await expect(boundRecord(recorder,'recorder',other)).rejects.toThrow();
+    await expect(boundRecord(voterA,'decision-voter-a')).rejects.toThrow();
+    await expect(db.query('SELECT oci_ce_candidate.record_bound_decision($1,$2,$3)',[org,ceremony,recorder])).rejects.toThrow();
+    expect((await db.query('SELECT event_count FROM oci_ce_candidate.subjects')).rows[0]).toEqual({event_count:0});
+  });
+  it('refuses a satisfied request with missing, substituted or delegated votes',async()=>{
+    const {recorder}=await setupBoundDecision();
+    for(const mutation of [
+      "DELETE FROM public.ue_authority_approval_decisions WHERE approver_user_id='decision-voter-a'",
+      "UPDATE public.ue_authority_approval_decisions SET approver_user_id='unbound',authority_line_user_id='unbound' WHERE approver_user_id='decision-voter-a'",
+      "UPDATE public.ue_authority_approval_decisions SET delegation_id=gen_random_uuid() WHERE approver_user_id='decision-voter-a'",
+    ]){
+      await db.exec('BEGIN');await db.exec(mutation);
+      await db.query("SELECT set_config('app.current_user_id','recorder',true),set_config('app.current_org_id',$1,true)",[org]);
+      await expect(db.query('SELECT oci_ce_candidate.record_bound_decision($1,$2,$3)',[org,ceremony,recorder])).rejects.toThrow();
+      await db.exec('ROLLBACK');
+    }
+    expect((await db.query('SELECT event_count FROM oci_ce_candidate.subjects')).rows[0]).toEqual({event_count:0});
+  });
+  it('refuses a vote when its receipt is revoked after approval',async()=>{
+    const {recorder,voterA}=await setupBoundDecision();
+    await db.query("UPDATE public.ue_authority_mandates SET status='revoked',revoked_at=clock_timestamp() WHERE id=$1",[voterA]);
+    await expect(boundRecord(recorder)).rejects.toThrow();
+    expect((await db.query('SELECT event_count FROM oci_ce_candidate.subjects')).rows[0]).toEqual({event_count:0});
+  });
+  it('rolls back bound recording, journal checkpoint and command record on canonical audit failure',async()=>{
+    vi.stubEnv('UE_CANONICAL_BOOTSTRAP_V2','1');
+    const {recorder}=await setupBoundDecision();
+    const client=drizzle(db);
+    const run=(action:string)=>client.transaction(async tx=>{
+      await tx.execute(sql`SELECT set_config('app.current_user_id','recorder',true),set_config('app.current_org_id',${org},true)`);
+      const result=await tx.execute(sql`SELECT oci_ce_candidate.record_bound_decision(${org}::uuid,${ceremony}::uuid,${recorder}::uuid) AS event_hash`);
+      const hash=(result as unknown as {rows:{event_hash:string}[]}).rows[0]!.event_hash;
+      await persistAtomicAudit(tx as unknown as RLSTx,{organizationId:org,userId:'recorder',action,
+        resourceType:'oci_decision_event',resourceId:ceremony,details:{eventHash:hash}});
+    });
+    await expect(run('')).rejects.toThrow();
+    expect((await db.query('SELECT event_count FROM oci_ce_candidate.subjects')).rows[0]).toEqual({event_count:0});
+    expect((await db.query('SELECT count(*)::int AS n FROM oci_ce_candidate.bound_recordings')).rows[0]).toEqual({n:0});
+    await run('oci.decision.record');
+    expect((await db.query('SELECT count(*)::int AS n FROM public.audit_logs')).rows[0]).toEqual({n:1});
   });
 });
