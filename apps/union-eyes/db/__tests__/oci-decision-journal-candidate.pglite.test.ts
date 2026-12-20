@@ -7,6 +7,7 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { sql } from 'drizzle-orm';
 import type { RLSTx } from '../../lib/db/with-rls-context';
 import { persistAtomicAudit } from '../../lib/audit/atomic-audit';
+import { appendCanonicalAuditLog } from '../../lib/audit/canonical-audit-chain';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -746,7 +747,12 @@ async function boundRecord(grant:string,actor='recorder',tenant=org) {
   return client.transaction(async tx=>{
     await tx.execute(sql`SELECT set_config('app.current_user_id',${actor},true),set_config('app.current_org_id',${tenant},true)`);
     const result=await tx.execute(sql`SELECT oci_ce_candidate.record_bound_decision(${org}::uuid,${ceremony}::uuid,${grant}::uuid) AS event_hash`);
-    return (result as unknown as {rows:{event_hash:string}[]}).rows[0]!.event_hash;
+    const hash=(result as unknown as {rows:{event_hash:string}[]}).rows[0]!.event_hash;
+    await appendCanonicalAuditLog(tx as unknown as RLSTx,{
+      organizationId:org,userId:actor,action:'oci.decision.record',resourceType:'oci_decision_event',
+      resourceId:ceremony,details:{eventHash:hash},
+    });
+    return hash;
   });
 }
 describe('OCI isolated receipt-bound decision recording',()=>{
@@ -803,5 +809,55 @@ describe('OCI isolated receipt-bound decision recording',()=>{
     expect((await db.query('SELECT count(*)::int AS n FROM oci_ce_candidate.bound_recordings')).rows[0]).toEqual({n:0});
     await run('oci.decision.record');
     expect((await db.query('SELECT count(*)::int AS n FROM public.audit_logs')).rows[0]).toEqual({n:1});
+  });
+});
+
+describe('OCI mandatory canonical audit commit constraint',()=>{
+  const run=async(grant:string, mode:'missing'|'wrong_actor'|'wrong_hash'|'duplicate'|'valid'|'old_row')=>{
+    const client=drizzle(db);
+    return client.transaction(async tx=>{
+      await tx.execute(sql`SELECT set_config('app.current_user_id','recorder',true),set_config('app.current_org_id',${org},true)`);
+      const result=await tx.execute(sql`SELECT oci_ce_candidate.record_bound_decision(${org}::uuid,${ceremony}::uuid,${grant}::uuid) AS event_hash`);
+      const hash=(result as unknown as {rows:{event_hash:string}[]}).rows[0]!.event_hash;
+      if(mode!=='missing'){
+        const entry={organizationId:org,userId:mode==='wrong_actor'?'other-holder':'recorder',
+          action:'oci.decision.record',resourceType:'oci_decision_event',resourceId:ceremony,
+          details:{eventHash:mode==='wrong_hash'?'0'.repeat(64):hash}};
+        await appendCanonicalAuditLog(tx as unknown as RLSTx,entry);
+        if(mode==='duplicate')await appendCanonicalAuditLog(tx as unknown as RLSTx,entry);
+        if(mode==='old_row')await tx.execute(sql`UPDATE public.audit_logs SET created_at=transaction_timestamp()-interval '1 day'`);
+      }
+    });
+  };
+  const assertEmpty=async()=>{
+    expect((await db.query('SELECT event_count FROM oci_ce_candidate.subjects')).rows[0]).toEqual({event_count:0});
+    expect((await db.query('SELECT count(*)::int AS n FROM oci_ce_candidate.bound_recordings')).rows[0]).toEqual({n:0});
+    expect((await db.query('SELECT count(*)::int AS n FROM public.audit_logs')).rows[0]).toEqual({n:0});
+  };
+  it('refuses commit without an audit row even when the bound command returns a hash',async()=>{
+    const {recorder}=await setupBoundDecision();
+    await expect(run(recorder,'missing')).rejects.toThrow(/canonical audit/);
+    await assertEmpty();
+  });
+  it('refuses wrong actor and mismatched event hash on commit',async()=>{
+    const {recorder}=await setupBoundDecision();
+    for(const mode of ['wrong_actor','wrong_hash'] as const){
+      await expect(run(recorder,mode)).rejects.toThrow(/canonical audit/);
+      await assertEmpty();
+    }
+  });
+  it('refuses duplicate matching audit entries and backdated audit entries',async()=>{
+    const {recorder}=await setupBoundDecision();
+    for(const mode of ['duplicate','old_row'] as const){
+      await expect(run(recorder,mode)).rejects.toThrow(/canonical audit/);
+      await assertEmpty();
+    }
+  });
+  it('commits one exact canonical audit entry with the bound recording',async()=>{
+    const {recorder}=await setupBoundDecision();
+    await run(recorder,'valid');
+    const row=(await db.query('SELECT b.event_hash,a.details FROM oci_ce_candidate.bound_recordings b JOIN public.audit_logs a ON a.resource_id=b.ceremony_id::text')).rows[0] as {event_hash:string;details:{eventHash:string}};
+    expect(row.details.eventHash).toBe(row.event_hash);
+    expect((await db.query('SELECT event_count FROM oci_ce_candidate.subjects')).rows[0]).toEqual({event_count:1});
   });
 });
