@@ -88,6 +88,7 @@ export function projectOperationalDisruption(
   }
 
   const byId = new Map<string, DependencyResource>();
+  let edgeCount = 0;
   for (const node of map.nodes as readonly DependencyResource[]) {
     if (!exactKeys(node, ['id', 'kind', 'baseline', 'complete', 'requires']) ||
         !isId(node.id) || byId.has(node.id) || !KINDS.includes(node.kind) ||
@@ -96,7 +97,9 @@ export function projectOperationalDisruption(
     const seenGroups = new Set<string>();
     for (const group of node.requires as readonly (readonly string[])[]) {
       if (!Array.isArray(group) || group.length === 0 || group.length > 100 ||
-          !group.every(isId) || new Set(group).size !== group.length) return refuse('invalid_map');
+          ![...group].every(isId) || new Set(group).size !== group.length) return refuse('invalid_map');
+      edgeCount += group.length;
+      if (edgeCount > 20_000) return refuse('invalid_map');
       const key = JSON.stringify([...group].sort(lexical));
       if (seenGroups.has(key)) return refuse('invalid_map');
       seenGroups.add(key);
@@ -112,7 +115,7 @@ export function projectOperationalDisruption(
 
   if (!exactKeys(scenario, ['mapHash', 'unavailable']) ||
       typeof scenario.mapHash !== 'string' || !/^[a-f0-9]{64}$/.test(scenario.mapHash) ||
-      !Array.isArray(scenario.unavailable) || !scenario.unavailable.every(isId) ||
+      !Array.isArray(scenario.unavailable) || scenario.unavailable.length > byId.size || ![...scenario.unavailable].every(isId) ||
       new Set(scenario.unavailable).size !== scenario.unavailable.length ||
       scenario.unavailable.some((id) => !byId.has(id))) return refuse('invalid_scenario');
 
