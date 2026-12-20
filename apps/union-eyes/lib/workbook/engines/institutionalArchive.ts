@@ -74,7 +74,7 @@ export function inspectInstitutionalArchive(
   if (!exact(expected, ['institutionId', 'workbookId', 'manifestHash', 'requiredKinds']) ||
       !ref(expected.institutionId) || !ref(expected.workbookId) || !hash(expected.manifestHash) ||
       !Array.isArray(expected.requiredKinds) || expected.requiredKinds.length === 0 ||
-      !expected.requiredKinds.every(k => KINDS.includes(k)) ||
+      ![...expected.requiredKinds].every(k => KINDS.includes(k)) ||
       new Set(expected.requiredKinds).size !== expected.requiredKinds.length) return refuse('invalid_checkpoint');
 
   if (!exact(manifest, ['version', 'institutionId', 'workbookId', 'entries']) ||
