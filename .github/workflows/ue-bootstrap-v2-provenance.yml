@@ -66,12 +66,48 @@ jobs:
           echo "UE_V2_WHEELHOUSE=$wheelhouse" >> "$GITHUB_ENV"
 
       - name: Regenerate the V2 source plan twice and compare with the committed plan
+        id: verify_source_plan
         working-directory: apps/union-eyes
         env:
           DOCKER_DEFAULT_PLATFORM: linux/amd64
         run: |
           pnpm exec tsx scripts/bootstrap-v2/plan.ts --self-test --check
           pnpm exec tsx ../../tooling/scripts/write-union-eyes-current-catalog.ts
+
+      # Do not weaken or retry the failed check against its own generated output.
+      # Preserve deterministic source-derived candidates for review only. The
+      # original committed-plan check remains a failing gate on drift.
+      - name: Preserve generated source-drift remediation candidates
+        if: failure() && steps.verify_source_plan.outcome == 'failure'
+        shell: bash
+        env:
+          DOCKER_DEFAULT_PLATFORM: linux/amd64
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          dir="$RUNNER_TEMP/ue-source-drift"
+          mkdir -p "$dir"
+          plan=docs/union-eyes/bootstrap-v2/UE_CANONICAL_SCHEMA_V2_SOURCE_PLAN.json
+          overlay=apps/union-eyes/lib/operations/catalog-v2-decisions.json
+          census=docs/union-eyes/staging/evidence/ue-v2-step1-qualification-20261117/transitive-authority-census-v1.json
+          (cd apps/union-eyes && pnpm exec tsx scripts/bootstrap-v2/plan.ts --self-test)
+          pnpm exec tsx tooling/scripts/write-union-eyes-current-catalog.ts --write
+          pnpm exec tsx apps/union-eyes/scripts/reality/transitive-authority-census.ts
+          git diff --no-ext-diff -- "$plan" "$overlay" "$census" > "$dir/source-derived.patch"
+          cp "$plan" "$dir/source-plan.json"
+          cp "$overlay" "$dir/catalog-overlay.json"
+          cp "$census" "$dir/authority-census.json"
+          printf '%s\n' "$SOURCE_SHA" > "$dir/source-sha.txt"
+          (cd "$dir" && sha256sum source-plan.json catalog-overlay.json authority-census.json source-derived.patch source-sha.txt > SHA256SUMS)
+      - name: Upload source-derived candidates for review (not an acceptance receipt)
+        if: failure() && steps.verify_source_plan.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ue-source-drift-candidates-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/ue-source-drift/
+          retention-days: 30
+          if-no-files-found: error
 
       - name: Source-bound SYSTEM mutation contracts and plan compiler boundaries
         env:
