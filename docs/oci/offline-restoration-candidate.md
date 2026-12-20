@@ -17,3 +17,25 @@ The output contains `payloads/`, `manifest.json` and, only after successful copy
 The script enforces the existing 500-file, 20 MiB/file and 50 MiB total payload bounds, plus bounded JSON input. It refuses unsafe portable paths and duplicate keys. File permissions are restrictive on POSIX; institution-managed OS ACLs and disk encryption are still required. No hostile local filesystem concurrency, crash durability of directory entries, encrypted archive format, or semantic compatibility claim is qualified.
 
 After byte restoration, the institution must independently reconstruct the decisions and applicable governing instruments, inspect evidence and access restrictions, run its essential processes without the excluded provider/steward, and record any gaps and refusals. Use the succession exercise and closure/deferral mechanisms where applicable. Byte equality does not prove an authentic export, valid governance decision, usable service or independent operational continuity.
+
+## Later independent readback (candidate)
+
+Retain the separately authenticated checkpoint independently of the restored files.
+On a quiescent trusted local filesystem, a different custodian can repeat the byte
+verification without the original bundle and without writing any receipt or
+modifying the restored directory:
+
+```sh
+python3 -I offline-restore.py --verify-restored --checkpoint separately-held-checkpoint.json --destination restored
+```
+
+Require a zero exit status. The command revalidates the manifest against the
+separate commitment, exact directory membership, every bounded payload and the
+complete receipt shape and values. It refuses missing/extra entries, symbolic
+links at checked destination paths, wrong scope, changed bytes and forged
+receipt fields. It does not authenticate the original checkpoint, prove when a
+restore occurred, protect against concurrent hostile filesystem mutation,
+establish custody or validate the meaning of any document. A malicious actor who
+can replace the independent checkpoint can still create an internally consistent
+archive. Do not derive the checkpoint from the restored manifest. No production
+export or encryption authority is added.

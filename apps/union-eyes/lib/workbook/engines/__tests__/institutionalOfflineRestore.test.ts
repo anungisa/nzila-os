@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, writeFileSync, readFileSync, copyFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, copyFileSync, mkdirSync, existsSync, rmSync, symlinkSync, unlinkSync, renameSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,8 +24,10 @@ function fixture(){
   const save=()=>{writeFileSync(bundlePath,JSON.stringify(bundle));writeFileSync(checkpointPath,JSON.stringify(checkpoint));};
   const run=()=>spawnSync('python3',['-I',script,'--bundle',bundlePath,'--checkpoint',checkpointPath,'--destination',dest],
     {cwd:root,encoding:'utf8',env:{PATH:process.env.PATH??'/usr/bin:/bin'},timeout:15000});
+  const verify=()=>spawnSync('python3',['-I',script,'--checkpoint',checkpointPath,'--destination',dest,'--verify-restored'],
+    {cwd:root,encoding:'utf8',env:{PATH:process.env.PATH??'/usr/bin:/bin'},timeout:15000});
   save();
-  return {root,bytes,bundle,checkpoint,bundlePath,checkpointPath,dest,save,run};
+  return {root,bytes,bundle,checkpoint,bundlePath,checkpointPath,dest,save,run,verify};
 }
 describe('OCI standalone offline byte restoration',()=>{
   it('restores all exact bytes with a separately supplied TypeScript-compatible checkpoint outside the repository',()=>{
@@ -84,5 +86,52 @@ describe('OCI standalone offline byte restoration',()=>{
     f.bundle.payloads[0]={...f.bundle.payloads[0]!,path:'records/readme.txt'};
     f.checkpoint.manifestHash=hashInstitutionalManifest(f.bundle.manifest);f.save();
     expect(f.run().status).not.toBe(0);expect(existsSync(f.dest)).toBe(false);
+  });
+});
+
+describe('OCI offline independent readback',()=>{
+  it('verifies with the separately held checkpoint after the original bundle is removed, without rewriting receipts',()=>{
+    const f=fixture();expect(f.run().status).toBe(0);unlinkSync(f.bundlePath);
+    const receipt=join(f.dest,'restore-receipt.json'),before=readFileSync(receipt);
+    expect(f.verify().status).toBe(0);expect(readFileSync(receipt)).toEqual(before);
+  });
+  it('refuses a changed payload, even when its byte length is unchanged',()=>{
+    const f=fixture();expect(f.run().status).toBe(0);
+    writeFileSync(join(f.dest,'payloads',f.bundle.manifest.entries[0]!.path),Buffer.alloc(f.bytes.length));
+    expect(f.verify().status).not.toBe(0);
+  });
+  it('refuses a forged or missing receipt, including a boolean replaced by a number',()=>{
+    const f=fixture();expect(f.run().status).toBe(0);
+    const p=join(f.dest,'restore-receipt.json'),original=JSON.parse(readFileSync(p,'utf8'));
+    for(const receipt of [{...original,operationalContinuityVerified:true},{...original,exportAuthorized:0},{...original,artifactCount:8}]){
+      writeFileSync(p,JSON.stringify(receipt));expect(f.verify().status).not.toBe(0);
+    }
+    unlinkSync(p);expect(f.verify().status).not.toBe(0);
+  });
+  it('rejects extra files, directories and missing payloads',()=>{
+    const f=fixture();expect(f.run().status).toBe(0);
+    const extra=join(f.dest,'extra.txt');writeFileSync(extra,'extra');expect(f.verify().status).not.toBe(0);unlinkSync(extra);
+    const dir=join(f.dest,'payloads','extra');mkdirSync(dir);expect(f.verify().status).not.toBe(0);rmSync(dir);
+    unlinkSync(join(f.dest,'payloads',f.bundle.manifest.entries[0]!.path));expect(f.verify().status).not.toBe(0);
+  });
+  it('refuses symlink substitution at payload and directory boundaries even when bytes match',()=>{
+    const f=fixture();expect(f.run().status).toBe(0);
+    const p=join(f.dest,'payloads',f.bundle.manifest.entries[0]!.path),other=join(f.root,'other.txt');
+    renameSync(p,other);symlinkSync(other,p);expect(f.verify().status).not.toBe(0);
+    unlinkSync(p);renameSync(other,p);
+    const directory=join(f.dest,'payloads'),moved=join(f.root,'moved');
+    renameSync(directory,moved);symlinkSync(moved,directory,'dir');expect(f.verify().status).not.toBe(0);
+  });
+  it('refuses manifest substitution and a wrong independently held scope',()=>{
+    const f=fixture();expect(f.run().status).toBe(0);
+    const p=join(f.dest,'manifest.json');
+    writeFileSync(p,JSON.stringify({...f.bundle.manifest,workbookId:'other'}));expect(f.verify().status).not.toBe(0);
+    writeFileSync(p,JSON.stringify(f.bundle.manifest));f.checkpoint.institutionId='org-b';f.save();
+    expect(f.verify().status).not.toBe(0);
+  });
+  it('refuses receipt promotion and a symlinked output root',()=>{
+    const f=fixture();expect(f.run().status).toBe(0);
+    const moved=join(f.root,'moved-root');renameSync(f.dest,moved);symlinkSync(moved,f.dest,'dir');
+    expect(f.verify().status).not.toBe(0);
   });
 });

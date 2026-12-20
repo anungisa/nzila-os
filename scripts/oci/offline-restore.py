@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import sys
 
 KINDS = frozenset(("readme", "decision_history", "evidence_index",
@@ -80,7 +81,7 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def verify(bundle, checkpoint):
+def verify_manifest(manifest, checkpoint):
     require(exact(checkpoint, "institutionId workbookId manifestHash requiredKinds"))
     require(ref(checkpoint["institutionId"]) and ref(checkpoint["workbookId"])
             and digest(checkpoint["manifestHash"]))
@@ -88,8 +89,6 @@ def verify(bundle, checkpoint):
     require(type(kinds) is list and 0 < len(kinds) <= len(KINDS)
             and all(type(k) is str and k in KINDS for k in kinds)
             and len(set(kinds)) == len(kinds))
-    require(exact(bundle, "manifest payloads"))
-    manifest = bundle["manifest"]
     require(exact(manifest, "version institutionId workbookId entries"))
     require(manifest["version"] == "1.0.0"
             and manifest["institutionId"] == checkpoint["institutionId"]
@@ -118,6 +117,14 @@ def verify(bundle, checkpoint):
     manifest_hash = sha(json.dumps(packed, separators=(",", ":"), ensure_ascii=True).encode("ascii"))
     require(manifest_hash == checkpoint["manifestHash"])
     require(set(kinds) <= {e["kind"] for e in entries})
+    return by_path, manifest_hash, total
+
+
+def verify(bundle, checkpoint):
+    require(exact(bundle, "manifest payloads"))
+    manifest = bundle["manifest"]
+    by_path, manifest_hash, total = verify_manifest(manifest, checkpoint)
+    entries = manifest["entries"]
     payloads = bundle["payloads"]
     require(type(payloads) is list and len(payloads) == len(entries))
     decoded = {}
@@ -166,35 +173,95 @@ def restore(bundle_path, checkpoint_path, destination):
         raw = (payload_root / entry["path"]).read_bytes()
         require(len(raw) == entry["byteLength"] and sha(raw) == entry["sha256"])
     write_exclusive(destination / "manifest.json", json_bytes(manifest))
-    receipt = {
+    write_exclusive(destination / "restore-receipt.json", json_bytes(expected_receipt(manifest_hash, len(decoded), total)))
+
+
+def expected_receipt(manifest_hash, count, total):
+    return {
         "version": "1.0.0",
         "status": "restored_bytes_match",
         "manifestHash": manifest_hash,
-        "artifactCount": len(decoded),
+        "artifactCount": count,
         "totalBytes": total,
         "semanticRestorationVerified": False,
         "operationalContinuityVerified": False,
         "independentReview": False,
         "exportAuthorized": False,
     }
-    write_exclusive(destination / "restore-receipt.json", json_bytes(receipt))
+def require_directory(path, names):
+    # This is a quiescent, trusted-local-filesystem check, not a defense
+    # against concurrent hostile path replacement.
+    require(stat.S_ISDIR(path.lstat().st_mode))
+    # Stop as soon as an unexpected entry appears; never traverse it.
+    remaining = set(names)
+    with os.scandir(path) as entries:
+        for entry in entries:
+            require(entry.name in remaining)
+            remaining.remove(entry.name)
+    require(not remaining)
+
+
+def read_regular(path, limit):
+    metadata = path.lstat()
+    require(stat.S_ISREG(metadata.st_mode) and metadata.st_size <= limit)
+    with path.open("rb") as stream:
+        raw = stream.read(limit + 1)
+    require(len(raw) <= limit)
+    return raw
+
+
+def read_json_regular(path, limit):
+    return json.loads(read_regular(path, limit).decode("utf-8"),
+                      object_pairs_hook=pairs, parse_constant=reject_constant)
+
+
+def verify_restored(checkpoint_path, destination):
+    require_directory(destination, {"payloads", "manifest.json", "restore-receipt.json"})
+    checkpoint = load(checkpoint_path, MAX_CHECKPOINT)
+    manifest = read_json_regular(destination / "manifest.json", 1024 * 1024)
+    by_path, manifest_hash, total = verify_manifest(manifest, checkpoint)
+    root = destination / "payloads"
+    expected_dirs = {(): set()}
+    for path in by_path:
+        parts = tuple(path.split("/"))
+        for index, name in enumerate(parts):
+            expected_dirs.setdefault(parts[:index], set()).add(name)
+    for directory, names in expected_dirs.items():
+        require_directory(root.joinpath(*directory), names)
+    for path, entry in by_path.items():
+        raw = read_regular(root / path, entry["byteLength"])
+        require(len(raw) == entry["byteLength"] and sha(raw) == entry["sha256"])
+    receipt = read_json_regular(destination / "restore-receipt.json", MAX_CHECKPOINT)
+    expected = expected_receipt(manifest_hash, len(by_path), total)
+    # JSON serialization, not Python equality (False == 0), preserves types.
+    require(json.dumps(receipt, sort_keys=True) == json.dumps(expected, sort_keys=True))
+
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bundle", required=True, type=Path)
+    parser.add_argument("--bundle", type=Path)
+    parser.add_argument("--verify-restored", action="store_true")
     parser.add_argument("--checkpoint", required=True, type=Path)
     parser.add_argument("--destination", required=True, type=Path)
     args = parser.parse_args()
+    if args.verify_restored == (args.bundle is not None):
+        parser.error("provide exactly one of --bundle or --verify-restored")
     os.umask(0o077)
     try:
-        restore(args.bundle, args.checkpoint, args.destination)
+        if args.verify_restored:
+            verify_restored(args.checkpoint, args.destination)
+        else:
+            restore(args.bundle, args.checkpoint, args.destination)
     except (OSError, ValueError, TypeError, RecursionError):
         # No institutional identifiers, paths, raw data, or exception payloads
         # are emitted. An operator may inspect the private destination locally.
         print("Restore refused or incomplete. No verified restoration claimed.", file=sys.stderr)
         return 1
-    print("Restored bytes match the supplied commitment. Semantic and operational verification remain required.")
+    if args.verify_restored:
+        print("Existing restored bytes and receipt match the supplied commitment. Semantic and operational verification remain required.")
+    else:
+        print("Restored bytes match the supplied commitment. Semantic and operational verification remain required.")
     return 0
 
 
