@@ -106,6 +106,51 @@ class PublicationTests(unittest.TestCase):
         raw,lineage=self.candidate(1,ZERO,self.one,[self.one],[self.one])
         record=c.parse_json(raw);record["version"]="1.0.0";del record["sequence"];del record["previousPublicationHash"]
         with self.assertRaises(ValueError):self.append((c.json_bytes(record),lineage))
+    def succession(self,first,old=POLICY,new="f"*64,sequence=2):
+        raw,lineage=self.candidate(sequence,first,self.one,[self.one],[self.one],policy=new)
+        record=c.parse_json(raw)
+        record.update(version="3.0.0",previousSigningPolicyHash=old)
+        return c.json_bytes(record),lineage
+    def rotate(self,candidate,first,old=POLICY,new="f"*64):
+        raw,lineage=candidate
+        return p.append_verified(c,self.store,first,raw,c.sha(raw),PIN,new,lineage,
+                                 q.history_commitment,previous_policy=old)
+    def test_dual_verified_policy_transition_preserves_head_and_inventory(self):
+        first=self.first()
+        second=self.rotate(self.succession(first),first)
+        state=p.inspect(c,self.store,second,PIN,"f"*64,q.history_commitment)
+        self.assertEqual(state["record"]["custodyHead"],self.one)
+        self.assertEqual(state["sequence"],2)
+        with self.assertRaises(ValueError):self.current(second)
+    def test_normal_publication_under_successor_policy(self):
+        first=self.first();second=self.rotate(self.succession(first),first)
+        raw,lineage=self.candidate(3,second,self.two,[self.one,self.two],[self.two,self.one],policy="f"*64)
+        third=p.append_verified(c,self.store,second,raw,c.sha(raw),PIN,"f"*64,lineage,q.history_commitment)
+        self.assertEqual(p.inspect(c,self.store,third,PIN,"f"*64,q.history_commitment)["sequence"],3)
+    def test_rotation_without_outgoing_verification_refused(self):
+        first=self.first();raw,lineage=self.succession(first)
+        with self.assertRaises(ValueError):
+            p.append_verified(c,self.store,first,raw,c.sha(raw),PIN,"f"*64,lineage,q.history_commitment)
+    def test_wrong_outgoing_policy_refused(self):
+        first=self.first()
+        with self.assertRaises(ValueError):self.rotate(self.succession(first,old="e"*64),first,old="e"*64)
+    def test_policy_change_via_normal_publication_refused(self):
+        first=self.first()
+        raw,lineage=self.candidate(2,first,self.two,[self.one,self.two],[self.two,self.one],policy="f"*64)
+        with self.assertRaises(ValueError):
+            p.append_verified(c,self.store,first,raw,c.sha(raw),PIN,"f"*64,lineage,q.history_commitment)
+    def test_rotation_cannot_change_custody_head_or_inventory(self):
+        first=self.first();raw,lineage=self.succession(first)
+        record=c.parse_json(raw);record["custodyHead"]=self.two
+        record["historyHash"]=q.history_commitment([self.one,self.two])
+        lineage={"recordHashes":[self.one,self.two],"selectedAncestors":[self.two,self.one]}
+        with self.assertRaises(ValueError):self.rotate((c.json_bytes(record),lineage),first)
+    def test_previous_policy_hash_cannot_be_reactivated(self):
+        first=self.first();second=self.rotate(self.succession(first),first)
+        with self.assertRaises(ValueError):
+            self.rotate(self.succession(second,old="f"*64,new=POLICY,sequence=3),second,old="f"*64,new=POLICY)
+    def test_rotation_requires_existing_publication(self):
+        with self.assertRaises(ValueError):self.rotate(self.succession(ZERO,sequence=1),ZERO)
     def test_tampered_persisted_record_refused(self):
         first=self.first()
         with sqlite3.connect(self.store) as conn:

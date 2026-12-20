@@ -3,13 +3,14 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+from types import SimpleNamespace
 
 MAX_KEYRING = 256 * 1024
 MAX_SIGNATURE = 64 * 1024
 MAX_STATUS = 256 * 1024
 
 
-def verify(core, fingerprint, checkpoint_pin, args, checkpoint, recovery_keys):
+def verify(core, fingerprint, checkpoint_pin, args, checkpoint, recovery_keys, outgoing=False):
     # A trusted independent policy pin, not a policy supplied by the archive,
     # anchors this candidate. The caller must establish institutional authority.
     core.require(core.digest(args.signing_policy_hash) and core.digest(args.publication_hash))
@@ -32,14 +33,21 @@ def verify(core, fingerprint, checkpoint_pin, args, checkpoint, recovery_keys):
     core.require(core.sha(publication) == args.publication_hash)
     record = core.parse_json(publication)
     fields = "version purpose checkpoint signingPolicyHash custodyHead historyHash resolutionHash authorityRef"
-    if type(record) is dict and record.get("version") == "2.0.0":
+    if type(record) is dict and record.get("version") in ("2.0.0", "3.0.0"):
         fields += " sequence previousPublicationHash"
         core.require(type(record.get("sequence")) is int and 1 <= record["sequence"] <= 1000
                      and core.digest(record.get("previousPublicationHash")))
+        if record["version"] == "3.0.0":
+            fields += " previousSigningPolicyHash"
+            core.require(core.digest(record.get("previousSigningPolicyHash"))
+                         and record["previousSigningPolicyHash"] != record.get("signingPolicyHash")
+                         and record["sequence"] >= 2)
+    core.require(not outgoing or (type(record) is dict and record.get("version") == "3.0.0"))
+    policy_field = "previousSigningPolicyHash" if outgoing else "signingPolicyHash"
     core.require(core.exact(record, fields)
-                 and record["version"] in ("1.0.0", "2.0.0") and record["purpose"] == "oci-custody-publication"
+                 and record["version"] in ("1.0.0", "2.0.0", "3.0.0") and record["purpose"] == "oci-custody-publication"
                  and record["checkpoint"] == checkpoint_pin(checkpoint)
-                 and record["signingPolicyHash"] == args.signing_policy_hash
+                 and record[policy_field] == args.signing_policy_hash
                  and record["custodyHead"] == args.custody_hash
                  and record["historyHash"] == args.history_hash
                  and record["resolutionHash"] == args.resolution_hash
@@ -87,4 +95,20 @@ def verify(core, fingerprint, checkpoint_pin, args, checkpoint, recovery_keys):
             verified.add(row[2])
         core.require(len(verified)>=policy["threshold"])
     return {"verifiedSignatureCount":len(verified),"institutionalAuthorityVerified":False,
-            "freshnessVerified":False,"publicationBytes":publication}
+            "freshnessVerified":False,"publicationBytes":publication,"policySigners":signers}
+
+
+def verify_transition(core, fingerprint, checkpoint_pin, args, checkpoint, recovery_keys):
+    current = verify(core,fingerprint,checkpoint_pin,args,checkpoint,recovery_keys)
+    record = core.parse_json(current["publicationBytes"])
+    core.require(record["version"] == "3.0.0")
+    prior = SimpleNamespace(**vars(args))
+    prior.signing_policy = args.previous_signing_policy
+    prior.signing_policy_hash = args.previous_signing_policy_hash
+    prior.signing_public_keys = args.previous_signing_public_keys
+    prior.publication_signature = args.previous_publication_signature
+    outgoing = verify(core,fingerprint,checkpoint_pin,prior,checkpoint,recovery_keys,outgoing=True)
+    core.require(outgoing["publicationBytes"] == current["publicationBytes"]
+                 and set(outgoing["policySigners"]) != set(current["policySigners"]))
+    return {**current,"previousPolicyHash":prior.signing_policy_hash}
+

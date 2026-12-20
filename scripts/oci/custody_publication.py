@@ -47,8 +47,13 @@ def connect(core,path):
 def validate(core,raw,digest,checkpoint,policy,inventory,commitment):
     core.require(type(raw) is bytes and 0<len(raw)<=core.MAX_CHECKPOINT and core.sha(raw)==digest)
     record=core.parse_json(raw)
-    core.require(core.exact(record,"version purpose checkpoint signingPolicyHash custodyHead historyHash resolutionHash authorityRef sequence previousPublicationHash")
-                 and record["version"]=="2.0.0" and record["purpose"]=="oci-custody-publication"
+    fields="version purpose checkpoint signingPolicyHash custodyHead historyHash resolutionHash authorityRef sequence previousPublicationHash"
+    if type(record) is dict and record.get("version")=="3.0.0":
+        fields+=" previousSigningPolicyHash"
+        core.require(core.digest(record.get("previousSigningPolicyHash"))
+                     and record["previousSigningPolicyHash"]!=record.get("signingPolicyHash"))
+    core.require(core.exact(record,fields)
+                 and record["version"] in ("2.0.0","3.0.0") and record["purpose"]=="oci-custody-publication"
                  and record["checkpoint"]==checkpoint and record["signingPolicyHash"]==policy
                  and core.digest(policy) and core.digest(record["custodyHead"])
                  and core.digest(record["historyHash"]) and core.ref(record["authorityRef"])
@@ -64,16 +69,30 @@ def validate(core,raw,digest,checkpoint,policy,inventory,commitment):
 
 def read_current(core,conn,expected,checkpoint,policy,commitment):
     core.require(core.digest(expected))
-    last={"sequence":0,"digest":ZERO,"record":None,"inventory":[]}
+    last={"sequence":0,"digest":ZERO,"record":None,"inventory":[],"policy":None,"priorPolicies":set()}
     for sequence,digest,raw,serialized in conn.execute("SELECT sequence,digest,raw,inventory FROM publications ORDER BY sequence"):
         core.require(sequence==last["sequence"]+1 and sequence<=MAX_EVENTS
                      and type(serialized) is str and len(serialized)<=70000)
         inventory=core.parse_json(serialized.encode("ascii"))
-        record=validate(core,raw,digest,checkpoint,policy,inventory,commitment)
+        parsed=core.parse_json(raw)
+        core.require(type(parsed) is dict and core.digest(parsed.get("signingPolicyHash")))
+        record=validate(core,raw,digest,checkpoint,parsed["signingPolicyHash"],inventory,commitment)
         core.require(record["sequence"]==sequence and record["previousPublicationHash"]==last["digest"])
         core.require(set(last["inventory"]).issubset(inventory))
-        last={"sequence":sequence,"digest":digest,"record":record,"inventory":inventory}
-    core.require(last["digest"]==expected)
+        if last["record"] is None:
+            core.require(record["version"]=="2.0.0")
+        elif record["version"]=="3.0.0":
+            core.require(record["previousSigningPolicyHash"]==last["policy"]
+                         and record["signingPolicyHash"] not in last["priorPolicies"]
+                         and record["custodyHead"]==last["record"]["custodyHead"]
+                         and record["resolutionHash"]==last["record"]["resolutionHash"]
+                         and inventory==last["inventory"])
+        else:
+            core.require(record["signingPolicyHash"]==last["policy"])
+        last={"sequence":sequence,"digest":digest,"record":record,"inventory":inventory,
+              "policy":record["signingPolicyHash"],
+              "priorPolicies":last["priorPolicies"] | {record["signingPolicyHash"]}}
+    core.require(last["digest"]==expected and (last["record"] is None or last["policy"]==policy))
     return last
 
 
@@ -88,21 +107,30 @@ def inspect(core,path,expected,checkpoint,policy,commitment):
         conn.close()
 
 
-def append_verified(core,path,expected,raw,digest,checkpoint,policy,lineage,commitment):
+def append_verified(core,path,expected,raw,digest,checkpoint,policy,lineage,commitment,previous_policy=None):
     # Internal transaction primitive. The CLI must independently verify the
     # actual detached signatures and full lineage before calling this function.
     inventory=lineage["recordHashes"]
     candidate=validate(core,raw,digest,checkpoint,policy,inventory,commitment)
     core.require(candidate["custodyHead"] in lineage["selectedAncestors"])
+    rotating=candidate["version"]=="3.0.0"
+    core.require(rotating==(previous_policy is not None))
+    if rotating:
+        core.require(candidate["previousSigningPolicyHash"]==previous_policy)
     conn=connect(core,path)
     try:
         # Serialize two competing local writers and compare the independently
         # supplied current anchor under the same lock as the insert.
         conn.execute("BEGIN IMMEDIATE")
-        last=read_current(core,conn,expected,checkpoint,policy,commitment)
+        last=read_current(core,conn,expected,checkpoint,previous_policy if rotating else policy,commitment)
         core.require(candidate["sequence"]==last["sequence"]+1
                      and candidate["previousPublicationHash"]==last["digest"])
-        if last["record"] is not None:
+        if rotating:
+            core.require(last["record"] is not None and policy not in last["priorPolicies"]
+                         and candidate["custodyHead"]==last["record"]["custodyHead"]
+                         and candidate["resolutionHash"]==last["record"]["resolutionHash"]
+                         and inventory==last["inventory"])
+        elif last["record"] is not None:
             core.require(last["record"]["custodyHead"] in lineage["selectedAncestors"]
                          and set(last["inventory"]).issubset(inventory)
                          and (candidate["custodyHead"]!=last["record"]["custodyHead"]
