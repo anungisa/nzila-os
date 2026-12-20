@@ -36,7 +36,7 @@ describe('C01.2 — institutional workbook read context', () => {
   });
 
   it('rechecks exact claimed scope and current consent inside the existing transaction', async () => {
-    const consume = vi.fn(async context => context.consentHash);
+    const consume = vi.fn(async (context: { consentHash: string }) => context.consentHash);
     const result = await withInstitutionalWorkbookRead(scope, consume);
     expect(result).toMatchObject({ ok: true, value: expect.stringMatching(/^[a-f0-9]{64}$/) });
     expect(m.boundary).toHaveBeenCalledWith({ workbookId: 'wb-a', operation: 'read' }, expect.any(Function));
