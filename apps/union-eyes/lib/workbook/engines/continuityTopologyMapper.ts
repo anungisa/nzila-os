@@ -33,6 +33,8 @@ export interface TopologyAxis {
   /** 0.0 – 1.0. Higher = more concentrated / more fragile. */
   readonly value: number;
   readonly posture: TopologyPosture;
+  /** Unknown retains a compatibility placeholder, not an observed value. */
+  readonly coverage: 'declared' | 'unknown';
   /** Plain-language one-sentence reading of this axis. */
   readonly reading: string;
 }
@@ -118,25 +120,35 @@ export function mapContinuityTopology(
     ? safeRatio(surface.singleCarrierProcessCount, Math.max(1, surface.processCount))
     : safeRatio(density.unsuccessedInstitutionCriticalCount, Math.max(1, density.totalCarriers));
 
+  const hasHolders = density.totalCarriers > 0;
+  const validGovernance = !!governance && Number.isSafeInteger(governance.governanceBodyCount) &&
+    governance.governanceBodyCount > 0 && Number.isSafeInteger(governance.unbackedGovernanceRoleCount) &&
+    governance.unbackedGovernanceRoleCount >= 0 && Number.isFinite(governance.designPracticeDrift) &&
+    governance.designPracticeDrift! >= 0 && governance.designPracticeDrift! <= 1;
+  const validSurface = !!surface && Number.isSafeInteger(surface.processCount) && surface.processCount > 0 &&
+    [surface.singleCarrierProcessCount, surface.undocumentedProcessCount].every(n => Number.isSafeInteger(n) && n >= 0 && n <= surface.processCount);
+
   const axes: TopologyAxis[] = [
-    axis('stewardship_density', stewardshipValue, stewardshipReading(stewardshipValue)),
-    axis('successor_readiness', successorValue, successorReading(successorValue)),
-    axis('governance_coherence', governanceValue, governanceReading(governanceValue, !!governance)),
-    axis('operational_surface', surfaceValue, surfaceReading(surfaceValue, !!surface)),
-    axis('dependency_concentration', dependencyValue, dependencyReading(dependencyValue)),
+    axis('stewardship_density', stewardshipValue, stewardshipReading(stewardshipValue), hasHolders),
+    axis('successor_readiness', successorValue, successorReading(successorValue), hasHolders),
+    axis('governance_coherence', governanceValue, governanceReading(governanceValue, !!governance), validGovernance),
+    axis('operational_surface', surfaceValue, surfaceReading(surfaceValue, !!surface), validSurface),
+    axis('dependency_concentration', dependencyValue, dependencyReading(dependencyValue), validSurface),
   ];
 
   return axes;
 }
 
-function axis(id: TopologyAxisId, raw: number, reading: string): TopologyAxis {
-  const value = round2(Math.max(0, Math.min(1, raw)));
+function axis(id: TopologyAxisId, raw: number, reading: string, declared: boolean): TopologyAxis {
+  const known = declared && Number.isFinite(raw);
+  const value = known ? round2(Math.max(0, Math.min(1, raw))) : 0;
   return {
     axisId: id,
     label: AXIS_LABEL[id],
     value,
-    posture: classifyPosture(value),
-    reading,
+    posture: known ? classifyPosture(value) : 'observed',
+    coverage: known ? 'declared' : 'unknown',
+    reading: known ? reading : 'This axis does not yet have sufficient declared information.',
   };
 }
 

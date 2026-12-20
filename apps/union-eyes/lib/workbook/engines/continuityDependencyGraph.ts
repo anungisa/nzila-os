@@ -40,7 +40,7 @@ export interface DependencyGraphResult {
     readonly edgeCount: number;
     readonly maxDegree: number;
     readonly meanDegree: number;
-    /** Number of nodes whose removal would disconnect ≥1 load-bearing edge. */
+    /** Nodes whose removal increases components in the load-bearing subgraph. */
     readonly criticalArticulationCount: number;
   };
 }
@@ -53,10 +53,21 @@ export function buildDependencyGraph(
   input: DependencyGraphInput,
 ): DependencyGraphResult {
   const nodeIds = new Set(input.nodes.map((n) => n.id));
-  // Filter edges that reference unknown nodes — strict structural integrity.
-  const edges = input.edges.filter(
-    (e) => nodeIds.has(e.fromId) && nodeIds.has(e.toId) && e.fromId !== e.toId,
-  );
+  if (input.nodes.length > 500 || nodeIds.size !== input.nodes.length ||
+      input.nodes.some(n => typeof n.id !== 'string' || !n.id || !['carrier', 'process', 'governance_body'].includes(n.kind))) {
+    throw new Error('OCI_INVALID_DEPENDENCY_NODES');
+  }
+  const seenEdges = new Set<string>();
+  for (const edge of input.edges) {
+    const key = JSON.stringify([edge.fromId, edge.toId].sort());
+    if (!nodeIds.has(edge.fromId) || !nodeIds.has(edge.toId) || edge.fromId === edge.toId ||
+        ![1, 2, 3, 4].includes(edge.weight) || seenEdges.has(key)) {
+      throw new Error('OCI_INVALID_DEPENDENCY_EDGE');
+    }
+    seenEdges.add(key);
+  }
+  const nodes = Object.freeze(input.nodes.map(n => Object.freeze({ id: n.id, kind: n.kind, label: n.label })));
+  const edges = Object.freeze(input.edges.map(e => Object.freeze({ fromId: e.fromId, toId: e.toId, weight: e.weight })));
 
   const degree = new Map<string, number>();
   for (const n of input.nodes) degree.set(n.id, 0);
@@ -73,7 +84,7 @@ export function buildDependencyGraph(
   const criticalArticulationCount = countCriticalArticulations(input.nodes, edges);
 
   return {
-    nodes: input.nodes,
+    nodes,
     edges,
     metrics: {
       nodeCount: input.nodes.length,
@@ -86,58 +97,34 @@ export function buildDependencyGraph(
 }
 
 /**
- * Counts nodes whose removal severs at least one load-bearing or
- * institution-critical edge between two remaining nodes.
- *
- * O(n × (n + e)). Acceptable for workbook-scale graphs (< ~200 nodes).
+ * Counts articulations in the undirected load-bearing subgraph. Low-weight
+ * information links cannot establish a load-bearing alternative. This is
+ * structural connectivity, not a prediction of actual service failure.
  */
 function countCriticalArticulations(
   nodes: readonly DependencyNode[],
   edges: readonly DependencyEdge[],
 ): number {
+  const adjacency = new Map(nodes.map(n => [n.id, new Set<string>()]));
+  for (const e of edges) {
+    if (e.weight < 3) continue;
+    adjacency.get(e.fromId)!.add(e.toId);
+    adjacency.get(e.toId)!.add(e.fromId);
+  }
   let count = 0;
-  const loadBearingPairs = edges.filter((e) => e.weight >= 3);
-  if (loadBearingPairs.length === 0) return 0;
-
-  for (const candidate of nodes) {
-    const remainingEdges = edges.filter(
-      (e) => e.fromId !== candidate.id && e.toId !== candidate.id,
-    );
-    const reachable = new Map<string, Set<string>>();
-    for (const n of nodes) {
-      if (n.id === candidate.id) continue;
-      reachable.set(n.id, bfs(n.id, candidate.id, remainingEdges));
+  for (const [candidate, neighbors] of adjacency) {
+    if (neighbors.size < 2) continue;
+    const first = neighbors.values().next().value!;
+    const visited = new Set<string>([candidate, first]);
+    const queue = [first];
+    for (let i = 0; i < queue.length; i++) {
+      for (const next of adjacency.get(queue[i]!)!) {
+        if (visited.has(next)) continue;
+        visited.add(next);
+        queue.push(next);
+      }
     }
-    const severed = loadBearingPairs.some((e) => {
-      if (e.fromId === candidate.id || e.toId === candidate.id) return false;
-      const set = reachable.get(e.fromId);
-      return !set || !set.has(e.toId);
-    });
-    if (severed) count += 1;
+    if ([...neighbors].some(n => !visited.has(n))) count++;
   }
   return count;
-}
-
-function bfs(
-  startId: string,
-  exclude: string,
-  edges: readonly DependencyEdge[],
-): Set<string> {
-  const visited = new Set<string>([startId]);
-  const queue: string[] = [startId];
-  while (queue.length > 0) {
-    const current = queue.shift() as string;
-    for (const e of edges) {
-      const next =
-        e.fromId === current
-          ? e.toId
-          : e.toId === current
-            ? e.fromId
-            : null;
-      if (next === null || next === exclude || visited.has(next)) continue;
-      visited.add(next);
-      queue.push(next);
-    }
-  }
-  return visited;
 }

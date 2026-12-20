@@ -16,7 +16,8 @@ export type ResidualReading =
   | 'relieved'
   | 'partially_relieved'
   | 'unchanged'
-  | 'worsened';
+  | 'worsened'
+  | 'not_comparable';
 
 /**
  * A carrier-load reading expresses, per process, how many carriers
@@ -35,8 +36,8 @@ export interface ResidualConcentrationInput {
 
 export interface ProcessResidualReading {
   readonly processId: string;
-  readonly preCarrierCount: number;
-  readonly postCarrierCount: number;
+  readonly preCarrierCount: number | null;
+  readonly postCarrierCount: number | null;
   readonly reading: ResidualReading;
 }
 
@@ -60,8 +61,9 @@ function classify(pre: number, post: number): ResidualReading {
 }
 
 function readOverall(perProcess: readonly ProcessResidualReading[]): ResidualReading {
-  if (perProcess.length === 0) return 'unchanged';
+  if (perProcess.length === 0) return 'not_comparable';
   if (perProcess.some((p) => p.reading === 'worsened')) return 'worsened';
+  if (perProcess.some((p) => p.reading === 'not_comparable')) return 'not_comparable';
   if (perProcess.every((p) => p.reading === 'relieved')) return 'relieved';
   if (perProcess.every((p) => p.reading === 'unchanged')) return 'unchanged';
   return 'partially_relieved';
@@ -70,30 +72,39 @@ function readOverall(perProcess: readonly ProcessResidualReading[]): ResidualRea
 export function readResidualConcentration(
   input: ResidualConcentrationInput,
 ): ResidualConcentrationResult {
-  const preById = new Map<string, number>();
-  for (const p of input.pre) preById.set(p.processId, p.carrierCount);
+  function index(rows: readonly ProcessCarrierLoad[]): Map<string, number> {
+    const out = new Map<string, number>();
+    for (const row of rows) {
+      if (typeof row.processId !== 'string' || !row.processId || out.has(row.processId) ||
+          !Number.isSafeInteger(row.carrierCount) || row.carrierCount < 0) throw new Error('OCI_INVALID_RESIDUAL_MEASUREMENT');
+      out.set(row.processId, row.carrierCount);
+    }
+    return out;
+  }
+  const preById = index(input.pre);
+  index(input.post);
 
   const perProcess: ProcessResidualReading[] = [];
   const seenIds = new Set<string>();
 
   for (const post of input.post) {
     seenIds.add(post.processId);
-    const preCount = preById.get(post.processId) ?? 0;
+    const preCount = preById.get(post.processId) ?? null;
     perProcess.push({
       processId: post.processId,
       preCarrierCount: preCount,
       postCarrierCount: post.carrierCount,
-      reading: classify(preCount, post.carrierCount),
+      reading: preCount === null ? 'not_comparable' : classify(preCount, post.carrierCount),
     });
   }
-  // Processes present in pre but not post: post=0 → worsened (lost entirely).
+  // Omitted follow-up is unknown; only an explicit zero can establish loss.
   for (const pre of input.pre) {
     if (seenIds.has(pre.processId)) continue;
     perProcess.push({
       processId: pre.processId,
       preCarrierCount: pre.carrierCount,
-      postCarrierCount: 0,
-      reading: 'worsened',
+      postCarrierCount: null,
+      reading: 'not_comparable',
     });
   }
 

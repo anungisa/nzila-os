@@ -24,6 +24,7 @@ export interface OperationalSurfaceZone {
   readonly processCount: number;
   readonly share: number;
   readonly posture: string;
+  readonly evidenceBasis: 'estimated_from_marginals';
 }
 
 const ZONE_LABEL: Record<OperationalZoneId, string> = {
@@ -51,7 +52,8 @@ function round2(n: number): number {
 export function analyzeOperationalSurface(
   surface: OperationalSurface | undefined,
 ): readonly OperationalSurfaceZone[] {
-  if (!surface || surface.processCount <= 0) return [];
+  if (!surface || !Number.isSafeInteger(surface.processCount) || surface.processCount <= 0 ||
+      ![surface.singleCarrierProcessCount, surface.undocumentedProcessCount].every(n => Number.isSafeInteger(n) && n >= 0 && n <= surface.processCount)) return [];
 
   const total = surface.processCount;
   const single = Math.min(surface.singleCarrierProcessCount, total);
@@ -88,6 +90,7 @@ function zone(id: OperationalZoneId, count: number, total: number): OperationalS
     label: ZONE_LABEL[id],
     processCount: count,
     share: round2(count / Math.max(1, total)),
-    posture: ZONE_POSTURE[id],
+    posture: `Estimated from marginal totals, not observed overlap. ${ZONE_POSTURE[id]}`,
+    evidenceBasis: 'estimated_from_marginals',
   };
 }
