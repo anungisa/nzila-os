@@ -137,3 +137,55 @@ transition; cryptography cannot retract already distributed old copies.
 No actual institutional policy authorization, identity proof, separation
 of duties, key revocation, recovery ceremony or semantic reconstruction is
 established by this tool.
+
+
+## Custody lifecycle: replacement, compromise and rotation (candidate)
+
+Create a fresh quorum archive for the identical independently pinned
+manifest/coverage, using the approved replacement keys. This is a
+non-destructive candidate: previous ciphertext and records remain in private
+custody until the institution makes a lawful retention/disposal decision.
+Use an already authorized plaintext bundle; this tool does not authorize
+recovering or re-exporting it. A new content version requires a separately
+authorized checkpoint, not this same-content key transition.
+
+Inspect all three envelope hashes and the exact archive inventory, then
+prepare a genesis custody record:
+
+```sh
+python3 -I offline-quorum.py record --archive quorum --catalog-hash AUTHENTICATED_CATALOG_HASH --checkpoint checkpoint.json --destination custody-1.json --change initialize --authority-ref minute-1
+```
+
+The institution must separately authenticate, adopt and distribute the
+current record SHA-256 through a trusted channel. The authority reference
+is an opaque record pointer, not a proof of lawful consent or signature.
+For succession, use a new archive and the independently current predecessor:
+
+```sh
+python3 -I offline-quorum.py record --archive successor --catalog-hash NEW_CATALOG_HASH --checkpoint checkpoint.json --destination custody-2.json --change compromise_replacement --authority-ref minute-2 --previous-record custody-1.json --previous-hash CURRENT_CUSTODY_HASH
+```
+
+Planned/compromise replacement must replace exactly one key; full_rotation
+must replace all three. Removed fingerprints remain retired in the successor
+record and cannot reenter its lineage. Each record pins the same content
+checkpoint, generation, predecessor record digest, exact new catalogue,
+keys, retired fingerprints and referenced institutional decision. Before
+adoption, separately exercise all recovery paths and verify institutional
+authority, independent key custody and revocation/replacement procedures.
+This inspector verifies outer ciphertext commitments, not inner recoverability.
+
+For managed unwrap AND recover, add
+`--custody-record custody-2.json --custody-hash CURRENT_AUTHENTICATED_CUSTODY_HASH`
+to the existing command. Supply the independently current hash at both
+stages, not a value obtained from the archive or an older record. A current
+pin rejects old record/catalogue/inner-envelope replay through these
+managed commands. The existing legacy candidate commands without this
+pair do not enforce current policy and must not be used as a managed
+institutional workflow. No offline program can determine freshness
+without a trusted current anchor; concurrent conflicting successor records,
+fork resolution, authoritative publication, key aliasing, and institutional
+consent need an independently controlled decision and distribution process.
+Cryptographic rotation cannot retract old distributed ciphertext, private
+keys, decrypted plaintext or previously unwrapped inner envelopes. Preserve
+the prior audit chain; do not claim historical cryptographic revocation.
+The candidate supports at most 1,000 generations for one content checkpoint.

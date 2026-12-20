@@ -206,7 +206,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           mkdir -p artifacts/oci-offline-quorum
           python3 -I scripts/oci/test_offline_quorum.py -v 2>&1 | tee artifacts/oci-offline-quorum/tests.txt
-          grep -E '^Ran 12 tests? in ' artifacts/oci-offline-quorum/tests.txt
+          grep -E '^Ran 24 tests? in ' artifacts/oci-offline-quorum/tests.txt
           grep -Fx 'OK' artifacts/oci-offline-quorum/tests.txt
           printf '%s\n' "$EXPECTED_SHA" > artifacts/oci-offline-quorum/source-sha.txt
       - uses: actions/upload-artifact@v4

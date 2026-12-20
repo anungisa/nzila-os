@@ -17,6 +17,9 @@ core = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(core)
 MAX_OUTER = core.MAX_CIPHERTEXT + 2 * 1024 * 1024
 MAX_CATALOG = 32 * 1024
+MAX_RECORD = 256 * 1024
+MAX_GENERATION = 1000
+CHANGES = ("initialize", "planned_replacement", "compromise_replacement", "full_rotation")
 
 
 def fingerprint(value):
@@ -98,11 +101,90 @@ def create(args, checkpoint):
     print("Candidate catalog SHA-256: " + core.sha(data))
 
 
+def inspect_record(record, checkpoint):
+    core.require(core.exact(record, "version checkpoint generation previousRecordHash catalogHash keys retiredKeys change authorityRef"))
+    core.require(record["version"] == "1.0.0" and record["checkpoint"] == checkpoint_pin(checkpoint)
+                 and type(record["generation"]) is int and 1 <= record["generation"] <= MAX_GENERATION
+                 and core.digest(record["catalogHash"]) and core.ref(record["authorityRef"])
+                 and record["change"] in CHANGES)
+    keys, retired = record["keys"], record["retiredKeys"]
+    core.require(type(keys) is list and len(keys) == 3 and all(fingerprint(k) for k in keys)
+                 and len(set(keys)) == 3 and keys == sorted(keys))
+    core.require(type(retired) is list and len(retired) <= 3*(record["generation"]-1)
+                 and all(fingerprint(k) for k in retired) and len(set(retired)) == len(retired)
+                 and retired == sorted(retired) and not set(keys).intersection(retired))
+    if record["generation"] == 1:
+        core.require(record["previousRecordHash"] is None and record["change"] == "initialize" and not retired)
+    else:
+        core.require(core.digest(record["previousRecordHash"]) and record["change"] != "initialize"
+                     and len(retired) >= record["generation"]-1)
+    return record
+
+
+def read_pinned_record(path, expected, checkpoint):
+    core.require(core.digest(expected))
+    data = core.read_regular(path, MAX_RECORD)
+    core.require(core.sha(data) == expected)
+    return inspect_record(core.parse_json(data), checkpoint)
+
+
+def inspect_archive(path, expected, checkpoint):
+    core.require(core.digest(expected))
+    core.require_directory(path, {"catalog.json", "pair-0.gpg", "pair-1.gpg", "pair-2.gpg"})
+    raw = core.read_regular(path/"catalog.json", MAX_CATALOG)
+    core.require(core.sha(raw) == expected)
+    catalog = core.parse_json(raw)
+    for pair in inspect_catalog(catalog, checkpoint):
+        cipher = core.read_regular(path/pair["path"], MAX_OUTER)
+        core.require(bool(cipher) and core.sha(cipher) == pair["outerHash"])
+    return catalog
+
+
+def prepare_record(args, checkpoint):
+    # A structural candidate, not an authority grant or active-record
+    # publication. An institution must separately authenticate/adopt its hash.
+    core.require(core.ref(args.authority_ref))
+    has_previous = args.previous_record is not None and args.previous_hash is not None
+    core.require((args.previous_record is None) == (args.previous_hash is None))
+    core.require(has_previous == (args.change != "initialize"))
+    catalog = inspect_archive(args.archive, args.catalog_hash, checkpoint)
+    keys = catalog["keys"]
+    record = {"version":"1.0.0","checkpoint":checkpoint_pin(checkpoint),
+              "generation":1,"previousRecordHash":None,"catalogHash":args.catalog_hash,
+              "keys":keys,"retiredKeys":[],"change":args.change,"authorityRef":args.authority_ref}
+    if has_previous:
+        previous = read_pinned_record(args.previous_record, args.previous_hash, checkpoint)
+        removed = set(previous["keys"])-set(keys)
+        added = set(keys)-set(previous["keys"])
+        expected_count = 3 if args.change == "full_rotation" else 1
+        core.require(len(removed) == len(added) == expected_count
+                     and not set(keys).intersection(previous["retiredKeys"])
+                     and previous["catalogHash"] != args.catalog_hash)
+        record.update(generation=previous["generation"]+1, previousRecordHash=args.previous_hash,
+                      retiredKeys=sorted(set(previous["retiredKeys"]).union(removed)))
+    inspect_record(record, checkpoint)
+    raw = core.json_bytes(record)
+    core.write_exclusive(args.destination, raw)
+    print("Candidate custody record SHA-256: " + core.sha(raw))
+    print("Separate institutional adoption and current-hash distribution required.")
+
+
+def check_managed_anchor(args, catalog, checkpoint):
+    # Legacy candidate commands remain available, but are not current-policy
+    # operations. Only an independently current anchor makes rollback visible.
+    core.require((args.custody_record is None) == (args.custody_hash is None))
+    if args.custody_record is not None:
+        record = read_pinned_record(args.custody_record, args.custody_hash, checkpoint)
+        core.require(record["catalogHash"] == args.catalog_hash and record["keys"] == catalog["keys"])
+
+
 def operate(args, checkpoint):
     core.require(core.digest(args.catalog_hash))
     data = core.read_regular(args.catalog, MAX_CATALOG)
     core.require(core.sha(data) == args.catalog_hash)
-    pairs = inspect_catalog(core.parse_json(data), checkpoint)
+    catalog = core.parse_json(data)
+    pairs = inspect_catalog(catalog, checkpoint)
+    check_managed_anchor(args, catalog, checkpoint)
     core.require(0 <= args.pair < len(pairs))
     pair = pairs[args.pair]
     if args.mode == "unwrap":
@@ -124,25 +206,37 @@ def operate(args, checkpoint):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="mode", required=True)
-    for mode in ("create", "unwrap", "recover"):
+    for mode in ("create", "unwrap", "recover", "record"):
         sub = commands.add_parser(mode)
         sub.add_argument("--checkpoint", required=True, type=Path)
         sub.add_argument("--destination", required=True, type=Path)
-        sub.add_argument("--gpg-home", required=True, type=Path)
+        if mode != "record":
+            sub.add_argument("--gpg-home", required=True, type=Path)
         if mode == "create":
             sub.add_argument("--bundle", required=True, type=Path)
             sub.add_argument("--recipient", required=True, action="append")
+        elif mode == "record":
+            sub.add_argument("--archive", required=True, type=Path)
+            sub.add_argument("--catalog-hash", required=True)
+            sub.add_argument("--change", required=True, choices=CHANGES)
+            sub.add_argument("--authority-ref", required=True)
+            sub.add_argument("--previous-record", type=Path)
+            sub.add_argument("--previous-hash")
         else:
             sub.add_argument("--catalog", required=True, type=Path)
             sub.add_argument("--catalog-hash", required=True)
             sub.add_argument("--pair", required=True, type=int, choices=range(3))
             sub.add_argument("--input", required=True, type=Path)
+            sub.add_argument("--custody-record", type=Path)
+            sub.add_argument("--custody-hash")
     args = parser.parse_args()
     os.umask(0o077)
     try:
         checkpoint = core.load(args.checkpoint, core.MAX_CHECKPOINT)
         if args.mode == "create":
             create(args, checkpoint)
+        elif args.mode == "record":
+            prepare_record(args, checkpoint)
         else:
             operate(args, checkpoint)
     except (OSError, ValueError, TypeError, RecursionError, subprocess.TimeoutExpired):

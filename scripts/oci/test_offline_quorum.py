@@ -27,7 +27,7 @@ class QuorumTests(unittest.TestCase):
             subprocess.run(["gpgconf","--homedir",str(home),"--kill","all"],
                            stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=False)
         cls.addClassCleanup(cleanup, cls.public)
-        for i in range(3):
+        for i in range(6):
             home = cls.root / ("key-" + str(i))
             home.mkdir(mode=0o700)
             cls.addClassCleanup(cleanup, home)
@@ -37,7 +37,8 @@ class QuorumTests(unittest.TestCase):
             fp=next(row.split(":")[9] for row in rows if row.startswith("fpr:"))
             cls.homes[fp]=home
             gpg(cls.public,"--import",input=gpg(home,"--export",fp))
-        cls.keys=sorted(cls.homes)
+        cls.all_keys=sorted(cls.homes)
+        cls.keys=cls.all_keys[:3]
         assert not gpg(cls.public,"--with-colons","--list-secret-keys").strip()
 
     def setUp(self):
@@ -136,6 +137,132 @@ class QuorumTests(unittest.TestCase):
                     "--destination",self.archive,"--gpg-home",self.public,
                     *[a for key in self.keys for a in ("--recipient",key)])
         self.assertNotEqual(r.returncode,0);self.assertFalse(self.archive.exists())
+
+    def make_archive(self, name, keys):
+        dest=self.dir/name
+        result=self.call("create","--bundle",self.bundle,"--checkpoint",self.checkpoint,
+                         "--destination",dest,"--gpg-home",self.public,
+                         *[a for key in keys for a in ("--recipient",key)])
+        self.assertEqual(result.returncode,0,result.stderr)
+        return dest
+    def record(self, archive, output, previous=None, change="initialize", authority="minute-1"):
+        catalog=archive/"catalog.json"
+        args=["record","--archive",archive,"--catalog-hash",hashlib.sha256(catalog.read_bytes()).hexdigest(),
+              "--checkpoint",self.checkpoint,"--destination",output,"--change",change,"--authority-ref",authority]
+        if previous:
+            args += ["--previous-record",previous,"--previous-hash",hashlib.sha256(previous.read_bytes()).hexdigest()]
+        return self.call(*args)
+    def managed(self, mode, archive, record, pair, source, destination, home, expected_hash=None):
+        catalog=archive/"catalog.json"
+        return self.call(mode,"--catalog",catalog,"--catalog-hash",hashlib.sha256(catalog.read_bytes()).hexdigest(),
+                         "--checkpoint",self.checkpoint,"--pair",pair,"--input",source,
+                         "--destination",destination,"--gpg-home",home,
+                         "--custody-record",record,"--custody-hash",
+                         expected_hash or hashlib.sha256(record.read_bytes()).hexdigest())
+    def genesis(self):
+        self.create()
+        first=self.dir/"record-1.json"
+        r=self.record(self.archive,first)
+        self.assertEqual(r.returncode,0,r.stderr)
+        return first
+    def successor(self, first):
+        new=self.make_archive("next",self.keys[1:]+[self.all_keys[3]])
+        second=self.dir/"record-2.json"
+        r=self.record(new,second,first,"compromise_replacement","minute-2")
+        self.assertEqual(r.returncode,0,r.stderr)
+        return new,second
+    def test_lifecycle_initial_record_pins_exact_inventory_and_checkpoint(self):
+        first=self.genesis()
+        data=json.loads(first.read_text())
+        self.assertEqual(data["generation"],1)
+        self.assertEqual(data["keys"],self.keys)
+        self.assertEqual(data["retiredKeys"],[])
+        self.assertEqual(data["catalogHash"],self.catalog_hash)
+        self.assertIsNone(data["previousRecordHash"])
+    def test_replacement_retires_key_and_preserves_old_record(self):
+        first=self.genesis(); before=first.read_bytes()
+        new,second=self.successor(first)
+        data=json.loads(second.read_text())
+        self.assertEqual(data["generation"],2)
+        self.assertEqual(data["retiredKeys"],[self.keys[0]])
+        self.assertEqual(data["previousRecordHash"],hashlib.sha256(before).hexdigest())
+        self.assertEqual(first.read_bytes(),before)
+        self.assertTrue((self.archive/"catalog.json").exists())
+    def test_managed_successor_recovers_and_old_catalog_is_refused(self):
+        first=self.genesis();new,second=self.successor(first)
+        p=self.data["pairs"][0]
+        bad=self.managed("unwrap",self.archive,second,0,self.archive/p["path"],self.inner,self.homes[p["outer"]])
+        self.assertNotEqual(bad.returncode,0);self.assertFalse(self.inner.exists())
+        q=json.loads((new/"catalog.json").read_text())["pairs"][0]
+        result=self.managed("unwrap",new,second,0,new/q["path"],self.inner,self.homes[q["outer"]])
+        self.assertEqual(result.returncode,0,result.stderr)
+        result=self.managed("recover",new,second,0,self.inner,self.dest,self.homes[q["inner"]])
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual((self.dest/"payloads/readme.txt").read_bytes(),self.raw)
+    def test_old_record_rejected_with_current_independent_hash(self):
+        first=self.genesis();new,second=self.successor(first)
+        p=self.data["pairs"][0]
+        bad=self.managed("unwrap",self.archive,first,0,self.archive/p["path"],self.inner,self.homes[p["outer"]],
+                         hashlib.sha256(second.read_bytes()).hexdigest())
+        self.assertNotEqual(bad.returncode,0);self.assertFalse(self.inner.exists())
+    def test_pre_rotation_inner_ciphertext_cannot_be_recovered_with_new_record(self):
+        first=self.genesis();self.assertEqual(self.unwrap().returncode,0)
+        new,second=self.successor(first)
+        p=self.data["pairs"][0]
+        bad=self.managed("recover",self.archive,second,0,self.inner,self.dest,self.homes[p["inner"]])
+        self.assertNotEqual(bad.returncode,0);self.assertFalse(self.dest.exists())
+    def test_retired_key_cannot_reenter_successor(self):
+        first=self.genesis();new,second=self.successor(first)
+        third=self.make_archive("replay",self.keys)
+        out=self.dir/"record-3.json"
+        self.assertNotEqual(self.record(third,out,second,"planned_replacement").returncode,0)
+        self.assertFalse(out.exists())
+    def test_replacement_requires_exactly_one_changed_key(self):
+        first=self.genesis()
+        wrong=self.make_archive("wrong",[self.keys[0],*self.all_keys[3:5]])
+        out=self.dir/"record-2.json"
+        self.assertNotEqual(self.record(wrong,out,first,"planned_replacement").returncode,0)
+        self.assertFalse(out.exists())
+    def test_full_rotation_retires_all_previous_keys(self):
+        first=self.genesis()
+        new=self.make_archive("rotated",self.all_keys[3:])
+        out=self.dir/"record-2.json"
+        r=self.record(new,out,first,"full_rotation")
+        self.assertEqual(r.returncode,0,r.stderr)
+        self.assertEqual(json.loads(out.read_text())["retiredKeys"],self.keys)
+    def test_record_refuses_missing_or_tampered_envelopes(self):
+        self.create();p=self.archive/self.data["pairs"][0]["path"]
+        raw=p.read_bytes();p.write_bytes(raw+b"x")
+        out=self.dir/"record-1.json"
+        self.assertNotEqual(self.record(self.archive,out).returncode,0)
+        p.unlink()
+        self.assertNotEqual(self.record(self.archive,out).returncode,0)
+        self.assertFalse(out.exists())
+    def test_record_refuses_extra_archive_entries_and_existing_output(self):
+        self.create();extra=self.archive/"extra";extra.write_bytes(b"x")
+        out=self.dir/"record-1.json"
+        self.assertNotEqual(self.record(self.archive,out).returncode,0)
+        extra.unlink();out.write_bytes(b"keep")
+        self.assertNotEqual(self.record(self.archive,out).returncode,0)
+        self.assertEqual(out.read_bytes(),b"keep")
+    def test_record_requires_predecessor_pin_and_valid_authority_reference(self):
+        first=self.genesis();new=self.make_archive("next",self.keys[1:]+[self.all_keys[3]])
+        out=self.dir/"record-2.json"
+        self.assertNotEqual(self.record(new,out,first,"planned_replacement","unstructured authority text").returncode,0)
+        r=self.call("record","--archive",new,"--catalog-hash",hashlib.sha256((new/"catalog.json").read_bytes()).hexdigest(),
+                    "--checkpoint",self.checkpoint,"--destination",out,"--change","planned_replacement",
+                    "--authority-ref","minute-2","--previous-record",first,"--previous-hash","0"*64)
+        self.assertNotEqual(r.returncode,0);self.assertFalse(out.exists())
+    def test_managed_recovery_refuses_incomplete_anchor_and_wrong_scope(self):
+        first=self.genesis();p=self.data["pairs"][0]
+        r=self.call("unwrap","--catalog",self.catalog,"--catalog-hash",self.catalog_hash,"--checkpoint",self.checkpoint,
+                    "--pair",0,"--input",self.archive/p["path"],"--destination",self.inner,
+                    "--gpg-home",self.homes[p["outer"]],"--custody-record",first)
+        self.assertNotEqual(r.returncode,0);self.assertFalse(self.inner.exists())
+        self.pin["institutionId"]="other";self.checkpoint.write_text(json.dumps(self.pin))
+        self.assertNotEqual(self.managed("unwrap",self.archive,first,0,self.archive/p["path"],self.inner,
+                         self.homes[p["outer"]]).returncode,0)
+        self.assertFalse(self.inner.exists())
 
 
 if __name__ == "__main__":

@@ -393,3 +393,28 @@ plaintext creation-stage access, catalog authentication, old-copy retention,
 rotation, revocation, real succession and institutional authorization remain
 explicit residual gates. No scoring change, deployment, merge or independent
 verdict.
+
+
+## C01.5 — versioned cryptographic custody transitions
+
+At 3d6657b0 targeted jobs 156287943869 (174/174), 156287944107 (11/11),
+156287944305 (12/12) and R51–55 156287944227 passed. Combined bootstrap,
+native acceptance, full regression and HTTP/browser acceptance remained
+failed. New additive custody-record preparation inspects the exact three
+outer envelopes and catalogue against the same content checkpoint, pins
+generation, predecessor record hash, current catalog, keys, cumulative
+retired fingerprints and opaque authority reference. Planned/compromise
+replacement changes exactly one fingerprint; full rotation changes three;
+retired keys may not reenter the same pinned lineage. Managed unwrap and
+recover optionally require both a separately authenticated current record
+and its hash, and refuse superseded catalogue/record/inner-envelope use
+against that current pin. Legacy standalone candidate operations remain
+explicitly ungoverned, not production policy. Twelve additional actual
+synthetic GnuPG/record cases expand the quorum gate to 24 (209 total
+targeted OCI tests). No content change, automated authority verification,
+durable compare-and-swap, authenticated record publication, actual
+custodian consent, enforced freshness, historical copy revocation or
+separate institutional review. Independent current anchor distribution,
+fork resolution, actual recovery tests before adoption, key custody
+transition and retention remain mandatory external gates. No destructive
+changes, scoring changes, merge or production activation.
