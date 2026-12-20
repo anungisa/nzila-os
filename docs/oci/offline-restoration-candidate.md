@@ -540,3 +540,32 @@ or rely on this candidate until the institutional authority and current
 revocation disposition have been independently established. The release
 registry is not transferred or silently marked active. No disclosure,
 legal consent or production activation is implied.
+
+
+## Distributed revocation checkpoint candidate
+
+Prepare an unsigned cumulative snapshot with prepare-revocation-checkpoint,
+using checkpoint, publication-store, final-publication-hash, final-policy-hash,
+sequence and destination. For sequence above one supply
+--previous-revocation-checkpoint and --previous-revocation-hash, independently
+authenticated prior bytes and pin. Checkpoints are scoped to one publication
+and policy epoch (a later publication invalidates grants). Registry absence
+is refused, not treated as empty. Grants and revoked grant hashes are sorted
+unique cumulative sets; revocations cannot be removed and sequence must
+advance exactly once. Governance quorum must sign exact snapshot bytes
+outside this tool. The current hash and prior pin must be distributed
+independently of the encrypted release and authenticated by the receiver.
+
+Use open-current-release with all open-release inputs plus mandatory
+--revocation-checkpoint, --revocation-hash and repeated --revocation-signature
+(two or three current-policy primary signers); for non-genesis snapshot
+supply the prior checkpoint and pin. Before replay, the receiver verifies
+scope, current pin, prior continuity, quorum, presence of the grant and
+absence of its revocation. Historical open-release remains an explicitly
+unqualified candidate-only workflow and cannot claim revocation verification.
+No actual authority activation is available from either mode. This is not a
+distributed consensus or automatic dissemination protocol; a deliberately
+stale independently supplied pin can still hide a later checkpoint.
+External trusted freshness, fork detection across custodians and legal
+authority are required. Revocation cannot retract ciphertext or plaintext
+already held by a recipient.

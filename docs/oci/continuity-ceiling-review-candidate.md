@@ -559,3 +559,8 @@ At 554efc0d all seven targeted jobs passed (342 OCI tests). Current signed local
 ## C01.5 — verified recipient-side opening
 
 At 47a83af6 all seven targeted jobs passed (348 OCI tests). Open-release verifies exact ciphertext/recipient/grant/genesis/terminal pins, the signed grant and complete package commitment, then replays the full journal in private staging before exclusive candidate output. Eight real integration cases (356 targeted inventory), including sender database and transport loss, wrong pins/purpose, no-clobber and CLI. No release registry adoption, distributed freshness, trusted historical time, legal authority or production activation. Decrypted staging requires protected storage; cleanup is not secure erasure. Independent acceptance remains outstanding.
+
+
+## C01.5 — recipient staging repair and signed cumulative revocation snapshots
+
+At f443edd4 six jobs passed and signature suite ran 74 tests with three failures/errors caused by missing recursive staging parent creation. Fix f04acb82 creates validated parents; exact-head requalification required. Added unsigned current-registry snapshot preparation and mandatory independently pinned signed snapshot verification for open-current-release. Scope/epoch, sequence, predecessor, cumulative grants/revocations and current grant disposition are checked; historical candidate mode remains unqualified. Seven additional real/integration cases (363 targeted inventory). No automated distribution, external freshness proof, fork adjudication, legal activation or production transfer. Prior independently authenticated pin is an explicit trust assumption.

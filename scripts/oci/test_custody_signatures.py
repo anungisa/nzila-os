@@ -580,6 +580,69 @@ class SignatureTests(unittest.TestCase):
         result=subprocess.run(command,capture_output=True,timeout=60)
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertTrue(opened.destination.exists())
+    def revocation_fixture(self):
+        opened,args=self.open_fixture()
+        prepared=SimpleNamespace(publication_store=args.publication_store,final_publication_hash=args.final_publication_hash,
+                      final_policy_hash=args.final_policy_hash,sequence=1,previous_revocation_checkpoint=None,
+                      previous_revocation_hash=None,destination=self.dir/"revocation-checkpoint.json")
+        q.prepare_revocation_checkpoint(prepared,PIN)
+        opened.previous_revocation_checkpoint=None;opened.previous_revocation_hash=None
+        self.sign_checkpoint(opened,prepared.destination)
+        return opened,args,prepared
+    def sign_checkpoint(self,opened,path):
+        opened.revocation_checkpoint=path;opened.revocation_hash=core.sha(path.read_bytes())
+        sigs=[]
+        for i,key in enumerate(self.keys[1:3]):
+            dest=self.dir/("checkpoint-sig-%d"%i);dest.unlink(missing_ok=True)
+            self.gpg(self.homes[key],"--pinentry-mode","loopback","--passphrase","","--local-user",key+"!",
+                     "--digest-algo","SHA256","--output",str(dest),"--detach-sign",str(path))
+            sigs.append(dest)
+        opened.revocation_signature=sigs
+    def test_current_release_independent_checkpoint(self):
+        opened,_,_=self.revocation_fixture()
+        q.open_release(opened,PIN,require_revocation=True)
+        self.assertTrue(opened.destination.exists())
+    def test_current_release_wrong_revocation_pin(self):
+        opened,_,_=self.revocation_fixture();opened.revocation_hash="d"*64
+        with self.assertRaises(ValueError):q.open_release(opened,PIN,require_revocation=True)
+        self.assertFalse(opened.destination.exists())
+    def test_current_release_missing_checkpoint_quorum(self):
+        opened,_,_=self.revocation_fixture();opened.revocation_signature=opened.revocation_signature[:1]
+        with self.assertRaises(ValueError):q.open_release(opened,PIN,require_revocation=True)
+        self.assertFalse(opened.destination.exists())
+    def test_current_release_revoked_after_encryption_refused(self):
+        opened,args,prepared=self.revocation_fixture()
+        rev=SimpleNamespace(**vars(args));rev.action="revoke";rev.transport=None
+        rev.recipient_ref=rev.recipient_key=rev.purpose_ref=None;rev.decision=self.dir/"revocation.json"
+        self.sign_release(rev,{"version":"1.0.0","purpose":"oci-release-revocation","checkpoint":PIN,
+                    "signingPolicyHash":args.final_policy_hash,"publicationHash":args.final_publication_hash,
+                    "authorityRef":"revoke-minute","grantHash":opened.grant_hash,"revocationEvidenceRef":"review-1"})
+        q.release_decision(rev,PIN)
+        prepared.sequence=2;prepared.previous_revocation_checkpoint=prepared.destination
+        prepared.previous_revocation_hash=opened.revocation_hash;prepared.destination=self.dir/"checkpoint-2.json"
+        q.prepare_revocation_checkpoint(prepared,PIN)
+        opened.previous_revocation_checkpoint=prepared.previous_revocation_checkpoint
+        opened.previous_revocation_hash=prepared.previous_revocation_hash
+        self.sign_checkpoint(opened,prepared.destination)
+        with self.assertRaises(ValueError):q.open_release(opened,PIN,require_revocation=True)
+        self.assertFalse(opened.destination.exists())
+    def test_current_release_omitted_grant_refused(self):
+        opened,_,prepared=self.revocation_fixture()
+        record=core.parse_json(prepared.destination.read_bytes());record["grants"]=[]
+        candidate=self.dir/"omitted.json";candidate.write_bytes(core.json_bytes(record))
+        self.sign_checkpoint(opened,candidate)
+        with self.assertRaises(ValueError):q.open_release(opened,PIN,require_revocation=True)
+    def test_revocation_checkpoint_cannot_remove_prior_revocation(self):
+        opened,_,prepared=self.revocation_fixture()
+        prior=core.parse_json(prepared.destination.read_bytes());prior["revoked"]=[opened.grant_hash]
+        path=self.dir/"prior.json";path.write_bytes(core.json_bytes(prior))
+        record={**prior,"sequence":2,"previousCheckpointHash":core.sha(path.read_bytes()),"revoked":[]}
+        with self.assertRaises(ValueError):q.check_revocation_predecessor(record,path,record["previousCheckpointHash"],
+                   PIN,opened.final_publication_hash,opened.final_policy_hash)
+    def test_revocation_checkpoint_rollback_refused_against_prior_pin(self):
+        opened,_,prepared=self.revocation_fixture()
+        opened.previous_revocation_checkpoint=prepared.destination;opened.previous_revocation_hash=opened.revocation_hash
+        with self.assertRaises(ValueError):q.open_release(opened,PIN,require_revocation=True)
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()

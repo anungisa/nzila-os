@@ -784,7 +784,100 @@ def encrypt_release_bytes(args,checkpoint,decision,raw,proof,files):
     print("Local grant checked during encryption; no transmission or external freshness claimed.")
 
 
-def open_release(args,checkpoint):
+MAX_REVOCATION_CHECKPOINT=256*1024
+MAX_RELEASE_GRANTS=1000
+
+
+def parse_revocation_checkpoint(raw,checkpoint,publication,policy):
+    record=core.parse_json(raw)
+    core.require(core.exact(record,"version purpose checkpoint publicationHash signingPolicyHash sequence previousCheckpointHash grants revoked")
+                 and record["version"]=="1.0.0" and record["purpose"]=="oci-release-revocation-checkpoint"
+                 and record["checkpoint"]==checkpoint_pin(checkpoint)
+                 and record["publicationHash"]==publication and record["signingPolicyHash"]==policy
+                 and core.digest(publication) and core.digest(policy)
+                 and type(record["sequence"]) is int and 1<=record["sequence"]<=1000
+                 and core.digest(record["previousCheckpointHash"]))
+    for name in ("grants","revoked"):
+        values=record[name]
+        core.require(type(values) is list and len(values)<=MAX_RELEASE_GRANTS
+                     and all(core.digest(x) for x in values) and values==sorted(set(values)))
+    core.require(set(record["revoked"]).issubset(record["grants"]))
+    core.require((record["sequence"]==1)==(record["previousCheckpointHash"]==custody_publication.ZERO))
+    return record
+
+
+def check_revocation_predecessor(record,previous,previous_hash,checkpoint,publication,policy):
+    if record["sequence"]==1:
+        core.require(previous is None and previous_hash is None)
+    else:
+        core.require(previous is not None and core.digest(previous_hash)
+                     and record["previousCheckpointHash"]==previous_hash)
+        raw=core.read_regular(previous,MAX_REVOCATION_CHECKPOINT)
+        core.require(core.sha(raw)==previous_hash)
+        prior=parse_revocation_checkpoint(raw,checkpoint,publication,policy)
+        core.require(record["sequence"]==prior["sequence"]+1
+                     and set(prior["grants"]).issubset(record["grants"])
+                     and set(prior["revoked"]).issubset(record["revoked"]))
+
+
+def prepare_revocation_checkpoint(args,checkpoint):
+    """Prepare unsigned candidate from one current, consistent registry snapshot."""
+    core.require(type(args.sequence) is int and 1<=args.sequence<=1000)
+    conn=custody_publication.connect(core,args.publication_store)
+    try:
+        conn.execute("PRAGMA query_only=ON");conn.execute("BEGIN")
+        current=custody_publication.read_current(core,conn,args.final_publication_hash,
+                    checkpoint_pin(checkpoint),args.final_policy_hash,history_commitment)
+        core.require(current["record"] is not None)
+        grants=set();revoked=set()
+        # A registry must exist. Missing state is not an empty registry.
+        for grant,action,digest,raw,proof,proof_hash in conn.execute(
+                    "SELECT grant_hash,action,decision_hash,raw,proof,proof_hash FROM release_decisions ORDER BY grant_hash,action"):
+            core.require(core.digest(grant) and core.sha(raw)==digest and core.sha(proof)==proof_hash)
+            decision=core.parse_json(raw)
+            core.require(type(decision) is dict and decision.get("checkpoint")==checkpoint_pin(checkpoint))
+            if decision.get("publicationHash")!=args.final_publication_hash:continue
+            core.require(decision.get("signingPolicyHash")==args.final_policy_hash)
+            if action=="grant":
+                core.require(digest==grant and decision.get("purpose")=="oci-release-authorization")
+                grants.add(grant)
+            else:
+                core.require(action=="revoke" and decision.get("grantHash")==grant
+                             and decision.get("purpose")=="oci-release-revocation")
+                revoked.add(grant)
+            core.require(len(grants)<=MAX_RELEASE_GRANTS and len(revoked)<=MAX_RELEASE_GRANTS)
+        record={"version":"1.0.0","purpose":"oci-release-revocation-checkpoint",
+                 "checkpoint":checkpoint_pin(checkpoint),"publicationHash":args.final_publication_hash,
+                 "signingPolicyHash":args.final_policy_hash,"sequence":args.sequence,
+                 "previousCheckpointHash":args.previous_revocation_hash or custody_publication.ZERO,
+                 "grants":sorted(grants),"revoked":sorted(revoked)}
+        raw=core.json_bytes(record)
+        core.require(len(raw)<=MAX_REVOCATION_CHECKPOINT)
+        parse_revocation_checkpoint(raw,checkpoint,args.final_publication_hash,args.final_policy_hash)
+        check_revocation_predecessor(record,args.previous_revocation_checkpoint,args.previous_revocation_hash,
+                   checkpoint,args.final_publication_hash,args.final_policy_hash)
+        core.write_exclusive(args.destination,raw)
+        conn.commit()
+    finally:
+        conn.close()
+    print("Unsigned revocation checkpoint candidate SHA-256: "+core.sha(raw))
+    print("Current governance quorum and independently authenticated distribution required.")
+
+
+def verify_revocation_checkpoint(args,checkpoint,signers,public):
+    # Current and previous pins come from independently authenticated
+    # distribution, never from the received package itself.
+    raw=core.read_regular(args.revocation_checkpoint,MAX_REVOCATION_CHECKPOINT)
+    core.require(core.digest(args.revocation_hash) and core.sha(raw)==args.revocation_hash)
+    record=parse_revocation_checkpoint(raw,checkpoint,args.final_publication_hash,args.final_policy_hash)
+    check_revocation_predecessor(record,args.previous_revocation_checkpoint,args.previous_revocation_hash,
+                               checkpoint,args.final_publication_hash,args.final_policy_hash)
+    custody_signatures.verify_detached(core,public,signers,raw,args.revocation_signature)
+    core.require(args.grant_hash in record["grants"] and args.grant_hash not in record["revoked"])
+    return record
+
+
+def open_release(args,checkpoint,require_revocation=False):
     """Verify a received envelope and build a new candidate, never activate it."""
     core.require(fingerprint(args.recipient_key) and core.ref(args.recipient_ref)
                  and core.ref(args.purpose_ref) and all(core.digest(x) for x in
@@ -865,6 +958,8 @@ def open_release(args,checkpoint):
         signers,public=custody_signatures.load_policy(core,fingerprint,checkpoint_pin,policy_args,checkpoint,lineage["recoveryKeys"])
         core.require(args.recipient_key not in set(signers)|set(lineage["recoveryKeys"]))
         custody_signatures.verify_detached(core,public,signers,raw,[root/("proof-%d"%i) for i in range(2,len(proof_bytes))])
+        if require_revocation:
+            verify_revocation_checkpoint(args,checkpoint,signers,public)
         staged=root/"candidate.sqlite"
         replay_publications(SimpleNamespace(transport=transport,transport_hash=core.sha(decoded["index.json"]),
                  genesis_policy_hash=args.genesis_policy_hash,final_policy_hash=args.final_policy_hash,
@@ -873,7 +968,10 @@ def open_release(args,checkpoint):
                  local_policy_hash=args.local_policy_hash),checkpoint)
         os.link(staged,args.destination)
     print("Verified recipient candidate journal created: "+args.final_publication_hash)
-    print("Grant signatures, recipient binding and exact history checked. Revocation freshness and lawful adoption remain unverified.")
+    if require_revocation:
+        print("Grant checked against independently pinned signed revocation checkpoint. External freshness and lawful adoption remain unverified.")
+    else:
+        print("Historical candidate only. Revocation freshness and lawful adoption remain unverified.")
 
 
 def main():
@@ -970,17 +1068,33 @@ def main():
             sub.add_argument("--recipient-ref")
             sub.add_argument("--recipient-key")
             sub.add_argument("--purpose-ref")
-    opened=commands.add_parser("open-release")
-    opened.add_argument("--checkpoint",required=True,type=Path)
-    opened.add_argument("--ciphertext",required=True,type=Path)
-    opened.add_argument("--ciphertext-hash",required=True)
-    opened.add_argument("--gpg-home",required=True,type=Path)
-    for name in ("recipient-key","recipient-ref","purpose-ref","grant-hash","genesis-policy-hash","final-policy-hash","final-publication-hash"):
-        opened.add_argument("--"+name,required=True)
-    opened.add_argument("--destination",required=True,type=Path)
-    opened.add_argument("--local-store",type=Path)
-    opened.add_argument("--local-publication-hash")
-    opened.add_argument("--local-policy-hash")
+    for mode in ("open-release","open-current-release"):
+        opened=commands.add_parser(mode)
+        opened.add_argument("--checkpoint",required=True,type=Path)
+        opened.add_argument("--ciphertext",required=True,type=Path)
+        opened.add_argument("--ciphertext-hash",required=True)
+        opened.add_argument("--gpg-home",required=True,type=Path)
+        for name in ("recipient-key","recipient-ref","purpose-ref","grant-hash","genesis-policy-hash","final-policy-hash","final-publication-hash"):
+            opened.add_argument("--"+name,required=True)
+        opened.add_argument("--destination",required=True,type=Path)
+        opened.add_argument("--local-store",type=Path)
+        opened.add_argument("--local-publication-hash")
+        opened.add_argument("--local-policy-hash")
+        if mode=="open-current-release":
+            opened.add_argument("--revocation-checkpoint",required=True,type=Path)
+            opened.add_argument("--revocation-hash",required=True)
+            opened.add_argument("--revocation-signature",required=True,type=Path,action="append")
+            opened.add_argument("--previous-revocation-checkpoint",type=Path)
+            opened.add_argument("--previous-revocation-hash")
+    prepare=commands.add_parser("prepare-revocation-checkpoint")
+    prepare.add_argument("--checkpoint",required=True,type=Path)
+    prepare.add_argument("--publication-store",required=True,type=Path)
+    prepare.add_argument("--final-publication-hash",required=True)
+    prepare.add_argument("--final-policy-hash",required=True)
+    prepare.add_argument("--sequence",required=True,type=int)
+    prepare.add_argument("--previous-revocation-checkpoint",type=Path)
+    prepare.add_argument("--previous-revocation-hash")
+    prepare.add_argument("--destination",required=True,type=Path)
     args = parser.parse_args()
     os.umask(0o077)
     try:
@@ -1005,6 +1119,10 @@ def main():
             release_decision(args,checkpoint,encrypt=True)
         elif args.mode == "open-release":
             open_release(args,checkpoint)
+        elif args.mode == "open-current-release":
+            open_release(args,checkpoint,require_revocation=True)
+        elif args.mode == "prepare-revocation-checkpoint":
+            prepare_revocation_checkpoint(args,checkpoint)
         elif args.mode == "publish":
             core.require(args.history is not None and all(getattr(args,name,None) is not None for name in SIGNATURE_OPTIONS))
             digest=publish_with_evidence(args,checkpoint)
