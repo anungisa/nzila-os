@@ -216,3 +216,59 @@ jobs:
           path: artifacts/oci-offline-quorum/
           if-no-files-found: warn
           retention-days: 30
+
+  oci-custody-lineage:
+    name: OCI synthetic custody lineage and fork resolution
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Execute exact-source lineage qualification
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          mkdir -p artifacts/oci-custody-lineage
+          python3 -I scripts/oci/test_custody_lineage.py -v 2>&1 | tee artifacts/oci-custody-lineage/tests.txt
+          grep -E '^Ran 16 tests? in ' artifacts/oci-custody-lineage/tests.txt
+          grep -Fx 'OK' artifacts/oci-custody-lineage/tests.txt
+          printf '%s\n' "$EXPECTED_SHA" > artifacts/oci-custody-lineage/source-sha.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oci-custody-lineage-${{ github.event.pull_request.head.sha || github.sha }}
+          path: artifacts/oci-custody-lineage/
+          if-no-files-found: warn
+          retention-days: 30
+
+  oci-custody-signatures:
+    name: OCI synthetic institutional custody signatures
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Execute exact-source signature qualification
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          mkdir -p artifacts/oci-custody-signatures
+          python3 -I scripts/oci/test_custody_signatures.py -v 2>&1 | tee artifacts/oci-custody-signatures/tests.txt
+          grep -E '^Ran 14 tests? in ' artifacts/oci-custody-signatures/tests.txt
+          grep -Fx 'OK' artifacts/oci-custody-signatures/tests.txt
+          printf '%s\n' "$EXPECTED_SHA" > artifacts/oci-custody-signatures/source-sha.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oci-custody-signatures-${{ github.event.pull_request.head.sha || github.sha }}
+          path: artifacts/oci-custody-signatures/
+          if-no-files-found: warn
+          retention-days: 30

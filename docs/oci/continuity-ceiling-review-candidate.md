@@ -418,3 +418,47 @@ separate institutional review. Independent current anchor distribution,
 fork resolution, actual recovery tests before adoption, key custody
 transition and retention remain mandatory external gates. No destructive
 changes, scoring changes, merge or production activation.
+
+
+## C01.5 — complete pinned custody lineage and fork disposition
+
+At 74f78a03 exact-head job 156290979633 passed 24/24 quorum and rotation
+cases; encrypted custody job 156290979615 passed. The inherited OCI and
+R51–55 jobs were still running at preparation; a separate child branch
+preserves parent diagnostics. The new candidate checks every independently
+pinned history record against its exact filename/hash, single genesis,
+predecessor and consecutive generation, exact key replacement and
+cumulative retired-key transition. It rejects stale ancestors as current
+head, missing predecessors, duplicate genesis, invalid transitions and
+unresolved competing terminal heads. An optional separately authenticated
+resolution must pin the entire declared inventory, chosen terminal head,
+every other terminal head and opaque authority reference. A selected head
+retaining a key reported compromised in any declared branch is refused.
+Managed recovery can require this full-history proof at both stages; the
+existing standalone modes are not policy-enforcing. Sixteen synthetic
+lineage/CLI/managed-anchor tests raise the targeted inventory to 225;
+separate exact-head execution required. No automatic adjudication, signer
+authority, completeness beyond the trusted inventory, atomic publication,
+distributed freshness, live key custody or independent verdict is claimed.
+No production activation, destructive operations or canonical scoring change.
+
+
+## C01.5 — institution-pinned detached signature verification
+
+At 534b4351 exact-head jobs 156292372501 (16/16), 156292372638 (174/174),
+156292372734 (24/24), 156292372791 (11/11) and R51–55 156292372857 passed.
+The new optional signature tier requires the complete pinned lineage and
+two distinct approved primary OpenPGP signing keys under an independently
+pinned three-signer policy. It binds exact publication bytes to the content
+checkpoint, policy, custody head, inventory and fork disposition, and
+rejects direct fingerprint overlap with recovery keys in the declared
+history. GnuPG detached verification uses a fresh local public-key home,
+explicit fingerprint/digest/class checks and failure-status refusal; no
+signatures are issued. Fourteen synthetic real-GnuPG tests expand the
+targeted inventory to 239. The signed publication does not establish lawful
+competence, independent human custodianship, key/subkey alias separation,
+current revocation data or freshness; independently current policy and
+publication pins, trusted runtime/clock, external key lifecycle and
+publication conflict controls remain required. Legacy unsigned modes are
+not authority-enforcing. No production activation, scoring change,
+destructive action, independent acceptance or gate waiver.

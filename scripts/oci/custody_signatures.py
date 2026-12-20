@@ -1,0 +1,85 @@
+"""Verify detached institutional custody checkpoint signatures; no signing or authority issuance."""
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+MAX_KEYRING = 256 * 1024
+MAX_SIGNATURE = 64 * 1024
+MAX_STATUS = 256 * 1024
+
+
+def verify(core, fingerprint, checkpoint_pin, args, checkpoint, recovery_keys):
+    # A trusted independent policy pin, not a policy supplied by the archive,
+    # anchors this candidate. The caller must establish institutional authority.
+    core.require(core.digest(args.signing_policy_hash) and core.digest(args.publication_hash))
+    policy_bytes = core.read_regular(args.signing_policy, core.MAX_CHECKPOINT)
+    core.require(core.sha(policy_bytes) == args.signing_policy_hash)
+    policy = core.parse_json(policy_bytes)
+    core.require(core.exact(policy, "version checkpoint signers publicKeysHash threshold")
+                 and policy["version"] == "1.0.0"
+                 and policy["checkpoint"] == checkpoint_pin(checkpoint)
+                 and type(policy["threshold"]) is int and policy["threshold"] == 2
+                 and core.digest(policy["publicKeysHash"]))
+    signers = policy["signers"]
+    core.require(type(signers) is list and len(signers) == 3
+                 and all(fingerprint(key) for key in signers)
+                 and len(set(signers)) == 3 and signers == sorted(signers)
+                 and not set(signers).intersection(recovery_keys))
+    public_keys = core.read_regular(args.signing_public_keys, MAX_KEYRING)
+    core.require(core.sha(public_keys) == policy["publicKeysHash"])
+    publication = core.read_regular(args.publication, core.MAX_CHECKPOINT)
+    core.require(core.sha(publication) == args.publication_hash)
+    record = core.parse_json(publication)
+    core.require(core.exact(record, "version purpose checkpoint signingPolicyHash custodyHead historyHash resolutionHash authorityRef")
+                 and record["version"] == "1.0.0" and record["purpose"] == "oci-custody-publication"
+                 and record["checkpoint"] == checkpoint_pin(checkpoint)
+                 and record["signingPolicyHash"] == args.signing_policy_hash
+                 and record["custodyHead"] == args.custody_hash
+                 and record["historyHash"] == args.history_hash
+                 and record["resolutionHash"] == args.resolution_hash
+                 and core.ref(record["authorityRef"]))
+    # Copy the exact validated public metadata to a private, fresh GPG home.
+    # Never import any secret keys from an externally supplied key bundle.
+    core.require(type(args.publication_signature) is list and 2 <= len(args.publication_signature) <= 3)
+    signatures = [core.read_regular(p, MAX_SIGNATURE) for p in args.publication_signature]
+    with tempfile.TemporaryDirectory(prefix="oci-public-signatures-") as directory:
+        home = Path(directory)
+        cmd = ["gpg","--no-options","--homedir",str(home),"--batch","--no-tty",
+               "--disable-dirmngr","--no-auto-key-retrieve","--no-auto-key-import","--status-fd","1"]
+        def run(*options):
+            result = subprocess.run(cmd+list(options), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                    timeout=30, check=False)
+            core.require(result.returncode == 0 and len(result.stdout) <= MAX_STATUS)
+            return result.stdout
+        pub = home/"public.gpg";pub.write_bytes(public_keys)
+        # Show-only inspection before import; only primary signing keys are
+        # accepted as signers, never two subkeys of a single primary.
+        listing = run("--with-colons","--import-options","show-only","--dry-run","--import",str(pub))
+        rows = [line.split(b":") for line in listing.splitlines() if b":" in line]
+        core.require(not any(row[0] in (b"sec",b"ssb") for row in rows))
+        run("--import",str(pub))
+        secret = run("--with-colons","--list-secret-keys")
+        core.require(not any(line.startswith((b"sec:",b"ssb:")) for line in secret.splitlines()))
+        data = home/"publication.json";data.write_bytes(publication)
+        verified = set()
+        for i, signature in enumerate(signatures):
+            path = home/("signature-"+str(i));path.write_bytes(signature)
+            status = run("--verify",str(path),str(data))
+            lines = [line.decode("ascii",errors="replace").split() for line in status.splitlines()
+                     if line.startswith(b"[GNUPG:] ")]
+            valid = [line for line in lines if len(line)>1 and line[1]=="VALIDSIG"]
+            bad = {"BADSIG","ERRSIG","NO_PUBKEY","EXPSIG","EXPKEYSIG","REVKEYSIG",
+                   "KEYEXPIRED","SIGEXPIRED","KEYREVOKED","FAILURE","ERROR","NODATA"}
+            core.require(len(valid)==1 and sum(line[1]=="GOODSIG" for line in lines if len(line)>1)==1
+                         and not any(line[1] in bad for line in lines if len(line)>1))
+            row=valid[0]
+            # VALIDSIG: fingerprint, date, timestamp, expiry, version,
+            # reserved, public-key algorithm, hash algorithm, class, primary.
+            core.require(len(row)==12 and row[2]==row[11] and row[2] in signers
+                         and row[9] in ("8","9","10") and row[10]=="00"
+                         and row[2] not in verified)
+            verified.add(row[2])
+        core.require(len(verified)>=policy["threshold"])
+    return {"verifiedSignatureCount":len(verified),"institutionalAuthorityVerified":False,
+            "freshnessVerified":False}

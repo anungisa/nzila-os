@@ -3,6 +3,7 @@
 import argparse
 import importlib.util
 from itertools import combinations
+import json
 import os
 from pathlib import Path
 import re
@@ -15,10 +16,16 @@ spec = importlib.util.spec_from_file_location("oci_offline_restore",
                                                Path(__file__).resolve().with_name("offline-restore.py"))
 core = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(core)
+signature_spec = importlib.util.spec_from_file_location("oci_custody_signatures",
+                                               Path(__file__).resolve().with_name("custody_signatures.py"))
+custody_signatures = importlib.util.module_from_spec(signature_spec)
+signature_spec.loader.exec_module(custody_signatures)
 MAX_OUTER = core.MAX_CIPHERTEXT + 2 * 1024 * 1024
 MAX_CATALOG = 32 * 1024
 MAX_RECORD = 256 * 1024
 MAX_GENERATION = 1000
+MAX_HISTORY_RECORDS = 1000
+MAX_HISTORY_BYTES = 64 * 1024 * 1024
 CHANGES = ("initialize", "planned_replacement", "compromise_replacement", "full_rotation")
 
 
@@ -121,6 +128,123 @@ def inspect_record(record, checkpoint):
     return record
 
 
+def validate_transition(previous, record, previous_hash):
+    core.require(record["generation"] == previous["generation"] + 1
+                 and record["previousRecordHash"] == previous_hash
+                 and record["catalogHash"] != previous["catalogHash"])
+    removed = set(previous["keys"])-set(record["keys"])
+    added = set(record["keys"])-set(previous["keys"])
+    count = 3 if record["change"] == "full_rotation" else 1
+    core.require(record["change"] != "initialize"
+                 and len(removed) == len(added) == count
+                 and not set(record["keys"]).intersection(previous["retiredKeys"])
+                 and record["retiredKeys"] == sorted(set(previous["retiredKeys"]).union(removed)))
+    return removed
+
+
+def history_commitment(hashes):
+    return core.sha(json.dumps(["oci-custody-history-v1", sorted(hashes)],
+                              separators=(",",":"), ensure_ascii=True).encode("ascii"))
+
+
+def inspect_lineage(history, expected_inventory, expected_head, checkpoint,
+                    resolution_path=None, expected_resolution=None):
+    core.require(core.digest(expected_inventory) and core.digest(expected_head))
+    core.require((resolution_path is None) == (expected_resolution is None))
+    # The independent inventory commitment covers the exact supplied set.
+    # Quiescent trusted local directory; no claim of discovering hidden records.
+    core.require(core.stat.S_ISDIR(history.lstat().st_mode))
+    records, total = {}, 0
+    with os.scandir(history) as entries:
+        for entry in entries:
+            core.require(len(records) < MAX_HISTORY_RECORDS
+                         and re.fullmatch(r"[a-f0-9]{64}\.json", entry.name) is not None)
+            digest = entry.name[:-5]
+            raw = core.read_regular(history/entry.name, MAX_RECORD)
+            total += len(raw)
+            core.require(total <= MAX_HISTORY_BYTES and core.sha(raw) == digest
+                         and digest not in records)
+            records[digest] = inspect_record(core.parse_json(raw), checkpoint)
+    core.require(bool(records) and history_commitment(records) == expected_inventory)
+    genesis = [digest for digest, record in records.items() if record["generation"] == 1]
+    core.require(len(genesis) == 1)
+    parents, compromised = set(), set()
+    for digest, record in records.items():
+        if record["generation"] == 1:
+            continue
+        predecessor = record["previousRecordHash"]
+        core.require(predecessor in records)
+        removed = validate_transition(records[predecessor], record, predecessor)
+        parents.add(predecessor)
+        if record["change"] == "compromise_replacement":
+            compromised.update(removed)
+    heads = sorted(set(records)-parents)
+    core.require(expected_head in heads)
+    # Every edge decreases generation toward the sole genesis, excluding
+    # cycles and disconnected chains. No implicit choice among competing tips.
+    if len(heads) == 1:
+        core.require(resolution_path is None)
+    else:
+        core.require(resolution_path is not None and core.digest(expected_resolution))
+        raw = core.read_regular(resolution_path, MAX_RECORD)
+        core.require(core.sha(raw) == expected_resolution)
+        resolution = core.parse_json(raw)
+        core.require(core.exact(resolution, "version checkpoint inventoryHash selectedHead rejectedHeads authorityRef")
+                     and resolution["version"] == "1.0.0"
+                     and resolution["checkpoint"] == checkpoint_pin(checkpoint)
+                     and resolution["inventoryHash"] == expected_inventory
+                     and resolution["selectedHead"] == expected_head
+                     and resolution["rejectedHeads"] == [head for head in heads if head != expected_head]
+                     and core.ref(resolution["authorityRef"]))
+    # Conservative fail-closed compromise disposition: an active key reported
+    # compromised anywhere in the pinned graph cannot survive adjudication.
+    core.require(not set(records[expected_head]["keys"]).intersection(compromised))
+    return {"recordCount":len(records),"headCount":len(heads),
+            "selectedHead":expected_head,"resolutionPresent":resolution_path is not None,
+            "authorityVerified":False,
+            "recoveryKeys":sorted({key for record in records.values()
+                                    for key in record["keys"]+record["retiredKeys"]})}
+
+
+def add_lineage_arguments(parser):
+    parser.add_argument("--history", type=Path)
+    parser.add_argument("--history-hash")
+    parser.add_argument("--resolution", type=Path)
+    parser.add_argument("--resolution-hash")
+
+
+SIGNATURE_OPTIONS = ("signing_policy","signing_policy_hash","signing_public_keys",
+                     "publication","publication_hash","publication_signature")
+
+
+def signature_arguments_present(args):
+    return any(getattr(args, name, None) is not None for name in SIGNATURE_OPTIONS)
+
+
+def add_signature_arguments(parser):
+    parser.add_argument("--signing-policy", type=Path)
+    parser.add_argument("--signing-policy-hash")
+    parser.add_argument("--signing-public-keys", type=Path)
+    parser.add_argument("--publication", type=Path)
+    parser.add_argument("--publication-hash")
+    parser.add_argument("--publication-signature", type=Path, action="append")
+
+
+def check_lineage_arguments(args, checkpoint):
+    core.require((args.history is None) == (args.history_hash is None)
+                 and (args.resolution is None) == (args.resolution_hash is None))
+    if args.history is None:
+        core.require(args.resolution is None and not signature_arguments_present(args))
+        return
+    core.require(core.digest(args.custody_hash))
+    result = inspect_lineage(args.history, args.history_hash, args.custody_hash, checkpoint,
+                    args.resolution, args.resolution_hash)
+    if signature_arguments_present(args):
+        core.require(all(getattr(args, name, None) is not None for name in SIGNATURE_OPTIONS))
+        custody_signatures.verify(core, fingerprint, checkpoint_pin, args, checkpoint,
+                                  result["recoveryKeys"])
+
+
 def read_pinned_record(path, expected, checkpoint):
     core.require(core.digest(expected))
     data = core.read_regular(path, MAX_RECORD)
@@ -163,6 +287,8 @@ def prepare_record(args, checkpoint):
         record.update(generation=previous["generation"]+1, previousRecordHash=args.previous_hash,
                       retiredKeys=sorted(set(previous["retiredKeys"]).union(removed)))
     inspect_record(record, checkpoint)
+    if has_previous:
+        validate_transition(previous, record, args.previous_hash)
     raw = core.json_bytes(record)
     core.write_exclusive(args.destination, raw)
     print("Candidate custody record SHA-256: " + core.sha(raw))
@@ -176,6 +302,9 @@ def check_managed_anchor(args, catalog, checkpoint):
     if args.custody_record is not None:
         record = read_pinned_record(args.custody_record, args.custody_hash, checkpoint)
         core.require(record["catalogHash"] == args.catalog_hash and record["keys"] == catalog["keys"])
+    if getattr(args, "history", None) is not None or getattr(args, "history_hash", None) is not None or getattr(args, "resolution", None) is not None or getattr(args, "resolution_hash", None) is not None or signature_arguments_present(args):
+        core.require(args.custody_record is not None)
+        check_lineage_arguments(args, checkpoint)
 
 
 def operate(args, checkpoint):
@@ -229,6 +358,13 @@ def main():
             sub.add_argument("--input", required=True, type=Path)
             sub.add_argument("--custody-record", type=Path)
             sub.add_argument("--custody-hash")
+            add_lineage_arguments(sub)
+            add_signature_arguments(sub)
+    lineage = commands.add_parser("inspect-lineage")
+    lineage.add_argument("--checkpoint", required=True, type=Path)
+    lineage.add_argument("--custody-hash", required=True)
+    add_lineage_arguments(lineage)
+    add_signature_arguments(lineage)
     args = parser.parse_args()
     os.umask(0o077)
     try:
@@ -237,6 +373,10 @@ def main():
             create(args, checkpoint)
         elif args.mode == "record":
             prepare_record(args, checkpoint)
+        elif args.mode == "inspect-lineage":
+            core.require(args.history is not None)
+            check_lineage_arguments(args, checkpoint)
+            print("Pinned custody lineage structurally consistent. Institutional authority remains unverified.")
         else:
             operate(args, checkpoint)
     except (OSError, ValueError, TypeError, RecursionError, subprocess.TimeoutExpired):
