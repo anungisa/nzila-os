@@ -5,9 +5,10 @@
  * evidence; this function does not attest its truth, identity, consent or custody.
  * No client-provided finding, recommendation text, legacy CTA or approval is accepted.
  */
+import { createHash } from 'node:crypto';
 import type { ScoringTrace } from '../scoring';
 import { deriveFindings, type EvidenceInputs } from '../findings/findingDerivation';
-import { hashCanonicalScoringPayload } from './canonicalScoringPayload';
+import { canonicalStringify, hashCanonicalScoringPayload } from './canonicalScoringPayload';
 import { buildTraceabilityRecord, type TraceabilityRecord } from './traceabilityRecord';
 
 export const RECOMMENDATION_CANDIDATE_VERSION = '1.0.0';
@@ -90,4 +91,14 @@ export function buildRecommendationCandidates(
     recommendations,
     traceability,
   });
+}
+
+/** Content binding for a server-derived candidate. Not an authority or custody proof. */
+export function hashRecommendationCandidateContent(candidate: RecommendationCandidateSet): string {
+  return createHash('sha256')
+    .update(canonicalStringify({
+      domain: 'oci.recommendation-candidate-content.v1',
+      candidate,
+    }))
+    .digest('hex');
 }
