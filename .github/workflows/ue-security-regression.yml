@@ -120,6 +120,8 @@ jobs:
             apps/union-eyes/lib/workbook/engines/__tests__/institutionalSuccessionExercise.test.ts \
             apps/union-eyes/lib/workbook/engines/__tests__/institutionalDeliveryRegister.test.ts \
             apps/union-eyes/lib/workbook/engines/__tests__/institutionalClosureReview.test.ts \
+            apps/union-eyes/lib/workbook/__tests__/institutionalDeliveryView.test.ts \
+            apps/union-eyes/components/oci/__tests__/InstitutionalDeliveryPanel.test.tsx \
             --reporter=default --reporter=json --outputFile=artifacts/oci-journal-candidate/vitest.json
       - name: Refuse incomplete or skipped qualification
         shell: bash
@@ -129,7 +131,7 @@ jobs:
           node - <<'NODE'
           const fs = require('node:fs')
           const result = JSON.parse(fs.readFileSync('artifacts/oci-journal-candidate/vitest.json', 'utf8'))
-          const required = ['oci-decision-journal-candidate.pglite.test.ts', 'institutional-decision-binding.test.ts', 'institutional-approval.test.ts', 'institutional-mandate.test.ts', 'institutional-mandate-source.test.ts', 'institutional-recording-command.test.ts', 'operationalDependencyExercise.test.ts', 'operationalExerciseObservation.test.ts', 'operationalContinuityCampaign.test.ts', 'operationalRecoverySequence.test.ts', 'institutionalArchive.test.ts', 'institutionalSuccessionExercise.test.ts', 'institutionalDeliveryRegister.test.ts', 'institutionalClosureReview.test.ts']
+          const required = ['oci-decision-journal-candidate.pglite.test.ts', 'institutional-decision-binding.test.ts', 'institutional-approval.test.ts', 'institutional-mandate.test.ts', 'institutional-mandate-source.test.ts', 'institutional-recording-command.test.ts', 'operationalDependencyExercise.test.ts', 'operationalExerciseObservation.test.ts', 'operationalContinuityCampaign.test.ts', 'operationalRecoverySequence.test.ts', 'institutionalArchive.test.ts', 'institutionalSuccessionExercise.test.ts', 'institutionalDeliveryRegister.test.ts', 'institutionalClosureReview.test.ts', 'institutionalDeliveryView.test.ts', 'InstitutionalDeliveryPanel.test.tsx']
           const files = result.testResults || []
           for (const name of required) {
             if (!files.some(f => f.name.endsWith('/' + name) && f.status === 'passed' && f.assertionResults.length > 0)) {
@@ -137,7 +139,7 @@ jobs:
             }
           }
           if (!result.success || result.numFailedTests || result.numPendingTests || result.numTodoTests ||
-              result.numTotalTests < 148 || result.numPassedTests !== result.numTotalTests) {
+              result.numTotalTests < 159 || result.numPassedTests !== result.numTotalTests) {
             throw new Error('Incomplete OCI candidate qualification')
           }
           fs.writeFileSync('artifacts/oci-journal-candidate/receipt.json', JSON.stringify({
