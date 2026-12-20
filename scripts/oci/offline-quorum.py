@@ -849,7 +849,7 @@ def open_release(args,checkpoint):
     with tempfile.TemporaryDirectory(prefix=".oci-open-",dir=args.destination.parent) as directory:
         root=Path(directory);transport=root/"transport";transport.mkdir(mode=0o700)
         for name,data in decoded.items():
-            path=transport/name;path.parent.mkdir(mode=0o700,exist_ok=True);core.write_exclusive(path,data)
+            path=transport/name;path.parent.mkdir(mode=0o700,parents=True,exist_ok=True);core.write_exclusive(path,data)
         terminal=transport/("%04d"%len(hashes))
         terminal_raw=core.read_regular(terminal/"publication.json",core.MAX_CHECKPOINT)
         core.require(core.sha(terminal_raw)==args.final_publication_hash)
