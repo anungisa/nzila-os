@@ -107,6 +107,18 @@ class SignatureTests(unittest.TestCase):
     def test_wrong_threshold_refused(self):
         self.p["threshold"]=1;self.save();self.sign(self.keys[:2])
         with self.assertRaises(ValueError):self.verify()
+    def test_sequence_bound_v2_publication_signatures(self):
+        self.r.update(version="2.0.0",sequence=1,previousPublicationHash="0"*64)
+        self.save();self.sign(self.keys[:2])
+        self.assertEqual(self.verify()["publicationBytes"],self.publication.read_bytes())
+    def test_sequence_tampering_refused_even_with_new_hash(self):
+        self.r.update(version="2.0.0",sequence=1,previousPublicationHash="0"*64)
+        self.save();self.sign(self.keys[:2]);self.r["sequence"]=2;self.save()
+        with self.assertRaises(ValueError):self.verify()
+    def test_boolean_sequence_refused(self):
+        self.r.update(version="2.0.0",sequence=True,previousPublicationHash="0"*64)
+        self.save();self.sign(self.keys[:2])
+        with self.assertRaises(ValueError):self.verify()
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()
