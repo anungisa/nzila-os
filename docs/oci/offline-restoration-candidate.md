@@ -463,3 +463,402 @@ keys are intentionally retained; only verified public-key bundles.
 Trusted local filesystem, protected evidence storage and independently
 established disclosure authority remain required. Full power-loss
 qualification, historical-time signature checks and consent remain open.
+
+
+## Local sovereign release authorization (candidate)
+
+Candidate export is still private preparation. Use release-transport-digest
+with checkpoint, publication-store, final-policy-hash, final-publication-hash
+and transport arguments to compute an exact whole-package commitment against
+retained evidence. The signed grant contains version=1.0.0,
+purpose=oci-release-authorization, checkpoint, signingPolicyHash,
+publicationHash, authorityRef, transportHash, recipientRef, recipientKey
+(primary fingerprint declaration), purposeRef, scope=complete-publication-history
+and releaseId. Current policy quorum signs exact bytes. Use release-decision
+--action register with decision/hash, the same pinned store/transport arguments,
+current history directory and optional resolution, signing policy/hash, public
+keys, repeated publication-signature, recipient-ref, recipient-key and
+purpose-ref. Inspect uses the same inputs and independently checks exact
+transport, current journal and local registered/nonrevoked grant. Revocation
+uses --action revoke, no transport or recipient/purpose arguments, and signed
+version=1.0.0, purpose=oci-release-revocation, checkpoint, signingPolicyHash,
+publicationHash, authorityRef, grantHash, revocationEvidenceRef. It preserves
+the grant and appends an immutable local revocation. Current publication or
+policy changes invalidate the grant; obtain a fresh decision. The local
+registry retains exact signed decisions and proof bytes. It is not replicated
+by the publication transport. A copied or rolled-back release registry can
+conceal revocation; independent current revocation distribution is required.
+No recipient key possession, encryption, lawful transfer, consent, calendar
+expiry, actual disclosure or cross-copy freshness established. No file
+transmission occurs. A signed declaration is not legal evidence by itself.
+
+
+## Recipient-bound encrypted disclosure preparation (candidate)
+
+Use encrypt-release with the release-decision inspection inputs (no action
+argument), plus --recipient-public-key PUBLIC.gpg and --destination NEW.gpg.
+The exact transport snapshot is checked against retained evidence and the
+signed grant. A local BEGIN IMMEDIATE transaction serializes grant/current
+publication verification and ciphertext creation against cooperating local
+writers. The recipient bundle must contain exactly one primary key matching
+the signed fingerprint, with direct encryption capability; secret material
+is refused. Encryption uses the existing bounded single-recipient GnuPG
+AES256/MDC profile, streaming an in-memory envelope through a pipe. The
+envelope contains the exact grant and proof, scope checkpoint and all
+authorized transport bytes; size is limited by the existing MAX_BUNDLE.
+Destination is exclusive. No plaintext temporary output is created by
+this operation, although original private transport remains on disk.
+The profile intentionally does not support encryption subkeys in this
+increment. The recipient must independently verify grant, scope, proof and
+freshness before adoption; a recipient-side verified open command remains
+to implement. Revocation blocks new local encryption but cannot retract
+previous ciphertext or decrypted bytes. No delivery, recipient possession,
+legal authority, independent revocation distribution or power-loss
+qualification is implied.
+
+
+## Verified recipient opening (candidate)
+
+Run open-release with --checkpoint, --ciphertext, --ciphertext-hash,
+--gpg-home, --recipient-key, --recipient-ref, --purpose-ref, --grant-hash,
+--genesis-policy-hash, --final-policy-hash, --final-publication-hash and
+--destination NEW.sqlite. All pins and expected identity/purpose must
+be established independently of the received envelope. Optional
+--local-store, --local-publication-hash and --local-policy-hash require
+a compatible existing prefix. The receiver checks the ciphertext pin,
+exact decryption key, envelope scope, signed grant, complete transport
+commitment, terminal policy signatures and full historical replay.
+Only a new candidate journal is made visible after verification, with
+no existing journal overwritten. The private staging directory contains
+decrypted institutional evidence; use a protected, quiescent local
+filesystem. Temporary directory cleanup is not secure erasure.
+No original sender database or online Nzila service is needed.
+Current key material and current GnuPG clock are used, not historical
+trusted timestamps. The release grant is independently pinned but this
+does not establish distributed revocation freshness; do not activate
+or rely on this candidate until the institutional authority and current
+revocation disposition have been independently established. The release
+registry is not transferred or silently marked active. No disclosure,
+legal consent or production activation is implied.
+
+
+## Distributed revocation checkpoint candidate
+
+Prepare an unsigned cumulative snapshot with prepare-revocation-checkpoint,
+using checkpoint, publication-store, final-publication-hash, final-policy-hash,
+sequence and destination. For sequence above one supply
+--previous-revocation-checkpoint and --previous-revocation-hash, independently
+authenticated prior bytes and pin. Checkpoints are scoped to one publication
+and policy epoch (a later publication invalidates grants). Registry absence
+is refused, not treated as empty. Grants and revoked grant hashes are sorted
+unique cumulative sets; revocations cannot be removed and sequence must
+advance exactly once. Governance quorum must sign exact snapshot bytes
+outside this tool. The current hash and prior pin must be distributed
+independently of the encrypted release and authenticated by the receiver.
+
+Use open-current-release with all open-release inputs plus mandatory
+--revocation-checkpoint, --revocation-hash and repeated --revocation-signature
+(two or three current-policy primary signers); for non-genesis snapshot
+supply the prior checkpoint and pin. Before replay, the receiver verifies
+scope, current pin, prior continuity, quorum, presence of the grant and
+absence of its revocation. Historical open-release remains an explicitly
+unqualified candidate-only workflow and cannot claim revocation verification.
+No actual authority activation is available from either mode. This is not a
+distributed consensus or automatic dissemination protocol; a deliberately
+stale independently supplied pin can still hide a later checkpoint.
+External trusted freshness, fork detection across custodians and legal
+authority are required. Revocation cannot retract ciphertext or plaintext
+already held by a recipient.
+
+
+## Distributed publication fork adjudication candidate
+
+Use adjudicate-fork with checkpoint, independently authenticated
+genesis-policy-hash, left/right-transport, left/right-index-hash,
+left/right-publication-hash, left/right-policy-hash, decision/hash,
+mandate-ref, adjudicator-policy/hash, adjudicator-public-keys, repeated
+adjudicator-signature and destination. The two complete branches are
+independently replayed; a common nonempty prefix and actual divergence
+are mandatory. The signed decision has exact fields version=1.0.0,
+purpose=oci-publication-fork-adjudication, checkpoint, genesisPolicyHash,
+adjudicatorPolicyHash, mandateRef, incidentRef, authorityRef,
+commonSequence, commonAnchor, branches (sorted descriptors of exact
+publicationHash, signingPolicyHash and whole-package transportHash)
+and selectedPublicationHash. Independent adjudicator quorum must be
+disjoint from declared historical signer and recovery fingerprints on
+both branches. Selected custody keys reported compromised on either
+branch are refused. The adjudicator policy pin and mandate reference
+must have been independently established before the dispute; the
+program cannot prove constitutional competence or discover hidden branches.
+
+The exclusive output dossier contains both replayed journals, decision,
+adjudicator policy/keyring and signatures. Receipt is written last,
+identifies both histories and selected candidate, and expressly denies
+authority activation and release-state reconciliation. Incomplete
+dossiers must not be used. Neither original history is mutated or
+discarded. This is a bounded two-branch adjudication evidence profile,
+not consensus, automatic fork healing, or a new authoritative journal.
+A further governed convergence event must retain all competing evidence,
+resolve signing/recovery conflicts and release revocations, and be
+independently accepted before any operational adoption.
+
+
+## Governed post-fork convergence charter (candidate)
+
+converge-fork takes every adjudicate-fork argument plus the independently
+pinned left/right-revocation-checkpoint, left/right-revocation-hash,
+repeated left/right-revocation-signature, optional
+left/right-previous-revocation-checkpoint and matching hash, convergence
+and convergence-hash, repeated convergence-adjudicator-signature,
+new-policy, new-policy-hash, new-public-keys and repeated new-signature.
+Each registry snapshot is scoped to its verified terminal branch and
+signed by that branch's terminal policy. The signed convergence charter
+binds both registry hashes, union of declared grants (all invalidated
+in the proposed epoch), complete known historical branch signer retirement,
+all known nonselected recovery fingerprints, selected custody state,
+new policy, exact adjudication decision, conflict and obligation review
+references and blanket invalidation of prior mandates and grants. A
+selected key retired anywhere in either branch is refused. The new
+signer policy must be disjoint from both branches' historical signer
+and recovery fingerprints and the independent adjudication quorum.
+The same charter requires both adjudicator and new-policy quorums.
+Both branches and exact signed proofs are preserved in the dossier.
+
+This is a signed new-epoch charter, not an activated authority journal.
+The existing branch journals, release stores and relying parties are
+not modified; the blanket invalidation is a signed disposition, not
+enforced distributed revocation. Independent registry pins and
+completeness, real conflict and obligations disposition, actual
+constitutional authority, historical-time validity and a governed
+activation protocol remain necessary. No prior grants or mandates may
+be imported automatically by a future new-epoch activation.
+
+
+## Constitutionally governed local authority epoch (candidate)
+
+create-authority-epoch takes every converge-fork argument plus
+--epoch-genesis DIRECTORY and --epoch-genesis-hash independently pinned.
+The genesis directory has the normal single publication event structure
+with signed v2 sequence 1, zero predecessor, new-policy quorum, exact
+selected custody state and authorityRef oci-epoch:<convergence SHA-256>.
+The full adjudication and convergence proofs are independently reverified
+before the new journal is constructed. The new immutable authority_epoch
+boundary contains the exact signed convergence charter and genesis pin.
+Ordinary journal adoption rejects the reserved marker without a boundary;
+epoch replay rejects missing/altered boundary or missing retained evidence.
+Every subsequent append and structural replay checks all applicable
+signing-role fingerprints, selected active recovery keys and new custody
+records against the known retired branch signing and recovery fingerprints.
+Initial historical recovery records are retained, not rewritten. New epoch
+starts with no standing mandate or imported release registry. Both original
+branches and all convergence proof remain preserved in the dossier.
+
+This creates a functioning **local candidate boundary**, not independently
+accepted or distributed authority. Standard publication transport/export
+(and release preparation through that transport) intentionally refuses
+epoch stores until a dedicated portable epoch verification profile exists.
+The receipt does not authorize external activation. Existing replicas
+are not modified or remotely disabled. The local filesystem and immutable
+SQLite schema remain trusted; independent pins, actual legal authorization,
+all-branch completeness and cross-epoch distribution must be established.
+Retirement is enforced for the convergence charter's known historical keys,
+not yet a general retirement accumulator for later succession events.
+
+
+## Portable authority epoch journal (candidate)
+
+export-authority-epoch takes checkpoint, publication-store, convergence-hash,
+epoch-genesis-hash, epoch-final-publication-hash, epoch-final-policy-hash
+and exclusive destination. All four pins are required. One read transaction
+checks the retained immutable epoch boundary, exact terminal state and
+evidence; the index has separate purpose oci-authority-epoch-transport,
+convergenceHash, genesisHash, terminalPolicyHash and ordered publications.
+Index is the completion marker. No release authorization is implied.
+
+replay-authority-epoch takes all converge-fork arguments (original independently
+pinned branch transports, adjudication, signed branch registries, charter and
+incoming policy proofs) plus epoch-transport, epoch-index-hash, epoch-genesis-hash,
+epoch-final-publication-hash and epoch-final-policy-hash. Optional
+epoch-local-store, epoch-local-publication-hash and epoch-local-policy-hash
+must be supplied together, belong to the same constitutional boundary and
+be an exact prefix. Full original proofs are independently reverified,
+then the epoch boundary is rebuilt from signed genesis and every later
+publication is replayed under retirement restrictions. No sender epoch
+database or receipt is trusted. Both original histories remain in the new
+exclusive dossier. Legacy replay refuses the reserved genesis marker
+even if an attacker repackages the events under a legacy index.
+
+The epoch transport is a separate component, not a self-contained bundle
+of original convergence proofs; retain those alongside it. No export
+permission, release-registry migration, external activation, historical
+time proof or distributed freshness is implied. Subsequent signer-key
+retirement accumulation and integrated epoch release transport remain open.
+
+
+## Continuous epoch fingerprint retirement (candidate)
+
+Epoch structural replay deterministically derives active signing fingerprints,
+reserved emergency/successor fingerprints and cumulative retired fingerprints
+from exact retained policy and custody evidence. Normal succession retires
+removed primary signers (overlapping retained signers may continue).
+Emergency activation consumes the exact reservation, retires outgoing and
+unused emergency keys, and retains only the successor. Revoked, expired,
+superseded or abandoned mandates retire their unused reserved fingerprints;
+suspension retains the reservation but does not authorize activation.
+New policies cannot include retired fingerprints under a different hash.
+Selected/new recovery custody cannot contain prior, current or reserved
+governance fingerprints, and cumulative custody retirement across the
+pinned inventory is excluded from future active signing and selected recovery.
+The same deterministic checks run during append and portable epoch replay.
+Legacy non-epoch journals do not acquire this stronger lifecycle automatically.
+The profile is intentionally conservative: abandoned reservation keys must
+be replaced, and a selected key retired in any disclosed branch is refused.
+Only declared primary fingerprint equality is enforced; cross-primary/subkey
+alias detection, historical-time proof and independent authorization remain
+outstanding.
+
+
+## Public key identity and alias controls (candidate)
+
+Signing policy verification imports only bounded public key material in an
+isolated GnuPG home and derives primary/subkey ownership and keygrips using
+machine-readable listings. All declared primary signers must be present.
+Duplicate underlying keygrips under different fingerprints or owners,
+reparented subkeys and inconsistent mappings are refused across role
+bundles. A recovery fingerprint known to be a signing primary's subkey
+cannot count as independent custody. Epoch replay cumulatively merges
+identity metadata from each policy-bound public ring and checks known
+retired/governance identities against new signing and recovery assignments.
+Recipient encryption merges its public ring with the current signing ring
+and refuses known equivalent recipient/governance/recovery identities.
+No new cryptographic primitive; GnuPG keygrip is a local public-key
+equivalence identifier, not a signature or authority proof.
+
+Coverage is intentionally limited to public metadata actually retained in
+the supplied policy/recipient rings. Historical recovery records contain
+fingerprints only, so unknown recovery material and pre-epoch aliases
+absent from the epoch's rings are not cryptographically proven distinct.
+Complete independently pinned historical recovery public-key inventories
+and charter-bound identity commitments remain required. Keygrips do not
+prove separate human custodians. No historical-time or revocation freshness
+proof is implied.
+
+
+## Complete declared recovery identity evidence (candidate)
+
+Custody record v2 embeds base64 public-only OpenPGP recovery material (--recovery-public-keys on record preparation, bounded at 128 KiB). Record hash and signed publication history bind exact bytes. Every declared active and retired recovery fingerprint must be present; active roles must belong to three distinct primary families; active/retired owner overlap and unrelated primary families are refused. A v2 parent cannot have a v1 child. Historical v1 records remain readable and incomplete unless exact retained v2 evidence covers their declared keys. Lineage and all signing roles merge verified identities.
+
+Convergence charter v2 adds exact sorted keyIdentities rows [primary fingerprint, fingerprint, GnuPG keygrip]. Both branches must provide complete declared recovery evidence; inventory is recomputed across histories and adjudicator/incoming keyrings and bound by signatures. Strict epoch seeds replay with inventory and requires v2 new custody records. Prior v1 charter remains a compatibility candidate. Public metadata establishes neither possession nor actual encryption capability, independent humans, historical-time validity or undisclosed keys. No activation or transfer.
+
+
+## Synthetic recovery capability challenge (candidate)
+
+prepare-recovery-challenge uses --checkpoint, --custody-record,
+--custody-hash, --publication-store, --publication-hash,
+--signing-policy-hash, --exercise-ref and --destination. The verifier
+independently pins the current local publication and exact v2 custody record.
+In an isolated public-only GnuPG home, it generates three independent
+random 256-bit challenges and encrypts each through the exact two-key
+pair, with the existing single-recipient AES256/MDC profile. A signing-only
+or unusable encryption key cannot generate the challenge. The manifest
+binds the exercise, current publication, custody, random challenge ID,
+pair fingerprints and ciphertext/response commitments. No plaintext
+challenge is written during preparation.
+
+Each outer custodian runs unwrap-recovery-challenge with checkpoint,
+challenge directory, independently communicated challenge-hash, pair,
+gpg-home and destination. The inner custodian runs respond-recovery-challenge
+with the same arguments plus input pointing to the verified inner ciphertext.
+Return response-0.json, response-1.json and response-2.json to the verifier.
+verify-recovery-challenge requires the preparation pins and exercise reference,
+challenge/hash, responses directory and exclusive destination receipt.
+It refuses missing, altered or swapped responses and stale local head pins.
+All three pair responses must match; no real institutional archive is
+opened by this exercise.
+
+This is a trusted-challenger, exercise-specific decryption capability
+test, not a publicly transferable proof of private-key possession:
+the preparer knows the plaintext challenges and must not disclose them.
+A response can be copied after disclosure. Independently distribute a new
+challenge pin for each exercise; no trusted timestamp or global single-use
+registry is provided. Separate custodians and identity/authority reviews
+are external. No actual archive recovery, legal acceptance or authority
+activation is established.
+
+
+## Governed synthetic recovery exercise acceptance (candidate)
+
+accept-recovery-exercise requires the challenge verification inputs except destination, plus --decision, --decision-hash, --expected-previous-decision (zero for an empty register), and repeated --acceptance-signature. The exact signed v1 decision fields are version, purpose=oci-recovery-exercise-acceptance, checkpoint, sequence, previousDecisionHash, publicationHash, signingPolicyHash, custodyHash, challengeHash, challengeId, exerciseRef, receiptHash, authorityRef, reviewEvidenceRef and scope=synthetic-three-pair-capability-only. Current policy quorum signs exact bytes. The tool reconstructs the receipt from actual challenge responses, pins the current publication under BEGIN IMMEDIATE, rechecks the terminal policy proof and retains exact synthetic evidence and signatures in an immutable local chained register. Each challenge hash, random ID and exercise reference is single-use within this register. inspect-recovery-exercise takes the same inputs; its expected-previous-decision must be the independently pinned latest accepted decision, matching the inspected decision. Any publication change invalidates current inspection, conservatively requiring a new exercise. Older records remain historical. No distributed single-use guarantee, independent trusted timestamp, actual archive recovery or legal/institutional operational acceptance. Register export/replay is not implemented; do not claim reconstruction of current exercise acceptance from an ordinary publication transport. Trusted local filesystem and independent current pins required.
+
+
+## Integrated closeout candidate
+
+Use scripts/oci/continuity-closeout.py in isolated Python mode. export-exercises and replay-exercises independently recheck retained challenge responses and current-at-event policy signatures against an independently reconstructed and pinned publication journal. The output is an exclusive candidate sidecar, not an active exercise register. verify-archive-exercise checks all three restored directories against the exact current custody/catalog and independently pinned archive manifest; it does not prove decryption provenance or observe disconnected operations. pack-segments/unpack-segments implement bounded 4 MiB per-segment integrity checked candidate transport (up to 4 GiB, 1024 segments, 20000 files); not a journal capacity increase, release authorization or encryption. verify-timestamp checks RFC3161 response against exact evidence and separately pinned TSA CA; no historical signer-validity claim. Original epoch convergence proofs and publication history must still accompany the separate candidate transports. See integrated acceptance matrix. No live institutional activation.
+
+
+### Integrated epoch disclosure profile
+
+The package root has exactly package.json, left/, right/, epoch/ and proofs/. package.json is independently pinned and contains version=1.0.0, purpose=oci-complete-epoch-evidence, checkpoint, pins (EPOCH_PINS in continuity-closeout.py), mandateRef and previousRegistryPins (left/right nullable pins). Copy the original branch and epoch transports and exact convergence dossier proof files into their named directories, excluding SQLite and receipts. pack-segments binds complete package bytes. seal-epoch requires the independently pinned package and segment index, signed exact scope=complete-epoch-evidence grant, recipient identity/purpose and independently pinned current signed revocation checkpoint (plus predecessor when applicable). Full constitutional replay precedes encryption. Every segment and private header (including grant, proof and plaintext index) are encrypted to the exact designated recipient. open-epoch independently pins the encrypted index and grant/revocation/package/segment hashes, decrypts exact segments, verifies all original governance and retirement evidence and refuses stale supplied revocation disposition before exclusive candidate output. No actual transfer, distributed freshness or legal authority. The recipient needs protected private staging; no secure deletion guarantee. No automatic creation of a live release registry. The exercise register sidecar and actual archive are separate evidence components; do not silently import them.
+
+
+### Timestamp-bound historical verification and actual archive rehearsal
+
+verify-timestamped-signatures additionally requires checkpoint, signed-event, signing-policy, signing-public-keys and repeated signature. The exact timestamped evidence JSON binds checkpoint, eventHash, policyHash, publicKeysHash and ordered signatureHashes under purpose oci-timestamped-signature-evidence. The independently pinned RFC3161 response and TSA CA must verify; only its authenticated time is passed to the detached GnuPG verifier, with signature creation timestamps no later than that time. Synthetic TSA positive and real signature-set tests added. This is validation under the supplied metadata, not knowledge of undisclosed revocation/compromise, legal authority or historical truth. The actual archive rehearsal test creates a synthetic encrypted archive, deletes its original plaintext bundle, decrypts all three pairs using separate local keyrings, and verifies exact restored bytes against signed custody/publication pins. A real institution-run disconnected exercise remains outstanding.
+
+
+### Governed register adoption and post-seal revocation updates
+
+adopt-exercises takes replay-exercises inputs plus previous-exercise-hash, adoption/hash and two or three adoption-signature files. Signed adoption binds exact checkpoint, publication, policy, nullable epoch, previous and new register heads, transport hash, authority reference and scope=verified-exercise-register-only. The source is backed up under a pinned read snapshot, the incoming register independently replayed, exact local prefix preserved, all new rows and signed adoption proof committed into an exclusive candidate copy. It refuses stale/competing prefixes and does not replace the original or activate any distributed authority. The latest exercise must match the current publication.
+
+open-current-epoch takes open-epoch inputs plus independently authenticated current-revocation-hash; if it differs from the sealed checkpoint, provide revocation-updates directory with index.json (version, purpose=oci-epoch-revocation-updates, previousHash, ordered checkpoints) and 0001/... checkpoint.json with two/three signatures. Every successor must be contiguous and preserve all grants and revocations. The terminal pin must match and the grant must remain unrevoked. Retain the exact update evidence and decoded header in the private output. This cannot prevent a recipient already holding ciphertext from decrypting it outside the tool or prove global freshness.
+
+capacity-report requires checkpoint, publication-store, publication-hash, signing-policy-hash and exclusive destination. Reports sequence, physical and retained evidence headroom; review thresholds at 75% and 90% are conservative engineering defaults, not a guarantee of safe append. Live rollover is still open; no pruning or limit override.
+
+
+### Signed first-generation storage rollover (candidate)
+
+rollover-epoch requires checkpoint, previous-transport (segmented complete original epoch package), previous-package-hash, previous-transport-hash, previous-journal (quiescent exact SQLite snapshot), previous-journal-hash, rollover/hash, repeated rollover-signature, epoch-genesis directory/hash and exclusive destination. The signed v2 oci-storage-generation-rollover instrument binds the previous epoch/genesis/publication/package/transport/journal hashes, unchanged current signing policy and selected custody state, independently reconstructed retired signing/recovery fingerprints and identity inventory, blanket prior grant/mandate/exercise invalidation and authorityRef. Original constitutional proof replay is mandatory; exact archived publication evidence must match that replay. The current policy quorum signs the instrument and separately signs new genesis using oci-epoch:<rollover hash>. The resulting new journal has a fresh bounded sequence and storage budget, preserves prior retirement/identity restrictions, and imports no active auxiliary registers. The entire prior database (including auxiliary rows, not independently reverified) and original proof package remain archived; never overwrite the prior database. replay-rollover-epoch accepts the same original proof and signed rollover inputs with epoch-transport/index/genesis/final publication/final policy pins instead of a genesis directory. Reconstructs the new journal without its originating database. This first-generation profile requires complete declared recovery identity coverage and a bounded original epoch package. Repeat rollover and integrated sealed disclosure of rolled epochs are not yet supported. The output is a candidate, not a live authority pointer switch. Source quiescence and independent pins remain mandatory.
+
+
+### Repeatable storage generations and rolled-epoch disclosure
+
+The complete epoch package verifier also accepts purpose=oci-rolled-epoch-evidence, version=1.0.0, checkpoint and exact pins object (ROLLED_PINS). Root contains package.json, prior-transport/ (exact independently pinned segmented parent package), prior.sqlite (exact archived parent journal), proofs/ (rollover.json and contiguous rollover-signature-1.sig through 2 or 3), and epoch/ (new epoch transport). Recursive replay verifies every parent against the original constitutional package, never trusting archived receipts. The signed rollover's parent package/transport/journal hashes, terminal policy, custody, retirement and new genesis are checked at each generation. Existing rollover-epoch/replay-rollover-epoch accept this package as parent; seal-epoch/open-epoch/open-current-epoch use the same strict package verifier and bind authorization to the new terminal epoch. A bounded maximum of eight nested rollovers, existing 4 GiB/1024 segment and per-journal limits apply; no unlimited growth claim. Prior registers remain archived, not active or independently requalified. No live pointer switch or external acceptance.
+
+
+### Governed local generation switch
+
+switch-generation takes checkpoint, previous-journal, successor-journal (same private directory, quiescent SQLite DELETE mode), complete successor package/hash, switch/hash, and two or three switch-signature files. The exact oci-local-generation-switch decision binds both epoch/genesis/publication/policy/journal hashes, successor package hash, successor filename and authorityRef. The successor must be a fully replayed signed rollover from the exact predecessor snapshot, at its genesis and without auxiliary registers. The previous policy signs the instrument. Under both local write locks, exact snapshot pins are checked again; the immutable successor record and retirement insert fences commit atomically in the old journal. Supported publication, release, revocation, challenge, managed recovery, exercise acceptance and adoption APIs refuse the retired journal. Historical evidence reads remain available. resolve-generation starts from an independently retained root journal and epoch/genesis pins and requires terminal epoch/genesis/publication/policy and final switch hash; traverses signed successor records, verifying predecessor policy and successor constitutional boundary. Relative same-directory filenames only, bounded traversal. This is local routing, not remote fencing of copied databases, distributed consensus or a guarantee against previously disclosed keys. The new journal already exists before switch and is not inherently prevented from being used outside the managed workflow. Do not expose it to operational writers until governed switch. Historical archived snapshot before switch remains immutable; post-switch routing evidence is separate. audit-historical-exercises checks exact historical exercise receipts and signatures against retained event policies; it asserts no current qualification and does not requalify release/adoption registry proofs.
+
+
+### Portable generation route and auxiliary registry audit
+
+export-generation-route takes the same independently pinned root/terminal route parameters as resolve-generation, plus complete terminal package/hash and exclusive destination. It verifies the live route, snapshots exact switch decision/proof bytes, independently replays the terminal constitutional package, walks every archived predecessor back to the pinned root, and writes a portable JSON route. verify-generation-route takes the same package and terminal/root pins, route/hash and exclusive receipt destination (no live root journal needed). Each switch proof must match the archived predecessor publication's policy and public ring, exact predecessor archive hash and successor constitutional genesis; missing, substituted or competing links are refused. Current successor package reconstruction is not proof of the original switch-time package or exact historical successor database bytes. No route activation, distributed freshness or exclusivity.
+
+prepare-auxiliary-inventory produces an explicit deterministic inventory of table presence, release grants/revocations, exercise decisions and adoption proofs from a pinned journal snapshot. An independently retained inventory hash is required by audit-auxiliary-registers (same publication/epoch/policy pins). The audit verifies every exact historical signature proof against the retained event's policy/public ring, recomputes the legacy release transport commitment from the exact event prefix, checks grant/revocation pairing, replays all exercise evidence and recomputes adoption transport commitments and non-overlapping adopted prefixes. Missing rows, invalid proof bytes and incorrect commitment are refused. Legacy release grant audit is scoped to ordinary publication transports, not external epoch disclosure decisions which are not registered here. Empty inventory is not global proof of absence; caller must independently authenticate its expected inventory pin and publication history. Signature verification uses available key metadata, not independently proven historical revocation truth. No historical record becomes operationally current, and no database mutation is performed.
+
+
+### Monotonic read-only replica observation witness
+
+init-replica-witness exclusively creates a local witness database. admit-replica-observation and compare-replica-observation require the portable route/package and independent root/terminal pins, exact observation/hash, independently retained expected-witness-hash, governance-proof (base64 JSON array containing exact terminal policy/public ring and 2–3 detached signatures), replica-public and replica-signature. Observation purpose oci-replica-observation binds sequence, previous witness hash, package/route/root/terminal/switch pins, historyHash (canonical JSON ordered epoch, publication and switch tokens recomputed from complete route), replicaRef/key/public hash, authorityRef and scope=verified-read-only-replica. Current institutional quorum and the separate designated primary replica key sign the same exact bytes; replica key cannot overlap known recovery, reserved, retired or active governance identities. Single-key verification is confined to replica possession and never used for institutional quorum. The witness compares verified flattened history under transaction CAS, refuses stale/divergent appends, maintains local immutable reference/key mapping, and retains proof bytes. Comparison is read-only and returns divergence without choosing a winner. No writer admission, leases, consensus, remote fencing or global freshness; observation does not establish that a live replica possesses a database or exclusive custody. A trusted witness filesystem and independently retained witness head remain necessary. Historical witness read validates hashes and monotonic structure, not complete historic signature replay. Observation count bounded at 1000 and journal size at 128 MiB.
+
+
+### Portable replica witness and divergence quarantine
+
+quarantine-replica-conflict takes the same inputs as admit-replica-observation, fully verifies both the incoming route and observation signatures, requires divergence from the retained witness history and atomically stores one immutable conflict row under the current witness-head CAS. No accepted head advance; subsequent admission/quarantine attempts refuse until independent adjudication outside this profile. Read-only comparisons still report quarantine state. Existing witness databases without the conflict table are supported; it is created transactionally on first quarantine. No automatic conflict selection or unfreeze, no remote fencing.
+
+export-replica-witness takes checkpoint, witness, expected-witness-hash, expected-conflict-hash (zero only if independently established absent), evidence-vault and exclusive destination. The private evidence vault contains packages/<packageHash>/ with the complete epoch package and routes/<routeHash>.json for every retained observation and conflict. It must be preserved independently; witness export does not duplicate packages. All retained observations and the conflict are fully reverified by reconstruction in a private staged witness before export. index.json pins ordered observation, history and proof hashes, the accepted witness head and optional conflict, with exact folders 0001 onward and optional conflict/. replay-replica-witness takes checkpoint, evidence-vault, transport/hash, expected-witness-hash, expected-conflict-hash and exclusive destination; it revalidates all original constitutional and routing proofs, institutional and replica signatures, monotonic CAS, identity mapping and quarantine semantics before publishing a new candidate witness. Requires both independent head and conflict pins; no global absence or freshness proof. Export excludes the underlying vault and may contain sensitive evidence; keep private or separately authorize encrypted disclosure. No write-authority admission, historical signature-time truth or external operational acceptance.
+
+
+### Independent replica conflict adjudication
+
+adjudicate-replica-conflict takes checkpoint, evidence-vault, transport/hash, expected-witness-hash, expected-conflict-hash, exact decision/hash, independently pinned adjudicator-policy/hash, adjudicator-public-keys, two or three adjudicator-signature files, independently established mandate-ref and exclusive destination. Both branches and all accepted observations are replayed cryptographically from the quarantined witness transport and original vault. Exact signed oci-replica-conflict-adjudication fields bind checkpoint, witness/conflict/transport/policy hashes, mandateRef, incidentRef, authorityRef, classification, commonEntryCount/commonHistoryHash, ordered retained/competing branch descriptors, selectedObservationHash, priorReplicaKeys, replicaDisposition=invalidate-all-prior-admissions and scope=historical-selection-only. Classification distinguishes identical constitutional publication paths with competing switch signatures (routing-only) from substantive constitutional divergence. The independent panel must have three primary keys separate from all known branch/recovery/reserved/retired and observed replica identities, conservatively including unused identities in retained public keyrings. Two or three independent signatures over exact decision required. Preserve both histories in a reconstructed still-quarantined witness and retain exact independent panel proof, decision and receipt. Reverify from original transport/vault; receipt alone not proof. No automatic unfreeze, old admission import, active writer or new witness authorization. Substantive constitutional divergence requires fresh convergence; routing-only selection requires fresh governed replica admission before operation. The mandate's external legal/institutional legitimacy is not established by an opaque reference or signature alone.
+
+
+### Routing-only post-adjudication successor witness
+
+create-successor-witness takes all original adjudicate-replica-conflict inputs, plus succession/hash, two or three succession-signature files, genesis-observation/hash, genesis-governance-proof, genesis-replica-public and genesis-replica-signature, and exclusive destination. Replays the original quarantined witness and independently signed adjudication; only routing-only disputes qualify. The independent panel signs exact oci-post-adjudication-witness-succession bytes binding adjudication, predecessor head/conflict/transport, selected observation/history/route/package/publication/policy, exact new genesis observation hash, all retired replica keys and complete retained replica identity rows, authorityRef and scope=fresh-read-only-witness. New genesis is sequence one, zero previous witness hash, exact selected route, signed by selected governance quorum and a fresh replica identity separate from retired replica keys and adjudicator signers. New immutable boundary stored with proof; old quarantine remains unchanged. All subsequent admit/compare/quarantine operations against this successor require independently retained --expected-succession-hash and refuse prior replica identity families. Existing ordinary witnesses require zero succession pin. Re-running original inputs reconstructs successor genesis. Ordinary witness export refuses a successor to avoid dropping its boundary; generalized successor export/replay, further successor adjudication and substantive convergence remain open. No write authority, global freshness, external activation or legal mandate proof.
+
+
+### Portable post-adjudication successor histories
+
+export-successor-witness and replay-successor-witness require every original create-successor-witness input (including original predecessor witness transport, independent adjudication and panel proof, signed succession and fresh genesis), plus successor-head-hash and successor-conflict-hash. Export takes successor-witness; replay takes successor-transport and successor-transport-hash. The v1 oci-successor-witness-transport index binds exact succession hash and proof hash, adjudication and predecessor transport hashes, ordered observation/history/proof commitments and optional terminal conflict. Reconstruct the original successor genesis and boundary from authenticated evidence, compare exact first row and proof, replay every later observation and conflict through the succession-aware admission path, publish exclusive output only after all checks. No ordinary-format downgrade or predecessor omission. Genesis dossier and original evidence vault remain necessary; no claim of self-contained evidence vault export, repeat successor adjudication, substantive convergence, global freshness, writer authority or external activation.

@@ -544,3 +544,129 @@ At 90ca85cc all seven targeted jobs passed (316 OCI tests). Replay now consumes 
 ## C01.5 — transactional evidence retention and transport generation
 
 At 68b8701b all seven targeted jobs passed (324 OCI tests). Normal publish snapshots the exact inputs before verification; publication and bounded immutable evidence rows commit together. Replay also retains original evidence. Export reads a pinned snapshot, rejects missing or altered retained bytes, creates an exclusive directory and writes the index last. Eight additional real-GnuPG/integration cases (332 targeted inventory), including normal CLI publication, roundtrip after loss of source transport, evidence-insert rollback and no-clobber. Legacy evidence gaps require verified reconstruction. Export authorization, historical-time validation, emergency lifecycle integration, external checkpoints, fork adjudication, power-loss qualification and independent acceptance remain open. No production activation or waiver.
+
+
+## C01.5 — local sovereign release authorization candidate
+
+At 8fc5692f, 50/50 cryptographic/evidence cases and custody, lineage, CAS jobs passed; inherited governance/R51–55 running at preparation. Exact complete-package digest compared to retained evidence; current policy signs recipient, purpose, scope, authority reference and current publication. Local immutable registration and revocation, independent package and current state inspection, ten additional real-GnuPG cases (342 targeted inventory). Revocation registry is local and not included in journal replay; no distributed freshness, recipient control, legal authority, encryption or actual disclosure. No production activation or waiver.
+
+
+## C01.5 — recipient-bound encrypted release preparation
+
+At 554efc0d all seven targeted jobs passed (342 OCI tests). Current signed local grant and exact retained transport snapshot verified under a write lock before exclusive ciphertext creation. Exact primary encryption fingerprint, public-only single-key ring, bounded in-memory envelope and existing GnuPG profile. Six real cryptographic cases (348 targeted inventory) include roundtrip, wrong key, secret material, revocation, no-clobber and altered transport. Recipient-side verified opening, subkey profile, distributed revocation, historical-time validation, external authority and independent qualification remain open. No production activation or transfer.
+
+
+## C01.5 — verified recipient-side opening
+
+At 47a83af6 all seven targeted jobs passed (348 OCI tests). Open-release verifies exact ciphertext/recipient/grant/genesis/terminal pins, the signed grant and complete package commitment, then replays the full journal in private staging before exclusive candidate output. Eight real integration cases (356 targeted inventory), including sender database and transport loss, wrong pins/purpose, no-clobber and CLI. No release registry adoption, distributed freshness, trusted historical time, legal authority or production activation. Decrypted staging requires protected storage; cleanup is not secure erasure. Independent acceptance remains outstanding.
+
+
+## C01.5 — recipient staging repair and signed cumulative revocation snapshots
+
+At f443edd4 six jobs passed and signature suite ran 74 tests with three failures/errors caused by missing recursive staging parent creation. Fix f04acb82 creates validated parents; exact-head requalification required. Added unsigned current-registry snapshot preparation and mandatory independently pinned signed snapshot verification for open-current-release. Scope/epoch, sequence, predecessor, cumulative grants/revocations and current grant disposition are checked; historical candidate mode remains unqualified. Seven additional real/integration cases (363 targeted inventory). No automated distribution, external freshness proof, fork adjudication, legal activation or production transfer. Prior independently authenticated pin is an explicit trust assumption.
+
+
+## C01.5 — distributed constitutional fork adjudication candidate
+
+At e8c8609e the dedicated 81-case signature job passed along with quorum, encryption, lineage and CAS; inherited governance and R51–55 still running at preparation. Added independently replayed two-branch adjudication dossier with exact package/terminal pins, common nonempty prefix, separate pre-established adjudicator policy/mandate, disjoint declared historical fingerprints and refusal of selected compromised recovery keys. Both journals and signed decision preserved; no automatic adoption or release-state merge. Seven real GnuPG integration cases raise targeted inventory to 370. Actual convergent authority event, all-branch inventory completeness, release reconciliation, historical key retirement/time and independent acceptance remain open. No production activation or waiver.
+
+
+## C01.5 — governed post-fork convergence charter
+
+At 5587aca2 all seven targeted jobs passed (370 OCI tests). Added converge-fork: replays both branches and adjudication, checks independently pinned signed branch revocation snapshots, binds union of declared grant hashes, known historical signing/recovery retirement and selected custody state, requires fresh disjoint new policy and adjudicator/new-policy signature quorums on exact charter. Eight new integration cases (378 targeted inventory). Candidate dossier only; no automatic activation, obligation resolution, grant enforcement or distributed freshness claim. Activation protocol, all-branch completeness, historical signer retirement enforcement/time and independent acceptance remain open.
+
+
+## C01.5 — constitutionally governed local authority epoch candidate
+
+At 3926b7ab all seven targeted jobs passed (378 OCI tests). Added create-authority-epoch, with independently reverified convergence dossier, exact new-policy signed epoch genesis and immutable charter/genesis boundary. Enforces known prior-key retirement across subsequent signing roles and new/active recovery records at append and structural replay. Reserved genesis marker refused by legacy journal. Standard export refuses epoch store pending dedicated portable profile; no grant/mandate imports. Eight new integration cases (386 targeted inventory). No external activation, legal authority or distributed freshness; local trusted filesystem, historical-time validation, general retirement accumulation and independent acceptance remain outstanding.
+
+
+## C01.5 — portable constitutional epoch replay candidate
+
+At 423791bd all seven targeted jobs passed (386 OCI tests). Dedicated epoch export requires exact constitutional/genesis/terminal pins and retains evidence; dedicated replay re-verifies all original convergence proofs and reconstructs genesis plus subsequent events under local retirement restrictions. Optional same-epoch prefix verification, legacy downgrade refusal, exclusive dossier and no sender epoch database dependency. Eight integration cases (394 targeted inventory). Original convergence inputs must accompany the separate epoch transport; no authorization, release-state migration, global activation, historical-time proof, continuous retirement accumulator or independent acceptance. No production change or waiver.
+
+
+## C01.5 — continuous epoch fingerprint retirement
+
+At 884a93f7 all seven targeted jobs passed (394 OCI tests). Epoch journal reconstructs active, reserved and cumulatively retired fingerprint sets at append and replay, including ordinary succession, emergency activation, abandoned/revoked/expired reservations and custody retirements. Prevents new policy hash or cross-role recovery bypass. Six additional real GnuPG integration cases (400 targeted inventory). Legacy non-epoch journal remains unchanged; primary fingerprint equality only, subkey aliases and historical-time proof remain outstanding. No production activation or waiver.
+
+
+## C01.5 — known public-key identity equivalence
+
+At 764eff19 dedicated 118-case signature qualification passed; inherited governance jobs still running at preparation. GnuPG public-only keygrip and primary/subkey ownership inventory, all declared signer presence, cross-bundle alias and reparenting refusal, known cross-role checks during epoch replay and recipient encryption. Six new cases (406 targeted inventory), including real recovery subkey of a signer and deterministic collision cases. Missing historical recovery public material and pre-epoch aliases outside supplied rings are not proven distinct; complete signed identity evidence, historical-time proof and independent acceptance remain open. No production change or waiver.
+
+
+## C01.5 — signed complete declared recovery identity evidence
+
+At a6bf2a8c all seven targeted jobs passed (406 OCI tests). Added custody v2 exact bounded public recovery metadata, cumulative active/retired coverage, three distinct primary families, no version downgrade and cross-role checks. Convergence charter v2 independently recomputes complete declared branch recovery identities and exact inventory; strict epoch seeds retained aliases and requires v2 new custody records. Six integration cases (412 targeted inventory). Legacy v1 remains incomplete, no proof of human independence, possession, encryption capability, historical time, hidden branches or external authority. No production change or waiver.
+
+
+## C01.5 — synthetic recovery capability challenge
+
+At c361c0e4 dedicated 130-case signature suite passed; inherited governance jobs running at preparation. Added fresh random encrypted challenge for all three exact recovery pairs against independently pinned current publication and v2 custody evidence. Separate outer/inner decryption, exact response commitments, no private-key sharing, bounded exclusive receipt. Eight new real-GnuPG cases (420 targeted inventory), including sign-only key, wrong key, missing/swapped response and wrong pins. Trusted challenger can know plaintext; no proof of distinct humans, trusted time, global single use, actual archive recovery or authority activation. No production change or waiver.
+
+
+## C01.5 — governed recovery exercise acceptance
+
+At 202a6f00 six jobs passed including the 138-case signature suite; R51–55 still running at preparation. Added current-quorum signed local chained exercise acceptance, exact evidence reconstruction and preservation, single-use challenge hash/ID/exercise reference, CAS and current-only inspection. Eight real integration cases (428 targeted inventory). Publication change invalidates current qualification. Local-only register; portable reconciliation and independent operational review, actual archive recovery, trusted time and distributed single-use remain outstanding. No production change or waiver.
+
+
+## Integrated closeout engineering batch
+
+At 1429766b six jobs passed including 146-case signature suite; final inherited contract job running at preparation. Implemented portable independently verified exercise sidecar, three-restoration byte qualification, bounded segmented transport and RFC3161 evidence timestamp verification primitive; added six cases (434 targeted inventory). These are candidate controls, not closure of integrated epoch disclosure, historical key validity or journal capacity. External acceptance remains mandatory. See integrated closeout matrix for explicit remaining work and nonclaims.
+
+
+Integrated batch addition: self-contained epoch constitutional package, signed exact segment scope/recipient authorization and signed revocation check; bounded encrypted header and segments, independent receiver replay, known recipient-role separation. Three real integration cases (437 targeted inventory). No transfer, global freshness, live grant registry adoption or external acceptance.
+
+
+Integrated batch qualification additions: real synthetic RFC3161 TSA, timestamp-bound signature-set verification and actual three-pair encrypted archive restoration after original bundle deletion. Three additional cases (440 targeted inventory). Timestamp validation is bounded to supplied historical metadata and independently pinned trust; no compromise/authority truth or current validity. Full live journal rollover and independent operational acceptance remain open.
+
+
+## Integrated closeout follow-through
+
+At d2c5f224 all seven jobs passed (440 targeted OCI tests; run 50706177868). Added signed exercise-register adoption to an exclusive pinned journal copy, exact prefix and current policy verification, independent receiver current revocation chain, and nonmutating capacity reporting. Seven additional cases (447 candidate inventory). Live capacity rollover and external adoption remain outstanding; no destructive operation or authority waiver.
+
+
+## Storage-generation rollover candidate
+
+At 396dfb84 six jobs including 165-case signature suite passed at preparation; inherited UI contract pending. Added signed first-generation rollover from a fully replayed original epoch with pinned exact prior database, complete archived proof, retirement/identity continuity, separate signed genesis and fresh bounded journal. Prior grants/mandates/exercises invalidated in the new candidate, archived rather than destroyed. Five additional cases (452 targeted inventory). Repeat rollover, rolled-epoch sealed disclosure, external activation, auxiliary archive verification and live replica switch remain open. No production change or waiver.
+
+
+## Multi-generation constitutional replay and disclosure
+
+Added exact rolled-epoch package profile, bounded recursive verification to original fork convergence, second rollover and same recipient-bound seal/open path including independently pinned current revocation. Five additional integration cases (457 targeted inventory). Eight-generation recursive bound and existing segment/byte limits intentionally enforced. No claim of unlimited rollover, historical auxiliary registry acceptance, external freshness, or live replica activation. Prior exact-head CI was still running at preparation; confirm before reporting qualification.
+
+
+## Local governed generation activation and historical exercise review
+
+At ee69aef2 all seven jobs passed (457 targeted OCI tests). Added signed successor record and atomic old-generation fencing, same-directory snapshot locks, complete successor package replay, independent root-to-terminal resolution and historical exercise proof requalification. Six additional cases (463 targeted inventory). No external activation or distributed exclusivity; old offline copies and out-of-band private-key operations cannot be remotely fenced. Candidate must be held privately before switch; full release/adoption auxiliary proof audit and portable routing evidence remain open. No production change or waiver.
+
+
+## Portable routing and historical auxiliary reconciliation
+
+At 67bfc3f3 all seven jobs passed (463 targeted OCI tests; run 50709329895). Added portable signed root-to-terminal generation route, independent recursive constitutional replay and exact predecessor archival hash checks, plus pinned historical registry inventory and full retained release/revocation, exercise and adoption proof verification. Seven additional cases (470 targeted inventory). Historical successor SQLite bytes/original switch-time package, global registry completeness, epoch disclosure registry outside retained legacy rows, distributed exclusivity and external acceptance remain unproven. No production activation or waiver.
+
+
+## Monotonic replica observation candidate
+
+Added local signed read-only replica observation witness with current quorum plus distinct primary replica possession proof, complete package/route replay, immutable CAS chain and prefix/divergence classification. Five additional cases (475 candidate tests). No distributed writer authorization, remote fencing, global freshness, historical witness proof replay or external acceptance. Previous exact-head qualification must be checked before publication of candidate.
+
+
+## Portable witness replay and conflict containment
+
+Historical reconciliation 7d81caba passed seven jobs (470 targeted tests). 5412d998 advanced to release candidate for qualification. Added complete historical witness proof replay from hash-addressed package/route vault, exact portable registry reconstruction and independently pinned immutable divergent observation quarantine; freeze further admission, preserve comparison, no automatic winner or unfreeze. Six additional cases (481 targeted inventory). Separate evidence vault required; no global freshness, write authorization, distributed consensus or institutional acceptance. Previous candidate CI must finish before advancing branch.
+
+
+## Independent replica conflict adjudication candidate
+
+5412d998 passed all seven qualification jobs (475 targeted tests). 023a9996 advanced for exact-head qualification. Added independent-quorum disposition of a cryptographically replayed quarantine, exact signed branch/common prefix/selection, conservative panel identity separation and archived prior replica admissions. Five additional cases (486 targeted inventory). Both histories remain preserved and quarantine unchanged; no new witness activation, substantive convergence, distributed writer authority or external mandate acceptance. Prior candidate CI must finish before branch advance.
+
+
+## Routing-only post-adjudication witness succession candidate
+
+023a9996 passed all seven jobs (481 targeted tests), fffb038e advanced for qualification. Added independently panel-signed successor boundary, exact selected route and fresh governance/replica-signed genesis, cumulative prior replica identity refusal under independent succession pin, exclusive preserved old adjudication and new witness. Five additional cases (491 targeted inventory). Ordinary successor export refuses rather than strip boundary; generalized successor transport, substantive convergence and distributed write authority remain open. No external activation or waiver.
+
+
+## Portable successor witness history candidate
+
+fffb038e passed seven jobs (486 targeted tests); 11bed553 advanced for exact-head qualification. Added dedicated successor transport/export/replay retaining succession boundary, revalidating complete original adjudication and fresh genesis, exact suffix and optional quarantine replay. Five additional cases (496 targeted inventory). Independent predecessor transport/vault and signed original inputs still required. Ordinary witness export still refuses successor. No repeat successor adjudication, substantive constitutional convergence, distributed write authority or external acceptance. Prior exact-head CI must finish before branch advance.
