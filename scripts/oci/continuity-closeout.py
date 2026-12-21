@@ -1724,7 +1724,7 @@ def replay_replica_witness(args,checkpoint):
             "historicalProofsReverified":True,"writeAuthorityGranted":False,"externalFreshnessVerified":False}
 
 
-def adjudication_branch(args,checkpoint,row,root):
+def adjudication_branch(args,checkpoint,row,root,details=None):
     digest,raw,stored,proof,proof_hash=row
     witness_row_descriptor(row)
     event=replica_fields(raw,checkpoint)
@@ -1762,6 +1762,7 @@ def adjudication_branch(args,checkpoint,row,root):
                 "historyHash":event["historyHash"],"epochHash":event["epochHash"],
                 "publicationHash":event["publicationHash"],"signingPolicyHash":event["signingPolicyHash"],
                 "switchHash":event["switchHash"]}
+    if details is not None:details.update(verified)
     return descriptor,verified["history"],identities,blocked
 
 
@@ -1905,6 +1906,103 @@ def adjudicate_replica_conflict(args,checkpoint,successor_parent=None):
         for name in ("quarantined.sqlite","policy.json","public.gpg","decision.json",*[path.name for path in paths]):
             os.link(root/name,args.destination/name)
         core.write_exclusive(args.destination/"receipt.json",core.json_bytes(receipt))
+        return receipt
+
+
+def constitutional_registry(args,checkpoint,side,descriptor,details,root):
+    raw=pin(core.read_regular(getattr(args,side+"_registry"),q.MAX_REVOCATION_CHECKPOINT),
+            getattr(args,side+"_registry_hash"))
+    anchor=descriptor["publicationHash"];policy_hash=descriptor["signingPolicyHash"]
+    snapshot=q.parse_revocation_checkpoint(raw,checkpoint,anchor,policy_hash)
+    # First independently pinned registry checkpoint only. Do not claim a
+    # later checkpoint is a complete chain without its historical proof.
+    q.check_revocation_predecessor(snapshot,None,None,checkpoint,anchor,policy_hash)
+    proof=core.read_regular(getattr(args,side+"_registry_proof"),1024*1024)
+    verify_event_proof(raw,proof,checkpoint,details["publication"],details["evidence"],policy_hash)
+    core.write_exclusive(root/(side+"-registry.json"),raw)
+    core.write_exclusive(root/(side+"-registry-proof.json"),proof)
+    return {"observationHash":descriptor["observationHash"],"registryHash":core.sha(raw)},set(snapshot["grants"])
+
+
+def constitutional_reconvergence(args,checkpoint):
+    """Signed reconvergence charter candidate; never create or activate a writer."""
+    raw=pin(core.read_regular(args.charter,core.MAX_CHECKPOINT),args.charter_hash)
+    event=core.parse_json(raw)
+    core.require(core.exact(event,"version purpose checkpoint adjudicationHash witnessTransportHash commonHistoryHash branches selectedObservationHash selectedPublicationHash selectedCustodyHead selectedHistoryHash selectedResolutionHash registryCheckpoints invalidatedGrantHashes excludedPriorKeys excludedPriorIdentities incomingPolicyHash mandatesDisposition releasesDisposition exercisesDisposition replicasDisposition obligationsReviewRef authorityRef scope")
+                 and event["version"]=="1.0.0" and event["purpose"]=="oci-witness-constitutional-reconvergence"
+                 and event["checkpoint"]==q.checkpoint_pin(checkpoint)
+                 and event["adjudicationHash"]==args.decision_hash and event["witnessTransportHash"]==args.transport_hash
+                 and event["incomingPolicyHash"]==args.incoming_policy_hash
+                 and all(event[name]=="invalidate-all-prior" for name in ("mandatesDisposition","releasesDisposition","exercisesDisposition","replicasDisposition"))
+                 and core.ref(event["obligationsReviewRef"]) and core.ref(event["authorityRef"])
+                 and event["scope"]=="new-constitution-candidate-only")
+    parent=getattr(args,"predecessor",None)
+    with tempfile.TemporaryDirectory(prefix=".oci-constitutional-reconvergence-",dir=args.destination.parent) as directory:
+        root=Path(directory);dossier=root/"adjudication";store=dossier/"quarantined.sqlite"
+        result=adjudicate_replica_conflict(SimpleNamespace(**{**vars(args),"destination":dossier}),checkpoint,successor_parent=parent)
+        core.require(result["classification"]=="constitutional-divergence")
+        decision=core.parse_json(pin(core.read_regular(dossier/"decision.json",core.MAX_CHECKPOINT),args.decision_hash))
+        if parent is None:
+            rows,conflict=witness_snapshot(SimpleNamespace(**{**vars(args),"witness":store}),checkpoint)
+            inherited=();excluded=set()
+        else:
+            rows,conflict,_=successor_snapshot(parent,checkpoint,store)
+            inherited,excluded=successor_exclusions(store,checkpoint,parent.succession_hash)
+        facts,identities,blocked=adjudication_facts(args,checkpoint,rows,conflict,root)
+        identities=signatures.merge_identities(core,identities,inherited);blocked.update(excluded)
+        core.require(event["commonHistoryHash"]==facts["commonHistoryHash"] and event["branches"]==facts["branches"]
+                     and event["selectedObservationHash"]==decision["selectedObservationHash"])
+        panel,panel_public=signatures.load_policy(core,q.fingerprint,q.checkpoint_pin,
+            SimpleNamespace(signing_policy=dossier/"policy.json",signing_policy_hash=args.adjudicator_policy_hash,
+                            signing_public_keys=dossier/"public.gpg"),checkpoint,sorted(blocked))
+        identities=signatures.merge_identities(core,identities,signatures.public_identities(core,panel_public))
+        blocked.update(panel);blocked.update(owner for owner,_,_ in identities)
+        core.require(event["excludedPriorKeys"]==sorted(blocked)
+                     and event["excludedPriorIdentities"]==[list(row) for row in identities])
+        registries=[];grants=set();selected=None
+        for side,row in (("left",rows[-1]),("right",conflict)):
+            details={};descriptor,_,_,_=adjudication_branch(args,checkpoint,row,root,details)
+            registry,known=constitutional_registry(args,checkpoint,side,descriptor,details,root)
+            registries.append(registry);grants.update(known)
+            if descriptor["observationHash"]==event["selectedObservationHash"]:
+                selected=core.parse_json(details["publication"])
+                core.require(event["selectedPublicationHash"]==descriptor["publicationHash"])
+        core.require(selected is not None and event["registryCheckpoints"]==registries
+                     and event["invalidatedGrantHashes"]==sorted(grants)
+                     and all(event[target]==selected[source] for target,source in (
+                         ("selectedCustodyHead","custodyHead"),("selectedHistoryHash","historyHash"),
+                         ("selectedResolutionHash","resolutionHash"))))
+        policy=pin(core.read_regular(args.incoming_policy,core.MAX_CHECKPOINT),args.incoming_policy_hash)
+        public=core.read_regular(args.incoming_public_keys,signatures.MAX_KEYRING)
+        core.write_exclusive(root/"incoming-policy.json",policy);core.write_exclusive(root/"incoming-public.gpg",public)
+        incoming,keys=signatures.load_policy(core,q.fingerprint,q.checkpoint_pin,
+            SimpleNamespace(signing_policy=root/"incoming-policy.json",signing_policy_hash=args.incoming_policy_hash,
+                            signing_public_keys=root/"incoming-public.gpg"),checkpoint,sorted(blocked))
+        all_ids=signatures.merge_identities(core,identities,signatures.public_identities(core,keys))
+        signatures.require_separate_identities(core,all_ids,incoming,blocked)
+        for name,declared,keyring,paths in (("panel",panel,panel_public,args.charter_panel_signature),
+                                            ("incoming",incoming,keys,args.charter_incoming_signature)):
+            core.require(type(paths) is list and 2<=len(paths)<=3)
+            copied=[]
+            for i,path in enumerate(paths,1):
+                copy=root/("%s-charter-%d.sig"%(name,i));core.write_exclusive(copy,core.read_regular(path,signatures.MAX_SIGNATURE));copied.append(copy)
+            signatures.verify_detached(core,keyring,declared,raw,copied)
+        core.write_exclusive(root/"charter.json",raw)
+        receipt={"status":"signed_constitutional_reconvergence_candidate","charterHash":args.charter_hash,
+                 "adjudicationHash":args.decision_hash,"selectedPublicationHash":event["selectedPublicationHash"],
+                 "incomingPolicyHash":args.incoming_policy_hash,"verifiedRegistryCount":2,
+                 "knownGrantInvalidationCount":len(grants),"priorAuthorityExclusionCount":len(blocked),
+                 "bothHistoriesPreserved":True,"priorWitnessRemainsQuarantined":True,
+                 "registryExternalFreshnessVerified":False,"obligationsResolved":False,
+                 "custodyRemediationVerified":False,"newEpochCreated":False,"writeAuthorityGranted":False,
+                 "externalAuthorityActivated":False}
+        args.destination.mkdir(mode=0o700)
+        try:
+            for name,path in tree_files(root):
+                target=args.destination/name;target.parent.mkdir(mode=0o700,parents=True,exist_ok=True);os.link(path,target)
+            core.write_exclusive(args.destination/"receipt.json",core.json_bytes(receipt))
+        except BaseException:
+            shutil.rmtree(args.destination);raise
         return receipt
 
 
@@ -2318,14 +2416,14 @@ def main():
         if mode=="export-replica-witness":sub.add_argument("--witness",required=True,type=Path)
         else:
             sub.add_argument("--transport",required=True,type=Path);sub.add_argument("--transport-hash",required=True)
-    for mode in ("adjudicate-replica-conflict","create-successor-witness","export-successor-witness","replay-successor-witness","adjudicate-successor-conflict"):
+    for mode in ("adjudicate-replica-conflict","create-successor-witness","export-successor-witness","replay-successor-witness","adjudicate-successor-conflict","constitutional-reconvergence"):
         adjudicate=modes.add_parser(mode)
         for name in ("checkpoint","evidence-vault","transport","decision","adjudicator-policy","adjudicator-public-keys","destination"):
             adjudicate.add_argument("--"+name,required=True,type=Path)
         for name in ("expected-witness-hash","expected-conflict-hash","transport-hash","decision-hash","adjudicator-policy-hash","mandate-ref"):
             adjudicate.add_argument("--"+name,required=True)
         adjudicate.add_argument("--adjudicator-signature",required=True,type=Path,action="append")
-        if mode!="adjudicate-replica-conflict":
+        if mode not in ("adjudicate-replica-conflict","constitutional-reconvergence"):
             for name in ("succession","genesis-observation","genesis-governance-proof","genesis-replica-public","genesis-replica-signature"):
                 adjudicate.add_argument("--"+name,required=True,type=Path)
             for name in ("succession-hash","genesis-observation-hash"):adjudicate.add_argument("--"+name,required=True)
@@ -2342,6 +2440,13 @@ def main():
             for name in ("next-decision-hash","next-adjudicator-policy-hash","next-mandate-ref"):
                 adjudicate.add_argument("--"+name,required=True)
             adjudicate.add_argument("--next-adjudicator-signature",required=True,type=Path,action="append")
+        if mode=="constitutional-reconvergence":
+            for name in ("charter","incoming-policy","incoming-public-keys","left-registry","left-registry-proof","right-registry","right-registry-proof"):
+                adjudicate.add_argument("--"+name,required=True,type=Path)
+            for name in ("charter-hash","incoming-policy-hash","left-registry-hash","right-registry-hash"):
+                adjudicate.add_argument("--"+name,required=True)
+            for name in ("charter-panel-signature","charter-incoming-signature"):
+                adjudicate.add_argument("--"+name,required=True,type=Path,action="append")
     for mode in ("create-recursive-successor","export-recursive-successor","replay-recursive-successor"):
         sub=modes.add_parser(mode)
         for name in ("checkpoint","evidence-vault","chain","destination"):
@@ -2366,7 +2471,7 @@ def main():
                     "export-replica-witness":export_replica_witness,"replay-replica-witness":replay_replica_witness,
                     "adjudicate-replica-conflict":adjudicate_replica_conflict,"create-successor-witness":create_successor_witness,
                     "export-successor-witness":export_successor_witness,"replay-successor-witness":replay_successor_witness,
-                    "adjudicate-successor-conflict":adjudicate_successor_conflict,
+                    "adjudicate-successor-conflict":adjudicate_successor_conflict,"constitutional-reconvergence":constitutional_reconvergence,
                     "create-recursive-successor":lambda a,c:recursive_chain_operation(a,c,"create"),
                     "export-recursive-successor":lambda a,c:recursive_chain_operation(a,c,"export"),
                     "replay-recursive-successor":lambda a,c:recursive_chain_operation(a,c,"replay")}[args.mode](args,checkpoint)

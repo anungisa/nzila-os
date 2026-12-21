@@ -1848,12 +1848,12 @@ class SignatureTests(unittest.TestCase):
                "replicaPublicHash":core.sha(args.replica_public.read_bytes()),"scope":"verified-read-only-replica","authorityRef":"replica-minute"}
         self.sign_observation(args,event,verified)
         return close,args,event,verified
-    def sign_observation(self,args,event,verified):
+    def sign_observation(self,args,event,verified,governance_keys=None):
         import base64
         args.observation.write_bytes(core.json_bytes(event));args.observation_hash=core.sha(args.observation.read_bytes())
         files=core.parse_json(verified["evidence"])
         proof=[files["current/policy.json"],files["current/public.gpg"]]
-        proof.extend(base64.b64encode(path.read_bytes()).decode("ascii") for path in self.sign_convergence_bytes(args.observation,self.keys[9:11],"observation"))
+        proof.extend(base64.b64encode(path.read_bytes()).decode("ascii") for path in self.sign_convergence_bytes(args.observation,governance_keys or self.keys[9:11],"observation"))
         args.governance_proof.write_bytes(core.json_bytes(proof))
         key=event["replicaKey"]
         args.replica_signature.unlink(missing_ok=True)
@@ -2374,6 +2374,125 @@ class SignatureTests(unittest.TestCase):
         with self.assertRaises(ValueError):close.succession_depth(SimpleNamespace(predecessor=parent))
         root.predecessor=root
         with self.assertRaises(ValueError):close.succession_depth(root)
+    def constitutional_conflict_fixture(self):
+        import base64,shutil
+        close,args,event,verified=self.replica_observation_fixture()
+        original_package=args.package;original_route=core.parse_json(args.route.read_bytes())
+        # Strict predecessor reserves keys[12:15] for recovery.
+        branch_role=SimpleNamespace()
+        branch_group=self.independent_replica_panel(branch_role,prefix="divergent-governance")
+        self.homes={**self.homes,**dict(branch_group)}
+        branch_keys=[key for key,_ in branch_group]
+        policy=branch_role.adjudicator_policy;policy_hash=branch_role.adjudicator_policy_hash
+        genesis=core.parse_json((original_package/"epoch"/"0001"/"publication.json").read_bytes())
+        for i,side in enumerate(("left","right"),1):
+            package=self.dir/("constitutional-"+side);shutil.copytree(original_package,package)
+            epoch,state=close.verify_epoch_package(original_package,PIN,args.package_hash if i==1 else original_route["packageHash"],
+                                                    self.dir/("constitution-source-"+side))
+            store=epoch.destination/"epoch.sqlite"
+            record={**genesis,"version":"3.0.0","sequence":2,"previousPublicationHash":epoch.epoch_genesis_hash,
+                    "previousSigningPolicyHash":genesis["signingPolicyHash"],"signingPolicyHash":policy_hash,
+                    "authorityRef":"constitution-"+side}
+            folder,digest=self.epoch_signed_event(SimpleNamespace(epoch_genesis=original_package/"epoch"/"0001"),
+                record,"constitution-event-"+side,[("current",policy,branch_keys[:2]),
+                ("previous",original_package/"epoch"/"0001"/"current"/"policy.json",self.keys[9:11])])
+            (folder/"current"/"public.gpg").write_bytes(branch_role.adjudicator_public_keys.read_bytes())
+            q.transport_event(folder,digest,PIN,store,epoch.epoch_genesis_hash)
+            shutil.rmtree(package/"epoch")
+            export=SimpleNamespace(publication_store=store,convergence_hash=epoch.convergence_hash,
+                  epoch_genesis_hash=epoch.epoch_genesis_hash,epoch_final_publication_hash=digest,
+                  epoch_final_policy_hash=policy_hash,destination=package/"epoch")
+            index_hash=q.export_epoch(export,PIN)
+            package_index=core.parse_json((package/"package.json").read_bytes())
+            package_index["pins"].update(epoch_index_hash=index_hash,epoch_final_publication_hash=digest,epoch_final_policy_hash=policy_hash)
+            (package/"package.json").write_bytes(core.json_bytes(package_index))
+            args.package=package;args.package_hash=core.sha((package/"package.json").read_bytes())
+            args.publication_hash=digest;args.signing_policy_hash=policy_hash
+            route={**original_route,"packageHash":args.package_hash,"terminalPublicationHash":digest,"terminalPolicyHash":policy_hash}
+            args.route=self.dir/("constitutional-route-"+side+".json");args.route.write_bytes(core.json_bytes(route))
+            args.route_hash=core.sha(args.route.read_bytes())
+            verified={};close.verify_route_bytes(args,PIN,args.route.read_bytes(),history_out=verified)
+            event.update(sequence=i,previousWitnessHash=args.expected_witness_hash,packageHash=args.package_hash,
+                         routeHash=args.route_hash,publicationHash=digest,signingPolicyHash=policy_hash,
+                         historyHash=core.sha(core.json_bytes(verified["history"])))
+            self.sign_observation(args,event,verified,branch_keys[:2]);self.witness_vault(args)
+            close.replica_observation(args,PIN,quarantine=i==2)
+            if i==1:args.expected_witness_hash=args.observation_hash
+        args.expected_conflict_hash=args.observation_hash;args.destination=self.dir/"constitutional-transport"
+        result=close.export_replica_witness(args,PIN);args.transport=args.destination;args.transport_hash=result["transportHash"]
+        args.destination=self.dir/"constitutional-dossier";args.mandate_ref="constitution-mandate"
+        rows,conflict=close.witness_snapshot(args,PIN)
+        facts,identities,blocked=close.adjudication_facts(args,PIN,rows,conflict,self.dir)
+        self.assertEqual(facts["classification"],"constitutional-divergence")
+        panel=self.independent_replica_panel(args,prefix="constitution-panel")
+        decision={"version":"1.0.0","purpose":"oci-replica-conflict-adjudication","checkpoint":PIN,
+                  "witnessHash":args.expected_witness_hash,"conflictHash":args.expected_conflict_hash,
+                  "witnessTransportHash":args.transport_hash,"adjudicatorPolicyHash":args.adjudicator_policy_hash,
+                  "mandateRef":args.mandate_ref,"incidentRef":"constitution-incident","authorityRef":"constitution-minute",
+                  **facts,"selectedObservationHash":args.expected_witness_hash,
+                  "replicaDisposition":"invalidate-all-prior-admissions","scope":"historical-selection-only"}
+        args.decision=self.dir/"constitution-decision.json";self.sign_replica_adjudication(args,decision,panel)
+        identities=close.signatures.merge_identities(core,identities,close.signatures.public_identities(core,args.adjudicator_public_keys.read_bytes()))
+        blocked.update(key for key,_ in panel);blocked.update(owner for owner,_,_ in identities)
+        incoming_args=SimpleNamespace();incoming=self.independent_replica_panel(incoming_args,prefix="incoming-constitution")
+        args.incoming_policy=incoming_args.adjudicator_policy;args.incoming_policy_hash=incoming_args.adjudicator_policy_hash
+        args.incoming_public_keys=incoming_args.adjudicator_public_keys
+        registries=[];grants=[];selected=None
+        for i,(side,row) in enumerate((("left",rows[-1]),("right",conflict)),1):
+            details={};descriptor,_,_,_=close.adjudication_branch(args,PIN,row,self.dir,details)
+            grant="%064x"%i;grants.append(grant)
+            registry={"version":"1.0.0","purpose":"oci-release-revocation-checkpoint","checkpoint":PIN,
+                      "publicationHash":descriptor["publicationHash"],"signingPolicyHash":descriptor["signingPolicyHash"],
+                      "sequence":1,"previousCheckpointHash":"0"*64,"grants":[grant],"revoked":[]}
+            path=self.dir/("constitution-registry-"+side+".json");path.write_bytes(core.json_bytes(registry))
+            digest=core.sha(path.read_bytes());setattr(args,side+"_registry",path);setattr(args,side+"_registry_hash",digest)
+            files=core.parse_json(details["evidence"])
+            proof=[files["current/policy.json"],files["current/public.gpg"]]
+            proof.extend(base64.b64encode(p.read_bytes()).decode("ascii") for p in self.sign_convergence_bytes(path,branch_keys[:2],side+"-constitution-reg"))
+            proof_path=self.dir/("constitution-registry-proof-"+side+".json");proof_path.write_bytes(core.json_bytes(proof))
+            setattr(args,side+"_registry_proof",proof_path)
+            registries.append({"observationHash":descriptor["observationHash"],"registryHash":digest})
+            if side=="left":selected=core.parse_json(details["publication"])
+        charter={"version":"1.0.0","purpose":"oci-witness-constitutional-reconvergence","checkpoint":PIN,
+                 "adjudicationHash":args.decision_hash,"witnessTransportHash":args.transport_hash,
+                 "commonHistoryHash":facts["commonHistoryHash"],"branches":facts["branches"],
+                 "selectedObservationHash":args.expected_witness_hash,"selectedPublicationHash":facts["branches"][0]["publicationHash"],
+                 "selectedCustodyHead":selected["custodyHead"],"selectedHistoryHash":selected["historyHash"],"selectedResolutionHash":selected["resolutionHash"],
+                 "registryCheckpoints":registries,"invalidatedGrantHashes":grants,"excludedPriorKeys":sorted(blocked),
+                 "excludedPriorIdentities":[list(row) for row in identities],"incomingPolicyHash":args.incoming_policy_hash,
+                 "mandatesDisposition":"invalidate-all-prior","releasesDisposition":"invalidate-all-prior",
+                 "exercisesDisposition":"invalidate-all-prior","replicasDisposition":"invalidate-all-prior",
+                 "obligationsReviewRef":"obligation-review","authorityRef":"new-constitution","scope":"new-constitution-candidate-only"}
+        args.charter=self.dir/"constitution-charter.json";self.sign_constitution_charter(args,charter,panel,incoming)
+        return close,args,charter,panel,incoming
+    def sign_constitution_charter(self,args,charter,panel,incoming):
+        args.charter.write_bytes(core.json_bytes(charter));args.charter_hash=core.sha(args.charter.read_bytes())
+        for name,group in (("panel",panel),("incoming",incoming)):
+            paths=[]
+            for i,(key,home) in enumerate(group[:2]):
+                path=self.dir/("charter-"+name+"-%d.sig"%i);path.unlink(missing_ok=True)
+                self.gpg(home,"--pinentry-mode","loopback","--passphrase","","--local-user",key+"!","--digest-algo","SHA256",
+                    "--output",str(path),"--detach-sign",str(args.charter));paths.append(path)
+            setattr(args,"charter_"+name+"_signature",paths)
+    def test_constitutional_reconvergence_preserves_both_branches(self):
+        close,args,_,_,_=self.constitutional_conflict_fixture()
+        before=args.witness.read_bytes()
+        result=close.constitutional_reconvergence(args,PIN)
+        self.assertTrue(result["bothHistoriesPreserved"])
+        self.assertEqual(result["knownGrantInvalidationCount"],2)
+        self.assertFalse(result["newEpochCreated"]);self.assertFalse(result["writeAuthorityGranted"])
+        self.assertEqual(args.witness.read_bytes(),before)
+    def test_constitutional_reconvergence_omitted_grant_refused(self):
+        close,args,charter,panel,incoming=self.constitutional_conflict_fixture()
+        charter["invalidatedGrantHashes"]=charter["invalidatedGrantHashes"][:1]
+        self.sign_constitution_charter(args,charter,panel,incoming)
+        with self.assertRaises(ValueError):close.constitutional_reconvergence(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_constitutional_reconvergence_missing_incoming_quorum_refused(self):
+        close,args,_,_,_=self.constitutional_conflict_fixture()
+        args.charter_incoming_signature=args.charter_incoming_signature[:1]
+        with self.assertRaises(ValueError):close.constitutional_reconvergence(args,PIN)
+        self.assertFalse(args.destination.exists())
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()
