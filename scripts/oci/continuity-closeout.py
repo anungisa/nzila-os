@@ -2151,6 +2151,73 @@ def replay_successor_witness(args,checkpoint):
             "writeAuthorityGranted":False,"externalFreshnessVerified":False}
 
 
+def load_recursive_chain(args,checkpoint,mode):
+    """Explicit independently pinned local manifest; no implicit predecessor discovery."""
+    core.require(mode in ("create","export","replay"))
+    raw=pin(core.read_regular(args.chain,MAX_INDEX),args.chain_hash)
+    manifest=core.parse_json(raw)
+    core.require(core.exact(manifest,"version purpose checkpoint transport transport_hash expected_witness_hash expected_conflict_hash stages")
+                 and manifest["version"]=="1.0.0" and manifest["purpose"]=="oci-recursive-witness-chain"
+                 and manifest["checkpoint"]==q.checkpoint_pin(checkpoint))
+    base=args.chain.parent.resolve(strict=True)
+    def path(value):
+        core.require(type(value) is str and 0<len(value)<=4096)
+        relative=Path(value)
+        core.require(not relative.is_absolute() and relative.parts and ".." not in relative.parts)
+        target=base/relative
+        core.require(target.resolve(strict=True)==target)
+        return target
+    root_pins={name:manifest[name] for name in ("transport_hash","expected_witness_hash","expected_conflict_hash")}
+    core.require(all(core.digest(value) and value!=journal.ZERO for value in root_pins.values()))
+    root_pins["transport"]=path(manifest["transport"])
+    stages=manifest["stages"]
+    core.require(type(stages) is list and 1<=len(stages)<=MAX_SUCCESSION_DEPTH)
+    path_fields="decision adjudicator_policy adjudicator_public_keys succession genesis_observation genesis_governance_proof genesis_replica_public genesis_replica_signature".split()
+    hash_fields="decision_hash adjudicator_policy_hash succession_hash genesis_observation_hash".split()
+    signature_fields="adjudicator_signature succession_signature".split()
+    parent=None;seen=set()
+    for i,stage in enumerate(stages):
+        terminal=i==len(stages)-1
+        have_transport=not terminal or mode=="replay"
+        have_head=have_transport or mode=="export"
+        fields=path_fields+hash_fields+signature_fields+["mandate_ref"]
+        if have_head:fields+=["successor_head_hash","successor_conflict_hash"]
+        if have_transport:fields+=["successor_transport","successor_transport_hash"]
+        core.require(core.exact(stage," ".join(fields)) and core.ref(stage["mandate_ref"]))
+        values={name:path(stage[name]) for name in path_fields}
+        for name in hash_fields:
+            core.require(core.digest(stage[name]) and stage[name]!=journal.ZERO)
+            values[name]=stage[name]
+        core.require(values["succession_hash"] not in seen);seen.add(values["succession_hash"])
+        for name in signature_fields:
+            core.require(type(stage[name]) is list and 2<=len(stage[name])<=3)
+            values[name]=[path(value) for value in stage[name]]
+        if have_head:
+            for name in ("successor_head_hash","successor_conflict_hash"):
+                core.require(core.digest(stage[name]));values[name]=stage[name]
+            core.require(values["successor_head_hash"]!=journal.ZERO)
+            if not terminal:core.require(values["successor_conflict_hash"]!=journal.ZERO)
+        if have_transport:
+            core.require(core.digest(stage["successor_transport_hash"]) and stage["successor_transport_hash"]!=journal.ZERO)
+            values.update(successor_transport=path(stage["successor_transport"]),
+                          successor_transport_hash=stage["successor_transport_hash"])
+        previous=root_pins if parent is None else {
+            "transport":parent.successor_transport,"transport_hash":parent.successor_transport_hash,
+            "expected_witness_hash":parent.successor_head_hash,"expected_conflict_hash":parent.successor_conflict_hash}
+        parent=SimpleNamespace(**values,**previous,predecessor=parent,mandate_ref=stage["mandate_ref"],
+                               destination=args.destination,evidence_vault=args.evidence_vault)
+    core.require(succession_depth(parent)==len(stages))
+    if mode=="export":parent.successor_witness=args.successor_witness
+    return parent
+
+
+def recursive_chain_operation(args,checkpoint,mode):
+    terminal=load_recursive_chain(args,checkpoint,mode)
+    result={"create":create_successor_witness,"export":export_successor_witness,
+            "replay":replay_successor_witness}[mode](terminal,checkpoint)
+    return {**result,"chainHash":args.chain_hash,"successorGeneration":succession_depth(terminal)}
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__);modes=parser.add_subparsers(dest="mode",required=True)
     for mode in ("export-exercises","replay-exercises","adopt-exercises","audit-historical-exercises","verify-archive-exercise","pack-segments","unpack-segments","capacity-report"):
@@ -2275,6 +2342,12 @@ def main():
             for name in ("next-decision-hash","next-adjudicator-policy-hash","next-mandate-ref"):
                 adjudicate.add_argument("--"+name,required=True)
             adjudicate.add_argument("--next-adjudicator-signature",required=True,type=Path,action="append")
+    for mode in ("create-recursive-successor","export-recursive-successor","replay-recursive-successor"):
+        sub=modes.add_parser(mode)
+        for name in ("checkpoint","evidence-vault","chain","destination"):
+            sub.add_argument("--"+name,required=True,type=Path)
+        sub.add_argument("--chain-hash",required=True)
+        if mode=="export-recursive-successor":sub.add_argument("--successor-witness",required=True,type=Path)
     args=parser.parse_args();os.umask(0o077)
     try:
         if args.mode=="verify-timestamp":print(core.json_bytes({"verifiedTimestampUnix":timestamp_verify(args),"historicalKeyValidityProven":False}).decode())
@@ -2293,7 +2366,10 @@ def main():
                     "export-replica-witness":export_replica_witness,"replay-replica-witness":replay_replica_witness,
                     "adjudicate-replica-conflict":adjudicate_replica_conflict,"create-successor-witness":create_successor_witness,
                     "export-successor-witness":export_successor_witness,"replay-successor-witness":replay_successor_witness,
-                    "adjudicate-successor-conflict":adjudicate_successor_conflict}[args.mode](args,checkpoint)
+                    "adjudicate-successor-conflict":adjudicate_successor_conflict,
+                    "create-recursive-successor":lambda a,c:recursive_chain_operation(a,c,"create"),
+                    "export-recursive-successor":lambda a,c:recursive_chain_operation(a,c,"export"),
+                    "replay-recursive-successor":lambda a,c:recursive_chain_operation(a,c,"replay")}[args.mode](args,checkpoint)
             if args.mode in ("capacity-report","audit-historical-exercises"):core.write_exclusive(args.destination,core.json_bytes(result))
             print(core.json_bytes({"candidateResult":result,"externalAuthorityActivated":False}).decode())
         return 0
