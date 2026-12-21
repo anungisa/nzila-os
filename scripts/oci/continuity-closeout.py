@@ -268,11 +268,14 @@ def unpack_segments(args,checkpoint):
                     core.require(len(raw)==length);stream.write(raw);actual.update(raw)
                 stream.flush();os.fsync(stream.fileno())
             core.require(path.stat().st_size==size and actual.hexdigest()==digest)
-        # Exclusive destination creation; incomplete output has no receipt.
+        # Exclusive destination creation after full byte verification.
         args.destination.mkdir(mode=0o700)
         for name,_ in tree_files(root):
             path=args.destination/name;path.parent.mkdir(mode=0o700,parents=True,exist_ok=True);os.link(root/name,path)
-    return {"transportHash":args.transport_hash,"fileCount":len(index["files"]),"totalBytes":index["totalBytes"]}
+    result={"transportHash":args.transport_hash,"fileCount":len(index["files"]),"totalBytes":index["totalBytes"]}
+    # Reserved marker outside the restored directory is not needed for
+    # trust: callers must verify the restored inventory against the index.
+    return result
 
 
 def timestamp_verify(args):
@@ -287,7 +290,7 @@ def timestamp_verify(args):
         cmd=["openssl","ts","-verify","-data",str(root/"evidence"),"-in",str(root/"response.tsr"),"-CAfile",str(root/"ca.pem")]
         result=subprocess.run(cmd,capture_output=True,timeout=30,check=False)
         core.require(result.returncode==0 and b"Verification: OK" in result.stdout)
-        result=subprocess.run(["openssl","ts","-reply","-in",str(root/"response.tsr"),"-text"],capture_output=True,timeout=30)
+        result=subprocess.run(["openssl","ts","-reply","-in",str(root/"response.tsr"),"-text"],capture_output=True,timeout=30,env={**os.environ,"LC_ALL":"C"})
         core.require(result.returncode==0 and len(result.stdout)<=MAX_TIMESTAMP)
         # OpenSSL provides the authenticated UTC genTime after verification.
         import datetime
@@ -297,6 +300,237 @@ def timestamp_verify(args):
         value=re.sub(r"\.\d+","",value)
         instant=datetime.datetime.strptime(value,"%b %d %H:%M:%S %Y").replace(tzinfo=datetime.timezone.utc)
         return int(instant.timestamp())
+
+
+EPOCH_PINS=("genesis_policy_hash","left_index_hash","left_publication_hash","left_policy_hash","left_revocation_hash",
+            "right_index_hash","right_publication_hash","right_policy_hash","right_revocation_hash",
+            "decision_hash","adjudicator_policy_hash","convergence_hash","new_policy_hash",
+            "epoch_index_hash","epoch_genesis_hash","epoch_final_publication_hash","epoch_final_policy_hash")
+MAX_HEADER=16*1024*1024
+MAX_SEALED_SEGMENT=CHUNK+1024*1024
+
+
+def epoch_package_args(root,checkpoint,package_hash,destination):
+    raw=pin(core.read_regular(root/"package.json",core.MAX_CHECKPOINT),package_hash)
+    package=core.parse_json(raw)
+    core.require(core.exact(package,"version purpose checkpoint pins mandateRef previousRegistryPins")
+                 and package["version"]=="1.0.0" and package["purpose"]=="oci-complete-epoch-evidence"
+                 and package["checkpoint"]==q.checkpoint_pin(checkpoint) and core.ref(package["mandateRef"]))
+    pins=package["pins"];prior=package["previousRegistryPins"]
+    core.require(type(pins) is dict and set(pins)==set(EPOCH_PINS) and all(core.digest(x) for x in pins.values())
+                 and core.exact(prior,"left right") and all(x is None or core.digest(x) for x in prior.values()))
+    core.require_directory(root,{"package.json","left","right","epoch","proofs"})
+    proof=root/"proofs";names={"decision.json","policy.json","public.gpg","convergence.json","new-policy.json","new-public.gpg",
+                               "left-registry.json","right-registry.json","left-registry-policy.json","right-registry-policy.json",
+                               "left-registry-public.gpg","right-registry-public.gpg"}
+    args=SimpleNamespace(**pins,mandate_ref=package["mandateRef"],left_transport=root/"left",right_transport=root/"right",
+          epoch_transport=root/"epoch",decision=proof/"decision.json",adjudicator_policy=proof/"policy.json",
+          adjudicator_public_keys=proof/"public.gpg",convergence=proof/"convergence.json",new_policy=proof/"new-policy.json",
+          new_public_keys=proof/"new-public.gpg",destination=destination,
+          epoch_local_store=None,epoch_local_publication_hash=None,epoch_local_policy_hash=None)
+    def sigs(prefix):
+        present=[proof/(prefix+"%d.sig"%i) for i in range(1,4) if (proof/(prefix+"%d.sig"%i)).exists()]
+        core.require(len(present) in (2,3) and [x.name for x in present]==[prefix+"%d.sig"%i for i in range(1,len(present)+1)])
+        names.update(x.name for x in present)
+        return present
+    args.adjudicator_signature=sigs("signature-")
+    args.convergence_adjudicator_signature=sigs("adjudicator-convergence-signature-")
+    args.new_signature=sigs("new-convergence-signature-")
+    for side in ("left","right"):
+        setattr(args,side+"_revocation_checkpoint",proof/(side+"-registry.json"))
+        setattr(args,side+"_revocation_signature",sigs(side+"-registry-signature-"))
+        previous=proof/(side+"-registry-previous.json") if prior[side] is not None else None
+        if previous is not None:names.add(previous.name)
+        setattr(args,side+"_previous_revocation_checkpoint",previous)
+        setattr(args,side+"_previous_revocation_hash",prior[side])
+    core.require_directory(proof,names)
+    # Auxiliary registry policy copies are checked against the verified
+    # terminal transport and not silently trusted or ignored.
+    for side in ("left","right"):
+        transport=getattr(args,side+"_transport")
+        index=core.parse_json(core.read_regular(transport/"index.json",256*1024))
+        core.require(type(index) is dict and type(index.get("publications")) is list and 0<len(index["publications"])<=journal.MAX_EVENTS)
+        terminal=transport/("%04d"%len(index["publications"]))/"current"
+        for name,limit in (("policy.json",core.MAX_CHECKPOINT),("public.gpg",signatures.MAX_KEYRING)):
+            core.require(core.read_regular(proof/(side+"-registry-"+name),limit)==core.read_regular(terminal/name,limit))
+    return args
+
+
+def verify_epoch_package(root,checkpoint,package_hash,destination):
+    args=epoch_package_args(root,checkpoint,package_hash,destination)
+    q.adjudicate_fork(args,checkpoint,converge=True,activate=True,replay_epoch=True)
+    state=journal.inspect(core,destination/"epoch.sqlite",args.epoch_final_publication_hash,q.checkpoint_pin(checkpoint),
+                          args.epoch_final_policy_hash,q.history_commitment)
+    core.require(state.get("epoch")==args.convergence_hash)
+    return args,state
+
+
+def current_epoch_policy(args,state,checkpoint,root):
+    entries=journal.evidence_snapshot(core,args.destination/"epoch.sqlite",args.epoch_final_publication_hash,
+                   q.checkpoint_pin(checkpoint),args.epoch_final_policy_hash,q.history_commitment,
+                   epoch_pins=(args.convergence_hash,args.epoch_genesis_hash))
+    retained=core.parse_json(entries[-1][2])
+    policy=bounded_b64(retained["current/policy.json"],core.MAX_CHECKPOINT)
+    public=bounded_b64(retained["current/public.gpg"],signatures.MAX_KEYRING)
+    record=q.inspect_record(core.parse_json(bounded_b64(retained["history/"+state["record"]["custodyHead"]+".json"],q.MAX_RECORD)),checkpoint)
+    core.write_exclusive(root/"terminal-policy.json",policy);core.write_exclusive(root/"terminal-public.gpg",public)
+    signers,keys=signatures.load_policy(core,q.fingerprint,q.checkpoint_pin,
+            SimpleNamespace(signing_policy=root/"terminal-policy.json",signing_policy_hash=args.epoch_final_policy_hash,
+                            signing_public_keys=root/"terminal-public.gpg"),checkpoint,record["keys"]+record["retiredKeys"])
+    return signers,keys
+
+
+def disclosure_header(args,plain_index):
+    grant=pin(core.read_regular(args.grant,core.MAX_CHECKPOINT),args.grant_hash)
+    revocation=pin(core.read_regular(args.revocation, q.MAX_REVOCATION_CHECKPOINT),args.revocation_hash)
+    core.require(type(args.grant_signature) is list and 2<=len(args.grant_signature)<=3
+                 and type(args.revocation_signature) is list and 2<=len(args.revocation_signature)<=3)
+    def encode(raw):return base64.b64encode(raw).decode("ascii")
+    previous=None
+    if args.previous_revocation is not None:
+        previous=encode(pin(core.read_regular(args.previous_revocation,q.MAX_REVOCATION_CHECKPOINT),args.previous_revocation_hash))
+    return core.json_bytes({"version":"1.0.0","purpose":"oci-epoch-disclosure-header",
+              "index":encode(plain_index),"grant":encode(grant),
+              "grantSignatures":[encode(core.read_regular(path,signatures.MAX_SIGNATURE)) for path in args.grant_signature],
+              "revocation":encode(revocation),"previousRevocation":previous,
+              "revocationSignatures":[encode(core.read_regular(path,signatures.MAX_SIGNATURE)) for path in args.revocation_signature]})
+
+
+def validate_disclosure(args,checkpoint,header,epoch,state,root,recipient_public=None):
+    core.require(core.exact(header,"version purpose index grant grantSignatures revocation previousRevocation revocationSignatures")
+                 and header["version"]=="1.0.0" and header["purpose"]=="oci-epoch-disclosure-header")
+    pin(bounded_b64(header["index"],MAX_INDEX),args.transport_hash)
+    raw=pin(bounded_b64(header["grant"],core.MAX_CHECKPOINT),args.grant_hash)
+    grant=core.parse_json(raw)
+    core.require(core.exact(grant,"version purpose checkpoint epochHash publicationHash signingPolicyHash packageHash transportHash recipientKey recipientRef purposeRef authorityRef scope")
+                 and grant["version"]=="1.0.0" and grant["purpose"]=="oci-epoch-disclosure-authorization"
+                 and grant["checkpoint"]==q.checkpoint_pin(checkpoint)
+                 and grant["epochHash"]==epoch.convergence_hash and grant["publicationHash"]==epoch.epoch_final_publication_hash
+                 and grant["signingPolicyHash"]==epoch.epoch_final_policy_hash
+                 and grant["packageHash"]==args.package_hash and grant["transportHash"]==args.transport_hash
+                 and grant["recipientKey"]==args.recipient_key and q.fingerprint(args.recipient_key)
+                 and grant["recipientRef"]==args.recipient_ref and core.ref(args.recipient_ref)
+                 and grant["purposeRef"]==args.purpose_ref and core.ref(args.purpose_ref)
+                 and core.ref(grant["authorityRef"]) and grant["scope"]=="complete-epoch-evidence")
+    signers,public=current_epoch_policy(epoch,state,checkpoint,root)
+    identities=state["epochKeys"]["identities"]
+    blocked=state["epochKeys"]["retired"]|state["epochKeys"]["active"]
+    for keys in state["epochKeys"]["reserved"].values():blocked=blocked|keys
+    entries=journal.evidence_snapshot(core,epoch.destination/"epoch.sqlite",epoch.epoch_final_publication_hash,
+                  q.checkpoint_pin(checkpoint),epoch.epoch_final_policy_hash,q.history_commitment,
+                  epoch_pins=(epoch.convergence_hash,epoch.epoch_genesis_hash))
+    for _,_,evidence in entries:
+        for name,encoded in core.parse_json(evidence).items():
+            if name.startswith("history/"):
+                record=q.inspect_record(core.parse_json(bounded_b64(encoded,q.MAX_RECORD)),checkpoint)
+                blocked=blocked|set(record["keys"])|set(record["retiredKeys"])
+    if recipient_public is not None:
+        identities=signatures.merge_identities(core,identities,signatures.public_identities(core,recipient_public))
+        signatures.identity_owners(core,identities,[args.recipient_key],require_primary=True)
+    signatures.require_separate_identities(core,identities,[args.recipient_key],blocked)
+    def verify(prefix,data,encoded):
+        core.require(type(encoded) is list and 2<=len(encoded)<=3)
+        paths=[]
+        for i,value in enumerate(encoded):
+            path=root/(prefix+"-%d.sig"%i);core.write_exclusive(path,bounded_b64(value,signatures.MAX_SIGNATURE));paths.append(path)
+        signatures.verify_detached(core,public,signers,data,paths)
+    verify("grant",raw,header["grantSignatures"])
+    revocation=pin(bounded_b64(header["revocation"],q.MAX_REVOCATION_CHECKPOINT),args.revocation_hash)
+    snapshot=q.parse_revocation_checkpoint(revocation,checkpoint,epoch.epoch_final_publication_hash,epoch.epoch_final_policy_hash)
+    previous=None
+    if header["previousRevocation"] is not None:
+        previous=root/"previous.json"
+        core.write_exclusive(previous,pin(bounded_b64(header["previousRevocation"],q.MAX_REVOCATION_CHECKPOINT),args.previous_revocation_hash))
+    q.check_revocation_predecessor(snapshot,previous,args.previous_revocation_hash,checkpoint,
+                       epoch.epoch_final_publication_hash,epoch.epoch_final_policy_hash)
+    verify("revocation",revocation,header["revocationSignatures"])
+    core.require(args.grant_hash in snapshot["grants"] and args.grant_hash not in snapshot["revoked"])
+    return grant
+
+
+def seal_epoch(args,checkpoint):
+    index,raw,known=segment_index(args,checkpoint)
+    recipient=core.read_regular(args.recipient_public_key,signatures.MAX_KEYRING)
+    # All evidence verified from the exact plaintext segments before any
+    # ciphertext is published. Private staging is required.
+    with tempfile.TemporaryDirectory(prefix=".oci-epoch-seal-",dir=args.destination.parent) as directory:
+        root=Path(directory);package=root/"package"
+        unpack_segments(SimpleNamespace(transport=args.transport,transport_hash=args.transport_hash,destination=package),checkpoint)
+        epoch,state=verify_epoch_package(package,checkpoint,args.package_hash,root/"verified")
+        header=disclosure_header(args,raw);core.require(len(header)<=MAX_HEADER)
+        validate_disclosure(args,checkpoint,core.parse_json(header),epoch,state,root,recipient)
+        home=root/"gpg";home.mkdir(mode=0o700)
+        identities=signatures.public_identities(core,recipient)
+        core.require({owner for owner,_,_ in identities}=={args.recipient_key})
+        path=root/"recipient.gpg";core.write_exclusive(path,recipient)
+        imported=subprocess.run(["gpg","--no-options","--homedir",str(home),"--batch","--no-tty","--disable-dirmngr","--import",str(path)],capture_output=True,timeout=30)
+        core.require(imported.returncode==0)
+        secret=subprocess.run(["gpg","--no-options","--homedir",str(home),"--batch","--with-colons","--list-secret-keys"],capture_output=True,timeout=30)
+        core.require(secret.returncode==0 and not any(line.startswith((b"sec:",b"ssb:")) for line in secret.stdout.splitlines()))
+        output=root/"sealed";output.mkdir(mode=0o700)
+        def seal(name,data,limit):
+            # Protected temporary file; no private keys enter this workspace.
+            with tempfile.TemporaryFile(mode="w+b",dir=root) as source:
+                source.write(data);source.seek(0);cipher=core.run_gpg(source,home,args.recipient_key,True,output_limit=limit)
+            core.write_exclusive(output/name,cipher)
+            return [name,len(cipher),core.sha(cipher)]
+        head=seal("header.gpg",header,MAX_HEADER+1024*1024)
+        rows=[]
+        for label,length,digest in index["segments"]:
+            data=pin(core.read_regular(args.transport/label,length),digest);core.require(len(data)==length)
+            rows.append(seal(label+".gpg",data,MAX_SEALED_SEGMENT))
+        final=core.json_bytes({"version":"1.0.0","purpose":"oci-sealed-epoch","recipientKey":args.recipient_key,
+             "packageHash":args.package_hash,"transportHash":args.transport_hash,"grantHash":args.grant_hash,
+             "revocationHash":args.revocation_hash,"header":head,"segments":rows})
+        args.destination.mkdir(mode=0o700)
+        for path in output.iterdir():os.link(path,args.destination/path.name)
+        core.write_exclusive(args.destination/"index.json",final)
+    return core.sha(final)
+
+
+def open_epoch(args,checkpoint):
+    raw=pin(core.read_regular(args.sealed/"index.json",MAX_INDEX),args.sealed_hash)
+    index=core.parse_json(raw)
+    core.require(core.exact(index,"version purpose recipientKey packageHash transportHash grantHash revocationHash header segments")
+                 and index["version"]=="1.0.0" and index["purpose"]=="oci-sealed-epoch"
+                 and all(index[field]==getattr(args,attr) for field,attr in (("recipientKey","recipient_key"),
+                       ("packageHash","package_hash"),("transportHash","transport_hash"),("grantHash","grant_hash"),("revocationHash","revocation_hash"))))
+    rows=index["segments"];core.require(type(rows) is list and len(rows)<=MAX_SEGMENTS)
+    def check(row,name,limit):
+        core.require(type(row) is list and len(row)==3 and row[0]==name
+                     and type(row[1]) is int and 0<row[1]<=limit and core.digest(row[2]))
+    check(index["header"],"header.gpg",MAX_HEADER+1024*1024)
+    for i,row in enumerate(rows):check(row,"segment-%06d.bin.gpg"%i,MAX_SEALED_SEGMENT)
+    core.require_directory(args.sealed,{"index.json","header.gpg",*[row[0] for row in rows]})
+    with tempfile.TemporaryDirectory(prefix=".oci-epoch-open-",dir=args.destination.parent) as directory:
+        root=Path(directory);transport=root/"segments";transport.mkdir(mode=0o700)
+        def decrypt(row,limit):
+            name,length,digest=row;data=pin(core.read_regular(args.sealed/name,length),digest);core.require(len(data)==length)
+            return q.with_cipher(data,args.gpg_home,args.recipient_key,False,limit)
+        header=core.parse_json(decrypt(index["header"],MAX_HEADER))
+        core.require(type(header) is dict and "index" in header)
+        core.write_exclusive(transport/"index.json",pin(bounded_b64(header["index"],MAX_INDEX),args.transport_hash))
+        for row in rows:
+            core.write_exclusive(transport/row[0][:-4],decrypt(row,CHUNK))
+        package=root/"package"
+        unpack_segments(SimpleNamespace(transport=transport,transport_hash=args.transport_hash,destination=package),checkpoint)
+        epoch,state=verify_epoch_package(package,checkpoint,args.package_hash,root/"verified")
+        # Obtain public metadata from the actual recipient keyring for known
+        # alias comparison, never export private material.
+        result=subprocess.run(["gpg","--no-options","--homedir",str(args.gpg_home),"--batch","--no-tty",
+                    "--disable-dirmngr","--export",args.recipient_key],capture_output=True,timeout=30)
+        core.require(result.returncode==0 and 0<len(result.stdout)<=signatures.MAX_KEYRING)
+        validate_disclosure(args,checkpoint,header,epoch,state,root,result.stdout)
+        args.destination.mkdir(mode=0o700)
+        for name in ("package","verified"):
+            target=args.destination/name;target.mkdir(mode=0o700)
+            for relative,path in tree_files(root/name):
+                dst=target/relative;dst.parent.mkdir(mode=0o700,parents=True,exist_ok=True);os.link(path,dst)
+        receipt={"status":"verified_epoch_disclosure_candidate","epochHash":epoch.convergence_hash,
+                 "grantHash":args.grant_hash,"revocationHash":args.revocation_hash,"sealedHash":args.sealed_hash,
+                 "externalFreshnessVerified":False,"authorityActivated":False,"legalAuthorityVerified":False}
+        core.write_exclusive(args.destination/"disclosure-receipt.json",core.json_bytes(receipt))
+        return receipt
 
 
 def main():
@@ -317,13 +551,28 @@ def main():
     stamp=modes.add_parser("verify-timestamp")
     for name in ("evidence","timestamp","tsa-ca"):
         stamp.add_argument("--"+name,type=Path,required=True);stamp.add_argument("--"+name+"-hash",required=True)
+    for mode in ("seal-epoch","open-epoch"):
+        sub=modes.add_parser(mode)
+        sub.add_argument("--checkpoint",required=True,type=Path);sub.add_argument("--destination",required=True,type=Path)
+        for name in ("package-hash","transport-hash","grant-hash","revocation-hash","recipient-key","recipient-ref","purpose-ref"):
+            sub.add_argument("--"+name,required=True)
+        sub.add_argument("--previous-revocation-hash")
+        if mode=="seal-epoch":
+            for name in ("transport","grant","revocation","recipient-public-key"):
+                sub.add_argument("--"+name,required=True,type=Path)
+            sub.add_argument("--previous-revocation",type=Path)
+            sub.add_argument("--grant-signature",required=True,type=Path,action="append")
+            sub.add_argument("--revocation-signature",required=True,type=Path,action="append")
+        else:
+            sub.add_argument("--sealed",required=True,type=Path);sub.add_argument("--sealed-hash",required=True)
+            sub.add_argument("--gpg-home",required=True,type=Path)
     args=parser.parse_args();os.umask(0o077)
     try:
         if args.mode=="verify-timestamp":print(core.json_bytes({"verifiedTimestampUnix":timestamp_verify(args),"historicalKeyValidityProven":False}).decode())
         else:
             checkpoint=core.load(args.checkpoint,core.MAX_CHECKPOINT)
             result={"export-exercises":export_exercises,"replay-exercises":replay_exercises,"verify-archive-exercise":verify_archive_exercise,
-                    "pack-segments":pack_segments,"unpack-segments":unpack_segments}[args.mode](args,checkpoint)
+                    "pack-segments":pack_segments,"unpack-segments":unpack_segments,"seal-epoch":seal_epoch,"open-epoch":open_epoch}[args.mode](args,checkpoint)
             print(core.json_bytes({"candidateResult":result,"externalAuthorityActivated":False}).decode())
         return 0
     except (OSError,ValueError,TypeError,KeyError,RecursionError,sqlite3.Error,subprocess.TimeoutExpired):

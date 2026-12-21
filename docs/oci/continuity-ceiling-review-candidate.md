@@ -614,3 +614,6 @@ At 202a6f00 six jobs passed including the 138-case signature suite; R51–55 sti
 ## Integrated closeout engineering batch
 
 At 1429766b six jobs passed including 146-case signature suite; final inherited contract job running at preparation. Implemented portable independently verified exercise sidecar, three-restoration byte qualification, bounded segmented transport and RFC3161 evidence timestamp verification primitive; added six cases (434 targeted inventory). These are candidate controls, not closure of integrated epoch disclosure, historical key validity or journal capacity. External acceptance remains mandatory. See integrated closeout matrix for explicit remaining work and nonclaims.
+
+
+Integrated batch addition: self-contained epoch constitutional package, signed exact segment scope/recipient authorization and signed revocation check; bounded encrypted header and segments, independent receiver replay, known recipient-role separation. Three real integration cases (437 targeted inventory). No transfer, global freshness, live grant registry adoption or external acceptance.

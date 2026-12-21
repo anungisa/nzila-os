@@ -1321,6 +1321,63 @@ class SignatureTests(unittest.TestCase):
         close=self.closeout_module()
         args=SimpleNamespace(evidence=self.pub,evidence_hash="d"*64)
         with self.assertRaises(ValueError):close.timestamp_verify(args)
+    def closeout_epoch_disclosure_fixture(self):
+        import shutil
+        close=self.closeout_module()
+        args,export=self.portable_epoch_fixture()
+        original=export.publication_store.parent
+        package=self.dir/"package";package.mkdir()
+        for name,src in (("left",args.left_transport),("right",args.right_transport),("epoch",args.epoch_transport)):
+            shutil.copytree(src,package/name)
+        proof=package/"proofs";proof.mkdir()
+        for path in original.iterdir():
+            if path.suffix!=".sqlite" and path.name!="receipt.json":shutil.copyfile(path,proof/path.name)
+        raw=core.json_bytes({"version":"1.0.0","purpose":"oci-complete-epoch-evidence","checkpoint":PIN,
+                "pins":{name:getattr(args,name) for name in close.EPOCH_PINS},"mandateRef":args.mandate_ref,
+                "previousRegistryPins":{"left":None,"right":None}})
+        (package/"package.json").write_bytes(raw)
+        home=self.dir/"closeout-recipient";home.mkdir(mode=0o700)
+        self.addCleanup(lambda:subprocess.run(["gpgconf","--homedir",str(home),"--kill","all"],capture_output=True))
+        self.gpg(home,"--pinentry-mode","loopback","--passphrase","","--quick-generate-key","closeout@example.invalid","rsa2048","encr","1d")
+        key=next(line.split(":")[9] for line in self.gpg(home,"--with-colons","--list-keys").decode().splitlines() if line.startswith("fpr:"))
+        public=self.dir/"recipient-public.gpg";public.write_bytes(self.gpg(home,"--export",key))
+        packed=SimpleNamespace(source=package,destination=self.dir/"segments")
+        digest=close.pack_segments(packed,PIN)
+        grant={"version":"1.0.0","purpose":"oci-epoch-disclosure-authorization","checkpoint":PIN,
+               "epochHash":args.convergence_hash,"publicationHash":args.epoch_final_publication_hash,
+               "signingPolicyHash":args.epoch_final_policy_hash,"packageHash":core.sha(raw),"transportHash":digest,
+               "recipientKey":key,"recipientRef":"recipient","purposeRef":"review","authorityRef":"release-minute",
+               "scope":"complete-epoch-evidence"}
+        path=self.dir/"epoch-grant.json";path.write_bytes(core.json_bytes(grant));grant_hash=core.sha(path.read_bytes())
+        rev={"version":"1.0.0","purpose":"oci-release-revocation-checkpoint","checkpoint":PIN,
+             "publicationHash":args.epoch_final_publication_hash,"signingPolicyHash":args.epoch_final_policy_hash,
+             "sequence":1,"previousCheckpointHash":"0"*64,"grants":[grant_hash],"revoked":[]}
+        revpath=self.dir/"epoch-revocation.json";revpath.write_bytes(core.json_bytes(rev))
+        seal=SimpleNamespace(transport=packed.destination,transport_hash=digest,package_hash=core.sha(raw),
+                grant=path,grant_hash=grant_hash,grant_signature=self.sign_convergence_bytes(path,self.keys[9:11],"epoch-disclosure"),
+                revocation=revpath,revocation_hash=core.sha(revpath.read_bytes()),
+                revocation_signature=self.sign_convergence_bytes(revpath,self.keys[9:11],"epoch-disclosure-reg"),
+                previous_revocation=None,previous_revocation_hash=None,recipient_key=key,recipient_ref="recipient",
+                purpose_ref="review",recipient_public_key=public,destination=self.dir/"sealed",gpg_home=home)
+        return close,seal,rev
+    def test_closeout_epoch_disclosure_real_roundtrip(self):
+        close,args,_=self.closeout_epoch_disclosure_fixture()
+        args.sealed_hash=close.seal_epoch(args,PIN);args.sealed=args.destination
+        args.destination=self.dir/"opened"
+        receipt=close.open_epoch(args,PIN)
+        self.assertFalse(receipt["authorityActivated"])
+        self.assertTrue((args.destination/"verified"/"epoch.sqlite").exists())
+    def test_closeout_epoch_disclosure_revoked_grant_refused(self):
+        close,args,rev=self.closeout_epoch_disclosure_fixture()
+        rev["revoked"]=[args.grant_hash];args.revocation.write_bytes(core.json_bytes(rev))
+        args.revocation_hash=core.sha(args.revocation.read_bytes())
+        args.revocation_signature=self.sign_convergence_bytes(args.revocation,self.keys[9:11],"epoch-disclosure-reg")
+        with self.assertRaises(ValueError):close.seal_epoch(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_closeout_epoch_disclosure_wrong_purpose_refused(self):
+        close,args,_=self.closeout_epoch_disclosure_fixture();args.purpose_ref="different"
+        with self.assertRaises(ValueError):close.seal_epoch(args,PIN)
+        self.assertFalse(args.destination.exists())
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()
