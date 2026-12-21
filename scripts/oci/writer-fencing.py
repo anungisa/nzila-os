@@ -23,6 +23,7 @@ ZERO="0"*64
 MAX_SLOTS=128
 MAX_CERT=1024*1024
 MAX_CHAIN=32*1024*1024
+MAX_MEMBERSHIP_TRANSITIONS=8
 
 
 def pinned(path,digest,limit):
@@ -31,7 +32,9 @@ def pinned(path,digest,limit):
     return raw
 
 
-def load_config(args,checkpoint,predecessor_only=False):
+def load_config(args,checkpoint,predecessor_only=False,_depth=0,_seen=()):
+    core.require(type(_depth) is int and 0<=_depth<=MAX_MEMBERSHIP_TRANSITIONS
+                 and args.config_hash not in _seen)
     raw=pinned(args.config,args.config_hash,core.MAX_CHECKPOINT)
     config=core.parse_json(raw)
     core.require(type(config) is dict and config.get("version") in ("1.0.0","2.0.0","3.0.0","4.0.0"))
@@ -65,11 +68,12 @@ def load_config(args,checkpoint,predecessor_only=False):
                  and len(sig.identity_owners(core,identities,writers,require_primary=True))==2
                  and len(sig.identity_owners(core,identities,guards,require_primary=True))==len(guards))
     sig.require_separate_identities(core,identities,voters,writers,guards)
-    policy=SimpleNamespace(config=config,hash=args.config_hash,public=public)
+    policy=SimpleNamespace(config=config,hash=args.config_hash,public=public,
+                           history_identities=identities,membership_generation=0,retired_guardians=())
     proof=getattr(args,"transition_package",None);proof_hash=getattr(args,"transition_package_hash",None)
     if version=="4.0.0":
         core.require(proof is not None and core.digest(proof_hash))
-        policy.seed=verify_membership_transition(args,checkpoint,policy)
+        policy.seed=verify_membership_transition(args,checkpoint,policy,_depth,_seen+(policy.hash,))
     else:core.require(proof is None and proof_hash is None)
     return policy
 
@@ -93,9 +97,10 @@ def proposal(raw,policy,state):
     if p["action"]=="handover":
         core.require(p["writer"]!=state["writer"] and p["term"]==state["term"]+1 and p["operationHash"] is None)
     elif p["action"]=="reconfigure":
-        # First membership transition only. A certified transition is an
-        # irreversible terminal slot of the old configuration.
-        core.require(c["version"]=="3.0.0" and state["term"]>0 and p["writer"]==state["writer"]
+        # Every certified transition is an irreversible terminal slot.
+        core.require(c["version"] in ("3.0.0","4.0.0")
+                     and policy.membership_generation<MAX_MEMBERSHIP_TRANSITIONS
+                     and state["term"]>0 and p["writer"]==state["writer"]
                      and p["term"]==state["term"]+1 and core.digest(p["operationHash"])
                      and p["operationHash"] not in (ZERO,policy.hash))
     else:
@@ -204,8 +209,9 @@ def transition_ack(old,successor,event,certificate):
         "epochHash":successor.config["epochHash"],"retiredGuardians":successor.config["retiredGuardians"]})
 
 
-def verify_membership_transition(args,checkpoint,successor):
-    """First v3 -> v4 transition; no implicit reset or trust in sender state."""
+def verify_membership_transition(args,checkpoint,successor,depth=0,seen=()):
+    """Bounded recursive transition; no implicit reset or trust in sender state."""
+    core.require(depth<MAX_MEMBERSHIP_TRANSITIONS)
     c=successor.config
     core.require(core.digest(c["previousConfigHash"]) and c["previousConfigHash"]!=successor.hash
                  and core.digest(c["previousHead"]) and c["previousHead"]!=ZERO
@@ -213,8 +219,11 @@ def verify_membership_transition(args,checkpoint,successor):
                  and type(c["previousTerm"]) is int and 1<=c["previousTerm"]<=c["previousSlot"])
     raw=pinned(args.transition_package,args.transition_package_hash,MAX_CHAIN)
     package=core.parse_json(raw)
-    core.require(core.exact(package,"version previousConfig previousPublic previousChain boundary incomingGuardianVotes incomingVoterVotes")
-                 and package["version"]=="1.0.0")
+    core.require(type(package) is dict and package.get("version") in ("1.0.0","2.0.0"))
+    recursive=package["version"]=="2.0.0"
+    fields="version previousConfig previousPublic previousChain boundary incomingGuardianVotes incomingVoterVotes"
+    if recursive:fields+=" previousTransition previousTransitionHash"
+    core.require(core.exact(package,fields))
     with tempfile.TemporaryDirectory(prefix="oci-membership-replay-") as directory:
         root=Path(directory)
         old_config=decode(package["previousConfig"],core.MAX_CHECKPOINT)
@@ -222,16 +231,30 @@ def verify_membership_transition(args,checkpoint,successor):
         chain=decode(package["previousChain"],MAX_CHAIN)
         for name,data in (("config.json",old_config),("public.gpg",old_public),("chain.json",chain)):
             core.write_exclusive(root/name,data)
-        old=load_config(SimpleNamespace(config=root/"config.json",config_hash=c["previousConfigHash"],
-                        public_keys=root/"public.gpg"),checkpoint,predecessor_only=True)
-        core.require(old.config["version"]=="3.0.0")
+        previous=SimpleNamespace(config=root/"config.json",config_hash=c["previousConfigHash"],public_keys=root/"public.gpg")
+        if recursive:
+            prior=decode(package["previousTransition"],MAX_CHAIN)
+            core.require(core.digest(package["previousTransitionHash"]) and core.sha(prior)==package["previousTransitionHash"])
+            previous.transition_package=root/"previous-transition.json"
+            core.write_exclusive(previous.transition_package,prior)
+            previous.transition_package_hash=package["previousTransitionHash"]
+        old=load_config(previous,checkpoint,predecessor_only=not recursive,_depth=depth+1,_seen=seen)
+        core.require(old.config["version"]==("4.0.0" if recursive else "3.0.0")
+                     and old.membership_generation<MAX_MEMBERSHIP_TRANSITIONS)
         for field in ("checkpoint","epochHash","genesisHash","exerciseHash","voters","writers","threshold","reservationThreshold","scope"):
             core.require(c[field]==old.config[field])
         former=set(old.config["reservationGuardians"]);incoming=set(c["reservationGuardians"])
         removed=former-incoming;added=incoming-former
-        core.require(len(removed)==len(added)==1 and c["retiredGuardians"]==sorted(removed))
-        identities=sig.merge_identities(core,sig.public_identities(core,old.public),sig.public_identities(core,successor.public))
+        retired=set(old.retired_guardians)|removed
+        core.require(len(removed)==len(added)==1 and c["retiredGuardians"]==sorted(retired)
+                     and not retired.intersection(incoming))
+        identities=sig.merge_identities(core,old.history_identities,successor.history_identities)
         sig.require_separate_identities(core,identities,c["retiredGuardians"],c["reservationGuardians"]+c["voters"]+c["writers"])
+        # Preserve every historical fingerprint/keygrip, including retired
+        # public material not present in the new membership keyring.
+        successor.history_identities=identities
+        successor.retired_guardians=tuple(sorted(retired))
+        successor.membership_generation=old.membership_generation+1
         state,_,_=replay_chain(root/"chain.json",old)
         core.require(not state["sealed"] and (state["slot"],state["head"],state["term"])==
                      (c["previousSlot"],c["previousHead"],c["previousTerm"]))
@@ -482,7 +505,7 @@ def commit_certificate(args,policy):
     finally:conn.close()
     return {"slot":next_state["slot"],"term":next_state["term"],"writer":next_state["writer"],
             "head":next_state["head"],"operationHash":p["operationHash"],"syntheticDigestCommitted":p["action"]=="write",
-            "configurationSealed":next_state["sealed"],
+            "configurationSealed":next_state["sealed"],"membershipGeneration":policy.membership_generation,
             "distributedExclusivityVerified":False,"externalAuthorityActivated":False,"writeAuthorityGranted":False}
 
 

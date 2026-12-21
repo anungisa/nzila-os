@@ -18,14 +18,14 @@ class FencingTests(unittest.TestCase):
     def setUpClass(cls):
         tmp=tempfile.TemporaryDirectory(prefix="oci-fencing-test-");cls.addClassCleanup(tmp.cleanup)
         cls.root=Path(tmp.name);cls.homes={}
-        for i in range(11):
+        for i in range(12):
             home=cls.root/("key%d"%i);home.mkdir(mode=0o700)
             cls.addClassCleanup(lambda h=home:subprocess.run(["gpgconf","--homedir",str(h),"--kill","all"],capture_output=True))
             cls.gpg(home,"--pinentry-mode","loopback","--passphrase","","--quick-generate-key",
                     "fence%d@example.invalid"%i,"rsa2048","sign","1d")
             key=next(l.split(":")[9] for l in cls.gpg(home,"--with-colons","--list-keys").decode().splitlines() if l.startswith("fpr:"))
             cls.homes[key]=home
-        cls.keys=sorted(cls.homes)[:6];cls.guardians=sorted(cls.homes)[6:10];cls.replacement=sorted(cls.homes)[10];cls.guard=cls.guardians[-1]
+        cls.keys=sorted(cls.homes)[:6];cls.guardians=sorted(cls.homes)[6:10];cls.replacement=sorted(cls.homes)[10];cls.replacement2=sorted(cls.homes)[11];cls.guard=cls.guardians[-1]
         cls.public=b"".join(cls.gpg(cls.homes[k],"--export",k) for k in cls.keys)
     @staticmethod
     def gpg(home,*args):
@@ -321,20 +321,24 @@ class FencingTests(unittest.TestCase):
         inputs=SimpleNamespace(config=new_config,config_hash=successor.hash,public_keys=new_public,
                                transition_package=proof,transition_package_hash=core.sha(proof.read_bytes()))
         return old,sealed,config,inputs,boundary,retired
+    def activate_candidate_fixture(self,inputs,config,label):
+        self.policy=f.load_config(inputs,PIN);self.config=config
+        self.config_path=inputs.config;self.public_path=inputs.public_keys
+        self.guardians=config["reservationGuardians"]
+        self.chain=self.dir/(label+"-chain.json");self.chain.write_bytes(core.json_bytes([]))
+        self.sink=self.dir/(label+"-sink.sqlite");f.initialize_sink(self.sink,self.policy)
+        for i,k in enumerate(self.voters):
+            path=self.dir/("%s-voter%d.sqlite"%(label,i));f.initialize_voter(path,self.policy,k);self.stores[k]=path
+        for i,k in enumerate(self.guardians):
+            path=self.dir/("%s-guardian%d.sqlite"%(label,i));f.initialize_reservation_authority(path,self.policy,k);self.guard_stores[k]=path
+        return f.initial(self.policy)
     def test_membership_transition_preserves_history_and_fences_old_guardian(self):
         old,sealed,config,inputs,boundary,retired=self.membership_fixture()
         old_path,old_ws=self.propose(sealed,self.writers[0],"write","f"*64)
         with self.assertRaises(ValueError):self.vote(old_path,old_ws,self.voters[0])
-        self.policy=f.load_config(inputs,PIN);self.config=config
-        self.guardians=config["reservationGuardians"]
-        seed=f.initial(self.policy);self.assertEqual(seed["head"],sealed["head"])
+        seed=self.activate_candidate_fixture(inputs,config,"successor")
+        self.assertEqual(seed["head"],sealed["head"])
         self.assertIn("e"*64,seed["operations"]);self.assertFalse(seed["sealed"])
-        self.chain=self.dir/"successor-chain.json";self.chain.write_bytes(core.json_bytes([]))
-        self.sink=self.dir/"successor-sink.sqlite";f.initialize_sink(self.sink,self.policy)
-        for i,k in enumerate(self.voters):
-            path=self.dir/("new-voter%d.sqlite"%i);f.initialize_voter(path,self.policy,k);self.stores[k]=path
-        for i,k in enumerate(self.guardians):
-            path=self.dir/("new-guardian%d.sqlite"%i);f.initialize_reservation_authority(path,self.policy,k);self.guard_stores[k]=path
         dup,ds=self.propose(seed,self.writers[0],"write","e"*64)
         with self.assertRaises(ValueError):self.vote(dup,ds,self.voters[0])
         path,ws=self.propose(seed,self.writers[0],"write","f"*64)
@@ -360,6 +364,67 @@ class FencingTests(unittest.TestCase):
         public=self.public+b"".join(self.gpg(self.homes[k],"--export",k) for k in changed["reservationGuardians"])
         changed["publicKeysHash"]=core.sha(public)
         inputs.config.write_bytes(core.json_bytes(changed));inputs.config_hash=core.sha(inputs.config.read_bytes());inputs.public_keys.write_bytes(public)
+        with self.assertRaises(ValueError):f.load_config(inputs,PIN)
+
+
+    def recursive_membership_fixture(self,reintroduce=False,omit_retirement=False):
+        _,_,config,first,_,first_retired=self.membership_fixture()
+        state=self.activate_candidate_fixture(first,config,"first-generation")
+        path,ws=self.propose(state,self.writers[0],"write","f"*64)
+        cert=self.certify(path,ws,[self.vote(path,ws,k) for k in self.voters[:3]])
+        state,_=self.commit(cert,state["head"])
+        old=self.policy;previous_chain=self.chain.read_bytes()
+        previous_proof=first.transition_package.read_bytes()
+        second_retired=self.guardians[0]
+        replacement=first_retired if reintroduce else self.replacement2
+        new_guardians=sorted(self.guardians[1:]+[replacement])
+        public=self.public+b"".join(self.gpg(self.homes[k],"--export",k) for k in new_guardians)
+        retired=sorted([second_retired] if omit_retirement else [first_retired,second_retired])
+        config={**self.config,"reservationGuardians":new_guardians,"publicKeysHash":core.sha(public),
+                "previousConfigHash":old.hash,"previousHead":state["head"],"previousSlot":state["slot"],
+                "previousTerm":state["term"],"retiredGuardians":retired}
+        new_config=self.dir/"second-config.json";new_config.write_bytes(core.json_bytes(config))
+        new_public=self.dir/"second-public.gpg";new_public.write_bytes(public)
+        successor=SimpleNamespace(config=config,hash=core.sha(new_config.read_bytes()),public=public)
+        path,ws=self.propose(state,self.writers[0],"reconfigure",successor.hash,term=state["term"]+1)
+        boundary=self.certify(path,ws,[self.vote(path,ws,k) for k in self.voters[:3]])
+        sealed,_=self.commit(boundary,state["head"])
+        ack=self.dir/"second-ack.json";ack.write_bytes(f.transition_ack(old,successor,path.read_bytes(),boundary.read_bytes()))
+        package={"version":"2.0.0","previousConfig":f.encode(first.config.read_bytes()),
+            "previousPublic":f.encode(first.public_keys.read_bytes()),"previousChain":f.encode(previous_chain),
+            "previousTransition":f.encode(previous_proof),"previousTransitionHash":core.sha(previous_proof),
+            "boundary":f.encode(boundary.read_bytes()),
+            "incomingGuardianVotes":[f.encode(self.sign(ack,k).read_bytes()) for k in new_guardians[:3]],
+            "incomingVoterVotes":[f.encode(self.sign(ack,k).read_bytes()) for k in self.voters[:3]]}
+        proof=self.dir/"second-transition.json";proof.write_bytes(core.json_bytes(package))
+        inputs=SimpleNamespace(config=new_config,config_hash=successor.hash,public_keys=new_public,
+                               transition_package=proof,transition_package_hash=core.sha(proof.read_bytes()))
+        return config,inputs,sealed,first_retired,second_retired
+    def test_recursive_membership_retains_complete_history(self):
+        config,inputs,sealed,retired1,retired2=self.recursive_membership_fixture()
+        seed=self.activate_candidate_fixture(inputs,config,"second-generation")
+        self.assertEqual(self.policy.membership_generation,2)
+        self.assertEqual(set(self.policy.retired_guardians),{retired1,retired2})
+        self.assertEqual(seed["operations"],{"e"*64,"f"*64})
+        self.assertEqual(seed["head"],sealed["head"])
+        for key in (retired1,retired2):
+            with self.assertRaises(ValueError):f.reservation_signer(self.policy,key)
+        path,ws=self.propose(seed,self.writers[0],"write","1"*64)
+        cert=self.certify(path,ws,[self.vote(path,ws,k) for k in self.voters[:3]])
+        state,result=self.commit(cert,seed["head"])
+        self.assertEqual(state["operations"],{"e"*64,"f"*64,"1"*64})
+        self.assertEqual(result["membershipGeneration"],2)
+    def test_recursive_membership_signed_reintroduction_refused(self):
+        _,inputs,_,_,_=self.recursive_membership_fixture(reintroduce=True)
+        with self.assertRaises(ValueError):f.load_config(inputs,PIN)
+    def test_recursive_membership_signed_retirement_omission_refused(self):
+        _,inputs,_,_,_=self.recursive_membership_fixture(omit_retirement=True)
+        with self.assertRaises(ValueError):f.load_config(inputs,PIN)
+    def test_recursive_membership_predecessor_proof_substitution_refused(self):
+        _,inputs,_,_,_=self.recursive_membership_fixture()
+        package=core.parse_json(inputs.transition_package.read_bytes())
+        package["previousTransitionHash"]="d"*64
+        inputs.transition_package.write_bytes(core.json_bytes(package));inputs.transition_package_hash=core.sha(inputs.transition_package.read_bytes())
         with self.assertRaises(ValueError):f.load_config(inputs,PIN)
 
 
