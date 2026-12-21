@@ -301,3 +301,32 @@ jobs:
           path: artifacts/oci-custody-publication/
           if-no-files-found: warn
           retention-days: 30
+
+  oci-writer-fencing:
+    name: OCI synthetic quorum writer fencing
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Execute exact-source fencing qualification
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          mkdir -p artifacts/oci-writer-fencing
+          python3 -I -m compileall -q scripts/oci
+          python3 -I scripts/oci/test_writer_fencing.py -v 2>&1 | tee artifacts/oci-writer-fencing/tests.txt
+          grep -E '^Ran 6 tests? in ' artifacts/oci-writer-fencing/tests.txt
+          grep -Fx 'OK' artifacts/oci-writer-fencing/tests.txt
+          printf '%s\n' "$EXPECTED_SHA" > artifacts/oci-writer-fencing/source-sha.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oci-writer-fencing-${{ github.event.pull_request.head.sha || github.sha }}
+          path: artifacts/oci-writer-fencing/
+          if-no-files-found: warn
+          retention-days: 30
