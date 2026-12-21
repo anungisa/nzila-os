@@ -2144,7 +2144,8 @@ class SignatureTests(unittest.TestCase):
             sigs=self.sign_convergence_bytes(observation,self.keys[9:11],"second-governance")
             proof.write_bytes(core.json_bytes(original[:2]+[base64.b64encode(path.read_bytes()).decode("ascii") for path in sigs]))
             signature=self.dir/"second-replica.sig";key=event["replicaKey"]
-            self.gpg(self.homes[key],"--pinentry-mode","loopback","--passphrase","","--local-user",key+"!","--digest-algo","SHA256",
+            signer_home=home if panel_replica else self.homes[key]
+            self.gpg(signer_home,"--pinentry-mode","loopback","--passphrase","","--local-user",key+"!","--digest-algo","SHA256",
                      "--output",str(signature),"--detach-sign",str(observation))
             inputs=SimpleNamespace(witness=args.successor_witness,observation=observation,observation_hash=digest,
                  governance_proof=proof,replica_public=replica_public,replica_signature=signature,
