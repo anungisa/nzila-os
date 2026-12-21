@@ -2144,7 +2144,8 @@ class SignatureTests(unittest.TestCase):
             sigs=self.sign_convergence_bytes(observation,self.keys[9:11],"second-governance")
             proof.write_bytes(core.json_bytes(original[:2]+[base64.b64encode(path.read_bytes()).decode("ascii") for path in sigs]))
             signature=self.dir/"second-replica.sig";key=event["replicaKey"]
-            self.gpg(self.homes[key],"--pinentry-mode","loopback","--passphrase","","--local-user",key+"!","--digest-algo","SHA256",
+            signer_home=home if panel_replica else self.homes[key]
+            self.gpg(signer_home,"--pinentry-mode","loopback","--passphrase","","--local-user",key+"!","--digest-algo","SHA256",
                      "--output",str(signature),"--detach-sign",str(observation))
             inputs=SimpleNamespace(witness=args.successor_witness,observation=observation,observation_hash=digest,
                  governance_proof=proof,replica_public=replica_public,replica_signature=signature,
@@ -2377,7 +2378,12 @@ class SignatureTests(unittest.TestCase):
         import base64,shutil
         close,args,event,verified=self.replica_observation_fixture()
         original_package=args.package;original_route=core.parse_json(args.route.read_bytes())
-        policy,policy_hash=self.make_role("divergent-epoch-policy",self.keys[12:15])
+        # Strict predecessor reserves keys[12:15] for recovery.
+        branch_role=SimpleNamespace()
+        branch_group=self.independent_replica_panel(branch_role,prefix="divergent-governance")
+        self.homes={**self.homes,**dict(branch_group)}
+        branch_keys=[key for key,_ in branch_group]
+        policy=branch_role.adjudicator_policy;policy_hash=branch_role.adjudicator_policy_hash
         genesis=core.parse_json((original_package/"epoch"/"0001"/"publication.json").read_bytes())
         for i,side in enumerate(("left","right"),1):
             package=self.dir/("constitutional-"+side);shutil.copytree(original_package,package)
@@ -2388,8 +2394,9 @@ class SignatureTests(unittest.TestCase):
                     "previousSigningPolicyHash":genesis["signingPolicyHash"],"signingPolicyHash":policy_hash,
                     "authorityRef":"constitution-"+side}
             folder,digest=self.epoch_signed_event(SimpleNamespace(epoch_genesis=original_package/"epoch"/"0001"),
-                record,"constitution-event-"+side,[("current",policy,self.keys[12:14]),
+                record,"constitution-event-"+side,[("current",policy,branch_keys[:2]),
                 ("previous",original_package/"epoch"/"0001"/"current"/"policy.json",self.keys[9:11])])
+            (folder/"current"/"public.gpg").write_bytes(branch_role.adjudicator_public_keys.read_bytes())
             q.transport_event(folder,digest,PIN,store,epoch.epoch_genesis_hash)
             shutil.rmtree(package/"epoch")
             export=SimpleNamespace(publication_store=store,convergence_hash=epoch.convergence_hash,
@@ -2408,7 +2415,7 @@ class SignatureTests(unittest.TestCase):
             event.update(sequence=i,previousWitnessHash=args.expected_witness_hash,packageHash=args.package_hash,
                          routeHash=args.route_hash,publicationHash=digest,signingPolicyHash=policy_hash,
                          historyHash=core.sha(core.json_bytes(verified["history"])))
-            self.sign_observation(args,event,verified,self.keys[12:14]);self.witness_vault(args)
+            self.sign_observation(args,event,verified,branch_keys[:2]);self.witness_vault(args)
             close.replica_observation(args,PIN,quarantine=i==2)
             if i==1:args.expected_witness_hash=args.observation_hash
         args.expected_conflict_hash=args.observation_hash;args.destination=self.dir/"constitutional-transport"
@@ -2441,7 +2448,7 @@ class SignatureTests(unittest.TestCase):
             digest=core.sha(path.read_bytes());setattr(args,side+"_registry",path);setattr(args,side+"_registry_hash",digest)
             files=core.parse_json(details["evidence"])
             proof=[files["current/policy.json"],files["current/public.gpg"]]
-            proof.extend(base64.b64encode(p.read_bytes()).decode("ascii") for p in self.sign_convergence_bytes(path,self.keys[12:14],side+"-constitution-reg"))
+            proof.extend(base64.b64encode(p.read_bytes()).decode("ascii") for p in self.sign_convergence_bytes(path,branch_keys[:2],side+"-constitution-reg"))
             proof_path=self.dir/("constitution-registry-proof-"+side+".json");proof_path.write_bytes(core.json_bytes(proof))
             setattr(args,side+"_registry_proof",proof_path)
             registries.append({"observationHash":descriptor["observationHash"],"registryHash":digest})
