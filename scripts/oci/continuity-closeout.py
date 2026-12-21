@@ -991,7 +991,7 @@ def switch_generation(args,checkpoint):
             "externalAuthorityActivated":False,"distributedExclusivityVerified":False}
 
 
-def resolve_generation(args,checkpoint):
+def resolve_generation(args,checkpoint,route_rows=None):
     # The independently retained root and terminal pins are required.
     # Every traversed switch is authenticated by its predecessor policy.
     path=args.root_journal;epoch=args.root_epoch_hash;genesis=args.root_genesis_hash
@@ -1040,6 +1040,8 @@ def resolve_generation(args,checkpoint):
                              and charter["previousPublicationHash"]==event["previousPublicationHash"]
                              and charter["previousJournalHash"]==event["previousJournalHash"])
             finally:next_conn.close()
+            if route_rows is not None:
+                route_rows.append([digest,base64.b64encode(raw).decode("ascii"),base64.b64encode(proof).decode("ascii")])
             switches.append(digest);path=next_path;epoch=next_epoch;genesis=next_genesis
         finally:conn.close()
     raise ValueError("generation traversal limit")
@@ -1056,6 +1058,254 @@ def audit_historical_exercises(args,checkpoint):
     return {"exerciseHash":args.exercise_hash,"verifiedHistoricalExerciseCount":len(rows),
             "historicalSignatureVerificationUsesCurrentKeyMetadata":True,
             "currentQualificationAsserted":False,"releaseRegistryRequalified":False,"adoptionProofsRequalified":False}
+
+
+def route_descriptor(args,checkpoint,rows):
+    core.require(core.digest(args.package_hash))
+    return {"version":"1.0.0","purpose":"oci-portable-generation-route",
+            "checkpoint":q.checkpoint_pin(checkpoint),"packageHash":args.package_hash,
+            "rootEpochHash":args.root_epoch_hash,"rootGenesisHash":args.root_genesis_hash,
+            "terminalEpochHash":args.epoch_hash,"terminalGenesisHash":args.epoch_genesis_hash,
+            "terminalPublicationHash":args.publication_hash,"terminalPolicyHash":args.signing_policy_hash,
+            "terminalSwitchHash":args.switch_hash,"switches":rows}
+
+
+def retained_event(store,publication):
+    conn=journal.connect(core,store)
+    try:
+        conn.execute("PRAGMA query_only=ON");conn.execute("BEGIN")
+        row=conn.execute("SELECT p.raw,e.evidence,e.evidence_hash FROM publications p JOIN publication_evidence e ON p.digest=e.digest WHERE p.digest=?",
+                         (publication,)).fetchone()
+        core.require(row is not None and core.sha(row[0])==publication and core.sha(row[1])==row[2])
+        conn.commit()
+        return row[:2]
+    finally:conn.close()
+
+
+def verify_event_proof(raw,proof,checkpoint,publication,evidence,policy_hash):
+    """Recheck signatures against the exact historical publication policy."""
+    event=core.parse_json(publication);files=core.parse_json(evidence)
+    core.require(event["signingPolicyHash"]==policy_hash)
+    encoded=core.parse_json(proof)
+    core.require(type(encoded) is list and len(encoded) in (4,5))
+    policy=bounded_b64(encoded[0],core.MAX_CHECKPOINT);public=bounded_b64(encoded[1],signatures.MAX_KEYRING)
+    core.require(policy==bounded_b64(files["current/policy.json"],core.MAX_CHECKPOINT)
+                 and public==bounded_b64(files["current/public.gpg"],signatures.MAX_KEYRING))
+    recovery=set();identities=signatures.public_identities(core,public)
+    for name,value in files.items():
+        if name.startswith("history/"):
+            record=q.inspect_record(core.parse_json(bounded_b64(value,q.MAX_RECORD)),checkpoint)
+            recovery.update(record["keys"]+record["retiredKeys"])
+            identities=signatures.merge_identities(core,identities,signatures.recovery_identities(core,record))
+    with tempfile.TemporaryDirectory(prefix="oci-historical-proof-") as directory:
+        root=Path(directory);core.write_exclusive(root/"policy",policy);core.write_exclusive(root/"public",public)
+        signers,keys=signatures.load_policy(core,q.fingerprint,q.checkpoint_pin,
+            SimpleNamespace(signing_policy=root/"policy",signing_policy_hash=policy_hash,signing_public_keys=root/"public"),
+            checkpoint,sorted(recovery))
+        signatures.require_separate_identities(core,identities,signers,recovery)
+        paths=[]
+        for i,value in enumerate(encoded[2:]):
+            path=root/("signature-%d.sig"%i);core.write_exclusive(path,bounded_b64(value,signatures.MAX_SIGNATURE));paths.append(path)
+        signatures.verify_detached(core,keys,signers,raw,paths)
+    return set(signers),recovery,identities
+
+
+def verify_route_bytes(args,checkpoint,raw):
+    core.require(len(raw)<=MAX_INDEX)
+    index=core.parse_json(raw)
+    core.require(type(index) is dict and index==route_descriptor(args,checkpoint,index.get("switches")))
+    rows=index["switches"]
+    core.require(type(rows) is list and len(rows)<=MAX_ROLLOVER_DEPTH)
+    core.require(all(core.digest(value) for key,value in index.items() if key.endswith("Hash")))
+    with tempfile.TemporaryDirectory(prefix=".oci-route-replay-",dir=args.destination.parent) as directory:
+        root=Path(directory)
+        terminal,state=verify_epoch_package(args.package,checkpoint,args.package_hash,root/"verified")
+        core.require(terminal.convergence_hash==args.epoch_hash and terminal.epoch_genesis_hash==args.epoch_genesis_hash
+                     and terminal.epoch_final_publication_hash==args.publication_hash
+                     and terminal.epoch_final_policy_hash==args.signing_policy_hash and state["sequence"]>0)
+        chain=[];folder=terminal.destination
+        while True:
+            charter_raw=core.read_regular(folder/"convergence.json",core.MAX_CHECKPOINT)
+            charter=core.parse_json(charter_raw);epoch=core.sha(charter_raw)
+            conn=journal.connect(core,folder/"epoch.sqlite")
+            try:
+                conn.execute("PRAGMA query_only=ON");conn.execute("BEGIN")
+                boundary=journal.epoch_boundary(core,conn,q.checkpoint_pin(checkpoint))
+                core.require(boundary is not None and boundary["hash"]==epoch)
+                genesis=boundary["genesis"]
+            finally:conn.close()
+            if charter["purpose"]=="oci-post-fork-convergence":
+                core.require(epoch==args.root_epoch_hash and genesis==args.root_genesis_hash)
+                break
+            core.require(charter["purpose"]=="oci-storage-generation-rollover" and len(chain)<MAX_ROLLOVER_DEPTH)
+            chain.append((folder,charter,epoch,genesis))
+            folder=folder/"prior-verified"
+        chain.reverse()
+        core.require(len(chain)==len(rows))
+        digests=[];names=set()
+        for row,(child,charter,epoch,genesis) in zip(rows,chain):
+            core.require(type(row) is list and len(row)==3 and core.digest(row[0]))
+            digest,event_raw,proof=row[0],bounded_b64(row[1],core.MAX_CHECKPOINT),bounded_b64(row[2],1024*1024)
+            pin(event_raw,digest);event=switch_fields(event_raw,checkpoint)
+            core.require(event["previousEpochHash"]==charter["previousEpochHash"]
+                         and event["previousGenesisHash"]==charter["previousGenesisHash"]
+                         and event["previousPublicationHash"]==charter["previousPublicationHash"]
+                         and event["previousJournalHash"]==charter["previousJournalHash"]
+                         and event["successorEpochHash"]==epoch and event["successorGenesisHash"]==genesis
+                         and event["successorPolicyHash"]==event["previousPolicyHash"]==charter["newSigningPolicyHash"]
+                         and event["successorFile"] not in names)
+            names.add(event["successorFile"])
+            pin(core.read_regular(child/"prior.sqlite",journal.MAX_DB),event["previousJournalHash"])
+            publication,evidence=retained_event(child/"prior-verified"/"epoch.sqlite",event["previousPublicationHash"])
+            verify_event_proof(event_raw,proof,checkpoint,publication,evidence,event["previousPolicyHash"])
+            # The successor genesis has been cryptographically replayed.
+            # The exact historical successor SQLite bytes and original
+            # switch-time package may differ from the current package.
+            digests.append(digest)
+        core.require((digests[-1] if digests else journal.ZERO)==args.switch_hash and len(set(digests))==len(digests))
+    return {"routeHash":core.sha(raw),"rootEpochHash":args.root_epoch_hash,"terminalEpochHash":args.epoch_hash,
+            "terminalPublicationHash":args.publication_hash,"verifiedSwitchCount":len(rows),
+            "predecessorArchiveHashesVerified":True,"successorConstitutionalReplayVerified":True,
+            "historicalSuccessorDatabaseBytesVerified":False,"originalSwitchTimePackageBytesVerified":False,
+            "localRoutingActivated":False,"distributedExclusivityVerified":False}
+
+
+def export_generation_route(args,checkpoint):
+    rows=[]
+    resolve_generation(args,checkpoint,route_rows=rows)
+    raw=core.json_bytes(route_descriptor(args,checkpoint,rows))
+    result=verify_route_bytes(args,checkpoint,raw)
+    core.write_exclusive(args.destination,raw)
+    return result
+
+
+def verify_generation_route(args,checkpoint):
+    raw=pin(core.read_regular(args.route,MAX_INDEX),args.route_hash)
+    result=verify_route_bytes(args,checkpoint,raw)
+    core.write_exclusive(args.destination,core.json_bytes(result))
+    return result
+
+
+def historical_release_commitment(entries,checkpoint,anchor):
+    hashes=[];manifest=[]
+    for i,(digest,raw,evidence) in enumerate(entries,1):
+        hashes.append(digest)
+        files=core.parse_json(evidence)
+        core.require(bounded_b64(files["publication.json"],core.MAX_CHECKPOINT)==raw)
+        for name,encoded in files.items():
+            data=bounded_b64(encoded,q.evidence_paths(name))
+            manifest.append(["%04d/"%i+name,len(data),core.sha(data)])
+        if digest==anchor:break
+    core.require(hashes and hashes[-1]==anchor)
+    index=core.json_bytes({"version":"1.0.0","purpose":"oci-publication-transport",
+                      "checkpoint":q.checkpoint_pin(checkpoint),"publications":hashes})
+    manifest.append(["index.json",len(index),core.sha(index)])
+    return core.sha(core.json_bytes(["oci-release-transport-v1",sorted(manifest)]))
+
+
+def auxiliary_snapshot(args,checkpoint):
+    entries=publication_entries(args,checkpoint)
+    conn=journal.connect(core,args.publication_store)
+    try:
+        conn.execute("PRAGMA query_only=ON");conn.execute("BEGIN")
+        state=journal.read_current(core,conn,args.publication_hash,q.checkpoint_pin(checkpoint),args.signing_policy_hash,q.history_commitment)
+        core.require(state.get("epoch")==args.epoch_hash)
+        names={row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        releases=conn.execute("SELECT grant_hash,action,decision_hash,raw,proof,proof_hash FROM release_decisions ORDER BY grant_hash,action").fetchall() if "release_decisions" in names else []
+        adoptions=conn.execute("SELECT digest,raw,proof,proof_hash FROM exercise_adoptions ORDER BY digest").fetchall() if "exercise_adoptions" in names else []
+        exercises=conn.execute("SELECT sequence,decision_hash,challenge_hash,challenge_id,exercise_ref,raw,evidence,evidence_hash FROM recovery_exercises ORDER BY sequence").fetchall() if "recovery_exercises" in names else []
+        core.require(len(releases)<=2000 and len(adoptions)<=1000 and len(exercises)<=1000)
+        inventory={"version":"1.0.0","purpose":"oci-auxiliary-inventory",
+                    "checkpoint":q.checkpoint_pin(checkpoint),"publicationHash":args.publication_hash,
+                    "epochHash":args.epoch_hash,"signingPolicyHash":args.signing_policy_hash,
+                    "tables":sorted(names.intersection({"release_decisions","exercise_adoptions","recovery_exercises"})),
+                    "releases":[[grant,action,digest,proof_hash] for grant,action,digest,_,_,proof_hash in releases],
+                    "adoptions":[[digest,proof_hash] for digest,_,_,proof_hash in adoptions],
+                    "exercises":[[seq,digest,challenge,challenge_id,ref,evidence_hash] for seq,digest,challenge,challenge_id,ref,_,_,evidence_hash in exercises]}
+        conn.commit()
+        return entries,releases,adoptions,exercises,inventory
+    finally:conn.close()
+
+
+def prepare_auxiliary_inventory(args,checkpoint):
+    *_,inventory=auxiliary_snapshot(args,checkpoint)
+    raw=core.json_bytes(inventory);core.require(len(raw)<=MAX_INDEX)
+    core.write_exclusive(args.destination,raw)
+    return {"inventoryHash":core.sha(raw),"independentInventoryPinRequired":True,"auditPerformed":False}
+
+
+def audit_auxiliary_registers(args,checkpoint):
+    entries,releases,adoptions,exercises,inventory=auxiliary_snapshot(args,checkpoint)
+    pin(core.json_bytes(inventory),args.inventory_hash)
+    events={digest:(raw,evidence) for digest,raw,evidence in entries}
+    order={digest:i for i,(digest,_,_) in enumerate(entries)}
+    grants={};revocations={}
+    for grant,action,digest,raw,proof,proof_hash in releases:
+        pin(raw,digest);pin(proof,proof_hash);core.require(core.digest(grant))
+        decision=core.parse_json(raw);revoking=action=="revoke"
+        fields="version purpose checkpoint signingPolicyHash publicationHash authorityRef"
+        fields+=" grantHash revocationEvidenceRef" if revoking else " transportHash recipientRef recipientKey purposeRef scope releaseId"
+        core.require(action in ("grant","revoke") and core.exact(decision,fields) and decision["version"]=="1.0.0"
+                     and decision["checkpoint"]==q.checkpoint_pin(checkpoint)
+                     and decision["purpose"]==("oci-release-revocation" if revoking else "oci-release-authorization")
+                     and core.ref(decision["authorityRef"]) and decision["publicationHash"] in events)
+        publication,evidence=events[decision["publicationHash"]]
+        signers,recovery,identities=verify_event_proof(raw,proof,checkpoint,publication,evidence,decision["signingPolicyHash"])
+        if revoking:
+            core.require(decision["grantHash"]==grant and grant not in revocations and core.ref(decision["revocationEvidenceRef"]))
+            revocations[grant]=decision
+        else:
+            core.require(args.epoch_hash is None and digest==grant and grant not in grants
+                         and decision["scope"]=="complete-publication-history"
+                         and all(core.ref(decision[name]) for name in ("recipientRef","purposeRef","releaseId"))
+                         and q.fingerprint(decision["recipientKey"])
+                         and decision["transportHash"]==historical_release_commitment(entries,checkpoint,decision["publicationHash"]))
+            signatures.require_separate_identities(core,identities,[decision["recipientKey"]],signers|recovery)
+            grants[grant]=decision
+    for grant,revocation in revocations.items():
+        core.require(grant in grants and all(revocation[field]==grants[grant][field] for field in ("publicationHash","signingPolicyHash")))
+    previous=journal.ZERO;positions={previous:0};exercise_rows=[];seen=set();last_pub=-1
+    for i,row in enumerate(exercises,1):
+        seq,digest,challenge,challenge_id,ref,raw,evidence,evidence_hash=row
+        pin(raw,digest);pin(evidence,evidence_hash)
+        decision=verify_exercise_entry(checkpoint,raw,evidence,events)
+        core.require(seq==i==decision["sequence"] and decision["previousDecisionHash"]==previous
+                     and (challenge,challenge_id,ref)==(decision["challengeHash"],decision["challengeId"],decision["exerciseRef"])
+                     and order[decision["publicationHash"]]>=last_pub)
+        for kind,value in (("challenge",challenge),("session",challenge_id),("ref",ref)):
+            core.require((kind,value) not in seen);seen.add((kind,value))
+        last_pub=order[decision["publicationHash"]]
+        previous=digest;positions[digest]=i;exercise_rows.append([digest,evidence_hash])
+    intervals=[]
+    for digest,raw,proof,proof_hash in adoptions:
+        pin(raw,digest);pin(proof,proof_hash)
+        event=core.parse_json(raw)
+        core.require(core.exact(event,"version purpose checkpoint publicationHash signingPolicyHash epochHash previousExerciseHash exerciseHash transportHash authorityRef scope")
+                     and event["version"]=="1.0.0" and event["purpose"]=="oci-exercise-register-adoption"
+                     and event["checkpoint"]==q.checkpoint_pin(checkpoint) and event["epochHash"]==args.epoch_hash
+                     and event["scope"]=="verified-exercise-register-only" and core.ref(event["authorityRef"])
+                     and event["publicationHash"] in events and event["previousExerciseHash"] in positions
+                     and event["exerciseHash"] in positions)
+        start=positions[event["previousExerciseHash"]];end=positions[event["exerciseHash"]]
+        core.require(0<=start<end<=len(exercises))
+        terminal=q.exercise_decision_fields(exercises[end-1][5],checkpoint)
+        core.require(terminal["publicationHash"]==event["publicationHash"] and terminal["signingPolicyHash"]==event["signingPolicyHash"])
+        index=core.json_bytes({"version":"1.0.0","purpose":"oci-exercise-transport",
+                   "checkpoint":q.checkpoint_pin(checkpoint),"publicationHash":event["publicationHash"],
+                   "exerciseHash":event["exerciseHash"],"entries":exercise_rows[:end]})
+        core.require(core.sha(index)==event["transportHash"])
+        verify_event_proof(raw,proof,checkpoint,*events[event["publicationHash"]],event["signingPolicyHash"])
+        intervals.append((start,end))
+    intervals.sort()
+    core.require(all(left[1]<=right[0] for left,right in zip(intervals,intervals[1:])))
+    result={"inventoryHash":args.inventory_hash,"verifiedReleaseGrantCount":len(grants),
+            "verifiedReleaseRevocationCount":len(revocations),"verifiedExerciseCount":len(exercises),
+            "verifiedAdoptionCount":len(adoptions),"retainedExerciseHead":previous,
+            "retainedRegistryEvidenceVerified":True,"currentQualificationAsserted":False,
+            "globalRegistryCompletenessVerified":False,"historicalCompromiseStatusProven":False,
+            "authorityActivated":False}
+    core.write_exclusive(args.destination,core.json_bytes(result))
+    return result
 
 
 def main():
@@ -1125,6 +1375,21 @@ def main():
     resolve.add_argument("--root-journal",required=True,type=Path)
     for name in ("root-epoch-hash","root-genesis-hash","epoch-hash","epoch-genesis-hash","publication-hash","signing-policy-hash","switch-hash"):
         resolve.add_argument("--"+name,required=True)
+    for mode in ("export-generation-route","verify-generation-route"):
+        sub=modes.add_parser(mode)
+        sub.add_argument("--checkpoint",required=True,type=Path)
+        sub.add_argument("--package",required=True,type=Path);sub.add_argument("--destination",required=True,type=Path)
+        for name in ("package-hash","root-epoch-hash","root-genesis-hash","epoch-hash","epoch-genesis-hash",
+                     "publication-hash","signing-policy-hash","switch-hash"):sub.add_argument("--"+name,required=True)
+        if mode=="export-generation-route":sub.add_argument("--root-journal",required=True,type=Path)
+        else:
+            sub.add_argument("--route",required=True,type=Path);sub.add_argument("--route-hash",required=True)
+    for mode in ("prepare-auxiliary-inventory","audit-auxiliary-registers"):
+        sub=modes.add_parser(mode)
+        for name in ("checkpoint","publication-store","destination"):sub.add_argument("--"+name,type=Path,required=True)
+        for name in ("publication-hash","signing-policy-hash"):sub.add_argument("--"+name,required=True)
+        sub.add_argument("--epoch-hash");sub.add_argument("--epoch-genesis-hash")
+        if mode=="audit-auxiliary-registers":sub.add_argument("--inventory-hash",required=True)
     args=parser.parse_args();os.umask(0o077)
     try:
         if args.mode=="verify-timestamp":print(core.json_bytes({"verifiedTimestampUnix":timestamp_verify(args),"historicalKeyValidityProven":False}).decode())
@@ -1134,7 +1399,9 @@ def main():
                     "pack-segments":pack_segments,"unpack-segments":unpack_segments,"seal-epoch":seal_epoch,"open-epoch":open_epoch,"open-current-epoch":open_epoch,"adopt-exercises":adopt_exercises,"capacity-report":capacity_report,"rollover-epoch":rollover_epoch,
                     "replay-rollover-epoch":lambda a,c:rollover_epoch(a,c,replay=True),
                     "switch-generation":switch_generation,"resolve-generation":resolve_generation,
-                    "audit-historical-exercises":audit_historical_exercises}[args.mode](args,checkpoint)
+                    "audit-historical-exercises":audit_historical_exercises,"export-generation-route":export_generation_route,
+                    "verify-generation-route":verify_generation_route,"prepare-auxiliary-inventory":prepare_auxiliary_inventory,
+                    "audit-auxiliary-registers":audit_auxiliary_registers}[args.mode](args,checkpoint)
             if args.mode in ("capacity-report","audit-historical-exercises"):core.write_exclusive(args.destination,core.json_bytes(result))
             print(core.json_bytes({"candidateResult":result,"externalAuthorityActivated":False}).decode())
         return 0

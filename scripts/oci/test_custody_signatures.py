@@ -1751,6 +1751,84 @@ class SignatureTests(unittest.TestCase):
         result=close.audit_historical_exercises(args,PIN)
         self.assertEqual(result["verifiedHistoricalExerciseCount"],1)
         self.assertFalse(result["currentQualificationAsserted"])
+    def portable_route_fixture(self):
+        close,args,event,resolve=self.generation_switch_fixture()
+        close.switch_generation(args,PIN)
+        resolve.package=args.package;resolve.package_hash=args.package_hash
+        resolve.destination=self.dir/"route.json"
+        result=close.export_generation_route(resolve,PIN)
+        resolve.route=resolve.destination;resolve.route_hash=result["routeHash"]
+        resolve.destination=self.dir/"route-receipt.json"
+        return close,args,resolve
+    def test_closeout_portable_route_replays_without_live_journals(self):
+        close,args,resolve=self.portable_route_fixture()
+        args.previous_journal.unlink();args.successor_journal.unlink()
+        result=close.verify_generation_route(resolve,PIN)
+        self.assertEqual(result["verifiedSwitchCount"],1)
+        self.assertTrue(result["successorConstitutionalReplayVerified"])
+        self.assertFalse(result["localRoutingActivated"])
+    def test_closeout_portable_route_wrong_terminal_pin_refused(self):
+        close,_,resolve=self.portable_route_fixture();resolve.switch_hash="d"*64
+        with self.assertRaises(ValueError):close.verify_generation_route(resolve,PIN)
+        self.assertFalse(resolve.destination.exists())
+    def test_closeout_portable_route_tampered_signature_refused(self):
+        import base64
+        close,_,resolve=self.portable_route_fixture()
+        data=core.parse_json(resolve.route.read_bytes())
+        proof=core.parse_json(base64.b64decode(data["switches"][0][2]))
+        proof[-1]=base64.b64encode(b"not a signature").decode("ascii")
+        data["switches"][0][2]=base64.b64encode(core.json_bytes(proof)).decode("ascii")
+        resolve.route.write_bytes(core.json_bytes(data));resolve.route_hash=core.sha(resolve.route.read_bytes())
+        with self.assertRaises(ValueError):close.verify_generation_route(resolve,PIN)
+    def auxiliary_release_fixture(self):
+        args,grant=self.release_fixture();q.release_decision(args,PIN)
+        rev=SimpleNamespace(**vars(args));rev.action="revoke";rev.transport=None
+        rev.recipient_ref=rev.recipient_key=rev.purpose_ref=None;rev.decision=self.dir/"revocation.json"
+        self.sign_release(rev,{"version":"1.0.0","purpose":"oci-release-revocation","checkpoint":PIN,
+                   "signingPolicyHash":args.final_policy_hash,"publicationHash":args.final_publication_hash,
+                   "authorityRef":"revoke-minute","grantHash":args.decision_hash,"revocationEvidenceRef":"review-1"})
+        q.release_decision(rev,PIN)
+        close=self.closeout_module()
+        audit=SimpleNamespace(publication_store=args.publication_store,publication_hash=args.final_publication_hash,
+                       signing_policy_hash=args.final_policy_hash,epoch_hash=None,epoch_genesis_hash=None,
+                       destination=self.dir/"inventory.json")
+        audit.inventory_hash=close.prepare_auxiliary_inventory(audit,PIN)["inventoryHash"]
+        audit.destination=self.dir/"auxiliary-audit.json"
+        return close,audit
+    def test_closeout_audit_historical_grant_and_revocation(self):
+        close,args=self.auxiliary_release_fixture();before=args.publication_store.read_bytes()
+        result=close.audit_auxiliary_registers(args,PIN)
+        self.assertEqual(result["verifiedReleaseGrantCount"],1)
+        self.assertEqual(result["verifiedReleaseRevocationCount"],1)
+        self.assertFalse(result["authorityActivated"])
+        self.assertEqual(args.publication_store.read_bytes(),before)
+    def test_closeout_audit_missing_registry_row_refused(self):
+        import sqlite3
+        close,args=self.auxiliary_release_fixture()
+        with sqlite3.connect(args.publication_store) as conn:
+            conn.execute("DROP TRIGGER release_no_delete")
+            conn.execute("DELETE FROM release_decisions WHERE action='revoke'")
+        with self.assertRaises(ValueError):close.audit_auxiliary_registers(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_closeout_audit_rehashed_invalid_signature_refused(self):
+        import sqlite3,base64
+        close,args=self.auxiliary_release_fixture()
+        with sqlite3.connect(args.publication_store) as conn:
+            conn.execute("DROP TRIGGER release_no_update")
+            proof=core.parse_json(conn.execute("SELECT proof FROM release_decisions WHERE action='grant'").fetchone()[0])
+            proof[-1]=base64.b64encode(b"invalid").decode("ascii");raw=core.json_bytes(proof)
+            conn.execute("UPDATE release_decisions SET proof=?,proof_hash=? WHERE action='grant'",(raw,core.sha(raw)))
+        args.inventory_hash=core.sha(core.json_bytes(close.auxiliary_snapshot(args,PIN)[-1]))
+        with self.assertRaises(ValueError):close.audit_auxiliary_registers(args,PIN)
+    def test_closeout_audit_exercise_adoption_reconstructs_transport(self):
+        close,args=self.closeout_adoption_fixture();close.adopt_exercises(args,PIN)
+        args.publication_store=args.destination;args.destination=self.dir/"adoption-inventory.json"
+        args.inventory_hash=close.prepare_auxiliary_inventory(args,PIN)["inventoryHash"]
+        args.destination=self.dir/"adoption-audit.json"
+        result=close.audit_auxiliary_registers(args,PIN)
+        self.assertEqual(result["verifiedExerciseCount"],1)
+        self.assertEqual(result["verifiedAdoptionCount"],1)
+        self.assertFalse(result["currentQualificationAsserted"])
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()

@@ -640,3 +640,8 @@ Added exact rolled-epoch package profile, bounded recursive verification to orig
 ## Local governed generation activation and historical exercise review
 
 At ee69aef2 all seven jobs passed (457 targeted OCI tests). Added signed successor record and atomic old-generation fencing, same-directory snapshot locks, complete successor package replay, independent root-to-terminal resolution and historical exercise proof requalification. Six additional cases (463 targeted inventory). No external activation or distributed exclusivity; old offline copies and out-of-band private-key operations cannot be remotely fenced. Candidate must be held privately before switch; full release/adoption auxiliary proof audit and portable routing evidence remain open. No production change or waiver.
+
+
+## Portable routing and historical auxiliary reconciliation
+
+At 67bfc3f3 all seven jobs passed (463 targeted OCI tests; run 50709329895). Added portable signed root-to-terminal generation route, independent recursive constitutional replay and exact predecessor archival hash checks, plus pinned historical registry inventory and full retained release/revocation, exercise and adoption proof verification. Seven additional cases (470 targeted inventory). Historical successor SQLite bytes/original switch-time package, global registry completeness, epoch disclosure registry outside retained legacy rows, distributed exclusivity and external acceptance remain unproven. No production activation or waiver.
