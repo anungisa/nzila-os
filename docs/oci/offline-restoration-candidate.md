@@ -742,3 +742,10 @@ Complete independently pinned historical recovery public-key inventories
 and charter-bound identity commitments remain required. Keygrips do not
 prove separate human custodians. No historical-time or revocation freshness
 proof is implied.
+
+
+## Complete declared recovery identity evidence (candidate)
+
+Custody record v2 embeds base64 public-only OpenPGP recovery material (--recovery-public-keys on record preparation, bounded at 128 KiB). Record hash and signed publication history bind exact bytes. Every declared active and retired recovery fingerprint must be present; active roles must belong to three distinct primary families; active/retired owner overlap and unrelated primary families are refused. A v2 parent cannot have a v1 child. Historical v1 records remain readable and incomplete unless exact retained v2 evidence covers their declared keys. Lineage and all signing roles merge verified identities.
+
+Convergence charter v2 adds exact sorted keyIdentities rows [primary fingerprint, fingerprint, GnuPG keygrip]. Both branches must provide complete declared recovery evidence; inventory is recomputed across histories and adjudicator/incoming keyrings and bound by signatures. Strict epoch seeds replay with inventory and requires v2 new custody records. Prior v1 charter remains a compatibility candidate. Public metadata establishes neither possession nor actual encryption capability, independent humans, historical-time validity or undisclosed keys. No activation or transfer.

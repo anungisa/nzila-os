@@ -255,11 +255,16 @@ class SignatureTests(unittest.TestCase):
         self.assertEqual(self.verify()["verifiedSignatureCount"],2)
         self.r["mandateAction"]="resume";self.save();self.sign(self.keys[:2])
         with self.assertRaises(ValueError):self.verify()
-    def replay_fixture(self):
+    def replay_fixture(self,complete=False):
         root=self.dir/"transport";root.mkdir()
         self.checkpoint=self.dir/"checkpoint.json";self.checkpoint.write_bytes(core.json_bytes(PIN))
         history={"version":"1.0.0","checkpoint":PIN,"generation":1,"previousRecordHash":None,
                  "catalogHash":"a"*64,"keys":RECOVERY,"retiredKeys":[],"change":"initialize","authorityRef":"minute-1"}
+        if complete:
+            import base64
+            recovery=self.keys[12:15]
+            public=b"".join(self.gpg(self.homes[key],"--export",key) for key in recovery)
+            history.update(version="2.0.0",keys=recovery,recoveryPublicKeys=base64.b64encode(public).decode("ascii"))
         raw=core.json_bytes(history);head=core.sha(raw)
         self.r.update(version="2.0.0",sequence=1,previousPublicationHash="0"*64,
                       custodyHead=head,historyHash=q.history_commitment([head]))
@@ -643,9 +648,9 @@ class SignatureTests(unittest.TestCase):
         opened,_,prepared=self.revocation_fixture()
         opened.previous_revocation_checkpoint=prepared.destination;opened.previous_revocation_hash=opened.revocation_hash
         with self.assertRaises(ValueError):q.open_release(opened,PIN,require_revocation=True)
-    def fork_fixture(self):
+    def fork_fixture(self,complete=False):
         import shutil
-        left=self.replay_fixture()
+        left=self.replay_fixture(complete=complete)
         right=self.dir/"rival";shutil.copytree(left.transport,right)
         self.r["authorityRef"]="rival-minute";self.save()
         old=self.role_sign("rival-old",self.keys[:2]);self.sign(self.keys[1:3])
@@ -725,8 +730,8 @@ class SignatureTests(unittest.TestCase):
                      "--digest-algo","SHA256","--output",str(target),"--detach-sign",str(path))
             result.append(target)
         return result
-    def convergence_fixture(self):
-        args,decision=self.fork_fixture()
+    def convergence_fixture(self,complete=False):
+        args,decision=self.fork_fixture(complete=complete)
         descriptors=[];grants=[]
         for i,side in enumerate(("left","right"),1):
             grant="%064x"%i;grants.append(grant)
@@ -752,6 +757,8 @@ class SignatureTests(unittest.TestCase):
                  "resolutionHash":selected["resolutionHash"],"mandatesDisposition":"invalidate-all-prior",
                  "releaseDisposition":"invalidate-all-prior","conflictResolutionRef":"conflict-register",
                  "obligationsReviewRef":"obligation-register","authorityRef":"new-epoch-minute"}
+        if complete:
+            event.update(version="2.0.0",keyIdentities=[list(row) for row in q.custody_signatures.public_identities(core,self.public)])
         self.sign_convergence(args,event)
         return args,event
     def sign_convergence(self,args,event,new_keys=None):
@@ -795,9 +802,9 @@ class SignatureTests(unittest.TestCase):
     def test_convergence_missing_adjudicator_quorum_refused(self):
         args,_=self.convergence_fixture();args.convergence_adjudicator_signature=args.convergence_adjudicator_signature[:1]
         with self.assertRaises(ValueError):q.adjudicate_fork(args,PIN,converge=True)
-    def epoch_fixture(self):
+    def epoch_fixture(self,complete=False):
         import shutil
-        args,event=self.convergence_fixture()
+        args,event=self.convergence_fixture(complete=complete)
         genesis=self.dir/"epoch-genesis";genesis.mkdir()
         shutil.copytree(args.left_transport/"0002"/"history",genesis/"history")
         current=genesis/"current";current.mkdir()
@@ -1097,6 +1104,44 @@ class SignatureTests(unittest.TestCase):
     def test_identity_unknown_fingerprint_not_claimed_equivalent(self):
         inventory=q.custody_signatures.public_identities(core,self.public)
         self.assertEqual(q.custody_signatures.identity_owners(core,inventory,RECOVERY),set(RECOVERY))
+    def test_recovery_identity_evidence_complete_real_public_material(self):
+        args=self.replay_fixture(complete=True)
+        q.replay_publications(args,PIN)
+        raw=core.parse_json((args.transport/"0002"/"publication.json").read_bytes())
+        lineage=q.inspect_lineage(args.transport/"0002"/"history",raw["historyHash"],raw["custodyHead"],PIN)
+        self.assertTrue(lineage["recoveryIdentityComplete"])
+        self.assertEqual(set(lineage["recoveryKeys"]),set(self.keys[12:15]))
+    def test_recovery_identity_evidence_missing_public_key_refused(self):
+        import base64
+        args=self.replay_fixture(complete=True)
+        record=core.parse_json(next((args.transport/"0001"/"history").iterdir()).read_bytes())
+        record["recoveryPublicKeys"]=base64.b64encode(self.gpg(self.homes[self.keys[12]],"--export",self.keys[12])).decode("ascii")
+        with self.assertRaises(ValueError):q.inspect_record(record,PIN)
+    def test_recovery_identity_evidence_downgrade_refused(self):
+        args=self.replay_fixture(complete=True)
+        record=core.parse_json(next((args.transport/"0001"/"history").iterdir()).read_bytes())
+        raw=core.json_bytes(record);child={**record,"version":"1.0.0","generation":2,
+                      "previousRecordHash":core.sha(raw),"catalogHash":"b"*64,"keys":sorted([*record["keys"][1:],self.keys[16]]),
+                      "retiredKeys":[record["keys"][0]],"change":"planned_replacement"}
+        child.pop("recoveryPublicKeys")
+        with self.assertRaises(ValueError):q.validate_transition(record,child,core.sha(raw))
+    def test_recovery_identity_strict_convergence_refuses_missing_history(self):
+        args,event=self.convergence_fixture()
+        event.update(version="2.0.0",keyIdentities=[list(row) for row in q.custody_signatures.public_identities(core,self.public)])
+        self.sign_convergence(args,event)
+        with self.assertRaises(ValueError):q.adjudicate_fork(args,PIN,converge=True)
+    def test_recovery_identity_strict_epoch_bound_inventory(self):
+        args,_=self.epoch_fixture(complete=True)
+        q.adjudicate_fork(args,PIN,converge=True,activate=True)
+        state=q.custody_publication.inspect(core,args.destination/"epoch.sqlite",args.epoch_genesis_hash,
+                     PIN,args.new_policy_hash,q.history_commitment)
+        self.assertEqual(state["epochKeys"]["identities"],q.custody_signatures.public_identities(core,self.public))
+        receipt=core.parse_json((args.destination/"receipt.json").read_bytes())
+        self.assertTrue(receipt["convergence"]["completeRecoveryIdentityEvidence"])
+    def test_recovery_identity_strict_charter_omission_refused(self):
+        args,event=self.convergence_fixture(complete=True)
+        event["keyIdentities"]=event["keyIdentities"][:-1];self.sign_convergence(args,event)
+        with self.assertRaises(ValueError):q.adjudicate_fork(args,PIN,converge=True)
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()

@@ -119,8 +119,11 @@ def create(args, checkpoint):
 
 
 def inspect_record(record, checkpoint):
-    core.require(core.exact(record, "version checkpoint generation previousRecordHash catalogHash keys retiredKeys change authorityRef"))
-    core.require(record["version"] == "1.0.0" and record["checkpoint"] == checkpoint_pin(checkpoint)
+    fields="version checkpoint generation previousRecordHash catalogHash keys retiredKeys change authorityRef"
+    core.require(type(record) is dict and record.get("version") in ("1.0.0","2.0.0"))
+    if record["version"]=="2.0.0":fields+=" recoveryPublicKeys"
+    core.require(core.exact(record,fields))
+    core.require(record["checkpoint"] == checkpoint_pin(checkpoint)
                  and type(record["generation"]) is int and 1 <= record["generation"] <= MAX_GENERATION
                  and core.digest(record["catalogHash"]) and core.ref(record["authorityRef"])
                  and record["change"] in CHANGES)
@@ -135,6 +138,7 @@ def inspect_record(record, checkpoint):
     else:
         core.require(core.digest(record["previousRecordHash"]) and record["change"] != "initialize"
                      and len(retired) >= record["generation"]-1)
+    custody_signatures.recovery_identities(core,record)
     return record
 
 
@@ -142,6 +146,10 @@ def validate_transition(previous, record, previous_hash):
     core.require(record["generation"] == previous["generation"] + 1
                  and record["previousRecordHash"] == previous_hash
                  and record["catalogHash"] != previous["catalogHash"])
+    core.require(previous["version"]!="2.0.0" or record["version"]=="2.0.0")
+    if record["version"]=="2.0.0":
+        custody_signatures.merge_identities(core,custody_signatures.recovery_identities(core,previous),
+                                             custody_signatures.recovery_identities(core,record))
     removed = set(previous["keys"])-set(record["keys"])
     added = set(record["keys"])-set(previous["keys"])
     count = 3 if record["change"] == "full_rotation" else 1
@@ -214,7 +222,12 @@ def inspect_lineage(history, expected_inventory, expected_head, checkpoint,
     while cursor is not None:
         selected_ancestors.append(cursor)
         cursor = records[cursor]["previousRecordHash"]
-    return {"recordHashes":sorted(records),"selectedAncestors":selected_ancestors,
+    identities=custody_signatures.merge_identities(core,*(custody_signatures.recovery_identities(core,record) for record in records.values()))
+    recovery_keys=sorted({key for record in records.values() for key in record["keys"]+record["retiredKeys"]})
+    known={finger for _,finger,_ in identities}
+    custody_signatures.require_separate_identities(core,identities,records[expected_head]["keys"],compromised)
+    return {"recoveryIdentities":identities,"recoveryIdentityComplete":set(recovery_keys).issubset(known),
+            "recordHashes":sorted(records),"selectedAncestors":selected_ancestors,
             "recordCount":len(records),"headCount":len(heads),
             "selectedHead":expected_head,"resolutionPresent":resolution_path is not None,
             "authorityVerified":False,
@@ -259,7 +272,14 @@ def check_lineage_arguments(args, checkpoint):
         core.require(all(getattr(args, name, None) is not None for name in SIGNATURE_OPTIONS))
         result["signatures"] = custody_signatures.verify(core, fingerprint, checkpoint_pin, args, checkpoint,
                                   result["recoveryKeys"])
+        check_recovery_identity_roles(result,result["signatures"]["keyIdentities"],result["signatures"]["policySigners"])
     return result
+
+
+def check_recovery_identity_roles(result,signing_identities,signers):
+    identities=custody_signatures.merge_identities(core,result["recoveryIdentities"],signing_identities)
+    custody_signatures.require_separate_identities(core,identities,signers,result["recoveryKeys"])
+    return identities
 
 
 def read_pinned_record(path, expected, checkpoint):
@@ -303,6 +323,10 @@ def prepare_record(args, checkpoint):
                      and previous["catalogHash"] != args.catalog_hash)
         record.update(generation=previous["generation"]+1, previousRecordHash=args.previous_hash,
                       retiredKeys=sorted(set(previous["retiredKeys"]).union(removed)))
+    public_path=getattr(args,"recovery_public_keys",None)
+    if public_path is not None:
+        public=core.read_regular(public_path,128*1024)
+        record.update(version="2.0.0",recoveryPublicKeys=base64.b64encode(public).decode("ascii"))
     inspect_record(record, checkpoint)
     if has_previous:
         validate_transition(previous, record, args.previous_hash)
@@ -368,6 +392,12 @@ def adopt_publication(args,checkpoint,result,evidence=None):
                                         args,checkpoint,result["recoveryKeys"])
     if version in ("4.0.0","5.0.0","6.0.0","8.0.0"):
         result["signatures"]=custody_signatures.verify_emergency(core,fingerprint,checkpoint_pin,args,checkpoint,result["recoveryKeys"])
+    proof=result["signatures"]
+    role_signers=set(proof["policySigners"])
+    for role in ("previous","emergency","successor"):
+        path=getattr(args,role+"_signing_policy",None)
+        if path is not None:role_signers.update(core.load(path,core.MAX_CHECKPOINT)["signers"])
+    check_recovery_identity_roles(result,proof["keyIdentities"],role_signers)
     digest=custody_publication.append_verified(core,args.publication_store,
              args.expected_previous_publication,result["signatures"]["publicationBytes"],
              args.publication_hash,checkpoint_pin(checkpoint),args.signing_policy_hash,
@@ -989,7 +1019,7 @@ def fork_branch(args,checkpoint,side,store):
     digest=release_transport_digest(SimpleNamespace(transport=transport,publication_store=store,
                   final_publication_hash=anchor,final_policy_hash=policy),checkpoint)
     entries=custody_publication.evidence_snapshot(core,store,anchor,checkpoint_pin(checkpoint),policy,history_commitment)
-    recovery=set();signers=set();compromised=set();retired=set();records={}
+    recovery=set();signers=set();compromised=set();retired=set();records={};identities=();recovery_identities=()
     for _,_,evidence in entries:
         files=core.parse_json(evidence)
         for name,encoded in files.items():
@@ -998,15 +1028,22 @@ def fork_branch(args,checkpoint,side,store):
                 records[name[8:-5]]=record
                 recovery.update(record["keys"]+record["retiredKeys"])
                 retired.update(record["retiredKeys"])
+                recovery_identities=custody_signatures.merge_identities(core,recovery_identities,custody_signatures.recovery_identities(core,record))
             elif re.fullmatch(r"(current|previous|emergency|successor)/policy\.json",name):
                 signing=core.parse_json(base64.b64decode(encoded,validate=True))
                 signers.update(signing["signers"])
+                public=base64.b64decode(files[name.replace("policy.json","public.gpg")],validate=True)
+                core.require(core.sha(public)==signing["publicKeysHash"])
+                identities=custody_signatures.merge_identities(core,identities,custody_signatures.public_identities(core,public))
+    identities=custody_signatures.merge_identities(core,identities,recovery_identities)
+    custody_signatures.require_separate_identities(core,identities,signers,recovery)
+    complete=recovery.issubset({finger for _,finger,_ in recovery_identities})
     for record in records.values():
         if record["change"]=="compromise_replacement":
             predecessor=records[record["previousRecordHash"]]
             compromised.update(set(predecessor["keys"])-set(record["keys"]))
     terminal=core.parse_json(entries[-1][1])
-    return {"publicationHash":anchor,"signingPolicyHash":policy,"transportHash":digest},snapshot,signers,recovery,compromised,set(records[terminal["custodyHead"]]["keys"]),retired,terminal
+    return {"publicationHash":anchor,"signingPolicyHash":policy,"transportHash":digest},snapshot,signers,recovery,compromised,set(records[terminal["custodyHead"]]["keys"]),retired,terminal,identities,complete
 
 
 def convergence_registry(args,checkpoint,side,branch,root):
@@ -1052,8 +1089,11 @@ def verify_convergence(args,checkpoint,root,left,right,selected,adjudication,adj
     core.require(core.digest(args.convergence_hash) and core.sha(raw)==args.convergence_hash
                  and core.digest(args.new_policy_hash))
     event=core.parse_json(raw)
-    core.require(core.exact(event,"version purpose checkpoint adjudicationHash selectedPublicationHash newSigningPolicyHash registryCheckpoints invalidatedGrantHashes retiredSigningKeys retiredRecoveryKeys custodyHead historyHash resolutionHash mandatesDisposition releaseDisposition conflictResolutionRef obligationsReviewRef authorityRef")
-                 and event["version"]=="1.0.0" and event["purpose"]=="oci-post-fork-convergence"
+    fields="version purpose checkpoint adjudicationHash selectedPublicationHash newSigningPolicyHash registryCheckpoints invalidatedGrantHashes retiredSigningKeys retiredRecoveryKeys custodyHead historyHash resolutionHash mandatesDisposition releaseDisposition conflictResolutionRef obligationsReviewRef authorityRef"
+    core.require(type(event) is dict and event.get("version") in ("1.0.0","2.0.0"))
+    strict=event["version"]=="2.0.0"
+    if strict:fields+=" keyIdentities"
+    core.require(core.exact(event,fields) and event["purpose"]=="oci-post-fork-convergence"
                  and event["checkpoint"]==checkpoint_pin(checkpoint)
                  and event["adjudicationHash"]==args.decision_hash
                  and event["selectedPublicationHash"]==adjudication["selectedPublicationHash"]
@@ -1080,6 +1120,11 @@ def verify_convergence(args,checkpoint,root,left,right,selected,adjudication,adj
             SimpleNamespace(signing_policy=root/"new-policy.json",signing_policy_hash=args.new_policy_hash,
                             signing_public_keys=root/"new-public.gpg"),checkpoint,sorted(left[3]|right[3]))
     core.require(not set(signers).intersection(left[2]|right[2]|set(adjudicator_signers)))
+    identities=custody_signatures.merge_identities(core,left[8],right[8],
+                 custody_signatures.public_identities(core,adjudicator_public),custody_signatures.public_identities(core,keys))
+    custody_signatures.require_separate_identities(core,identities,left[2]|right[2],left[3]|right[3],adjudicator_signers,signers)
+    if strict:
+        core.require(left[9] and right[9] and event["keyIdentities"]==[list(row) for row in identities])
     def verify_role(role,paths,declared,public_keys):
         core.require(type(paths) is list and 2<=len(paths)<=3)
         copies=[]
@@ -1093,6 +1138,7 @@ def verify_convergence(args,checkpoint,root,left,right,selected,adjudication,adj
     return {"convergenceHash":args.convergence_hash,"newSigningPolicyHash":args.new_policy_hash,
             "priorGrantCount":len(event["invalidatedGrantHashes"]),"priorMandatesDisposition":event["mandatesDisposition"],
             "retiredSigningKeyCount":len(event["retiredSigningKeys"]),"retiredRecoveryKeyCount":len(event["retiredRecoveryKeys"]),
+            "completeRecoveryIdentityEvidence":strict,
             "releaseDispositionDeclared":True,"releaseStateReconciled":False,"authorityActivated":False,
             "externalRegistryFreshnessVerified":False,"obligationsResolved":False,"institutionalAuthorityVerified":False}
 
@@ -1283,6 +1329,7 @@ def main():
             sub.add_argument("--authority-ref", required=True)
             sub.add_argument("--previous-record", type=Path)
             sub.add_argument("--previous-hash")
+            sub.add_argument("--recovery-public-keys",type=Path)
         else:
             sub.add_argument("--catalog", required=True, type=Path)
             sub.add_argument("--catalog-hash", required=True)

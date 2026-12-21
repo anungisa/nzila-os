@@ -594,3 +594,8 @@ At 884a93f7 all seven targeted jobs passed (394 OCI tests). Epoch journal recons
 ## C01.5 — known public-key identity equivalence
 
 At 764eff19 dedicated 118-case signature qualification passed; inherited governance jobs still running at preparation. GnuPG public-only keygrip and primary/subkey ownership inventory, all declared signer presence, cross-bundle alias and reparenting refusal, known cross-role checks during epoch replay and recipient encryption. Six new cases (406 targeted inventory), including real recovery subkey of a signer and deterministic collision cases. Missing historical recovery public material and pre-epoch aliases outside supplied rings are not proven distinct; complete signed identity evidence, historical-time proof and independent acceptance remain open. No production change or waiver.
+
+
+## C01.5 — signed complete declared recovery identity evidence
+
+At a6bf2a8c all seven targeted jobs passed (406 OCI tests). Added custody v2 exact bounded public recovery metadata, cumulative active/retired coverage, three distinct primary families, no version downgrade and cross-role checks. Convergence charter v2 independently recomputes complete declared branch recovery identities and exact inventory; strict epoch seeds retained aliases and requires v2 new custody records. Six integration cases (412 targeted inventory). Legacy v1 remains incomplete, no proof of human independence, possession, encryption capability, historical time, hidden branches or external authority. No production change or waiver.

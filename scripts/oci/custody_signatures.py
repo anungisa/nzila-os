@@ -69,6 +69,25 @@ def require_separate_identities(core,inventory,*groups):
         seen.update(owners)
 
 
+def recovery_identities(core,record):
+    if record["version"]=="1.0.0":return ()
+    core.require(record["version"]=="2.0.0")
+    encoded=record.get("recoveryPublicKeys")
+    limit=128*1024
+    core.require(type(encoded) is str and len(encoded)<=4*((limit+2)//3))
+    import base64
+    public=base64.b64decode(encoded,validate=True)
+    core.require(0<len(public)<=limit)
+    identities=public_identities(core,public)
+    known={finger for _,finger,_ in identities}
+    all_keys=set(record["keys"])|set(record["retiredKeys"])
+    core.require(all_keys.issubset(known))
+    core.require(len(identity_owners(core,identities,record["keys"]))==3)
+    require_separate_identities(core,identities,record["keys"],record["retiredKeys"])
+    core.require({owner for owner,_,_ in identities}==identity_owners(core,identities,all_keys))
+    return identities
+
+
 @lru_cache(maxsize=24)
 def public_identities(core,public_keys):
     core.require(type(public_keys) is bytes and 0<len(public_keys)<=MAX_KEYRING)

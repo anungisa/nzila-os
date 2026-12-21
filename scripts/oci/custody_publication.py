@@ -223,7 +223,7 @@ def epoch_boundary(core,conn,checkpoint):
                  and core.sha(raw)==digest and core.digest(genesis))
     charter=core.parse_json(raw)
     core.require(type(charter) is dict and charter.get("purpose")=="oci-post-fork-convergence"
-                 and charter.get("version")=="1.0.0" and charter.get("checkpoint")==checkpoint
+                 and charter.get("version") in ("1.0.0","2.0.0") and charter.get("checkpoint")==checkpoint
                  and charter.get("mandatesDisposition")=="invalidate-all-prior"
                  and charter.get("releaseDisposition")=="invalidate-all-prior"
                  and core.digest(charter.get("newSigningPolicyHash"))
@@ -234,7 +234,15 @@ def epoch_boundary(core,conn,checkpoint):
         core.require(type(keys) is list and len(keys)<=12000
                      and all(type(x) is str and re.fullmatch(r"[0-9A-F]{40}",x) for x in keys)
                      and keys==sorted(set(keys)))
-    return {"charter":charter,"hash":digest,"genesis":genesis}
+    identities=()
+    if charter["version"]=="2.0.0":
+        rows=charter.get("keyIdentities")
+        core.require(type(rows) is list and 0<len(rows)<=12000)
+        for row in rows:
+            core.require(type(row) is list and len(row)==3 and all(type(x) is str and re.fullmatch(r"[0-9A-F]{40}",x) for x in row))
+        identities=_identity.merge_identities(core,rows)
+        core.require(rows==[list(row) for row in identities])
+    return {"charter":charter,"hash":digest,"genesis":genesis,"identities":identities}
 
 
 def check_epoch_event(core,epoch,record,digest,inventory,previous_inventory,evidence,last):
@@ -275,7 +283,7 @@ def check_epoch_event(core,epoch,record,digest,inventory,previous_inventory,evid
         return raw
     core.require(core.sha(decode("publication.json",core.MAX_CHECKPOINT))==digest)
     role_keys={}
-    identities=() if prior is None else prior["identities"]
+    identities=epoch["identities"] if prior is None else prior["identities"]
     for role,expected in roles.items():
         raw=decode(role+"/policy.json",core.MAX_CHECKPOINT)
         core.require(core.sha(raw)==expected)
@@ -335,7 +343,7 @@ def check_epoch_event(core,epoch,record,digest,inventory,previous_inventory,evid
     check.add(record["custodyHead"])
     # Accumulate custody retirements from the entire pinned inventory,
     # including rejected branches; do not allow them into new signing roles.
-    custody_retired=set()
+    custody_retired=set();recovery_keys=set()
     for item in inventory:
         raw=decode("history/"+item+".json",256*1024)
         core.require(core.sha(raw)==item)
@@ -343,6 +351,13 @@ def check_epoch_event(core,epoch,record,digest,inventory,previous_inventory,evid
         keys=custody.get("retiredKeys") if type(custody) is dict else None
         core.require(type(keys) is list and all(type(x) is str and re.fullmatch(r"[0-9A-F]{40}",x) for x in keys))
         custody_retired.update(keys)
+        recovery_keys.update(custody["keys"]+keys)
+        identities=_identity.merge_identities(core,identities,_identity.recovery_identities(core,custody))
+        if charter["version"]=="2.0.0" and item not in previous_inventory and record["sequence"]>1:
+            core.require(custody["version"]=="2.0.0")
+    if charter["version"]=="2.0.0":
+        core.require(recovery_keys.issubset({finger for _,finger,_ in identities}))
+    _identity.require_separate_identities(core,identities,set().union(*role_keys.values()),recovery_keys)
     core.require(not (current|reserved_keys).intersection(custody_retired))
     for item in check:
         raw=decode("history/"+item+".json",256*1024)
