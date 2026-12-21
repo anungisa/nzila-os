@@ -3,7 +3,9 @@ import {completeCompanionGeometryViolations} from './union-eyes-companion-source
 import { registeredSecurityCompanions, type SecurityCompanion, type SecurityCompanionInspectionContext } from '../../../apps/union-eyes/db/auth/security-companions'
 import { admissionQueries, currentFunctionViolations, currentFunctionExecutionViolations, physicalTriggerViolations } from '../../../apps/union-eyes/lib/operations/catalog-admission-core.mjs'
 import { projectSourcePhysicalTriggers } from '../../../apps/union-eyes/scripts/bootstrap-v2/physical-trigger-source'
-import { projectCurrentCompilerSecurity, type CurrentFunctionDescriptor } from './union-eyes-current-security-contract'
+import { projectCurrentCompilerSecurity, currentFunctionDeclarationSignatures, type CurrentFunctionDescriptor } from './union-eyes-current-security-contract'
+import { compileAuthBootstrapSql } from '../../../apps/union-eyes/scripts/bootstrap-v2/auth-sql'
+import { compileAuthorityMembershipReaderSql } from '../../../apps/union-eyes/lib/authority/store/platform-identity'
 import { completePolicySourceViolations, publicPolicyTableIdentity, currentPolicyDependencyScope } from './union-eyes-policy-source-contract'
 import { projectFunctionExecutionAttributes } from './union-eyes-function-execution-attributes'
 
@@ -33,10 +35,24 @@ export async function assertSecurityCompanionRegistration(
     const scope=entry.policyTables.map(publicPolicyTableIdentity)
     if(!scope.length||new Set(scope).size!==scope.length||scope.some(name=>!publicTables.has(name)))throw new Error('UE_SECURITY_COMPANION_POLICY_SCOPE_REQUIRED:'+entry.id)
   }
+  // A companion may grant an already-created canonical prerequisite without
+  // claiming to produce that function. Validate every grant in real source
+  // order, then attribute only parsed CREATE FUNCTION identities to its owner.
+  // Unknown grants, forward references, overloads and duplicate producers still
+  // fail the same complete projector; no absent producer is ignored.
+  const complete = await projectCurrentCompilerSecurity([
+    compileAuthBootstrapSql({ rolesPreprovisioned: true }), compileAuthorityMembershipReaderSql(), ...programs,
+  ])
+  const functionsByIdentity = new Map(complete.functions.map(fn => [fn.signature, fn]))
   const identities = new Set<string>()
   const projected = []
   for (const [index,entry] of registry.entries()) {
-    const functions=(await projectCurrentCompilerSecurity([programs[index]])).functions
+    const declarations = await currentFunctionDeclarationSignatures(programs[index])
+    const functions = declarations.map(signature => {
+      const fn = functionsByIdentity.get(signature)
+      if (!fn) throw new Error(`UE_SECURITY_COMPANION_FUNCTION_SOURCE_REQUIRED:${signature}`)
+      return fn
+    })
     if ((entry.kind==='POLICY_ONLY') !== (functions.length===0))
       throw new Error(`UE_SECURITY_COMPANION_FUNCTION_VERIFIER_REQUIRED:${entry.id}`)
     for (const fn of functions) {
