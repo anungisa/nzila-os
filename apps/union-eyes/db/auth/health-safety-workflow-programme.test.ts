@@ -5,8 +5,19 @@ import {compileCaseDomainSupportSql} from './case-primary-domain-guards'
 import {compileFormalPersonIdentitySql} from './formal-person-identity'
 import {healthSafetyWorkflowCurrentFunctions} from './health-safety-workflow-current-contract'
 import {assertHealthSafetyWorkflowSourceEpoch} from './health-safety-workflow-source-pins'
+import {createHash} from 'node:crypto'
 import {immutableHealthSafetyCoreReference,compileHealthSafetyWorkflowCurrentSql,compileHealthSafetyWorkflowCurrentInstallationSql,compileHealthSafetyWorkflowForwardSql} from './health-safety-workflow-programme'
 describe('distinct immutable and current H&S source phases',()=>{
+ it('preserves all15 exact H&S function profiles while binding only the reviewed closed transaction-id callers',async()=>{
+  const current=compileHealthSafetyWorkflowCurrentInstallationSql(),shared=compileCaseDomainSupportSql()
+  const canonical=(value:unknown):unknown=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical((value as Record<string,unknown>)[key])])):value
+  const profiles=(await projectCurrentCompilerSecurity([current])).functions.map(fn=>({...fn,executeAcl:[...fn.executeAcl].sort((a,b)=>a.role.localeCompare(b.role))})).sort((a,b)=>a.signature.localeCompare(b.signature))
+  expect(profiles).toHaveLength(15)
+  expect(createHash('sha256').update(JSON.stringify(canonical(profiles))).digest('hex')).toBe('830174f48325f4399dc973f35c59db5320f20ba695ec0e5feb47f4ed5673ec13')
+  const grant='GRANT EXECUTE ON FUNCTION public.ue_case_domain_row_current(row_xmin xid) TO nzila_auth_retention_primary_executor,ue_document_copy_custodian,nzila_auth_exit_closure_executor;'
+  expect(shared.split(grant)).toHaveLength(2)
+  expect(()=>assertHealthSafetyWorkflowSourceEpoch([compileFormalPersonIdentitySql(),shared.replace(grant,'')],current)).toThrow('source epoch differs')
+ })
  it('derives all seven immutable0081 full profiles and headers from exact frozen bytes',async()=>{
   const reference=await immutableHealthSafetyCoreReference()
   expect(reference.profiles).toHaveLength(7);expect(reference.headers).toHaveLength(7)

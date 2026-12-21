@@ -43,7 +43,19 @@ export const HS_HELPER_PREIMAGES:CurrentFunctionDescriptor[]=[
     ],
     "executeAcl": [
       {
+        "role": "nzila_auth_exit_closure_executor",
+        "grantable": false
+      },
+      {
         "role": "nzila_auth_org_authority_reader",
+        "grantable": false
+      },
+      {
+        "role": "nzila_auth_retention_primary_executor",
+        "grantable": false
+      },
+      {
+        "role": "ue_document_copy_custodian",
         "grantable": false
       },
       {
@@ -85,7 +97,27 @@ export const HS_HELPER_PREIMAGES:CurrentFunctionDescriptor[]=[
     ],
     "executeAcl": [
       {
+        "role": "nzila_auth_exit_catalogue_reader",
+        "grantable": false
+      },
+      {
+        "role": "nzila_auth_exit_closure_executor",
+        "grantable": false
+      },
+      {
         "role": "nzila_auth_org_authority_reader",
+        "grantable": false
+      },
+      {
+        "role": "nzila_auth_retention_primary_executor",
+        "grantable": false
+      },
+      {
+        "role": "nzila_branch_reporting_custodian",
+        "grantable": false
+      },
+      {
+        "role": "ue_document_copy_custodian",
         "grantable": false
       },
       {
