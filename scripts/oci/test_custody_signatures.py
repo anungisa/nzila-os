@@ -1829,6 +1829,68 @@ class SignatureTests(unittest.TestCase):
         self.assertEqual(result["verifiedExerciseCount"],1)
         self.assertEqual(result["verifiedAdoptionCount"],1)
         self.assertFalse(result["currentQualificationAsserted"])
+    def replica_observation_fixture(self):
+        import base64
+        close,_,args=self.portable_route_fixture()
+        args.witness=self.dir/"witness.sqlite";close.init_replica_witness(args,PIN)
+        args.expected_witness_hash="0"*64
+        verified={};close.verify_route_bytes(args,PIN,args.route.read_bytes(),history_out=verified)
+        key=self.keys[15]
+        args.replica_public=self.dir/"replica-public.gpg";args.replica_public.write_bytes(self.gpg(self.homes[key],"--export",key))
+        args.observation=self.dir/"observation.json";args.governance_proof=self.dir/"observation-proof.json"
+        args.replica_signature=self.dir/"replica-signature.sig"
+        event={"version":"1.0.0","purpose":"oci-replica-observation","checkpoint":PIN,
+               "sequence":1,"previousWitnessHash":"0"*64,"packageHash":args.package_hash,"routeHash":args.route_hash,
+               "rootEpochHash":args.root_epoch_hash,"rootGenesisHash":args.root_genesis_hash,"epochHash":args.epoch_hash,
+               "epochGenesisHash":args.epoch_genesis_hash,"publicationHash":args.publication_hash,
+               "signingPolicyHash":args.signing_policy_hash,"switchHash":args.switch_hash,
+               "historyHash":core.sha(core.json_bytes(verified["history"])),"replicaRef":"replica-1","replicaKey":key,
+               "replicaPublicHash":core.sha(args.replica_public.read_bytes()),"scope":"verified-read-only-replica","authorityRef":"replica-minute"}
+        self.sign_observation(args,event,verified)
+        return close,args,event,verified
+    def sign_observation(self,args,event,verified):
+        import base64
+        args.observation.write_bytes(core.json_bytes(event));args.observation_hash=core.sha(args.observation.read_bytes())
+        files=core.parse_json(verified["evidence"])
+        proof=[files["current/policy.json"],files["current/public.gpg"]]
+        proof.extend(base64.b64encode(path.read_bytes()).decode("ascii") for path in self.sign_convergence_bytes(args.observation,self.keys[9:11],"observation"))
+        args.governance_proof.write_bytes(core.json_bytes(proof))
+        key=event["replicaKey"]
+        args.replica_signature.unlink(missing_ok=True)
+        self.gpg(self.homes[key],"--pinentry-mode","loopback","--passphrase","","--local-user",key+"!","--digest-algo","SHA256",
+                 "--output",str(args.replica_signature),"--detach-sign",str(args.observation))
+    def test_replica_observation_admits_read_only_and_cas(self):
+        close,args,event,verified=self.replica_observation_fixture()
+        result=close.replica_observation(args,PIN)
+        self.assertTrue(result["readOnlyAdmission"])
+        self.assertFalse(result["writeAuthorityGranted"])
+        with self.assertRaises(ValueError):close.replica_observation(args,PIN)
+        args.expected_witness_hash=args.observation_hash
+        event.update(sequence=2,previousWitnessHash=args.expected_witness_hash)
+        self.sign_observation(args,event,verified)
+        before=args.witness.read_bytes()
+        comparison=close.replica_observation(args,PIN,commit=False)
+        self.assertEqual(comparison["status"],"identical")
+        self.assertEqual(args.witness.read_bytes(),before)
+        self.assertEqual(close.replica_observation(args,PIN)["status"],"identical")
+    def test_replica_observation_forged_replica_signature_refused(self):
+        close,args,_,_=self.replica_observation_fixture()
+        args.replica_signature.write_bytes(b"invalid")
+        with self.assertRaises(ValueError):close.replica_observation(args,PIN)
+    def test_replica_observation_inflated_scope_refused(self):
+        close,args,event,verified=self.replica_observation_fixture()
+        event["scope"]="write-authority";self.sign_observation(args,event,verified)
+        with self.assertRaises(ValueError):close.replica_observation(args,PIN)
+    def test_replica_observation_wrong_history_commitment_refused(self):
+        close,args,event,verified=self.replica_observation_fixture()
+        event["historyHash"]="d"*64;self.sign_observation(args,event,verified)
+        with self.assertRaises(ValueError):close.replica_observation(args,PIN)
+    def test_replica_witness_detects_prefix_and_divergence(self):
+        close=self.closeout_module()
+        old=[["epoch","a"*64],["publication","b"*64],["publication","c"*64]]
+        self.assertEqual(close.witness_relation(old,old[:2])["status"],"stale_prefix")
+        self.assertEqual(close.witness_relation(old,old[:2]+[["publication","d"*64]])["status"],"divergent")
+        self.assertEqual(close.witness_relation(old,old+[["publication","e"*64]])["status"],"forward_extension")
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()

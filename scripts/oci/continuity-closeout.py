@@ -1110,7 +1110,7 @@ def verify_event_proof(raw,proof,checkpoint,publication,evidence,policy_hash):
     return set(signers),recovery,identities
 
 
-def verify_route_bytes(args,checkpoint,raw):
+def verify_route_bytes(args,checkpoint,raw,history_out=None):
     core.require(len(raw)<=MAX_INDEX)
     index=core.parse_json(raw)
     core.require(type(index) is dict and index==route_descriptor(args,checkpoint,index.get("switches")))
@@ -1142,7 +1142,13 @@ def verify_route_bytes(args,checkpoint,raw):
             folder=folder/"prior-verified"
         chain.reverse()
         core.require(len(chain)==len(rows))
-        digests=[];names=set()
+        digests=[];names=set();history=[]
+        def add_history(folder,epoch,anchor,policy):
+            snapshot=journal.checkpoint_history(core,folder/"epoch.sqlite",anchor,q.checkpoint_pin(checkpoint),
+                                               policy,q.history_commitment)
+            core.require(snapshot["hashes"])
+            history.append(["epoch",epoch])
+            history.extend(["publication",digest] for digest in snapshot["hashes"])
         for row,(child,charter,epoch,genesis) in zip(rows,chain):
             core.require(type(row) is list and len(row)==3 and core.digest(row[0]))
             digest,event_raw,proof=row[0],bounded_b64(row[1],core.MAX_CHECKPOINT),bounded_b64(row[2],1024*1024)
@@ -1161,8 +1167,16 @@ def verify_route_bytes(args,checkpoint,raw):
             # The successor genesis has been cryptographically replayed.
             # The exact historical successor SQLite bytes and original
             # switch-time package may differ from the current package.
+            if history_out is not None:
+                add_history(child/"prior-verified",event["previousEpochHash"],event["previousPublicationHash"],event["previousPolicyHash"])
+                history.append(["switch",digest])
             digests.append(digest)
         core.require((digests[-1] if digests else journal.ZERO)==args.switch_hash and len(set(digests))==len(digests))
+        if history_out is not None:
+            add_history(terminal.destination,args.epoch_hash,args.publication_hash,args.signing_policy_hash)
+            publication,evidence=retained_event(terminal.destination/"epoch.sqlite",args.publication_hash)
+            history_out.update(history=history,publication=publication,evidence=evidence,
+                               epochKeys=state["epochKeys"])
     return {"routeHash":core.sha(raw),"rootEpochHash":args.root_epoch_hash,"terminalEpochHash":args.epoch_hash,
             "terminalPublicationHash":args.publication_hash,"verifiedSwitchCount":len(rows),
             "predecessorArchiveHashesVerified":True,"successorConstitutionalReplayVerified":True,
@@ -1308,6 +1322,129 @@ def audit_auxiliary_registers(args,checkpoint):
     return result
 
 
+WITNESS_DDL=(
+    "CREATE TABLE observations (sequence INTEGER PRIMARY KEY CHECK(sequence BETWEEN 1 AND 1000), digest TEXT NOT NULL UNIQUE, raw BLOB NOT NULL, history BLOB NOT NULL, proof BLOB NOT NULL, proof_hash TEXT NOT NULL)",
+    "CREATE TRIGGER observations_no_update BEFORE UPDATE ON observations BEGIN SELECT RAISE(ABORT,'immutable observation'); END",
+    "CREATE TRIGGER observations_no_delete BEFORE DELETE ON observations BEGIN SELECT RAISE(ABORT,'immutable observation'); END",
+)
+MAX_WITNESS_HISTORY=2*1024*1024
+
+
+def init_replica_witness(args,checkpoint):
+    fd=os.open(args.witness,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600);os.close(fd)
+    conn=sqlite3.connect(args.witness)
+    try:
+        conn.execute("PRAGMA journal_mode=DELETE");conn.execute("PRAGMA synchronous=FULL")
+        for statement in WITNESS_DDL:conn.execute(statement)
+        conn.commit()
+    finally:conn.close()
+    return {"witnessHead":journal.ZERO,"observationCount":0,"writeAuthorityGranted":False}
+
+
+def replica_fields(raw,checkpoint):
+    event=core.parse_json(raw)
+    core.require(core.exact(event,"version purpose checkpoint sequence previousWitnessHash packageHash routeHash rootEpochHash rootGenesisHash epochHash epochGenesisHash publicationHash signingPolicyHash switchHash historyHash replicaRef replicaKey replicaPublicHash scope authorityRef")
+                 and event["version"]=="1.0.0" and event["purpose"]=="oci-replica-observation"
+                 and event["checkpoint"]==q.checkpoint_pin(checkpoint)
+                 and type(event["sequence"]) is int and 1<=event["sequence"]<=1000
+                 and all(core.digest(value) for key,value in event.items() if key.endswith("Hash"))
+                 and q.fingerprint(event["replicaKey"]) and core.ref(event["replicaRef"]) and core.ref(event["authorityRef"])
+                 and event["scope"]=="verified-read-only-replica")
+    return event
+
+
+def validate_witness_history(history,event):
+    core.require(type(history) is list and 2<=len(history)<=(MAX_ROLLOVER_DEPTH+1)*(journal.MAX_EVENTS+2)
+                 and all(type(row) is list and len(row)==2 and row[0] in ("epoch","publication","switch") and core.digest(row[1]) for row in history))
+    core.require(history[0]==["epoch",event["rootEpochHash"]] and history[1]==["publication",event["rootGenesisHash"]]
+                 and history[-1]==["publication",event["publicationHash"]])
+    epochs=[row[1] for row in history if row[0]=="epoch"];switches=[row[1] for row in history if row[0]=="switch"]
+    core.require(epochs[-1]==event["epochHash"] and len(epochs)==len(switches)+1
+                 and (switches[-1] if switches else journal.ZERO)==event["switchHash"])
+    last_epoch=max(i for i,row in enumerate(history) if row[0]=="epoch")
+    core.require(history[last_epoch+1]==["publication",event["epochGenesisHash"]])
+    core.require(core.sha(core.json_bytes(history))==event["historyHash"])
+
+
+def witness_relation(old,new):
+    common=0
+    for x,y in zip(old,new):
+        if x!=y:break
+        common+=1
+    status=("identical" if common==len(old)==len(new) else
+            "forward_extension" if common==len(old) else
+            "stale_prefix" if common==len(new) else "divergent")
+    return {"status":status,"commonEntryCount":common,"retainedSuffixCount":len(old)-common,"candidateSuffixCount":len(new)-common}
+
+
+def read_witness(conn,checkpoint,expected):
+    core.require(core.digest(expected))
+    head=journal.ZERO;sequence=0;history=[];root=None;replicas={};owners={}
+    for i,digest,raw,stored,proof,proof_hash in conn.execute("SELECT sequence,digest,raw,history,proof,proof_hash FROM observations ORDER BY sequence"):
+        core.require(i==sequence+1 and i<=1000 and core.sha(raw)==digest and core.sha(proof)==proof_hash
+                     and 0<len(stored)<=MAX_WITNESS_HISTORY and 0<len(proof)<=2*1024*1024)
+        event=replica_fields(raw,checkpoint);candidate=core.parse_json(stored)
+        validate_witness_history(candidate,event)
+        pair=(event["rootEpochHash"],event["rootGenesisHash"])
+        core.require(event["sequence"]==i and event["previousWitnessHash"]==head
+                     and (root is None or root==pair)
+                     and witness_relation(history,candidate)["status"] in ("identical","forward_extension"))
+        ref,key=event["replicaRef"],event["replicaKey"]
+        core.require(replicas.get(ref,key)==key and owners.get(key,ref)==ref)
+        replicas[ref]=key;owners[key]=ref
+        head=digest;sequence=i;history=candidate;root=pair
+    core.require(head==expected)
+    return head,sequence,history,root,replicas,owners
+
+
+def replica_observation(args,checkpoint,commit=True):
+    raw=pin(core.read_regular(args.observation,core.MAX_CHECKPOINT),args.observation_hash)
+    event=replica_fields(raw,checkpoint)
+    fields={"packageHash":"package_hash","routeHash":"route_hash","rootEpochHash":"root_epoch_hash","rootGenesisHash":"root_genesis_hash",
+            "epochHash":"epoch_hash","epochGenesisHash":"epoch_genesis_hash","publicationHash":"publication_hash",
+            "signingPolicyHash":"signing_policy_hash","switchHash":"switch_hash","previousWitnessHash":"expected_witness_hash"}
+    core.require(all(event[key]==getattr(args,attr) for key,attr in fields.items()))
+    route=pin(core.read_regular(args.route,MAX_INDEX),args.route_hash)
+    verified={}
+    # Reconstruct every publication and signed switch before considering a
+    # witness append. Do not infer history from a replica-supplied digest.
+    verify_route_bytes(SimpleNamespace(**{**vars(args),"destination":args.witness}),checkpoint,route,history_out=verified)
+    history=verified["history"];validate_witness_history(history,event)
+    public=pin(core.read_regular(args.replica_public,signatures.MAX_KEYRING),event["replicaPublicHash"])
+    proof=core.read_regular(args.governance_proof,1024*1024)
+    signers,recovery,identities=verify_event_proof(raw,proof,checkpoint,verified["publication"],verified["evidence"],event["signingPolicyHash"])
+    identities=signatures.merge_identities(core,identities,verified["epochKeys"]["identities"],signatures.public_identities(core,public))
+    blocked=signers|recovery|verified["epochKeys"]["retired"]
+    for reserved in verified["epochKeys"]["reserved"].values():blocked.update(reserved)
+    signatures.require_separate_identities(core,identities,[event["replicaKey"]],blocked)
+    sig=core.read_regular(args.replica_signature,signatures.MAX_SIGNATURE)
+    with tempfile.TemporaryDirectory(prefix="oci-replica-possession-") as directory:
+        path=Path(directory)/"signature";core.write_exclusive(path,sig)
+        signatures.verify_replica_signature(core,public,event["replicaKey"],raw,path)
+    evidence=core.json_bytes([base64.b64encode(data).decode("ascii") for data in (proof,public,sig)])
+    stored=core.json_bytes(history)
+    core.require(len(stored)<=MAX_WITNESS_HISTORY and len(evidence)<=2*1024*1024)
+    conn=journal.connect(core,args.witness)
+    try:
+        if not commit:conn.execute("PRAGMA query_only=ON")
+        conn.execute("BEGIN IMMEDIATE" if commit else "BEGIN")
+        head,seq,old,root,replicas,owners=read_witness(conn,checkpoint,args.expected_witness_hash)
+        core.require(event["sequence"]==seq+1 and (root is None or root==(event["rootEpochHash"],event["rootGenesisHash"])))
+        relation=witness_relation(old,history)
+        ref,key=event["replicaRef"],event["replicaKey"]
+        core.require(replicas.get(ref,key)==key and owners.get(key,ref)==ref)
+        if commit:
+            core.require(relation["status"] in ("identical","forward_extension"))
+            conn.execute("INSERT INTO observations VALUES(?,?,?,?,?,?)",(seq+1,args.observation_hash,raw,stored,evidence,core.sha(evidence)))
+            core.require(conn.execute("PRAGMA page_count").fetchone()[0]*conn.execute("PRAGMA page_size").fetchone()[0]<=journal.MAX_DB)
+        conn.commit()
+    finally:conn.close()
+    return {**relation,"observationHash":args.observation_hash,"witnessHead":args.observation_hash if commit else head,
+            "replicaRef":ref,"replicaPossessionVerified":True,"governanceQuorumVerified":True,
+            "observationRecorded":commit,"readOnlyAdmission":commit,"writeAuthorityGranted":False,
+            "distributedExclusivityVerified":False,"externalFreshnessVerified":False}
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__);modes=parser.add_subparsers(dest="mode",required=True)
     for mode in ("export-exercises","replay-exercises","adopt-exercises","audit-historical-exercises","verify-archive-exercise","pack-segments","unpack-segments","capacity-report"):
@@ -1390,6 +1527,16 @@ def main():
         for name in ("publication-hash","signing-policy-hash"):sub.add_argument("--"+name,required=True)
         sub.add_argument("--epoch-hash");sub.add_argument("--epoch-genesis-hash")
         if mode=="audit-auxiliary-registers":sub.add_argument("--inventory-hash",required=True)
+    init=modes.add_parser("init-replica-witness")
+    init.add_argument("--checkpoint",required=True,type=Path);init.add_argument("--witness",required=True,type=Path)
+    for mode in ("admit-replica-observation","compare-replica-observation"):
+        sub=modes.add_parser(mode)
+        sub.add_argument("--checkpoint",required=True,type=Path)
+        for name in ("witness","package","route","observation","governance-proof","replica-public","replica-signature"):
+            sub.add_argument("--"+name,required=True,type=Path)
+        for name in ("package-hash","route-hash","root-epoch-hash","root-genesis-hash","epoch-hash","epoch-genesis-hash",
+                     "publication-hash","signing-policy-hash","switch-hash","observation-hash","expected-witness-hash"):
+            sub.add_argument("--"+name,required=True)
     args=parser.parse_args();os.umask(0o077)
     try:
         if args.mode=="verify-timestamp":print(core.json_bytes({"verifiedTimestampUnix":timestamp_verify(args),"historicalKeyValidityProven":False}).decode())
@@ -1401,7 +1548,9 @@ def main():
                     "switch-generation":switch_generation,"resolve-generation":resolve_generation,
                     "audit-historical-exercises":audit_historical_exercises,"export-generation-route":export_generation_route,
                     "verify-generation-route":verify_generation_route,"prepare-auxiliary-inventory":prepare_auxiliary_inventory,
-                    "audit-auxiliary-registers":audit_auxiliary_registers}[args.mode](args,checkpoint)
+                    "audit-auxiliary-registers":audit_auxiliary_registers,"init-replica-witness":init_replica_witness,
+                    "admit-replica-observation":replica_observation,
+                    "compare-replica-observation":lambda a,c:replica_observation(a,c,commit=False)}[args.mode](args,checkpoint)
             if args.mode in ("capacity-report","audit-historical-exercises"):core.write_exclusive(args.destination,core.json_bytes(result))
             print(core.json_bytes({"candidateResult":result,"externalAuthorityActivated":False}).decode())
         return 0

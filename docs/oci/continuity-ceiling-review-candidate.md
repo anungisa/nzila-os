@@ -645,3 +645,8 @@ At ee69aef2 all seven jobs passed (457 targeted OCI tests). Added signed success
 ## Portable routing and historical auxiliary reconciliation
 
 At 67bfc3f3 all seven jobs passed (463 targeted OCI tests; run 50709329895). Added portable signed root-to-terminal generation route, independent recursive constitutional replay and exact predecessor archival hash checks, plus pinned historical registry inventory and full retained release/revocation, exercise and adoption proof verification. Seven additional cases (470 targeted inventory). Historical successor SQLite bytes/original switch-time package, global registry completeness, epoch disclosure registry outside retained legacy rows, distributed exclusivity and external acceptance remain unproven. No production activation or waiver.
+
+
+## Monotonic replica observation candidate
+
+Added local signed read-only replica observation witness with current quorum plus distinct primary replica possession proof, complete package/route replay, immutable CAS chain and prefix/divergence classification. Five additional cases (475 candidate tests). No distributed writer authorization, remote fencing, global freshness, historical witness proof replay or external acceptance. Previous exact-head qualification must be checked before publication of candidate.

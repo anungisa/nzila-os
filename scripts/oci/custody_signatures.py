@@ -130,9 +130,24 @@ def load_policy(core,fingerprint,checkpoint_pin,args,checkpoint,recovery_keys):
 
 
 def verify_detached(core,public_keys,signers,publication,signature_paths,verified_time=None):
+    return _verify_detached(core,public_keys,signers,publication,signature_paths,verified_time,2)
+
+
+def verify_replica_signature(core,public_keys,replica_key,publication,signature_path):
+    # This is possession evidence ONLY. Never use a single replica
+    # signature as an institutional quorum.
+    core.require(type(replica_key) is str and re.fullmatch(r"[0-9A-F]{40}",replica_key))
+    identities=public_identities(core,public_keys)
+    core.require({owner for owner,_,_ in identities}=={replica_key})
+    identity_owners(core,identities,[replica_key],require_primary=True)
+    return _verify_detached(core,public_keys,[replica_key],publication,[signature_path],None,1)
+
+
+def _verify_detached(core,public_keys,signers,publication,signature_paths,verified_time,minimum):
     # Copy the exact validated public metadata to a private, fresh GPG home.
     # Never import any secret keys from an externally supplied key bundle.
-    core.require(type(signature_paths) is list and 2 <= len(signature_paths) <= 3)
+    core.require(type(signature_paths) is list and minimum in (1,2) and minimum <= len(signature_paths) <= 3
+                 and (minimum==2 or len(signature_paths)==len(signers)==1))
     signatures = [core.read_regular(p, MAX_SIGNATURE) for p in signature_paths]
     with tempfile.TemporaryDirectory(prefix="oci-public-signatures-") as directory:
         home = Path(directory)
@@ -175,7 +190,7 @@ def verify_detached(core,public_keys,signers,publication,signature_paths,verifie
                          and row[2] not in verified)
             if verified_time is not None:core.require(row[4].isdigit() and int(row[4])<=verified_time)
             verified.add(row[2])
-        core.require(len(verified)>=2)
+        core.require(len(verified)>=minimum)
     return verified
 
 
