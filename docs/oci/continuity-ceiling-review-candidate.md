@@ -625,3 +625,8 @@ Integrated batch qualification additions: real synthetic RFC3161 TSA, timestamp-
 ## Integrated closeout follow-through
 
 At d2c5f224 all seven jobs passed (440 targeted OCI tests; run 50706177868). Added signed exercise-register adoption to an exclusive pinned journal copy, exact prefix and current policy verification, independent receiver current revocation chain, and nonmutating capacity reporting. Seven additional cases (447 candidate inventory). Live capacity rollover and external adoption remain outstanding; no destructive operation or authority waiver.
+
+
+## Storage-generation rollover candidate
+
+At 396dfb84 six jobs including 165-case signature suite passed at preparation; inherited UI contract pending. Added signed first-generation rollover from a fully replayed original epoch with pinned exact prior database, complete archived proof, retirement/identity continuity, separate signed genesis and fresh bounded journal. Prior grants/mandates/exercises invalidated in the new candidate, archived rather than destroyed. Five additional cases (452 targeted inventory). Repeat rollover, rolled-epoch sealed disclosure, external activation, auxiliary archive verification and live replica switch remain open. No production change or waiver.

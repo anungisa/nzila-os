@@ -895,9 +895,9 @@ class SignatureTests(unittest.TestCase):
         store=args.destination/"epoch.sqlite"
         with self.assertRaises(ValueError):q.transport_event(second,core.sha(path.read_bytes()),PIN,store,args.epoch_genesis_hash)
         self.assertEqual(q.custody_publication.inspect(core,store,args.epoch_genesis_hash,PIN,args.new_policy_hash,q.history_commitment)["sequence"],1)
-    def portable_epoch_fixture(self,advance=False):
+    def portable_epoch_fixture(self,advance=False,complete=False):
         import shutil
-        args,record=self.epoch_fixture();q.adjudicate_fork(args,PIN,converge=True,activate=True)
+        args,record=self.epoch_fixture(complete=complete);q.adjudicate_fork(args,PIN,converge=True,activate=True)
         store=args.destination/"epoch.sqlite"
         final=args.epoch_genesis_hash
         if advance:
@@ -1321,10 +1321,10 @@ class SignatureTests(unittest.TestCase):
         close=self.closeout_module()
         args=SimpleNamespace(evidence=self.pub,evidence_hash="d"*64)
         with self.assertRaises(ValueError):close.timestamp_verify(args)
-    def closeout_epoch_disclosure_fixture(self):
+    def closeout_epoch_disclosure_fixture(self,complete=False):
         import shutil
         close=self.closeout_module()
-        args,export=self.portable_epoch_fixture()
+        args,export=self.portable_epoch_fixture(complete=complete)
         original=export.publication_store.parent
         package=self.dir/"package";package.mkdir()
         for name,src in (("left",args.left_transport),("right",args.right_transport),("epoch",args.epoch_transport)):
@@ -1359,6 +1359,8 @@ class SignatureTests(unittest.TestCase):
                 revocation_signature=self.sign_convergence_bytes(revpath,self.keys[9:11],"epoch-disclosure-reg"),
                 previous_revocation=None,previous_revocation_hash=None,recipient_key=key,recipient_ref="recipient",
                 purpose_ref="review",recipient_public_key=public,destination=self.dir/"sealed",gpg_home=home)
+        seal.previous_journal=export.publication_store
+        seal.previous_epoch_args=args
         return close,seal,rev
     def test_closeout_epoch_disclosure_real_roundtrip(self):
         close,args,_=self.closeout_epoch_disclosure_fixture()
@@ -1533,6 +1535,72 @@ class SignatureTests(unittest.TestCase):
         close,args=self.closeout_revocation_update_fixture();args.current_revocation_hash="d"*64
         with self.assertRaises(ValueError):close.open_epoch(args,PIN)
         self.assertFalse(args.destination.exists())
+    def rollover_fixture(self):
+        import shutil
+        close,packed,_=self.closeout_epoch_disclosure_fixture(complete=True)
+        previous=packed.previous_epoch_args
+        source=packed.previous_journal
+        state=q.custody_publication.inspect(core,source,previous.epoch_final_publication_hash,PIN,
+                                            previous.epoch_final_policy_hash,q.history_commitment)
+        keys=state["epochKeys"];terminal=state["record"]
+        event={"version":"2.0.0","purpose":"oci-storage-generation-rollover","checkpoint":PIN,
+               "previousEpochHash":previous.convergence_hash,"previousPublicationHash":previous.epoch_final_publication_hash,
+               "previousGenesisHash":previous.epoch_genesis_hash,"previousPackageHash":packed.package_hash,
+               "previousTransportHash":packed.transport_hash,"previousJournalHash":core.sha(source.read_bytes()),
+               "newSigningPolicyHash":previous.epoch_final_policy_hash,
+               "custodyHead":terminal["custodyHead"],"historyHash":terminal["historyHash"],"resolutionHash":terminal["resolutionHash"],
+               "retiredSigningKeys":sorted(keys["retired"]),"retiredRecoveryKeys":[],
+               "keyIdentities":[list(row) for row in keys["identities"]],
+               "mandatesDisposition":"invalidate-all-prior","releaseDisposition":"invalidate-all-prior",
+               "exerciseDisposition":"invalidate-all-prior","authorityRef":"rollover-minute"}
+        args=SimpleNamespace(previous_transport=packed.transport,previous_transport_hash=packed.transport_hash,
+                    previous_package_hash=packed.package_hash,previous_journal=source,previous_journal_hash=event["previousJournalHash"],
+                    rollover=self.dir/"rollover.json",destination=self.dir/"rollover-dossier",
+                    epoch_genesis=self.dir/"rollover-genesis")
+        shutil.copytree(previous.epoch_transport/"0001",args.epoch_genesis)
+        self.sign_rollover(args,event)
+        return close,args,event
+    def sign_rollover(self,args,event):
+        args.rollover.write_bytes(core.json_bytes(event));args.rollover_hash=core.sha(args.rollover.read_bytes())
+        args.rollover_signature=self.sign_convergence_bytes(args.rollover,self.keys[9:11],"rollover")
+        record=core.parse_json((args.epoch_genesis/"publication.json").read_bytes())
+        record["authorityRef"]=q.custody_publication.EPOCH_MARKER+args.rollover_hash
+        self.sign_epoch_genesis(args,record)
+    def test_closeout_rollover_preserves_source_and_retirement(self):
+        close,args,event=self.rollover_fixture();before=args.previous_journal.read_bytes()
+        result=close.rollover_epoch(args,PIN)
+        self.assertEqual(args.previous_journal.read_bytes(),before)
+        self.assertEqual((args.destination/"prior.sqlite").read_bytes(),before)
+        self.assertTrue(result["retirementCarriedForward"])
+        state=q.custody_publication.inspect(core,args.destination/"epoch.sqlite",args.epoch_genesis_hash,
+                            PIN,event["newSigningPolicyHash"],q.history_commitment)
+        self.assertEqual(state["epoch"],args.rollover_hash)
+        self.assertEqual(state["sequence"],1)
+        self.assertEqual(state["epochKeys"]["retired"],set(event["retiredSigningKeys"]))
+        self.assertFalse(result["authorityActivated"])
+    def test_closeout_rollover_missing_retirement_refused(self):
+        close,args,event=self.rollover_fixture()
+        event["retiredSigningKeys"]=event["retiredSigningKeys"][:-1];self.sign_rollover(args,event)
+        with self.assertRaises(ValueError):close.rollover_epoch(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_closeout_rollover_wrong_source_hash_refused(self):
+        close,args,_=self.rollover_fixture();args.previous_journal_hash="d"*64
+        with self.assertRaises(ValueError):close.rollover_epoch(args,PIN)
+    def test_closeout_rollover_missing_quorum_refused(self):
+        close,args,_=self.rollover_fixture();args.rollover_signature=args.rollover_signature[:1]
+        with self.assertRaises(ValueError):close.rollover_epoch(args,PIN)
+    def test_closeout_rollover_independent_portable_replay(self):
+        close,args,event=self.rollover_fixture();close.rollover_epoch(args,PIN)
+        store=args.destination/"epoch.sqlite"
+        export=SimpleNamespace(publication_store=store,convergence_hash=args.rollover_hash,
+              epoch_genesis_hash=args.epoch_genesis_hash,epoch_final_publication_hash=args.epoch_genesis_hash,
+              epoch_final_policy_hash=event["newSigningPolicyHash"],destination=self.dir/"rollover-transport")
+        args.epoch_index_hash=q.export_epoch(export,PIN);args.epoch_transport=export.destination
+        args.epoch_final_publication_hash=export.epoch_final_publication_hash;args.epoch_final_policy_hash=export.epoch_final_policy_hash
+        store.unlink();args.destination=self.dir/"replayed-rollover"
+        result=close.rollover_epoch(args,PIN,replay=True)
+        self.assertTrue(result["retirementCarriedForward"])
+        self.assertTrue((args.destination/"epoch.sqlite").exists())
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()

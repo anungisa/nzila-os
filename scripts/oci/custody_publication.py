@@ -222,13 +222,19 @@ def epoch_boundary(core,conn,checkpoint):
     core.require(singleton==1 and type(raw) is bytes and len(raw)<=core.MAX_CHECKPOINT
                  and core.sha(raw)==digest and core.digest(genesis))
     charter=core.parse_json(raw)
-    core.require(type(charter) is dict and charter.get("purpose")=="oci-post-fork-convergence"
+    core.require(type(charter) is dict and charter.get("purpose") in ("oci-post-fork-convergence","oci-storage-generation-rollover")
                  and charter.get("version") in ("1.0.0","2.0.0") and charter.get("checkpoint")==checkpoint
                  and charter.get("mandatesDisposition")=="invalidate-all-prior"
                  and charter.get("releaseDisposition")=="invalidate-all-prior"
                  and core.digest(charter.get("newSigningPolicyHash"))
                  and core.digest(charter.get("custodyHead")) and core.digest(charter.get("historyHash"))
                  and "resolutionHash" in charter)
+    if charter["purpose"]=="oci-storage-generation-rollover":
+        core.require(charter["version"]=="2.0.0"
+                     and all(core.digest(charter.get(field)) for field in ("previousEpochHash","previousPublicationHash",
+                              "previousGenesisHash","previousPackageHash","previousTransportHash","previousJournalHash"))
+                     and charter.get("exerciseDisposition")=="invalidate-all-prior"
+                     and core.ref(charter.get("authorityRef")))
     for field in ("retiredSigningKeys","retiredRecoveryKeys"):
         keys=charter.get(field)
         core.require(type(keys) is list and len(keys)<=12000

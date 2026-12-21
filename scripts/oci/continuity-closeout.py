@@ -742,6 +742,109 @@ def open_epoch(args,checkpoint):
         return receipt
 
 
+def rollover_epoch(args,checkpoint,replay=False):
+    """Signed first-generation rollover of a completely replayable prior epoch.
+
+    Source database is an exact signed archival snapshot, not proof of
+    authority by itself. Full original constitutional replay is mandatory.
+    """
+    raw=pin(core.read_regular(args.rollover,core.MAX_CHECKPOINT),args.rollover_hash)
+    event=core.parse_json(raw)
+    core.require(core.exact(event,"version purpose checkpoint previousEpochHash previousPublicationHash previousGenesisHash previousPackageHash previousTransportHash previousJournalHash newSigningPolicyHash custodyHead historyHash resolutionHash retiredSigningKeys retiredRecoveryKeys keyIdentities mandatesDisposition releaseDisposition exerciseDisposition authorityRef")
+                 and event["version"]=="2.0.0" and event["purpose"]=="oci-storage-generation-rollover"
+                 and event["checkpoint"]==q.checkpoint_pin(checkpoint)
+                 and event["previousPackageHash"]==args.previous_package_hash
+                 and event["previousTransportHash"]==args.previous_transport_hash
+                 and event["previousJournalHash"]==args.previous_journal_hash
+                 and event["mandatesDisposition"]==event["releaseDisposition"]==event["exerciseDisposition"]=="invalidate-all-prior"
+                 and core.ref(event["authorityRef"]))
+    core.require(type(args.rollover_signature) is list and 2<=len(args.rollover_signature)<=3)
+    # Quiescent trusted source. Never use a live WAL or hot rollback journal
+    # as a complete snapshot. Preserve source bytes, including side registers.
+    for suffix in ("-wal","-shm","-journal"):
+        core.require(not Path(str(args.previous_journal)+suffix).exists())
+    source=pin(core.read_regular(args.previous_journal,journal.MAX_DB),args.previous_journal_hash)
+    with tempfile.TemporaryDirectory(prefix=".oci-rollover-",dir=args.destination.parent) as directory:
+        root=Path(directory);package=root/"prior-package";archive=root/"prior.sqlite"
+        core.write_exclusive(archive,source)
+        unpack_segments(SimpleNamespace(transport=args.previous_transport,transport_hash=args.previous_transport_hash,
+                                       destination=package),checkpoint)
+        previous,state=verify_epoch_package(package,checkpoint,args.previous_package_hash,root/"prior-verified")
+        core.require(event["previousEpochHash"]==previous.convergence_hash
+                     and event["previousPublicationHash"]==previous.epoch_final_publication_hash
+                     and event["previousGenesisHash"]==previous.epoch_genesis_hash
+                     and event["newSigningPolicyHash"]==previous.epoch_final_policy_hash
+                     and all(event[field]==state["record"][field] for field in ("custodyHead","historyHash","resolutionHash")))
+        archived=journal.evidence_snapshot(core,archive,previous.epoch_final_publication_hash,q.checkpoint_pin(checkpoint),
+                   previous.epoch_final_policy_hash,q.history_commitment,
+                   epoch_pins=(previous.convergence_hash,previous.epoch_genesis_hash))
+        verified=journal.evidence_snapshot(core,previous.destination/"epoch.sqlite",previous.epoch_final_publication_hash,
+                   q.checkpoint_pin(checkpoint),previous.epoch_final_policy_hash,q.history_commitment,
+                   epoch_pins=(previous.convergence_hash,previous.epoch_genesis_hash))
+        core.require(len(archived)==len(verified)
+                     and all(a[:2]==b[:2] and core.parse_json(a[2])==core.parse_json(b[2]) for a,b in zip(archived,verified)))
+        # Seed the next epoch from the independently replayed retirement
+        # accumulator, not from a claimed state or SQLite receipt.
+        keys=state["epochKeys"];retired=set(keys["retired"])
+        for reserved in keys["reserved"].values():retired.update(reserved)
+        old=core.parse_json(core.read_regular(previous.destination/"convergence.json",core.MAX_CHECKPOINT))
+        recovery_retired=set(old["retiredRecoveryKeys"])
+        recovery_all=set()
+        for _,_,evidence in verified:
+            for name,encoded in core.parse_json(evidence).items():
+                if name.startswith("history/"):
+                    record=q.inspect_record(core.parse_json(bounded_b64(encoded,q.MAX_RECORD)),checkpoint)
+                    recovery_retired.update(record["retiredKeys"])
+                    recovery_all.update(record["keys"]+record["retiredKeys"])
+        recovery_retired.update(set(old["retiredRecoveryKeys"]))
+        retired.update(recovery_retired)
+        identities=keys["identities"]
+        core.require(recovery_all.issubset({finger for _,finger,_ in identities})
+                     and event["retiredRecoveryKeys"]==sorted(recovery_retired)
+                     and event["retiredSigningKeys"]==sorted(retired-recovery_retired)
+                     and event["keyIdentities"]==[list(row) for row in identities])
+        signers,public=current_epoch_policy(previous,state,checkpoint,root)
+        core.require(set(signers)==keys["active"] and not set(signers).intersection(retired))
+        sigpaths=[]
+        for i,path in enumerate(args.rollover_signature,1):
+            target=root/("rollover-signature-%d.sig"%i)
+            core.write_exclusive(target,core.read_regular(path,signatures.MAX_SIGNATURE));sigpaths.append(target)
+        signatures.verify_detached(core,public,signers,raw,sigpaths)
+        core.write_exclusive(root/"convergence.json",raw)
+        genesis_args=SimpleNamespace(convergence_hash=args.rollover_hash,new_policy_hash=event["newSigningPolicyHash"],
+                     epoch_genesis_hash=args.epoch_genesis_hash,epoch_genesis=getattr(args,"epoch_genesis",None))
+        if replay:
+            genesis_args=SimpleNamespace(**{**vars(genesis_args),"epoch_transport":args.epoch_transport,
+                    "epoch_index_hash":args.epoch_index_hash,"epoch_final_publication_hash":args.epoch_final_publication_hash,
+                    "epoch_final_policy_hash":args.epoch_final_policy_hash,"epoch_local_store":None,
+                    "epoch_local_publication_hash":None,"epoch_local_policy_hash":None})
+            result=q.replay_epoch_candidate(genesis_args,checkpoint,root)
+        else:
+            result=q.build_epoch_candidate(genesis_args,checkpoint,root)
+        # The preserved original package and exact journal remain separate
+        # historical evidence. The new journal inherits no auxiliary state.
+        # Preserve all required inputs for independent subsequent replay.
+        core.require(core.sha(core.read_regular(archive,journal.MAX_DB))==args.previous_journal_hash)
+        args.destination.mkdir(mode=0o700)
+        for name in ("prior-package","prior-verified"):
+            target=args.destination/name;target.mkdir(mode=0o700)
+            for relative,path in tree_files(root/name):
+                dst=target/relative;dst.parent.mkdir(mode=0o700,parents=True,exist_ok=True);os.link(path,dst)
+        for name in ("prior.sqlite","epoch.sqlite","convergence.json","terminal-policy.json","terminal-public.gpg",
+                     *[path.name for path in sigpaths]):
+            os.link(root/name,args.destination/name)
+        receipt={"status":"storage_generation_rollover_candidate","previousEpochHash":previous.convergence_hash,
+                 "previousJournalHash":args.previous_journal_hash,"previousPublicationHash":previous.epoch_final_publication_hash,
+                 "epochHash":args.rollover_hash,"genesisHash":args.epoch_genesis_hash,
+                 "newJournalHash":result["journalHash"],"newPublicationHash":result.get("finalPublicationHash",args.epoch_genesis_hash),
+                 "priorPublicationCount":state["sequence"],"retirementCarriedForward":True,
+                 "priorGrantsImported":False,"priorMandatesImported":False,"priorExercisesImported":False,
+                 "priorAuxiliaryRegistersArchivedNotIndependentlyReverified":True,
+                 "sourceReplaced":False,"authorityActivated":False,"repeatRolloverQualified":False}
+        core.write_exclusive(args.destination/"receipt.json",core.json_bytes(receipt))
+    return receipt
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__);modes=parser.add_subparsers(dest="mode",required=True)
     for mode in ("export-exercises","replay-exercises","adopt-exercises","verify-archive-exercise","pack-segments","unpack-segments","capacity-report"):
@@ -787,13 +890,25 @@ def main():
             if mode=="open-current-epoch":
                 sub.add_argument("--current-revocation-hash",required=True)
                 sub.add_argument("--revocation-updates",type=Path)
+    for mode in ("rollover-epoch","replay-rollover-epoch"):
+        sub=modes.add_parser(mode);sub.add_argument("--checkpoint",required=True,type=Path);sub.add_argument("--destination",required=True,type=Path)
+        for name in ("previous-transport","previous-journal","rollover"):sub.add_argument("--"+name,required=True,type=Path)
+        for name in ("previous-package-hash","previous-transport-hash","previous-journal-hash","rollover-hash","epoch-genesis-hash"):
+            sub.add_argument("--"+name,required=True)
+        sub.add_argument("--rollover-signature",required=True,type=Path,action="append")
+        if mode=="rollover-epoch":sub.add_argument("--epoch-genesis",required=True,type=Path)
+        else:
+            sub.add_argument("--epoch-transport",required=True,type=Path)
+            for name in ("epoch-index-hash","epoch-final-publication-hash","epoch-final-policy-hash"):
+                sub.add_argument("--"+name,required=True)
     args=parser.parse_args();os.umask(0o077)
     try:
         if args.mode=="verify-timestamp":print(core.json_bytes({"verifiedTimestampUnix":timestamp_verify(args),"historicalKeyValidityProven":False}).decode())
         else:
             checkpoint=core.load(args.checkpoint,core.MAX_CHECKPOINT)
             result={"verify-timestamped-signatures":verify_timestamped_signatures,"export-exercises":export_exercises,"replay-exercises":replay_exercises,"verify-archive-exercise":verify_archive_exercise,
-                    "pack-segments":pack_segments,"unpack-segments":unpack_segments,"seal-epoch":seal_epoch,"open-epoch":open_epoch,"open-current-epoch":open_epoch,"adopt-exercises":adopt_exercises,"capacity-report":capacity_report}[args.mode](args,checkpoint)
+                    "pack-segments":pack_segments,"unpack-segments":unpack_segments,"seal-epoch":seal_epoch,"open-epoch":open_epoch,"open-current-epoch":open_epoch,"adopt-exercises":adopt_exercises,"capacity-report":capacity_report,"rollover-epoch":rollover_epoch,
+                    "replay-rollover-epoch":lambda a,c:rollover_epoch(a,c,replay=True)}[args.mode](args,checkpoint)
             if args.mode=="capacity-report":core.write_exclusive(args.destination,core.json_bytes(result))
             print(core.json_bytes({"candidateResult":result,"externalAuthorityActivated":False}).decode())
         return 0
