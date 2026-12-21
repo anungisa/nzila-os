@@ -2122,14 +2122,21 @@ class SignatureTests(unittest.TestCase):
         args.expected_conflict_hash="0"*64;args.destination=self.dir/"unbound-export"
         with self.assertRaises(ValueError):close.export_replica_witness(args,PIN)
         self.assertFalse(args.destination.exists())
-    def successor_transport_fixture(self,extend=True):
+    def successor_transport_fixture(self,extend=True,panel_replica=False):
         import base64
-        close,args,boundary,_,genesis=self.successor_witness_fixture()
+        close,args,boundary,panel,genesis=self.successor_witness_fixture()
         close.create_successor_witness(args,PIN)
         args.successor_witness=args.destination/"successor.sqlite"
         args.successor_head_hash=args.genesis_observation_hash;args.successor_conflict_hash="0"*64
         if extend:
             event={**genesis,"sequence":2,"previousWitnessHash":args.genesis_observation_hash,"authorityRef":"second-observation"}
+            replica_public=args.genesis_replica_public
+            if panel_replica:
+                key,home=panel[0]
+                replica_public=self.dir/"panel-replica.gpg"
+                replica_public.write_bytes(self.gpg(home,"--export",key))
+                event.update(replicaKey=key,replicaRef="adjudication-panel-replica",
+                             replicaPublicHash=core.sha(replica_public.read_bytes()))
             observation=self.dir/"second-observation.json";observation.write_bytes(core.json_bytes(event))
             digest=core.sha(observation.read_bytes())
             proof=self.dir/"second-governance.json"
@@ -2140,12 +2147,20 @@ class SignatureTests(unittest.TestCase):
             self.gpg(self.homes[key],"--pinentry-mode","loopback","--passphrase","","--local-user",key+"!","--digest-algo","SHA256",
                      "--output",str(signature),"--detach-sign",str(observation))
             inputs=SimpleNamespace(witness=args.successor_witness,observation=observation,observation_hash=digest,
-                 governance_proof=proof,replica_public=args.genesis_replica_public,replica_signature=signature,
+                 governance_proof=proof,replica_public=replica_public,replica_signature=signature,
                  package=args.evidence_vault/"packages"/event["packageHash"],route=args.evidence_vault/"routes"/(event["routeHash"]+".json"),
                  package_hash=event["packageHash"],route_hash=event["routeHash"],root_epoch_hash=event["rootEpochHash"],
                  root_genesis_hash=event["rootGenesisHash"],epoch_hash=event["epochHash"],epoch_genesis_hash=event["epochGenesisHash"],
                  publication_hash=event["publicationHash"],signing_policy_hash=event["signingPolicyHash"],switch_hash=event["switchHash"],
                  expected_witness_hash=args.genesis_observation_hash,expected_succession_hash=args.succession_hash)
+            if panel_replica:
+                before=args.successor_witness.read_bytes()
+                # Confirm ordinary governance and replica possession are valid;
+                # rejection must come from the successor role separation.
+                close.verify_observation_inputs(inputs,PIN)
+                with self.assertRaises(ValueError):close.replica_observation(inputs,PIN)
+                self.assertEqual(args.successor_witness.read_bytes(),before)
+                return close,args
             close.replica_observation(inputs,PIN);args.successor_head_hash=digest
         args.destination=self.dir/"successor-transport"
         result=close.export_successor_witness(args,PIN)
@@ -2163,6 +2178,11 @@ class SignatureTests(unittest.TestCase):
         self.assertEqual(rows[-1][0],args.successor_head_hash)
         self.assertIsNone(conflict)
         self.assertEqual(boundary[0],args.succession_hash)
+    def test_successor_panel_cannot_be_admitted_later(self):
+        close,args=self.successor_transport_fixture(panel_replica=True)
+        rows,conflict,boundary=close.successor_snapshot(args,PIN,args.successor_witness)
+        self.assertEqual(len(rows),1)
+        self.assertIsNone(conflict)
     def test_successor_transport_wrong_independent_boundary_refused(self):
         close,args=self.successor_transport_fixture(extend=False);args.succession_hash="d"*64
         with self.assertRaises(ValueError):close.replay_successor_witness(args,PIN)

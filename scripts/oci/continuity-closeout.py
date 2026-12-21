@@ -1414,7 +1414,31 @@ def witness_succession(conn,checkpoint,expected):
     singleton,digest,raw,proof,proof_hash=rows[0]
     core.require(singleton==1 and digest==expected and core.sha(raw)==digest
                  and 0<len(raw)<=core.MAX_CHECKPOINT and 0<len(proof)<=1024*1024 and core.sha(proof)==proof_hash)
-    return succession_fields(raw,checkpoint)
+    boundary=succession_fields(raw,checkpoint)
+    # The boundary hash pins the decision, not the mutable stored proof.
+    # Re-authenticate the exact policy and detached panel signatures before
+    # using the panel's identity family as a persistent exclusion.
+    encoded=core.parse_json(proof)
+    core.require(type(encoded) is list and 4<=len(encoded)<=5)
+    policy=pin(bounded_b64(encoded[0],core.MAX_CHECKPOINT),boundary["adjudicatorPolicyHash"])
+    public=bounded_b64(encoded[1],signatures.MAX_KEYRING)
+    with tempfile.TemporaryDirectory(prefix="oci-successor-panel-") as directory:
+        root=Path(directory)
+        core.write_exclusive(root/"policy.json",policy)
+        core.write_exclusive(root/"public.gpg",public)
+        signers,keys=signatures.load_policy(core,q.fingerprint,q.checkpoint_pin,
+            SimpleNamespace(signing_policy=root/"policy.json",signing_policy_hash=boundary["adjudicatorPolicyHash"],
+                            signing_public_keys=root/"public.gpg"),checkpoint,boundary["retiredReplicaKeys"])
+        panel_ids=signatures.public_identities(core,keys)
+        identities=signatures.merge_identities(core,boundary["retiredReplicaIdentities"],panel_ids)
+        signatures.require_separate_identities(core,identities,signers,boundary["retiredReplicaKeys"])
+        paths=[]
+        for i,value in enumerate(encoded[2:]):
+            path=root/("signature-%d.sig"%i)
+            core.write_exclusive(path,bounded_b64(value,signatures.MAX_SIGNATURE))
+            paths.append(path)
+        signatures.verify_detached(core,keys,signers,raw,paths)
+    return {**boundary,"_panelIdentities":panel_ids,"_panelKeys":sorted(signers)}
 
 
 def succession_observation(boundary,event,digest,proof,sequence):
@@ -1422,8 +1446,11 @@ def succession_observation(boundary,event,digest,proof,sequence):
     encoded=core.parse_json(proof)
     core.require(type(encoded) is list and len(encoded)==3)
     public=pin(bounded_b64(encoded[1],signatures.MAX_KEYRING),event["replicaPublicHash"])
-    identities=signatures.merge_identities(core,boundary["retiredReplicaIdentities"],signatures.public_identities(core,public))
-    signatures.require_separate_identities(core,identities,[event["replicaKey"]],boundary["retiredReplicaKeys"])
+    identities=signatures.merge_identities(core,boundary["retiredReplicaIdentities"],boundary["_panelIdentities"],
+                                          signatures.public_identities(core,public))
+    blocked=set(boundary["retiredReplicaKeys"])|set(boundary["_panelKeys"])
+    blocked.update(owner for owner,_,_ in boundary["_panelIdentities"])
+    signatures.require_separate_identities(core,identities,[event["replicaKey"]],blocked)
     if sequence==1:
         core.require(digest==boundary["genesisObservationHash"]
                      and all(event[key]==boundary[field] for key,field in (
