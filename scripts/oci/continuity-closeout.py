@@ -2455,7 +2455,7 @@ def replay_reconverged_recovery(args,checkpoint):
     names=[];total=0
     for row in rows:
         core.require(type(row) is list and len(row)==3 and safe_relative(row[0]) and row[0]!="package.json"
-                     and type(row[1]) is int and 0<len(row[1])<=q.MAX_OUTER and core.digest(row[2]))
+                     and type(row[1]) is int and 0<row[1]<=q.MAX_OUTER and core.digest(row[2]))
         names.append(row[0]);total+=row[1];core.require(total<=MAX_TOTAL)
     core.require(names==sorted(set(names)) and [name for name,_ in tree_files(args.recovery_package)]==sorted(["package.json",*names]))
     with tempfile.TemporaryDirectory(prefix=".oci-recovery-import-",dir=args.destination.parent) as directory:
