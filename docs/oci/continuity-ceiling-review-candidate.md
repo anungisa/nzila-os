@@ -609,3 +609,8 @@ At c361c0e4 dedicated 130-case signature suite passed; inherited governance jobs
 ## C01.5 — governed recovery exercise acceptance
 
 At 202a6f00 six jobs passed including the 138-case signature suite; R51–55 still running at preparation. Added current-quorum signed local chained exercise acceptance, exact evidence reconstruction and preservation, single-use challenge hash/ID/exercise reference, CAS and current-only inspection. Eight real integration cases (428 targeted inventory). Publication change invalidates current qualification. Local-only register; portable reconciliation and independent operational review, actual archive recovery, trusted time and distributed single-use remain outstanding. No production change or waiver.
+
+
+## Integrated closeout engineering batch
+
+At 1429766b six jobs passed including 146-case signature suite; final inherited contract job running at preparation. Implemented portable independently verified exercise sidecar, three-restoration byte qualification, bounded segmented transport and RFC3161 evidence timestamp verification primitive; added six cases (434 targeted inventory). These are candidate controls, not closure of integrated epoch disclosure, historical key validity or journal capacity. External acceptance remains mandatory. See integrated closeout matrix for explicit remaining work and nonclaims.

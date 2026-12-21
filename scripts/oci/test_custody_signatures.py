@@ -1270,6 +1270,57 @@ class SignatureTests(unittest.TestCase):
         args.expected_previous_decision=args.decision_hash
         args.publication_hash="d"*64
         with self.assertRaises(ValueError):q.exercise_acceptance(args,PIN,inspect_only=True)
+    def closeout_module(self):
+        spec=importlib.util.spec_from_file_location("oci_closeout_test",script.with_name("continuity-closeout.py"))
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return module
+    def test_closeout_exercise_register_portable_replay(self):
+        args,_=self.exercise_acceptance_fixture();q.exercise_acceptance(args,PIN)
+        close=self.closeout_module()
+        args.exercise_hash=args.decision_hash;args.epoch_hash=args.epoch_genesis_hash=None
+        args.destination=self.dir/"exercise-transport"
+        args.transport_hash=close.export_exercises(args,PIN);args.transport=args.destination
+        args.destination=self.dir/"exercise-register.sqlite"
+        result=close.replay_exercises(args,PIN)
+        self.assertEqual(result["count"],1)
+        self.assertTrue(result["currentPublicationMatch"])
+        self.assertTrue(result["sidecarOnly"])
+    def test_closeout_exercise_evidence_tamper_refused(self):
+        args,_=self.exercise_acceptance_fixture();q.exercise_acceptance(args,PIN)
+        close=self.closeout_module();args.exercise_hash=args.decision_hash
+        args.epoch_hash=args.epoch_genesis_hash=None;args.destination=self.dir/"exercise-transport"
+        args.transport_hash=close.export_exercises(args,PIN);args.transport=args.destination
+        (args.transport/"0001"/"evidence.json").write_bytes(b"tampered")
+        args.destination=self.dir/"register.sqlite"
+        with self.assertRaises(ValueError):close.replay_exercises(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_closeout_segments_roundtrip(self):
+        close=self.closeout_module();source=self.dir/"source";source.mkdir()
+        (source/"nested").mkdir();(source/"nested"/"evidence.bin").write_bytes(b"A"*(close.CHUNK+1))
+        (source/"empty").write_bytes(b"")
+        args=SimpleNamespace(source=source,destination=self.dir/"segments")
+        args.transport_hash=close.pack_segments(args,PIN);args.transport=args.destination
+        args.destination=self.dir/"restored"
+        result=close.unpack_segments(args,PIN)
+        self.assertEqual(result["fileCount"],2)
+        self.assertEqual((args.destination/"nested"/"evidence.bin").read_bytes(),(source/"nested"/"evidence.bin").read_bytes())
+        self.assertEqual((args.destination/"empty").read_bytes(),b"")
+    def test_closeout_segments_tamper_refused(self):
+        close=self.closeout_module();source=self.dir/"source";source.mkdir();(source/"file").write_bytes(b"original")
+        args=SimpleNamespace(source=source,destination=self.dir/"segments")
+        args.transport_hash=close.pack_segments(args,PIN);args.transport=args.destination
+        (args.transport/"segment-000000.bin").write_bytes(b"modified")
+        args.destination=self.dir/"restored"
+        with self.assertRaises(ValueError):close.unpack_segments(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_closeout_segments_symlink_refused(self):
+        close=self.closeout_module();source=self.dir/"source";source.mkdir()
+        (source/"link").symlink_to(self.pub)
+        with self.assertRaises(ValueError):close.pack_segments(SimpleNamespace(source=source,destination=self.dir/"segments"),PIN)
+    def test_closeout_timestamp_wrong_independent_pin_refused(self):
+        close=self.closeout_module()
+        args=SimpleNamespace(evidence=self.pub,evidence_hash="d"*64)
+        with self.assertRaises(ValueError):close.timestamp_verify(args)
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()
