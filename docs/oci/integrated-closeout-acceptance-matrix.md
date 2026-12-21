@@ -4,11 +4,11 @@ Baseline: 1429766b7aa1b5a7d049eb783d95a11b8df073c1. OCRA frozen; no P5, scoring 
 
 | Gate | Source capability / required proof | Disposition |
 |---|---|---|
-| C01.5-P | Portable exercise evidence: current-at-event signatures, exact challenge and response commitments, unique chained decisions, separate verified sidecar | Implemented; targeted CI pending. Source journal must be independently reconstructed; active register adoption and distributed reconciliation not implemented. |
+| C01.5-P | Portable exercise evidence: current-at-event signatures, exact challenge and response commitments, unique chained decisions, separate verified sidecar | Portable sidecar passed at d2c5f224. Added signed current-quorum register adoption to an exclusive journal copy with exact retained-prefix verification; new CI pending. Distributed adoption remains external. |
 | C01.5-D | All three full restored archive directories independently match the pinned manifest, under selected custody and catalog | Byte-verification command and synthetic actual encrypted-archive all-pair recovery test implemented; real institutional disconnected exercise, observed custody and semantic/operational verification still required. |
-| C01.5-E | Self-contained authorized encrypted epoch transfer, original constitutional proofs, grant and revocation state bound to new recipient | Implemented bounded self-contained epoch evidence packaging and segmented recipient-bound seal/open with signed exact grant and independently pinned revocation checkpoint. CI pending. Source registry activation and distributed freshness remain external; no automatic grant issuance. |
+| C01.5-E | Self-contained authorized encrypted epoch transfer, original constitutional proofs, grant and revocation state bound to new recipient | Implemented bounded self-contained epoch evidence packaging and segmented recipient-bound seal/open with signed exact grant and independently pinned revocation checkpoint. Passed at d2c5f224. Added recipient-side newer signed revocation chain and independent current pin; new CI pending. Source registry activation and distributed freshness remain external; no automatic grant issuance. |
 | C01.5-T | Trusted RFC3161 evidence timestamp with independently pinned TSA trust | RFC3161 verification and timestamp-bound signature-set verification under supplied historical key metadata implemented; positive synthetic TSA and signature fixtures added. Full historical key lifecycle/revocation truth remains external; no untrusted clock override. |
-| C01.5-S | Ordered bounded segment manifest, exact lengths/hashes, path and inventory refusal | Implemented; targeted CI pending. No database segmentation or evidence rollover; 128 MiB journal / 96 MiB evidence limits remain. |
+| C01.5-S | Ordered bounded segment manifest, exact lengths/hashes, path and inventory refusal | Segmented transport passed at d2c5f224. Added nonmutating capacity reporting; new CI pending. No live database segmentation or evidence rollover; 128 MiB journal / 96 MiB evidence limits remain. |
 | C01.5-X | Disconnected live institutional exercise: no original provider, scoped authorized data, distinct custodians, measured restoration and continuity outcomes | External institution-run evidence required. Do not infer this from synthetic CI. |
 | C01.5-A | Independent legal/governance and operational acceptance, full inherited repository gates, review and explicit adoption | Not accepted. |
 
@@ -24,3 +24,5 @@ Baseline: 1429766b7aa1b5a7d049eb783d95a11b8df073c1. OCRA frozen; no P5, scoring 
 ## Qualification
 
 Exact-head targeted regression workflow, no test-count waiver. Existing full-repository and independent acceptance gates remain intact. Reviewers must identify gaps above rather than accept a dashboard status as evidence.
+
+Exact-head qualification d2c5f224: all seven jobs passed (440 targeted OCI tests), run 50706177868. Seven additional cases bring candidate inventory to 447. Do not conflate signed local candidate adoption with distributed operational activation.

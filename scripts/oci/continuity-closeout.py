@@ -166,6 +166,135 @@ def replay_exercises(args,checkpoint):
             "sidecarOnly":True,"authorityActivated":False}
 
 
+EXERCISE_ADOPTION_DDL=(
+    "CREATE TABLE IF NOT EXISTS exercise_adoptions (digest TEXT PRIMARY KEY, raw BLOB NOT NULL, proof BLOB NOT NULL, proof_hash TEXT NOT NULL)",
+    "CREATE TRIGGER IF NOT EXISTS exercise_adoptions_no_update BEFORE UPDATE ON exercise_adoptions BEGIN SELECT RAISE(ABORT,'immutable adoption'); END",
+    "CREATE TRIGGER IF NOT EXISTS exercise_adoptions_no_delete BEFORE DELETE ON exercise_adoptions BEGIN SELECT RAISE(ABORT,'immutable adoption'); END",
+)
+
+
+def adoption_rows(conn,checkpoint,expected):
+    present=conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='recovery_exercises'").fetchone()
+    if present is None:
+        core.require(expected==journal.ZERO);return []
+    count=q.exercise_register_head(conn,checkpoint,expected)
+    rows=conn.execute("SELECT sequence,decision_hash,challenge_hash,challenge_id,exercise_ref,raw,evidence,evidence_hash FROM recovery_exercises ORDER BY sequence").fetchall()
+    core.require(len(rows)==count)
+    return rows
+
+
+def adopt_exercises(args,checkpoint):
+    # New candidate journal only. Independent current pins and a signed
+    # adoption instrument are required; never overwrite the original.
+    raw=pin(core.read_regular(args.adoption,core.MAX_CHECKPOINT),args.adoption_hash)
+    decision=core.parse_json(raw)
+    core.require(core.exact(decision,"version purpose checkpoint publicationHash signingPolicyHash epochHash previousExerciseHash exerciseHash transportHash authorityRef scope")
+                 and decision["version"]=="1.0.0" and decision["purpose"]=="oci-exercise-register-adoption"
+                 and decision["checkpoint"]==q.checkpoint_pin(checkpoint)
+                 and decision["publicationHash"]==args.publication_hash
+                 and decision["signingPolicyHash"]==args.signing_policy_hash
+                 and decision["epochHash"]==args.epoch_hash
+                 and decision["previousExerciseHash"]==args.previous_exercise_hash
+                 and decision["exerciseHash"]==args.exercise_hash
+                 and decision["transportHash"]==args.transport_hash
+                 and core.digest(args.previous_exercise_hash)
+                 and args.previous_exercise_hash!=args.exercise_hash
+                 and core.ref(decision["authorityRef"]) and decision["scope"]=="verified-exercise-register-only")
+    core.require(type(args.adoption_signature) is list and 2<=len(args.adoption_signature)<=3)
+    with tempfile.TemporaryDirectory(prefix=".oci-exercise-adoption-",dir=args.destination.parent) as directory:
+        root=Path(directory);candidate=root/"journal.sqlite";sidecar=root/"register.sqlite"
+        source=sqlite3.connect(args.publication_store.resolve().as_uri()+"?mode=ro",uri=True,timeout=10,isolation_level=None)
+        try:
+            core.require(core.stat.S_ISREG(args.publication_store.lstat().st_mode) and args.publication_store.stat().st_size<=journal.MAX_DB)
+            source.execute("PRAGMA query_only=ON");source.execute("BEGIN")
+            state=journal.read_current(core,source,args.publication_hash,q.checkpoint_pin(checkpoint),args.signing_policy_hash,q.history_commitment)
+            core.require(state["record"] is not None and state.get("epoch")==args.epoch_hash)
+            retained=adoption_rows(source,checkpoint,args.previous_exercise_hash)
+            # The read transaction pins the source snapshot during backup.
+            target=sqlite3.connect(candidate)
+            try:source.backup(target)
+            finally:target.close()
+            source.commit()
+        finally:source.close()
+        os.chmod(candidate,0o600)
+        # Reconstruct all imported entries against the copied current
+        # publication history, not a caller-supplied sidecar database.
+        copied=SimpleNamespace(**{**vars(args),"publication_store":candidate,"destination":sidecar})
+        result=replay_exercises(copied,checkpoint)
+        core.require(result["currentPublicationMatch"])
+        entries={digest:(event,evidence) for digest,event,evidence in publication_entries(copied,checkpoint)}
+        event,evidence=entries[args.publication_hash]
+        files=core.parse_json(evidence);publication=core.parse_json(event)
+        policy=bounded_b64(files["current/policy.json"],core.MAX_CHECKPOINT)
+        public=bounded_b64(files["current/public.gpg"],signatures.MAX_KEYRING)
+        recovery=set();identities=signatures.public_identities(core,public)
+        for name,encoded in files.items():
+            if name.startswith("history/"):
+                record=q.inspect_record(core.parse_json(bounded_b64(encoded,q.MAX_RECORD)),checkpoint)
+                recovery.update(record["keys"]+record["retiredKeys"])
+                identities=signatures.merge_identities(core,identities,signatures.recovery_identities(core,record))
+        core.write_exclusive(root/"policy",policy);core.write_exclusive(root/"public",public)
+        signers,keys=signatures.load_policy(core,q.fingerprint,q.checkpoint_pin,
+            SimpleNamespace(signing_policy=root/"policy",signing_policy_hash=args.signing_policy_hash,
+                            signing_public_keys=root/"public"),checkpoint,sorted(recovery))
+        signatures.require_separate_identities(core,identities,signers,recovery)
+        sigs=[core.read_regular(path,signatures.MAX_SIGNATURE) for path in args.adoption_signature]
+        sigpaths=[]
+        for i,sig in enumerate(sigs):
+            path=root/("signature-%d.sig"%i);core.write_exclusive(path,sig);sigpaths.append(path)
+        signatures.verify_detached(core,keys,signers,raw,sigpaths)
+        proof=core.json_bytes([base64.b64encode(data).decode("ascii") for data in [policy,public,*sigs]])
+        conn=journal.connect(core,candidate)
+        incoming=sqlite3.connect(sidecar.resolve().as_uri()+"?mode=ro",uri=True)
+        try:
+            rows=adoption_rows(incoming,checkpoint,args.exercise_hash)
+            core.require(len(rows)>len(retained) and rows[:len(retained)]==retained)
+            conn.execute("BEGIN IMMEDIATE")
+            journal.read_current(core,conn,args.publication_hash,q.checkpoint_pin(checkpoint),args.signing_policy_hash,q.history_commitment)
+            core.require(adoption_rows(conn,checkpoint,args.previous_exercise_hash)==retained)
+            for statement in q.EXERCISE_DDL:conn.execute(statement)
+            for statement in EXERCISE_ADOPTION_DDL:conn.execute(statement)
+            for row in rows[len(retained):]:conn.execute("INSERT INTO recovery_exercises VALUES(?,?,?,?,?,?,?,?)",row)
+            conn.execute("INSERT INTO exercise_adoptions VALUES(?,?,?,?)",(args.adoption_hash,raw,proof,core.sha(proof)))
+            core.require(q.exercise_register_head(conn,checkpoint,args.exercise_hash)==len(rows))
+            core.require(conn.execute("PRAGMA page_count").fetchone()[0]*conn.execute("PRAGMA page_size").fetchone()[0]<=journal.MAX_DB)
+            conn.commit()
+        finally:
+            incoming.close();conn.close()
+        # Source is never mutated. Exclusive output remains a local
+        # candidate; external routing and active authority are separate.
+        os.link(candidate,args.destination)
+    return {"adoptionHash":args.adoption_hash,"exerciseHash":args.exercise_hash,"count":len(rows),
+            "sourceReplaced":False,"localRegisterReconstructed":True,"authorityActivated":False}
+
+
+def capacity_report(args,checkpoint):
+    # Non-mutating snapshot; distinguish physical allocation from retained
+    # evidence and sequence limits. No silent pruning or limit override.
+    meta=args.publication_store.lstat()
+    core.require(core.stat.S_ISREG(meta.st_mode) and 0<meta.st_size<=journal.MAX_DB)
+    conn=sqlite3.connect(args.publication_store.resolve().as_uri()+"?mode=ro",uri=True,timeout=10,isolation_level=None)
+    try:
+        conn.execute("PRAGMA query_only=ON");conn.execute("BEGIN")
+        state=journal.read_current(core,conn,args.publication_hash,q.checkpoint_pin(checkpoint),args.signing_policy_hash,q.history_commitment)
+        page_size=conn.execute("PRAGMA page_size").fetchone()[0]
+        allocated=page_size*conn.execute("PRAGMA page_count").fetchone()[0]
+        free=page_size*conn.execute("PRAGMA freelist_count").fetchone()[0]
+        evidence=conn.execute("SELECT COALESCE(SUM(length(evidence)),0) FROM publication_evidence").fetchone()[0]
+        exercises=conn.execute("SELECT 1 FROM sqlite_master WHERE name='recovery_exercises' AND type='table'").fetchone()
+        exercise_bytes=conn.execute("SELECT COALESCE(SUM(length(evidence)),0) FROM recovery_exercises").fetchone()[0] if exercises else 0
+        core.require(0<=evidence<=journal.MAX_EVIDENCE and 0<=allocated<=journal.MAX_DB)
+        pressure=max(allocated/journal.MAX_DB,evidence/journal.MAX_EVIDENCE,state["sequence"]/journal.MAX_EVENTS)
+        conn.commit()
+    finally:conn.close()
+    return {"publicationHash":args.publication_hash,"epochHash":state.get("epoch"),"sequence":state["sequence"],
+            "sequenceRemaining":journal.MAX_EVENTS-state["sequence"],"databaseBytes":allocated,"freePageBytes":free,
+            "databaseHeadroomBytes":journal.MAX_DB-allocated,"publicationEvidenceBytes":evidence,
+            "publicationEvidenceHeadroomBytes":journal.MAX_EVIDENCE-evidence,"exerciseEvidenceBytes":exercise_bytes,
+            "capacityStatus":"rollover_required" if pressure>=0.9 else ("review_required" if pressure>=0.75 else "within_review_threshold"),
+            "liveRolloverImplemented":False,"safeToAppendGuaranteed":False}
+
+
 def verify_archive_exercise(args,checkpoint):
     record=q.read_pinned_record(args.custody_record,args.custody_hash,checkpoint)
     current=journal.inspect(core,args.publication_store,args.publication_hash,q.checkpoint_pin(checkpoint),args.signing_policy_hash,q.history_commitment)
@@ -520,6 +649,50 @@ def seal_epoch(args,checkpoint):
     return core.sha(final)
 
 
+def check_current_disclosure(args,checkpoint,header,epoch,state,root):
+    current=args.current_revocation_hash
+    core.require(core.digest(current))
+    initial=pin(bounded_b64(header["revocation"],q.MAX_REVOCATION_CHECKPOINT),args.revocation_hash)
+    prior=q.parse_revocation_checkpoint(initial,checkpoint,epoch.epoch_final_publication_hash,epoch.epoch_final_policy_hash)
+    proof=root/"disclosure-proof";proof.mkdir(mode=0o700)
+    core.write_exclusive(proof/"header.json",core.json_bytes(header))
+    if current==args.revocation_hash:
+        core.require(args.revocation_updates is None)
+        return proof
+    core.require(args.revocation_updates is not None)
+    index_raw=core.read_regular(args.revocation_updates/"index.json",core.MAX_CHECKPOINT)
+    index=core.parse_json(index_raw)
+    core.require(core.exact(index,"version purpose previousHash checkpoints")
+                 and index["version"]=="1.0.0" and index["purpose"]=="oci-epoch-revocation-updates"
+                 and index["previousHash"]==args.revocation_hash)
+    hashes=index["checkpoints"]
+    core.require(type(hashes) is list and 0<len(hashes)<=1000 and all(core.digest(x) for x in hashes)
+                 and len(set(hashes))==len(hashes) and hashes[-1]==current)
+    core.require_directory(args.revocation_updates,{"index.json",*["%04d"%i for i in range(1,len(hashes)+1)]})
+    updates=proof/"updates";updates.mkdir(mode=0o700)
+    core.write_exclusive(updates/"index.json",index_raw)
+    policy_root=root/"update-policy";policy_root.mkdir(mode=0o700)
+    signers,public=current_epoch_policy(epoch,state,checkpoint,policy_root)
+    previous_raw=initial;previous_hash=args.revocation_hash
+    for i,digest in enumerate(hashes,1):
+        source=args.revocation_updates/("%04d"%i);target=updates/("%04d"%i);target.mkdir(mode=0o700)
+        required={"checkpoint.json","signature-1.sig","signature-2.sig"}
+        names={x.name for x in source.iterdir()};core.require(names in (required,required|{"signature-3.sig"}))
+        core.require_directory(source,names)
+        raw=pin(core.read_regular(source/"checkpoint.json",q.MAX_REVOCATION_CHECKPOINT),digest)
+        record=q.parse_revocation_checkpoint(raw,checkpoint,epoch.epoch_final_publication_hash,epoch.epoch_final_policy_hash)
+        core.require(record["previousCheckpointHash"]==previous_hash and record["sequence"]==prior["sequence"]+1
+                     and set(prior["grants"]).issubset(record["grants"]) and set(prior["revoked"]).issubset(record["revoked"]))
+        core.write_exclusive(target/"checkpoint.json",raw)
+        paths=[]
+        for name in sorted(names-{"checkpoint.json"}):
+            path=target/name;core.write_exclusive(path,core.read_regular(source/name,signatures.MAX_SIGNATURE));paths.append(path)
+        signatures.verify_detached(core,public,signers,raw,paths)
+        previous_raw=raw;previous_hash=digest;prior=record
+    core.require(previous_hash==current and args.grant_hash in prior["grants"] and args.grant_hash not in prior["revoked"])
+    return proof
+
+
 def open_epoch(args,checkpoint):
     raw=pin(core.read_regular(args.sealed/"index.json",MAX_INDEX),args.sealed_hash)
     index=core.parse_json(raw)
@@ -553,13 +726,17 @@ def open_epoch(args,checkpoint):
                     "--disable-dirmngr","--export",args.recipient_key],capture_output=True,timeout=30)
         core.require(result.returncode==0 and 0<len(result.stdout)<=signatures.MAX_KEYRING)
         validate_disclosure(args,checkpoint,header,epoch,state,root,result.stdout)
+        current_pin=getattr(args,"current_revocation_hash",None)
+        if current_pin is not None:
+            check_current_disclosure(args,checkpoint,header,epoch,state,root)
         args.destination.mkdir(mode=0o700)
-        for name in ("package","verified"):
+        for name in ("package","verified","disclosure-proof") if current_pin is not None else ("package","verified"):
             target=args.destination/name;target.mkdir(mode=0o700)
             for relative,path in tree_files(root/name):
                 dst=target/relative;dst.parent.mkdir(mode=0o700,parents=True,exist_ok=True);os.link(path,dst)
         receipt={"status":"verified_epoch_disclosure_candidate","epochHash":epoch.convergence_hash,
                  "grantHash":args.grant_hash,"revocationHash":args.revocation_hash,"sealedHash":args.sealed_hash,
+                 "currentRevocationHash":current_pin,"currentPinnedDispositionVerified":current_pin is not None,
                  "externalFreshnessVerified":False,"authorityActivated":False,"legalAuthorityVerified":False}
         core.write_exclusive(args.destination/"disclosure-receipt.json",core.json_bytes(receipt))
         return receipt
@@ -567,15 +744,19 @@ def open_epoch(args,checkpoint):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);modes=parser.add_subparsers(dest="mode",required=True)
-    for mode in ("export-exercises","replay-exercises","verify-archive-exercise","pack-segments","unpack-segments"):
+    for mode in ("export-exercises","replay-exercises","adopt-exercises","verify-archive-exercise","pack-segments","unpack-segments","capacity-report"):
         sub=modes.add_parser(mode);sub.add_argument("--checkpoint",required=True,type=Path);sub.add_argument("--destination",required=True,type=Path)
-        if mode in ("export-exercises","replay-exercises","verify-archive-exercise"):
+        if mode in ("export-exercises","replay-exercises","adopt-exercises","verify-archive-exercise","capacity-report"):
             sub.add_argument("--publication-store",required=True,type=Path)
             for name in ("publication-hash","signing-policy-hash"):sub.add_argument("--"+name,required=True)
-        if mode in ("export-exercises","replay-exercises"):
+        if mode in ("export-exercises","replay-exercises","adopt-exercises"):
             sub.add_argument("--exercise-hash",required=True);sub.add_argument("--epoch-hash");sub.add_argument("--epoch-genesis-hash")
-        if mode in ("replay-exercises","unpack-segments"):
+        if mode in ("replay-exercises","adopt-exercises","unpack-segments"):
             sub.add_argument("--transport",type=Path,required=True);sub.add_argument("--transport-hash",required=True)
+        if mode=="adopt-exercises":
+            sub.add_argument("--previous-exercise-hash",required=True)
+            sub.add_argument("--adoption",required=True,type=Path);sub.add_argument("--adoption-hash",required=True)
+            sub.add_argument("--adoption-signature",required=True,type=Path,action="append")
         if mode=="pack-segments":sub.add_argument("--source",required=True,type=Path)
         if mode=="verify-archive-exercise":
             for name in ("archive","custody-record","restorations"):sub.add_argument("--"+name,type=Path,required=True)
@@ -588,7 +769,7 @@ def main():
             for name in ("checkpoint","signed-event","signing-policy","signing-public-keys"):
                 stamp.add_argument("--"+name,type=Path,required=True)
             stamp.add_argument("--signature",type=Path,required=True,action="append")
-    for mode in ("seal-epoch","open-epoch"):
+    for mode in ("seal-epoch","open-epoch","open-current-epoch"):
         sub=modes.add_parser(mode)
         sub.add_argument("--checkpoint",required=True,type=Path);sub.add_argument("--destination",required=True,type=Path)
         for name in ("package-hash","transport-hash","grant-hash","revocation-hash","recipient-key","recipient-ref","purpose-ref"):
@@ -603,13 +784,17 @@ def main():
         else:
             sub.add_argument("--sealed",required=True,type=Path);sub.add_argument("--sealed-hash",required=True)
             sub.add_argument("--gpg-home",required=True,type=Path)
+            if mode=="open-current-epoch":
+                sub.add_argument("--current-revocation-hash",required=True)
+                sub.add_argument("--revocation-updates",type=Path)
     args=parser.parse_args();os.umask(0o077)
     try:
         if args.mode=="verify-timestamp":print(core.json_bytes({"verifiedTimestampUnix":timestamp_verify(args),"historicalKeyValidityProven":False}).decode())
         else:
             checkpoint=core.load(args.checkpoint,core.MAX_CHECKPOINT)
             result={"verify-timestamped-signatures":verify_timestamped_signatures,"export-exercises":export_exercises,"replay-exercises":replay_exercises,"verify-archive-exercise":verify_archive_exercise,
-                    "pack-segments":pack_segments,"unpack-segments":unpack_segments,"seal-epoch":seal_epoch,"open-epoch":open_epoch}[args.mode](args,checkpoint)
+                    "pack-segments":pack_segments,"unpack-segments":unpack_segments,"seal-epoch":seal_epoch,"open-epoch":open_epoch,"open-current-epoch":open_epoch,"adopt-exercises":adopt_exercises,"capacity-report":capacity_report}[args.mode](args,checkpoint)
+            if args.mode=="capacity-report":core.write_exclusive(args.destination,core.json_bytes(result))
             print(core.json_bytes({"candidateResult":result,"externalAuthorityActivated":False}).decode())
         return 0
     except (OSError,ValueError,TypeError,KeyError,RecursionError,sqlite3.Error,subprocess.TimeoutExpired):

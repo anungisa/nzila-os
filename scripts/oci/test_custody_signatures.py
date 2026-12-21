@@ -1463,6 +1463,76 @@ class SignatureTests(unittest.TestCase):
         receipt=core.parse_json(args.destination.read_bytes())
         self.assertEqual(receipt["verifiedRestorationCount"],3)
         self.assertFalse(receipt["disconnectedOperationsObserved"])
+    def closeout_adoption_fixture(self):
+        import shutil
+        args,_=self.exercise_acceptance_fixture()
+        close=self.closeout_module()
+        # Capture pre-exercise destination before adding a source exercise.
+        candidate=self.dir/"before-exercise.sqlite";shutil.copyfile(args.publication_store,candidate)
+        q.exercise_acceptance(args,PIN)
+        args.exercise_hash=args.decision_hash;args.epoch_hash=args.epoch_genesis_hash=None
+        args.destination=self.dir/"exercise-transport"
+        args.transport_hash=close.export_exercises(args,PIN);args.transport=args.destination
+        args.publication_store=candidate;args.previous_exercise_hash="0"*64
+        args.adoption=self.dir/"adoption.json";args.destination=self.dir/"adopted.sqlite"
+        record={"version":"1.0.0","purpose":"oci-exercise-register-adoption","checkpoint":PIN,
+                "publicationHash":args.publication_hash,"signingPolicyHash":args.signing_policy_hash,
+                "epochHash":None,"previousExerciseHash":args.previous_exercise_hash,"exerciseHash":args.exercise_hash,
+                "transportHash":args.transport_hash,"authorityRef":"adoption-minute","scope":"verified-exercise-register-only"}
+        args.adoption.write_bytes(core.json_bytes(record));args.adoption_hash=core.sha(args.adoption.read_bytes())
+        args.adoption_signature=self.sign_convergence_bytes(args.adoption,self.keys[1:3],"adoption")
+        return close,args
+    def test_closeout_signed_exercise_adoption_exclusive_journal(self):
+        close,args=self.closeout_adoption_fixture()
+        before=args.publication_store.read_bytes()
+        result=close.adopt_exercises(args,PIN)
+        self.assertEqual(args.publication_store.read_bytes(),before)
+        self.assertTrue(result["localRegisterReconstructed"])
+        args.publication_store=args.destination;args.expected_previous_decision=args.exercise_hash
+        q.exercise_acceptance(args,PIN,inspect_only=True)
+    def test_closeout_exercise_adoption_missing_quorum_refused(self):
+        close,args=self.closeout_adoption_fixture();args.adoption_signature=args.adoption_signature[:1]
+        with self.assertRaises(ValueError):close.adopt_exercises(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_closeout_exercise_adoption_wrong_prior_refused(self):
+        close,args=self.closeout_adoption_fixture();args.previous_exercise_hash="d"*64
+        with self.assertRaises(ValueError):close.adopt_exercises(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_closeout_capacity_report_nonmutating(self):
+        close,args=self.closeout_adoption_fixture();before=args.publication_store.read_bytes()
+        result=close.capacity_report(args,PIN)
+        self.assertEqual(args.publication_store.read_bytes(),before)
+        self.assertEqual(result["sequenceRemaining"],998)
+        self.assertFalse(result["liveRolloverImplemented"])
+    def closeout_revocation_update_fixture(self,revoked=False):
+        close,args,rev=self.closeout_epoch_disclosure_fixture()
+        args.sealed_hash=close.seal_epoch(args,PIN);args.sealed=args.destination
+        args.destination=self.dir/"opened-current"
+        args.revocation_updates=self.dir/"updates";args.revocation_updates.mkdir()
+        folder=args.revocation_updates/"0001";folder.mkdir()
+        rev.update(sequence=2,previousCheckpointHash=args.revocation_hash,revoked=[args.grant_hash] if revoked else [])
+        raw=core.json_bytes(rev);path=folder/"checkpoint.json";path.write_bytes(raw)
+        args.current_revocation_hash=core.sha(raw)
+        for i,sig in enumerate(self.sign_convergence_bytes(path,self.keys[9:11],"updated-revocation"),1):
+            (folder/("signature-%d.sig"%i)).write_bytes(sig.read_bytes())
+        (args.revocation_updates/"index.json").write_bytes(core.json_bytes({"version":"1.0.0",
+                  "purpose":"oci-epoch-revocation-updates","previousHash":args.revocation_hash,
+                  "checkpoints":[args.current_revocation_hash]}))
+        return close,args
+    def test_closeout_current_epoch_newer_active_grant(self):
+        close,args=self.closeout_revocation_update_fixture()
+        result=close.open_epoch(args,PIN)
+        self.assertTrue(result["currentPinnedDispositionVerified"])
+        self.assertEqual(result["currentRevocationHash"],args.current_revocation_hash)
+        self.assertTrue((args.destination/"disclosure-proof"/"updates"/"0001"/"checkpoint.json").exists())
+    def test_closeout_current_epoch_newer_revoked_grant_refused(self):
+        close,args=self.closeout_revocation_update_fixture(revoked=True)
+        with self.assertRaises(ValueError):close.open_epoch(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_closeout_current_epoch_wrong_latest_pin_refused(self):
+        close,args=self.closeout_revocation_update_fixture();args.current_revocation_hash="d"*64
+        with self.assertRaises(ValueError):close.open_epoch(args,PIN)
+        self.assertFalse(args.destination.exists())
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()

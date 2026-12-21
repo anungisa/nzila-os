@@ -620,3 +620,8 @@ Integrated batch addition: self-contained epoch constitutional package, signed e
 
 
 Integrated batch qualification additions: real synthetic RFC3161 TSA, timestamp-bound signature-set verification and actual three-pair encrypted archive restoration after original bundle deletion. Three additional cases (440 targeted inventory). Timestamp validation is bounded to supplied historical metadata and independently pinned trust; no compromise/authority truth or current validity. Full live journal rollover and independent operational acceptance remain open.
+
+
+## Integrated closeout follow-through
+
+At d2c5f224 all seven jobs passed (440 targeted OCI tests; run 50706177868). Added signed exercise-register adoption to an exclusive pinned journal copy, exact prefix and current policy verification, independent receiver current revocation chain, and nonmutating capacity reporting. Seven additional cases (447 candidate inventory). Live capacity rollover and external adoption remain outstanding; no destructive operation or authority waiver.
