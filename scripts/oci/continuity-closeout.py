@@ -2197,6 +2197,155 @@ def reconverged_recovery_exercise(args,checkpoint,review=False):
         return receipt
 
 
+RECOVERY_PACKAGE_HASH_FIELDS=("expected_witness_hash","expected_conflict_hash","transport_hash","decision_hash",
+    "adjudicator_policy_hash","charter_hash","incoming_policy_hash","left_registry_hash","right_registry_hash",
+    "epoch_boundary_hash","epoch_genesis_hash","exercise_report_hash","exercise_id")
+RECOVERY_PACKAGE_REFS=("mandate_ref","exercise_ref")
+RECOVERY_PACKAGE_PROOFS={"decision":"decision.json","adjudicator_policy":"adjudicator-policy.json",
+    "adjudicator_public_keys":"adjudicator-public.gpg","charter":"charter.json","incoming_policy":"incoming-policy.json",
+    "incoming_public_keys":"incoming-public.gpg","left_registry":"left-registry.json","left_registry_proof":"left-registry-proof.json",
+    "right_registry":"right-registry.json","right_registry_proof":"right-registry-proof.json",
+    "epoch_boundary":"epoch-boundary.json","exercise_report":"exercise.json"}
+RECOVERY_PACKAGE_SIGNATURES=("adjudicator_signature","charter_panel_signature","charter_incoming_signature",
+    "epoch_panel_signature","epoch_incoming_signature","exercise_panel_signature","exercise_incoming_signature")
+
+
+def recovery_package_pins(args):
+    pins={name:getattr(args,name) for name in (*RECOVERY_PACKAGE_HASH_FIELDS,*RECOVERY_PACKAGE_REFS)}
+    core.require(all(core.digest(pins[name]) and pins[name]!=journal.ZERO for name in RECOVERY_PACKAGE_HASH_FIELDS)
+                 and all(core.ref(pins[name]) for name in RECOVERY_PACKAGE_REFS))
+    return pins
+
+
+def recovery_package_copy(source,target):
+    raw=core.read_regular(source,q.MAX_OUTER)
+    target.parent.mkdir(mode=0o700,parents=True,exist_ok=True);core.write_exclusive(target,raw)
+    return len(raw),core.sha(raw)
+
+
+def recovery_package_tree(source,target):
+    total=0
+    for name,path in tree_files(source):
+        size,_=recovery_package_copy(path,target/name);total+=size
+        core.require(total<=MAX_TOTAL)
+
+
+def recovery_package_vault_refs(root,checkpoint,pins):
+    transport=root/"witness";index=core.parse_json(pin(core.read_regular(transport/"index.json",MAX_INDEX),pins["transport_hash"]))
+    core.require(core.exact(index,"version purpose checkpoint witnessHash conflictHash observations conflict")
+                 and index["version"]=="1.0.0" and index["purpose"]=="oci-witness-transport"
+                 and index["checkpoint"]==q.checkpoint_pin(checkpoint)
+                 and index["witnessHash"]==pins["expected_witness_hash"] and index["conflictHash"]==pins["expected_conflict_hash"])
+    rows=index["observations"];core.require(type(rows) is list and 0<len(rows)<=1000 and index["conflict"] is not None)
+    names=["%04d"%i for i in range(1,len(rows)+1)]+["conflict"]
+    core.require_directory(transport,{"index.json",*names})
+    packages=set();routes=set()
+    for name,desc in zip(names,[*rows,index["conflict"]]):
+        core.require(type(desc) is list and len(desc)==3 and all(core.digest(x) for x in desc))
+        folder=transport/name;core.require_directory(folder,{"observation.json","history.json","proof.json"})
+        event=replica_fields(pin(core.read_regular(folder/"observation.json",core.MAX_CHECKPOINT),desc[0]),checkpoint)
+        packages.add(event["packageHash"]);routes.add(event["routeHash"]+".json")
+    return packages,routes
+
+
+def recovery_package_args(root,pins,checkpoint,homes,destination):
+    core.require_directory(root,{"witness","vault","genesis","archive","proofs","package.json"})
+    packages,routes=recovery_package_vault_refs(root,checkpoint,pins)
+    core.require_directory(root/"vault",{"packages","routes"})
+    core.require_directory(root/"vault"/"packages",packages)
+    core.require_directory(root/"vault"/"routes",routes)
+    proof=root/"proofs";names=set(RECOVERY_PACKAGE_PROOFS.values())
+    args=SimpleNamespace(**pins,transport=root/"witness",evidence_vault=root/"vault",
+        epoch_genesis=root/"genesis",archive=root/"archive",recovery_home=homes,destination=destination)
+    for field,name in RECOVERY_PACKAGE_PROOFS.items():setattr(args,field,proof/name)
+    for field in RECOVERY_PACKAGE_SIGNATURES:
+        paths=[proof/("%s-%d.sig"%(field,i)) for i in range(1,4) if (proof/("%s-%d.sig"%(field,i))).exists()]
+        core.require(len(paths) in (2,3) and [p.name for p in paths]==["%s-%d.sig"%(field,i) for i in range(1,len(paths)+1)])
+        names.update(p.name for p in paths);setattr(args,field,paths)
+    core.require_directory(proof,names)
+    return args
+
+
+def recovery_package_inventory(root):
+    rows=[];total=0
+    for name,path in tree_files(root):
+        if name=="package.json":continue
+        raw=core.read_regular(path,q.MAX_OUTER);total+=len(raw)
+        core.require(total<=MAX_TOTAL and len(rows)<MAX_FILES)
+        rows.append([name,len(raw),core.sha(raw)])
+    return rows
+
+
+def export_reconverged_recovery(args,checkpoint):
+    """Root-adjudication portable proof package, with no sender journal or key homes."""
+    core.require(getattr(args,"predecessor",None) is None)
+    pins=recovery_package_pins(args)
+    with tempfile.TemporaryDirectory(prefix=".oci-recovery-export-",dir=args.destination.parent) as directory:
+        root=Path(directory);package=root/"package";package.mkdir(mode=0o700)
+        recovery_package_tree(args.transport,package/"witness")
+        packages,routes=recovery_package_vault_refs(package,checkpoint,pins)
+        for name in sorted(packages):
+            recovery_package_tree(args.evidence_vault/"packages"/name,package/"vault"/"packages"/name)
+        for name in sorted(routes):
+            recovery_package_copy(args.evidence_vault/"routes"/name,package/"vault"/"routes"/name)
+        recovery_package_tree(args.epoch_genesis,package/"genesis")
+        core.require_directory(args.archive,{"catalog.json","pair-0.gpg","pair-1.gpg","pair-2.gpg"})
+        recovery_package_tree(args.archive,package/"archive")
+        for field,name in RECOVERY_PACKAGE_PROOFS.items():
+            recovery_package_copy(getattr(args,field),package/"proofs"/name)
+        for field in RECOVERY_PACKAGE_SIGNATURES:
+            paths=getattr(args,field);core.require(type(paths) is list and 2<=len(paths)<=3)
+            for i,path in enumerate(paths,1):recovery_package_copy(path,package/"proofs"/("%s-%d.sig"%(field,i)))
+        index={"version":"1.0.0","purpose":"oci-portable-reconverged-recovery","checkpoint":q.checkpoint_pin(checkpoint),
+               "pins":pins,"files":recovery_package_inventory(package)}
+        raw=core.json_bytes(index);core.require(len(raw)<=MAX_INDEX)
+        core.write_exclusive(package/"package.json",raw)
+        # Verify the exact staged package, not the mutable source files.
+        inputs=recovery_package_args(package,pins,checkpoint,args.recovery_home,root/"verified")
+        result=reconverged_recovery_exercise(inputs,checkpoint,review=True)
+        core.require(result["dualQuorumReviewVerified"] and result["exerciseHash"]==pins["exercise_report_hash"])
+        args.destination.mkdir(mode=0o700)
+        try:
+            for name,path in tree_files(package):
+                target=args.destination/name;target.parent.mkdir(mode=0o700,parents=True,exist_ok=True);os.link(path,target)
+        except BaseException:shutil.rmtree(args.destination);raise
+    return {"packageHash":core.sha(raw),"pinsHash":core.sha(core.json_bytes(pins)),
+            "fileCount":len(index["files"]),"rootAdjudicationOnly":True,"exerciseReperformed":True,
+            "senderJournalIncluded":False,"privateKeyHomesIncluded":False,"plaintextArchiveIncluded":False,
+            "writeAuthorityGranted":False,"externalAuthorityActivated":False}
+
+
+def replay_reconverged_recovery(args,checkpoint):
+    # Both the package and its complete independent trust-anchor set must
+    # be supplied separately. A manifest hash alone is not an authority pin.
+    pins=core.parse_json(pin(core.read_regular(args.expected_pins,core.MAX_CHECKPOINT),args.expected_pins_hash))
+    core.require(core.exact(pins," ".join((*RECOVERY_PACKAGE_HASH_FIELDS,*RECOVERY_PACKAGE_REFS))))
+    core.require(pins==recovery_package_pins(SimpleNamespace(**pins)))
+    raw=pin(core.read_regular(args.recovery_package/"package.json",MAX_INDEX),args.recovery_package_hash)
+    index=core.parse_json(raw)
+    core.require(core.exact(index,"version purpose checkpoint pins files")
+                 and index["version"]=="1.0.0" and index["purpose"]=="oci-portable-reconverged-recovery"
+                 and index["checkpoint"]==q.checkpoint_pin(checkpoint) and index["pins"]==pins)
+    rows=index["files"];core.require(type(rows) is list and 0<len(rows)<MAX_FILES)
+    names=[];total=0
+    for row in rows:
+        core.require(type(row) is list and len(row)==3 and safe_relative(row[0]) and row[0]!="package.json"
+                     and type(row[1]) is int and 0<len(row[1])<=q.MAX_OUTER and core.digest(row[2]))
+        names.append(row[0]);total+=row[1];core.require(total<=MAX_TOTAL)
+    core.require(names==sorted(set(names)) and [name for name,_ in tree_files(args.recovery_package)]==sorted(["package.json",*names]))
+    with tempfile.TemporaryDirectory(prefix=".oci-recovery-import-",dir=args.destination.parent) as directory:
+        root=Path(directory);package=root/"package";package.mkdir(mode=0o700)
+        for name,size,digest in rows:
+            actual_size,actual_digest=recovery_package_copy(args.recovery_package/name,package/name)
+            core.require(actual_size==size and actual_digest==digest)
+        core.write_exclusive(package/"package.json",raw)
+        inputs=recovery_package_args(package,pins,checkpoint,args.recovery_home,args.destination)
+        result=reconverged_recovery_exercise(inputs,checkpoint,review=True)
+    return {**result,"packageHash":args.recovery_package_hash,"independentPinsVerified":True,
+            "senderJournalTrusted":False,"portableRecoveryReplayVerified":True,
+            "rootAdjudicationOnly":True,"externalFreshnessVerified":False}
+
+
 def create_successor_witness(args,checkpoint):
     """First post-adjudication routing-only witness succession.
 
@@ -2607,14 +2756,14 @@ def main():
         if mode=="export-replica-witness":sub.add_argument("--witness",required=True,type=Path)
         else:
             sub.add_argument("--transport",required=True,type=Path);sub.add_argument("--transport-hash",required=True)
-    for mode in ("adjudicate-replica-conflict","create-successor-witness","export-successor-witness","replay-successor-witness","adjudicate-successor-conflict","constitutional-reconvergence","create-reconverged-epoch","exercise-reconverged-recovery","review-reconverged-recovery"):
+    for mode in ("adjudicate-replica-conflict","create-successor-witness","export-successor-witness","replay-successor-witness","adjudicate-successor-conflict","constitutional-reconvergence","create-reconverged-epoch","exercise-reconverged-recovery","review-reconverged-recovery","export-reconverged-recovery"):
         adjudicate=modes.add_parser(mode)
         for name in ("checkpoint","evidence-vault","transport","decision","adjudicator-policy","adjudicator-public-keys","destination"):
             adjudicate.add_argument("--"+name,required=True,type=Path)
         for name in ("expected-witness-hash","expected-conflict-hash","transport-hash","decision-hash","adjudicator-policy-hash","mandate-ref"):
             adjudicate.add_argument("--"+name,required=True)
         adjudicate.add_argument("--adjudicator-signature",required=True,type=Path,action="append")
-        if mode not in ("adjudicate-replica-conflict","constitutional-reconvergence","create-reconverged-epoch","exercise-reconverged-recovery","review-reconverged-recovery"):
+        if mode not in ("adjudicate-replica-conflict","constitutional-reconvergence","create-reconverged-epoch","exercise-reconverged-recovery","review-reconverged-recovery","export-reconverged-recovery"):
             for name in ("succession","genesis-observation","genesis-governance-proof","genesis-replica-public","genesis-replica-signature"):
                 adjudicate.add_argument("--"+name,required=True,type=Path)
             for name in ("succession-hash","genesis-observation-hash"):adjudicate.add_argument("--"+name,required=True)
@@ -2631,27 +2780,32 @@ def main():
             for name in ("next-decision-hash","next-adjudicator-policy-hash","next-mandate-ref"):
                 adjudicate.add_argument("--"+name,required=True)
             adjudicate.add_argument("--next-adjudicator-signature",required=True,type=Path,action="append")
-        if mode in ("constitutional-reconvergence","create-reconverged-epoch","exercise-reconverged-recovery","review-reconverged-recovery"):
+        if mode in ("constitutional-reconvergence","create-reconverged-epoch","exercise-reconverged-recovery","review-reconverged-recovery","export-reconverged-recovery"):
             for name in ("charter","incoming-policy","incoming-public-keys","left-registry","left-registry-proof","right-registry","right-registry-proof"):
                 adjudicate.add_argument("--"+name,required=True,type=Path)
             for name in ("charter-hash","incoming-policy-hash","left-registry-hash","right-registry-hash"):
                 adjudicate.add_argument("--"+name,required=True)
             for name in ("charter-panel-signature","charter-incoming-signature"):
                 adjudicate.add_argument("--"+name,required=True,type=Path,action="append")
-        if mode in ("create-reconverged-epoch","exercise-reconverged-recovery","review-reconverged-recovery"):
+        if mode in ("create-reconverged-epoch","exercise-reconverged-recovery","review-reconverged-recovery","export-reconverged-recovery"):
             for name in ("epoch-boundary","epoch-genesis"):adjudicate.add_argument("--"+name,required=True,type=Path)
             for name in ("epoch-boundary-hash","epoch-genesis-hash"):adjudicate.add_argument("--"+name,required=True)
             for name in ("epoch-panel-signature","epoch-incoming-signature"):adjudicate.add_argument("--"+name,required=True,type=Path,action="append")
-        if mode in ("exercise-reconverged-recovery","review-reconverged-recovery"):
+        if mode in ("exercise-reconverged-recovery","review-reconverged-recovery","export-reconverged-recovery"):
             adjudicate.add_argument("--archive",required=True,type=Path)
             adjudicate.add_argument("--recovery-home",required=True,type=Path,action="append",
                                     help="Three local GnuPG homes in sorted catalog-key order")
             for name in ("exercise-id","exercise-ref"):adjudicate.add_argument("--"+name,required=True)
-        if mode=="review-reconverged-recovery":
+        if mode in ("review-reconverged-recovery","export-reconverged-recovery"):
             adjudicate.add_argument("--exercise-report",required=True,type=Path)
             adjudicate.add_argument("--exercise-report-hash",required=True)
             for name in ("exercise-panel-signature","exercise-incoming-signature"):
                 adjudicate.add_argument("--"+name,required=True,type=Path,action="append")
+    portable=modes.add_parser("replay-reconverged-recovery")
+    for name in ("checkpoint","recovery-package","expected-pins","destination"):
+        portable.add_argument("--"+name,required=True,type=Path)
+    for name in ("recovery-package-hash","expected-pins-hash"):portable.add_argument("--"+name,required=True)
+    portable.add_argument("--recovery-home",required=True,type=Path,action="append")
     for mode in ("create-recursive-successor","export-recursive-successor","replay-recursive-successor"):
         sub=modes.add_parser(mode)
         for name in ("checkpoint","evidence-vault","chain","destination"):
@@ -2679,6 +2833,8 @@ def main():
                     "adjudicate-successor-conflict":adjudicate_successor_conflict,"constitutional-reconvergence":constitutional_reconvergence,"create-reconverged-epoch":create_reconverged_epoch,
                     "exercise-reconverged-recovery":reconverged_recovery_exercise,
                     "review-reconverged-recovery":lambda a,c:reconverged_recovery_exercise(a,c,review=True),
+                    "export-reconverged-recovery":export_reconverged_recovery,
+                    "replay-reconverged-recovery":replay_reconverged_recovery,
                     "create-recursive-successor":lambda a,c:recursive_chain_operation(a,c,"create"),
                     "export-recursive-successor":lambda a,c:recursive_chain_operation(a,c,"export"),
                     "replay-recursive-successor":lambda a,c:recursive_chain_operation(a,c,"replay")}[args.mode](args,checkpoint)
