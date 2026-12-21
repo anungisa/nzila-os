@@ -2493,6 +2493,88 @@ class SignatureTests(unittest.TestCase):
         args.charter_incoming_signature=args.charter_incoming_signature[:1]
         with self.assertRaises(ValueError):close.constitutional_reconvergence(args,PIN)
         self.assertFalse(args.destination.exists())
+    def reconverged_epoch_fixture(self):
+        import base64
+        close,args,charter,panel,incoming=self.constitutional_conflict_fixture()
+        rows,conflict=close.witness_snapshot(args,PIN)
+        details={};close.adjudication_branch(args,PIN,rows[-1],self.dir,details)
+        prior=core.parse_json(details["publication"]);files=core.parse_json(details["evidence"])
+        args.epoch_genesis=self.dir/"reconverged-genesis";args.epoch_genesis.mkdir()
+        history=args.epoch_genesis/"history";history.mkdir();current=args.epoch_genesis/"current";current.mkdir()
+        for name,value in files.items():
+            if name.startswith("history/"):(args.epoch_genesis/name).write_bytes(base64.b64decode(value))
+        old=core.parse_json((history/(prior["custodyHead"]+".json")).read_bytes())
+        fresh=[]
+        for i in range(3):
+            home=self.dir/("reconverged-recovery-%d"%i);home.mkdir(mode=0o700)
+            self.addCleanup(lambda h=home:subprocess.run(["gpgconf","--homedir",str(h),"--kill","all"],capture_output=True))
+            self.gpg(home,"--pinentry-mode","loopback","--passphrase","","--quick-generate-key",
+                     "reconverged%d@example.invalid"%i,"rsa2048","encr","1d")
+            key=next(line.split(":")[9] for line in self.gpg(home,"--with-colons","--list-keys").decode().splitlines() if line.startswith("fpr:"))
+            fresh.append((key,home))
+        public=base64.b64decode(old["recoveryPublicKeys"])+b"".join(self.gpg(home,"--export",key) for key,home in fresh)
+        record={**old,"generation":old["generation"]+1,"previousRecordHash":prior["custodyHead"],
+                "catalogHash":core.sha(b"synthetic-new-catalog-commitment"),"keys":sorted(key for key,_ in fresh),
+                "retiredKeys":sorted(set(old["keys"])|set(old["retiredKeys"])),"change":"full_rotation",
+                "authorityRef":"new-recovery-custody","recoveryPublicKeys":base64.b64encode(public).decode("ascii")}
+        raw=core.json_bytes(record);head=core.sha(raw);(history/(head+".json")).write_bytes(raw)
+        ids=close.signatures.merge_identities(core,charter["excludedPriorIdentities"],
+            close.signatures.public_identities(core,args.incoming_public_keys.read_bytes()),close.signatures.recovery_identities(core,record))
+        boundary={"version":"2.0.0","purpose":close.journal.STAGED_EPOCH_PURPOSE,"checkpoint":PIN,
+                  "reconvergenceHash":args.charter_hash,"newSigningPolicyHash":args.incoming_policy_hash,
+                  "custodyHead":head,"historyHash":q.history_commitment([p.stem for p in history.iterdir()]),"resolutionHash":None,
+                  "retiredSigningKeys":charter["excludedPriorKeys"],"retiredRecoveryKeys":record["retiredKeys"],
+                  "keyIdentities":[list(row) for row in ids],"mandatesDisposition":"invalidate-all-prior",
+                  "releaseDisposition":"invalidate-all-prior","exerciseDisposition":"invalidate-all-prior",
+                  "replicaDisposition":"invalidate-all-prior","authorityRef":"reconverged-epoch-minute","scope":"staged-genesis-only"}
+        args.epoch_boundary=self.dir/"reconverged-boundary.json"
+        self.sign_reconverged_boundary(args,boundary,panel,incoming)
+        return close,args,boundary,panel,incoming
+    def sign_reconverged_boundary(self,args,boundary,panel,incoming):
+        args.epoch_boundary.write_bytes(core.json_bytes(boundary));args.epoch_boundary_hash=core.sha(args.epoch_boundary.read_bytes())
+        def sign(path,group,prefix):
+            paths=[]
+            for i,(key,home) in enumerate(group[:2]):
+                target=self.dir/("%s-%d.sig"%(prefix,i));target.unlink(missing_ok=True)
+                self.gpg(home,"--pinentry-mode","loopback","--passphrase","","--local-user",key+"!","--digest-algo","SHA256",
+                         "--output",str(target),"--detach-sign",str(path));paths.append(target)
+            return paths
+        args.epoch_panel_signature=sign(args.epoch_boundary,panel,"epoch-panel")
+        args.epoch_incoming_signature=sign(args.epoch_boundary,incoming,"epoch-incoming")
+        current=args.epoch_genesis/"current"
+        (current/"policy.json").write_bytes(args.incoming_policy.read_bytes())
+        (current/"public.gpg").write_bytes(args.incoming_public_keys.read_bytes())
+        publication={"version":"2.0.0","purpose":"oci-custody-publication","checkpoint":PIN,
+                     "signingPolicyHash":args.incoming_policy_hash,"custodyHead":boundary["custodyHead"],
+                     "historyHash":boundary["historyHash"],"resolutionHash":boundary["resolutionHash"],
+                     "authorityRef":q.custody_publication.EPOCH_MARKER+args.epoch_boundary_hash,
+                     "sequence":1,"previousPublicationHash":"0"*64}
+        path=args.epoch_genesis/"publication.json";path.write_bytes(core.json_bytes(publication));args.epoch_genesis_hash=core.sha(path.read_bytes())
+        for i,sig in enumerate(sign(path,incoming,"reconverged-genesis"),1):
+            (current/("signature-%d.sig"%i)).write_bytes(sig.read_bytes())
+    def test_reconverged_epoch_genesis_is_fenced(self):
+        import sqlite3
+        close,args,boundary,_,_=self.reconverged_epoch_fixture()
+        result=close.create_reconverged_epoch(args,PIN)
+        self.assertTrue(result["localGenesisFenceVerified"]);self.assertFalse(result["writeAuthorityGranted"])
+        store=args.destination/"epoch.sqlite"
+        state=close.journal.inspect(core,store,args.epoch_genesis_hash,PIN,args.incoming_policy_hash,q.history_commitment)
+        self.assertEqual(state["sequence"],1)
+        self.assertTrue(set(boundary["retiredSigningKeys"]).issubset(state["epochKeys"]["retired"]))
+        with self.assertRaises(ValueError):close.journal.inspect_operational(core,store,args.epoch_genesis_hash,PIN,args.incoming_policy_hash,q.history_commitment)
+        with sqlite3.connect(store) as conn:
+            with self.assertRaises(sqlite3.Error):
+                conn.execute("INSERT INTO publications SELECT 2,'forbidden',raw,inventory FROM publications WHERE sequence=1")
+    def test_reconverged_epoch_retirement_omission_refused(self):
+        close,args,boundary,panel,incoming=self.reconverged_epoch_fixture()
+        boundary["retiredSigningKeys"]=boundary["retiredSigningKeys"][1:]
+        self.sign_reconverged_boundary(args,boundary,panel,incoming)
+        with self.assertRaises(ValueError):close.create_reconverged_epoch(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_reconverged_epoch_missing_incoming_boundary_quorum_refused(self):
+        close,args,_,_,_=self.reconverged_epoch_fixture();args.epoch_incoming_signature=args.epoch_incoming_signature[:1]
+        with self.assertRaises(ValueError):close.create_reconverged_epoch(args,PIN)
+        self.assertFalse(args.destination.exists())
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()

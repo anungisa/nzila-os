@@ -191,6 +191,7 @@ def next_standing(core,record,inventory,last,digest):
 
 
 EPOCH_MARKER="oci-epoch:"
+STAGED_EPOCH_PURPOSE="oci-witness-reconverged-epoch-genesis"
 EPOCH_DDL=(
     "CREATE TABLE authority_epoch (singleton INTEGER PRIMARY KEY CHECK(singleton=1), charter BLOB NOT NULL, charter_hash TEXT NOT NULL, genesis_hash TEXT NOT NULL)",
     "CREATE TRIGGER epoch_no_update BEFORE UPDATE ON authority_epoch BEGIN SELECT RAISE(ABORT,'immutable epoch'); END",
@@ -208,6 +209,8 @@ def initialize_epoch(core,path,charter,convergence_hash,genesis_hash):
         conn.execute("BEGIN IMMEDIATE")
         for statement in EPOCH_DDL:conn.execute(statement)
         conn.execute("INSERT INTO authority_epoch VALUES(1,?,?,?)",(charter,convergence_hash,genesis_hash))
+        if core.parse_json(charter).get("purpose")==STAGED_EPOCH_PURPOSE:
+            conn.execute("CREATE TRIGGER staged_epoch_no_second_publication BEFORE INSERT ON publications WHEN EXISTS (SELECT 1 FROM publications) BEGIN SELECT RAISE(ABORT,'staged genesis only'); END")
         conn.commit()
     finally:
         conn.close()
@@ -222,7 +225,7 @@ def epoch_boundary(core,conn,checkpoint):
     core.require(singleton==1 and type(raw) is bytes and len(raw)<=core.MAX_CHECKPOINT
                  and core.sha(raw)==digest and core.digest(genesis))
     charter=core.parse_json(raw)
-    core.require(type(charter) is dict and charter.get("purpose") in ("oci-post-fork-convergence","oci-storage-generation-rollover")
+    core.require(type(charter) is dict and charter.get("purpose") in ("oci-post-fork-convergence","oci-storage-generation-rollover",STAGED_EPOCH_PURPOSE)
                  and charter.get("version") in ("1.0.0","2.0.0") and charter.get("checkpoint")==checkpoint
                  and charter.get("mandatesDisposition")=="invalidate-all-prior"
                  and charter.get("releaseDisposition")=="invalidate-all-prior"
@@ -234,6 +237,12 @@ def epoch_boundary(core,conn,checkpoint):
                      and all(core.digest(charter.get(field)) for field in ("previousEpochHash","previousPublicationHash",
                               "previousGenesisHash","previousPackageHash","previousTransportHash","previousJournalHash"))
                      and charter.get("exerciseDisposition")=="invalidate-all-prior"
+                     and core.ref(charter.get("authorityRef")))
+    if charter["purpose"]==STAGED_EPOCH_PURPOSE:
+        core.require(charter["version"]=="2.0.0" and core.digest(charter.get("reconvergenceHash"))
+                     and charter.get("scope")=="staged-genesis-only"
+                     and charter.get("exerciseDisposition")=="invalidate-all-prior"
+                     and charter.get("replicaDisposition")=="invalidate-all-prior"
                      and core.ref(charter.get("authorityRef")))
     for field in ("retiredSigningKeys","retiredRecoveryKeys"):
         keys=charter.get(field)
@@ -257,6 +266,7 @@ def check_epoch_event(core,epoch,record,digest,inventory,previous_inventory,evid
         core.require(not marked)
         return
     charter=epoch["charter"]
+    if charter["purpose"]==STAGED_EPOCH_PURPOSE:core.require(record["sequence"]==1)
     if record["sequence"]==1:
         core.require(marked and record["authorityRef"]==EPOCH_MARKER+epoch["hash"]
                      and digest==epoch["genesis"] and record["version"]=="2.0.0"
@@ -400,8 +410,13 @@ def generation_successor(core,conn):
     return digest,raw,proof
 
 
-def require_operational(core,conn):
+def require_operational(core,conn,allow_staged_genesis=False):
     core.require(generation_successor(core,conn) is None)
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='authority_epoch'").fetchone() is not None:
+        rows=conn.execute("SELECT charter,charter_hash FROM authority_epoch").fetchall()
+        core.require(len(rows)==1 and core.sha(rows[0][0])==rows[0][1])
+        if core.parse_json(rows[0][0]).get("purpose")==STAGED_EPOCH_PURPOSE:
+            core.require(allow_staged_genesis and conn.execute("SELECT COUNT(*) FROM publications").fetchone()[0]==0)
 
 
 def inspect_operational(core,path,expected,checkpoint,policy,commitment):
@@ -490,7 +505,7 @@ def append_verified(core,path,expected,raw,digest,checkpoint,policy,lineage,comm
         # Serialize two competing local writers and compare the independently
         # supplied current anchor under the same lock as the insert.
         conn.execute("BEGIN IMMEDIATE")
-        require_operational(core,conn)
+        require_operational(core,conn,allow_staged_genesis=expected==ZERO and candidate["sequence"]==1)
         old_policy=previous_policy if rotating else (candidate["previousSigningPolicyHash"] if candidate["version"] in ("5.0.0","8.0.0") else policy)
         last=read_current(core,conn,expected,checkpoint,old_policy,commitment)
         core.require(candidate["sequence"]==last["sequence"]+1
