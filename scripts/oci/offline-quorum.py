@@ -349,7 +349,7 @@ def check_managed_anchor(args, catalog, checkpoint):
         result = check_lineage_arguments(args, checkpoint)
         if getattr(args, "publication_store", None) is not None:
             core.require(result is not None and "signatures" in result)
-            current = custody_publication.inspect(core,args.publication_store,args.publication_hash,
+            current = custody_publication.inspect_operational(core,args.publication_store,args.publication_hash,
                             checkpoint_pin(checkpoint),args.signing_policy_hash,history_commitment)
             core.require(current["sequence"]>0)
 
@@ -705,6 +705,7 @@ def release_decision(args,checkpoint,encrypt=False):
             conn.execute("BEGIN")
         else:
             conn.execute("BEGIN IMMEDIATE")
+        journal.require_operational(core,conn)
         state=journal.read_current(core,conn,args.final_publication_hash,checkpoint_pin(checkpoint),
                                    args.final_policy_hash,history_commitment)
         core.require(state["record"] is not None)
@@ -861,6 +862,7 @@ def prepare_revocation_checkpoint(args,checkpoint):
     conn=custody_publication.connect(core,args.publication_store)
     try:
         conn.execute("PRAGMA query_only=ON");conn.execute("BEGIN")
+        custody_publication.require_operational(core,conn)
         current=custody_publication.read_current(core,conn,args.final_publication_hash,
                     checkpoint_pin(checkpoint),args.final_policy_hash,history_commitment)
         core.require(current["record"] is not None)
@@ -1319,7 +1321,7 @@ def challenge_current(args,checkpoint):
     # The verifier independently pins the current journal and custody record.
     record=read_pinned_record(args.custody_record,args.custody_hash,checkpoint)
     core.require(record["version"]=="2.0.0")
-    state=custody_publication.inspect(core,args.publication_store,args.publication_hash,
+    state=custody_publication.inspect_operational(core,args.publication_store,args.publication_hash,
                 checkpoint_pin(checkpoint),args.signing_policy_hash,history_commitment)
     core.require(state["record"] is not None and state["record"]["custodyHead"]==args.custody_hash)
     return record
@@ -1539,6 +1541,7 @@ def exercise_acceptance(args,checkpoint,inspect_only=False):
             conn.execute("PRAGMA query_only=ON");conn.execute("BEGIN")
         else:
             conn.execute("BEGIN IMMEDIATE")
+        custody_publication.require_operational(core,conn)
         state=custody_publication.read_current(core,conn,args.publication_hash,checkpoint_pin(checkpoint),
                                             args.signing_policy_hash,history_commitment)
         core.require(state["record"] is not None and state["record"]["custodyHead"]==args.custody_hash)

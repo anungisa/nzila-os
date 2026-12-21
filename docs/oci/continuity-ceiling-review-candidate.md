@@ -635,3 +635,8 @@ At 396dfb84 six jobs including 165-case signature suite passed at preparation; i
 ## Multi-generation constitutional replay and disclosure
 
 Added exact rolled-epoch package profile, bounded recursive verification to original fork convergence, second rollover and same recipient-bound seal/open path including independently pinned current revocation. Five additional integration cases (457 targeted inventory). Eight-generation recursive bound and existing segment/byte limits intentionally enforced. No claim of unlimited rollover, historical auxiliary registry acceptance, external freshness, or live replica activation. Prior exact-head CI was still running at preparation; confirm before reporting qualification.
+
+
+## Local governed generation activation and historical exercise review
+
+At ee69aef2 all seven jobs passed (457 targeted OCI tests). Added signed successor record and atomic old-generation fencing, same-directory snapshot locks, complete successor package replay, independent root-to-terminal resolution and historical exercise proof requalification. Six additional cases (463 targeted inventory). No external activation or distributed exclusivity; old offline copies and out-of-band private-key operations cannot be remotely fenced. Candidate must be held privately before switch; full release/adoption auxiliary proof audit and portable routing evidence remain open. No production change or waiver.

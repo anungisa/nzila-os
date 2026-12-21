@@ -208,6 +208,7 @@ def adopt_exercises(args,checkpoint):
         try:
             core.require(core.stat.S_ISREG(args.publication_store.lstat().st_mode) and args.publication_store.stat().st_size<=journal.MAX_DB)
             source.execute("PRAGMA query_only=ON");source.execute("BEGIN")
+            journal.require_operational(core,source)
             state=journal.read_current(core,source,args.publication_hash,q.checkpoint_pin(checkpoint),args.signing_policy_hash,q.history_commitment)
             core.require(state["record"] is not None and state.get("epoch")==args.epoch_hash)
             retained=adoption_rows(source,checkpoint,args.previous_exercise_hash)
@@ -251,6 +252,7 @@ def adopt_exercises(args,checkpoint):
             rows=adoption_rows(incoming,checkpoint,args.exercise_hash)
             core.require(len(rows)>len(retained) and rows[:len(retained)]==retained)
             conn.execute("BEGIN IMMEDIATE")
+            journal.require_operational(core,conn)
             journal.read_current(core,conn,args.publication_hash,q.checkpoint_pin(checkpoint),args.signing_policy_hash,q.history_commitment)
             core.require(adoption_rows(conn,checkpoint,args.previous_exercise_hash)==retained)
             for statement in q.EXERCISE_DDL:conn.execute(statement)
@@ -298,7 +300,7 @@ def capacity_report(args,checkpoint):
 
 def verify_archive_exercise(args,checkpoint):
     record=q.read_pinned_record(args.custody_record,args.custody_hash,checkpoint)
-    current=journal.inspect(core,args.publication_store,args.publication_hash,q.checkpoint_pin(checkpoint),args.signing_policy_hash,q.history_commitment)
+    current=journal.inspect_operational(core,args.publication_store,args.publication_hash,q.checkpoint_pin(checkpoint),args.signing_policy_hash,q.history_commitment)
     core.require(current["record"] is not None and current["record"]["custodyHead"]==args.custody_hash)
     catalog=q.inspect_archive(args.archive,record["catalogHash"],checkpoint)
     core.require(catalog["keys"]==record["keys"])
@@ -882,14 +884,188 @@ def rollover_epoch(args,checkpoint,replay=False,depth=0):
     return receipt
 
 
+def switch_fields(raw,checkpoint):
+    event=core.parse_json(raw)
+    core.require(core.exact(event,"version purpose checkpoint previousEpochHash previousGenesisHash previousPublicationHash previousPolicyHash previousJournalHash successorEpochHash successorGenesisHash successorPublicationHash successorPolicyHash successorJournalHash successorPackageHash successorFile authorityRef")
+                 and event["version"]=="1.0.0" and event["purpose"]=="oci-local-generation-switch"
+                 and event["checkpoint"]==q.checkpoint_pin(checkpoint)
+                 and all(core.digest(value) for key,value in event.items() if key.endswith("Hash"))
+                 and event["previousEpochHash"]!=event["successorEpochHash"]
+                 and event["successorPublicationHash"]==event["successorGenesisHash"]
+                 and type(event["successorFile"]) is str and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}\.sqlite",event["successorFile"]) is not None
+                 and core.ref(event["authorityRef"]))
+    return event
+
+
+def generation_proof(core,raw,checkpoint,policy,public,sigs,root):
+    event=switch_fields(raw,checkpoint)
+    core.require(type(sigs) is list and 2<=len(sigs)<=3)
+    core.write_exclusive(root/"policy",policy);core.write_exclusive(root/"public",public)
+    signers,keys=signatures.load_policy(core,q.fingerprint,q.checkpoint_pin,
+        SimpleNamespace(signing_policy=root/"policy",signing_policy_hash=event["previousPolicyHash"],
+                        signing_public_keys=root/"public"),checkpoint,[])
+    paths=[]
+    for i,sig in enumerate(sigs):
+        path=root/("signature-%d.sig"%i);core.write_exclusive(path,sig);paths.append(path)
+    signatures.verify_detached(core,keys,signers,raw,paths)
+    return core.json_bytes([base64.b64encode(data).decode("ascii") for data in [policy,public,*sigs]])
+
+
+def switch_generation(args,checkpoint):
+    raw=pin(core.read_regular(args.switch,core.MAX_CHECKPOINT),args.switch_hash)
+    event=switch_fields(raw,checkpoint)
+    old=args.previous_journal;new=args.successor_journal
+    core.require(old.resolve().parent==new.resolve().parent and old.resolve()!=new.resolve()
+                 and new.name==event["successorFile"] and event["successorPackageHash"]==args.package_hash)
+    core.require(type(args.switch_signature) is list and 2<=len(args.switch_signature)<=3)
+    for path in (old,new):
+        core.require(core.stat.S_ISREG(path.lstat().st_mode))
+        for suffix in ("-wal","-shm","-journal"):core.require(not Path(str(path)+suffix).exists())
+    pin(core.read_regular(old,journal.MAX_DB),event["previousJournalHash"])
+    pin(core.read_regular(new,journal.MAX_DB),event["successorJournalHash"])
+    # Full independent package replay proves that the successor is exactly
+    # the signed storage rollover from this predecessor, not a competing fork.
+    with tempfile.TemporaryDirectory(prefix=".oci-generation-switch-",dir=old.parent) as directory:
+        root=Path(directory)
+        successor,state=verify_epoch_package(args.package,checkpoint,args.package_hash,root/"verified")
+        charter=core.parse_json(core.read_regular(successor.destination/"convergence.json",core.MAX_CHECKPOINT))
+        core.require(charter["purpose"]=="oci-storage-generation-rollover"
+                     and charter["previousEpochHash"]==event["previousEpochHash"]
+                     and charter["previousGenesisHash"]==event["previousGenesisHash"]
+                     and charter["previousPublicationHash"]==event["previousPublicationHash"]
+                     and charter["previousJournalHash"]==event["previousJournalHash"]
+                     and successor.convergence_hash==event["successorEpochHash"]
+                     and successor.epoch_genesis_hash==event["successorGenesisHash"]
+                     and successor.epoch_final_publication_hash==event["successorPublicationHash"]
+                     and successor.epoch_final_policy_hash==event["successorPolicyHash"]==event["previousPolicyHash"]
+                     and state["sequence"]==1)
+        def entries(path,side):
+            return journal.evidence_snapshot(core,path,event[side+"PublicationHash"],q.checkpoint_pin(checkpoint),
+                         event[side+"PolicyHash"],q.history_commitment,
+                         epoch_pins=(event[side+"EpochHash"],event[side+"GenesisHash"]))
+        expected=entries(successor.destination/"epoch.sqlite","successor")
+        actual=entries(new,"successor")
+        core.require(len(actual)==len(expected)==1
+                     and actual[0][:2]==expected[0][:2] and core.parse_json(actual[0][2])==core.parse_json(expected[0][2]))
+        old_entries=entries(old,"previous")
+        retained=core.parse_json(old_entries[-1][2])
+        policy=bounded_b64(retained["current/policy.json"],core.MAX_CHECKPOINT)
+        public=bounded_b64(retained["current/public.gpg"],signatures.MAX_KEYRING)
+        sigs=[core.read_regular(path,signatures.MAX_SIGNATURE) for path in args.switch_signature]
+        proof=generation_proof(core,raw,checkpoint,policy,public,sigs,root)
+        # Serialize against ordinary journal writers. The old hash must still
+        # match the archived rollover snapshot after acquiring both locks.
+        # The sole durable routing mutation is in the old journal itself.
+        old_conn=journal.connect(core,old);new_conn=journal.connect(core,new)
+        try:
+            core.require(old_conn.execute("PRAGMA journal_mode").fetchone()[0]=="delete"
+                         and new_conn.execute("PRAGMA journal_mode").fetchone()[0]=="delete")
+            old_conn.execute("BEGIN IMMEDIATE");new_conn.execute("BEGIN IMMEDIATE")
+            journal.require_operational(core,old_conn);journal.require_operational(core,new_conn)
+            pin(core.read_regular(old,journal.MAX_DB),event["previousJournalHash"])
+            pin(core.read_regular(new,journal.MAX_DB),event["successorJournalHash"])
+            old_state=journal.read_current(core,old_conn,event["previousPublicationHash"],q.checkpoint_pin(checkpoint),
+                            event["previousPolicyHash"],q.history_commitment)
+            new_state=journal.read_current(core,new_conn,event["successorPublicationHash"],q.checkpoint_pin(checkpoint),
+                            event["successorPolicyHash"],q.history_commitment)
+            core.require(old_state.get("epoch")==event["previousEpochHash"] and new_state.get("epoch")==event["successorEpochHash"]
+                         and new_state["sequence"]==1)
+            tables={row[0] for row in new_conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            core.require(tables=={"publications","publication_evidence","authority_epoch"})
+            for statement in journal.GENERATION_DDL:old_conn.execute(statement)
+            old_conn.execute("INSERT INTO generation_successor VALUES(1,?,?,?,?)",
+                             (args.switch_hash,raw,proof,core.sha(proof)))
+            # Defense in depth against old direct SQL inserts into existing
+            # operational tables. Supported APIs also check the fence even
+            # when an auxiliary table was absent at the time of retirement.
+            old_tables={row[0] for row in old_conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            for name in sorted(old_tables.intersection({"publications","publication_evidence","release_decisions","recovery_exercises","exercise_adoptions"})):
+                old_conn.execute("CREATE TRIGGER generation_fence_"+name+" BEFORE INSERT ON "+name+
+                                 " BEGIN SELECT RAISE(ABORT,'retired generation'); END")
+            core.require(old_conn.execute("PRAGMA page_count").fetchone()[0]*old_conn.execute("PRAGMA page_size").fetchone()[0]<=journal.MAX_DB)
+            old_conn.commit();new_conn.rollback()
+        finally:
+            new_conn.close();old_conn.close()
+    return {"switchHash":args.switch_hash,"activeEpochHash":event["successorEpochHash"],
+            "activeJournal":new.name,"previousGenerationFenced":True,"localSwitchRecorded":True,
+            "externalAuthorityActivated":False,"distributedExclusivityVerified":False}
+
+
+def resolve_generation(args,checkpoint):
+    # The independently retained root and terminal pins are required.
+    # Every traversed switch is authenticated by its predecessor policy.
+    path=args.root_journal;epoch=args.root_epoch_hash;genesis=args.root_genesis_hash
+    seen=set();switches=[]
+    for _ in range(MAX_ROLLOVER_DEPTH+1):
+        core.require(path.name not in seen);seen.add(path.name)
+        conn=journal.connect(core,path)
+        try:
+            conn.execute("PRAGMA query_only=ON");conn.execute("BEGIN")
+            boundary=journal.epoch_boundary(core,conn,q.checkpoint_pin(checkpoint))
+            core.require(boundary is not None and boundary["hash"]==epoch and boundary["genesis"]==genesis)
+            item=journal.generation_successor(core,conn)
+            if item is None:
+                state=journal.read_current(core,conn,args.publication_hash,q.checkpoint_pin(checkpoint),args.signing_policy_hash,q.history_commitment)
+                core.require(epoch==args.epoch_hash and genesis==args.epoch_genesis_hash
+                             and state.get("epoch")==epoch and state["sequence"]>0
+                             and (switches[-1] if switches else journal.ZERO)==args.switch_hash)
+                return {"activeJournal":path.name,"epochHash":epoch,"publicationHash":args.publication_hash,
+                        "switches":switches,"distributedExclusivityVerified":False}
+            digest,raw,proof=item;event=switch_fields(raw,checkpoint)
+            core.require(event["previousEpochHash"]==epoch and event["previousGenesisHash"]==genesis)
+            state=journal.read_current(core,conn,event["previousPublicationHash"],q.checkpoint_pin(checkpoint),
+                                      event["previousPolicyHash"],q.history_commitment)
+            row=conn.execute("SELECT evidence,evidence_hash FROM publication_evidence WHERE digest=?",
+                             (event["previousPublicationHash"],)).fetchone()
+            core.require(row is not None and core.sha(row[0])==row[1])
+            files=core.parse_json(row[0]);encoded=core.parse_json(proof)
+            core.require(type(encoded) is list and len(encoded) in (4,5))
+            policy=bounded_b64(encoded[0],core.MAX_CHECKPOINT);public=bounded_b64(encoded[1],signatures.MAX_KEYRING)
+            core.require(policy==bounded_b64(files["current/policy.json"],core.MAX_CHECKPOINT)
+                         and public==bounded_b64(files["current/public.gpg"],signatures.MAX_KEYRING))
+            with tempfile.TemporaryDirectory(prefix="oci-generation-proof-") as directory:
+                generation_proof(core,raw,checkpoint,policy,public,[bounded_b64(x,signatures.MAX_SIGNATURE) for x in encoded[2:]],Path(directory))
+            next_path=path.parent/event["successorFile"]
+            next_epoch=event["successorEpochHash"];next_genesis=event["successorGenesisHash"]
+            # Verify the successor's boundary explicitly binds this old
+            # generation; subsequent journal growth is allowed.
+            next_conn=journal.connect(core,next_path)
+            try:
+                next_conn.execute("PRAGMA query_only=ON");next_conn.execute("BEGIN")
+                next_boundary=journal.epoch_boundary(core,next_conn,q.checkpoint_pin(checkpoint))
+                core.require(next_boundary is not None and next_boundary["hash"]==next_epoch and next_boundary["genesis"]==next_genesis)
+                charter=next_boundary["charter"]
+                core.require(charter["purpose"]=="oci-storage-generation-rollover"
+                             and charter["previousEpochHash"]==epoch and charter["previousGenesisHash"]==genesis
+                             and charter["previousPublicationHash"]==event["previousPublicationHash"]
+                             and charter["previousJournalHash"]==event["previousJournalHash"])
+            finally:next_conn.close()
+            switches.append(digest);path=next_path;epoch=next_epoch;genesis=next_genesis
+        finally:conn.close()
+    raise ValueError("generation traversal limit")
+
+
+def audit_historical_exercises(args,checkpoint):
+    # Historical reads are permitted after retirement. Revalidate each
+    # accepted exercise against the exact publication at its recorded event.
+    entries,rows=exercise_snapshot(args,checkpoint)
+    events={digest:(raw,evidence) for digest,raw,evidence in entries}
+    for digest,raw,evidence,evidence_hash in rows:
+        core.require(core.sha(raw)==digest and core.sha(evidence)==evidence_hash)
+        verify_exercise_entry(checkpoint,raw,evidence,events)
+    return {"exerciseHash":args.exercise_hash,"verifiedHistoricalExerciseCount":len(rows),
+            "historicalSignatureVerificationUsesCurrentKeyMetadata":True,
+            "currentQualificationAsserted":False,"releaseRegistryRequalified":False,"adoptionProofsRequalified":False}
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__);modes=parser.add_subparsers(dest="mode",required=True)
-    for mode in ("export-exercises","replay-exercises","adopt-exercises","verify-archive-exercise","pack-segments","unpack-segments","capacity-report"):
+    for mode in ("export-exercises","replay-exercises","adopt-exercises","audit-historical-exercises","verify-archive-exercise","pack-segments","unpack-segments","capacity-report"):
         sub=modes.add_parser(mode);sub.add_argument("--checkpoint",required=True,type=Path);sub.add_argument("--destination",required=True,type=Path)
-        if mode in ("export-exercises","replay-exercises","adopt-exercises","verify-archive-exercise","capacity-report"):
+        if mode in ("export-exercises","replay-exercises","adopt-exercises","audit-historical-exercises","verify-archive-exercise","capacity-report"):
             sub.add_argument("--publication-store",required=True,type=Path)
             for name in ("publication-hash","signing-policy-hash"):sub.add_argument("--"+name,required=True)
-        if mode in ("export-exercises","replay-exercises","adopt-exercises"):
+        if mode in ("export-exercises","replay-exercises","adopt-exercises","audit-historical-exercises"):
             sub.add_argument("--exercise-hash",required=True);sub.add_argument("--epoch-hash");sub.add_argument("--epoch-genesis-hash")
         if mode in ("replay-exercises","adopt-exercises","unpack-segments"):
             sub.add_argument("--transport",type=Path,required=True);sub.add_argument("--transport-hash",required=True)
@@ -938,6 +1114,17 @@ def main():
             sub.add_argument("--epoch-transport",required=True,type=Path)
             for name in ("epoch-index-hash","epoch-final-publication-hash","epoch-final-policy-hash"):
                 sub.add_argument("--"+name,required=True)
+    switch=modes.add_parser("switch-generation")
+    switch.add_argument("--checkpoint",required=True,type=Path)
+    for name in ("previous-journal","successor-journal","package","switch"):
+        switch.add_argument("--"+name,required=True,type=Path)
+    for name in ("package-hash","switch-hash"):switch.add_argument("--"+name,required=True)
+    switch.add_argument("--switch-signature",required=True,type=Path,action="append")
+    resolve=modes.add_parser("resolve-generation")
+    resolve.add_argument("--checkpoint",required=True,type=Path)
+    resolve.add_argument("--root-journal",required=True,type=Path)
+    for name in ("root-epoch-hash","root-genesis-hash","epoch-hash","epoch-genesis-hash","publication-hash","signing-policy-hash","switch-hash"):
+        resolve.add_argument("--"+name,required=True)
     args=parser.parse_args();os.umask(0o077)
     try:
         if args.mode=="verify-timestamp":print(core.json_bytes({"verifiedTimestampUnix":timestamp_verify(args),"historicalKeyValidityProven":False}).decode())
@@ -945,8 +1132,10 @@ def main():
             checkpoint=core.load(args.checkpoint,core.MAX_CHECKPOINT)
             result={"verify-timestamped-signatures":verify_timestamped_signatures,"export-exercises":export_exercises,"replay-exercises":replay_exercises,"verify-archive-exercise":verify_archive_exercise,
                     "pack-segments":pack_segments,"unpack-segments":unpack_segments,"seal-epoch":seal_epoch,"open-epoch":open_epoch,"open-current-epoch":open_epoch,"adopt-exercises":adopt_exercises,"capacity-report":capacity_report,"rollover-epoch":rollover_epoch,
-                    "replay-rollover-epoch":lambda a,c:rollover_epoch(a,c,replay=True)}[args.mode](args,checkpoint)
-            if args.mode=="capacity-report":core.write_exclusive(args.destination,core.json_bytes(result))
+                    "replay-rollover-epoch":lambda a,c:rollover_epoch(a,c,replay=True),
+                    "switch-generation":switch_generation,"resolve-generation":resolve_generation,
+                    "audit-historical-exercises":audit_historical_exercises}[args.mode](args,checkpoint)
+            if args.mode in ("capacity-report","audit-historical-exercises"):core.write_exclusive(args.destination,core.json_bytes(result))
             print(core.json_bytes({"candidateResult":result,"externalAuthorityActivated":False}).decode())
         return 0
     except (OSError,ValueError,TypeError,KeyError,RecursionError,sqlite3.Error,subprocess.TimeoutExpired):

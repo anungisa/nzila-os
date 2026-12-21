@@ -382,6 +382,39 @@ def check_epoch_event(core,epoch,record,digest,inventory,previous_inventory,evid
     return {"active":current,"reserved":reserved,"retired":retired,"identities":identities}
 
 
+GENERATION_DDL=(
+    "CREATE TABLE generation_successor (singleton INTEGER PRIMARY KEY CHECK(singleton=1), digest TEXT NOT NULL, raw BLOB NOT NULL, proof BLOB NOT NULL, proof_hash TEXT NOT NULL)",
+    "CREATE TRIGGER generation_no_update BEFORE UPDATE ON generation_successor BEGIN SELECT RAISE(ABORT,'immutable generation successor'); END",
+    "CREATE TRIGGER generation_no_delete BEFORE DELETE ON generation_successor BEGIN SELECT RAISE(ABORT,'immutable generation successor'); END",
+)
+
+
+def generation_successor(core,conn):
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='generation_successor'").fetchone() is None:
+        return None
+    rows=conn.execute("SELECT singleton,digest,raw,proof,proof_hash FROM generation_successor").fetchall()
+    core.require(len(rows)==1)
+    singleton,digest,raw,proof,proof_hash=rows[0]
+    core.require(singleton==1 and core.digest(digest) and type(raw) is bytes and 0<len(raw)<=core.MAX_CHECKPOINT
+                 and core.sha(raw)==digest and type(proof) is bytes and 0<len(proof)<=1024*1024 and core.sha(proof)==proof_hash)
+    return digest,raw,proof
+
+
+def require_operational(core,conn):
+    core.require(generation_successor(core,conn) is None)
+
+
+def inspect_operational(core,path,expected,checkpoint,policy,commitment):
+    conn=connect(core,path)
+    try:
+        conn.execute("PRAGMA query_only=ON");conn.execute("BEGIN")
+        require_operational(core,conn)
+        state=read_current(core,conn,expected,checkpoint,policy,commitment)
+        conn.commit()
+        return state
+    finally:conn.close()
+
+
 def read_current(core,conn,expected,checkpoint,policy,commitment):
     core.require(core.digest(expected))
     epoch=epoch_boundary(core,conn,checkpoint)
@@ -457,6 +490,7 @@ def append_verified(core,path,expected,raw,digest,checkpoint,policy,lineage,comm
         # Serialize two competing local writers and compare the independently
         # supplied current anchor under the same lock as the insert.
         conn.execute("BEGIN IMMEDIATE")
+        require_operational(core,conn)
         old_policy=previous_policy if rotating else (candidate["previousSigningPolicyHash"] if candidate["version"] in ("5.0.0","8.0.0") else policy)
         last=read_current(core,conn,expected,checkpoint,old_policy,commitment)
         core.require(candidate["sequence"]==last["sequence"]+1

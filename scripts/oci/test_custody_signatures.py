@@ -1693,6 +1693,64 @@ class SignatureTests(unittest.TestCase):
         self.assertTrue(result["currentPinnedDispositionVerified"])
         self.assertEqual(result["epochHash"],first.rollover_hash)
         self.assertTrue((args.destination/"verified"/"prior.sqlite").exists())
+    def generation_switch_fixture(self):
+        import shutil
+        close,first,event,package,package_hash,_,_,source=self.rolled_package_fixture()
+        old=self.dir/"generation-0.sqlite";new=self.dir/"generation-1.sqlite"
+        shutil.copyfile(first.previous_journal,old);shutil.copyfile(source,new)
+        record={"version":"1.0.0","purpose":"oci-local-generation-switch","checkpoint":PIN,
+                "previousEpochHash":event["previousEpochHash"],"previousGenesisHash":event["previousGenesisHash"],
+                "previousPublicationHash":event["previousPublicationHash"],"previousPolicyHash":event["newSigningPolicyHash"],
+                "previousJournalHash":core.sha(old.read_bytes()),"successorEpochHash":first.rollover_hash,
+                "successorGenesisHash":first.epoch_genesis_hash,"successorPublicationHash":first.epoch_genesis_hash,
+                "successorPolicyHash":event["newSigningPolicyHash"],"successorJournalHash":core.sha(new.read_bytes()),
+                "successorPackageHash":package_hash,"successorFile":new.name,"authorityRef":"switch-minute"}
+        path=self.dir/"switch.json";path.write_bytes(core.json_bytes(record))
+        args=SimpleNamespace(previous_journal=old,successor_journal=new,package=package,package_hash=package_hash,
+                 switch=path,switch_hash=core.sha(path.read_bytes()),switch_signature=self.sign_convergence_bytes(path,self.keys[9:11],"generation-switch"))
+        resolve=SimpleNamespace(root_journal=old,root_epoch_hash=record["previousEpochHash"],root_genesis_hash=record["previousGenesisHash"],
+                 epoch_hash=record["successorEpochHash"],epoch_genesis_hash=record["successorGenesisHash"],
+                 publication_hash=record["successorPublicationHash"],signing_policy_hash=record["successorPolicyHash"],switch_hash=args.switch_hash)
+        return close,args,record,resolve
+    def test_closeout_generation_switch_and_resolve(self):
+        close,args,event,resolve=self.generation_switch_fixture()
+        result=close.switch_generation(args,PIN)
+        self.assertTrue(result["previousGenerationFenced"])
+        self.assertEqual(close.resolve_generation(resolve,PIN)["activeJournal"],args.successor_journal.name)
+        with self.assertRaises(ValueError):
+            q.custody_publication.inspect_operational(core,args.previous_journal,event["previousPublicationHash"],PIN,
+                        event["previousPolicyHash"],q.history_commitment)
+        historic=q.custody_publication.inspect(core,args.previous_journal,event["previousPublicationHash"],PIN,
+                        event["previousPolicyHash"],q.history_commitment)
+        self.assertEqual(historic["epoch"],event["previousEpochHash"])
+        import sqlite3
+        with sqlite3.connect(args.previous_journal) as conn:
+            with self.assertRaises(sqlite3.Error):
+                conn.execute("INSERT INTO publications SELECT 2,'new',raw,inventory FROM publications WHERE sequence=1")
+            with self.assertRaises(sqlite3.Error):conn.execute("DELETE FROM generation_successor")
+    def test_closeout_generation_switch_missing_quorum_refused(self):
+        close,args,_,_=self.generation_switch_fixture();before=args.previous_journal.read_bytes()
+        args.switch_signature=args.switch_signature[:1]
+        with self.assertRaises(ValueError):close.switch_generation(args,PIN)
+        self.assertEqual(args.previous_journal.read_bytes(),before)
+    def test_closeout_generation_switch_repeated_refused(self):
+        close,args,_,_=self.generation_switch_fixture();close.switch_generation(args,PIN)
+        with self.assertRaises(ValueError):close.switch_generation(args,PIN)
+    def test_closeout_generation_resolver_stale_terminal_refused(self):
+        close,args,event,resolve=self.generation_switch_fixture();close.switch_generation(args,PIN)
+        resolve.epoch_hash=event["previousEpochHash"]
+        with self.assertRaises(ValueError):close.resolve_generation(resolve,PIN)
+    def test_closeout_generation_switch_changed_successor_refused(self):
+        close,args,_,_=self.generation_switch_fixture();before=args.previous_journal.read_bytes()
+        with args.successor_journal.open("ab") as stream:stream.write(b"changed")
+        with self.assertRaises(ValueError):close.switch_generation(args,PIN)
+        self.assertEqual(args.previous_journal.read_bytes(),before)
+    def test_closeout_historical_exercise_audit(self):
+        args,_=self.exercise_acceptance_fixture();q.exercise_acceptance(args,PIN)
+        close=self.closeout_module();args.exercise_hash=args.decision_hash;args.epoch_hash=args.epoch_genesis_hash=None
+        result=close.audit_historical_exercises(args,PIN)
+        self.assertEqual(result["verifiedHistoricalExerciseCount"],1)
+        self.assertFalse(result["currentQualificationAsserted"])
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()
