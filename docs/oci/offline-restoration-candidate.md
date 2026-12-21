@@ -749,3 +749,38 @@ proof is implied.
 Custody record v2 embeds base64 public-only OpenPGP recovery material (--recovery-public-keys on record preparation, bounded at 128 KiB). Record hash and signed publication history bind exact bytes. Every declared active and retired recovery fingerprint must be present; active roles must belong to three distinct primary families; active/retired owner overlap and unrelated primary families are refused. A v2 parent cannot have a v1 child. Historical v1 records remain readable and incomplete unless exact retained v2 evidence covers their declared keys. Lineage and all signing roles merge verified identities.
 
 Convergence charter v2 adds exact sorted keyIdentities rows [primary fingerprint, fingerprint, GnuPG keygrip]. Both branches must provide complete declared recovery evidence; inventory is recomputed across histories and adjudicator/incoming keyrings and bound by signatures. Strict epoch seeds replay with inventory and requires v2 new custody records. Prior v1 charter remains a compatibility candidate. Public metadata establishes neither possession nor actual encryption capability, independent humans, historical-time validity or undisclosed keys. No activation or transfer.
+
+
+## Synthetic recovery capability challenge (candidate)
+
+prepare-recovery-challenge uses --checkpoint, --custody-record,
+--custody-hash, --publication-store, --publication-hash,
+--signing-policy-hash, --exercise-ref and --destination. The verifier
+independently pins the current local publication and exact v2 custody record.
+In an isolated public-only GnuPG home, it generates three independent
+random 256-bit challenges and encrypts each through the exact two-key
+pair, with the existing single-recipient AES256/MDC profile. A signing-only
+or unusable encryption key cannot generate the challenge. The manifest
+binds the exercise, current publication, custody, random challenge ID,
+pair fingerprints and ciphertext/response commitments. No plaintext
+challenge is written during preparation.
+
+Each outer custodian runs unwrap-recovery-challenge with checkpoint,
+challenge directory, independently communicated challenge-hash, pair,
+gpg-home and destination. The inner custodian runs respond-recovery-challenge
+with the same arguments plus input pointing to the verified inner ciphertext.
+Return response-0.json, response-1.json and response-2.json to the verifier.
+verify-recovery-challenge requires the preparation pins and exercise reference,
+challenge/hash, responses directory and exclusive destination receipt.
+It refuses missing, altered or swapped responses and stale local head pins.
+All three pair responses must match; no real institutional archive is
+opened by this exercise.
+
+This is a trusted-challenger, exercise-specific decryption capability
+test, not a publicly transferable proof of private-key possession:
+the preparer knows the plaintext challenges and must not disclose them.
+A response can be copied after disclosure. Independently distribute a new
+challenge pin for each exercise; no trusted timestamp or global single-use
+registry is provided. Separate custodians and identity/authority reviews
+are external. No actual archive recovery, legal acceptance or authority
+activation is established.

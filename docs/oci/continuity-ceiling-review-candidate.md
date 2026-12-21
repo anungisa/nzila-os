@@ -599,3 +599,8 @@ At 764eff19 dedicated 118-case signature qualification passed; inherited governa
 ## C01.5 — signed complete declared recovery identity evidence
 
 At a6bf2a8c all seven targeted jobs passed (406 OCI tests). Added custody v2 exact bounded public recovery metadata, cumulative active/retired coverage, three distinct primary families, no version downgrade and cross-role checks. Convergence charter v2 independently recomputes complete declared branch recovery identities and exact inventory; strict epoch seeds retained aliases and requires v2 new custody records. Six integration cases (412 targeted inventory). Legacy v1 remains incomplete, no proof of human independence, possession, encryption capability, historical time, hidden branches or external authority. No production change or waiver.
+
+
+## C01.5 — synthetic recovery capability challenge
+
+At c361c0e4 dedicated 130-case signature suite passed; inherited governance jobs running at preparation. Added fresh random encrypted challenge for all three exact recovery pairs against independently pinned current publication and v2 custody evidence. Separate outer/inner decryption, exact response commitments, no private-key sharing, bounded exclusive receipt. Eight new real-GnuPG cases (420 targeted inventory), including sign-only key, wrong key, missing/swapped response and wrong pins. Trusted challenger can know plaintext; no proof of distinct humans, trusted time, global single use, actual archive recovery or authority activation. No production change or waiver.

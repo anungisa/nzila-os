@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import subprocess
 import sqlite3
 import sys
@@ -1310,6 +1311,169 @@ def adjudicate_fork(args,checkpoint,converge=False,activate=False,replay_epoch=F
         print("Both histories retained. No journal adoption, release-state reconciliation or authority activation performed.")
 
 
+MAX_CHALLENGE=16*1024
+MAX_CHALLENGE_CIPHER=64*1024
+
+
+def challenge_current(args,checkpoint):
+    # The verifier independently pins the current journal and custody record.
+    record=read_pinned_record(args.custody_record,args.custody_hash,checkpoint)
+    core.require(record["version"]=="2.0.0")
+    state=custody_publication.inspect(core,args.publication_store,args.publication_hash,
+                checkpoint_pin(checkpoint),args.signing_policy_hash,history_commitment)
+    core.require(state["record"] is not None and state["record"]["custodyHead"]==args.custody_hash)
+    return record
+
+
+def challenge_payload(manifest,pair,nonce):
+    return {"version":"1.0.0","purpose":"oci-recovery-challenge-response",
+            "checkpoint":manifest["checkpoint"],"custodyHash":manifest["custodyHash"],
+            "publicationHash":manifest["publicationHash"],"challengeId":manifest["challengeId"],
+            "exerciseRef":manifest["exerciseRef"],"pair":pair["index"],
+            "inner":pair["inner"],"outer":pair["outer"],"nonce":nonce}
+
+
+def inspect_challenge(manifest,checkpoint):
+    core.require(core.exact(manifest,"version purpose checkpoint custodyHash publicationHash signingPolicyHash exerciseRef challengeId keys pairs")
+                 and manifest["version"]=="1.0.0" and manifest["purpose"]=="oci-recovery-challenge"
+                 and manifest["checkpoint"]==checkpoint_pin(checkpoint)
+                 and core.ref(manifest["exerciseRef"])
+                 and all(core.digest(manifest[name]) for name in ("custodyHash","publicationHash","signingPolicyHash","challengeId")))
+    keys=manifest["keys"]
+    core.require(type(keys) is list and len(keys)==3 and all(fingerprint(k) for k in keys)
+                 and keys==sorted(set(keys)))
+    pairs=manifest["pairs"]
+    core.require(type(pairs) is list and len(pairs)==3)
+    for (i,inner,outer),pair in zip(pair_names(keys),pairs):
+        core.require(core.exact(pair,"index inner outer outerHash innerHash responseHash")
+                     and type(pair["index"]) is int and pair["index"]==i and pair["inner"]==inner and pair["outer"]==outer
+                     and all(core.digest(pair[name]) for name in ("outerHash","innerHash","responseHash")))
+    core.require(len({pair["responseHash"] for pair in pairs})==3)
+    return manifest
+
+
+def read_challenge(args,checkpoint):
+    core.require(core.digest(args.challenge_hash))
+    core.require_directory(args.challenge,{"challenge.json","pair-0.gpg","pair-1.gpg","pair-2.gpg"})
+    raw=core.read_regular(args.challenge/"challenge.json",MAX_CHALLENGE)
+    core.require(core.sha(raw)==args.challenge_hash)
+    manifest=inspect_challenge(core.parse_json(raw),checkpoint)
+    for pair in manifest["pairs"]:
+        raw=core.read_regular(args.challenge/("pair-%d.gpg"%pair["index"]),MAX_CHALLENGE_CIPHER)
+        core.require(core.sha(raw)==pair["outerHash"])
+    return manifest
+
+
+def encrypt_challenge_payload(raw,home,key):
+    # Small random synthetic challenge, never institutional data. Feed it
+    # through a pipe rather than creating a plaintext temporary file.
+    core.require(0<len(raw)<=4096)
+    rd,wr=os.pipe()
+    try:
+        try:
+            core.require(os.write(wr,raw)==len(raw))
+        finally:
+            os.close(wr)
+        with os.fdopen(rd,"rb") as source:
+            rd=None
+            return core.run_gpg(source,home,key,True,output_limit=MAX_CHALLENGE_CIPHER)
+    finally:
+        if rd is not None:os.close(rd)
+
+
+def prepare_recovery_challenge(args,checkpoint):
+    record=challenge_current(args,checkpoint)
+    core.require(core.ref(args.exercise_ref))
+    public=base64.b64decode(record["recoveryPublicKeys"],validate=True)
+    identities=custody_signatures.recovery_identities(core,record)
+    core.require(len(custody_signatures.identity_owners(core,identities,record["keys"]))==3)
+    manifest={"version":"1.0.0","purpose":"oci-recovery-challenge","checkpoint":checkpoint_pin(checkpoint),
+              "custodyHash":args.custody_hash,"publicationHash":args.publication_hash,
+              "signingPolicyHash":args.signing_policy_hash,"exerciseRef":args.exercise_ref,
+              "challengeId":secrets.token_hex(32),"keys":record["keys"],"pairs":[]}
+    ciphers=[]
+    with tempfile.TemporaryDirectory(prefix="oci-recovery-challenge-") as directory:
+        home=Path(directory);path=home/"public.gpg";core.write_exclusive(path,public)
+        cmd=["gpg","--no-options","--homedir",str(home),"--batch","--no-tty",
+             "--disable-dirmngr","--no-auto-key-retrieve","--no-auto-key-import"]
+        result=subprocess.run(cmd+["--import",str(path)],capture_output=True,timeout=30)
+        core.require(result.returncode==0)
+        result=subprocess.run(cmd+["--with-colons","--list-secret-keys"],capture_output=True,timeout=30)
+        core.require(result.returncode==0 and len(result.stdout)<=custody_signatures.MAX_STATUS
+                     and not any(line.startswith((b"sec:",b"ssb:")) for line in result.stdout.splitlines()))
+        for i,inner,outer in pair_names(record["keys"]):
+            pair={"index":i,"inner":inner,"outer":outer}
+            payload=core.json_bytes(challenge_payload(manifest,pair,secrets.token_hex(32)))
+            first=encrypt_challenge_payload(payload,home,inner)
+            second=with_cipher(first,home,outer,True,MAX_CHALLENGE_CIPHER)
+            pair.update(innerHash=core.sha(first),outerHash=core.sha(second),responseHash=core.sha(payload))
+            manifest["pairs"].append(pair);ciphers.append(second)
+    inspect_challenge(manifest,checkpoint)
+    raw=core.json_bytes(manifest);core.require(len(raw)<=MAX_CHALLENGE)
+    # Recheck pinned local head before publishing this candidate challenge.
+    challenge_current(args,checkpoint)
+    args.destination.mkdir(mode=0o700)
+    try:
+        for i,cipher in enumerate(ciphers):core.write_exclusive(args.destination/("pair-%d.gpg"%i),cipher)
+        core.write_exclusive(args.destination/"challenge.json",raw)
+    except BaseException:
+        shutil.rmtree(args.destination)
+        raise
+    print("Fresh recovery challenge SHA-256: "+core.sha(raw))
+    print("Independently communicate the challenge pin. Trusted verifier must not disclose plaintext challenges.")
+    return core.sha(raw)
+
+
+def answer_recovery_challenge(args,checkpoint,outer):
+    manifest=read_challenge(args,checkpoint)
+    core.require(type(args.pair) is int and 0<=args.pair<3)
+    pair=manifest["pairs"][args.pair]
+    if outer:
+        raw=core.read_regular(args.challenge/("pair-%d.gpg"%args.pair),MAX_CHALLENGE_CIPHER)
+        output=with_cipher(raw,args.gpg_home,pair["outer"],False,MAX_CHALLENGE_CIPHER)
+        core.require(core.sha(output)==pair["innerHash"])
+    else:
+        raw=core.read_regular(args.input,MAX_CHALLENGE_CIPHER)
+        core.require(core.sha(raw)==pair["innerHash"])
+        output=with_cipher(raw,args.gpg_home,pair["inner"],False,MAX_CHALLENGE)
+        validate_challenge_response(output,manifest,pair)
+    core.write_exclusive(args.destination,output)
+    print("Verified challenge layer processed. No institutional recovery or authority activation claimed.")
+
+
+def validate_challenge_response(raw,manifest,pair):
+    core.require(core.sha(raw)==pair["responseHash"])
+    response=core.parse_json(raw)
+    core.require(type(response) is dict and core.digest(response.get("nonce"))
+                 and response==challenge_payload(manifest,pair,response["nonce"]))
+
+
+def verify_recovery_challenge(args,checkpoint):
+    record=challenge_current(args,checkpoint)
+    manifest=read_challenge(args,checkpoint)
+    core.require(manifest["keys"]==record["keys"] and manifest["custodyHash"]==args.custody_hash
+                 and manifest["publicationHash"]==args.publication_hash
+                 and manifest["signingPolicyHash"]==args.signing_policy_hash
+                 and manifest["exerciseRef"]==args.exercise_ref)
+    core.require_directory(args.responses,{"response-0.json","response-1.json","response-2.json"})
+    for pair in manifest["pairs"]:
+        raw=core.read_regular(args.responses/("response-%d.json"%pair["index"]),MAX_CHALLENGE)
+        validate_challenge_response(raw,manifest,pair)
+    challenge_current(args,checkpoint)
+    receipt=core.json_bytes({"version":"1.0.0","status":"synthetic_recovery_challenge_matched",
+                "checkpoint":checkpoint_pin(checkpoint),"challengeHash":args.challenge_hash,
+                "challengeId":manifest["challengeId"],"exerciseRef":args.exercise_ref,
+                "custodyHash":args.custody_hash,"publicationHash":args.publication_hash,
+                "signingPolicyHash":args.signing_policy_hash,"keys":record["keys"],
+                "verifiedPairCount":3,"responseHashes":[pair["responseHash"] for pair in manifest["pairs"]],
+                "actualArchiveRecovered":False,"independentHumanCustodyVerified":False,
+                "trustedTimestampVerified":False,"externalFreshnessVerified":False,
+                "institutionalAuthorityVerified":False,"authorityActivated":False})
+    core.write_exclusive(args.destination,receipt)
+    print("All three synthetic pair challenges matched. Independent governance review required.")
+    return core.sha(receipt)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="mode", required=True)
@@ -1478,6 +1642,25 @@ def main():
     for name in ("convergence-hash","epoch-genesis-hash","epoch-final-publication-hash","epoch-final-policy-hash"):
         epoch_export.add_argument("--"+name,required=True)
     epoch_export.add_argument("--destination",required=True,type=Path)
+    for mode in ("prepare-recovery-challenge","unwrap-recovery-challenge","respond-recovery-challenge","verify-recovery-challenge"):
+        sub=commands.add_parser(mode)
+        sub.add_argument("--checkpoint",required=True,type=Path)
+        sub.add_argument("--destination",required=True,type=Path)
+        if mode!="prepare-recovery-challenge":
+            sub.add_argument("--challenge",required=True,type=Path)
+            sub.add_argument("--challenge-hash",required=True)
+        if mode in ("prepare-recovery-challenge","verify-recovery-challenge"):
+            sub.add_argument("--custody-record",required=True,type=Path)
+            sub.add_argument("--custody-hash",required=True)
+            sub.add_argument("--publication-store",required=True,type=Path)
+            sub.add_argument("--publication-hash",required=True)
+            sub.add_argument("--signing-policy-hash",required=True)
+            sub.add_argument("--exercise-ref",required=True)
+        else:
+            sub.add_argument("--gpg-home",required=True,type=Path)
+            sub.add_argument("--pair",required=True,type=int,choices=range(3))
+        if mode=="respond-recovery-challenge":sub.add_argument("--input",required=True,type=Path)
+        if mode=="verify-recovery-challenge":sub.add_argument("--responses",required=True,type=Path)
     args = parser.parse_args()
     os.umask(0o077)
     try:
@@ -1516,6 +1699,14 @@ def main():
             adjudicate_fork(args,checkpoint,converge=True,activate=True,replay_epoch=True)
         elif args.mode == "export-authority-epoch":
             export_epoch(args,checkpoint)
+        elif args.mode == "prepare-recovery-challenge":
+            prepare_recovery_challenge(args,checkpoint)
+        elif args.mode == "unwrap-recovery-challenge":
+            answer_recovery_challenge(args,checkpoint,outer=True)
+        elif args.mode == "respond-recovery-challenge":
+            answer_recovery_challenge(args,checkpoint,outer=False)
+        elif args.mode == "verify-recovery-challenge":
+            verify_recovery_challenge(args,checkpoint)
         elif args.mode == "publish":
             core.require(args.history is not None and all(getattr(args,name,None) is not None for name in SIGNATURE_OPTIONS))
             digest=publish_with_evidence(args,checkpoint)

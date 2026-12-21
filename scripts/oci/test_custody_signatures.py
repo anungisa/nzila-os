@@ -255,15 +255,16 @@ class SignatureTests(unittest.TestCase):
         self.assertEqual(self.verify()["verifiedSignatureCount"],2)
         self.r["mandateAction"]="resume";self.save();self.sign(self.keys[:2])
         with self.assertRaises(ValueError):self.verify()
-    def replay_fixture(self,complete=False):
+    def replay_fixture(self,complete=False,recovery_material=None):
         root=self.dir/"transport";root.mkdir()
         self.checkpoint=self.dir/"checkpoint.json";self.checkpoint.write_bytes(core.json_bytes(PIN))
         history={"version":"1.0.0","checkpoint":PIN,"generation":1,"previousRecordHash":None,
                  "catalogHash":"a"*64,"keys":RECOVERY,"retiredKeys":[],"change":"initialize","authorityRef":"minute-1"}
-        if complete:
+        if complete or recovery_material is not None:
             import base64
-            recovery=self.keys[12:15]
-            public=b"".join(self.gpg(self.homes[key],"--export",key) for key in recovery)
+            recovery=self.keys[12:15] if recovery_material is None else recovery_material[0]
+            public=(b"".join(self.gpg(self.homes[key],"--export",key) for key in recovery)
+                    if recovery_material is None else recovery_material[1])
             history.update(version="2.0.0",keys=recovery,recoveryPublicKeys=base64.b64encode(public).decode("ascii"))
         raw=core.json_bytes(history);head=core.sha(raw)
         self.r.update(version="2.0.0",sequence=1,previousPublicationHash="0"*64,
@@ -1142,6 +1143,81 @@ class SignatureTests(unittest.TestCase):
         args,event=self.convergence_fixture(complete=True)
         event["keyIdentities"]=event["keyIdentities"][:-1];self.sign_convergence(args,event)
         with self.assertRaises(ValueError):q.adjudicate_fork(args,PIN,converge=True)
+    def challenge_fixture(self,sign_only=False):
+        homes={}
+        if sign_only:
+            keys=self.keys[12:15];homes={k:self.homes[k] for k in keys}
+        else:
+            for i in range(3):
+                home=self.dir/("challenge-home-%d"%i);home.mkdir(mode=0o700)
+                self.addCleanup(lambda h=home:subprocess.run(["gpgconf","--homedir",str(h),"--kill","all"],capture_output=True))
+                self.gpg(home,"--pinentry-mode","loopback","--passphrase","","--quick-generate-key",
+                         "recovery%d@example.invalid"%i,"rsa2048","encr","1d")
+                listing=self.gpg(home,"--with-colons","--list-keys").decode().splitlines()
+                key=next(row.split(":")[9] for row in listing if row.startswith("fpr:"))
+                homes[key]=home
+            keys=sorted(homes)
+        public=b"".join(self.gpg(homes[key],"--export",key) for key in keys)
+        replay=self.replay_fixture(recovery_material=(keys,public));q.replay_publications(replay,PIN)
+        record=next((replay.transport/"0002"/"history").iterdir())
+        args=SimpleNamespace(custody_record=record,custody_hash=core.sha(record.read_bytes()),
+                    publication_store=replay.destination,publication_hash=replay.final_publication_hash,
+                    signing_policy_hash=replay.final_policy_hash,exercise_ref="exercise-1",destination=self.dir/"challenge")
+        return args,homes
+    def challenge_roundtrip(self):
+        args,homes=self.challenge_fixture()
+        args.challenge_hash=q.prepare_recovery_challenge(args,PIN);args.challenge=args.destination
+        manifest=q.read_challenge(args,PIN)
+        args.responses=self.dir/"responses";args.responses.mkdir()
+        for pair in manifest["pairs"]:
+            inner=self.dir/("inner-%d.gpg"%pair["index"])
+            unwrap=SimpleNamespace(challenge=args.challenge,challenge_hash=args.challenge_hash,pair=pair["index"],
+                           gpg_home=homes[pair["outer"]],destination=inner)
+            q.answer_recovery_challenge(unwrap,PIN,outer=True)
+            answer=SimpleNamespace(**{**vars(unwrap),"gpg_home":homes[pair["inner"]],"input":inner,
+                        "destination":args.responses/("response-%d.json"%pair["index"])})
+            q.answer_recovery_challenge(answer,PIN,outer=False)
+        args.destination=self.dir/"challenge-receipt.json"
+        return args,homes
+    def test_recovery_challenge_real_all_three_pairs(self):
+        args,_=self.challenge_roundtrip()
+        pin=q.verify_recovery_challenge(args,PIN)
+        self.assertEqual(pin,core.sha(args.destination.read_bytes()))
+        receipt=core.parse_json(args.destination.read_bytes())
+        self.assertEqual(receipt["verifiedPairCount"],3)
+        self.assertFalse(receipt["actualArchiveRecovered"])
+        self.assertFalse(receipt["independentHumanCustodyVerified"])
+    def test_recovery_challenge_sign_only_key_refused(self):
+        args,_=self.challenge_fixture(sign_only=True)
+        with self.assertRaises(ValueError):q.prepare_recovery_challenge(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_recovery_challenge_wrong_outer_key_refused(self):
+        args,homes=self.challenge_fixture()
+        args.challenge_hash=q.prepare_recovery_challenge(args,PIN);args.challenge=args.destination
+        pair=q.read_challenge(args,PIN)["pairs"][0]
+        attempt=SimpleNamespace(challenge=args.challenge,challenge_hash=args.challenge_hash,pair=0,
+                     gpg_home=homes[pair["inner"]],destination=self.dir/"wrong.gpg")
+        with self.assertRaises(ValueError):q.answer_recovery_challenge(attempt,PIN,outer=True)
+        self.assertFalse(attempt.destination.exists())
+    def test_recovery_challenge_missing_pair_refused(self):
+        args,_=self.challenge_roundtrip();(args.responses/"response-2.json").unlink()
+        with self.assertRaises(ValueError):q.verify_recovery_challenge(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_recovery_challenge_replayed_response_wrong_pair_refused(self):
+        args,_=self.challenge_roundtrip()
+        (args.responses/"response-1.json").write_bytes((args.responses/"response-0.json").read_bytes())
+        with self.assertRaises(ValueError):q.verify_recovery_challenge(args,PIN)
+    def test_recovery_challenge_wrong_publication_pin_refused(self):
+        args,_=self.challenge_roundtrip();args.publication_hash="d"*64
+        with self.assertRaises(ValueError):q.verify_recovery_challenge(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_recovery_challenge_wrong_session_pin_refused(self):
+        args,_=self.challenge_roundtrip();args.challenge_hash="d"*64
+        with self.assertRaises(ValueError):q.verify_recovery_challenge(args,PIN)
+    def test_recovery_challenge_destination_exclusive(self):
+        args,_=self.challenge_roundtrip();args.destination.write_bytes(b"keep")
+        with self.assertRaises(OSError):q.verify_recovery_challenge(args,PIN)
+        self.assertEqual(args.destination.read_bytes(),b"keep")
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()
