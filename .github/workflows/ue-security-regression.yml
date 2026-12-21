@@ -301,3 +301,49 @@ jobs:
           path: artifacts/oci-custody-publication/
           if-no-files-found: warn
           retention-days: 30
+
+  oci-distributed-writer-fence:
+    name: OCI synthetic PostgreSQL writer fencing
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: oci-synthetic-test-only
+          POSTGRES_DB: oci_fence_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Execute real PostgreSQL fencing qualification
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGDATABASE: oci_fence_test
+          OCI_DISPOSABLE_FENCE_TEST_DB: '1'
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+          mkdir -p artifacts/oci-distributed-writer-fence
+          python3 -I scripts/oci/test_distributed_writer_fence.py -v 2>&1 | tee artifacts/oci-distributed-writer-fence/tests.txt
+          grep -E '^Ran 12 tests? in ' artifacts/oci-distributed-writer-fence/tests.txt
+          grep -Fx 'OK' artifacts/oci-distributed-writer-fence/tests.txt
+          printf '%s\n' "$EXPECTED_SHA" > artifacts/oci-distributed-writer-fence/source-sha.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oci-distributed-writer-fence-${{ github.event.pull_request.head.sha || github.sha }}
+          path: artifacts/oci-distributed-writer-fence/
+          if-no-files-found: warn
+          retention-days: 30
