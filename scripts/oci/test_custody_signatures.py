@@ -2048,6 +2048,80 @@ class SignatureTests(unittest.TestCase):
         close,args,decision,keys=self.replica_adjudication_fixture()
         decision["scope"]="active-writer";self.sign_replica_adjudication(args,decision,keys)
         with self.assertRaises(ValueError):close.adjudicate_replica_conflict(args,PIN)
+    def successor_witness_fixture(self,old_key=False):
+        import base64
+        close,args,decision,panel=self.replica_adjudication_fixture()
+        rows,conflict=close.witness_snapshot(args,PIN)
+        selected=core.parse_json(rows[-1][1])
+        encoded=core.parse_json(rows[-1][3])
+        retired=close.signatures.public_identities(core,base64.b64decode(encoded[1]))
+        key=selected["replicaKey"] if old_key else self.keys[16]
+        args.genesis_replica_public=self.dir/"fresh-replica.gpg"
+        args.genesis_replica_public.write_bytes(self.gpg(self.homes[key],"--export",key))
+        genesis={**selected,"sequence":1,"previousWitnessHash":"0"*64,
+                 "replicaKey":key,"replicaRef":"fresh-replica",
+                 "replicaPublicHash":core.sha(args.genesis_replica_public.read_bytes()),"authorityRef":"fresh-admission"}
+        args.genesis_observation=self.dir/"fresh-observation.json"
+        args.genesis_observation.write_bytes(core.json_bytes(genesis));args.genesis_observation_hash=core.sha(args.genesis_observation.read_bytes())
+        oldproof=core.parse_json(base64.b64decode(encoded[0]))
+        sigs=self.sign_convergence_bytes(args.genesis_observation,self.keys[9:11],"fresh-governance")
+        args.genesis_governance_proof=self.dir/"fresh-governance.json"
+        args.genesis_governance_proof.write_bytes(core.json_bytes(oldproof[:2]+[base64.b64encode(path.read_bytes()).decode("ascii") for path in sigs]))
+        args.genesis_replica_signature=self.dir/"fresh-replica.sig"
+        self.gpg(self.homes[key],"--pinentry-mode","loopback","--passphrase","","--local-user",key+"!","--digest-algo","SHA256",
+                 "--output",str(args.genesis_replica_signature),"--detach-sign",str(args.genesis_observation))
+        args.succession=self.dir/"succession.json";args.destination=self.dir/"successor"
+        boundary={"version":"1.0.0","purpose":"oci-post-adjudication-witness-succession","checkpoint":PIN,
+                  "adjudicationHash":args.decision_hash,"predecessorWitnessHash":args.expected_witness_hash,
+                  "predecessorConflictHash":args.expected_conflict_hash,"predecessorTransportHash":args.transport_hash,
+                  "adjudicatorPolicyHash":args.adjudicator_policy_hash,"selectedObservationHash":rows[-1][0],
+                  "selectedHistoryHash":selected["historyHash"],"selectedRouteHash":selected["routeHash"],
+                  "selectedPackageHash":selected["packageHash"],"selectedPublicationHash":selected["publicationHash"],
+                  "selectedPolicyHash":selected["signingPolicyHash"],"genesisObservationHash":args.genesis_observation_hash,
+                  "retiredReplicaKeys":[selected["replicaKey"]],"retiredReplicaIdentities":[list(row) for row in retired],
+                  "authorityRef":"succession-minute","scope":"fresh-read-only-witness"}
+        self.sign_successor_boundary(args,boundary,panel)
+        return close,args,boundary,panel,genesis
+    def sign_successor_boundary(self,args,boundary,panel):
+        args.succession.write_bytes(core.json_bytes(boundary));args.succession_hash=core.sha(args.succession.read_bytes())
+        paths=[]
+        for i,(key,home) in enumerate(panel[:2]):
+            path=self.dir/("successor-signature-%d.sig"%i);path.unlink(missing_ok=True)
+            self.gpg(home,"--pinentry-mode","loopback","--passphrase","","--local-user",key+"!","--digest-algo","SHA256",
+                     "--output",str(path),"--detach-sign",str(args.succession));paths.append(path)
+        args.succession_signature=paths
+    def test_successor_witness_fresh_admission_preserves_quarantine(self):
+        close,args,boundary,_,_=self.successor_witness_fixture();before=args.witness.read_bytes()
+        result=close.create_successor_witness(args,PIN)
+        self.assertTrue(result["freshReplicaAdmissionVerified"])
+        self.assertFalse(result["writeAuthorityGranted"])
+        self.assertEqual(args.witness.read_bytes(),before)
+        conn=q.custody_publication.connect(core,args.destination/"successor.sqlite")
+        try:
+            with self.assertRaises(ValueError):close.read_witness(conn,PIN,args.genesis_observation_hash)
+            state=close.read_witness(conn,PIN,args.genesis_observation_hash,args.succession_hash)
+            self.assertEqual(state[1],1)
+            self.assertNotIn(boundary["retiredReplicaKeys"][0],state[5])
+        finally:conn.close()
+        args.destination=self.dir/"reconstructed-successor"
+        self.assertEqual(close.create_successor_witness(args,PIN)["witnessHead"],args.genesis_observation_hash)
+    def test_successor_witness_retired_replica_refused(self):
+        close,args,_,_,_=self.successor_witness_fixture(old_key=True)
+        with self.assertRaises(ValueError):close.create_successor_witness(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_successor_witness_wrong_selected_route_refused(self):
+        close,args,boundary,panel,_=self.successor_witness_fixture()
+        boundary["selectedRouteHash"]="d"*64;self.sign_successor_boundary(args,boundary,panel)
+        with self.assertRaises(ValueError):close.create_successor_witness(args,PIN)
+    def test_successor_witness_missing_panel_quorum_refused(self):
+        close,args,_,_,_=self.successor_witness_fixture();args.succession_signature=args.succession_signature[:1]
+        with self.assertRaises(ValueError):close.create_successor_witness(args,PIN)
+    def test_successor_witness_refuses_ordinary_export(self):
+        close,args,_,_,_=self.successor_witness_fixture();close.create_successor_witness(args,PIN)
+        args.witness=args.destination/"successor.sqlite";args.expected_witness_hash=args.genesis_observation_hash
+        args.expected_conflict_hash="0"*64;args.destination=self.dir/"unbound-export"
+        with self.assertRaises(ValueError):close.export_replica_witness(args,PIN)
+        self.assertFalse(args.destination.exists())
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()

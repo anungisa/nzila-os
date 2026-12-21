@@ -1332,6 +1332,11 @@ CONFLICT_DDL=(
     "CREATE TRIGGER conflict_no_update BEFORE UPDATE ON witness_conflict BEGIN SELECT RAISE(ABORT,'immutable conflict'); END",
     "CREATE TRIGGER conflict_no_delete BEFORE DELETE ON witness_conflict BEGIN SELECT RAISE(ABORT,'immutable conflict'); END",
 )
+SUCCESSION_DDL=(
+    "CREATE TABLE witness_succession (singleton INTEGER PRIMARY KEY CHECK(singleton=1), digest TEXT NOT NULL, raw BLOB NOT NULL, proof BLOB NOT NULL, proof_hash TEXT NOT NULL)",
+    "CREATE TRIGGER succession_no_update BEFORE UPDATE ON witness_succession BEGIN SELECT RAISE(ABORT,'immutable succession'); END",
+    "CREATE TRIGGER succession_no_delete BEFORE DELETE ON witness_succession BEGIN SELECT RAISE(ABORT,'immutable succession'); END",
+)
 MAX_WITNESS_HISTORY=2*1024*1024
 
 
@@ -1382,14 +1387,61 @@ def witness_relation(old,new):
     return {"status":status,"commonEntryCount":common,"retainedSuffixCount":len(old)-common,"candidateSuffixCount":len(new)-common}
 
 
-def read_witness(conn,checkpoint,expected):
+def succession_fields(raw,checkpoint):
+    event=core.parse_json(raw)
+    core.require(core.exact(event,"version purpose checkpoint adjudicationHash predecessorWitnessHash predecessorConflictHash predecessorTransportHash adjudicatorPolicyHash selectedObservationHash selectedHistoryHash selectedRouteHash selectedPackageHash selectedPublicationHash selectedPolicyHash genesisObservationHash retiredReplicaKeys retiredReplicaIdentities authorityRef scope")
+                 and event["version"]=="1.0.0" and event["purpose"]=="oci-post-adjudication-witness-succession"
+                 and event["checkpoint"]==q.checkpoint_pin(checkpoint)
+                 and all(core.digest(value) for key,value in event.items() if key.endswith("Hash"))
+                 and core.ref(event["authorityRef"]) and event["scope"]=="fresh-read-only-witness")
+    keys=event["retiredReplicaKeys"];rows=event["retiredReplicaIdentities"]
+    core.require(type(keys) is list and 0<len(keys)<=1000 and all(q.fingerprint(key) for key in keys)
+                 and keys==sorted(set(keys)) and type(rows) is list and 0<len(rows)<=12000)
+    for row in rows:
+        core.require(type(row) is list and len(row)==3 and all(q.fingerprint(value) for value in row))
+    identities=signatures.merge_identities(core,rows)
+    core.require(rows==[list(row) for row in identities] and {owner for owner,_,_ in identities}==set(keys))
+    return event
+
+
+def witness_succession(conn,checkpoint,expected):
     core.require(core.digest(expected))
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='witness_succession'").fetchone() is None:
+        core.require(expected==journal.ZERO)
+        return None
+    rows=conn.execute("SELECT singleton,digest,raw,proof,proof_hash FROM witness_succession").fetchall()
+    core.require(len(rows)==1 and expected!=journal.ZERO)
+    singleton,digest,raw,proof,proof_hash=rows[0]
+    core.require(singleton==1 and digest==expected and core.sha(raw)==digest
+                 and 0<len(raw)<=core.MAX_CHECKPOINT and 0<len(proof)<=1024*1024 and core.sha(proof)==proof_hash)
+    return succession_fields(raw,checkpoint)
+
+
+def succession_observation(boundary,event,digest,proof,sequence):
+    if boundary is None:return
+    encoded=core.parse_json(proof)
+    core.require(type(encoded) is list and len(encoded)==3)
+    public=pin(bounded_b64(encoded[1],signatures.MAX_KEYRING),event["replicaPublicHash"])
+    identities=signatures.merge_identities(core,boundary["retiredReplicaIdentities"],signatures.public_identities(core,public))
+    signatures.require_separate_identities(core,identities,[event["replicaKey"]],boundary["retiredReplicaKeys"])
+    if sequence==1:
+        core.require(digest==boundary["genesisObservationHash"]
+                     and all(event[key]==boundary[field] for key,field in (
+                         ("historyHash","selectedHistoryHash"),("routeHash","selectedRouteHash"),
+                         ("packageHash","selectedPackageHash"),("publicationHash","selectedPublicationHash"),
+                         ("signingPolicyHash","selectedPolicyHash"))))
+
+
+def read_witness(conn,checkpoint,expected,expected_succession=journal.ZERO):
+    core.require(core.digest(expected))
+    boundary=witness_succession(conn,checkpoint,expected_succession)
     head=journal.ZERO;sequence=0;history=[];root=None;replicas={};owners={}
     for i,digest,raw,stored,proof,proof_hash in conn.execute("SELECT sequence,digest,raw,history,proof,proof_hash FROM observations ORDER BY sequence"):
         core.require(i==sequence+1 and i<=1000 and core.sha(raw)==digest and core.sha(proof)==proof_hash
                      and 0<len(stored)<=MAX_WITNESS_HISTORY and 0<len(proof)<=2*1024*1024)
         event=replica_fields(raw,checkpoint);candidate=core.parse_json(stored)
         validate_witness_history(candidate,event)
+        succession_observation(boundary,event,digest,proof,i)
         pair=(event["rootEpochHash"],event["rootGenesisHash"])
         core.require(event["sequence"]==i and event["previousWitnessHash"]==head
                      and (root is None or root==pair)
@@ -1458,7 +1510,10 @@ def replica_observation(args,checkpoint,commit=True,quarantine=False):
     try:
         if not commit:conn.execute("PRAGMA query_only=ON")
         conn.execute("BEGIN IMMEDIATE" if commit else "BEGIN")
-        head,seq,old,root,replicas,owners=read_witness(conn,checkpoint,args.expected_witness_hash)
+        succession_hash=getattr(args,"expected_succession_hash",journal.ZERO)
+        head,seq,old,root,replicas,owners=read_witness(conn,checkpoint,args.expected_witness_hash,succession_hash)
+        boundary=witness_succession(conn,checkpoint,succession_hash)
+        succession_observation(boundary,event,args.observation_hash,evidence,seq+1)
         conflict=read_witness_conflict(conn,checkpoint,head,seq,old,root,replicas,owners)
         core.require(event["sequence"]==seq+1 and (root is None or root==(event["rootEpochHash"],event["rootGenesisHash"])))
         relation=witness_relation(old,history)
@@ -1490,6 +1545,8 @@ def witness_snapshot(args,checkpoint):
     conn=journal.connect(core,args.witness)
     try:
         conn.execute("PRAGMA query_only=ON");conn.execute("BEGIN")
+        # The original portable witness format does not carry succession
+        # proof. Refuse exporting a successor as an ordinary witness.
         state=read_witness(conn,checkpoint,args.expected_witness_hash)
         conflict=read_witness_conflict(conn,checkpoint,*state)
         core.require((conflict[0] if conflict is not None else journal.ZERO)==args.expected_conflict_hash)
@@ -1744,6 +1801,110 @@ def adjudicate_replica_conflict(args,checkpoint):
         return receipt
 
 
+def create_successor_witness(args,checkpoint):
+    """First post-adjudication routing-only witness succession.
+
+    No external activation or write authority. Re-running with all original
+    independent pins reconstructs the exact signed genesis in a new store.
+    """
+    raw=pin(core.read_regular(args.succession,core.MAX_CHECKPOINT),args.succession_hash)
+    boundary=succession_fields(raw,checkpoint)
+    core.require(boundary["adjudicationHash"]==args.decision_hash
+                 and boundary["predecessorWitnessHash"]==args.expected_witness_hash
+                 and boundary["predecessorConflictHash"]==args.expected_conflict_hash
+                 and boundary["predecessorTransportHash"]==args.transport_hash
+                 and boundary["adjudicatorPolicyHash"]==args.adjudicator_policy_hash
+                 and boundary["genesisObservationHash"]==args.genesis_observation_hash)
+    with tempfile.TemporaryDirectory(prefix=".oci-witness-succession-",dir=args.destination.parent) as directory:
+        root=Path(directory);adjudication=root/"adjudication"
+        # Do not accept a preexisting receipt as an adjudication proof.
+        result=adjudicate_replica_conflict(SimpleNamespace(**{**vars(args),"destination":adjudication}),checkpoint)
+        core.require(result["classification"]=="routing-only")
+        decision=core.parse_json(pin(core.read_regular(adjudication/"decision.json",core.MAX_CHECKPOINT),args.decision_hash))
+        selected=next(branch for branch in decision["branches"] if branch["observationHash"]==decision["selectedObservationHash"])
+        core.require(boundary["selectedObservationHash"]==selected["observationHash"]
+                     and all(boundary[field]==selected[key] for field,key in (
+                         ("selectedHistoryHash","historyHash"),("selectedRouteHash","routeHash"),
+                         ("selectedPackageHash","packageHash"),("selectedPublicationHash","publicationHash"),
+                         ("selectedPolicyHash","signingPolicyHash")))
+        snapshot=SimpleNamespace(**{**vars(args),"witness":adjudication/"quarantined.sqlite"})
+        rows,conflict=witness_snapshot(snapshot,checkpoint)
+        retired=set();identities=()
+        for row in [*rows,conflict]:
+            event=replica_fields(row[1],checkpoint);encoded=core.parse_json(row[3])
+            core.require(type(encoded) is list and len(encoded)==3)
+            public=pin(bounded_b64(encoded[1],signatures.MAX_KEYRING),event["replicaPublicHash"])
+            retired.add(event["replicaKey"])
+            identities=signatures.merge_identities(core,identities,signatures.public_identities(core,public))
+        core.require(boundary["retiredReplicaKeys"]==sorted(retired)==decision["priorReplicaKeys"]
+                     and boundary["retiredReplicaIdentities"]==[list(row) for row in identities])
+        # Same independently authenticated panel signs the exact successor
+        # boundary. The selected governance quorum signs genesis separately.
+        policy=core.read_regular(adjudication/"policy.json",core.MAX_CHECKPOINT)
+        public=core.read_regular(adjudication/"public.gpg",signatures.MAX_KEYRING)
+        core.require(type(args.succession_signature) is list and 2<=len(args.succession_signature)<=3)
+        signers,keys=signatures.load_policy(core,q.fingerprint,q.checkpoint_pin,
+            SimpleNamespace(signing_policy=adjudication/"policy.json",signing_policy_hash=args.adjudicator_policy_hash,
+                            signing_public_keys=adjudication/"public.gpg"),checkpoint,sorted(retired))
+        sigs=[core.read_regular(path,signatures.MAX_SIGNATURE) for path in args.succession_signature]
+        paths=[]
+        for i,sig in enumerate(sigs,1):
+            path=root/("succession-signature-%d.sig"%i);core.write_exclusive(path,sig);paths.append(path)
+        signatures.verify_detached(core,keys,signers,raw,paths)
+        proof=core.json_bytes([base64.b64encode(data).decode("ascii") for data in (policy,public,*sigs)])
+        core.require(len(proof)<=1024*1024)
+        genesis=replica_fields(pin(core.read_regular(args.genesis_observation,core.MAX_CHECKPOINT),args.genesis_observation_hash),checkpoint)
+        core.require(genesis["sequence"]==1 and genesis["previousWitnessHash"]==journal.ZERO)
+        # Also forbid the independent panel from becoming a newly admitted
+        # replica in the very transition it authorizes.
+        replica_public=pin(core.read_regular(args.genesis_replica_public,signatures.MAX_KEYRING),genesis["replicaPublicHash"])
+        all_ids=signatures.merge_identities(core,identities,signatures.public_identities(core,keys),
+                                           signatures.public_identities(core,replica_public))
+        signatures.require_separate_identities(core,all_ids,[genesis["replicaKey"]],set(signers)|retired)
+        candidate=root/"successor.sqlite";init_replica_witness(SimpleNamespace(witness=candidate),checkpoint)
+        conn=journal.connect(core,candidate)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            for statement in SUCCESSION_DDL:conn.execute(statement)
+            conn.execute("INSERT INTO witness_succession VALUES(1,?,?,?,?)",(args.succession_hash,raw,proof,core.sha(proof)))
+            conn.commit()
+        finally:conn.close()
+        inputs=SimpleNamespace(witness=candidate,observation=args.genesis_observation,
+            observation_hash=args.genesis_observation_hash,governance_proof=args.genesis_governance_proof,
+            replica_public=args.genesis_replica_public,replica_signature=args.genesis_replica_signature,
+            package=args.evidence_vault/"packages"/genesis["packageHash"],
+            route=args.evidence_vault/"routes"/(genesis["routeHash"]+".json"),
+            package_hash=genesis["packageHash"],route_hash=genesis["routeHash"],
+            root_epoch_hash=genesis["rootEpochHash"],root_genesis_hash=genesis["rootGenesisHash"],
+            epoch_hash=genesis["epochHash"],epoch_genesis_hash=genesis["epochGenesisHash"],
+            publication_hash=genesis["publicationHash"],signing_policy_hash=genesis["signingPolicyHash"],
+            switch_hash=genesis["switchHash"],expected_witness_hash=journal.ZERO,
+            expected_succession_hash=args.succession_hash)
+        accepted=replica_observation(inputs,checkpoint)
+        core.require(accepted["readOnlyAdmission"] and accepted["witnessHead"]==args.genesis_observation_hash)
+        # Keep exact proof of adjudication and fresh witness together. The
+        # original transport and vault are still required for independent
+        # recreation; ordinary witness export cannot silently omit boundary.
+        core.write_exclusive(root/"succession.json",raw)
+        args.destination.mkdir(mode=0o700)
+        archived=args.destination/"adjudication";archived.mkdir(mode=0o700)
+        for name,path in tree_files(adjudication):
+            target=archived/name;target.parent.mkdir(mode=0o700,parents=True,exist_ok=True);os.link(path,target)
+        for name in ("successor.sqlite","succession.json",*[path.name for path in paths]):
+            os.link(root/name,args.destination/name)
+        receipt={"status":"post_adjudication_read_only_witness_candidate",
+                 "successionHash":args.succession_hash,"adjudicationHash":args.decision_hash,
+                 "predecessorWitnessHash":args.expected_witness_hash,"predecessorConflictHash":args.expected_conflict_hash,
+                 "witnessHead":args.genesis_observation_hash,"selectedRouteHash":boundary["selectedRouteHash"],
+                 "retiredReplicaKeys":boundary["retiredReplicaKeys"],"oldWitnessRemainsQuarantined":True,
+                 "priorAdmissionsImported":False,"freshReplicaAdmissionVerified":True,
+                 "successorGenesisReconstructable":True,"generalSuccessorTransportSupported":False,
+                 "substantiveConvergenceSupported":False,"writeAuthorityGranted":False,
+                 "distributedExclusivityVerified":False,"externalAuthorityActivated":False}
+        core.write_exclusive(args.destination/"receipt.json",core.json_bytes(receipt))
+        return receipt
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__);modes=parser.add_subparsers(dest="mode",required=True)
     for mode in ("export-exercises","replay-exercises","adopt-exercises","audit-historical-exercises","verify-archive-exercise","pack-segments","unpack-segments","capacity-report"):
@@ -1836,6 +1997,7 @@ def main():
         for name in ("package-hash","route-hash","root-epoch-hash","root-genesis-hash","epoch-hash","epoch-genesis-hash",
                      "publication-hash","signing-policy-hash","switch-hash","observation-hash","expected-witness-hash"):
             sub.add_argument("--"+name,required=True)
+        sub.add_argument("--expected-succession-hash",default=journal.ZERO)
     for mode in ("export-replica-witness","replay-replica-witness"):
         sub=modes.add_parser(mode)
         for name in ("checkpoint","evidence-vault","destination"):sub.add_argument("--"+name,required=True,type=Path)
@@ -1843,12 +2005,18 @@ def main():
         if mode=="export-replica-witness":sub.add_argument("--witness",required=True,type=Path)
         else:
             sub.add_argument("--transport",required=True,type=Path);sub.add_argument("--transport-hash",required=True)
-    adjudicate=modes.add_parser("adjudicate-replica-conflict")
-    for name in ("checkpoint","evidence-vault","transport","decision","adjudicator-policy","adjudicator-public-keys","destination"):
-        adjudicate.add_argument("--"+name,required=True,type=Path)
-    for name in ("expected-witness-hash","expected-conflict-hash","transport-hash","decision-hash","adjudicator-policy-hash","mandate-ref"):
-        adjudicate.add_argument("--"+name,required=True)
-    adjudicate.add_argument("--adjudicator-signature",required=True,type=Path,action="append")
+    for mode in ("adjudicate-replica-conflict","create-successor-witness"):
+        adjudicate=modes.add_parser(mode)
+        for name in ("checkpoint","evidence-vault","transport","decision","adjudicator-policy","adjudicator-public-keys","destination"):
+            adjudicate.add_argument("--"+name,required=True,type=Path)
+        for name in ("expected-witness-hash","expected-conflict-hash","transport-hash","decision-hash","adjudicator-policy-hash","mandate-ref"):
+            adjudicate.add_argument("--"+name,required=True)
+        adjudicate.add_argument("--adjudicator-signature",required=True,type=Path,action="append")
+        if mode=="create-successor-witness":
+            for name in ("succession","genesis-observation","genesis-governance-proof","genesis-replica-public","genesis-replica-signature"):
+                adjudicate.add_argument("--"+name,required=True,type=Path)
+            for name in ("succession-hash","genesis-observation-hash"):adjudicate.add_argument("--"+name,required=True)
+            adjudicate.add_argument("--succession-signature",required=True,type=Path,action="append")
     args=parser.parse_args();os.umask(0o077)
     try:
         if args.mode=="verify-timestamp":print(core.json_bytes({"verifiedTimestampUnix":timestamp_verify(args),"historicalKeyValidityProven":False}).decode())
@@ -1865,7 +2033,7 @@ def main():
                     "compare-replica-observation":lambda a,c:replica_observation(a,c,commit=False),
                     "quarantine-replica-conflict":lambda a,c:replica_observation(a,c,quarantine=True),
                     "export-replica-witness":export_replica_witness,"replay-replica-witness":replay_replica_witness,
-                    "adjudicate-replica-conflict":adjudicate_replica_conflict}[args.mode](args,checkpoint)
+                    "adjudicate-replica-conflict":adjudicate_replica_conflict,"create-successor-witness":create_successor_witness}[args.mode](args,checkpoint)
             if args.mode in ("capacity-report","audit-historical-exercises"):core.write_exclusive(args.destination,core.json_bytes(result))
             print(core.json_bytes({"candidateResult":result,"externalAuthorityActivated":False}).decode())
         return 0

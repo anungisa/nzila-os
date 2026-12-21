@@ -660,3 +660,8 @@ Historical reconciliation 7d81caba passed seven jobs (470 targeted tests). 5412d
 ## Independent replica conflict adjudication candidate
 
 5412d998 passed all seven qualification jobs (475 targeted tests). 023a9996 advanced for exact-head qualification. Added independent-quorum disposition of a cryptographically replayed quarantine, exact signed branch/common prefix/selection, conservative panel identity separation and archived prior replica admissions. Five additional cases (486 targeted inventory). Both histories remain preserved and quarantine unchanged; no new witness activation, substantive convergence, distributed writer authority or external mandate acceptance. Prior candidate CI must finish before branch advance.
+
+
+## Routing-only post-adjudication witness succession candidate
+
+023a9996 passed all seven jobs (481 targeted tests), fffb038e advanced for qualification. Added independently panel-signed successor boundary, exact selected route and fresh governance/replica-signed genesis, cumulative prior replica identity refusal under independent succession pin, exclusive preserved old adjudication and new witness. Five additional cases (491 targeted inventory). Ordinary successor export refuses rather than strip boundary; generalized successor transport, substantive convergence and distributed write authority remain open. No external activation or waiver.
