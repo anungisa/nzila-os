@@ -1610,6 +1610,140 @@ def replay_replica_witness(args,checkpoint):
             "historicalProofsReverified":True,"writeAuthorityGranted":False,"externalFreshnessVerified":False}
 
 
+def adjudication_branch(args,checkpoint,row,root):
+    digest,raw,stored,proof,proof_hash=row
+    witness_row_descriptor(row)
+    event=replica_fields(raw,checkpoint)
+    encoded=core.parse_json(proof)
+    core.require(type(encoded) is list and len(encoded)==3)
+    package=args.evidence_vault/"packages"/event["packageHash"]
+    route=args.evidence_vault/"routes"/(event["routeHash"]+".json")
+    core.require(core.stat.S_ISDIR(package.lstat().st_mode))
+    pins=SimpleNamespace(package=package,package_hash=event["packageHash"],
+        root_epoch_hash=event["rootEpochHash"],root_genesis_hash=event["rootGenesisHash"],
+        epoch_hash=event["epochHash"],epoch_genesis_hash=event["epochGenesisHash"],
+        publication_hash=event["publicationHash"],signing_policy_hash=event["signingPolicyHash"],
+        switch_hash=event["switchHash"],destination=root/"replayed")
+    verified={}
+    verify_route_bytes(pins,checkpoint,pin(core.read_regular(route,MAX_INDEX),event["routeHash"]),history_out=verified)
+    core.require(core.json_bytes(verified["history"])==stored)
+    validate_witness_history(verified["history"],event)
+    signers,recovery,identities=verify_event_proof(raw,bounded_b64(encoded[0],1024*1024),checkpoint,
+                      verified["publication"],verified["evidence"],event["signingPolicyHash"])
+    keys=verified["epochKeys"]
+    public=pin(bounded_b64(encoded[1],signatures.MAX_KEYRING),event["replicaPublicHash"])
+    identities=signatures.merge_identities(core,identities,keys["identities"],signatures.public_identities(core,public))
+    blocked=signers|recovery|keys["retired"]|keys["active"]
+    for reserved in keys["reserved"].values():blocked.update(reserved)
+    signatures.require_separate_identities(core,identities,[event["replicaKey"]],blocked)
+    with tempfile.TemporaryDirectory(prefix="oci-adjudication-replica-") as directory:
+        path=Path(directory)/"signature";core.write_exclusive(path,bounded_b64(encoded[2],signatures.MAX_SIGNATURE))
+        signatures.verify_replica_signature(core,public,event["replicaKey"],raw,path)
+    # The independent panel must be fresh even relative to unused public
+    # identities present in a constitutional keyring. Unknown declared
+    # fingerprints remain explicitly blocked, not silently ignored.
+    blocked.update(owner for owner,_,_ in identities)
+    blocked.add(event["replicaKey"])
+    descriptor={"observationHash":digest,"packageHash":event["packageHash"],"routeHash":event["routeHash"],
+                "historyHash":event["historyHash"],"epochHash":event["epochHash"],
+                "publicationHash":event["publicationHash"],"signingPolicyHash":event["signingPolicyHash"],
+                "switchHash":event["switchHash"]}
+    return descriptor,verified["history"],identities,blocked
+
+
+def adjudication_facts(args,checkpoint,rows,conflict,root):
+    core.require(conflict is not None and conflict[0]==args.expected_conflict_hash
+                 and rows[-1][0]==args.expected_witness_hash)
+    left=adjudication_branch(args,checkpoint,rows[-1],root)
+    right=adjudication_branch(args,checkpoint,conflict,root)
+    comparison=witness_relation(left[1],right[1])
+    core.require(comparison["status"]=="divergent" and comparison["commonEntryCount"]>=2)
+    common=left[1][:comparison["commonEntryCount"]]
+    # A routing dispute can have identical constitutional publication
+    # history but competing signed switch evidence. Do not equate this
+    # narrower classification with an operational conflict resolution.
+    constitution=lambda history:[row for row in history if row[0]!="switch"]
+    classification="routing-only" if constitution(left[1])==constitution(right[1]) else "constitutional-divergence"
+    blocked=left[3]|right[3];identities=signatures.merge_identities(core,left[2],right[2])
+    replicas=set()
+    for row in [*rows,conflict]:
+        event=replica_fields(row[1],checkpoint)
+        encoded=core.parse_json(row[3])
+        core.require(type(encoded) is list and len(encoded)==3)
+        public=pin(bounded_b64(encoded[1],signatures.MAX_KEYRING),event["replicaPublicHash"])
+        identities=signatures.merge_identities(core,identities,signatures.public_identities(core,public))
+        replicas.add(event["replicaKey"])
+    blocked.update(replicas);blocked.update(owner for owner,_,_ in identities)
+    return {"classification":classification,"commonEntryCount":len(common),
+            "commonHistoryHash":core.sha(core.json_bytes(common)),
+            "branches":[left[0],right[0]],"priorReplicaKeys":sorted(replicas)},identities,blocked
+
+
+def adjudicate_replica_conflict(args,checkpoint):
+    # No mutations to the witness, its quarantine, or either authority
+    # journal. The independently retained mandate and panel pin must be
+    # authenticated outside the disputed histories.
+    core.require(core.digest(args.adjudicator_policy_hash) and core.ref(args.mandate_ref)
+                 and args.expected_conflict_hash!=journal.ZERO)
+    raw=pin(core.read_regular(args.decision,core.MAX_CHECKPOINT),args.decision_hash)
+    decision=core.parse_json(raw)
+    core.require(core.exact(decision,"version purpose checkpoint witnessHash conflictHash witnessTransportHash adjudicatorPolicyHash mandateRef incidentRef authorityRef classification commonEntryCount commonHistoryHash branches selectedObservationHash priorReplicaKeys replicaDisposition scope")
+                 and decision["version"]=="1.0.0" and decision["purpose"]=="oci-replica-conflict-adjudication"
+                 and decision["checkpoint"]==q.checkpoint_pin(checkpoint)
+                 and decision["witnessHash"]==args.expected_witness_hash and decision["conflictHash"]==args.expected_conflict_hash
+                 and decision["witnessTransportHash"]==args.transport_hash
+                 and decision["adjudicatorPolicyHash"]==args.adjudicator_policy_hash
+                 and decision["mandateRef"]==args.mandate_ref
+                 and core.ref(decision["incidentRef"]) and core.ref(decision["authorityRef"])
+                 and type(decision["commonEntryCount"]) is int
+                 and decision["replicaDisposition"]=="invalidate-all-prior-admissions"
+                 and decision["scope"]=="historical-selection-only")
+    with tempfile.TemporaryDirectory(prefix=".oci-conflict-adjudication-",dir=args.destination.parent) as directory:
+        root=Path(directory);store=root/"quarantined.sqlite"
+        # Reconstruct the entire quarantined witness from independently
+        # pinned transport plus the original content-addressed vault.
+        replay_replica_witness(SimpleNamespace(**{**vars(args),"destination":store}),checkpoint)
+        snapshot=SimpleNamespace(**{**vars(args),"witness":store})
+        rows,conflict=witness_snapshot(snapshot,checkpoint)
+        facts,identities,blocked=adjudication_facts(args,checkpoint,rows,conflict,root)
+        core.require(all(decision[field]==value for field,value in facts.items())
+                     and decision["selectedObservationHash"] in (args.expected_witness_hash,args.expected_conflict_hash))
+        policy=pin(core.read_regular(args.adjudicator_policy,core.MAX_CHECKPOINT),args.adjudicator_policy_hash)
+        public=core.read_regular(args.adjudicator_public_keys,signatures.MAX_KEYRING)
+        core.require(type(args.adjudicator_signature) is list and 2<=len(args.adjudicator_signature)<=3)
+        sigs=[core.read_regular(path,signatures.MAX_SIGNATURE) for path in args.adjudicator_signature]
+        core.write_exclusive(root/"policy.json",policy);core.write_exclusive(root/"public.gpg",public)
+        signers,keys=signatures.load_policy(core,q.fingerprint,q.checkpoint_pin,
+            SimpleNamespace(signing_policy=root/"policy.json",signing_policy_hash=args.adjudicator_policy_hash,
+                            signing_public_keys=root/"public.gpg"),checkpoint,sorted(blocked))
+        identities=signatures.merge_identities(core,identities,signatures.public_identities(core,keys))
+        signatures.require_separate_identities(core,identities,signers,blocked)
+        paths=[]
+        for i,sig in enumerate(sigs,1):
+            path=root/("signature-%d.sig"%i);core.write_exclusive(path,sig);paths.append(path)
+        signatures.verify_detached(core,keys,signers,raw,paths)
+        core.write_exclusive(root/"decision.json",raw)
+        selected=next(item for item in facts["branches"] if item["observationHash"]==decision["selectedObservationHash"])
+        receipt={"status":"independently_signed_replica_conflict_disposition",
+                 "decisionHash":args.decision_hash,"witnessHash":args.expected_witness_hash,
+                 "conflictHash":args.expected_conflict_hash,"witnessTransportHash":args.transport_hash,
+                 "classification":facts["classification"],"commonHistoryHash":facts["commonHistoryHash"],
+                 "selectedObservationHash":selected["observationHash"],"selectedRouteHash":selected["routeHash"],
+                 "priorReplicaKeys":facts["priorReplicaKeys"],
+                 "oldWitnessRemainsQuarantined":True,"priorAdmissionsImported":False,
+                 "historicalDispositionVerified":True,"newConstitutionalConvergenceRequired":facts["classification"]=="constitutional-divergence",
+                 "newReplicaAdmissionRequired":True,"newAuthorityActivated":False,"writeAuthorityGranted":False,
+                 "distributedExclusivityVerified":False,"externalMandateAuthorityVerified":False}
+        # Preserve both histories in the reconstructed immutable quarantine.
+        # Complete route/package vault and exact transport remain mandatory
+        # independent inputs for re-verification, not a trusted receipt.
+        args.destination.mkdir(mode=0o700)
+        for name in ("quarantined.sqlite","policy.json","public.gpg","decision.json",*[path.name for path in paths]):
+            os.link(root/name,args.destination/name)
+        core.write_exclusive(args.destination/"receipt.json",core.json_bytes(receipt))
+        return receipt
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__);modes=parser.add_subparsers(dest="mode",required=True)
     for mode in ("export-exercises","replay-exercises","adopt-exercises","audit-historical-exercises","verify-archive-exercise","pack-segments","unpack-segments","capacity-report"):
@@ -1709,6 +1843,12 @@ def main():
         if mode=="export-replica-witness":sub.add_argument("--witness",required=True,type=Path)
         else:
             sub.add_argument("--transport",required=True,type=Path);sub.add_argument("--transport-hash",required=True)
+    adjudicate=modes.add_parser("adjudicate-replica-conflict")
+    for name in ("checkpoint","evidence-vault","transport","decision","adjudicator-policy","adjudicator-public-keys","destination"):
+        adjudicate.add_argument("--"+name,required=True,type=Path)
+    for name in ("expected-witness-hash","expected-conflict-hash","transport-hash","decision-hash","adjudicator-policy-hash","mandate-ref"):
+        adjudicate.add_argument("--"+name,required=True)
+    adjudicate.add_argument("--adjudicator-signature",required=True,type=Path,action="append")
     args=parser.parse_args();os.umask(0o077)
     try:
         if args.mode=="verify-timestamp":print(core.json_bytes({"verifiedTimestampUnix":timestamp_verify(args),"historicalKeyValidityProven":False}).decode())
@@ -1724,7 +1864,8 @@ def main():
                     "admit-replica-observation":replica_observation,
                     "compare-replica-observation":lambda a,c:replica_observation(a,c,commit=False),
                     "quarantine-replica-conflict":lambda a,c:replica_observation(a,c,quarantine=True),
-                    "export-replica-witness":export_replica_witness,"replay-replica-witness":replay_replica_witness}[args.mode](args,checkpoint)
+                    "export-replica-witness":export_replica_witness,"replay-replica-witness":replay_replica_witness,
+                    "adjudicate-replica-conflict":adjudicate_replica_conflict}[args.mode](args,checkpoint)
             if args.mode in ("capacity-report","audit-historical-exercises"):core.write_exclusive(args.destination,core.json_bytes(result))
             print(core.json_bytes({"candidateResult":result,"externalAuthorityActivated":False}).decode())
         return 0

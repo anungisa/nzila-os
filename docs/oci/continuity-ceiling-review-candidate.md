@@ -655,3 +655,8 @@ Added local signed read-only replica observation witness with current quorum plu
 ## Portable witness replay and conflict containment
 
 Historical reconciliation 7d81caba passed seven jobs (470 targeted tests). 5412d998 advanced to release candidate for qualification. Added complete historical witness proof replay from hash-addressed package/route vault, exact portable registry reconstruction and independently pinned immutable divergent observation quarantine; freeze further admission, preserve comparison, no automatic winner or unfreeze. Six additional cases (481 targeted inventory). Separate evidence vault required; no global freshness, write authorization, distributed consensus or institutional acceptance. Previous candidate CI must finish before advancing branch.
+
+
+## Independent replica conflict adjudication candidate
+
+5412d998 passed all seven qualification jobs (475 targeted tests). 023a9996 advanced for exact-head qualification. Added independent-quorum disposition of a cryptographically replayed quarantine, exact signed branch/common prefix/selection, conservative panel identity separation and archived prior replica admissions. Five additional cases (486 targeted inventory). Both histories remain preserved and quarantine unchanged; no new witness activation, substantive convergence, distributed writer authority or external mandate acceptance. Prior candidate CI must finish before branch advance.

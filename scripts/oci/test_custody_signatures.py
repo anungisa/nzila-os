@@ -1978,6 +1978,76 @@ class SignatureTests(unittest.TestCase):
         self.assertTrue(result["witnessQuarantined"])
         self.assertEqual(result["conflictHash"],args.observation_hash)
         self.assertEqual(result["verifiedObservationCount"],1)
+    def independent_replica_panel(self,args,keys=None):
+        if keys is None:
+            keys=[]
+            for i in range(3):
+                home=self.dir/("independent-panel-%d"%i);home.mkdir(mode=0o700)
+                self.addCleanup(lambda h=home:subprocess.run(["gpgconf","--homedir",str(h),"--kill","all"],capture_output=True))
+                self.gpg(home,"--pinentry-mode","loopback","--passphrase","","--quick-generate-key",
+                         "panel%d@example.invalid"%i,"rsa2048","sign","1d")
+                key=next(line.split(":")[9] for line in self.gpg(home,"--with-colons","--list-keys").decode().splitlines() if line.startswith("fpr:"))
+                keys.append((key,home))
+        else:keys=[(key,self.homes[key]) for key in keys]
+        keys.sort();public=b"".join(self.gpg(home,"--export",key) for key,home in keys)
+        args.adjudicator_public_keys=self.dir/"independent-panel.gpg";args.adjudicator_public_keys.write_bytes(public)
+        args.adjudicator_policy=self.dir/"independent-panel.json"
+        args.adjudicator_policy.write_bytes(core.json_bytes({"version":"1.0.0","checkpoint":PIN,
+            "signers":[key for key,_ in keys],"publicKeysHash":core.sha(public),"threshold":2}))
+        args.adjudicator_policy_hash=core.sha(args.adjudicator_policy.read_bytes())
+        return keys
+    def sign_replica_adjudication(self,args,decision,keys):
+        args.decision.write_bytes(core.json_bytes(decision));args.decision_hash=core.sha(args.decision.read_bytes())
+        paths=[]
+        for i,(key,home) in enumerate(keys[:2]):
+            path=self.dir/("independent-decision-%d.sig"%i);path.unlink(missing_ok=True)
+            self.gpg(home,"--pinentry-mode","loopback","--passphrase","","--local-user",key+"!","--digest-algo","SHA256",
+                "--output",str(path),"--detach-sign",str(args.decision));paths.append(path)
+        args.adjudicator_signature=paths
+    def replica_adjudication_fixture(self,overlap=False):
+        close,args=self.witness_divergence_fixture();close.replica_observation(args,PIN,quarantine=True)
+        args.expected_conflict_hash=args.observation_hash
+        args.destination=self.dir/"adjudication-transport"
+        result=close.export_replica_witness(args,PIN);args.transport=args.destination;args.transport_hash=result["transportHash"]
+        args.destination=self.dir/"adjudication";args.mandate_ref="independent-mandate"
+        rows,conflict=close.witness_snapshot(args,PIN)
+        facts,_,_=close.adjudication_facts(args,PIN,rows,conflict,self.dir)
+        keys=self.independent_replica_panel(args,self.keys[9:12] if overlap else None)
+        decision={"version":"1.0.0","purpose":"oci-replica-conflict-adjudication","checkpoint":PIN,
+                  "witnessHash":args.expected_witness_hash,"conflictHash":args.expected_conflict_hash,
+                  "witnessTransportHash":args.transport_hash,"adjudicatorPolicyHash":args.adjudicator_policy_hash,
+                  "mandateRef":args.mandate_ref,"incidentRef":"incident-1","authorityRef":"independent-minute",
+                  **facts,"selectedObservationHash":args.expected_witness_hash,
+                  "replicaDisposition":"invalidate-all-prior-admissions","scope":"historical-selection-only"}
+        args.decision=self.dir/"replica-adjudication.json"
+        self.sign_replica_adjudication(args,decision,keys)
+        return close,args,decision,keys
+    def test_replica_adjudication_preserves_quarantine_and_both_histories(self):
+        close,args,decision,_=self.replica_adjudication_fixture();before=args.witness.read_bytes()
+        result=close.adjudicate_replica_conflict(args,PIN)
+        self.assertEqual(result["classification"],"routing-only")
+        self.assertTrue(result["oldWitnessRemainsQuarantined"])
+        self.assertFalse(result["writeAuthorityGranted"])
+        self.assertEqual(args.witness.read_bytes(),before)
+        snapshot=SimpleNamespace(**{**vars(args),"witness":args.destination/"quarantined.sqlite"})
+        rows,conflict=close.witness_snapshot(snapshot,PIN)
+        self.assertEqual(rows[-1][0],args.expected_witness_hash)
+        self.assertEqual(conflict[0],args.expected_conflict_hash)
+    def test_replica_adjudication_competing_governance_panel_refused(self):
+        close,args,_,_=self.replica_adjudication_fixture(overlap=True)
+        with self.assertRaises(ValueError):close.adjudicate_replica_conflict(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_replica_adjudication_changed_common_prefix_refused(self):
+        close,args,decision,keys=self.replica_adjudication_fixture()
+        decision["commonHistoryHash"]="d"*64;self.sign_replica_adjudication(args,decision,keys)
+        with self.assertRaises(ValueError):close.adjudicate_replica_conflict(args,PIN)
+    def test_replica_adjudication_missing_quorum_refused(self):
+        close,args,_,_=self.replica_adjudication_fixture();args.adjudicator_signature=args.adjudicator_signature[:1]
+        with self.assertRaises(ValueError):close.adjudicate_replica_conflict(args,PIN)
+    def test_replica_adjudication_no_implicit_write_authority(self):
+        close,args,decision,keys=self.replica_adjudication_fixture()
+        decision["scope"]="active-writer";self.sign_replica_adjudication(args,decision,keys)
+        with self.assertRaises(ValueError):close.adjudicate_replica_conflict(args,PIN)
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()
