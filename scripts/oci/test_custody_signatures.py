@@ -2493,7 +2493,7 @@ class SignatureTests(unittest.TestCase):
         args.charter_incoming_signature=args.charter_incoming_signature[:1]
         with self.assertRaises(ValueError):close.constitutional_reconvergence(args,PIN)
         self.assertFalse(args.destination.exists())
-    def reconverged_epoch_fixture(self):
+    def reconverged_epoch_fixture(self,bundle=None):
         import base64
         close,args,charter,panel,incoming=self.constitutional_conflict_fixture()
         rows,conflict=close.witness_snapshot(args,PIN)
@@ -2513,8 +2513,20 @@ class SignatureTests(unittest.TestCase):
             key=next(line.split(":")[9] for line in self.gpg(home,"--with-colons","--list-keys").decode().splitlines() if line.startswith("fpr:"))
             fresh.append((key,home))
         public=base64.b64decode(old["recoveryPublicKeys"])+b"".join(self.gpg(home,"--export",key) for key,home in fresh)
+        catalog_hash=core.sha(b"synthetic-new-catalog-commitment")
+        if bundle is not None:
+            public_home=self.dir/"reconverged-archive-public";public_home.mkdir(mode=0o700)
+            self.addCleanup(lambda:subprocess.run(["gpgconf","--homedir",str(public_home),"--kill","all"],capture_output=True))
+            public_file=self.dir/"reconverged-archive-public.gpg"
+            public_file.write_bytes(b"".join(self.gpg(home,"--export",key) for key,home in fresh))
+            self.gpg(public_home,"--import",str(public_file))
+            args.archive=self.dir/"reconverged-archive";args.recovery_home=[home for key,home in sorted(fresh)]
+            q.create(SimpleNamespace(recipient=sorted(key for key,_ in fresh),bundle=bundle,checkpoint=self.checkpoint,
+                destination=args.archive,gpg_home=public_home),PIN)
+            catalog_hash=core.sha((args.archive/"catalog.json").read_bytes())
+            bundle.unlink()
         record={**old,"generation":old["generation"]+1,"previousRecordHash":prior["custodyHead"],
-                "catalogHash":core.sha(b"synthetic-new-catalog-commitment"),"keys":sorted(key for key,_ in fresh),
+                "catalogHash":catalog_hash,"keys":sorted(key for key,_ in fresh),
                 "retiredKeys":sorted(set(old["keys"])|set(old["retiredKeys"])),"change":"full_rotation",
                 "authorityRef":"new-recovery-custody","recoveryPublicKeys":base64.b64encode(public).decode("ascii")}
         raw=core.json_bytes(record);head=core.sha(raw);(history/(head+".json")).write_bytes(raw)
@@ -2574,6 +2586,47 @@ class SignatureTests(unittest.TestCase):
     def test_reconverged_epoch_missing_incoming_boundary_quorum_refused(self):
         close,args,_,_,_=self.reconverged_epoch_fixture();args.epoch_incoming_signature=args.epoch_incoming_signature[:1]
         with self.assertRaises(ValueError):close.create_reconverged_epoch(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def reconverged_archive_fixture(self):
+        import base64
+        from unittest.mock import patch
+        payload=b"synthetic reconverged disconnected archive"
+        manifest={"version":"1.0.0","institutionId":"fictional","workbookId":"workbook",
+                  "entries":[{"path":"readme.txt","kind":"readme","byteLength":len(payload),"sha256":core.sha(payload)}]}
+        packed=["1.0.0","manifest","1.0.0","fictional","workbook",[["readme.txt","readme",len(payload),core.sha(payload)]]]
+        checkpoint={**PIN,"manifestHash":core.sha(json.dumps(packed,separators=(",",":")).encode())}
+        patcher=patch.dict(globals(),{"PIN":checkpoint});patcher.start();self.addCleanup(patcher.stop)
+        self.p["checkpoint"]=checkpoint;self.r["checkpoint"]=checkpoint;self.save()
+        bundle=self.dir/"reconverged-bundle.json"
+        bundle.write_bytes(core.json_bytes({"manifest":manifest,"payloads":[{"path":"readme.txt",
+                    "base64":base64.b64encode(payload).decode("ascii")}]}))
+        close,args,_,panel,incoming=self.reconverged_epoch_fixture(bundle=bundle)
+        args.exercise_id=core.sha(b"independent-synthetic-exercise-id");args.exercise_ref="offline-exercise-1"
+        args.destination=self.dir/"recovery-exercise"
+        return close,args,panel,incoming
+    def test_reconverged_actual_archive_exercise_and_dual_review(self):
+        close,args,panel,incoming=self.reconverged_archive_fixture()
+        result=close.reconverged_recovery_exercise(args,PIN)
+        self.assertEqual(result["verifiedPairCount"],3);self.assertTrue(result["actualDecryptionVerified"])
+        self.assertFalse(result["dualQuorumReviewVerified"]);self.assertFalse(result["writeAuthorityGranted"])
+        args.exercise_report=args.destination/"exercise.json";args.exercise_report_hash=result["exerciseHash"]
+        for role,group in (("panel",panel),("incoming",incoming)):
+            paths=[]
+            for i,(key,home) in enumerate(group[:2]):
+                path=self.dir/("exercise-review-%s-%d.sig"%(role,i))
+                self.gpg(home,"--pinentry-mode","loopback","--passphrase","","--local-user",key+"!","--digest-algo","SHA256",
+                         "--output",str(path),"--detach-sign",str(args.exercise_report));paths.append(path)
+            setattr(args,"exercise_"+role+"_signature",paths)
+        args.destination=self.dir/"reviewed-recovery-exercise"
+        reviewed=close.reconverged_recovery_exercise(args,PIN,review=True)
+        self.assertTrue(reviewed["dualQuorumReviewVerified"])
+        self.assertEqual(reviewed["exerciseHash"],result["exerciseHash"])
+        self.assertFalse(reviewed["independentHumanCustodyVerified"])
+        self.assertFalse(reviewed["externalAuthorityActivated"])
+    def test_reconverged_archive_changed_ciphertext_refused(self):
+        close,args,_,_=self.reconverged_archive_fixture()
+        path=args.archive/"pair-1.gpg";path.write_bytes(path.read_bytes()+b"changed")
+        with self.assertRaises(ValueError):close.reconverged_recovery_exercise(args,PIN)
         self.assertFalse(args.destination.exists())
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")

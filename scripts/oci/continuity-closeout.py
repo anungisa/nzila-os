@@ -2107,6 +2107,96 @@ def create_reconverged_epoch(args,checkpoint):
         return receipt
 
 
+def reconverged_recovery_exercise(args,checkpoint,review=False):
+    """Local offline exercise only; no operational access or private-key export."""
+    core.require(core.ref(args.exercise_ref) and core.digest(args.exercise_id) and args.exercise_id!=journal.ZERO)
+    core.require(type(args.recovery_home) is list and len(args.recovery_home)==3)
+    homes=[path.resolve(strict=True) for path in args.recovery_home]
+    core.require(len(set(homes))==3 and all(core.stat.S_ISDIR(path.lstat().st_mode) for path in args.recovery_home))
+    with tempfile.TemporaryDirectory(prefix=".oci-reconverged-recovery-",dir=args.destination.parent) as directory:
+        root=Path(directory);dossier=root/"epoch"
+        create_reconverged_epoch(SimpleNamespace(**{**vars(args),"destination":dossier}),checkpoint)
+        boundary=core.parse_json(pin(core.read_regular(dossier/"epoch-boundary.json",core.MAX_CHECKPOINT),args.epoch_boundary_hash))
+        custody_hash=boundary["custodyHead"]
+        record=q.read_pinned_record(dossier/"genesis"/"history"/(custody_hash+".json"),custody_hash,checkpoint)
+        core.require(record["version"]=="2.0.0" and record["change"]=="full_rotation")
+        state=journal.inspect(core,dossier/"epoch.sqlite",args.epoch_genesis_hash,q.checkpoint_pin(checkpoint),
+                              args.incoming_policy_hash,q.history_commitment)
+        core.require(state["sequence"]==1 and state["record"]["custodyHead"]==custody_hash)
+        # Snapshot only the public catalog and encrypted pair files. Never
+        # copy a custodian home or retain recovered plaintext in the dossier.
+        archive=root/"archive";archive.mkdir(mode=0o700)
+        core.require_directory(args.archive,{"catalog.json","pair-0.gpg","pair-1.gpg","pair-2.gpg"})
+        catalog_raw=pin(core.read_regular(args.archive/"catalog.json",q.MAX_CATALOG),record["catalogHash"])
+        catalog=core.parse_json(catalog_raw);pairs=q.inspect_catalog(catalog,checkpoint)
+        core.require(catalog["keys"]==record["keys"])
+        for pair in pairs:
+            cipher=pin(core.read_regular(args.archive/pair["path"],q.MAX_OUTER),pair["outerHash"])
+            core.write_exclusive(archive/pair["path"],cipher)
+        core.write_exclusive(archive/"catalog.json",catalog_raw)
+        q.inspect_archive(archive,record["catalogHash"],checkpoint)
+        # Homes are supplied in catalog-key order. GnuPG must report the
+        # exact recipient fingerprint, successful MDC and decryption on
+        # both layers. Separate directories do not prove separate humans.
+        by_key=dict(zip(record["keys"],homes));results=[];bundle_hash=None
+        for pair in pairs:
+            cipher=pin(core.read_regular(archive/pair["path"],q.MAX_OUTER),pair["outerHash"])
+            inner=q.with_cipher(cipher,by_key[pair["outer"]],pair["outer"],False,core.MAX_CIPHERTEXT)
+            pin(inner,pair["innerHash"])
+            raw=q.with_cipher(inner,by_key[pair["inner"]],pair["inner"],False,core.MAX_BUNDLE)
+            manifest,decoded,manifest_hash,total=core.verify(core.parse_json(raw),checkpoint)
+            actual=core.sha(raw)
+            if bundle_hash is None:bundle_hash=actual
+            core.require(bundle_hash==actual and manifest_hash==checkpoint["manifestHash"])
+            results.append({"index":pair["index"],"inner":pair["inner"],"outer":pair["outer"],
+                            "outerHash":pair["outerHash"],"innerHash":pair["innerHash"],
+                            "bundleHash":actual,"manifestHash":manifest_hash,
+                            "verifiedEntryCount":len(decoded),"verifiedPayloadBytes":total})
+            del raw,decoded,manifest,inner,cipher
+        exercise={"version":"1.0.0","purpose":"oci-reconverged-recovery-exercise","checkpoint":q.checkpoint_pin(checkpoint),
+                  "reconvergenceHash":args.charter_hash,"epochHash":args.epoch_boundary_hash,
+                  "genesisHash":args.epoch_genesis_hash,"custodyHash":custody_hash,
+                  "catalogHash":record["catalogHash"],"exerciseId":args.exercise_id,"exerciseRef":args.exercise_ref,
+                  "pairs":results,"scope":"local-three-pair-archive-verification-only"}
+        exercise_raw=core.json_bytes(exercise);core.write_exclusive(root/"exercise.json",exercise_raw)
+        if review:
+            # Reperform every decryption; a previously signed assertion is
+            # not a substitute for recovery or the separately pinned report.
+            pinned=pin(core.read_regular(args.exercise_report,core.MAX_CHECKPOINT),args.exercise_report_hash)
+            core.require(pinned==exercise_raw)
+            reconvergence=dossier/"reconvergence"
+            for role,policy,public,policy_hash,paths in (
+                ("panel",reconvergence/"adjudication"/"policy.json",reconvergence/"adjudication"/"public.gpg",
+                 args.adjudicator_policy_hash,args.exercise_panel_signature),
+                ("incoming",reconvergence/"incoming-policy.json",reconvergence/"incoming-public.gpg",
+                 args.incoming_policy_hash,args.exercise_incoming_signature)):
+                signers,keys=signatures.load_policy(core,q.fingerprint,q.checkpoint_pin,
+                    SimpleNamespace(signing_policy=policy,signing_policy_hash=policy_hash,signing_public_keys=public),
+                    checkpoint,record["keys"])
+                core.require(type(paths) is list and 2<=len(paths)<=3)
+                copied=[]
+                for i,path in enumerate(paths,1):
+                    target=root/("%s-exercise-%d.sig"%(role,i))
+                    core.write_exclusive(target,core.read_regular(path,signatures.MAX_SIGNATURE));copied.append(target)
+                signatures.verify_detached(core,keys,signers,exercise_raw,copied)
+        receipt={"status":"reviewed_local_recovery_exercise" if review else "local_recovery_exercise_candidate",
+                 "exerciseHash":core.sha(exercise_raw),"epochHash":args.epoch_boundary_hash,
+                 "genesisHash":args.epoch_genesis_hash,"verifiedPairCount":len(results),
+                 "archiveCiphertextVerified":True,"actualDecryptionVerified":True,
+                 "restoredPayloadManifestVerified":True,"dualQuorumReviewVerified":review,
+                 "independentHumanCustodyVerified":False,"externalFreshnessVerified":False,
+                 "disconnectedOperatingCapabilityVerified":False,"semanticRestorationVerified":False,
+                 "plaintextRetainedInDossier":False,"writeAuthorityGranted":False,"externalAuthorityActivated":False}
+        args.destination.mkdir(mode=0o700)
+        try:
+            for name,path in tree_files(root):
+                target=args.destination/name;target.parent.mkdir(mode=0o700,parents=True,exist_ok=True);os.link(path,target)
+            core.write_exclusive(args.destination/"receipt.json",core.json_bytes(receipt))
+        except BaseException:
+            shutil.rmtree(args.destination);raise
+        return receipt
+
+
 def create_successor_witness(args,checkpoint):
     """First post-adjudication routing-only witness succession.
 
@@ -2517,14 +2607,14 @@ def main():
         if mode=="export-replica-witness":sub.add_argument("--witness",required=True,type=Path)
         else:
             sub.add_argument("--transport",required=True,type=Path);sub.add_argument("--transport-hash",required=True)
-    for mode in ("adjudicate-replica-conflict","create-successor-witness","export-successor-witness","replay-successor-witness","adjudicate-successor-conflict","constitutional-reconvergence","create-reconverged-epoch"):
+    for mode in ("adjudicate-replica-conflict","create-successor-witness","export-successor-witness","replay-successor-witness","adjudicate-successor-conflict","constitutional-reconvergence","create-reconverged-epoch","exercise-reconverged-recovery","review-reconverged-recovery"):
         adjudicate=modes.add_parser(mode)
         for name in ("checkpoint","evidence-vault","transport","decision","adjudicator-policy","adjudicator-public-keys","destination"):
             adjudicate.add_argument("--"+name,required=True,type=Path)
         for name in ("expected-witness-hash","expected-conflict-hash","transport-hash","decision-hash","adjudicator-policy-hash","mandate-ref"):
             adjudicate.add_argument("--"+name,required=True)
         adjudicate.add_argument("--adjudicator-signature",required=True,type=Path,action="append")
-        if mode not in ("adjudicate-replica-conflict","constitutional-reconvergence","create-reconverged-epoch"):
+        if mode not in ("adjudicate-replica-conflict","constitutional-reconvergence","create-reconverged-epoch","exercise-reconverged-recovery","review-reconverged-recovery"):
             for name in ("succession","genesis-observation","genesis-governance-proof","genesis-replica-public","genesis-replica-signature"):
                 adjudicate.add_argument("--"+name,required=True,type=Path)
             for name in ("succession-hash","genesis-observation-hash"):adjudicate.add_argument("--"+name,required=True)
@@ -2541,17 +2631,27 @@ def main():
             for name in ("next-decision-hash","next-adjudicator-policy-hash","next-mandate-ref"):
                 adjudicate.add_argument("--"+name,required=True)
             adjudicate.add_argument("--next-adjudicator-signature",required=True,type=Path,action="append")
-        if mode in ("constitutional-reconvergence","create-reconverged-epoch"):
+        if mode in ("constitutional-reconvergence","create-reconverged-epoch","exercise-reconverged-recovery","review-reconverged-recovery"):
             for name in ("charter","incoming-policy","incoming-public-keys","left-registry","left-registry-proof","right-registry","right-registry-proof"):
                 adjudicate.add_argument("--"+name,required=True,type=Path)
             for name in ("charter-hash","incoming-policy-hash","left-registry-hash","right-registry-hash"):
                 adjudicate.add_argument("--"+name,required=True)
             for name in ("charter-panel-signature","charter-incoming-signature"):
                 adjudicate.add_argument("--"+name,required=True,type=Path,action="append")
-        if mode=="create-reconverged-epoch":
+        if mode in ("create-reconverged-epoch","exercise-reconverged-recovery","review-reconverged-recovery"):
             for name in ("epoch-boundary","epoch-genesis"):adjudicate.add_argument("--"+name,required=True,type=Path)
             for name in ("epoch-boundary-hash","epoch-genesis-hash"):adjudicate.add_argument("--"+name,required=True)
             for name in ("epoch-panel-signature","epoch-incoming-signature"):adjudicate.add_argument("--"+name,required=True,type=Path,action="append")
+        if mode in ("exercise-reconverged-recovery","review-reconverged-recovery"):
+            adjudicate.add_argument("--archive",required=True,type=Path)
+            adjudicate.add_argument("--recovery-home",required=True,type=Path,action="append",
+                                    help="Three local GnuPG homes in sorted catalog-key order")
+            for name in ("exercise-id","exercise-ref"):adjudicate.add_argument("--"+name,required=True)
+        if mode=="review-reconverged-recovery":
+            adjudicate.add_argument("--exercise-report",required=True,type=Path)
+            adjudicate.add_argument("--exercise-report-hash",required=True)
+            for name in ("exercise-panel-signature","exercise-incoming-signature"):
+                adjudicate.add_argument("--"+name,required=True,type=Path,action="append")
     for mode in ("create-recursive-successor","export-recursive-successor","replay-recursive-successor"):
         sub=modes.add_parser(mode)
         for name in ("checkpoint","evidence-vault","chain","destination"):
@@ -2577,6 +2677,8 @@ def main():
                     "adjudicate-replica-conflict":adjudicate_replica_conflict,"create-successor-witness":create_successor_witness,
                     "export-successor-witness":export_successor_witness,"replay-successor-witness":replay_successor_witness,
                     "adjudicate-successor-conflict":adjudicate_successor_conflict,"constitutional-reconvergence":constitutional_reconvergence,"create-reconverged-epoch":create_reconverged_epoch,
+                    "exercise-reconverged-recovery":reconverged_recovery_exercise,
+                    "review-reconverged-recovery":lambda a,c:reconverged_recovery_exercise(a,c,review=True),
                     "create-recursive-successor":lambda a,c:recursive_chain_operation(a,c,"create"),
                     "export-recursive-successor":lambda a,c:recursive_chain_operation(a,c,"export"),
                     "replay-recursive-successor":lambda a,c:recursive_chain_operation(a,c,"replay")}[args.mode](args,checkpoint)
