@@ -262,7 +262,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           mkdir -p artifacts/oci-custody-signatures
           python3 -I scripts/oci/test_custody_signatures.py -v 2>&1 | tee artifacts/oci-custody-signatures/tests.txt
-          grep -E '^Ran 118 tests? in ' artifacts/oci-custody-signatures/tests.txt
+          grep -E '^Ran 124 tests? in ' artifacts/oci-custody-signatures/tests.txt
           grep -Fx 'OK' artifacts/oci-custody-signatures/tests.txt
           printf '%s\n' "$EXPECTED_SHA" > artifacts/oci-custody-signatures/source-sha.txt
       - uses: actions/upload-artifact@v4

@@ -589,3 +589,8 @@ At 423791bd all seven targeted jobs passed (386 OCI tests). Dedicated epoch expo
 ## C01.5 — continuous epoch fingerprint retirement
 
 At 884a93f7 all seven targeted jobs passed (394 OCI tests). Epoch journal reconstructs active, reserved and cumulatively retired fingerprint sets at append and replay, including ordinary succession, emergency activation, abandoned/revoked/expired reservations and custody retirements. Prevents new policy hash or cross-role recovery bypass. Six additional real GnuPG integration cases (400 targeted inventory). Legacy non-epoch journal remains unchanged; primary fingerprint equality only, subkey aliases and historical-time proof remain outstanding. No production activation or waiver.
+
+
+## C01.5 — known public-key identity equivalence
+
+At 764eff19 dedicated 118-case signature qualification passed; inherited governance jobs still running at preparation. GnuPG public-only keygrip and primary/subkey ownership inventory, all declared signer presence, cross-bundle alias and reparenting refusal, known cross-role checks during epoch replay and recipient encryption. Six new cases (406 targeted inventory), including real recovery subkey of a signer and deterministic collision cases. Missing historical recovery public material and pre-epoch aliases outside supplied rings are not proven distinct; complete signed identity evidence, historical-time proof and independent acceptance remain open. No production change or waiver.

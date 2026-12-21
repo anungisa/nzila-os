@@ -716,3 +716,29 @@ be replaced, and a selected key retired in any disclosed branch is refused.
 Only declared primary fingerprint equality is enforced; cross-primary/subkey
 alias detection, historical-time proof and independent authorization remain
 outstanding.
+
+
+## Public key identity and alias controls (candidate)
+
+Signing policy verification imports only bounded public key material in an
+isolated GnuPG home and derives primary/subkey ownership and keygrips using
+machine-readable listings. All declared primary signers must be present.
+Duplicate underlying keygrips under different fingerprints or owners,
+reparented subkeys and inconsistent mappings are refused across role
+bundles. A recovery fingerprint known to be a signing primary's subkey
+cannot count as independent custody. Epoch replay cumulatively merges
+identity metadata from each policy-bound public ring and checks known
+retired/governance identities against new signing and recovery assignments.
+Recipient encryption merges its public ring with the current signing ring
+and refuses known equivalent recipient/governance/recovery identities.
+No new cryptographic primitive; GnuPG keygrip is a local public-key
+equivalence identifier, not a signature or authority proof.
+
+Coverage is intentionally limited to public metadata actually retained in
+the supplied policy/recipient rings. Historical recovery records contain
+fingerprints only, so unknown recovery material and pre-epoch aliases
+absent from the epoch's rings are not cryptographically proven distinct.
+Complete independently pinned historical recovery public-key inventories
+and charter-bound identity commitments remain required. Keygrips do not
+prove separate human custodians. No historical-time or revocation freshness
+proof is implied.

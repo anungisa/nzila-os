@@ -1,11 +1,16 @@
 """Institution-owned local custody publication journal; trusted local filesystem only."""
 import base64
+import importlib.util
 import json
 import re
 import os
 from pathlib import Path
 import sqlite3
 import stat
+
+# Load the reviewed sibling even when the CLI runs in isolated mode.
+_identity_spec=importlib.util.spec_from_file_location("oci_epoch_identities",Path(__file__).resolve().with_name("custody_signatures.py"))
+_identity=importlib.util.module_from_spec(_identity_spec);_identity_spec.loader.exec_module(_identity)
 
 ZERO = "0"*64
 MAX_EVENTS = 1000
@@ -270,6 +275,7 @@ def check_epoch_event(core,epoch,record,digest,inventory,previous_inventory,evid
         return raw
     core.require(core.sha(decode("publication.json",core.MAX_CHECKPOINT))==digest)
     role_keys={}
+    identities=() if prior is None else prior["identities"]
     for role,expected in roles.items():
         raw=decode(role+"/policy.json",core.MAX_CHECKPOINT)
         core.require(core.sha(raw)==expected)
@@ -278,7 +284,12 @@ def check_epoch_event(core,epoch,record,digest,inventory,previous_inventory,evid
         core.require(type(keys) is list and len(keys)==3
                      and all(type(x) is str and re.fullmatch(r"[0-9A-F]{40}",x) for x in keys)
                      and len(set(keys))==3 and not set(keys).intersection(blocked))
+        public=decode(role+"/public.gpg",_identity.MAX_KEYRING)
+        core.require(core.sha(public)==policy.get("publicKeysHash"))
+        identities=_identity.merge_identities(core,identities,_identity.public_identities(core,public))
+        _identity.identity_owners(core,identities,keys,require_primary=True)
         role_keys[role]=set(keys)
+    _identity.require_separate_identities(core,identities,set().union(*role_keys.values()),blocked)
     current=role_keys["current"]
     # Reserve emergency and successor fingerprints only for the exact
     # registered mandate. Once abandoned, expired, revoked or consumed,
@@ -341,10 +352,13 @@ def check_epoch_event(core,epoch,record,digest,inventory,previous_inventory,evid
         core.require(type(keys) is list and len(keys)==3
                      and all(type(x) is str and re.fullmatch(r"[0-9A-F]{40}",x) for x in keys)
                      and not set(keys).intersection(recovery_blocked))
+        _identity.require_separate_identities(core,identities,keys,recovery_blocked)
         if item==record["custodyHead"]:
             core.require(not set(keys).intersection(custody_retired))
+            _identity.require_separate_identities(core,identities,keys,custody_retired)
     retired.update(custody_retired)
-    return {"active":current,"reserved":reserved,"retired":retired}
+    _identity.require_separate_identities(core,identities,current|reserved_keys,retired)
+    return {"active":current,"reserved":reserved,"retired":retired,"identities":identities}
 
 
 def read_current(core,conn,expected,checkpoint,policy,commitment):

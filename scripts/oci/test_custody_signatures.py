@@ -1067,6 +1067,36 @@ class SignatureTests(unittest.TestCase):
         state=q.custody_publication.inspect(core,store,anchor,PIN,args.new_policy_hash,q.history_commitment)
         self.assertEqual(state["epochKeys"]["reserved"]["emergency"],set(self.keys[12:15]))
         self.assertFalse(set(self.keys[12:18]).intersection(state["epochKeys"]["retired"]))
+    def test_identity_inventory_real_public_keys(self):
+        entries=q.custody_signatures.public_identities(core,self.public)
+        self.assertEqual({finger for owner,finger,grip in entries},set(self.keys))
+        self.assertEqual(len({grip for owner,finger,grip in entries}),len(self.keys))
+    def test_identity_missing_declared_third_key_refused(self):
+        public=b"".join(self.gpg(self.homes[k],"--export",k) for k in self.keys[:2])
+        self.pub.write_bytes(public);self.p["publicKeysHash"]=core.sha(public)
+        self.save();self.sign(self.keys[:2])
+        with self.assertRaises(ValueError):self.verify()
+    def test_identity_alias_same_keygrip_distinct_fingerprints_refused(self):
+        first=("A"*40,"A"*40,"B"*40);second=("C"*40,"C"*40,"B"*40)
+        with self.assertRaises(ValueError):q.custody_signatures.merge_identities(core,[first],[second])
+    def test_identity_subkey_reparenting_refused(self):
+        a=("A"*40,"A"*40,"B"*40);b=("C"*40,"C"*40,"D"*40)
+        with self.assertRaises(ValueError):
+            q.custody_signatures.merge_identities(core,[a,("A"*40,"E"*40,"F"*40)],
+                                                  [b,("C"*40,"E"*40,"F"*40)])
+    def test_identity_real_recovery_subkey_of_signer_refused(self):
+        key=self.keys[0];home=self.homes[key]
+        self.gpg(home,"--pinentry-mode","loopback","--passphrase","","--quick-add-key",key,"rsa2048","encr","1d")
+        lines=self.gpg(home,"--with-colons","--fingerprint","--fingerprint","--list-keys").decode().splitlines()
+        fingerprints=[line.split(":")[9] for line in lines if line.startswith("fpr:")]
+        subkey=fingerprints[-1];self.assertNotEqual(subkey,key)
+        public=self.public+self.gpg(home,"--export",key)
+        self.pub.write_bytes(public);self.p["publicKeysHash"]=core.sha(public)
+        self.save();self.sign(self.keys[:2])
+        with self.assertRaises(ValueError):self.verify([subkey,*RECOVERY[:2]])
+    def test_identity_unknown_fingerprint_not_claimed_equivalent(self):
+        inventory=q.custody_signatures.public_identities(core,self.public)
+        self.assertEqual(q.custody_signatures.identity_owners(core,inventory,RECOVERY),set(RECOVERY))
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()

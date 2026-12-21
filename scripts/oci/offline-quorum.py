@@ -715,7 +715,7 @@ def release_decision(args,checkpoint,encrypt=False):
         else:
             core.require(set(actions)=={"grant"} and actions["grant"][2]==raw)
             if encrypt:
-                encrypt_release_bytes(args,checkpoint,decision,raw,proof,transport_files)
+                encrypt_release_bytes(args,checkpoint,decision,raw,proof,transport_files,keys,signers,lineage["recoveryKeys"])
             conn.commit()
             print("Local release authorization is registered, current and not revoked. No disclosure performed.")
             return
@@ -731,10 +731,14 @@ def release_decision(args,checkpoint,encrypt=False):
         conn.close()
 
 
-def encrypt_release_bytes(args,checkpoint,decision,raw,proof,files):
+def encrypt_release_bytes(args,checkpoint,decision,raw,proof,files,signing_public,signers,recovery_keys):
     """Called only inside the current-grant inspection transaction."""
     key=decision["recipientKey"]
     public=core.read_regular(args.recipient_public_key,custody_signatures.MAX_KEYRING)
+    identities=custody_signatures.merge_identities(core,custody_signatures.public_identities(core,public),
+                   custody_signatures.public_identities(core,signing_public))
+    custody_signatures.identity_owners(core,identities,[key],require_primary=True)
+    custody_signatures.require_separate_identities(core,identities,[key],set(signers)|set(recovery_keys))
     # Fixed bounded envelope. The signed grant binds the complete transport;
     # proof accompanies it but does not establish external revocation freshness.
     payload=core.json_bytes({"version":"1.0.0","purpose":"oci-encrypted-release",
