@@ -1,3 +1,4 @@
+import { RETENTION_PRIMARY_EXECUTOR } from '@/db/auth/retention-primary-roles'
 /**
  * Authority store — platform identity integration.
  *
@@ -166,7 +167,7 @@ export function compileAuthorityMembershipReaderSql(options: { ordinaryRole?: st
     $auth$;
     ALTER FUNCTION user_management.ue_authority_membership_rows(uuid, text[]) OWNER TO ${q(reader)};
     REVOKE ALL ON FUNCTION user_management.ue_authority_membership_rows(uuid, text[]) FROM PUBLIC;
-    GRANT EXECUTE ON FUNCTION user_management.ue_authority_membership_rows(uuid, text[]) TO ${q(ordinary)};
+    GRANT EXECUTE ON FUNCTION user_management.ue_authority_membership_rows(uuid, text[]) TO ${q(ordinary)},${q(RETENTION_PRIMARY_EXECUTOR)};
     REVOKE CREATE ON SCHEMA user_management FROM ${q(reader)};
   `
 }

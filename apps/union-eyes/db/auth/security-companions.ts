@@ -1,3 +1,13 @@
+import { compileBranchReportingAuthoritySql, BRANCH_REPORTING_CATALOG_QUERY, branchReportingAuthorityViolations, BRANCH_REPORTING_SCOPE } from './branch-reporting-authority'
+import { compileDocumentCopyCustodyAuthoritySql } from './document-copy-custody'
+import { DOCUMENT_COPY_CUSTODY_CATALOG_QUERY, DOCUMENT_COPY_PUBLIC_SCOPE, documentCopyCustodyViolations } from './document-copy-inspector'
+import { compileRetentionPrimaryAuthoritySql, compileRetentionPrimaryForTables, inspectRetentionPrimaryForTables, RETENTION_PRIMARY_SCOPE, RETENTION_PRIMARY_CATALOG_QUERY, retentionPrimaryAuthorityViolations } from './retention-primary-disposition'
+import { compileAdoptedCriticalInstrumentSql, ADOPTED_CRITICAL_INSTRUMENT_CATALOG_QUERY, adoptedCriticalInstrumentViolations } from './adopted-critical-instrument-authority'
+import { INSTITUTION_EXIT_COMPANION } from './institution-exit-companion'
+import { compilePrivacyNoticeDeliveryAuthoritySql, PRIVACY_NOTICE_DELIVERY_SCOPE, PRIVACY_NOTICE_DELIVERY_CATALOG_QUERY, privacyNoticeDeliveryViolations } from './privacy-notice-delivery'
+import { compileNarSigningCurrentAuthoritySql, NAR_SIGNING_CURRENT_READER_COLUMNS, NAR_SIGNING_CURRENT_CATALOG_QUERY, narSigningCurrentAuthorityViolations } from './nar-signing-current-authority'
+import { compileTenantExitAuthoritySql, TENANT_EXIT_AUTHORITY_READER_COLUMNS, TENANT_EXIT_AUTHORITY_AUTHORITY_SCOPE, TENANT_EXIT_AUTHORITY_AUTHORITY_CATALOG_QUERY, tenantExitAuthorityViolations } from './tenant-exit-runtime-authority'
+import { compilePrivateAuthorTransitionSql, PRIVATE_AUTHOR_SCOPE, PRIVATE_AUTHOR_CATALOG_QUERY, privateAuthorTransitionViolations } from './private-author-transition'
 import { compileInstrumentApprovalAuthoritySql, INSTRUMENT_APPROVAL_AUTHORITY_CATALOG_QUERY, INSTRUMENT_APPROVAL_READER_COLUMNS, INSTRUMENT_APPROVAL_AUTHORITY_SCOPE, instrumentApprovalAuthorityViolations } from './instrument-approval-authority'
 import { compileCanonicalAuditFamilySql, CANONICAL_AUDIT_FAMILY_CATALOG_QUERY, canonicalAuditFamilyViolations } from './canonical-audit-head-authority'
 import {compileHandoffPacketJsonSql,HANDOFF_PACKET_JSON_CATALOG_QUERY,handoffPacketJsonViolations} from './handoff-packet-json-source'
@@ -51,12 +61,21 @@ export interface SecurityCompanionInspectionContext {
   completeSource?: CompleteCompanionSourceContext
 }
 
+export interface SecurityCompanionSourceTable {
+  name: string
+  columns?: readonly { name: string; type: string; notNull: boolean; generated?: boolean; sourceOwnedExtension?: string; sourceProfile?: string }[]
+  foreignKeys?: readonly { column: string; table: string; referencedColumn: string; constraintColumns?: readonly { column: string; referencedColumn: string }[] }[]
+}
 export interface SecurityCompanion {
   id: string
   source: string
   kind: 'FUNCTIONS' | 'POLICY_ONLY'
   compile: () => string
+  /** Bind relation-specific grants and policies to current constructor source, never a target catalogue. */
+  compileForTables?: (tables: readonly SecurityCompanionSourceTable[]) => string
+  policyTablesForTables?: (tables: readonly SecurityCompanionSourceTable[]) => readonly string[]
   catalogQuery: string
+  inspectForTables?: (rows: Record<string, unknown>[], tables: readonly SecurityCompanionSourceTable[]) => string[] | Promise<string[]>
   inspect: (rows: Record<string, unknown>[], context?: SecurityCompanionInspectionContext) => string[] | Promise<string[]>
   requiredTables?: readonly string[]
   policyTables?: readonly string[]
@@ -76,10 +95,19 @@ export const SECURITY_COMPANIONS: readonly SecurityCompanion[] = [
   { id:'proof-recovery-authority',source:source('decision-proof-recovery-authority'),kind:'FUNCTIONS',compile:compileDecisionProofRecoveryAuthoritySql,catalogQuery:PROOF_RECOVERY_AUTHORITY_CATALOG_QUERY,inspect:decisionProofRecoveryAuthorityViolations,requiredTables:PROOF_RECOVERY_AUTHORITY_TABLES,policyTables:PROOF_RECOVERY_AUTHORITY_SCOPE },
   { id:'proof-recovery-storage',source:source('decision-proof-recovery-storage'),kind:'POLICY_ONLY',compile:compileProofRecoveryStorageSql,catalogQuery:PROOF_RECOVERY_STORAGE_CATALOG_QUERY,inspect:proofRecoveryStorageViolations,requiredTables:PROOF_RECOVERY_TABLES,policyTables:PROOF_RECOVERY_STORAGE_SCOPE },
   { id:'instrument-current-approval',source:source('instrument-approval-authority'),kind:'FUNCTIONS',compile:compileInstrumentApprovalAuthoritySql,catalogQuery:INSTRUMENT_APPROVAL_AUTHORITY_CATALOG_QUERY,inspect:instrumentApprovalAuthorityViolations,requiredTables:Object.keys(INSTRUMENT_APPROVAL_READER_COLUMNS),policyTables:INSTRUMENT_APPROVAL_AUTHORITY_SCOPE },
+  {id:'adopted-critical-instrument',source:source('adopted-critical-instrument-authority'),kind:'FUNCTIONS',compile:compileAdoptedCriticalInstrumentSql,catalogQuery:ADOPTED_CRITICAL_INSTRUMENT_CATALOG_QUERY,inspect:adoptedCriticalInstrumentViolations,requiredTables:Object.keys(INSTRUMENT_APPROVAL_READER_COLUMNS),policyTables:INSTRUMENT_APPROVAL_AUTHORITY_SCOPE},
   { id:'trusteeship-current-approval',source:source('trusteeship-approval-authority'),kind:'FUNCTIONS',compile:compileTrusteeshipApprovalAuthoritySql,catalogQuery:TRUSTEESHIP_APPROVAL_AUTHORITY_CATALOG_QUERY,inspect:trusteeshipApprovalAuthorityViolations,requiredTables:Object.keys(TRUSTEESHIP_APPROVAL_READER_COLUMNS),policyTables:TRUSTEESHIP_APPROVAL_AUTHORITY_SCOPE },
   { id:'exit-portability-privacy',source:source('tenant-exit-portability-privacy'),kind:'FUNCTIONS',compile:compileExitPortabilityPrivacySql,catalogQuery:EXIT_PORTABILITY_PRIVACY_CATALOG_QUERY,inspect:exitPortabilityPrivacyViolations,requiredTables:['ue_governance_instrument_versions','ue_authority_approval_requests',...PROOF_RECOVERY_TABLES],policyTables:EXIT_PORTABILITY_PRIVATE_SCOPE },
+  {id:'privacy-notice-delivery',source:source('privacy-notice-delivery'),kind:'FUNCTIONS',compile:compilePrivacyNoticeDeliveryAuthoritySql,catalogQuery:PRIVACY_NOTICE_DELIVERY_CATALOG_QUERY,inspect:privacyNoticeDeliveryViolations,requiredTables:['ue_privacy_notice_deliveries','ue_privacy_incident_notices','ue_operational_incidents'],policyTables:PRIVACY_NOTICE_DELIVERY_SCOPE},
   { id:'privacy-notice-parent',source:source('privacy-notice-parent-authority'),kind:'POLICY_ONLY',compile:compilePrivacyNoticeParentAuthoritySql,catalogQuery:PRIVACY_NOTICE_PARENT_CATALOG_QUERY,inspect:privacyNoticeParentAuthorityViolations,requiredTables:['ue_privacy_incident_notices','ue_operational_incidents'],policyTables:PRIVACY_NOTICE_PARENT_SCOPE },
   { id:'privacy-notice-audit',source:source('privacy-notice-audit-authority'),kind:'POLICY_ONLY',compile:compilePrivacyNoticeAuditAuthoritySql,catalogQuery:PRIVACY_NOTICE_AUDIT_CATALOG_QUERY,inspect:privacyNoticeAuditAuthorityViolations,requiredTables:['audit_logs','ue_privacy_incident_notices','ue_operational_incidents'],policyTables:PRIVACY_NOTICE_AUDIT_SCOPE },
+  {id:'nar-signing-current',source:source('nar-signing-current-authority'),kind:'FUNCTIONS',compile:compileNarSigningCurrentAuthoritySql,catalogQuery:NAR_SIGNING_CURRENT_CATALOG_QUERY,inspect:narSigningCurrentAuthorityViolations,requiredTables:Object.keys(NAR_SIGNING_CURRENT_READER_COLUMNS),policyTables:Object.keys(NAR_SIGNING_CURRENT_READER_COLUMNS).map(table=>'public.'+table)},
+  {id:'tenant-exit-current',source:source('tenant-exit-runtime-authority'),kind:'FUNCTIONS',compile:compileTenantExitAuthoritySql,catalogQuery:TENANT_EXIT_AUTHORITY_AUTHORITY_CATALOG_QUERY,inspect:tenantExitAuthorityViolations,requiredTables:Object.keys(TENANT_EXIT_AUTHORITY_READER_COLUMNS),policyTables:TENANT_EXIT_AUTHORITY_AUTHORITY_SCOPE},
+  INSTITUTION_EXIT_COMPANION,
+  {id:'branch-reporting',source:source('branch-reporting-authority'),kind:'FUNCTIONS',compile:compileBranchReportingAuthoritySql,catalogQuery:BRANCH_REPORTING_CATALOG_QUERY,inspect:branchReportingAuthorityViolations,requiredTables:BRANCH_REPORTING_SCOPE.map(table=>table.slice(7)),policyTables:BRANCH_REPORTING_SCOPE},
+  {id:'document-copy-custody',source:source('document-copy-custody'),kind:'FUNCTIONS',compile:compileDocumentCopyCustodyAuthoritySql,catalogQuery:DOCUMENT_COPY_CUSTODY_CATALOG_QUERY,inspect:documentCopyCustodyViolations,requiredTables:DOCUMENT_COPY_PUBLIC_SCOPE.map(table=>table.slice(7)),policyTables:DOCUMENT_COPY_PUBLIC_SCOPE},
+  {id:'retention-primary-disposition',source:source('retention-primary-disposition'),kind:'FUNCTIONS',compile:compileRetentionPrimaryAuthoritySql,compileForTables:compileRetentionPrimaryForTables,inspectForTables:inspectRetentionPrimaryForTables,catalogQuery:RETENTION_PRIMARY_CATALOG_QUERY,inspect:retentionPrimaryAuthorityViolations,requiredTables:RETENTION_PRIMARY_SCOPE.map(table=>table.slice(7)),policyTables:RETENTION_PRIMARY_SCOPE},
+  {id:'private-author-transition',source:source('private-author-transition'),kind:'FUNCTIONS',compile:compilePrivateAuthorTransitionSql,catalogQuery:PRIVATE_AUTHOR_CATALOG_QUERY,inspect:privateAuthorTransitionViolations,requiredTables:PRIVATE_AUTHOR_SCOPE.map(table=>table.slice(7)),policyTables:PRIVATE_AUTHOR_SCOPE},
   { id:'private-governance',source:source('private-governance-authority'),kind:'FUNCTIONS',compile:compilePrivateGovernanceAuthoritySql,catalogQuery:PRIVATE_GOVERNANCE_CATALOG_QUERY,inspect:privateGovernanceAuthorityViolations,requiredTables:PRIVATE_GOVERNANCE_SCOPE.map(name=>name.slice(7)),policyTables:PRIVATE_GOVERNANCE_SCOPE },
   { id:'privacy-assessment-current',source:source('privacy-assessment-current-authority'),kind:'POLICY_ONLY',compile:compilePrivacyAssessmentCurrentSql,catalogQuery:PRIVACY_ASSESSMENT_CURRENT_CATALOG_QUERY,inspect:privacyAssessmentCurrentViolations,requiredTables:[...PRIVATE_GOVERNANCE_SCOPE.map(name=>name.slice(7)),'ue_operational_incidents'],policyTables:PRIVACY_ASSESSMENT_CURRENT_SCOPE },
   { id:'case-person-review',source:source('case-person-review-authority'),kind:'FUNCTIONS',compile:compileCasePersonReviewAuthoritySql,catalogQuery:CASE_PERSON_REVIEW_CONTEXT_CATALOG_QUERY,inspect:casePersonReviewContextViolations,requiredTables:['ue_authority_requests'],policyTables:['public.ue_authority_requests'] },
@@ -96,8 +124,13 @@ export const SECURITY_COMPANIONS: readonly SecurityCompanion[] = [
   {id:'catalog-installed-profile',source:CATALOG_INSTALLED_PROFILE_SOURCE_PATH,kind:'FUNCTIONS',compile:compileCatalogInstalledProfileSql,catalogQuery:CATALOG_INSTALLED_PROFILE_CATALOG_QUERY,inspect:catalogInstalledProfileViolations},
   {id:'canonical-audit-hash-head',source:source('canonical-audit-head-authority'),kind:'FUNCTIONS',compile:compileCanonicalAuditFamilySql,catalogQuery:CANONICAL_AUDIT_FAMILY_CATALOG_QUERY,inspect:canonicalAuditFamilyViolations,requiredTables:['audit_logs'],policyTables:['public.audit_logs']},
 ]
-export function registeredSecurityCompanions(tables?: readonly { name: string }[]): readonly SecurityCompanion[] {
-  return SECURITY_COMPANIONS.filter(companion => !tables || companion.requiredTables?.every(name => tables.some(table => table.name===name)) !== false).map(companion=>{
+export function registeredSecurityCompanions(tables?: readonly SecurityCompanionSourceTable[]): readonly SecurityCompanion[] {
+  return SECURITY_COMPANIONS.filter(companion => !tables || companion.requiredTables?.every(name => tables.some(table => table.name===name)) !== false).map(original=>{
+    const companion = tables ? { ...original,
+      ...(original.inspectForTables ? { inspect: (rows: Record<string, unknown>[]) => original.inspectForTables!(rows,tables) } : {}),
+      ...(original.compileForTables ? { compile: () => original.compileForTables!(tables) } : {}),
+      ...(original.policyTablesForTables ? { policyTables: original.policyTablesForTables(tables) } : {}),
+    } : original
     if(!tables || !PROOF_RECOVERY_TABLES.every(name=>tables.some(table=>table.name===name))) return companion
     if(companion.id==='decision-proof-obligations') return {...companion,inspect:(rows:Record<string,unknown>[])=>decisionProofObligationStorageViolations(rows,true)}
     if(companion.id==='case-decision-json') return {...companion,inspect:(rows:Record<string,unknown>[])=>caseDecisionJsonViolations(rows,true)}

@@ -326,6 +326,19 @@ describe('MembersConsole: exporting the directory', () => {
     expect(downloads[0]).toMatch(/^members-directory-\d{4}-\d{2}-\d{2}\.csv$/);
   });
 
+  it('downloads French CSV content from the active locale, keeping facts and CSV safety', async () => {
+    intl.locale = 'fr-CA';
+    answer = () => directory([member({ name: '=Formule', role: 'steward', status: 'active', hireDate: '2020-01-01T00:00:00.000Z' })]);
+    renderConsole();
+    await screen.findByText('=Formule');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Exporter 1 membre (CSV)' }));
+    expect(created).toHaveLength(1);
+    expect(created[0].parts[0].split('\n')[0]).toBe('Nom,Courriel,Téléphone,Rôle,Statut,Service,Poste,Numéro de membre,Date d’adhésion syndicale,Date d’embauche,Ancienneté');
+    expect(created[0].parts[0]).toContain("'=Formule,");
+    expect(created[0].parts[0]).toContain(',Délégué syndical,Actif,');
+    expect(created[0].parts[0]).toContain('2020-01-01');
+  });
+
   it('cannot be used when the filters leave no member to export', async () => {
     const user = userEvent.setup();
     renderConsole();

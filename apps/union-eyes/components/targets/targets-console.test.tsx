@@ -4,6 +4,7 @@ import { cleanup, render as renderView, screen, waitFor, within } from '@testing
 import type { ReactNode } from 'react'
 import { NextIntlClientProvider } from 'next-intl'
 import enCA from '@/messages/en-CA.json'
+import frCA from '@/messages/fr-CA.json'
 import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 
@@ -28,8 +29,8 @@ vi.mock('recharts', () => {
 
 import { TargetsConsole } from './targets-console'
 
-const render = (ui: ReactNode) => renderView(
-  <NextIntlClientProvider locale="en-CA" messages={enCA} timeZone="UTC">{ui}</NextIntlClientProvider>,
+const render = (ui: ReactNode, locale: 'en-CA' | 'fr-CA' = 'en-CA') => renderView(
+  <NextIntlClientProvider locale={locale} messages={locale === 'fr-CA' ? frCA : enCA} timeZone="UTC">{ui}</NextIntlClientProvider>,
 )
 
 const stamp = '2026-05-31T12:00:00.000Z'
@@ -97,6 +98,7 @@ beforeEach(() => toastMock.mockReset())
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 describe('targets console', () => {
@@ -267,3 +269,53 @@ describe('targets console', () => {
     expect(await screen.findByText('Unable to load performance targets.')).toBeInTheDocument()
   })
 })
+
+
+describe('Targets CSV active locale and table projections', () => {
+  it.each(['en-CA', 'fr-CA'] as const)('downloads filtered target CSV in %s with readable enums, retained facts and blank unmeasured values', async locale => {
+    const original = [resolutionRate({ name: '=SUM(A1)' }), noMetricYet({ name: '=SUM(A2)' }), resolutionRate({ id: 'ignore', name: 'Ignore this row' })];
+    const before = JSON.stringify(original);
+    const fetch = stubFetch(() => ({ body: summaryBody(original) }));
+    const files: Array<{ text: string; type: string }> = [];
+    vi.stubGlobal('Blob', class { constructor(parts: string[], options: { type: string }) { files.push({ text: parts.join(''), type: options.type }) } });
+    vi.stubGlobal('URL', class extends URL { static createObjectURL = vi.fn(() => 'blob:targets'); static revokeObjectURL = vi.fn() });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const user = userEvent.setup();
+    render(<TargetsConsole />, locale);
+    await user.click(await screen.findByRole('tab', { name: 'All Targets' }));
+    await user.type(screen.getByPlaceholderText('Search targets...'), '=SUM');
+    const catalog = locale === 'fr-CA' ? frCA : enCA;
+    await user.click(screen.getByRole('button', { name: catalog.common.dataTable.export }));
+    await user.click(await screen.findByRole('menuitem', { name: catalog.common.dataTable.exportCsv }));
+    expect(files).toHaveLength(1);
+    expect(files[0].type).toBe('text/csv;charset=utf-8');
+    expect(files[0].text.split('\n')).toEqual(locale === 'fr-CA' ? [
+      'Cible,Source,Progression,Valeur actuelle,État',
+      "'=SUM(A1),Réclamations,78,62.5,À risque",
+      "'=SUM(A2),Membres,,,Aucune donnée",
+    ] : [
+      'Target,Source,Progress,Current,Health',
+      "'=SUM(A1),Claims,78,62.5,At Risk",
+      "'=SUM(A2),Members,,,No Data",
+    ]);
+    expect(JSON.stringify(original)).toBe(before);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0][0]).toBe('/api/targets/summary');
+  });
+  it('keeps machine-code filters working and also matches the French enum text displayed in the table', async () => {
+    stubFetch(() => ({ body: summaryBody([resolutionRate(), noMetricYet()]) }));
+    const user = userEvent.setup();
+    render(<TargetsConsole />, 'fr-CA');
+    await user.click(await screen.findByRole('tab', { name: 'All Targets' }));
+    await user.click(screen.getByRole('button', { name: frCA.common.dataTable.filters }));
+    const healthFilter = await screen.findByRole('textbox', { name: 'Filtrer État...' });
+    await user.type(healthFilter, 'risque');
+    await waitFor(() => expect(screen.queryByText('Member Retention')).not.toBeInTheDocument());
+    expect(screen.getByText('Grievance Resolution Rate')).toBeInTheDocument();
+    await user.clear(healthFilter);
+    await user.type(healthFilter, 'no_data');
+    await waitFor(() => expect(screen.queryByText('Grievance Resolution Rate')).not.toBeInTheDocument());
+    expect(screen.getByText('Member Retention')).toBeInTheDocument();
+  });
+
+});

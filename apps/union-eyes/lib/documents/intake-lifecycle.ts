@@ -22,6 +22,8 @@ import { and, eq, inArray, lte, sql } from 'drizzle-orm';
 import { withRLSContext, withSystemContext, type RLSTx } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
 import { documentIntakes, documentVersions, type DocumentIntake } from '@/db/schema/documents-schema';
+import {documentCopyCustodyEnabled,type DocumentProviderReceipt} from './provider-copy-contract';
+import {recordNewDocumentProviderCustodyIn} from './provider-copy-custody';
 
 export const INTAKE_TTL_MINUTES = 30;
 export const INTAKE_MAX_BYTES = 50 * 1024 * 1024;
@@ -31,7 +33,7 @@ export const SYSTEM_REAPER_ACTOR = 'system:document-intake-reaper';
 
 export interface IntakeStorage {
   /** Stores the bytes at exactly this key (the implementation scans them). */
-  put(key: string, bytes: Buffer, contentType: string): Promise<void>;
+  put(key: string, bytes: Buffer, contentType: string): Promise<void|DocumentProviderReceipt>;
   /** Reads at most maxBytes of exactly this key; a larger object is refused (throws), never read whole into memory. */
   read(key: string, maxBytes: number): Promise<Buffer>;
   /** Removes exactly this key; absence is success. */
@@ -153,13 +155,17 @@ export async function openIntake(
   });
 
   try {
-    await storage.put(key, bytes, input.mimeType);
+    const receipt=await storage.put(key, bytes, input.mimeType);
+    if(documentCopyCustodyEnabled()){
+      if(!receipt)throw Error('DOCUMENT_PROVIDER_NEW_UPLOAD_RECEIPT_REQUIRED');
+      await withRLSContext({organizationId},tx=>recordNewDocumentProviderCustodyIn(tx,{organizationId,userId,intakeId:id,storageKey:key,contentHash:hash,sizeBytes:bytes.length},receipt));
+    }
   } catch (error) {
     // Nothing was stored (or the scan refused it): close the row so it can never be accepted.
     await withRLSContext({ organizationId }, async (tx) => {
       const updated = await tx
         .update(documentIntakes)
-        .set({ status: 'cancelled', cancelledAt: new Date(), objectState: 'deleted' })
+        .set({ status: 'cancelled', cancelledAt: new Date(), objectState: documentCopyCustodyEnabled()?'deletion_failed':'deleted' })
         .where(and(eq(documentIntakes.id, id), eq(documentIntakes.organizationId, organizationId), eq(documentIntakes.status, 'open')))
         .returning({ id: documentIntakes.id });
       if (updated.length > 0) {
@@ -175,7 +181,8 @@ export async function openIntake(
     });
     // Best effort: a partial write may have left bytes; the reaper's exact-key step is not needed for a row that is
     // already 'deleted', so remove here and let a failure be visible in logs only.
-    await storage.remove(key).catch(() => undefined);
+    // Unconfirmed new provider generations remain an explicit recoverable orphan; never strip a version to clean them up.
+    if(!documentCopyCustodyEnabled())await storage.remove(key).catch(() => undefined);
     return { ok: false, kind: 'upload_failed', error };
   }
   return { ok: true, intake: toIntakeView(row) };

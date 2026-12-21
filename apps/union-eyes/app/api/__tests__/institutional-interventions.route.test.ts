@@ -1,14 +1,14 @@
 /** Canonical transport ports only; store lifecycle has separate actual-kernel SQL tests. */
 import { expect, it, vi, beforeEach } from 'vitest'
 import type { z } from 'zod'
-const m = vi.hoisted(() => ({ config: undefined as unknown, request: vi.fn(), issue: vi.fn(), revoke: vi.fn(), transition:vi.fn(), audit:vi.fn(), exec: {} }))
+const m = vi.hoisted(() => ({ config: undefined as unknown, request: vi.fn(), issue: vi.fn(), revoke: vi.fn(), transition:vi.fn(), closeReview:vi.fn(), readClosure:vi.fn(), audit:vi.fn(), exec: {} }))
 const ORG = '11111111-1111-4111-8111-111111111111', VERSION = '22222222-2222-4222-8222-222222222222'
 vi.mock('@/lib/api/framework', () => ({ withApi: (config: unknown, handler: (input: unknown) => Promise<Response>) => {
   m.config = config
-  return async (request: Request) => handler({ body: await request.json(), organizationId: ORG, userId: 'canonical-member' })
+  return async (request: Request) => handler({ request, body: request.method==='GET'?undefined:await request.json(), organizationId: ORG, userId: 'canonical-member' })
 } }))
 vi.mock('@/lib/audit/atomic-audit',()=>({persistAtomicAudit:m.audit}))
-vi.mock('@/lib/authority/store/institutional-restoration',()=>({recordInterventionTransition:m.transition}))
+vi.mock('@/lib/authority/store/institutional-restoration',()=>({recordInterventionTransition:m.transition,closeInterventionReview:m.closeReview,readInterventionReviewClosure:m.readClosure}))
 vi.mock('@/lib/governance/intervention-evidence', () => ({ verifyInterventionEvidenceIn: async () => ({ marker: 'controlled-source-proof' }) }))
 vi.mock('@/lib/authority/store/route-adapter', () => ({ kernelDeps: { marker: 'canonical-kernel' } }))
 vi.mock('@/lib/authority/store/institutional-intervention', () => ({
@@ -22,7 +22,7 @@ vi.mock('@/lib/governance/authority-route-support', () => ({
   },
   runAuthority: async (_actor: unknown, work: (exec: unknown) => Promise<unknown>) => Response.json({ success: true, data: await work(m.exec) }),
 }))
-const { POST } = await import('../governance/institutional-interventions/route')
+const { GET, POST } = await import('../governance/institutional-interventions/route')
 const body = { action: 'request', policyVersionId: VERSION, policyContentSha256: 'a'.repeat(64), namedApproverIds: ['independent-member'] }
 const post = (value: unknown) => POST(new Request('http://localhost/api/governance/institutional-interventions', { method: 'POST', body: JSON.stringify(value), headers: { 'content-type': 'application/json' } }) as never)
 beforeEach(() => { vi.clearAllMocks(); m.request.mockResolvedValue({ mandateId: VERSION, approvalRequestId: VERSION }); m.issue.mockResolvedValue({ mandateId: VERSION }) })
@@ -48,4 +48,18 @@ it('binds restoration recording to the canonical actor, tenant, exact adopted pl
   expect(m.transition).toHaveBeenCalledWith(m.exec,{marker:'canonical-kernel'},{...input,organizationId:ORG,actorUserId:'canonical-member'},expect.any(Function))
   expect((await post({...input,actorUserId:'forged'})).status).toBe(400)
   expect((await post({...input,acceptedOffices:true})).status).toBe(400)
+})
+
+it('closes and independently reads a review using canonical identity and rejects forged scope or short evidence',async()=>{
+  const result={reviewId:VERSION,status:'closed',closedAt:'2026-12-17T01:00:00.000Z'}
+  m.closeReview.mockResolvedValue(result);m.readClosure.mockResolvedValue(result)
+  const input={action:'close_review',reviewId:VERSION,evidence:'Synthetic independent review closure evidence'}
+  expect((await post(input)).status).toBe(200)
+  expect(m.closeReview).toHaveBeenCalledWith(m.exec,{marker:'canonical-kernel'},{...input,organizationId:ORG,actorUserId:'canonical-member'})
+  const response=await GET(new Request(`http://localhost/api/governance/institutional-interventions?reviewId=${VERSION}`) as never)
+  expect(await response.json()).toMatchObject({data:result})
+  expect(m.readClosure).toHaveBeenCalledWith(m.exec,{marker:'canonical-kernel'},{organizationId:ORG,actorUserId:'canonical-member',reviewId:VERSION})
+  expect((await post({...input,organizationId:VERSION})).status).toBe(400)
+  expect((await post({...input,evidence:'short'})).status).toBe(400)
+  expect((await GET(new Request(`http://localhost/api/governance/institutional-interventions?reviewId=${VERSION}&organizationId=${VERSION}`) as never)).status).toBe(400)
 })

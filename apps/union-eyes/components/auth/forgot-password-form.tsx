@@ -2,11 +2,12 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { postJson } from './auth-client';
 import { useRecoveryMessage } from './recovery-messages';
 
 export function ForgotPasswordForm() {
+  const locale = useLocale();
   const t = useTranslations('passwordRecovery');
   const localize = useRecoveryMessage();
   const [email, setEmail] = useState('');
@@ -20,7 +21,7 @@ export function ForgotPasswordForm() {
     setLoading(true);
 
     try {
-      const answer = await postJson('/api/auth/forgot-password', { email }, t('requestFailed'));
+      const answer = await postJson('/api/auth/forgot-password', { email }, t('requestFailed'), locale);
       if (!answer.ok) {
         setError(localize(answer.message));
         return;

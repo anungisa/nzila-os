@@ -12,6 +12,8 @@
 
 'use client';
 
+import { exportEnum } from '@/lib/export-locale';
+
 export const dynamic = 'force-dynamic';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -141,7 +143,7 @@ export default function LeadershipPage() {
         [t('export.employerRows.resolvedQuarter')]: e.resolvedThisQuarter,
         [t('export.employerRows.topCategory')]: e.topCategory,
         [t('export.employerRows.avgDays')]: e.avgResolutionDays,
-        [t('export.employerRows.trend')]: e.trend,
+        [t('export.employerRows.trend')]: exportEnum(e.trend, locale),
       })),
       stewardRows: data.stewards.map((s) => ({
         [t('export.stewardRows.steward')]: s.stewardName,

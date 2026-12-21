@@ -84,10 +84,10 @@ export async function externalPacketAtomicStatement(programme:string){
  return programme.replace(prefix,'')
 }
 /** Exact compiled source is pinned into one no-argument atomic trusted helper. There is no separately committable privilege lease. */
-export async function compileExternalPacketInstallerBridge(databaseName:string){
+export async function compileExternalPacketInstallerBridge(databaseName:string,tables?:readonly import('../../db/auth/security-companions').SecurityCompanionSourceTable[]){
  if(!/^[a-z_][a-z0-9_]{0,62}$/.test(databaseName))throw Error('External packet installer exact database binding required')
  const base=[compileAuthBootstrapSql({rolesPreprovisioned:true}),compileAuthorityMembershipReaderSql(),compileExternalReadPrerequisiteGrantsSql('auth'),
-  ...registeredSecurityCompanions().filter(companion=>companion.id!=='external-packet').map(companion=>companion.compile()),compileExternalReadPrerequisiteGrantsSql('case-domain')]
+  ...registeredSecurityCompanions(tables).filter(companion=>companion.id!=='external-packet').map(companion=>companion.compile()),compileExternalReadPrerequisiteGrantsSql('case-domain')]
  const programme=compileExternalPacketCurrentInstallationSql(),atomicProgramme=await externalPacketAtomicStatement(programme),before=(await projectCurrentCompilerSecurity(base)).functions,projection=await projectCurrentCompilerSecurity([...base,programme]),after=projection.functions
  const headers=await projectFunctionExecutionAttributes([...base,programme]),owned=(fn:CurrentFunctionDescriptor)=>[EXTERNAL_PACKET_OWNER,CASE_AUTHORITY_READER_ROLE].includes(fn.owner)
  const expectedBefore=before.filter(owned),expectedAfter=after.filter(owned)

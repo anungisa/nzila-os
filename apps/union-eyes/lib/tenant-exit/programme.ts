@@ -39,6 +39,8 @@ export const proposeTenantExitInput = z.object({
 export const tenantExitActionInput = z.discriminatedUnion('action', [
   z.object({ action: z.literal('authorize') }).strict(),
   z.object({ action: z.literal('export') }).strict(),
+  z.object({ action: z.literal('capture_institution'), maxParts: z.number().int().min(1).max(10).optional() }).strict(),
+  z.object({ action: z.literal('capture_classified'), maxParts: z.number().int().min(1).max(10).optional() }).strict(),
   z.object({ action: z.literal('deliver'), recipient: z.string().trim().min(3).max(500), receiptSha256: z.string().regex(/^[0-9a-f]{64}$/) }).strict(),
   z.object({ action: z.literal('revoke_access') }).strict(),
   z.object({ action: z.literal('cancel'), reason: z.string().trim().min(10).max(2000) }).strict(),

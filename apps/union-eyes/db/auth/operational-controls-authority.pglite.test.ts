@@ -2,7 +2,7 @@
 import { createHash,randomUUID } from 'node:crypto'
 import { afterAll,beforeAll,describe,expect,it } from 'vitest'
 import { operationalControlsFixture } from '../__tests__/operational-controls-testkit'
-import { compileOperationalDiagnosticsSql,operationalCurrentFunctions,OPERATIONAL_PREAUTH_GUARDS,OPERATIONAL_AUTHORITY_CATALOG_QUERY,operationalControlsAuthorityViolations } from './operational-controls-authority'
+import { compileOperationalDiagnosticsCurrentSql as compileOperationalDiagnosticsSql,operationalCurrentFunctions,OPERATIONAL_PREAUTH_GUARDS,OPERATIONAL_AUTHORITY_CATALOG_QUERY,operationalControlsAuthorityViolations } from './operational-controls-authority'
 import { inspectPhysicalGuards,planPhysicalGuards } from './physical-guard-catalog'
 let f:Awaited<ReturnType<typeof operationalControlsFixture>>
 beforeAll(async()=>{f=await operationalControlsFixture()},60000)

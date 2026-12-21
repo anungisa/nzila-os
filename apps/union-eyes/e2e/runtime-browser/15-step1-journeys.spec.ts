@@ -135,7 +135,7 @@ test.afterAll(async ({}, testInfo) => {
   await writeFile(join(STATE_DIR, 'evidence', `step1-journeys-${testInfo.project.name}.json`), JSON.stringify(EVIDENCE, null, 2))
 })
 
-test('invitation: create, refuse a forged token, redeem, and revoke a second offer', async ({ page }, testInfo) => {
+test('invitation: private outbox, redeem, first case, and invalid-token refusals', async ({ page }, testInfo) => {
   await loginRuntimePage(page, U.adminPrimary.userId, PRIMARY)
   const admin = page.context().request
   // Redemption sets the new member's session. Keep it off the administrator's cookie jar.
@@ -168,7 +168,9 @@ test('invitation: create, refuse a forged token, redeem, and revoke a second off
     data: { token, firstName: 'Step', lastName: 'One', organizationId: UE_TEST_ORGS.secondary.id },
   })
   expect(accepted.status(), await accepted.text()).toBeLessThan(400)
-  expect(JSON.stringify(await accepted.json())).not.toContain(token)
+  const acceptance = await accepted.json()
+  expect(JSON.stringify(acceptance)).not.toContain(token)
+  expect(acceptance.requiresMfa, 'this new member journey cannot bypass a required second factor').not.toBe(true)
   const redeemed = await sql<{ accepted_at: string | null }>(`SELECT accepted_at FROM user_management.invites WHERE id = $1`, [inviteId])
   expect(redeemed[0]?.accepted_at).toBeTruthy()
   const member = await sql<{ user_id: string }>(
@@ -183,6 +185,31 @@ test('invitation: create, refuse a forged token, redeem, and revoke a second off
     [member[0].user_id],
   )
   expect(foreignMembership.map((row) => row.organization_id)).toEqual([PRIMARY])
+
+  // The outbox is local bearer custody only. This same redeemed session must now
+  // select its sole real membership and file its first case through the public API.
+  const bound = await guest.post('/api/organizations/switch', { data: { organizationId: PRIMARY } })
+  expect(bound.status(), await bound.text()).toBe(200)
+  const selection = await bound.json()
+  expect(selection.activeOrganizationId).toBe(PRIMARY)
+  const title = `Invited member first case ${stamp()}`
+  const filing = await guest.post('/api/cases/intake', { data: {
+    memberId: member[0].user_id, caseType: 'discipline', priority: 'medium', title,
+    description: 'Owned synthetic invitation-to-first-case journey; no live recipient or institutional filing.',
+    incidentDate: new Date().toISOString().slice(0, 10), location: 'Synthetic workplace',
+  } })
+  expect(filing.status(), await filing.text()).toBe(201)
+  const firstCase = await filing.json()
+  expect(firstCase.claimId).toMatch(/^[a-f0-9-]{36}$/i)
+  expect(firstCase.decision.proof).toBeTruthy()
+  const persisted = await sql<{ member_id: string; organization_id: string; title: string }>(
+    'SELECT member_id,organization_id::text,title FROM public.claims WHERE claim_id=$1', [firstCase.claimId],
+  )
+  expect(persisted).toEqual([{ member_id: member[0].user_id, organization_id: PRIMARY, title }])
+  expect((await guest.get(`/api/cases/${firstCase.claimId}`)).status()).toBe(200)
+  const outsider = await runtimeRequestAs(U.memberSecondary.userId, UE_TEST_ORGS.secondary.id)
+  expect((await outsider.get(`/api/cases/${firstCase.claimId}`)).status()).toBe(404)
+  await outsider.dispose()
   const usedAgain = await guest.post('/api/auth/invite/accept', {
     data: { token, firstName: 'Step', lastName: 'Again' },
   })
@@ -233,7 +260,10 @@ test('invitation: create, refuse a forged token, redeem, and revoke a second off
   expect(foreignRevoke.status()).toBeGreaterThanOrEqual(400)
   expect((await sql<{ accepted_at: string | null }>(`SELECT accepted_at FROM user_management.invites WHERE id = $1`, [inviteId]))[0]?.accepted_at).toBeTruthy()
   EVIDENCE.push({
-    journey: 'invitation',
+    journey: 'invitation_to_first_case',
+    inboxEvidence: 'PRIVATE_LOCAL_QA_OUTBOX_ONLY',
+    firstCaseId: firstCase.claimId,
+    firstCaseProof: firstCase.decision.proof,
     project: testInfo.project.name,
     inviteId,
     redeemedUser: member[0]?.user_id,

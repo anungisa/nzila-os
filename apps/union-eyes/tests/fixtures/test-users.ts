@@ -130,6 +130,15 @@ export const UE_TEST_USERS = {
     role: 'vice_president',
     status: 'active',
   },
+  // A labour-relations professional with supported steward capacity.
+  // The owned served journey must issue an exact case grant before any read;
+  // this fixture's name/profession confers no office or cross-branch authority.
+  labourRelationsPrimary: {
+    userId: 'ue-qa-labour-relations-primary',
+    email: 'ue.qa.labour.relations.primary@nzila.test',
+    firstName: 'SyntheticQA', lastName: 'LabourRelationsPrimary',
+    orgId: UE_TEST_ORGS.primary.id, role: 'steward', status: 'active',
+  },
   // Senior representative / supervisor: oversees cases under a read-and-monitor mandate that carries no routing power.
   supervisorPrimary: {
     userId: 'ue-qa-supervisor-primary',

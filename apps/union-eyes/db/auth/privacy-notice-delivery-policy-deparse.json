@@ -1,0 +1,18 @@
+{
+  "ue_privacy_delivery_parent": [
+    {
+      "using": "(((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]) AND (EXISTS ( SELECT\n   FROM ue_privacy_incident_notices n\n  WHERE ((n.id = ue_privacy_notice_deliveries.notice_id) AND (n.organization_id = ue_privacy_notice_deliveries.organization_id) AND (n.incident_id = ue_privacy_notice_deliveries.incident_id)))))",
+      "check": "(((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]) AND (EXISTS ( SELECT\n   FROM ue_privacy_incident_notices n\n  WHERE ((n.id = ue_privacy_notice_deliveries.notice_id) AND (n.organization_id = ue_privacy_notice_deliveries.organization_id) AND (n.incident_id = ue_privacy_notice_deliveries.incident_id)))))"
+    },
+    {
+      "using": "(((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]) AND (EXISTS ( SELECT\n   FROM public.ue_privacy_incident_notices n\n  WHERE ((n.id = ue_privacy_notice_deliveries.notice_id) AND (n.organization_id = ue_privacy_notice_deliveries.organization_id) AND (n.incident_id = ue_privacy_notice_deliveries.incident_id)))))",
+      "check": "(((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]) AND (EXISTS ( SELECT\n   FROM public.ue_privacy_incident_notices n\n  WHERE ((n.id = ue_privacy_notice_deliveries.notice_id) AND (n.organization_id = ue_privacy_notice_deliveries.organization_id) AND (n.incident_id = ue_privacy_notice_deliveries.incident_id)))))"
+    }
+  ],
+  "ue_privacy_delivery_tenant": [
+    {
+      "using": "((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text))",
+      "check": null
+    }
+  ]
+}

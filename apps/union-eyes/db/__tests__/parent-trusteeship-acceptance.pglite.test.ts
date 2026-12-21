@@ -1,6 +1,6 @@
 import { installPrivateGovernanceFixture } from './private-governance-testkit'
 import { compileTrusteeshipApprovalAuthoritySql } from '../auth/trusteeship-approval-authority'
-import { closeInterventionReview, recordInterventionTransition } from '../../lib/authority/store/institutional-restoration'
+import { closeInterventionReview, readInterventionReviewClosure, recordInterventionTransition } from '../../lib/authority/store/institutional-restoration'
 import { instrumentContentHash } from '../../lib/authority/store/governance-instruments'
 import { registerReview } from '../../lib/authority/store/workflow'
 import { requestTargetInterventionMandate, issueTargetInterventionMandate, revokeTargetInterventionMandate } from '../../lib/authority/store/institutional-intervention'
@@ -487,7 +487,11 @@ it('reconciles an actual trusteeship ending through kernel-approved restoration 
   const rule=await k.as(U.president)(tx=>draftIssuanceRule(tx,k.deps,{organizationId:ORG,draftedBy:U.president,domain:'governance_review',operation:'issue',issuerCapacities:['executive'],allowedPowers:['enforce'],maxTermDays:365,requiresAcceptance:true,requiredIndependentApprovals:1}))
   await k.adoptRule(rule,'Synthetic independently adopted trusteeship review closure rule')
   await k.grantMandate('governance_review',U.reviewer,['enforce'],{scope:{resourceIds:[f.reviewId]},issuer:U.president,approver:U.vp})
-  await k.as(U.reviewer)(tx=>closeInterventionReview(tx,k.deps,{organizationId:ORG,actorUserId:U.reviewer,reviewId:f.reviewId,evidence:'Synthetic independently governed trustee review closure'}))
+  await expect(k.as(U.president)(tx=>closeInterventionReview(tx,k.deps,{organizationId:ORG,actorUserId:U.president,reviewId:f.reviewId,evidence:'Synthetic title-only closure attempt'}))).rejects.toThrow()
+  const closure=await k.as(U.reviewer)(tx=>closeInterventionReview(tx,k.deps,{organizationId:ORG,actorUserId:U.reviewer,reviewId:f.reviewId,evidence:'Synthetic independently governed trustee review closure'}))
+  expect(closure).toMatchObject({reviewId:f.reviewId,status:'closed',closedAt:expect.any(String)})
+  expect(await k.as(U.reviewer)(tx=>readInterventionReviewClosure(tx,k.deps,{organizationId:ORG,actorUserId:U.reviewer,reviewId:f.reviewId}))).toEqual(closure)
+  await expect(k.as(U.steward2)(tx=>readInterventionReviewClosure(tx,k.deps,{organizationId:ORG,actorUserId:U.steward2,reviewId:f.reviewId}))).rejects.toThrow()
   const plan={...f.plan,suspendedMandateIds:[f.officeMandateId,removedOffice]}
   const transition=await f.adopt(`institutional-restoration.${ORG}`,plan)
   const input={organizationId:ORG,actorUserId:U.treasurer,transitionVersionId:transition.versionId,transitionContentSha256:transition.contentSha256}

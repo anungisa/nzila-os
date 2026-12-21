@@ -12,6 +12,9 @@
 
 export const dynamic = 'force-dynamic';
 
+import { useLocale } from 'next-intl';
+import { generateCSV } from '@/lib/csv-export';
+import { localizedExportColumns } from '@/lib/export-locale';
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { Card } from '@/components/ui/card';
@@ -47,6 +50,7 @@ const DATA_CLASS_COLORS: Record<string, string> = {
 };
 
 export default function AIUsagePage() {
+  const locale = useLocale();
   const [entries, setEntries] = useState<AIUsageEntry[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -77,18 +81,14 @@ export default function AIUsagePage() {
   const totalPages = Math.max(1, Math.ceil(total / LIMIT));
 
   const handleExportCSV = () => {
-    const headers = ['Timestamp', 'Origin', 'Model', 'DataClass', 'UserId', 'OrganizationId', 'AuditRefId'];
-    const rows = entries.map((e) => [
-      e.timestamp,
-      e.origin ?? '',
-      e.model ?? '',
-      e.dataClass ?? '',
-      e.userId ?? '',
-      e.organizationId ?? '',
-      e.auditRefId ?? '',
-    ]);
-    const csv = [headers, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
+    const columns = localizedExportColumns<AIUsageEntry>([
+      { header: 'Timestamp', accessor: e => e.timestamp }, { header: 'Origin', accessor: e => e.origin },
+      { header: 'Model', accessor: e => e.model }, { header: 'DataClass', accessor: e => e.dataClass },
+      { header: 'UserId', accessor: e => e.userId }, { header: 'OrganizationId', accessor: e => e.organizationId },
+      { header: 'AuditRefId', accessor: e => e.auditRefId },
+    ], locale);
+    const csv = generateCSV(entries, columns);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -128,7 +128,7 @@ export default function AIUsagePage() {
           </Button>
           <Button variant="outline" size="sm" onClick={handleExportCSV} disabled={entries.length === 0}>
             <Download className="w-4 h-4 mr-1" />
-            Export CSV
+            {locale.toLowerCase().startsWith("fr") ? "Exporter en CSV" : "Export CSV"}
           </Button>
         </div>
       </div>

@@ -28,6 +28,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const m = vi.hoisted(() => ({
   revokeAllUserSessions: vi.fn(),
+  revokeUserOrganizationSessions: vi.fn(),
   authUpdateWhere: vi.fn(),
   caseAccessSelectWhere: vi.fn(),
   caseAccessUpdateWhere: vi.fn(),
@@ -45,6 +46,7 @@ const m = vi.hoisted(() => ({
 
 vi.mock('@nzila/platform-auth/password', () => ({
   revokeAllUserSessions: m.revokeAllUserSessions,
+  revokeUserOrganizationSessions: m.revokeUserOrganizationSessions,
 }));
 
 vi.mock('@nzila/db/system-client', () => ({
@@ -165,6 +167,15 @@ describe('revokeMemberAccess — fail-closed offboarding enforcement', () => {
       phase: 'system', operation: 'membership-state', actorUserId: 'admin-1',
       targetUserId: 'auth-user-1', organizationId: baseInput.organizationId,
     }), expect.any(Function));
+  });
+
+  it('uses organization-bound session enforcement for institutional exit without calling global revocation', async () => {
+    const { revokeMemberAccess } = await loadService();
+    m.revokeUserOrganizationSessions.mockResolvedValue(undefined);
+    const result = await revokeMemberAccess({ ...baseInput, sessionScope: 'organization' });
+    expect(result.success).toBe(true);
+    expect(m.revokeUserOrganizationSessions).toHaveBeenCalledExactlyOnceWith(baseInput.authUserId, baseInput.organizationId);
+    expect(m.revokeAllUserSessions).not.toHaveBeenCalled();
   });
 
   it('fails closed when session revocation throws — success: false, other steps still attempted', async () => {

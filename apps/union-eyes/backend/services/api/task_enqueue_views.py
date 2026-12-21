@@ -31,8 +31,10 @@ logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
-# Supported job types and their Celery task paths
+# Known job types and their Celery task paths
 # ---------------------------------------------------------------------------
+
+REPORT_TASK_NAME = "analytics.tasks.generate_report_task"
 
 JOB_TYPE_MAP: dict[str, str] = {
     # email queue
@@ -42,8 +44,8 @@ JOB_TYPE_MAP: dict[str, str] = {
     "send-sms":          "notifications.tasks.send_sms_task",
     # notifications queue
     "send-notification": "notifications.tasks.send_notification_task",
-    # reports queue
-    "generate-report":   "analytics.tasks.generate_report_task",
+    # Retained for identifying historical jobs; enqueue and retry are refused.
+    "generate-report":   REPORT_TASK_NAME,
     # cleanup queue
     "cleanup":           "core.tasks.cleanup_task",
     # billing queue
@@ -57,6 +59,17 @@ QUEUE_NAMES = {"email", "sms", "notifications", "reports", "cleanup", "billing"}
 ADMIN_ONLY_JOB_TYPES = {
     "cleanup", "run-billing", "dues-reminders", "payment-retry", "email-digest",
 }
+
+
+def _report_unavailable_response():
+    """Refuse generic reports without loading a task or contacting a broker."""
+    return Response(
+        {
+            "error": "Governed report generation is not implemented.",
+            "code": "REPORT_GENERATION_NOT_IMPLEMENTED",
+        },
+        status=status.HTTP_501_NOT_IMPLEMENTED,
+    )
 
 
 def _require_admin(request) -> bool:
@@ -110,6 +123,11 @@ class TaskEnqueueView(APIView):
         job_type = body.get("job_type")
         if not job_type:
             return Response({"error": "job_type is required"}, status=status.HTTP_400_BAD_REQUEST)
+
+        # A caller-supplied org/user/role is not governed report authority.
+        # Refuse before parsing task arguments, importing Celery or publishing.
+        if job_type == "generate-report":
+            return _report_unavailable_response()
 
         task_path = JOB_TYPE_MAP.get(job_type)
         if not task_path:
@@ -362,10 +380,15 @@ class RetryTaskView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+            task_name = record.task_name
+            # A historical failure does not authorize this unavailable task.
+            # Do not parse its old arguments or republish it to the broker.
+            if task_name == REPORT_TASK_NAME:
+                return _report_unavailable_response()
+
             # Re-dispatch with the same task name and args (recovered from result record)
             import ast
 
-            task_name = record.task_name
             try:
                 kwargs_raw = ast.literal_eval(record.kwargs or "{}") if record.kwargs else {}
             except Exception:  # noqa: BLE001

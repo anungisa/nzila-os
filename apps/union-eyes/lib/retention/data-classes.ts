@@ -1,13 +1,14 @@
 /**
  * The data-class inventory retention is decided over (AFP-10). Each class names where its records live, who owns them, and
- * which disposition the product can actually carry out today. A class whose disposition is `none` is retained in full: a legal
- * hold can still name it (so a later disposal, such as a tenant exit, is refused while it holds), but no retention run touches it.
+ * which disposition the product can actually carry out today. A class whose disposition is `none` has no whole-class adapter:
+ * legal holds and independently adopted continuing retention obligations still apply. Any supported exact subpopulation is
+ * named separately and cannot establish disposal of the other primary, backup, provider, export or search copies.
  *
  * Disposition kinds, kept distinct:
  *   expire   the protected content is replaced by a fixed marker in primary storage; its digest, receipt and the record of who
  *            expired it remain. Not physical deletion and not cryptographic erasure: database backups, point-in-time recovery
  *            media and any export already taken keep the earlier bytes until they age out under the backup retention.
- *   none     no disposition is implemented; the class is kept.
+ *   none     no whole-class disposition is implemented; any exact scoped adapter is listed separately.
  * No class is cryptographically erased today: the platform PII encryption keys are not per-record, so replacing ciphertext does
  * not make the copies in backups unreadable.
  */
@@ -23,6 +24,8 @@ export interface DataClass {
   /** The product floor, in days after `trigger`: no adopted policy may shorten it (the storage guard enforces the same floor). */
   floorDays: number | null
   trigger: string | null
+  /** An exact subpopulation adapter does not imply whole-class disposal. */
+  scopedDispositionAdapters?: readonly string[]
 }
 
 const BACKUP_COPIES = 'database backups and point-in-time recovery (Azure Database for PostgreSQL), until they age out'
@@ -39,18 +42,22 @@ export const DATA_CLASSES: readonly DataClass[] = [
   {
     id: 'member_record', description: 'Member, membership and lifecycle records', owner: 'organization',
     locations: ['public.organization_members', 'public.ue_member_lifecycle_events', 'user_management.organization_users', BACKUP_COPIES], disposition: 'none', floorDays: null, trigger: null,
+    scopedDispositionAdapters:['inactive_directory_contact_redaction'],
   },
   {
     id: 'case_file', description: 'Grievances, claims, their events, deadlines and decisions', owner: 'organization',
     locations: ['public.grievances', 'public.claims', 'public.grievance_events', 'public.claim_deadlines', 'public.grievance_deadlines', BACKUP_COPIES], disposition: 'none', floorDays: null, trigger: null,
+    scopedDispositionAdapters:['closed_claim_narrative_redaction','closed_grievance_narrative_redaction','owned_case_search_copy_redaction'],
   },
   {
     id: 'document', description: 'Documents, their versions and stored bytes', owner: 'organization',
     locations: ['public.documents', 'public.document_versions', 'Azure Blob Storage (document containers)', 'search indexes of document text', BACKUP_COPIES], disposition: 'none', floorDays: null, trigger: null,
+    scopedDispositionAdapters:['ordinary_archived_document_extracted_text_redaction'],
   },
   {
     id: 'communication', description: 'Messages, notifications and their delivery records', owner: 'organization',
-    locations: ['public.message_threads', 'public.messages', 'public.in_app_notifications', 'public.notification_queue', 'public.notification_delivery_log', 'mail provider logs', BACKUP_COPIES], disposition: 'none', floorDays: null, trigger: null,
+    locations: ['public.message_threads', 'public.messages', 'public.in_app_notifications', 'public.notification_queue', 'public.notification_delivery_log', 'public.ue_privacy_notice_deliveries.payload_ciphertext', 'mail provider logs', BACKUP_COPIES], disposition: 'none', floorDays: null, trigger: null,
+    scopedDispositionAdapters:['verified_notice_payload_expiry','ordinary_closed_message_content_redaction'],
   },
   {
     id: 'audit_log', description: 'The audit chain', owner: 'organization',
@@ -58,7 +65,7 @@ export const DATA_CLASSES: readonly DataClass[] = [
   },
   {
     id: 'financial_record', description: 'Dues, remittances and financial ledgers', owner: 'organization',
-    locations: ['finance tables (dues, remittances, ledgers)', BACKUP_COPIES], disposition: 'none', floorDays: null, trigger: null,
+    locations: ['public.dues_transactions', 'public.member_dues_ledger', 'public.employer_remittances', 'public.remittance_line_items', 'public.gl_transaction_log', 'public.allocation_runs', 'public.allocation_run_lines', 'other financial relations explicitly classified in the physical catalogue', BACKUP_COPIES], disposition: 'none', floorDays: null, trigger: null,
   },
 ]
 

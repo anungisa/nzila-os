@@ -28,6 +28,7 @@ export interface PutBlobResult {
   sha256: string
   sizeBytes: number
   malwareScan: MalwareScanResult
+  providerReceipt?:import('@nzila/blob').BlobVersionReceipt
 }
 
 /**
@@ -41,7 +42,7 @@ export interface PutBlobResult {
 export async function putBlob(
   path: string,
   data: File | Blob | Buffer,
-  opts?: { contentType?: string; addRandomSuffix?: boolean; createOnly?: boolean },
+  opts?: { contentType?: string; addRandomSuffix?: boolean; createOnly?: boolean;confirmVersion?:boolean },
 ): Promise<PutBlobResult> {
   let buffer: Buffer
   let contentType = opts?.contentType ?? 'application/octet-stream'
@@ -77,6 +78,7 @@ export async function putBlob(
     buffer,
     contentType,
     ...(opts?.createOnly ? { createOnly: true } : {}),
+    ...(opts?.confirmVersion?{confirmVersion:true}:{}),
   })
 
   const url = await generateSasUrl(UE_CONTAINER, result.blobPath)
@@ -88,6 +90,7 @@ export async function putBlob(
     sha256: result.sha256,
     sizeBytes: result.sizeBytes,
     malwareScan,
+    ...(result.providerReceipt?{providerReceipt:result.providerReceipt}:{}),
   }
 }
 

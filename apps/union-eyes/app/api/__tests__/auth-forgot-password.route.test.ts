@@ -65,3 +65,17 @@ describe('auth/forgot-password route', () => {
     expect(response.status).toBe(500);
   });
 });
+
+describe('password-reset email language', () => {
+  it('forwards French presentation preference and keeps the neutral production response', async () => {
+    vi.clearAllMocks(); process.env.NODE_ENV = 'test';
+    m.forgotPasswordBodySchema.safeParse.mockReturnValue({ success: true, data: { email: 'person@example.invalid' } });
+    m.forgotPassword.mockResolvedValue({ token: 'private-bearer' });
+    m.sendPasswordResetEmail.mockResolvedValue({ success: true });
+    const { POST } = await loadRoute();
+    const response = await POST(new Request('http://localhost/api/auth/forgot-password', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept-Language': 'fr-CA' }, body: JSON.stringify({ email: 'person@example.invalid' }) }) as any);
+    expect(response.status).toBe(200);
+    expect(m.sendPasswordResetEmail).toHaveBeenCalledWith(expect.objectContaining({ locale: 'fr', token: 'private-bearer' }));
+    expect(await response.text()).not.toContain('private-bearer');
+  });
+});

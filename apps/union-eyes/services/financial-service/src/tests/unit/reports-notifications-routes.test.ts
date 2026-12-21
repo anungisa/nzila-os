@@ -147,6 +147,45 @@ describe("reports routes", () => {
     expect(r.statusCode).toBe(200);
   });
 
+  it.each(['en-CA', 'fr-CA'])('exports member payment CSV in %s through its registered role-gated handler', async locale => {
+    const records = [
+      { memberId: '=Formula', totalPaid: 12.5, lastPaymentDate: new Date('2026-05-01T12:30:00Z') },
+      { totalPaid: 6.25, lastPaymentDate: null, memberId: 'm2, "nom"' },
+    ];
+    const before = JSON.stringify(records);
+    svc.reports.getMemberPaymentPatterns.mockResolvedValue(records);
+    const r = await invokeRoute(reportsRouter, 'get', '/export', { user: ADMIN, query: { type: 'patterns', format: 'csv', locale, organizationId: 'foreign', ...RANGE } });
+    expect(r.statusCode).toBe(200);
+    expect(r.headers['Content-Language']).toBe(locale);
+    expect(r.headers['Content-Type']).toBe('text/csv; charset=utf-8');
+    expect(r.body).toBe([
+      locale === 'fr-CA' ? 'Identifiant du membre,Total payé,Date du dernier paiement' : 'memberId,totalPaid,lastPaymentDate',
+      "'=Formula,12.5,2026-05-01T12:30:00.000Z",
+      '"m2, ""nom""",6.25,',
+    ].join('\n'));
+    expect(JSON.stringify(records)).toBe(before);
+    expect(svc.reports.getMemberPaymentPatterns).toHaveBeenCalledWith('org-1', { startDate: new Date(ISO), endDate: new Date(ISO) }, 1000);
+  });
+
+  it.each(['cookie', 'header'])('propagates French from the request %s into object-report product headings', async source => {
+    svc.reports.getCollectionMetrics.mockResolvedValue({ totalCollected: 12.5, collectionRate: 25 });
+    const r = await invokeRoute(reportsRouter, 'get', '/export', { user: ADMIN, query: { type: 'collection', format: 'csv', ...RANGE }, headers: source === 'cookie' ? { cookie: 'NEXT_LOCALE=fr-CA' } : { 'accept-language': 'fr-CA,fr;q=0.9' } });
+    expect(r.statusCode).toBe(200);
+    expect(r.body).toBe('Champ,Valeur\nTotal perçu,12.5\nTaux de perception,25');
+  });
+
+  it('rejects unsupported explicit export language before the existing report query', async () => {
+    const r = await invokeRoute(reportsRouter, 'get', '/export', { user: ADMIN, query: { type: 'collection', format: 'csv', locale: 'xx', ...RANGE } });
+    expect(r.statusCode).toBe(400);
+    expect(svc.reports.getCollectionMetrics).not.toHaveBeenCalled();
+  });
+
+  it('keeps the export role denial before the report source even when French is selected', async () => {
+    const r = await invokeRoute(reportsRouter, 'get', '/export', { user: { ...ADMIN, role: 'member' }, query: { type: 'collection', format: 'csv', locale: 'fr-CA', ...RANGE } });
+    expect(r.statusCode).toBe(403);
+    expect(svc.reports.getCollectionMetrics).not.toHaveBeenCalled();
+  });
+
   it("exports collection and revenue report types", async () => {
     svc.reports.getCollectionMetrics.mockResolvedValue({ rate: 1 });
     svc.reports.getRevenueAnalysis.mockResolvedValue({ trend: "up" });

@@ -1,3 +1,4 @@
+import { institutionEncryptionPublicKey } from './institution-key-capsule'
 import { createPublicKey, type KeyObject } from 'node:crypto'
 import type { RLSTx } from '@/lib/db/with-rls-context'
 import { drizzleExecutor } from '@/lib/authority/store/route-adapter'
@@ -10,7 +11,7 @@ import { TRANSFER_ENROLLMENT_PREFIX, transferEnrollmentSchema, type TransferEnro
 
 export type TransferEnrollment = Readonly<{
   contentExportAuthorized: false; versionId: string; contentSha256: string; policy: TransferEnrollmentPolicy;
-  recipientKey: KeyObject; destinationKey: KeyObject;
+  recipientKey: KeyObject; destinationKey: KeyObject; recipientEncryptionKey:KeyObject|null;
 }>
 const admitted = new WeakSet<object>()
 export const isAdoptedTransferEnrollment = (value: unknown): value is TransferEnrollment =>
@@ -51,10 +52,11 @@ export async function readCurrentTransferEnrollment(tx: RLSTx, actor: TenantExit
   const approval = await loadIssuanceApproval(exec, actor.organizationId, version.approvalRequestId)
   if (!approval || approval.status !== 'satisfied' || approval.subjectType !== 'instrument_version' || approval.subjectId !== version.id ||
       !approval.approvingLines.includes(version.approvedBy) || approval.approvingLines.includes(version.authoredBy)) return null
+  if(policy.recipient.encryption&&(await exec.query<{allowed:boolean}>('SELECT public.ue_exit_classification_current($1,$2,NULL) allowed',[actor.organizationId,version.id])).rows[0]?.allowed!==true)return null
   try {
     const value = Object.freeze({ contentExportAuthorized: false as const, versionId: version.id, contentSha256: version.contentSha256,
-      policy: Object.freeze({ ...policy, recipient: Object.freeze(policy.recipient), destination: Object.freeze(policy.destination) }),
-      recipientKey: publicKey(policy.recipient.spkiDerBase64), destinationKey: publicKey(policy.destination.spkiDerBase64) })
+      policy: Object.freeze({ ...policy, recipient: Object.freeze({ ...policy.recipient, ...(policy.recipient.encryption ? {encryption:Object.freeze(policy.recipient.encryption)} : {}) }), destination: Object.freeze(policy.destination) }),
+      recipientKey: publicKey(policy.recipient.spkiDerBase64), destinationKey: publicKey(policy.destination.spkiDerBase64),recipientEncryptionKey:policy.recipient.encryption?institutionEncryptionPublicKey(policy.recipient.encryption.spkiDerBase64,policy.recipient.encryption.sha256).key:null })
     admitted.add(value)
     return value
   } catch { return null }

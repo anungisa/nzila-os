@@ -1,6 +1,10 @@
+import { BRANCH_REPORTING_CUSTODIAN } from './branch-reporting-roles'
+import { DOCUMENT_COPY_CUSTODIAN } from './document-copy-roles'
+import { EXIT_CLOSURE_EXECUTOR, EXIT_CATALOGUE_READER } from './institution-exit-roles'
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api'
 import { randomUUID } from 'node:crypto'
-import { compileAuthOrgBindingSql } from '@nzila/db/auth-storage-authority'
+import { RETENTION_PRIMARY_EXECUTOR } from './retention-primary-roles'
+import { compileAuthOrgBindingSql } from '../../scripts/bootstrap-v2/auth-sql'
 import * as authoritySchema from '../schema/domains/ml/authority-kernel'
 import { AUTHORITY_PHYSICAL_GUARDS } from './authority-physical-guards'
 import { applyPhysicalGuards, inspectPhysicalGuards, planPhysicalGuards } from './physical-guard-catalog'
@@ -13,6 +17,12 @@ export async function installQueuedMailFixture(pg:MailFixtureDb,input:{org:strin
   await pg.exec(`REVOKE ALL ON SCHEMA public FROM PUBLIC;
     CREATE ROLE ue_v2_owner NOLOGIN NOINHERIT; CREATE ROLE union_eyes_runtime NOLOGIN NOINHERIT;
     CREATE ROLE union_eyes_system NOLOGIN NOINHERIT; CREATE ROLE nzila_auth_org_authority_reader NOLOGIN NOINHERIT;
+    CREATE ROLE ${RETENTION_PRIMARY_EXECUTOR} NOLOGIN NOINHERIT;
+    CREATE ROLE ${EXIT_CLOSURE_EXECUTOR} NOLOGIN NOINHERIT;
+    CREATE ROLE ${EXIT_CATALOGUE_READER} NOLOGIN NOINHERIT;
+    CREATE ROLE ${DOCUMENT_COPY_CUSTODIAN} NOLOGIN NOINHERIT;
+    CREATE ROLE ${BRANCH_REPORTING_CUSTODIAN} NOLOGIN NOINHERIT;
+    GRANT ${RETENTION_PRIMARY_EXECUTOR},${EXIT_CLOSURE_EXECUTOR},${EXIT_CATALOGUE_READER},${DOCUMENT_COPY_CUSTODIAN},${BRANCH_REPORTING_CUSTODIAN} TO ue_v2_owner WITH ADMIN FALSE, INHERIT TRUE, SET TRUE;
     GRANT USAGE ON SCHEMA public TO union_eyes_runtime,union_eyes_system;
     GRANT USAGE,CREATE ON SCHEMA public TO ue_v2_owner; SET ROLE ue_v2_owner;`)
   const ddl=await generateMigration(generateDrizzleJson({}),generateDrizzleJson(authoritySchema))

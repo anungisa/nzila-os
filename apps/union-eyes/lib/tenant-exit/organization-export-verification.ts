@@ -4,10 +4,13 @@ import {
   EXPORT_MAX_BYTES, EXPORT_MAX_PARTS, ORGANIZATION_EXPORT_PURPOSE, PART_MAX_BYTES, openPart,
   type ManifestPart, type OrganizationExportManifest, type StoredPart,
 } from './organization-export'
+import {INSTITUTION_DOCUMENT_CHUNK_BYTES,institutionDocumentRuleSchema} from './institution-document-custody-contract'
 
 const sha256 = z.string().regex(/^[0-9a-f]{64}$/)
 const count = z.int().nonnegative()
 const name = z.string().min(1)
+const documentIdentity=z.strictObject({documentId:z.uuid(),versionId:z.uuid(),informationClass:institutionDocumentRuleSchema.shape.informationClass})
+const documentGeneration=documentIdentity.extend({bytes:z.int().positive().max(50*1024*1024),contentSha256:sha256,custodySha256:sha256,sourceSha256:sha256,chunkCount:z.int().positive().max(100)})
 const manifestSchema = z.strictObject({
   version: z.literal(ORGANIZATION_EXPORT_PURPOSE),
   programmeId: z.string(),
@@ -24,6 +27,7 @@ const manifestSchema = z.strictObject({
   attachments: z.strictObject({
     documents: count, read: count, bytes: count,
     failures: z.array(z.strictObject({ documentId: name, reason: name })),
+    generations:z.array(documentGeneration).max(500).optional(),retained:z.array(documentIdentity).max(500).optional(),excluded:z.array(documentIdentity).max(500).optional(),
   }),
   gaps: z.array(name),
   organizationComplete: z.boolean(),
@@ -60,7 +64,14 @@ export function readOrganizationManifest(value: unknown, binding: ExportBinding)
   if (new Set(inventory).size !== inventory.length) return null
   const expectedRows = new Map(relations.exported.map(({ relation, rows }) => [relation, rows]))
   const failures = new Set(attachments.failures.map(({ documentId }) => documentId))
-  if (failures.size !== attachments.failures.length || attachments.read + failures.size !== attachments.documents) return null
+  const generations=attachments.generations??[],retained=attachments.retained??[],excluded=attachments.excluded??[]
+  const generationKey=(document:{documentId:string;versionId:string})=>document.documentId+':'+document.versionId
+  const dispositions=[...generations,...retained,...excluded]
+  if (failures.size !== attachments.failures.length || attachments.read + failures.size+retained.length+excluded.length !== attachments.documents
+      ||new Set(dispositions.map(document=>document.versionId)).size!==dispositions.length
+      ||dispositions.some(document=>failures.has(document.documentId))
+      ||generations.some(document=>document.chunkCount!==Math.ceil(document.bytes/INSTITUTION_DOCUMENT_CHUNK_BYTES))) return null
+  const expectedDocuments=new Map(generations.map(document=>[generationKey(document),document])),capturedDocuments=new Map<string,{bytes:number;chunks:number}>()
 
   const seen = new Set<string>()
   let totalBytes = 0
@@ -73,7 +84,15 @@ export function readOrganizationManifest(value: unknown, binding: ExportBinding)
     const first = !seen.has(part.relation)
     if (!first && parts[index - 1].relation !== part.relation) return null
     seen.add(part.relation)
-    if (part.relation.startsWith('attachment:')) {
+    if(part.relation.startsWith('institution-document:')){
+      const match=/^institution-document:([a-f0-9-]{36}):([a-f0-9-]{36}):(0|[1-9][0-9]*)$/.exec(part.relation)
+      if(!match||part.rows!==1||expectedRows.get(part.relation)!==1)return null
+      const key=match[1]+':'+match[2],document=expectedDocuments.get(key),offset=Number(match[3]),captured=capturedDocuments.get(key)??{bytes:0,chunks:0}
+      if(!document||!Number.isSafeInteger(offset)||offset!==captured.bytes||offset>=document.bytes||offset%INSTITUTION_DOCUMENT_CHUNK_BYTES!==0)return null
+      const size=Math.min(INSTITUTION_DOCUMENT_CHUNK_BYTES,document.bytes-offset)
+      if(!captured.chunks)attachmentsRead++
+      capturedDocuments.set(key,{bytes:offset+size,chunks:captured.chunks+1});attachmentBytes+=size
+    } else if (part.relation.startsWith('attachment:')) {
       const documentId = part.relation.slice('attachment:'.length)
       if (!documentId || failures.has(documentId) || part.rows !== (first ? 1 : 0)) return null
       if (first) attachmentsRead++
@@ -84,7 +103,8 @@ export function readOrganizationManifest(value: unknown, binding: ExportBinding)
     }
   }
   if ([...expectedRows.keys()].some((relation) => !seen.has(relation))
-      || attachmentsRead !== attachments.read || attachmentBytes !== attachments.bytes) return null
+      || attachmentsRead !== attachments.read || attachmentBytes !== attachments.bytes
+      ||generations.some(document=>{const observed=capturedDocuments.get(generationKey(document));return observed?.bytes!==document.bytes||observed.chunks!==document.chunkCount})) return null
   return manifest
 }
 

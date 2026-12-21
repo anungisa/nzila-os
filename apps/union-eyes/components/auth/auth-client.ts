@@ -24,9 +24,9 @@ async function answerOf(request: Promise<Response>, fallback: string): Promise<A
   return isRecord(data) ? { ok: true, data } : { ok: false, message: UNEXPECTED_MESSAGE };
 }
 
-export function postJson(url: string, body: unknown, fallback: string): Promise<AuthAnswer> {
+export function postJson(url: string, body: unknown, fallback: string, locale?: string): Promise<AuthAnswer> {
   return answerOf(
-    fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(locale ? { 'Accept-Language': locale } : {}) }, body: JSON.stringify(body) }),
     fallback,
   );
 }

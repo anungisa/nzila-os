@@ -243,6 +243,11 @@ describe('settlement of the committed envelope', () => {
       'Platform decision proof settlement requires reconciliation', undefined, { decisionId: envelope.decisionId,reason:'LEDGER_READ_UNAVAILABLE' },
     )
   })
+  it('keeps a legitimate producer behind retained orphan custody eligible for bounded ledger retry',async()=>{
+    const envelope=authorize()
+    m.createProof.mockRejectedValueOnce(Object.assign(new Error('LEDGER_READ_UNAVAILABLE'),{name:'NarPreparedSettlementError',code:'LEDGER_READ_UNAVAILABLE'}))
+    expect(await settlePlatformDecisionProof(envelope,lease)).toEqual({status:'reconciliation_required',decisionId:envelope.decisionId,reason:'LEDGER_READ_UNAVAILABLE'})
+  })
 
   it.each([
     {error:new Error('platform ledger unavailable'),reason:'PROOF_SETTLEMENT_FAILURE_UNCLASSIFIED'},

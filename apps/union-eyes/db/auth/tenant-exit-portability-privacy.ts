@@ -25,7 +25,7 @@ DECLARE caller text:=coalesce(nullif(nullif(current_setting('role',true),'none')
 BEGIN
  IF caller<>'union_eyes_runtime' OR actor IS NULL OR row_org IS NULL OR programme IS NULL
   OR user_management.auth_business_org_authorized(row_org,NULL::text[]) IS NOT TRUE
-  OR operation NOT IN('current','approve','append_visible_history') THEN RETURN false; END IF;
+  OR operation NOT IN('current','approve','append_visible_history','handover_read') THEN RETURN false; END IF;
  target_key:='exit-portability.'||programme::text;
  PERFORM set_config('ue.exit_portability_private_org',row_org::text,true);
  PERFORM set_config('ue.exit_portability_private_key',target_key,true);
@@ -36,13 +36,23 @@ BEGIN
     WHERE v.organization_id=row_org AND v.instrument_kind='policy' AND v.instrument_key=target_key
       AND ${actorClause('v')} IS NOT TRUE) INTO answer;
   END IF;
+  IF NOT coalesce(answer,false) THEN
+   IF NOT coalesce(answer,false) AND to_regprocedure('public.ue_private_author_transition_allowed(uuid,text,uuid,text,text)') IS NOT NULL THEN
+    SELECT public.ue_private_author_transition_allowed(row_org,target_key,latest.id,latest.content_sha256,'append') INTO answer
+     FROM public.ue_governance_instrument_versions latest WHERE latest.organization_id=row_org AND latest.instrument_key=target_key ORDER BY latest.version DESC LIMIT 1;
+   END IF;
+  END IF;
+ ELSIF operation='handover_read' THEN
+  IF to_regprocedure('public.ue_private_author_transition_allowed(uuid,text,uuid,text,text)') IS NOT NULL THEN
+   answer:=public.ue_private_author_transition_allowed(row_org,target_key,candidate,digest,'read');
+  END IF;
  ELSIF operation='current' AND candidate IS NULL AND digest IS NULL THEN
   answer:=NOT EXISTS(SELECT FROM public.ue_governance_instrument_versions v WHERE v.organization_id=row_org
     AND v.instrument_kind='policy' AND v.instrument_key=target_key AND v.approved_at IS NOT NULL);
  ELSIF candidate IS NOT NULL AND digest ~ '^[0-9a-f]{64}$' THEN
   SELECT EXISTS(SELECT FROM public.ue_governance_instrument_versions v WHERE v.organization_id=row_org
     AND v.instrument_kind='policy' AND v.instrument_key=target_key AND v.id=candidate AND v.content_sha256=digest
-    AND ${actorClause('v')}
+    AND (${actorClause('v')} OR public.ue_exit_portability_version_guard(row_org,programme,v.id,v.content_sha256,'handover_read'))
     AND ((operation='current' AND v.approved_at IS NOT NULL AND v.version=(SELECT max(newer.version)
       FROM public.ue_governance_instrument_versions newer WHERE newer.organization_id=row_org
       AND newer.instrument_kind='policy' AND newer.instrument_key=target_key AND newer.approved_at IS NOT NULL))
@@ -75,6 +85,7 @@ instrument_key NOT LIKE 'exit-portability.%' OR (
     authored_by=NULLIF(current_setting('app.current_user_id',true),'')
     OR content->>'capturePrincipalId'=NULLIF(current_setting('app.current_user_id',true),'')
     OR approved_by=NULLIF(current_setting('app.current_user_id',true),'')
+    OR public.ue_exit_portability_version_guard(organization_id,split_part(instrument_key,'.',2)::uuid,id,content_sha256,'handover_read')
     OR EXISTS(SELECT 1 FROM public.ue_authority_approval_requests r
       WHERE r.organization_id=ue_governance_instrument_versions.organization_id
         AND r.id=ue_governance_instrument_versions.approval_request_id
@@ -103,11 +114,6 @@ export function compileExitPortabilityPrivacySql() {
       AND polname IN('${EXIT_PORTABILITY_PRIVATE_POLICY}','${EXIT_PORTABILITY_SYSTEM_POLICY}'))
       THEN RAISE EXCEPTION 'EXIT_PORTABILITY_EXISTING_PRIVATE_POLICY_REQUIRES_RECONCILIATION'; END IF;
   END $portability_privacy$;
-  CREATE POLICY ${EXIT_PORTABILITY_PRIVATE_POLICY} ON public.ue_governance_instrument_versions
-    AS RESTRICTIVE FOR SELECT TO union_eyes_runtime
-    USING(${EXIT_PORTABILITY_PRIVATE_EXPRESSION});
-  CREATE POLICY ${EXIT_PORTABILITY_SYSTEM_POLICY} ON public.ue_governance_instrument_versions
-    AS RESTRICTIVE FOR SELECT TO union_eyes_system USING(instrument_key NOT LIKE 'exit-portability.%');
   DO $portability_reader$ BEGIN
     IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='${EXIT_PORTABILITY_READER}'
       AND NOT(rolsuper OR rolbypassrls OR rolcanlogin OR rolinherit OR rolcreatedb OR rolcreaterole OR rolreplication))
@@ -140,6 +146,11 @@ export function compileExitPortabilityPrivacySql() {
   REVOKE ALL ON FUNCTION ${EXIT_PORTABILITY_VERSION_SIGNATURE} FROM PUBLIC,union_eyes_runtime,union_eyes_system;
   GRANT EXECUTE ON FUNCTION ${EXIT_PORTABILITY_VERSION_SIGNATURE} TO union_eyes_runtime;
   REVOKE CREATE ON SCHEMA public FROM ${EXIT_PORTABILITY_READER};
+  CREATE POLICY ${EXIT_PORTABILITY_PRIVATE_POLICY} ON public.ue_governance_instrument_versions
+    AS RESTRICTIVE FOR SELECT TO union_eyes_runtime
+    USING(${EXIT_PORTABILITY_PRIVATE_EXPRESSION});
+  CREATE POLICY ${EXIT_PORTABILITY_SYSTEM_POLICY} ON public.ue_governance_instrument_versions
+    AS RESTRICTIVE FOR SELECT TO union_eyes_system USING(instrument_key NOT LIKE 'exit-portability.%');
   CREATE FUNCTION public.${EXIT_PORTABILITY_FENCE}() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog
     AS $portability_fence$${EXIT_PORTABILITY_FENCE_BODY}$portability_fence$;
   ALTER FUNCTION public.${EXIT_PORTABILITY_FENCE}() OWNER TO ue_v2_owner;
@@ -202,11 +213,13 @@ export const EXIT_PORTABILITY_PRIVACY_CATALOG_QUERY = `SELECT pg_get_userbyid(c.
 
 // Independently pinned PostgreSQL deparse; only whitespace normalization is
 // allowed. Parentheses, casts, role/session bindings and subject checks matter.
-export const EXIT_PORTABILITY_PRIVATE_CATALOG_EXPRESSION = "((instrument_key !~~ 'exit-portability.%'::text) OR (((CURRENT_USER)::text = 'union_eyes_runtime'::text) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]) AND ((authored_by = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) OR ((content ->> 'capturePrincipalId'::text) = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) OR (approved_by = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) OR (EXISTS ( SELECT 1 FROM ue_authority_approval_requests r WHERE ((r.organization_id = ue_governance_instrument_versions.organization_id) AND (r.id = ue_governance_instrument_versions.approval_request_id) AND (r.subject_type = 'instrument_version'::text) AND (r.subject_id = ue_governance_instrument_versions.id) AND ((r.proposed_by)::text = ue_governance_instrument_versions.authored_by) AND ((r.subject_author_id)::text = ue_governance_instrument_versions.authored_by) AND (r.status = ANY (ARRAY['open'::text, 'satisfied'::text])) AND (NULLIF(current_setting('app.current_user_id'::text, true), ''::text) = ANY ((r.named_approver_ids)::text[])) AND (NULLIF(current_setting('app.current_user_id'::text, true), ''::text) <> ue_governance_instrument_versions.authored_by) AND (NULLIF(current_setting('app.current_user_id'::text, true), ''::text) IS DISTINCT FROM (ue_governance_instrument_versions.content ->> 'capturePrincipalId'::text))))))))"
+export const EXIT_PORTABILITY_PRIVATE_CATALOG_EXPRESSION = "((instrument_key !~~ 'exit-portability.%'::text) OR (((CURRENT_USER)::text = 'union_eyes_runtime'::text) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]) AND ((authored_by = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) OR ((content ->> 'capturePrincipalId'::text) = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) OR (approved_by = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) OR ue_exit_portability_version_guard(organization_id, (split_part(instrument_key, '.'::text, 2))::uuid, id, content_sha256, 'handover_read'::text) OR (EXISTS ( SELECT 1 FROM ue_authority_approval_requests r WHERE ((r.organization_id = ue_governance_instrument_versions.organization_id) AND (r.id = ue_governance_instrument_versions.approval_request_id) AND (r.subject_type = 'instrument_version'::text) AND (r.subject_id = ue_governance_instrument_versions.id) AND ((r.proposed_by)::text = ue_governance_instrument_versions.authored_by) AND ((r.subject_author_id)::text = ue_governance_instrument_versions.authored_by) AND (r.status = ANY (ARRAY['open'::text, 'satisfied'::text])) AND (NULLIF(current_setting('app.current_user_id'::text, true), ''::text) = ANY ((r.named_approver_ids)::text[])) AND (NULLIF(current_setting('app.current_user_id'::text, true), ''::text) <> ue_governance_instrument_versions.authored_by) AND (NULLIF(current_setting('app.current_user_id'::text, true), ''::text) IS DISTINCT FROM (ue_governance_instrument_versions.content ->> 'capturePrincipalId'::text))))))))"
 // Schema qualification differs only with visibility of public in search_path;
 // both complete deparses are pinned, with no token/parenthesis rewriting.
 const privateCatalogExpressions = [EXIT_PORTABILITY_PRIVATE_CATALOG_EXPRESSION,
-  EXIT_PORTABILITY_PRIVATE_CATALOG_EXPRESSION.replace('FROM ue_authority_approval_requests r', 'FROM public.ue_authority_approval_requests r')]
+  EXIT_PORTABILITY_PRIVATE_CATALOG_EXPRESSION.replace('FROM ue_authority_approval_requests r', 'FROM public.ue_authority_approval_requests r'),
+  EXIT_PORTABILITY_PRIVATE_CATALOG_EXPRESSION.replace('OR ue_exit_portability_version_guard(', 'OR public.ue_exit_portability_version_guard('),
+  EXIT_PORTABILITY_PRIVATE_CATALOG_EXPRESSION.replace('FROM ue_authority_approval_requests r', 'FROM public.ue_authority_approval_requests r').replace('OR ue_exit_portability_version_guard(', 'OR public.ue_exit_portability_version_guard(')]
 export const EXIT_PORTABILITY_READER_CATALOG_EXPRESSION = "((instrument_kind = 'policy'::text) AND (instrument_key ~~ 'exit-portability.%'::text) AND ((organization_id)::text = NULLIF(current_setting('ue.exit_portability_private_org'::text, true), ''::text)) AND (instrument_key = NULLIF(current_setting('ue.exit_portability_private_key'::text, true), ''::text)))"
 export const EXIT_PORTABILITY_APPROVAL_CATALOG_EXPRESSION = "((subject_type = 'instrument_version'::text) AND ((organization_id)::text = NULLIF(current_setting('ue.exit_portability_private_org'::text, true), ''::text)) AND (id IN ( SELECT scoped.approval_request_id FROM ue_governance_instrument_versions scoped WHERE ((scoped.organization_id = ue_authority_approval_requests.organization_id) AND (scoped.instrument_kind = 'policy'::text) AND (scoped.instrument_key = NULLIF(current_setting('ue.exit_portability_private_key'::text, true), ''::text)) AND (scoped.instrument_key ~~ 'exit-portability.%'::text)))))"
 export const EXIT_PORTABILITY_FENCE_BODY = `
@@ -219,14 +232,14 @@ BEGIN
   OR user_management.auth_business_org_authorized(NEW.organization_id,NULL::text[]) IS NOT TRUE
   OR NEW.approval_request_id IS NULL OR (TG_OP='INSERT' AND NEW.authored_by IS DISTINCT FROM actor)
   THEN RAISE EXCEPTION 'EXIT_PORTABILITY_CANONICAL_WRITER_REQUIRED' USING ERRCODE='42501'; END IF;
- IF octet_length(NEW.content::text)>65536 THEN RAISE EXCEPTION 'EXIT_PORTABILITY_POLICY_BYTES_EXCEEDED' USING ERRCODE='23514'; END IF;
+ IF octet_length(NEW.content::text)>(CASE WHEN NEW.content->>'schema'='ue.exit-institution-classification.v1' THEN 4194304 ELSE 65536 END) THEN RAISE EXCEPTION 'EXIT_PORTABILITY_POLICY_BYTES_EXCEEDED' USING ERRCODE='23514'; END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('ue_instrument:'||NEW.organization_id::text||':policy:'||NEW.instrument_key,0));
  IF NOT EXISTS(SELECT FROM pg_policy p JOIN pg_class c ON c.oid=p.polrelid JOIN pg_namespace n ON n.oid=c.relnamespace
    WHERE n.nspname='public' AND c.relname='ue_governance_instrument_versions' AND c.relrowsecurity AND c.relforcerowsecurity
     AND pg_get_userbyid(c.relowner)='ue_v2_owner' AND p.polname='${EXIT_PORTABILITY_PRIVATE_POLICY}'
     AND p.polcmd='r' AND NOT p.polpermissive AND p.polwithcheck IS NULL
     AND (SELECT array_agg(pg_get_userbyid(role)::text ORDER BY pg_get_userbyid(role)::text) FROM unnest(p.polroles) role)=ARRAY['union_eyes_runtime']::text[]
-    AND regexp_replace(pg_get_expr(p.polqual,p.polrelid),'[[:space:]]+',' ','g')='${privateCatalogExpressions[1].replaceAll("'", "''")}')
+    AND regexp_replace(pg_get_expr(p.polqual,p.polrelid),'[[:space:]]+',' ','g')='${privateCatalogExpressions[3].replaceAll("'", "''")}')
   THEN RAISE EXCEPTION 'EXIT_PORTABILITY_PRIVATE_STORAGE_REQUIRED' USING ERRCODE='42501'; END IF;
  IF NOT EXISTS(SELECT FROM pg_policy p WHERE p.polrelid='public.ue_governance_instrument_versions'::regclass
   AND p.polname='${EXIT_PORTABILITY_SYSTEM_POLICY}' AND p.polcmd='r' AND NOT p.polpermissive AND p.polwithcheck IS NULL
@@ -242,7 +255,8 @@ BEGIN
  SELECT r.* INTO request_row FROM public.ue_authority_approval_requests r
   WHERE r.organization_id=NEW.organization_id AND r.id=NEW.approval_request_id AND r.subject_type='instrument_version'
     AND r.subject_id=NEW.id AND r.proposed_by::text=NEW.authored_by AND r.subject_author_id::text=NEW.authored_by;
- IF NEW.instrument_kind<>'policy' OR request_row.id IS NULL OR cardinality(request_row.named_approver_ids)<1
+ IF NEW.instrument_kind<>'policy' OR request_row.id IS NULL OR cardinality(request_row.named_approver_ids)<(CASE WHEN NEW.content->>'schema'='ue.exit-institution-classification.v1' THEN 2 ELSE 1 END)
+  OR(NEW.content->>'schema'='ue.exit-institution-classification.v1' AND(request_row.risk_class<>'critical' OR request_row.required_approvals<>2))
   OR NEW.authored_by=ANY(request_row.named_approver_ids::text[])
   OR NEW.content->>'capturePrincipalId'=ANY(request_row.named_approver_ids::text[])
   OR request_row.status NOT IN('open','satisfied')

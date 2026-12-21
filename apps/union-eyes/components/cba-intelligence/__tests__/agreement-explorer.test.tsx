@@ -4,7 +4,9 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 
+const intl = vi.hoisted(() => ({ locale: 'en-CA' }));
 vi.mock('next-intl', () => ({
+  useLocale: () => intl.locale,
   useTranslations: () => (key: string, values?: Record<string, unknown>) => (values ? `${key} ${JSON.stringify(values)}` : key),
 }));
 
@@ -29,6 +31,7 @@ const clause = { id: 'c1', agreementId: 'a1', findingId: null, clauseFamily: 'ov
 let fetchMock: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
+  intl.locale = 'en-CA';
   fetchMock = vi.fn((url: string) => {
     if (url.includes('/agreements/a1')) return reply(200, { success: true, data: { agreement, wageAdjustments: [wage], clauses: [clause] } });
     return reply(200, { success: true, data: { items: [agreement], total: 1, page: 1, limit: 25 } });
@@ -52,6 +55,14 @@ function renderExplorer(props: { canCurate?: boolean } = {}) {
 }
 
 describe('AgreementExplorer', () => {
+  it.each(['en-CA', 'fr-CA'])('propagates active %s to the CSV export URL', async locale => {
+    intl.locale = locale;
+    renderExplorer();
+    await screen.findByText('Unit agreement 2026');
+    const link = screen.getByRole('link', { name: 'actions.exportCsv' });
+    expect(new URL(link.getAttribute('href')!, 'http://localhost').searchParams.get('locale')).toBe(locale);
+  });
+
   it('lists an agreement by the normalized employer and union the table has, with its confidence and review status', async () => {
     renderExplorer();
     expect(await screen.findByText('Unit agreement 2026')).toBeInTheDocument();

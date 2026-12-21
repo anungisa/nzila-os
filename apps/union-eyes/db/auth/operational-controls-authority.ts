@@ -1,3 +1,4 @@
+import { retentionPrimaryHelperProfiles } from './retention-primary-helper-profiles'
 /** Supporting source closure. The post-auth producer is the exact marked, reviewed V7 prospective0109 programme. */
 import frozenSql from './operational-frozen-sql.json'
 import { createHash } from 'node:crypto'
@@ -26,6 +27,14 @@ export function compileOperationalDiagnosticsSql():string{return source.slice(so
 const helperMatch=compileOperationalDiagnosticsSql().match(/DECLARE expected jsonb:='((?:''|[^'])*)'::jsonb/)
 if(!helperMatch)throw new Error('Exact operational prerequisite helper source profiles absent')
 export const OPERATIONAL_HELPER_PREIMAGES=JSON.parse(helperMatch[1].replaceAll("''","'")) as CurrentFunctionDescriptor[]
+export const OPERATIONAL_CURRENT_HELPER_PREIMAGES=retentionPrimaryHelperProfiles(OPERATIONAL_HELPER_PREIMAGES)
+/** Fresh source assembly changes only the explicitly reviewed closed-executor ACL preimages. */
+export function compileOperationalDiagnosticsCurrentSql():string {
+ const original=compileOperationalDiagnosticsSql()
+ const next=`DECLARE expected jsonb:='${JSON.stringify(OPERATIONAL_CURRENT_HELPER_PREIMAGES).replaceAll("'","''")}'::jsonb`
+ if(original.split(helperMatch![0]).length!==2)throw Error('OPERATIONAL_CURRENT_EXACT_PREIMAGE_BOUNDARY_REQUIRED')
+ return original.replace(helperMatch![0],next)
+}
 const guardFunctions=[...OPERATIONAL_PREAUTH_SQL.matchAll(/CREATE FUNCTION public\.([a-z_]+)\(\) RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS (\$[a-z_]+\$)([\s\S]*?)\2;/g)]
 const guardTriggers=[...OPERATIONAL_PREAUTH_SQL.matchAll(/CREATE TRIGGER ([a-z_]+) BEFORE ((?:INSERT OR )?UPDATE(?: OR DELETE)?) ON public\.([a-z_]+) FOR EACH ROW EXECUTE FUNCTION public\.([a-z_]+)\(\);/g)]
 if(guardFunctions.length!==2||guardTriggers.length!==2)throw new Error('Exact pre-auth operational guard source differs')
@@ -41,15 +50,15 @@ const helpers=OPERATIONAL_HELPER_PREIMAGES.map(fn=>`(n.nspname=${literal(fn.sche
 if(names.length!==3||new Set(names).size!==3)throw new Error('Exact operational function source census differs')
 let expectedPromise:Promise<CurrentFunctionDescriptor[]>|undefined
 export function operationalCurrentFunctions(){return expectedPromise??=(async()=>{
- const own=(await projectCurrentCompilerSecurity([OPERATIONAL_PREAUTH_SQL,compileOperationalDiagnosticsSql()])).functions
+ const own=(await projectCurrentCompilerSecurity([OPERATIONAL_PREAUTH_SQL,compileOperationalDiagnosticsCurrentSql()])).functions
  const central=(await projectCurrentCompilerSecurity([compileAuthBootstrapSql({rolesPreprovisioned:true}),compileAuthorityMembershipReaderSql(),compileCaseDomainSupportSql(),compileExternalReadRolePreparationSql({rolesPreprovisioned:true})])).functions
  const normal=(value:CurrentFunctionDescriptor)=>({...value,executeAcl:[...value.executeAcl].sort((a,b)=>a.role.localeCompare(b.role))})
- for(const required of OPERATIONAL_HELPER_PREIMAGES){
+ for(const required of OPERATIONAL_CURRENT_HELPER_PREIMAGES){
   const matches=central.filter(fn=>fn.schema===required.schema&&fn.name===required.name)
   if(matches.length!==1||!isDeepStrictEqual(normal(matches[0]),normal(required)))throw new Error('Frozen operational helper preimage differs from the current central source contract: '+required.signature)
  }
  if(own.length!==3||own.some(fn=>!names.includes(fn.name)))throw new Error('Operational SQL parser/projector source identities differ')
- return [...own,...OPERATIONAL_HELPER_PREIMAGES]
+ return [...own,...OPERATIONAL_CURRENT_HELPER_PREIMAGES]
 })()}
 export interface OperationalPolicyContract{table:string;name:string;command:string;permissive:boolean;roles:readonly string[];using:string|null;check:string|null}
 /** Filled from source-created PostgreSQL deparse and tested independently; no body/name-only admission. */

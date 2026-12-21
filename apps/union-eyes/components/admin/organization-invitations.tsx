@@ -77,7 +77,7 @@ export default function OrganizationInvitations() {
     setBusy(true); setProblem(null); setNotice(null);
     try {
       const response = await fetch(action ? '/api/auth/invite/manage' : '/api/auth/invite/create', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept-Language': locale },
         body: JSON.stringify(action ? { action, inviteId } : { email: email.trim(), role }),
       });
       if (!response.ok) throw await readApiFailure(response);

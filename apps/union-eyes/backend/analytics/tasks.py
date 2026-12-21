@@ -7,12 +7,10 @@ Migrated from BullMQ workers:
 Queue routing:
   reports queue → generate_report_task
 
-Report types supported (mirrors BullMQ ReportJobData):
-  - claims       → Claims report (CSV / PDF / Excel)
-  - members      → Member roster report
-  - grievances   → Grievance summary report
-  - usage        → Platform usage report
-  - gdpr-export  → GDPR personal data export (JSON / CSV / XML)
+Generic report generation is NOT_IMPLEMENTED. The task name and signature
+remain registered so old queued deliveries fail explicitly before report,
+model, filesystem or notification I/O. Legacy generators below are not a
+governed report-release implementation and are not called by the task.
 """
 
 import csv
@@ -36,16 +34,19 @@ REPORTS_DIR = os.environ.get("REPORTS_DIR", "/tmp/reports")
 # ---------------------------------------------------------------------------
 # Task: generate_report_task
 # BullMQ equivalent: reportsQueue / report-worker.ts → Worker handler
-# Options: max_retries=2, fixed retry delay=10s
+# Permanent refusal: no retry or fabricated successful empty report.
 # ---------------------------------------------------------------------------
+
+
+class ReportGenerationNotImplemented(NotImplementedError):
+    """Generic reports have no governed report-release implementation."""
 
 
 @shared_task(
     bind=True,
     name="analytics.tasks.generate_report_task",
     queue="reports",
-    max_retries=2,
-    default_retry_delay=10,
+    max_retries=0,
     acks_late=True,
     time_limit=600,  # 10-minute hard limit for large reports
     soft_time_limit=540,
@@ -59,60 +60,15 @@ def generate_report_task(
     parameters: Optional[dict] = None,
     notify_user: bool = True,
 ):
+    """Refuse stale/direct deliveries before any report side effect.
+
+    Keep the historical arguments for queued-message compatibility. They do
+    not establish an actor's authority over an organization or report scope.
+    Raising outside retry handling records a failure, never report success.
     """
-    Generate a report and store it to the reports directory.
-
-    After generation, optionally notifies the requesting user via
-    the send_email_task (mirrors ReportReadyEmail in the TS worker).
-
-    Args:
-        report_type:  One of 'claims', 'members', 'grievances', 'usage', 'gdpr-export'.
-        org_id:       Organization UUID.
-        user_id:      Requesting auth provider user ID.
-        parameters:   Report-specific parameters (date range, format, etc.).
-        notify_user:  Whether to email the user on completion.
-    """
-    parameters = parameters or {}
-    os.makedirs(REPORTS_DIR, exist_ok=True)
-
-    logger.info(
-        "Starting report generation: type=%s org=%s user=%s",
-        report_type,
-        org_id,
-        user_id,
+    raise ReportGenerationNotImplemented(
+        "Governed report generation is not implemented."
     )
-
-    try:
-        result_path, content_type = _dispatch_report(
-            report_type=report_type,
-            org_id=org_id,
-            user_id=user_id,
-            parameters=parameters,
-        )
-
-        logger.info("Report generated: %s", result_path)
-
-        # Notify user via email
-        if notify_user:
-            _notify_report_ready(
-                user_id=user_id,
-                report_type=report_type,
-                result_path=result_path,
-            )
-
-        return {
-            "success": True,
-            "report_type": report_type,
-            "path": result_path,
-            "content_type": content_type,
-        }
-
-    except Exception as exc:  # noqa: BLE001
-        logger.error("Report generation failed: type=%s error=%s", report_type, exc)
-        raise self.retry(
-            exc=exc,
-            countdown=10,
-        )
 
 
 # ---------------------------------------------------------------------------

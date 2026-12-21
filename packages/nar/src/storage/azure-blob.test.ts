@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createNarRecord } from '../record'
 import type { NarRecord } from '../types'
-import { uploadNarToAzureImmutableBlob, verifyNarAzureObject } from './azure-blob'
+import { canonicalStringify } from '../hash'
+import { uploadNarToAzureImmutableBlob, verifyNarAzureObject, NarImmutableStorageRetentionError } from './azure-blob'
 
 const m = vi.hoisted(() => ({
   getBlockBlobClient: vi.fn(), getProperties: vi.fn(), downloadToBuffer: vi.fn(),
@@ -61,6 +62,17 @@ beforeEach(async () => {
 })
 
 afterEach(() => vi.unstubAllEnvs())
+it('uses stable prepared-object bytes across JSONB property reordering and verifies the original signer after receipt rotation',async()=>{
+ const stable=Buffer.from(canonicalStringify(original));m.downloadToBuffer.mockResolvedValue(stable)
+ await uploadNarToAzureImmutableBlob(original,7,true)
+ // Reorder only top-level keys, retaining every nested signed member.
+ const jsonbOriginal=Object.fromEntries(Object.entries(original).reverse()) as unknown as NarRecord
+ await uploadNarToAzureImmutableBlob(jsonbOriginal,7,true)
+ expect(m.upload.mock.calls[0][0]).toEqual(m.upload.mock.calls[1][0])
+ const rotated={...ledger,seal:{...ledger.seal,keyId:'rotated-key'}}
+ await expect(verifyNarAzureObject(rotated,{original:jsonbOriginal,secret:'unit-signing-secret'})).resolves.toEqual({status:'verified'})
+ await expect(verifyNarAzureObject(rotated,{original:jsonbOriginal,secret:'wrong-key'})).resolves.toMatchObject({status:'conflict'})
+})
 
 it('reads and authenticates the original object against the storage-bound ledger and live provider policy', async () => {
   await expect(verifyNarAzureObject(ledger)).resolves.toEqual({ status: 'verified' })
@@ -331,6 +343,37 @@ it('does not borrow another concurrent attempt\'s successful readback when its o
     uploadNarToAzureImmutableBlob(original), uploadNarToAzureImmutableBlob(original),
   ])
   expect(outcomes.map(result => result.status).sort()).toEqual(['fulfilled', 'rejected'])
+  expect(m.setImmutabilityPolicy).not.toHaveBeenCalled()
+  expect(m.setLegalHold).not.toHaveBeenCalled()
+})
+
+
+it('uses only the supplied exact credential when ambient legacy key resolution disagrees', async () => {
+  vi.stubEnv('NAR_SIGNING_SECRET', 'unrelated-current-environment-secret')
+  await expect(verifyNarAzureObject(ledger,{secret:'unit-signing-secret'})).resolves.toEqual({status:'verified'})
+})
+
+it('refuses an incorrect exact credential even if the ambient current credential could verify the object', async () => {
+  await expect(verifyNarAzureObject(ledger,{secret:'wrong-exact-version-secret'})).resolves.toEqual({status:'conflict',reason:'PROVIDER_OBJECT_SEAL_INVALID'})
+})
+
+it('refuses absent explicit credential material before any provider read instead of falling back', async () => {
+  await expect(verifyNarAzureObject(ledger,{secret:undefined as unknown as string})).resolves.toEqual({status:'unavailable',reason:'LEDGER_SIGNING_KEY_UNAVAILABLE'})
+  expect(m.getProperties).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['POLICY_UNLOCKED',{immutabilityPolicyMode:'Unlocked',immutabilityPolicyExpiresOn:new Date(until),legalHold:true}],
+  ['RETENTION_TOO_SHORT',{immutabilityPolicyMode:'Locked',immutabilityPolicyExpiresOn:new Date('2027-01-01T00:00:00Z'),legalHold:true}],
+  ['LEGAL_HOLD_MISSING',{immutabilityPolicyMode:'Locked',immutabilityPolicyExpiresOn:new Date(until),legalHold:false}],
+] as const)('retains the distinct redacted %s observation for full qualification while preserving legacy failures',async(reason,policy)=>{
+  const props={etag:'"generation-7"',versionId:'version-7',contentLength:Buffer.byteLength(JSON.stringify(original)),...policy}
+  m.getProperties.mockResolvedValue(props)
+  await expect(verifyNarAzureObject(ledger,{secret:'unit-signing-secret',policyFailureReasons:true})).resolves.toEqual({status:'conflict',reason:'PROVIDER_OBJECT_'+reason})
+  await expect(verifyNarAzureObject(ledger)).resolves.toEqual({status:'conflict',reason:'PROVIDER_OBJECT_RETENTION_UNVERIFIED'})
+  try{await uploadNarToAzureImmutableBlob(original);expect.fail('inadequate retention must fail')}
+  catch(error){expect(error).toBeInstanceOf(NarImmutableStorageRetentionError);expect(error).toMatchObject({message:'NAR_IMMUTABLE_STORAGE_RETENTION_UNVERIFIED',policyFailure:reason})}
+  expect(m.downloadToBuffer).not.toHaveBeenCalled()
   expect(m.setImmutabilityPolicy).not.toHaveBeenCalled()
   expect(m.setLegalHold).not.toHaveBeenCalled()
 })

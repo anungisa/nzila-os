@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto'
 import type { RLSTx } from '@/lib/db/with-rls-context'
 import { sealExitArtifact, openExitArtifact } from './artifact-envelope'
+import type {InstitutionDocumentRule} from './institution-document-custody-contract'
 
 export const ORGANIZATION_EXPORT_PURPOSE = 'ue_tenant_exit_organization_v1' as const
 export const EXPORT_MAX_PARTS = 1024
@@ -18,13 +19,15 @@ export type AttachmentReader = (container: string | null, path: string, maxBytes
 
 export interface ExportedRelation { relation: string; key: string; rows: number; withheldColumns: string[] }
 export interface ManifestPart { sequence: number; relation: string; rows: number; bytes: number; sha256: string }
+export interface ExportedDocumentGeneration {documentId:string;versionId:string;bytes:number;contentSha256:string;custodySha256:string;sourceSha256:string;informationClass:InstitutionDocumentRule['informationClass'];chunkCount:number}
+export interface RetainedDocumentGeneration {documentId:string;versionId:string;informationClass:InstitutionDocumentRule['informationClass']}
 export interface OrganizationExportManifest {
   version: typeof ORGANIZATION_EXPORT_PURPOSE
   programmeId: string
   organizationId: string
   parts: ManifestPart[]
   relations: { exported: ExportedRelation[]; unreadable: string[]; failed: { relation: string; code: string }[]; unattributed: string[] }
-  attachments: { documents: number; read: number; bytes: number; failures: { documentId: string; reason: string }[] }
+  attachments: { documents: number; read: number; bytes: number; failures: { documentId: string; reason: string }[];generations?:ExportedDocumentGeneration[];retained?:RetainedDocumentGeneration[];excluded?:RetainedDocumentGeneration[] }
   gaps: string[]
   organizationComplete: boolean
 }

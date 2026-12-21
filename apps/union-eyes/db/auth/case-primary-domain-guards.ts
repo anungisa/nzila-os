@@ -1,3 +1,5 @@
+import { DOCUMENT_COPY_CUSTODIAN } from './document-copy-roles'
+import { RETENTION_PRIMARY_EXECUTOR } from './retention-primary-roles'
 import {readStructuralCasePersonSql} from './formal-person-source-interface'
 /** Current, additive case persistence boundary. Released 0049 is provenance, never an executable producer. */
 import { ROLE_CAPACITIES } from '../../lib/authority/capacity'
@@ -373,7 +375,8 @@ export function compileCaseDomainSupportSql():string{
   ${supportFunctions.map(fn=>`CREATE FUNCTION public.${fn.name}(${fn.args}) RETURNS ${fn.returns} LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $ue_case_domain$${fn.body}$ue_case_domain$;
     ALTER FUNCTION public.${fn.name}(${fn.args}) OWNER TO ${owner}; REVOKE ALL ON FUNCTION public.${fn.name}(${fn.args}) FROM PUBLIC,union_eyes_runtime,union_eyes_system;
     GRANT EXECUTE ON FUNCTION public.${fn.name}(${fn.args}) TO ue_v2_owner;
-    ${fn.callable?`GRANT EXECUTE ON FUNCTION public.${fn.name}(${fn.args}) TO union_eyes_runtime;`:''}`).join('\n')}
+    ${fn.callable?`GRANT EXECUTE ON FUNCTION public.${fn.name}(${fn.args}) TO union_eyes_runtime;`:''}
+    ${fn.name==='ue_case_domain_row_current'?`GRANT EXECUTE ON FUNCTION public.${fn.name}(${fn.args}) TO ${RETENTION_PRIMARY_EXECUTOR},${DOCUMENT_COPY_CUSTODIAN};`:''}`).join('\n')}
   REVOKE CREATE ON SCHEMA public FROM ${owner};`
 }
 
@@ -384,6 +387,7 @@ export const CASE_DOMAIN_SUPPORT_CATALOG_QUERY=`SELECT p.proname AS name,p.prosr
   has_function_privilege('union_eyes_system',p.oid,'EXECUTE') AS system_execute,has_function_privilege('ue_v2_owner',p.oid,'EXECUTE') AS installer_execute,
   NOT EXISTS(SELECT FROM aclexplode(COALESCE(p.proacl,acldefault('f',p.proowner))) a WHERE
     (a.grantee NOT IN(p.proowner,(SELECT oid FROM pg_roles WHERE rolname='union_eyes_runtime'),(SELECT oid FROM pg_roles WHERE rolname='ue_v2_owner'))
+      AND NOT(p.proname='ue_case_domain_row_current' AND EXISTS(SELECT FROM pg_roles retention_caller WHERE retention_caller.rolname IN('${RETENTION_PRIMARY_EXECUTOR}','${DOCUMENT_COPY_CUSTODIAN}') AND retention_caller.oid=a.grantee))
       AND NOT(p.proname='ue_case_domain_authorized' AND EXISTS(SELECT FROM pg_roles external_caller
         WHERE external_caller.rolname='ue_external_read_reader' AND external_caller.oid=a.grantee)))
     OR (a.is_grantable AND a.grantee<>p.proowner)) AS exact_acl

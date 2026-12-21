@@ -97,6 +97,31 @@ describe('keyvault extended', () => {
   })
 
   describe('getSecret with Key Vault', () => {
+    it('resolves a retained exact origin after vault rotation without using latest cache or environment aliases',async()=>{
+      ;(process.env as Record<string,string|undefined>).NODE_ENV='production'
+      process.env.KEY_VAULT_URI='https://current-vault.vault.azure.net'
+      const origin='https://retained-vault.vault.azure.net',version='a'.repeat(32),clients:string[]=[]
+      const read=vi.fn().mockResolvedValue({value:'retained-material',properties:{version,enabled:true}})
+      vi.doMock('@azure/keyvault-secrets',()=>({SecretClient:class{constructor(vault:string){clients.push(vault)}getSecret=read}}))
+      vi.doMock('@azure/identity',()=>({DefaultAzureCredential:class{}}))
+      const {getSecret,prewarmSecret}=await loadModule()
+      prewarmSecret('rotation-fixture','latest-value')
+      await expect(getSecret('rotation-fixture',{version,vaultOrigin:origin})).resolves.toMatchObject({version,value:'retained-material'})
+      delete process.env.KEY_VAULT_URI
+      await expect(getSecret('rotation-fixture',{version,vaultOrigin:origin})).resolves.toMatchObject({version,value:'retained-material'})
+      expect(clients).toEqual([origin,origin]);expect(read.mock.calls).toEqual([['rotation-fixture',{version}],['rotation-fixture',{version}]])
+      await expect(getSecret('rotation-fixture')).resolves.toMatchObject({value:'latest-value'})
+    })
+    it.each(['http://retained-vault.vault.azure.net','https://retained-vault.vault.azure.net/','https://user@retained-vault.vault.azure.net',
+      'https://retained-vault.vault.azure.net?x=1','https://retained-vault.vault.azure.net#fragment','https://retained-vault.vault.azure.net:443',
+      'https://other.example.com','https://retained--vault.vault.azure.net'])('refuses a noncanonical retained vault origin %s before constructing a client',async vaultOrigin=>{
+      ;(process.env as Record<string,string|undefined>).NODE_ENV='production'
+      const client=vi.fn();vi.doMock('@azure/keyvault-secrets',()=>({SecretClient:client}))
+      const {getSecret}=await loadModule()
+      await expect(getSecret('rotation-fixture',{version:'a'.repeat(32),vaultOrigin})).rejects.toThrow('canonical Azure vault origin')
+      expect(client).not.toHaveBeenCalled()
+    })
+
     it('fetches the exact version without using or overwriting the latest cache, and rechecks disablement', async () => {
       ;(process.env as Record<string, string | undefined>).NODE_ENV = 'production'
       process.env.KEY_VAULT_URI = 'https://my-vault.vault.azure.net/'

@@ -116,3 +116,28 @@ describe('lib/auth-emails', () => {
     });
   });
 });
+
+// These assertions exercise the actual sender boundary; no mail provider is invoked.
+describe('auth email language and credential custody', () => {
+  beforeEach(() => { vi.clearAllMocks(); mocks.sendEmail.mockResolvedValue({ success: true, messageId: 'localized' }); });
+  it.each([
+    ['magic', sendMagicLinkEmail, 'Votre lien de connexion UnionEyes', '/magic-link/verify'],
+    ['reset', sendPasswordResetEmail, 'Réinitialiser votre mot de passe UnionEyes', '/reset-password'],
+    ['invite', sendInviteEmail, 'Invitation à rejoindre UnionEyes', '/invite/accept'],
+  ] as const)('delivers a complete French %s template with the same single-use URL', async (_kind, sender, subject, path) => {
+    await sender({ to: 'recipient@example.invalid', token: 'secret&<token>', expiresAt: future(60000), locale: 'fr-CA', role: 'steward', inviterName: '<script>bad</script>', organizationName: '<Org>' });
+    const message = mocks.sendEmail.mock.calls[0][0];
+    expect(message.subject).toBe(subject);
+    expect(message.html).toContain('<html lang="fr">');
+    expect(message.html).toContain('Si vous n’attendiez pas ce courriel');
+    expect(message.html).toContain('Ou copiez et collez cette adresse');
+    expect(message.html).toContain(`/fr-CA${path}?token=secret%26%3Ctoken%3E`);
+    expect(message.html).not.toContain('If you did not expect this email');
+    expect(message.html).not.toContain('<script>');
+    if (_kind === 'invite') { expect(message.html).toContain('&lt;Org&gt;'); expect(message.html).toContain('délégué'); }
+  });
+  it('preserves provider failure in either language', async () => {
+    mocks.sendEmail.mockResolvedValueOnce({ success: false, error: 'unavailable' });
+    expect(await sendPasswordResetEmail({ to: 'recipient@example.invalid', token: 'secret', expiresAt: future(60000), locale: 'fr' })).toEqual({ success: false, error: 'unavailable' });
+  });
+});

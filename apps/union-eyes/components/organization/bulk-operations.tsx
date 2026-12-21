@@ -39,7 +39,9 @@ import {
   AlertCircle
 } from "lucide-react";
 import type { OrganizationStatus } from "@/types/organization";
+import { useLocale } from "next-intl";
 import { generateCSV, type CSVColumn } from "@/lib/csv-export";
+import { localizedExportColumns } from "@/lib/export-locale";
 import { failureText, isRecord, readApiError } from "@/lib/client/api-envelope";
 import { ApiShapeError, asRecord, optionalString, requiredString } from "@/lib/client/row-fields";
 
@@ -127,6 +129,8 @@ export function BulkOperations({
   onSuccess,
   onClearSelection
 }: BulkOperationsProps) {
+  const locale = useLocale();
+  const french = locale.toLowerCase().startsWith("fr");
   const { toast } = useToast();
   const [showStatusDialog, setShowStatusDialog] = useState(false);
   const [showParentDialog, setShowParentDialog] = useState(false);
@@ -205,15 +209,15 @@ export function BulkOperations({
       if (failures.length > 0) {
         // A file with some of the organizations missing would pass for the whole selection, so none is written.
         toast({
-          title: `${plural(failures.length)} could not be read, so nothing was exported`,
+          title: french ? `${failures.length} organisation(s) illisible(s) : aucune donnée exportée` : `${plural(failures.length)} could not be read, so nothing was exported`,
           description: Array.from(new Set(failures)).join("; "),
           variant: "destructive",
         });
         return;
       }
       const orgs = reads.flatMap((read) => (read.status === "fulfilled" ? [read.value] : []));
-      downloadCsv(generateCSV(orgs, EXPORT_COLUMNS), `organizations-export-${new Date().toISOString().slice(0, 10)}.csv`);
-      toast({ title: `Exported ${plural(orgs.length)}` });
+      downloadCsv(generateCSV(orgs, localizedExportColumns(EXPORT_COLUMNS, locale)), `organizations-export-${new Date().toISOString().slice(0, 10)}.csv`);
+      toast({ title: french ? `${orgs.length} organisation(s) exportée(s)` : `Exported ${plural(orgs.length)}` });
     } finally {
       setProcessing(false);
     }
@@ -278,7 +282,7 @@ export function BulkOperations({
               disabled={processing}
             >
               <Download className="w-4 h-4 mr-2" />
-              Export
+              {french ? "Exporter" : "Export"}
             </Button>
 
             <Button

@@ -1,3 +1,4 @@
+import { retentionPrimaryHelperProfiles } from './retention-primary-helper-profiles'
 /** Separate additive fresh-source producer. The preserving0115 migration remains the sole forward-upgrade constructor. */
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -43,5 +44,5 @@ export function compileSupportGrantFreshPostAuthSql(){
  }
  if(/CREATE OR REPLACE FUNCTION/.test(programme))throw Error('Fresh current support producer must be additive')
  const prerequisites=SUPPORT_GRANT_OLD_FUNCTIONS.filter(fn=>!['ue_support_grant_write_lock','ue_support_diagnostic_snapshot'].includes(fn.name))
- return supportGrantProfileCheck(prerequisites,'fresh_shared_helpers')+'\n'+programme+'\n'+supportGrantProfileCheck(SUPPORT_GRANT_FINAL_FUNCTIONS,'fresh_final_profiles')
+ return supportGrantProfileCheck(retentionPrimaryHelperProfiles(prerequisites),'fresh_shared_helpers')+'\n'+programme+'\n'+supportGrantProfileCheck(retentionPrimaryHelperProfiles(SUPPORT_GRANT_FINAL_FUNCTIONS),'fresh_final_profiles')
 }

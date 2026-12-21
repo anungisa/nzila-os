@@ -21,6 +21,7 @@ import { useTranslations, useLocale } from "next-intl";
 import { useOrganization } from "@/lib/hooks/use-organization";
 import { buildMembersFetchUrl } from "@/lib/members/build-members-fetch-url";
 import { generateCSV, type CSVColumn } from "@/lib/csv-export";
+import { localizedExportColumns } from "@/lib/export-locale";
 import { ApiShapeError, envelopeData, failureDetail, failureLanguage, readApiFailure } from "@/lib/client/api-envelope";
 import { asRecord, countOrNull, humanize, optionalString, requiredString } from "@/lib/client/row-fields";
 import {
@@ -305,7 +306,7 @@ export default function MembersConsole({ organizationId: orgIdProp }: { organiza
 
   const exportDirectory = () => {
     const day = new Date().toISOString().slice(0, 10);
-    downloadCsv(generateCSV(filteredMembers, EXPORT_COLUMNS), `members-directory-${day}.csv`);
+    downloadCsv(generateCSV(filteredMembers, localizedExportColumns(EXPORT_COLUMNS, locale)), `members-directory-${day}.csv`);
   };
 
   return (

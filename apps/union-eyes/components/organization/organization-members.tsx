@@ -36,6 +36,7 @@ import {
 import { cn } from "@/lib/utils";
 import { logger } from "@/lib/logger";
 import { generateCSV, type CSVColumn } from "@/lib/csv-export";
+import { localizedExportColumns } from "@/lib/export-locale";
 
 /** A roster row exactly as the members route sends it. */
 interface Member {
@@ -99,7 +100,8 @@ const EXPORT_COLUMNS: CSVColumn<Member>[] = [
 ];
 
 export function OrganizationMembers({ organizationId, className }: OrganizationMembersProps) {
-  const copy = useLocale().toLowerCase().startsWith("fr") ? COPY.fr : COPY.en;
+  const locale = useLocale();
+  const copy = locale.toLowerCase().startsWith("fr") ? COPY.fr : COPY.en;
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -136,7 +138,7 @@ export function OrganizationMembers({ organizationId, className }: OrganizationM
   });
 
   const handleExport = () => {
-    const csv = generateCSV(filteredMembers, EXPORT_COLUMNS);
+    const csv = generateCSV(filteredMembers, localizedExportColumns(EXPORT_COLUMNS, locale));
     
     const blob = new Blob([csv], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
@@ -187,7 +189,7 @@ export function OrganizationMembers({ organizationId, className }: OrganizationM
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={handleExport}>
               <Download className="w-4 h-4 mr-2" />
-              Export
+              {locale.toLowerCase().startsWith("fr") ? "Exporter" : "Export"}
             </Button>
           </div>
         </div>

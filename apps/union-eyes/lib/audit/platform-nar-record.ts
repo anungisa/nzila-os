@@ -2,9 +2,11 @@ import { DECISION_DOMAINS } from '@nzila/decision-core'
 import type { auditRecords } from '@nzila/db/schema'
 import { canonicalStringify, verifyNarRecord, type NarRecord, type NarStorageRef } from '@nzila/nar'
 import { createHash } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 
-export type PlatformLedgerRow = typeof auditRecords.$inferSelect
+type Ledger = typeof auditRecords.$inferSelect
+export type PlatformLedgerRow = Omit<Ledger, 'narV2Envelope' | 'narPreparedDecision'> & Partial<Pick<Ledger, 'narV2Envelope' | 'narPreparedDecision'>>
 
 const text = z.string().min(1)
 const proofPayload = z.looseObject({
@@ -61,6 +63,18 @@ export async function authenticatePlatformNarRow(row: PlatformLedgerRow): Promis
       algorithm: 'sha256', keyId: row.keyId, hash: row.narHash, signature: row.narSignature,
       previousHash: row.previousHash ?? undefined, signedAt: createdAt,
     },
+  }
+  if (row.narV2Envelope !== undefined && row.narV2Envelope !== null) {
+    const { verifyGovernedPreparedReceipt } = await import('./nar-prepared-runtime')
+    const envelope = row.narV2Envelope as { record?: unknown }
+    if (!row.narPreparedDecision || row.narPreparedDecision !== row.decisionRecordId ||
+        !isDeepStrictEqual(envelope.record, JSON.parse(JSON.stringify(record)))) return { mismatches: ['v2Binding'] }
+    try { await verifyGovernedPreparedReceipt(row.narV2Envelope); return { mismatches: [], keyStatus: 'historical_key', record } }
+    catch(error) {
+      const credential=error as {name?:string;code?:string}|null
+      return credential?.name==='NarExactCredentialError'&&credential.code==='NAR_EXACT_CREDENTIAL_UNAVAILABLE'
+        ? { mismatches: ['keyId'], keyStatus: 'unavailable' } : { mismatches: ['v2Governance'] }
+    }
   }
   const verification = await verifyNarRecord(record)
   if (verification.computedHash !== row.narHash) mismatches.push('hash')

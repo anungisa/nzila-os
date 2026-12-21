@@ -1,3 +1,6 @@
+import { PortabilityAdmissionError } from '@/lib/tenant-exit/portability-admission';
+import { captureInstitutionBatch } from '@/lib/tenant-exit/institution-capture';
+import { captureTenantExitBatch, ClassifiedCaptureError } from '@/lib/tenant-exit/classified-capture';
 /**
  * API Route: one governed tenant exit programme (OPS-07)
  * GET  /api/admin/tenant-exit/programmes/[id]   the programme and its post-exit verification (parts decrypted and re-digested,
@@ -24,6 +27,9 @@ const id = (params: Record<string, string | undefined>) => {
 };
 
 function refusal(error: unknown): never {
+  if (error instanceof PortabilityAdmissionError) throw ApiError.conflict(error.code);
+  if (error instanceof Error && /^EXIT_[A-Z_]{1,110}$/.test(error.message)) throw ApiError.conflict(error.message);
+  if (error instanceof ClassifiedCaptureError) throw ApiError.conflict(error.code);
   if (error instanceof TenantExitError) {
     if (error.code === 'not_found') throw ApiError.notFound('Tenant exit not found');
     throw ApiError.conflict(error.code);
@@ -66,6 +72,8 @@ export const POST = withApi(
     try {
       switch (body.action) {
         case 'authorize': return await authorizeTenantExit(tx, actor, programmeId);
+        case 'capture_institution': return await captureInstitutionBatch(tx, actor, programmeId, { maxParts: body.maxParts });
+        case 'capture_classified': return await captureTenantExitBatch(tx, actor, programmeId, { maxParts: body.maxParts });
         case 'export': return await exportTenantExit(tx, actor, programmeId, {
           readAttachment: (container, path, maxBytes) => readBlobBounded(path, maxBytes, container ?? undefined),
         });

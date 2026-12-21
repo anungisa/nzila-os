@@ -30,7 +30,7 @@ export type PortabilityCaptureAdmission = Readonly<typeof boundaries & {
 }>
 interface Context {
   tx: RLSTx; actor: TenantExitActor; exec: SqlExecutor; scope: AuthorityReadSetScope;
-  plan: PortabilityClassification; versionId: string; contentSha256: string; used: boolean;
+  plan: PortabilityClassification; versionId: string; contentSha256: string; used: boolean; phase: 'authorized' | 'exported' | 'delivered';
 }
 const contexts = new WeakMap<object, Context>()
 async function databaseNow(exec: SqlExecutor) {
@@ -43,7 +43,7 @@ async function databaseNow(exec: SqlExecutor) {
  * The closed pointer guard distinguishes hidden current versions from absence.
  * No whole-estate capture is enabled here.
  */
-async function classificationIn(tx: RLSTx, actor: TenantExitActor, programmeId: string) {
+async function classificationIn(tx: RLSTx, actor: TenantExitActor, programmeId: string, phase: 'authorized' | 'exported' | 'delivered' = 'authorized') {
   await requireOperationalAdministrator(tx, actor)
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(programmeId)) refuse('programme_unavailable')
   const exec = drizzleExecutor(tx), key = EXIT_PORTABILITY_PREFIX + programmeId
@@ -73,7 +73,7 @@ async function classificationIn(tx: RLSTx, actor: TenantExitActor, programmeId: 
     `SELECT id::text,organization_id::text,proposed_by,approval_request_id::text,phase FROM public.ue_tenant_exit_programmes
       WHERE organization_id=$1::uuid AND id=$2::uuid FOR SHARE`, [actor.organizationId, programmeId])).rows
   const programme = programmes[0]
-  if (programmes.length !== 1 || programme.organization_id !== actor.organizationId || programme.phase !== 'authorized') refuse('programme_unavailable')
+  if (programmes.length !== 1 || programme.organization_id !== actor.organizationId || programme.phase !== phase) refuse('programme_unavailable')
   const approval = await loadIssuanceApproval(exec, actor.organizationId, version.approvalRequestId)
   const programmeApproval = await loadIssuanceApproval(exec, actor.organizationId, programme.approval_request_id)
   if (!approval || approval.status !== 'satisfied' || approval.subjectType !== 'instrument_version' || approval.subjectId !== version.id ||
@@ -133,8 +133,8 @@ async function profileIn(context: Context, index: number) {
  * source-owned adapter; an adopted plan, RLS, inventory or key enrollment cannot
  * substitute for that missing authority.
  */
-export async function admitPortabilityCaptureIn(tx: RLSTx, actor: TenantExitActor, programmeId: string): Promise<PortabilityCaptureAdmission> {
-  const current = await classificationIn(tx, actor, programmeId)
+export async function admitPortabilityCaptureIn(tx: RLSTx, actor: TenantExitActor, programmeId: string, phase: 'authorized' | 'exported' | 'delivered' = 'authorized'): Promise<PortabilityCaptureAdmission> {
+  const current = await classificationIn(tx, actor, programmeId, phase)
   const { plan } = current
   if (plan.purpose.mode !== 'requester_copy' || plan.recipient.principalId !== actor.userId ||
       plan.recipient.institutionId !== actor.organizationId || plan.destination.kind !== 'requester_download')
@@ -142,7 +142,7 @@ export async function admitPortabilityCaptureIn(tx: RLSTx, actor: TenantExitActo
   if (plan.contents.some(item => item.profile === 'document_bytes_v1')) refuse('source_adapter_unavailable')
   const scope = await lockSources(current.exec, actor, plan)
   for (const caseId of new Set(plan.contents.map(item => item.caseId))) await requireCaseAuthority(tx, actor, caseId)
-  const context: Context = { ...current, tx, actor: { ...actor }, scope, used: false }
+  const context: Context = { ...current, tx, actor: { ...actor }, scope, used: false, phase }
   for (let index = 0; index < plan.contents.length; index++) await profileIn(context, index)
   if (await databaseNow(current.exec) >= plan.expiresAt) refuse('classification_invalid')
   const admission = Object.freeze({ ...boundaries, organizationId: actor.organizationId, programmeId,
@@ -168,7 +168,7 @@ export async function* captureAdmittedPortabilityIn(tx: RLSTx, actor: TenantExit
   for (let index = 0; index < context.plan.contents.length; index++) {
     await assertAuthorityReadSetScope(context.exec, context.scope, { principalUserId: actor.userId,
       organizationId: actor.organizationId, resourceId: admission.programmeId })
-    const current = await classificationIn(tx, actor, admission.programmeId)
+    const current = await classificationIn(tx, actor, admission.programmeId, context.phase)
     if (current.versionId !== context.versionId || current.contentSha256 !== context.contentSha256) refuse('admission_context_changed')
     const profile = await profileIn(context, index)
     if (await databaseNow(context.exec) >= context.plan.expiresAt) refuse('classification_invalid')
@@ -177,12 +177,12 @@ export async function* captureAdmittedPortabilityIn(tx: RLSTx, actor: TenantExit
       classificationVersionId: context.versionId, classificationSha256: context.contentSha256,
       purpose: context.plan.purpose, recipient: context.plan.recipient, content: profile }).bytes
     hash.update(plaintext); total += plaintext.length
-    yield { id: randomUUID(), sequence: index + 1, relation: 'portability:' + context.plan.contents[index].profile, rows: 1, plaintext }
+    yield { id: randomUUID(), sequence: index + 1, relation: 'portability:' + context.plan.contents[index].profile + ':' + (index + 1), rows: 1, plaintext }
   }
   // A yielded part is not a completion receipt. Recheck every exact source and
   // its current authority before exposing the terminal aggregate commitment.
   for (let index = 0; index < context.plan.contents.length; index++) await profileIn(context, index)
-  const current = await classificationIn(tx, actor, admission.programmeId)
+  const current = await classificationIn(tx, actor, admission.programmeId, context.phase)
   if (current.versionId !== context.versionId || current.contentSha256 !== context.contentSha256) refuse('admission_context_changed')
   await assertAuthorityReadSetScope(context.exec, context.scope, { principalUserId: actor.userId,
     organizationId: actor.organizationId, resourceId: admission.programmeId })

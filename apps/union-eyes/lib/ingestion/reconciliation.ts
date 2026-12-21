@@ -141,7 +141,7 @@ export async function expireRetainedImportSources(input: { organizationId: strin
       WHERE organization_id = ${input.organizationId}::uuid AND batch_id = ${input.batchId}::uuid
         AND state = 'resolved' AND source_expired_at IS NULL
         AND resolved_at <= statement_timestamp() - make_interval(days => policy.days)
-        AND NOT ${legalHoldSql(sql`organization_id`, 'import_held_source', sql`batch_id`)}
+        AND NOT ${legalHoldSql(sql`${input.organizationId}::uuid`, 'import_held_source', sql`batch_id`)}
       RETURNING id
     ) SELECT count(*)::int AS expired, (SELECT days FROM policy) AS "retentionDays" FROM disposition
   `);

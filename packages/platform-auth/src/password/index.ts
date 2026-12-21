@@ -30,6 +30,7 @@ export {
   validateSession,
   revokeSession,
   revokeAllUserSessions,
+  revokeUserOrganizationSessions,
   rotateSession,
   rebindSessionOrganization,
   SessionRebindDenied,

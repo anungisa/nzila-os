@@ -1,3 +1,4 @@
+import { localizeProfileForPdf } from '@/lib/icra-pdf/profile-copy';
 import { generateExecutiveSummary } from '@/lib/icra-pdf/reportNarrativeEngine';
 
 import type { SupportedLocale } from './adaptivePassageLibrary';
@@ -101,13 +102,15 @@ export function synthesizeNarrativePacket(
 export function generateExecutiveSummaryPacket(
   context: DeterministicReportContext,
 ): ExecutiveSummaryPacket {
-  const raw = context.contextualResult.rawProfile;
+  const raw = localizeProfileForPdf(context.contextualResult.rawProfile, context.locale);
   const paragraphs = generateExecutiveSummary(
     raw.maturityBand,
     raw.composite,
     raw.dimensions,
     raw.insights ?? [],
     raw.burdenIndex,
+    undefined,
+    context.locale,
   );
 
   paragraphs.forEach((line, idx) =>

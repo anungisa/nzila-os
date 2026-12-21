@@ -32,7 +32,8 @@ import {
   Cell,
 } from 'recharts';
 
-import { DataTableAdvanced } from '@/components/ui/data-table-advanced';
+import { targetColumnLabel, targetSourceLabel, targetHealthLabel, targetEnumMatches } from './target-export';
+import { DataTableAdvanced, type DataTableExportMeta } from '@/components/ui/data-table-advanced';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -248,7 +249,7 @@ function buildColumns(onToggle: (id: string, active: boolean) => void, busyId: s
   return [
     {
       accessorKey: 'name',
-      header: 'Target',
+      header: targetColumnLabel('Target', locale),
       cell: ({ row }) => {
         const VizIcon = VIZ_ICONS[row.original.visualizationType] || Target;
         return (
@@ -268,14 +269,16 @@ function buildColumns(onToggle: (id: string, active: boolean) => void, busyId: s
     },
     {
       accessorKey: 'dataSource',
-      header: 'Source',
+      filterFn: (row, id, filter) => targetEnumMatches(row.getValue<string>(id), targetSourceLabel(row.original.dataSource, locale), filter),
+      meta: { exportValue: target => targetSourceLabel(target.dataSource, locale) } satisfies DataTableExportMeta<KPITarget>,
+      header: targetColumnLabel('Source', locale),
       cell: ({ getValue }) => (
-        <Badge variant="outline">{SOURCE_LABELS[getValue() as string] ?? getValue()}</Badge>
+        <Badge variant="outline">{targetSourceLabel(getValue() as string, locale)}</Badge>
       ),
     },
     {
       accessorKey: 'progress',
-      header: 'Progress',
+      header: targetColumnLabel('Progress', locale),
       cell: ({ row }) => {
         const p = row.original.progress;
         if (p === null) return <span className="text-muted-foreground text-sm">{DASH}</span>;
@@ -289,7 +292,7 @@ function buildColumns(onToggle: (id: string, active: boolean) => void, busyId: s
     },
     {
       accessorKey: 'currentValue',
-      header: 'Current',
+      header: targetColumnLabel('Current', locale),
       cell: ({ row }) => {
         const val = row.original.currentValue;
         const tv = row.original.targetValue ? parseFloat(row.original.targetValue) : null;
@@ -311,13 +314,15 @@ function buildColumns(onToggle: (id: string, active: boolean) => void, busyId: s
     },
     {
       accessorKey: 'health',
-      header: 'Health',
+      filterFn: (row, id, filter) => targetEnumMatches(row.getValue<string>(id), targetHealthLabel(row.original.health, locale), filter),
+      meta: { exportValue: target => targetHealthLabel(target.health, locale) } satisfies DataTableExportMeta<KPITarget>,
+      header: targetColumnLabel('Health', locale),
       cell: ({ getValue }) => {
         const cfg = HEALTH_CONFIG[getValue() as keyof typeof HEALTH_CONFIG];
         const Icon = cfg.icon;
         return (
           <Badge variant={cfg.variant} className="gap-1">
-            <Icon className="h-3 w-3" /> {cfg.label}
+            <Icon className="h-3 w-3" /> {targetHealthLabel(getValue() as KPITarget['health'], locale)}
           </Badge>
         );
       },

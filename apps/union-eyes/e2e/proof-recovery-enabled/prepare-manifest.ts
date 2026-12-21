@@ -12,6 +12,7 @@ import {ownedRuntimeOperatorUrl,readRuntimeFixtureAuth} from '../../scripts/runt
 import {assertCurrentSourceCommitments} from '../../scripts/bootstrap-v2/source'
 import {manifestShape,ORG,assertOwnedContainer,assertEnabledOrigin} from './contract'
 import {requireViewportProfile} from './viewport-profile'
+import {loadServedSettlementQualification,readPrivateSettlementWitness,assertServedPlatformTransport} from './settlement-witness'
 
 const input=z.strictObject({decisionId:z.guid(),producerAuditId:z.guid(),producerEvidencePath:z.string().min(1)})
 const shape=z.strictObject({en:input,fr:input,revoked:input,foreign:input})
@@ -49,10 +50,15 @@ async function main(){
    assert.equal(row.status,'quarantined');assert.equal(row.failure_code,'PROVIDER_OBJECT_UNAVAILABLE_RETRY_EXHAUSTED')
    return[key,{...p,claimId:row.claim_id,envelopeDigest:row.envelope_sha256,producerEvidenceSha256:hash(readFileSync(p.producerEvidencePath))}]
   }))
+  const settlementMode=process.env.UE_PROOF_RECOVERY_SERVED_SETTLEMENT
+  assert.ok(settlementMode===undefined||settlementMode==='qualified-provider-v1','EXPLICIT_QUALIFIED_SETTLEMENT_SCOPE_REQUIRED')
+  const ownerPlanPath=process.env.UE_PROOF_RECOVERY_SETTLEMENT_OWNER_PLAN
+  assert.equal(Boolean(ownerPlanPath),settlementMode==='qualified-provider-v1','OWNER_PLAN_AND_SETTLEMENT_SCOPE_MUST_AGREE')
   const manifest=manifestShape.parse({schema:'ue.proof-recovery-served-fixture.v1',viewportProfile:profile,gitSha,
    buildId:readFileSync(path.join(app,'.next/BUILD_ID'),'utf8').trim(),artifactId:identity.artifactId,
    sourcePlanSha256:hash(plan),databaseFingerprint:auth.databaseFingerprint,containerId,ownerTokenPath:tokenPath,
-   producerFixtures:Object.fromEntries(entries)})
+   producerFixtures:Object.fromEntries(entries),...(ownerPlanPath?{settlement:{ownerPlanPath,ownerPlanSha256:readPrivateSettlementWitness(ownerPlanPath).sha256}}:{})})
+  if(manifest.settlement){const owner=loadServedSettlementQualification(manifest.settlement,manifest);assertServedPlatformTransport(process.env.PLATFORM_DATABASE_URL??'',owner,operator)}
   writeFileSync(outputPath,JSON.stringify(manifest,null,2)+'\n',{mode:0o600,flag:'wx'})
   process.stdout.write('Created private owned served-admission manifest; no acceptance journey executed.\n')
  }finally{await db.query('ROLLBACK');await db.end()}

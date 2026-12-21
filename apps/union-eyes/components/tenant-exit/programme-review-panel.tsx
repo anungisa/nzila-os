@@ -1,5 +1,6 @@
 'use client'
 
+import {InstitutionWorkbench} from './institution-workbench'
 import { useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
@@ -47,6 +48,7 @@ const detail = z.object({
 
 const COPY = {
   en: {
+    captureInstitution: 'Capture institution catalogue batch', institutionCaptureBoundary: 'The adopted institution classification fixes the recipient and destination. Starting capture freezes its selected organization records until cancellation; other organizations continue working.', capture: 'Capture next classified batch', captureBoundary: 'Capture uses the adopted exact content scope. It does not establish whole-organization coverage or transfer.',
     heading: 'Organization exit review', load: 'Load exit programmes', verify: 'Verify programme', loading: 'Reading exit records…',
     none: 'No exit programmes were recorded for this organization.', failed: 'The exit records could not be verified.',
     boundary: 'This review does not authorize external transfer, access revocation or deletion.',
@@ -69,6 +71,7 @@ const COPY = {
     phase: { proposed: 'Proposed', authorized: 'Authorized for preparation', exported: 'Export recorded', delivered: 'Acknowledgment recorded', access_revoked: 'Historical access-revocation entry', cancelled: 'Cancelled' },
   },
   fr: {
+    captureInstitution: 'Capturer un lot du catalogue institutionnel', institutionCaptureBoundary: 'La classification institutionnelle adoptée fixe le destinataire et la destination. La capture gèle les dossiers sélectionnés de cette organisation jusqu’à l’annulation; les autres organisations continuent à travailler.', capture: 'Capturer le prochain lot classifié', captureBoundary: 'La capture utilise la portée exacte adoptée. Elle ne confirme ni la couverture complète de l’organisation ni un transfert.',
     heading: 'Examen de la sortie de l’organisation', load: 'Charger les programmes de sortie', verify: 'Vérifier le programme', loading: 'Lecture des dossiers de sortie…',
     none: 'Aucun programme de sortie n’a été enregistré pour cette organisation.', failed: 'Impossible de vérifier les dossiers de sortie.',
     boundary: 'Cet examen n’autorise ni le transfert externe, ni la révocation des accès, ni la suppression.',
@@ -175,6 +178,25 @@ function Review({ locale, organizationId }: Pick<Props, 'locale'> & { organizati
     }
   }
 
+  async function capture(id: string, institution = false) {
+    request.current?.abort()
+    const next = new AbortController(); request.current = next
+    setBusy(true); setError(''); setSelected(null)
+    try {
+      const response = await fetch(`${endpoint}/${id}`, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: institution ? 'capture_institution' : 'capture_classified', maxParts: 1 }), signal: next.signal })
+      if (!response.ok) throw await readApiFailure(response)
+      const result = z.object({ programmeId: z.guid(), phase: z.enum(['authorized','exported']), partsPersisted: z.int().positive(),
+        expectedParts: z.int().positive().nullable(), finished: z.boolean(), organizationComplete: z.literal(false), institutionalTransferAuthorized: z.literal(false).optional() })
+        .refine(r => (r.expectedParts === null ? !r.finished : r.partsPersisted <= r.expectedParts && r.finished === (r.partsPersisted === r.expectedParts)) && (r.phase === 'exported') === r.finished)
+        .parse(envelopeData(await response.json()))
+      if (result.programmeId !== id) throw Error('CAPTURE_SUBJECT_CHANGED')
+      if (!next.signal.aborted) await read(id)
+    } catch (problem) {
+      if (!next.signal.aborted) setError(userFailureText(problem, t.failed, locale))
+    } finally { if (!next.signal.aborted) setBusy(false) }
+  }
+
   const label = (code: string) => KNOWN_DETAILS[code]?.[locale] ?? code
   const proofInventory = selected?.verification.decisionProofs
   const closurePlan = selected?.verification.closurePlan
@@ -195,7 +217,14 @@ function Review({ locale, organizationId }: Pick<Props, 'locale'> & { organizati
       </ul>}
       {selected && <div className="space-y-2 break-words">
         <h3 className="font-semibold">{t.detail}: {selected.programme.reason}</h3>
+        <InstitutionWorkbench key={selected.programme.id} programmeId={selected.programme.id} organizationId={organizationId} locale={locale}/>
         <p>{t.holds}: {selected.verification.liveHolds}</p>
+        {selected.programme.phase === 'authorized' && <div className="space-y-2">
+          <p>{t.captureBoundary}</p>
+          <Button type="button" onClick={() => void capture(selected.programme.id)} disabled={busy}>{t.capture}</Button>
+          <p>{t.institutionCaptureBoundary}</p>
+          <Button type="button" onClick={() => void capture(selected.programme.id, true)} disabled={busy}>{t.captureInstitution}</Button>
+        </div>}
         {selected.verification.export ? <>
           <p>{t.parts}: {selected.verification.export.partsVerified}/{selected.verification.export.parts}</p>
           <p>{selected.verification.export.contentBound ? t.contentVerified : t.contentUnverified}</p>

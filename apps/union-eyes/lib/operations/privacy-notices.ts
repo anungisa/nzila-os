@@ -1,3 +1,5 @@
+import { readPrivacyDeliveryPlan } from './privacy-delivery-plan'
+import { verifyPrivacyDeliveryReceipt, privacyReceiptChronologyValid } from './privacy-notice-delivery-contract'
 import { privateGovernanceCurrentIn } from '@/db/auth/private-governance-authority'
 import { drizzleExecutor } from '@/lib/authority/store/route-adapter'
 /**
@@ -123,12 +125,8 @@ export async function privacyNoticesResolved(tx: RLSTx, organizationId: string, 
   if (!assessment) return false
   const notices = rows<NoticeRow>(await tx.execute(sql`SELECT ${COLUMNS} FROM public.ue_privacy_incident_notices
     WHERE organization_id = ${organizationId}::uuid AND incident_id = ${incidentId}::uuid`))
-  if (notices.some((n) => !n.delivered_at && !n.failed_at)) return false
-  return assessment.requiredRecipients.every((recipient) => notices.some((n) =>
-    n.assessment_version_id === assessment.instrumentVersionId
-      && n.recipient_kind === recipient.recipientKind && n.recipient_scope === recipient.recipientScope
-      && n.approved_at && n.approved_by && n.approved_by !== n.prepared_by
-      && n.delivered_at && !n.failed_at && n.delivery_method && n.delivery_evidence))
+  const verified = await verifiedPrivacyNoticeIds(tx, { organizationId, userId: (await drizzleExecutor(tx).query<{actor:string}>("SELECT nullif(current_setting('app.current_user_id',true),'') AS actor")).rows[0]?.actor ?? '' }, incidentId, assessment, notices)
+  return reconcilePrivacyNoticeObligations(assessment, notices, verified).closureEligible
 }
 
 async function requirePrivacyIncident(tx: RLSTx, organizationId: string, incidentId: string) {
@@ -139,6 +137,21 @@ async function requirePrivacyIncident(tx: RLSTx, organizationId: string, inciden
   return incident
 }
 
+/** Readback of retained signed receipts; recorded delivery text and approval cannot establish external delivery. */
+async function verifiedPrivacyNoticeIds(tx: RLSTx, actor: OperationalActor, incidentId: string, assessment: NonNullable<Awaited<ReturnType<typeof approvedAssessment>>>, notices: NoticeRow[]) {
+  const exec = drizzleExecutor(tx)
+  if (!(await exec.query<{present:boolean}>("SELECT to_regclass('public.ue_privacy_notice_deliveries') IS NOT NULL AS present")).rows[0]?.present) return []
+  const adopted = await readPrivacyDeliveryPlan(exec,actor,incidentId,assessment)
+  if (!adopted) return []
+  const deliveries = (await exec.query<{notice_id:string;provider_receipt:unknown}>("SELECT notice_id::text,provider_receipt FROM ue_privacy_notice_deliveries WHERE organization_id=$1 AND incident_id=$2 AND plan_version_id=$3 AND status='verified'",[actor.organizationId,incidentId,adopted.version.id])).rows
+  return deliveries.filter(delivery=>{
+    const notice=notices.find(n=>n.id===delivery.notice_id),route=adopted.plan.routes.find(r=>r.recipientKind===notice?.recipient_kind&&r.recipientScope===notice?.recipient_scope)
+    if(!notice||!route)return false
+    const receipt=verifyPrivacyDeliveryReceipt(delivery.provider_receipt,{organizationId:actor.organizationId,noticeId:notice.id,assessmentVersionId:assessment.instrumentVersionId,planVersionId:adopted.version.id,providerId:adopted.plan.providerId,recipientId:route.recipientId,contentDigest:notice.content_digest},adopted.plan.publicKeySpki)
+    return receipt!==null&&privacyReceiptChronologyValid(receipt,[notice.approved_at,adopted.version.approvedAt])
+  }).map(d=>d.notice_id)
+}
+
 export async function listPrivacyNotices(tx: RLSTx, actor: OperationalActor, incidentId: string) {
   await requireOperationalAdministrator(tx, actor)
   const incident = await requirePrivacyIncident(tx, actor.organizationId, incidentId)
@@ -147,7 +160,7 @@ export async function listPrivacyNotices(tx: RLSTx, actor: OperationalActor, inc
   const assessment = await approvedAssessment(tx, actor.organizationId, incidentId, incident)
   return {
     notices: notices.map((n) => ({ ...n, state: noticeState(n) })), assessment,
-    ...reconcilePrivacyNoticeObligations(assessment, notices),
+    ...reconcilePrivacyNoticeObligations(assessment, notices, assessment ? await verifiedPrivacyNoticeIds(tx,actor,incidentId,assessment,notices) : []),
   }
 }
 

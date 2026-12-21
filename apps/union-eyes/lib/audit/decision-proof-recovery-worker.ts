@@ -14,12 +14,15 @@ type Ports = { inspect: typeof inspectPlatformDecisionProof; settle: typeof sett
 const ports: Ports = { inspect: value => inspectPlatformDecisionProof(value, { requireProviderObject: true }), settle: settlePlatformDecisionProof }
 const failureCode = z.string().regex(/^[A-Z0-9_]{1,96}$/)
 const retryCodes = new Set(['PROVIDER_OBJECT_UNAVAILABLE','LEDGER_SIGNING_KEY_UNAVAILABLE','HISTORICAL_SIGNING_KEY_UNAVAILABLE','LEDGER_READ_UNAVAILABLE'])
+const exactSelection=z.strictObject({organizationId:z.uuid(),decisionId:z.uuid(),recoveryAttemptId:z.uuid(),generation:z.number().int().min(1).max(3)})
+export type ExactProofRecoverySelection=z.infer<typeof exactSelection>
 
-async function claim(tx: SqlExecutor) {
+async function claim(tx: SqlExecutor,only?:ExactProofRecoverySelection) {
   const { rows: [candidate] } = await tx.query<{ id: string; attempts: number; attemptBudget: number; status: string }>(`SELECT
     id,attempts,attempt_budget AS "attemptBudget",status FROM public.ue_decision_proof_recovery_attempts
-    WHERE (status='pending' AND next_attempt_at<=clock_timestamp()) OR (status='processing' AND lease_expires_at<=clock_timestamp())
-    ORDER BY CASE WHEN status='pending' THEN next_attempt_at ELSE lease_expires_at END,created_at,id FOR UPDATE SKIP LOCKED LIMIT 1`)
+    WHERE ((status='pending' AND next_attempt_at<=clock_timestamp()) OR (status='processing' AND lease_expires_at<=clock_timestamp()))
+    ${only?'AND organization_id=$1::uuid AND decision_id=$2::uuid AND id=$3::uuid AND generation=$4':''}
+    ORDER BY CASE WHEN status='pending' THEN next_attempt_at ELSE lease_expires_at END,created_at,id FOR UPDATE SKIP LOCKED LIMIT 1`,only?[only.organizationId,only.decisionId,only.recoveryAttemptId,only.generation]:[])
   if (!candidate) return null
   const { rows: [authority] } = await tx.query<{ live: boolean }>('SELECT public.ue_decision_proof_recovery_live($1::uuid) AS live', [candidate.id])
   if (authority?.live !== true || candidate.attempts >= candidate.attemptBudget) {
@@ -97,11 +100,11 @@ async function finish(tx: SqlExecutor, row: RecoveryLease, outcome: Outcome) {
  * Leases and observations commit before/after provider I/O. No original case mutation,
  * source enrollment or terminal-row reset is performed by this worker.
  */
-export async function processDecisionProofRecovery(transaction: Transaction, limit: number, provider: Ports = ports) {
+async function processRecovery(transaction: Transaction, limit: number, provider: Ports,only?:ExactProofRecoverySelection) {
   const cap = z.number().int().min(1).max(100).parse(limit)
   const report = { attempted: 0, settled: 0, pending: 0, quarantined: 0, leaseLost: 0 }
   while (report.attempted < cap) {
-    const next = await transaction(claim)
+    const next = await transaction(tx=>claim(tx,only))
     if (!next) break
     report.attempted++
     if (next.kind === 'quarantined') { report.quarantined++; continue }
@@ -114,7 +117,11 @@ export async function processDecisionProofRecovery(transaction: Transaction, lim
     count(*) FILTER(WHERE status='pending')::int AS pending,count(*) FILTER(WHERE status='processing')::int AS processing,
     count(*) FILTER(WHERE status='quarantined')::int AS quarantined FROM public.ue_decision_proof_recovery_attempts a
     WHERE status<>'settled' AND NOT EXISTS(SELECT FROM public.ue_decision_proof_recovery_attempts newer
-      WHERE newer.organization_id=a.organization_id AND newer.decision_id=a.decision_id AND newer.generation>a.generation)`))
+      WHERE newer.organization_id=a.organization_id AND newer.decision_id=a.decision_id AND newer.generation>a.generation)
+      ${only?'AND organization_id=$1::uuid AND decision_id=$2::uuid AND id=$3::uuid AND generation=$4':''}`,only?[only.organizationId,only.decisionId,only.recoveryAttemptId,only.generation]:[]))
   if (!backlog) throw new Error('PROOF_RECOVERY_BACKLOG_UNAVAILABLE')
   return { ...report, backlog }
 }
+export function processDecisionProofRecovery(transaction:Transaction,limit:number,provider:Ports=ports){return processRecovery(transaction,limit,provider)}
+/** Explicit single-attempt operator/qualification entry. Uses the REAL provider ports and all existing current lease/authority guards. */
+export function processExactDecisionProofRecovery(transaction:Transaction,selection:ExactProofRecoverySelection){return processRecovery(transaction,1,ports,exactSelection.parse(selection))}

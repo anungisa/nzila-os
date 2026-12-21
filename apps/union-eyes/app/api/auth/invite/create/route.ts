@@ -1,3 +1,4 @@
+import { authEmailLocale } from '@/lib/auth-email-locale'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { withOrganizationAuth } from '@/lib/organization-middleware'
@@ -21,5 +22,5 @@ export const POST = withOrganizationAuth(async (request, context) => {
     userAgent: request.headers.get('user-agent'),
   })
   if (!result.success) return NextResponse.json({ error: result.error }, { status: 400 })
-  return NextResponse.json(await deliverOrganizationInvitation(result), { status: 201 })
+  return NextResponse.json(await deliverOrganizationInvitation(result, authEmailLocale(request.headers.get('accept-language'))), { status: 201 })
 })

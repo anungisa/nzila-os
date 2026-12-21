@@ -14,6 +14,8 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { bootstrapE2EAuth, loginAsRole, registerOptionalCookieRejection } from '../helpers/auth';
+import { loginRuntimePage } from '../helpers/runtime-auth';
+import { UE_TEST_USERS } from '../../tests/fixtures/test-users';
 import type { StakeholderRole } from '../helpers/role-fixtures';
 import { UE_TEST_CASES } from '../../tests/fixtures/test-cases';
 import { blockingViolations, describeViolations, findKeyboardTrap, runAxe, walkTabOrder } from '../helpers/accessibility';
@@ -27,6 +29,10 @@ const VIEWPORTS = [
 type Journey = {
   name: string;
   role: StakeholderRole | null;
+  /** A real fixture with a recorded mandate; never an invented title cookie. */
+  runtimeUser?: keyof typeof UE_TEST_USERS;
+  requiredRegion?: readonly [string, string];
+  requiredSelector?: string;
   /** Locale-free path, or a function that finds the page from the current one. */
   path: string;
   requiredFixture?: 'member-list' | 'workbench-list' | 'primary-detail';
@@ -43,6 +49,12 @@ const JOURNEYS: Journey[] = [
   { name: 'steward workbench detail', role: 'steward', path: '/dashboard/workbench', requiredFixture: 'workbench-list', openAssignedCase: 'workbench-expand' },
   { name: 'steward assigned case link', role: 'steward', path: `/dashboard/claims/${UE_TEST_CASES.primaryAssigned.claimId}`, requiredFixture: 'primary-detail' },
   { name: 'admin console', role: 'admin', path: '/dashboard/admin' },
+  { name: 'branch officer authority and succession', role: null, runtimeUser: 'officerPrimary', path: '/dashboard/governance/authority', requiredRegion: ['Office succession', 'Succession à une fonction'] },
+  // This fixture has an explicit read-and-monitor mandate. No national LRO title or cross-branch power is inferred.
+  { name: 'senior representative with current supervision mandate', role: null, runtimeUser: 'supervisorPrimary', path: `/dashboard/claims/${UE_TEST_CASES.primaryAssigned.claimId}`, requiredFixture: 'primary-detail' },
+  { name: 'steward procedure and source deadlines', role: 'steward', path: `/dashboard/claims/${UE_TEST_CASES.primaryAssigned.claimId}`, requiredFixture: 'primary-detail', requiredRegion: ['Case procedural work', 'Travail de procédure du dossier'] },
+  { name: 'member health and safety report', role: 'member', path: '/dashboard/health-safety/incidents/new', requiredSelector: '#location' },
+  { name: 'admin operational controls', role: 'admin', path: '/dashboard/operations/controls', requiredSelector: 'main form' },
 ];
 
 /**
@@ -67,6 +79,8 @@ async function open(page: Page, journey: Journey, locale: string): Promise<void>
     await expect(page.getByTestId('new-claim-form')).toHaveAttribute('data-hydrated', 'true');
     await expect(page.locator('#new-case-title')).toBeVisible();
   }
+  if (journey.requiredRegion) await expect(page.getByRole('region', { name: journey.requiredRegion[locale.startsWith('fr') ? 1 : 0], exact: true })).toBeVisible();
+  if (journey.requiredSelector) await expect(page.locator(journey.requiredSelector).first()).toBeVisible();
   const fixture = UE_TEST_CASES.primaryAssigned;
   const memberLink = page.getByTestId('member-case-list').locator(`a[href="/${locale}/dashboard/claims/${fixture.claimId}"]:visible`);
   const expand = page.locator('button[aria-expanded]').and(page.getByRole('button', { name: new RegExp(`${fixture.claimNumber}$`) }));
@@ -101,7 +115,7 @@ async function open(page: Page, journey: Journey, locale: string): Promise<void>
 test.describe('Accessibility: key journeys', () => {
   test.beforeAll(async ({ request }) => {
     expect(isTestAuth || process.env.UE_CANONICAL_BOOTSTRAP_V2 === '1',
-      'All 36 journeys require an authenticated disposable fixture, not optional signed-in skips').toBe(true);
+      'Journeys require an authenticated disposable fixture; signed-out pages cannot pass as signed-in coverage').toBe(true);
     if (isTestAuth) await bootstrapE2EAuth(request);
   });
 
@@ -111,12 +125,24 @@ test.describe('Accessibility: key journeys', () => {
         test(`${journey.name} · ${locale} · ${viewport.name}`, async ({ page }) => {
           await page.setViewportSize({ width: viewport.width, height: viewport.height });
           await registerOptionalCookieRejection(page);
-          if (journey.role) await loginAsRole(page, journey.role);
+          test.skip(!!journey.runtimeUser && process.env.UE_CANONICAL_BOOTSTRAP_V2 !== '1', 'This named-person mandate journey requires the owned canonical runtime; no role-cookie substitute');
+          if (journey.runtimeUser) { const actor = UE_TEST_USERS[journey.runtimeUser]; await loginRuntimePage(page, actor.userId, actor.orgId); }
+          else if (journey.role) await loginAsRole(page, journey.role);
           await open(page, journey, locale);
 
           // Dismiss any first-visit overlay so the page itself is what gets checked.
           await page.keyboard.press('Escape');
           await expect(page.locator('[role="dialog"][aria-modal="true"]:visible, [role="alertdialog"]:visible')).toHaveCount(0);
+
+          await test.step('responsive document width', async () => {
+            const geometry = await page.evaluate(() => ({
+              viewport: document.documentElement.clientWidth,
+              document: document.documentElement.scrollWidth,
+              body: document.body.scrollWidth,
+            }));
+            expect(geometry.document, 'the document fits the viewport').toBeLessThanOrEqual(geometry.viewport + 1);
+            expect(geometry.body, 'page content does not require horizontal scrolling').toBeLessThanOrEqual(geometry.viewport + 1);
+          });
 
           await test.step('screen-reader semantics', async () => {
             const lang = await page.evaluate(() => document.documentElement.lang);

@@ -409,3 +409,76 @@ it('refuses trustee issuance when the current adopted policy hash does not match
   expect(await screen.findByRole('alert')).toBeInTheDocument()
   expect(calls).toEqual([])
 })
+
+it.each([
+  ['en-CA','Review ID to close','Review closure evidence','Close and verify intervention review'],
+  ['fr-CA','Identifiant de l’examen à clôturer','Preuve de clôture de l’examen','Clôturer et vérifier l’examen d’intervention'],
+])('closes an intervention review and confirms the independently fetched closure in %s',async(locale,idLabel,evidenceLabel,button)=>{
+  m.locale=locale
+  const original=m.fetch.getMockImplementation()!,closedAt='2026-12-17T01:00:00.000Z'
+  m.fetch.mockImplementation(async(url:string,init?:RequestInit)=>{
+    if(url==='/api/governance/institutional-interventions'&&init?.method==='POST'){
+      calls.push({url,body:JSON.parse(String(init.body))})
+      return ok({reviewId:RULE,status:'closed',closedAt})
+    }
+    if(url===`/api/governance/institutional-interventions?reviewId=${RULE}`)return ok({reviewId:RULE,status:'closed',closedAt})
+    return original(url,init)
+  })
+  mount()
+  const panel=await section(locale==='fr-CA'?/Mandat d’intervention de l’organisation constituante/:/Constituent intervention mandate/)
+  fireEvent.change(panel.getByLabelText(idLabel),{target:{value:RULE}})
+  fireEvent.change(panel.getByLabelText(evidenceLabel),{target:{value:'Synthetic source review closure evidence'}})
+  fireEvent.click(panel.getByRole('button',{name:button}))
+  await waitFor(()=>expect(m.fetch).toHaveBeenCalledWith(`/api/governance/institutional-interventions?reviewId=${RULE}`,expect.any(Object)))
+  expect(calls).toContainEqual({url:'/api/governance/institutional-interventions',body:{action:'close_review',reviewId:RULE,evidence:'Synthetic source review closure evidence'}})
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+it('requires reload when review closure readback differs from the mutation receipt',async()=>{
+  const original=m.fetch.getMockImplementation()!
+  m.fetch.mockImplementation(async(url:string,init?:RequestInit)=>{
+    if(url==='/api/governance/institutional-interventions'&&init?.method==='POST')return ok({reviewId:RULE,status:'closed',closedAt:'2026-12-17T01:00:00.000Z'})
+    if(url===`/api/governance/institutional-interventions?reviewId=${RULE}`)return ok({reviewId:REQUEST,status:'closed',closedAt:'2026-12-17T01:00:00.000Z'})
+    return original(url,init)
+  })
+  mount();const panel=await section(/Constituent intervention mandate/)
+  fireEvent.change(panel.getByLabelText('Review ID to close'),{target:{value:RULE}})
+  fireEvent.change(panel.getByLabelText('Review closure evidence'),{target:{value:'Synthetic source review closure evidence'}})
+  fireEvent.click(panel.getByRole('button',{name:'Close and verify intervention review'}))
+  expect(await screen.findByRole('alert')).toHaveTextContent('could not be fully confirmed')
+  expect(panel.getByRole('button',{name:'Close and verify intervention review'})).toBeDisabled()
+})
+
+it.each([
+  ['en-CA','Private policy namespace','Read author transition','Personally accept author transition',false],
+  ['fr-CA','Espace de noms de la politique privée','Lire la transition d’auteur','Accepter personnellement la transition d’auteur',false],
+  ['en-CA','Private policy namespace','Read author transition','Personally accept author transition',true],
+])('personally accepts an exact private author plan and verifies receipt in %s; mismatched=%s',async(locale,label,readButton,acceptButton,mismatched)=>{
+  m.locale=String(locale)
+  const original=m.fetch.getMockImplementation()!,key=`privacy-notification.${RULE}`
+  let accepted=false
+  const plan={id:REQUEST,contentSha256:'a'.repeat(64),content:{schema:'ue.private-author-transition.v1',organizationId:ORG,instrumentKey:key,newAuthorId:'officer-a',
+    predecessor:{versionId:RULE,version:2,contentSha256:'b'.repeat(64)},historicalReferences:[],purpose:'Synthetic exact documentary author custody handover',disclosure:'exact_predecessor_and_declared_history',notBefore:'2026-01-01T00:00:00.000Z',expiresAt:'2026-01-02T00:00:00.000Z'}}
+  const row={id:RULE,version:2,content:{synthetic:'exact predecessor'},contentSha256:'b'.repeat(64),sourceInstrument:null,authoredBy:'former-author',authoredAt:'2026-01-01T00:00:00.000Z',approvalRequestId:MANDATE,approvedBy:'independent-reviewer',approvedAt:'2026-01-01T01:00:00.000Z'}
+  m.fetch.mockImplementation(async(url:string,init?:RequestInit)=>{
+    if(url===`/api/governance/private-author-transitions?instrumentKey=${key}`)return ok({transitionKey:'private-author-transition.'+'a'.repeat(64),current:plan,pending:[],acceptance:accepted?{id:ISSUED,acceptedAt:'2026-01-01T02:00:00.000Z',newAuthorId:mismatched?'other-nominee':'officer-a'}:null,grantsAuthority:false})
+    if(url==='/api/governance/private-author-transitions'&&init?.method==='POST'){
+      calls.push({url,body:JSON.parse(String(init.body))});accepted=true
+      return ok({acceptanceVersionId:ISSUED,transitionVersionId:REQUEST,newAuthorId:'officer-a',grantsAuthority:false})
+    }
+    if(url===`/api/governance/instruments/policy/${key}/versions`)return ok({kind:'policy',key,current:row,pending:[],versions:[row]})
+    return original(url,init)
+  })
+  mount();const panel=await section(locale==='fr-CA'?/Transition de l’auteur/:/Private policy author transition/)
+  fireEvent.change(panel.getByLabelText(String(label)),{target:{value:key}})
+  fireEvent.click(panel.getByRole('button',{name:String(readButton)}))
+  fireEvent.click(await panel.findByRole('button',{name:String(acceptButton)}))
+  expect(calls).toContainEqual({url:'/api/governance/private-author-transitions',body:{action:'accept',instrumentKey:key,transitionVersionId:REQUEST,transitionContentSha256:'a'.repeat(64)}})
+  if(mismatched){
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be fully confirmed')
+    expect(panel.getByRole('button',{name:String(acceptButton)})).toBeDisabled()
+  }else{
+    await waitFor(()=>expect(m.fetch).toHaveBeenCalledWith(`/api/governance/instruments/policy/${key}/versions`,expect.any(Object)))
+    expect(await panel.findByText(/Nominee acceptance read back|Acceptation de la personne désignée relue/)).toBeInTheDocument()
+  }
+})

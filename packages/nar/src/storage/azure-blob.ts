@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { BlobServiceClient, StorageSharedKeyCredential } from '@azure/storage-blob'
 import type { NarRecord, NarStorageRef } from '../types'
 import { verifyNarRecord } from '../record'
+import { canonicalStringify } from '../hash'
 
 const DEFAULT_RETENTION_YEARS = 7
 
@@ -56,7 +57,7 @@ function getAccountNameForUri(): string {
 }
 
 /** The immutable writer may not downgrade to an unlocked Azure policy. */
-export async function uploadNarToAzureImmutableBlob(record: NarRecord, retentionYears = DEFAULT_RETENTION_YEARS): Promise<NarStorageRef> {
+export async function uploadNarToAzureImmutableBlob(record: NarRecord, retentionYears = DEFAULT_RETENTION_YEARS, canonicalPayload = false): Promise<NarStorageRef> {
   if ((process.env.NAR_IMMUTABILITY_LOCK_MODE ?? 'locked').toLowerCase() !== 'locked') {
     throw new Error('NAR_IMMUTABLE_STORAGE_REQUIRES_LOCKED_POLICY')
   }
@@ -74,7 +75,7 @@ export async function uploadNarToAzureImmutableBlob(record: NarRecord, retention
   const blobPath = getBlobPath(record)
   const blob = container.getBlockBlobClient(blobPath)
 
-  const payload = Buffer.from(JSON.stringify(record), 'utf8')
+  const payload = Buffer.from(canonicalPayload?canonicalStringify(record):JSON.stringify(record), 'utf8')
   let uploadedVersion: string | undefined
   try {
     const uploaded = await blob.upload(payload, payload.length, {
@@ -95,9 +96,8 @@ export async function uploadNarToAzureImmutableBlob(record: NarRecord, retention
   // A provider write acknowledgement is not proof of immutability or of content.
   // Read back the live policy and the exact uploaded bytes before issuing a receipt.
   const props = await (uploadedVersion ? blob.withVersion(uploadedVersion) : blob).getProperties()
-  if (!hasRequiredRetention(props, Date.parse(retentionUntil))) {
-    throw new Error('NAR_IMMUTABLE_STORAGE_RETENTION_UNVERIFIED')
-  }
+  const retentionFailure=requiredRetentionFailure(props,Date.parse(retentionUntil))
+  if(retentionFailure)throw new NarImmutableStorageRetentionError(retentionFailure)
   if (!props.etag || props.contentLength !== payload.length) {
     throw new Error('NAR_IMMUTABLE_STORAGE_CONTENT_UNVERIFIED')
   }
@@ -130,24 +130,43 @@ function isExistingBlobConflict(error: unknown): boolean {
     (error.statusCode === 412 && error.code === 'ConditionNotMet')
 }
 
-function hasRequiredRetention(props: {
+type NarProviderRetentionFailure = 'POLICY_UNLOCKED' | 'RETENTION_TOO_SHORT' | 'LEGAL_HOLD_MISSING'
+/** The stable public error remains compatible; qualification may retain this redacted observation. */
+export class NarImmutableStorageRetentionError extends Error {
+  constructor(readonly policyFailure:NarProviderRetentionFailure){super('NAR_IMMUTABLE_STORAGE_RETENTION_UNVERIFIED');this.name='NarImmutableStorageRetentionError'}
+}
+function requiredRetentionFailure(props: {
   immutabilityPolicyMode?: string
   immutabilityPolicyExpiresOn?: Date
   legalHold?: boolean
-}, requiredUntil: number): boolean {
+}, requiredUntil: number): NarProviderRetentionFailure | null {
+  if(props.immutabilityPolicyMode!=='Locked')return 'POLICY_UNLOCKED'
   const expires = props.immutabilityPolicyExpiresOn?.getTime()
-  return props.immutabilityPolicyMode === 'Locked' && expires !== undefined &&
-    Number.isFinite(expires) && expires >= requiredUntil && expires > Date.now() &&
-    ((process.env.NAR_LEGAL_HOLD ?? 'true').toLowerCase() !== 'true' || props.legalHold === true)
+  if(expires===undefined||!Number.isFinite(expires)||expires<requiredUntil||expires<=Date.now())return 'RETENTION_TOO_SHORT'
+  if((process.env.NAR_LEGAL_HOLD??'true').toLowerCase()==='true'&&props.legalHold!==true)return 'LEGAL_HOLD_MISSING'
+  return null
 }
 
 type ObjectVerification =
   | { status: 'verified' }
   | { status: 'unavailable' | 'conflict'; reason: string }
 
+/** An explicit exact credential never falls back to ambient legacy resolution.
+ * The retained original is additionally required when a prepared record was
+ * signed by a different, separately authenticated historical credential. */
+export interface NarAzureObjectVerificationOptions { secret: string; original?: NarRecord; policyFailureReasons?: boolean }
 /** Read back the original pre-storage object for an already authenticated ledger record. */
-export async function verifyNarAzureObject(record: NarRecord): Promise<ObjectVerification> {
-  const { storage, ...original } = record
+export async function verifyNarAzureObject(record: NarRecord, options?: NarAzureObjectVerificationOptions): Promise<ObjectVerification> {
+  if(options!==undefined&&(typeof options.secret!=='string'||!options.secret.trim()))return {status:'unavailable',reason:'LEDGER_SIGNING_KEY_UNAVAILABLE'}
+  const { storage, ...ledgerOriginal } = record
+  let original=ledgerOriginal
+  if(options?.original){
+    const {seal:_originalSeal,storage:originalStorage,...before}=options.original
+    const {seal:_finalSeal,...after}=ledgerOriginal
+    if(originalStorage!==undefined||!isDeepStrictEqual(JSON.parse(JSON.stringify(before)),JSON.parse(JSON.stringify(after)))||
+      !(await verifyNarRecord(options.original,options.secret)).valid)return {status:'conflict',reason:'PROVIDER_OBJECT_ORIGINAL_BINDING_INVALID'}
+    original=options.original
+  }
   if (storage?.type !== 'azure_blob' || storage.immutable !== true) {
     return { status: 'conflict', reason: 'PROVIDER_OBJECT_IMMUTABLE_REFERENCE_REQUIRED' }
   }
@@ -174,9 +193,8 @@ export async function verifyNarAzureObject(record: NarRecord): Promise<ObjectVer
     const blob = version ? base.withVersion(version) : base
     const props = await blob.getProperties()
     if (version && props.versionId !== version) return { status: 'conflict', reason: 'PROVIDER_OBJECT_IDENTITY_MISMATCH' }
-    if (!hasRequiredRetention(props, requiredUntil)) {
-      return { status: 'conflict', reason: 'PROVIDER_OBJECT_RETENTION_UNVERIFIED' }
-    }
+    const retentionFailure=requiredRetentionFailure(props,requiredUntil)
+    if(retentionFailure)return {status:'conflict',reason:options?.policyFailureReasons?'PROVIDER_OBJECT_'+retentionFailure:'PROVIDER_OBJECT_RETENTION_UNVERIFIED'}
     if (!props.etag) return { status: 'unavailable', reason: 'PROVIDER_OBJECT_ETAG_UNAVAILABLE' }
     const expectedLength = Buffer.byteLength(JSON.stringify(original), 'utf8')
     if (props.contentLength !== expectedLength) return { status: 'conflict', reason: 'PROVIDER_OBJECT_CONTENT_MISMATCH' }
@@ -206,7 +224,7 @@ export async function verifyNarAzureObject(record: NarRecord): Promise<ObjectVer
   if (!isDeepStrictEqual(candidate, JSON.parse(JSON.stringify(expected)))) {
     return { status: 'conflict', reason: 'PROVIDER_OBJECT_CONTENT_MISMATCH' }
   }
-  const verification = await verifyNarRecord(expected)
+  const verification = await verifyNarRecord(expected,options?.secret)
   if (verification.keyStatus === 'unavailable') return { status: 'unavailable', reason: 'LEDGER_SIGNING_KEY_UNAVAILABLE' }
   return verification.valid ? { status: 'verified' } : { status: 'conflict', reason: 'PROVIDER_OBJECT_SEAL_INVALID' }
 }

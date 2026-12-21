@@ -1,3 +1,8 @@
+import { branchReportingSnapshotEntry } from './branch-reporting-snapshots'
+import { documentCopyCustodyEntries } from './document-copy-custody'
+import { retentionPrimaryDispositionEntries } from './retention-primary-disposition'
+import { institutionExitLifecycleEntries } from './institution-exit-lifecycle'
+import { privacyNoticeDeliveryEntries } from './privacy-notice-delivery'
 import {externalPacketDeclarationEntries} from './external-packet'
 /**
  * db/rls-storage-authority/index.ts
@@ -46,12 +51,14 @@ export const storageAuthorityManifest: StorageAuthorityEntry[] = [
   ...analyticsAiEntries,
   ...authorityKernelEntries,
   ...baseline0108Entries,
+  branchReportingSnapshotEntry,
   ...caseScopeEntries,
   ...claimsContinuityEntries,
   ...communicationsNotificationsEntries,
   decisionProofObligationEntry,
   ...decisionProofRecoveryEntries,
   ...documentsEvidenceEntries,
+  ...documentCopyCustodyEntries,
   ...financeEntries,
   ...financialServiceLatentEntries,
   ...frameworkDedicatedEntries,
@@ -62,8 +69,11 @@ export const storageAuthorityManifest: StorageAuthorityEntry[] = [
   ...historicalProofCensusEntries,
   ...externalPacketDeclarationEntries,
   ...institutionExitEntries,
+  ...institutionExitLifecycleEntries,
   ...integrationsWorkersEntries,
   ...operationalControlsEntries,
+  ...privacyNoticeDeliveryEntries,
+  ...retentionPrimaryDispositionEntries,
   ...organizationsMembershipEntries,
   ...referenceLatentEntries,
   ...tenantExitEntries,

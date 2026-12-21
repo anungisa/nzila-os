@@ -11,6 +11,7 @@ import { lockAuthorityReadSet } from './read-lock'
 import { assertAllowed, enforceAuthority, type EnforcementDeps } from './enforce'
 import { auditAuthorityMutation } from './audit'
 import type { AppointmentAudit } from './steward-appointment'
+import { requireUuids } from './mutations'
 
 type Ref = { policyVersionId: string; policyContentSha256: string; mandateId: string }
 type Version = { id: string; content: unknown; digest: string; author: string; approver: string; request: string; approved: string }
@@ -98,8 +99,22 @@ async function reviewDispositions(exec: SqlExecutor, org:string, dispositions: A
 }
 
 /** Closing a review requires its existing personal exact-scope enforce mandate, never an administrative title. */
+export async function readInterventionReviewClosure(exec: SqlExecutor, deps: EnforcementDeps,
+  input: { organizationId: string; actorUserId: string; reviewId: string }) {
+  requireUuids(input.organizationId, input.reviewId)
+  await bindSessionActor(exec, input.actorUserId)
+  assertAllowed(await enforceAuthority(exec, deps, { principalUserId: input.actorUserId, organizationId: input.organizationId,
+    action: 'review:enforce', resource: { type: 'governance_review', id: input.reviewId, organizationId: input.organizationId } }, { authenticated: true }))
+  const row = (await exec.query<{ id: string; status: string; closed: string | null }>(`SELECT id::text,status,closed_at::text AS closed
+    FROM public.ue_authority_reviews WHERE organization_id=$1 AND id=$2`, [input.organizationId, input.reviewId])).rows[0]
+  if (!row || !['open', 'closed'].includes(row.status) || (row.status === 'closed') !== (row.closed !== null) ||
+      (row.closed !== null && !Number.isFinite(Date.parse(row.closed)))) return refuse('INTERVENTION_REVIEW_CLOSURE_UNAVAILABLE')
+  return { reviewId: row.id, status: row.status as 'open' | 'closed', closedAt: row.closed === null ? null : new Date(row.closed).toISOString() }
+}
+
 export async function closeInterventionReview(exec: SqlExecutor,deps:EnforcementDeps,
   input:{organizationId:string;actorUserId:string;reviewId:string;evidence:string}) {
+  requireUuids(input.organizationId, input.reviewId)
   await bindSessionActor(exec,input.actorUserId)
   if (input.evidence.trim().length<10 || input.evidence.length>2000) return refuse('INTERVENTION_REVIEW_CLOSURE_EVIDENCE_REQUIRED')
   assertAllowed(await enforceAuthority(exec,deps,{principalUserId:input.actorUserId,organizationId:input.organizationId,
@@ -109,6 +124,7 @@ export async function closeInterventionReview(exec: SqlExecutor,deps:Enforcement
   if(rows.length!==1)return refuse('INTERVENTION_REVIEW_ALREADY_CLOSED_OR_MISSING')
   await auditAuthorityMutation(exec,{organizationId:input.organizationId,action:'review.intervention_closed',resourceType:'ue_authority_reviews',
     resourceId:input.reviewId,details:{evidenceSha256:instrumentContentHash(input.evidence)}})
+  return readInterventionReviewClosure(exec, deps, input)
 }
 
 export async function recordInterventionTransition(exec:SqlExecutor,deps:EnforcementDeps,

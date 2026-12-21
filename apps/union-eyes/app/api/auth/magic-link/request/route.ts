@@ -1,3 +1,4 @@
+import { authEmailLocale } from '@/lib/auth-email-locale'
 /**
  * POST /api/auth/magic-link/request
  *
@@ -45,6 +46,7 @@ export async function POST(request: NextRequest) {
     if (result.token && result.expiresAt) {
       const delivery = await sendMagicLinkEmail({
         to: parsed.data.email,
+        locale: authEmailLocale(request.headers.get('accept-language')),
         token: result.token,
         expiresAt: result.expiresAt,
         ipAddress,

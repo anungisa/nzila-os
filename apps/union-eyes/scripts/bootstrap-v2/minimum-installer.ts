@@ -1,3 +1,7 @@
+import { BRANCH_REPORTING_CUSTODIAN } from '../../db/auth/branch-reporting-roles'
+import { DOCUMENT_COPY_CUSTODIAN } from '../../db/auth/document-copy-roles'
+import { RETENTION_PRIMARY_EXECUTOR } from '../../db/auth/retention-primary-roles'
+import { EXIT_CATALOGUE_READER, EXIT_CLOSURE_EXECUTOR } from '../../db/auth/institution-exit-roles'
 import {
   membershipCatalogProjectionSql,
   compileCanonicalMembershipGrant,
@@ -30,6 +34,11 @@ export function compileMinimumRoleProvisioningSql(
     ...Object.values(FRAMEWORK_ROLES),
     EXTERNAL_READ_OWNER,
     EXTERNAL_PACKET_OWNER,
+    EXIT_CATALOGUE_READER,
+    EXIT_CLOSURE_EXECUTOR,
+  RETENTION_PRIMARY_EXECUTOR,
+  DOCUMENT_COPY_CUSTODIAN,
+  BRANCH_REPORTING_CUSTODIAN,
   ]
   return [
     ...CANONICAL_BOOTSTRAP_ROLES.map(

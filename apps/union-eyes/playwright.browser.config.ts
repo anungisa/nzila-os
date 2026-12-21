@@ -8,6 +8,8 @@ process.env.PLAYWRIGHT_TEST_AUTH ??= 'false'
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:3002'
 
 export default defineConfig({
+  // Keep source-owned native ESM helpers out of Playwright's CJS transform.
+  build: { external: ['**/tooling/scripts/lib/ue-runtime-canonical-auth.mjs'] },
   testDir: 'e2e/runtime-browser',
   testMatch: '**/*.spec.ts',
   fullyParallel: false,

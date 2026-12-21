@@ -49,6 +49,13 @@ describe('members-console filterMembers', () => {
 });
 
 describe('members-console buildMembersExportCsv', () => {
+  it('exports French product headers and canonical values without changing member facts', () => {
+    const csv = buildMembersExportCsv(MEMBERS, 'fr-CA');
+    expect(csv.split('\n')[0]).toBe('Nom,Courriel,Rôle,Statut,Service,Numéro de membre');
+    expect(csv).toContain('Alice Smith,alice@example.com,Membre,Actif,Assembly,M-001');
+    expect(csv).toContain('Bob Jones,bob@example.com,Délégué syndical,Actif,Warehouse,M-002');
+  });
+
   it('produces a header row plus one row per member', () => {
     const csv = buildMembersExportCsv(MEMBERS);
     const lines = csv.split('\n');

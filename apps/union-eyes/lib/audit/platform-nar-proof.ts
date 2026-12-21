@@ -1,6 +1,7 @@
 /** The platform NAR connection is deliberately separate from the case tenant transaction.
- * Predecessor selection, sealing, immutable storage and the ledger insert all run inside one platform transaction that
- * holds the organization's chain lock (CR-13). The lock key is shared with the database trigger
+ * The legacy path holds the chain lock across storage and insertion. The separately enabled V2 path commits immutable
+ * prepared custody before provider I/O, reserves the partition across crashes, and atomically settles the final receipt.
+ * The lock key is shared with the database trigger
  * (migrations/platform/20261210_nar_chain_linearity.sql), which prevents competing appends to the same predecessor.
  * This adapter also refuses to extend ambiguous history or an unauthenticated tip (CR-20).
  * Storage/signature errors propagate unchanged. Canonical case audit atomicity remains with canonical-nar-proof.ts.
@@ -31,7 +32,7 @@ export class NarChainReconciliationRequiredError extends Error {
 }
 
 /** Accept only an empty partition or a single genesis-to-tip path covering every row. */
-async function chainHead(tx: PlatformTx, organizationId: string): Promise<string | undefined> {
+export async function chainHead(tx: PlatformTx, organizationId: string): Promise<string | undefined> {
   // After the local degree checks, walking forward from genesis cannot enter a cycle.
   // The count still has to cover the partition: a detached cycle has neither a genesis nor a tip.
   const rows = databaseResultRows<{ empty: boolean; hash: string | null; issue: NarChainIssue | null }>(
@@ -96,7 +97,7 @@ async function chainHead(tx: PlatformTx, organizationId: string): Promise<string
   throw new Error('Platform NAR chain geometry result unavailable')
 }
 
-function ledgerValues(record: NarRecord) {
+export function ledgerValues(record: NarRecord) {
   return {
     id: record.id,
     decisionRecordId: record.decisionRecordId,
@@ -133,6 +134,11 @@ export function createPlatformNarProofAdapter(lease?: DecisionProofSigningLease)
       const { assertDecisionProofSigningAdmission } = await import('./decision-proof-signing-admission')
       const admit = () => assertDecisionProofSigningAdmission(lease, decision, context)
       await admit()
+      const { preparedNarSettlementEnabled } = await import('./decision-proof-registry-mode')
+      if (preparedNarSettlementEnabled()) {
+        const { createPreparedPlatformNarAdapter } = await import('./nar-prepared-runtime')
+        return createPreparedPlatformNarAdapter(lease).createProof(decision, context)
+      }
       return platformDb.transaction(async (tx) => {
         await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${narChainLockKey(decision.organizationId)}, 0))`)
         return createNarProofAdapter({

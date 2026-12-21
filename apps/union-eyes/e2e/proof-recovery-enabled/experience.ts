@@ -6,7 +6,7 @@ import {runAxe,blockingViolations,describeViolations} from '../helpers/accessibi
 import {inspectVisualStructure,waitForVisualReadiness} from '../helpers/visual-acceptance'
 import type {ViewportProfile} from './viewport-profile'
 
-export async function assertRecoveryExperience(input:{page:Page;panel:Locator;info:TestInfo;locale:'en'|'fr';profile:ViewportProfile;phase:'proposal-ready'|'admitted-pending'}){
+export async function assertRecoveryExperience(input:{page:Page;panel:Locator;info:TestInfo;locale:'en'|'fr';profile:ViewportProfile;phase:'proposal-ready'|'admitted-pending'|'settled-verified'}){
  const{page,panel,info,locale,profile,phase}=input
  await waitForVisualReadiness(page)
  expect(info.project.name).toBe(`enabled-${profile}`)

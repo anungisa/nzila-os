@@ -1,10 +1,11 @@
 'use client'
+import { PrivacyNoticeDeliveryPanel } from './privacy-notice-delivery-panel'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { privacyNoticesCopy } from './privacy-notices-copy'
 const recipient = z.object({ recipientKind: z.enum(['supervisory_authority', 'affected_individuals', 'other_organization']), recipientScope: z.string(), state: z.enum(['missing', 'pending', 'failed', 'delivery_recorded']) })
 const schema = z.object({ assessment: z.object({ instrumentVersionId: z.guid(), instrumentVersion: z.number() }).nullable(),
-  obligations: z.array(recipient), unresolvedAttemptIds: z.array(z.guid()), closureEligible: z.boolean(), externalDeliveryVerified: z.literal(false),
+  obligations: z.array(recipient), unresolvedAttemptIds: z.array(z.guid()), closureEligible: z.boolean(), externalDeliveryVerified: z.boolean(),
   notices: z.array(z.object({ id: z.guid(), assessment_version_id: z.guid().nullable(), recipient_kind: recipient.shape.recipientKind,
     recipient_scope: z.string(), state: z.enum(['prepared', 'approved', 'delivered', 'failed', 'acknowledged']) })) })
 type Model = z.infer<typeof schema>
@@ -62,6 +63,7 @@ export function PrivacyNoticesPanel({ incidentId, closed, french, api }: { incid
           ...(['prepared', 'approved'].includes(notice.state) ? ['fail'] : []), ...(notice.state === 'delivered' ? ['acknowledge'] : []) ] as Array<'approve' | 'deliver' | 'fail' | 'acknowledge'>
         return <li key={notice.id} className="my-3 space-y-2 rounded border p-2"><p>{notice.id} · {copy.kinds[notice.recipient_kind]} · {notice.recipient_scope} · {copy.noticeStates[notice.state]}</p>
           {!current && <p>{copy.stale}</p>}
+          {current && !closed && <PrivacyNoticeDeliveryPanel base={`${base}/${notice.id}/delivery`} approved={notice.state==='approved'} french={french} api={api}/> }
           {actions.length > 0 && <form onSubmit={event => change(event, notice.id)} aria-label={notice.id} className="space-y-2">
             <label className="block">{copy.action}<select name="action" className={inputClass}>{actions.map(action => <option key={action} value={action}>{copy[action]}</option>)}</select></label>
             <label className="block">{copy.method}<input name="method" className={inputClass} maxLength={100} /></label>

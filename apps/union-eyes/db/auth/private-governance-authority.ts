@@ -1,10 +1,11 @@
+import { RETENTION_PRIMARY_EXECUTOR } from './retention-primary-roles'
 /** Private governance projections. These booleans grant no vote, content export, signing or institutional authority. */
 import { PLATFORM_ORGANIZATION_ID } from '../../lib/authority/platform-organization'
 import type { SqlExecutor } from '../../lib/authority/store/executor'
 import policyDeparse from './private-governance-policy-deparse.json'
 
 export const PRIVATE_GOVERNANCE_READER = 'nzila_auth_org_authority_reader'
-export const PRIVATE_GOVERNANCE_PREFIXES = ['privacy-notification.', 'exit-closure-plan.', 'exit-transfer-enrollment.',
+export const PRIVATE_GOVERNANCE_PREFIXES = ['private-author-transition.', 'private-author-acceptance.', 'privacy-delivery.', 'retention-obligation.', 'privacy-notification.', 'exit-closure-plan.', 'exit-transfer-enrollment.',
   'institutional-intervention.', 'institutional-restoration.', 'institutional-restoration-receipt.', 'nar-signing-identity.'] as const
 export const PRIVATE_GOVERNANCE_KEYS = ['information-inventory', 'retention-execution-plan'] as const
 export const isPrivateGovernanceKey = (key: string) => PRIVATE_GOVERNANCE_PREFIXES.some(prefix => key.startsWith(prefix)) || (PRIVATE_GOVERNANCE_KEYS as readonly string[]).includes(key)
@@ -67,6 +68,26 @@ BEGIN
   OR (v.instrument_key LIKE 'institutional-intervention.%' AND v.content->'targetMandate'->>'trusteeUserId'=actor)
   OR (v.instrument_key LIKE 'institutional-restoration.%' AND v.content->>'recorderUserId'=actor)
   OR (v.instrument_key LIKE 'institutional-restoration-receipt.%' AND v.content->>'recorderUserId'=actor);
+ IF NOT coalesce(answer,false) AND v.instrument_key LIKE 'private-author-transition.%' THEN
+  answer:=v.content->>'newAuthorId'=actor;
+ END IF;
+ -- A handover participant may read only the receipt bound to their exact adopted plan.
+ IF NOT coalesce(answer,false) AND v.instrument_key LIKE 'private-author-acceptance.%'
+  AND v.content->>'schema'='ue.private-author-acceptance.v1' AND v.content->>'transitionVersionId'~'^[0-9a-f-]{36}$'
+  AND v.instrument_key='private-author-acceptance.'||(v.content->>'transitionVersionId') THEN
+  PERFORM set_config('ue.private_governance_version',v.content->>'transitionVersionId',true);
+  PERFORM set_config('ue.private_governance_key','private-author-transition.'||encode(sha256(convert_to(v.content->>'instrumentKey','UTF8')),'hex'),true);
+  SELECT id,content,content_sha256,authored_by,approved_by,approved_at INTO plan FROM public.ue_governance_instrument_versions
+   WHERE organization_id=row_org AND id=(v.content->>'transitionVersionId')::uuid AND instrument_kind='policy'
+    AND instrument_key=current_setting('ue.private_governance_key') AND approved_at IS NOT NULL;
+  IF FOUND AND plan.content_sha256=v.content->>'transitionContentSha256' AND plan.content->>'newAuthorId'=v.authored_by
+   AND v.content->>'newAuthorId'=v.authored_by AND v.content->>'organizationId'=row_org::text AND v.content->'grantsAuthority'='false'::jsonb THEN
+   answer:=public.ue_private_governance_visible(row_org,'ue_governance_instrument_versions',plan.id::text);
+  END IF;
+ END IF;
+ IF NOT coalesce(answer,false) AND to_regprocedure('public.ue_private_author_transition_allowed(uuid,text,uuid,text,text)') IS NOT NULL THEN
+  answer:=public.ue_private_author_transition_allowed(row_org,v.instrument_key,v.id,v.content_sha256,'read');
+ END IF;
  -- Existing operational-administrator floor, only for administrative metadata families.
  -- It never widens exit-portability's narrower requester/author/named-reviewer boundary.
  IF v.instrument_key NOT LIKE 'exit-portability.%' THEN
@@ -139,6 +160,12 @@ BEGIN
   answer:=candidate IS NULL AND digest IS NULL AND NOT EXISTS(SELECT FROM public.ue_governance_instrument_versions v
     WHERE v.organization_id=row_org AND v.instrument_key=instrument
       AND public.ue_private_governance_visible(row_org,'ue_governance_instrument_versions',v.id::text) IS NOT TRUE);
+  IF NOT coalesce(answer,false) THEN
+   IF NOT coalesce(answer,false) AND to_regprocedure('public.ue_private_author_transition_allowed(uuid,text,uuid,text,text)') IS NOT NULL THEN
+    SELECT public.ue_private_author_transition_allowed(row_org,instrument,latest.id,latest.content_sha256,'append') INTO answer
+     FROM public.ue_governance_instrument_versions latest WHERE latest.organization_id=row_org AND latest.instrument_key=instrument ORDER BY latest.version DESC LIMIT 1;
+   END IF;
+  END IF;
  ELSIF operation='current' AND candidate IS NULL AND digest IS NULL THEN
   IF NOT EXISTS(SELECT FROM public.ue_governance_instrument_versions v WHERE v.organization_id=row_org
     AND v.instrument_key=instrument AND v.approved_at IS NOT NULL) THEN
@@ -240,7 +267,7 @@ export function compilePrivateGovernanceAuthoritySql(): string {
   GRANT CREATE ON SCHEMA public TO ${reader};
   ${PRIVATE_GOVERNANCE_FUNCTIONS.map(fn=>`CREATE FUNCTION public.${fn.name}(${fn.args}) RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $private_fn$${fn.body}$private_fn$;
     ALTER FUNCTION public.${fn.name}(${fn.types}) OWNER TO ${reader};REVOKE ALL ON FUNCTION public.${fn.name}(${fn.types}) FROM PUBLIC,union_eyes_runtime,union_eyes_system;
-    GRANT EXECUTE ON FUNCTION public.${fn.name}(${fn.types}) TO union_eyes_runtime;`).join('\n')}
+    GRANT EXECUTE ON FUNCTION public.${fn.name}(${fn.types}) TO union_eyes_runtime${fn.name==='ue_private_governance_current'?','+RETENTION_PRIMARY_EXECUTOR:''};`).join('\n')}
   REVOKE CREATE ON SCHEMA public FROM ${reader};
   ${PRIVATE_GOVERNANCE_RUNTIME_POLICIES.map(p=>`CREATE POLICY ${p.name} ON public.${p.table} AS RESTRICTIVE FOR SELECT TO ${'role' in p?p.role:'union_eyes_runtime'} USING(${p.expression});`).join('\n')}`
 }
@@ -283,7 +310,7 @@ export function privateGovernanceAuthorityViolations(rows: readonly Record<strin
   if(!row||row.body!==fn.body||row.args!==fn.args||row.owner!==PRIVATE_GOVERNANCE_READER||row.returns!=='boolean'||row.language!=='plpgsql'||row.prosecdef!==true
    ||JSON.stringify(row.proconfig)!==JSON.stringify(['search_path=pg_catalog'])||row.provolatile!=='v'||row.proparallel!=='u'||row.proleakproof!==false||row.proretset!==false||row.proisstrict!==false
    ||row.prokind!=='f'||Number(row.procost)!==100||Number(row.prorows)!==0||row.provariadic!=='0'||row.prosupport!=='-'||row.pronargdefaults!==0||row.defaults!==null||row.proargmodes!==null
-   ||JSON.stringify(row.proargnames)!==JSON.stringify(fn.names)||JSON.stringify(row.callers)!==JSON.stringify([PRIVATE_GOVERNANCE_READER,'union_eyes_runtime'])||row.no_grant_options!==true)return ['Private governance boolean execution differs']
+   ||JSON.stringify(row.proargnames)!==JSON.stringify(fn.names)||JSON.stringify(row.callers)!==JSON.stringify([PRIVATE_GOVERNANCE_READER,'union_eyes_runtime',...(fn.name==='ue_private_governance_current'?[RETENTION_PRIMARY_EXECUTOR]:[])].sort())||row.no_grant_options!==true)return ['Private governance boolean execution differs']
  }
  for(const policy of [...PRIVATE_GOVERNANCE_READER_POLICIES,...PRIVATE_GOVERNANCE_RUNTIME_POLICIES]){const row=policies.find(r=>r.table===policy.table&&r.name===policy.name),expected=(policyDeparse as Record<string,string|string[]>)[policy.name]
   if(!row||!expected||!(Array.isArray(expected)?expected:[expected]).some(value=>normalized(row.using)===normalized(value))||row.check!==null||row.command!=='r'||row.permissive!==PRIVATE_GOVERNANCE_READER_POLICIES.some(p=>p.name===policy.name)

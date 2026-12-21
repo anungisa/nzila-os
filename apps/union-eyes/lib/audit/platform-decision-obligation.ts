@@ -182,7 +182,9 @@ async function verifiedExisting(
   }
   if (requireProviderObject) {
     if (!record) throw new Error('UE_NAR_AUTHENTICATED_RECORD_REQUIRED')
-    const storage = await verifyNarAzureObject(record)
+    const storage = row.narV2Envelope
+      ? await (await import('./nar-prepared-runtime')).verifyGovernedPreparedProvider(row.narV2Envelope as import('@nzila/nar').NarV2RecordEnvelope)
+      : await verifyNarAzureObject(record)
     if (storage.status !== 'verified') {
       logger.error('Registered proof provider verification did not pass', undefined, { decisionId: envelope.decisionId, reason: storage.reason })
       const reason = storage.status === 'unavailable' && storage.reason !== 'LEDGER_SIGNING_KEY_UNAVAILABLE'
@@ -209,6 +211,8 @@ function settlementFailureReason(error: unknown): string {
     if (depth >= 5 || seen.has(cursor)) return 'PROOF_SETTLEMENT_FAILURE_UNCLASSIFIED'
     seen.add(cursor)
     const current = cursor as { code?: unknown; statusCode?: unknown; cause?: unknown; name?: unknown }
+    if(current.name==='NarExactCredentialError' && current.code==='NAR_EXACT_CREDENTIAL_UNAVAILABLE')return 'LEDGER_SIGNING_KEY_UNAVAILABLE'
+    if(current.name==='NarPreparedSettlementError' && typeof current.code==='string' && /^(PROVIDER_OBJECT_[A-Z_]+|LEDGER_SIGNING_KEY_UNAVAILABLE|LEDGER_READ_UNAVAILABLE)$/.test(current.code)) return current.code
     if (current.name === 'DecisionProofSigningAdmissionError') return 'PROOF_SETTLEMENT_AUTHORITY_REFUSED'
     if (typeof current.statusCode === 'number') {
       if ([408,429,500,502,503,504].includes(current.statusCode)) providerUnavailable = true

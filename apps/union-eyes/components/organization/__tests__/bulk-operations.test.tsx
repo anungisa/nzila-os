@@ -11,6 +11,9 @@ Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {}
 Element.prototype.hasPointerCapture = Element.prototype.hasPointerCapture ?? (() => false);
 Element.prototype.releasePointerCapture = Element.prototype.releasePointerCapture ?? (() => {});
 
+const intl = vi.hoisted(() => ({ locale: 'en-CA' }));
+vi.mock('next-intl', () => ({ useLocale: () => intl.locale }));
+
 const toast = vi.hoisted(() => vi.fn());
 vi.mock('@/components/ui/use-toast', () => ({ useToast: () => ({ toast }) }));
 
@@ -53,6 +56,7 @@ const downloads: { name: string }[] = [];
 const files: string[] = [];
 
 beforeEach(() => {
+  intl.locale = 'en-CA';
   respond = ({ url }) => updated(url.split('/').pop() ?? '');
   calls = installFetch((call) => respond(call));
   toast.mockClear();
@@ -269,6 +273,16 @@ describe('BulkOperations: exporting organizations', () => {
       return body ? { status: 200, body } : refused(404, 'Not found');
     };
   };
+
+  it('exports French headers and canonical organization values from the active locale', async () => {
+    intl.locale = 'fr-CA';
+    reads({ 'org-a': organization({ id: 'org-a', name: '=Formule', organization_type: 'region' }) });
+    render(<BulkOperations selectedIds={['org-a']} onSuccess={onSuccess} onClearSelection={onClearSelection} />);
+    await userEvent.setup().click(screen.getByRole('button', { name: /Export/ }));
+    await waitFor(() => expect(files).toHaveLength(1));
+    expect(files[0].split('\n')[0]).toBe('Identifiant,Nom,Type,Statut,Identifiant du parent,Identifiant textuel,Date de création');
+    expect(files[0]).toContain("org-a,'=Formule,Région,Actif,,local-1,2025-04-02T14:30:00.000Z");
+  });
 
   it('writes one file with a row per selected organization, escaped so that a comma or a quote stays in its column', async () => {
     reads({

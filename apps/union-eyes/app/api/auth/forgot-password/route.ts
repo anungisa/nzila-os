@@ -1,3 +1,4 @@
+import { authEmailLocale } from '@/lib/auth-email-locale'
 /**
  * POST /api/auth/forgot-password
  *
@@ -45,6 +46,7 @@ export async function POST(request: NextRequest) {
       const expiresAt = new Date(Date.now() + RESET_TOKEN_EXPIRY_MS)
       const delivery = await sendPasswordResetEmail({
         to: parsed.data.email,
+        locale: authEmailLocale(request.headers.get('accept-language')),
         token: result.token,
         expiresAt,
       })

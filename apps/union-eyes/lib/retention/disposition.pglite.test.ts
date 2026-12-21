@@ -6,6 +6,7 @@ import { runRetention } from './disposition'
 import { retentionPolicySchema } from './policy'
 import { expireRetainedInboundPayloads } from '@/lib/integrations/inbound/inbound-source-admin'
 import { expireRetainedImportSources } from '@/lib/ingestion/reconciliation'
+import { RETENTION_CURRENT_POLICY_GUARD } from '@/db/auth/retention-current-policy-guard'
 import { RETENTION_DECISION_FENCE, RETENTION_DECISION_LOCK_PREFIX } from '@/db/auth/retention-decision-fence'
 import { currentEnterpriseWorkflowGuards } from '@/db/auth/enterprise-workflow-guards'
 import { compileGuardFunction } from '@/db/auth/physical-guard-catalog'
@@ -45,6 +46,7 @@ beforeAll(async () => {
   if (!fence) throw new Error('Canonical retention decision fence not registered')
   for (const statement of [...fence.functions.flatMap(compileGuardFunction), ...fence.triggers.map(trigger => trigger.definition)])
     await pg.exec(statement)
+  for (const statement of [...RETENTION_CURRENT_POLICY_GUARD.functions.flatMap(compileGuardFunction), ...RETENTION_CURRENT_POLICY_GUARD.triggers.map(trigger => trigger.definition)]) await pg.exec(statement)
   await pg.query(`
     INSERT INTO ue_integration_inbound_deliveries (organization_id, source_id, status, executed_at, payload)
     VALUES ($1, $2, 'executed', now() - '300 days'::interval, '{"synthetic":"held"}'),
@@ -79,7 +81,7 @@ it('receipts the adopted period on per-source expiry and preserves rows that are
   const source = '44444444-4444-4444-8444-444444444444'
   const batch = '55555555-5555-4555-8555-555555555555'
   await pg.query(`INSERT INTO ue_governance_instrument_versions VALUES ($1, 'policy', 'retention', 1,
-    '{"schema":"ue.retention.v1","classes":{"inbound_payload":{"retainDays":400},"import_held_source":{"retainDays":400}}}', now())`, [org])
+    '{"schema":"ue.retention.v1","basis":"Synthetic adopted period","classes":{"inbound_payload":{"retainDays":400},"import_held_source":{"retainDays":400}}}', now())`, [org])
   await pg.query(`INSERT INTO ue_integration_sources VALUES ($1, $2, 'controlled-source')`, [source, org])
   await pg.query(`INSERT INTO ue_integration_inbound_deliveries (organization_id, source_id, status, executed_at, payload)
     VALUES ($1, $2, 'executed', now() - '300 days'::interval, '{"age":300}'),
@@ -159,4 +161,42 @@ describe('canonical retention fence', () => {
     expect((await pg.query('SELECT source_expired_at FROM ue_ingestion_reconciliation_items WHERE organization_id=$1', [org])).rows)
       .toEqual([{ source_expired_at: null }])
   })
+})
+
+it('bounds manual disposition to100 primary rows per class and exposes remaining-page uncertainty',async()=>{
+ const org='88888888-8888-4888-8888-888888888888'
+ await pg.query(`INSERT INTO ue_integration_inbound_deliveries(organization_id,source_id,status,executed_at,payload)
+  SELECT $1::uuid,gen_random_uuid(),'executed',clock_timestamp()-interval '300 days','{"synthetic":"bounded-page"}'::jsonb FROM generate_series(1,201)`,[org])
+ const run=(operationId?:string)=>drizzle(pg).transaction(tx=>runRetention(tx as unknown as RLSTx,{organizationId:org,userId:actor.userId},{operationId}))
+ const first=await run('12345678-1234-4234-8234-123456789abc');expect(first,JSON.stringify(first)).toMatchObject({maximumPrimaryRowsPerClass:100,fullPopulationReconciled:false,requiresNextBatch:true})
+ expect(first.receipts).toContainEqual(expect.objectContaining({dataClass:'inbound_payload',eligible:100,disposed:100}))
+ expect((await pg.query('SELECT count(*)::int n FROM ue_integration_inbound_deliveries WHERE organization_id=$1 AND payload_expired_at IS NULL',[org])).rows).toEqual([{n:101}])
+ const auditCalls=audit.mock.calls.length;expect(await run('12345678-1234-4234-8234-123456789abc')).toMatchObject({replayed:true,receipts:first.receipts});expect(audit.mock.calls.length).toBe(auditCalls)
+ expect((await pg.query('SELECT count(*)::int n FROM ue_integration_inbound_deliveries WHERE organization_id=$1 AND payload_expired_at IS NULL',[org])).rows).toEqual([{n:101}])
+ await run();const final=await run();expect(final.receipts).toContainEqual(expect.objectContaining({dataClass:'inbound_payload',eligible:1,disposed:1}))
+ expect((await pg.query('SELECT count(*)::int n FROM ue_integration_inbound_deliveries WHERE organization_id=$1 AND payload_expired_at IS NULL',[org])).rows).toEqual([{n:0}])
+})
+it('refuses storage-level expiry under a malformed latest adoption rather than using an older schedule or floor',async()=>{
+ const org='99999999-9999-4999-8999-999999999999'
+ await pg.query(`INSERT INTO ue_governance_instrument_versions VALUES($1,'policy','retention',1,'{"schema":"ue.retention.v1","basis":"Synthetic adopted period","classes":{"inbound_payload":{"retainDays":400}}}',clock_timestamp()),
+  ($1,'policy','retention',2,'{"schema":"unexpected","basis":"Malformed retained adoption","classes":{}}',clock_timestamp())`,[org])
+ await pg.query(`INSERT INTO ue_integration_inbound_deliveries(organization_id,source_id,status,executed_at,payload) VALUES($1,gen_random_uuid(),'executed',clock_timestamp()-interval '500 days','{"synthetic":"retained"}')`,[org])
+ await expect(pg.query('UPDATE ue_integration_inbound_deliveries SET payload_expired_at=clock_timestamp() WHERE organization_id=$1',[org])).rejects.toThrow('UE_RETENTION_CURRENT_POLICY_INVALID')
+ expect((await pg.query('SELECT payload,payload_expired_at FROM ue_integration_inbound_deliveries WHERE organization_id=$1',[org])).rows).toEqual([{payload:{synthetic:'retained'},payload_expired_at:null}])
+})
+
+it('keeps exact tenant binding for imported-source period and holds despite a foreign later policy and whole-class hold',async()=>{
+ const org='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',foreign='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',batch='cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+ await pg.query(`INSERT INTO ue_governance_instrument_versions VALUES($1,'policy','retention',1,'{"schema":"ue.retention.v1","basis":"Exact source tenant policy","classes":{"import_held_source":{"retainDays":200}}}',clock_timestamp()),
+  ($2,'policy','retention',99,'{"schema":"ue.retention.v1","basis":"Foreign longer retention policy","classes":{"import_held_source":{"retainDays":36500}}}',clock_timestamp())`,[org,foreign])
+ await pg.query(`INSERT INTO ue_legal_holds VALUES($1,ARRAY['import_held_source'],NULL,NULL)`,[foreign])
+ await pg.query(`INSERT INTO ue_ingestion_reconciliation_items(id,organization_id,batch_id,state,resolved_at,source_ciphertext)
+  VALUES(gen_random_uuid(),$1,$2,'resolved',clock_timestamp()-interval '300 days','synthetic-owned-source')`,[org,batch])
+ const expired=await drizzle(pg).transaction(async tx=>{
+  ambient.execute.mockImplementation(async query=>(await tx.execute(query)).rows)
+  try{return await expireRetainedImportSources({organizationId:org,batchId:batch,actorId:actor.userId})}finally{ambient.execute.mockReset()}
+ })
+ expect(expired).toEqual({expired:1,retentionDays:200})
+ expect((await pg.query('SELECT source_ciphertext FROM ue_ingestion_reconciliation_items WHERE organization_id=$1',[org])).rows).toEqual([{source_ciphertext:'expired:retention-v1'}])
+ expect((await pg.query('SELECT released_at FROM ue_legal_holds WHERE organization_id=$1',[foreign])).rows).toEqual([{released_at:null}])
 })

@@ -11,7 +11,9 @@ const obligation = z.object({ decisionId: z.guid(), claimId: z.guid(), status: z
   recoveryMode: z.enum(['resettle','verify_existing']).nullable(), activeRecoveryId: z.guid().nullable() })
 const listing = z.object({ obligations: z.array(obligation).max(100), next: z.guid().nullable() })
 const requestSchema = z.object({ id: z.guid(), approvalRequestId: z.guid(), baseGeneration: z.number().int().nonnegative().optional(), state: z.enum(['awaiting_approval','approved','admitted','rejected','expired']).optional() })
+const signingSource=z.object({vaultOrigin:z.string().url().max(255),providerVersion:z.string().regex(/^[a-f0-9]{32}$/)})
 const detail = z.object({ recoveryEnabled: z.boolean().default(false), obligation, requests: z.array(requestSchema).max(100),
+  custody:z.object({state:z.enum(['disabled','absent','prepared','stored','settled','unavailable']),providerVerification:z.literal('not_checked'),ledgerOrphanPossible:z.boolean(),originalSigningIdentity:signingSource.optional(),receiptSigningIdentity:signingSource.optional(),preparedIntentSha256:z.string().regex(/^[a-f0-9]{64}$/).optional()}).optional(),
   history: z.array(z.object({ generation: z.number().int(), event: z.enum(['original_snapshot','claimed','pending','settled','quarantined','recovery_admitted']), status: obligation.shape.status, attempts: z.number().int(), failureCode: z.string().regex(/^[A-Z0-9_]{1,96}$/).nullable().optional() })).max(200),
   policy: z.object({ versionId: z.guid() }).nullable(), outstandingVerification: z.array(z.enum(['current_recovery_authority','original_immutable_producer','signature_and_chain','exact_provider_content_and_policy'])).max(4) })
 const labels = {
@@ -74,6 +76,14 @@ function Workspace({ french, api }: { organizationId: string; french: boolean; a
    <p>{model.obligation.decisionId} · {c.phase[model.obligation.status]} · {l[model.obligation.failureClass]} · {model.obligation.failureCode}</p>
    <p>{c.generation}: {model.obligation.recoveryGeneration} · {c.attempts}: {model.obligation.attempts}/{model.obligation.generationBudget} · {c.lifetime}: {model.obligation.lifetimeAttempts}</p>
    <p>{c.eligibility}: {model.obligation.eligible ? c.yes:c.no}</p>
+   {model.custody && <p>{french ? 'Conservation de la preuve' : 'Evidence custody'}: {({
+    disabled:french?'Désactivée':'Disabled',absent:french?'Aucune intention conservée':'No retained intent',
+    prepared:french?'Intention conservée; objet du fournisseur possible, registre en attente':'Intent retained; provider object possible, ledger pending',
+    stored:french?'Reçu immuable conservé; rapprochement du registre requis':'Immutable receipt retained; ledger reconciliation required',
+    settled:french?'Reçu et registre conservés':'Receipt and ledger retained',unavailable:french?'État indisponible':'State unavailable',
+   })[model.custody.state]}. {french?'Le fournisseur n’a pas été revérifié par cette lecture.':'This read has not reverified the provider.'}</p>}
+   {model.custody?.originalSigningIdentity && <p>{french?'Version du signataire original':'Original signer version'}: {model.custody.originalSigningIdentity.providerVersion}</p>}
+   {model.custody?.receiptSigningIdentity && <p>{french?'Version du signataire du reçu':'Receipt signer version'}: {model.custody.receiptSigningIdentity.providerVersion}</p>}
    {!model.recoveryEnabled && <p>{c.disabled}</p>}
    {!model.policy && <p>{c.policy}</p>}
    {model.recoveryEnabled && model.policy && model.obligation.eligible && model.obligation.failureCode && model.obligation.requiredPurpose && model.obligation.status==='quarantined' && !model.requests.some(r => (r.baseGeneration ?? 0) === model.obligation.recoveryGeneration && (r.state === 'awaiting_approval' || r.state === 'approved')) && <form onSubmit={propose} aria-label={c.propose} className="space-y-2">

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -85,6 +85,7 @@ function offeredOrganizations(data: Record<string, unknown>): OrganizationChoice
 }
 
 export function LoginForm({ postLoginPath: configuredPostLoginPath }: LoginFormProps) {
+  const locale = useLocale();
   const t = useTranslations('loginForm');
   const auth = useTranslations('auth');
   const router = useRouter();
@@ -243,7 +244,7 @@ export function LoginForm({ postLoginPath: configuredPostLoginPath }: LoginFormP
     setInfo(null);
     setLoading(true);
     try {
-      const answer = await postJson('/api/auth/magic-link/request', { email }, t('linkFailed'));
+      const answer = await postJson('/api/auth/magic-link/request', { email }, t('linkFailed'), locale);
       if (!answer.ok) {
         setError(localizeMessage(answer.message));
         return;

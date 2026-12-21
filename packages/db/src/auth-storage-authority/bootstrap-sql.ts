@@ -177,7 +177,7 @@ export function compileAuthBootstrapSql(options: {
     ['user_sessions', 'revoke-sessions', 'is_active'],
     ['organization_users', 'membership-state', 'is_active, updated_at'],
   ]) {
-    grant(table!, roles.system, `SELECT (user_id, ${table === 'user_sessions' ? 'session_id, is_active' : 'organization_id, organization_user_id, is_active'}), UPDATE (${columns})`)
+    grant(table!, roles.system, `SELECT (user_id, ${table === 'user_sessions' ? 'session_id, organization_id, is_active' : 'organization_id, organization_user_id, is_active'}), UPDATE (${columns})`)
     const predicate = `${own} AND ${setting('actor_id')} IS NOT NULL AND
       ${setting('reason')} IS NOT NULL AND ${setting('operation')}='${operation}'${table === 'organization_users'
         ? ` AND organization_id::text=${setting('org_id')}` : ''}`

@@ -1,7 +1,6 @@
-/** Real served positive admission only. No provider calls, simulated responses,
- * fabricated historical producers, scheduler activation or business mutation replay.
- * A pending admitted generation is not completed evidence settlement.
- */
+/** Real served recovery ceremony. Default admission-only; explicit frozen qualified-provider
+ * mode additionally runs one exact real worker attempt and independently verifies custody.
+ * No fabricated producers, terminal resets, scheduler or business mutation replay. */
 import {test,expect} from '@playwright/test'
 import {loginRuntimePage} from '../helpers/runtime-auth'
 import {registerOptionalCookieRejection} from '../helpers/auth'
@@ -29,6 +28,7 @@ async function refuseAdmission(p:Producer,id:string,status=409){
 }
 
 for(const locale of ['en','fr']as const)test(`enabled-recovery ${locale}: real UI proposal, two independent approvals, admission, retained readback and exact replay`,async({page},info)=>{
+ if(f.settlementOwner)test.setTimeout(660000)
  const p=f.manifest.producerFixtures[locale],l=labels[locale],mandate=await f.grant(p),before=await f.baseline(p)
  try{
   await registerOptionalCookieRejection(page);await loginRuntimePage(page,PEOPLE.actor.userId,ORG)
@@ -87,6 +87,27 @@ for(const locale of ['en','fr']as const)test(`enabled-recovery ${locale}: real U
   }
   expect(await f.baseline(p),'admission and replay preserve original business state and immutable producer').toEqual(before)
   await info.attach('admission-scope.json',{body:Buffer.from(JSON.stringify({decisionId:p.decisionId,requestId:receipt.requestId,generation:1,status:'pending',providerSettlementQualified:false,businessMutationReplayed:false,locale,viewportProfile:f.profile,consumptionMarker:f.consumptionMarker})),contentType:'application/json'})
+  if(f.settlementOwner){
+   expect(observed.custody?.state,'actual served prepared-settlement mode is required').toBe('absent')
+   const settled=await f.runQualifiedSettlement(p,receipt.requestId)
+   await info.attach('actual-provider-settlement.jsonl',{path:settled.receiptPath,contentType:'application/x-ndjson'})
+   const refreshed=page.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname===`${BASE}/${p.decisionId}`)
+   await panel.getByRole('button',{name:l.refresh,exact:true}).click();expect((await refreshed).status()).toBe(200)
+   const verified=await detail(p)
+   expect(verified.obligation).toMatchObject({status:'settled',recoveryGeneration:1,attempts:1})
+   expect(verified.custody).toMatchObject({state:'settled',providerVerification:'not_checked'})
+   expect(verified.history).toEqual(expect.arrayContaining([expect.objectContaining({event:'settled',generation:1,status:'settled',attempts:1})]))
+   await expect(panel.getByText(locale==='fr'?'Réglé':'Settled',{exact:false}).first()).toBeVisible()
+   await assertRecoveryExperience({page,panel,info,locale,profile:f.profile,phase:'settled-verified'})
+   const repeated=await f.runQualifiedSettlement(p,receipt.requestId,true)
+   expect(repeated.auditRecordId).toBe(settled.auditRecordId)
+   expect(repeated.worker).toMatchObject({attempted:0})
+   await info.attach('actual-provider-settlement-replay.jsonl',{path:repeated.receiptPath,contentType:'application/x-ndjson'})
+   expect(await f.baseline(p),'verified settlement preserves the original producer and business mutation').toEqual(before)
+   await info.attach('settlement-scope.json',{body:Buffer.from(JSON.stringify({decisionId:p.decisionId,requestId:receipt.requestId,generation:1,status:'settled',providerSettlementQualified:true,
+    providerReceiptSha256:settled.receiptSha256,replayReceiptSha256:repeated.receiptSha256,businessMutationReplayed:false,originalProducerRetained:true,locale,viewportProfile:f.profile})),contentType:'application/json'})
+  }
+
  }finally{await f.revoke(mandate)}
 })
 

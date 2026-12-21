@@ -1,9 +1,11 @@
 /** Owned served acceptance plumbing. Never creates historical envelopes, resets
- * terminal rows, installs authority by SQL, contacts a provider or starts jobs.
+ * terminal rows, installs authority by SQL or starts jobs. Default mode never contacts
+ * a provider; the separately frozen qualified mode invokes the bounded real worker.
  * Four genuine retained producer fixtures must be supplied by the qualified host.
  */
 import assert from 'node:assert/strict'
-import {execFileSync} from 'node:child_process'
+import {execFileSync,execFile} from 'node:child_process'
+import {promisify} from 'node:util'
 import {createHash,randomUUID} from 'node:crypto'
 import {readFileSync,statSync} from 'node:fs'
 import path from 'node:path'
@@ -16,6 +18,7 @@ import {UE_TEST_USERS as U} from '../../tests/fixtures/test-users'
 import {manifestShape,ORG,assertEnabledOrigin,assertOwnedContainer,assertCurrentBindings,assertRetainedProducerBinding,assertApplicationTransports,applicationTransportKeys,type Producer} from './contract'
 import {RUNTIME_LOGIN_BINDINGS} from '../../../../tooling/scripts/lib/ue-runtime-canonical-auth.mjs'
 import {requireViewportProfile,claimFreshProfileNamespace} from './viewport-profile'
+import {loadServedSettlementQualification,assertServedPlatformTransport,readPrivateSettlementWitness} from './settlement-witness'
 export {manifestShape,ORG}
 export type {Producer}
 export const BASE='/api/admin/operations/proof-obligations'
@@ -41,6 +44,10 @@ export async function openEnabledProofFixture(){
  const origin=assertEnabledOrigin(process.env.PLAYWRIGHT_BASE_URL??'')
  const manifestPath=process.env.UE_PROOF_RECOVERY_SERVED_FIXTURE??'',document=privateJson(manifestPath)
  const manifest=manifestShape.parse(document.value)
+ const settlementMode=process.env.UE_PROOF_RECOVERY_SERVED_SETTLEMENT
+ assert.ok(settlementMode===undefined||settlementMode==='qualified-provider-v1')
+ assert.equal(Boolean(manifest.settlement),settlementMode==='qualified-provider-v1','EXPLICIT_FROZEN_SETTLEMENT_SCOPE_REQUIRED')
+ const settlementOwner=manifest.settlement?loadServedSettlementQualification(manifest.settlement,manifest):null
  const app=path.resolve(__dirname,'../..'),repo=path.resolve(app,'../..')
  assert.equal(execFileSync('git',['rev-parse','HEAD'],{cwd:repo,encoding:'utf8'}).trim(),manifest.gitSha)
  assert.equal(readFileSync(path.join(app,'.next/BUILD_ID'),'utf8').trim(),manifest.buildId,'EXACT_FROZEN_LOCAL_BUILD_REQUIRED')
@@ -55,6 +62,7 @@ export async function openEnabledProofFixture(){
  assertOwnedContainer(container,manifest.containerId,token,operator)
  assert.equal(auth?.databaseFingerprint,manifest.databaseFingerprint)
  assertApplicationTransports(process.env,operator)
+ if(settlementOwner)assertServedPlatformTransport(process.env.PLATFORM_DATABASE_URL??'',settlementOwner,operator)
  const version=await fetch(origin.origin+'/api/version',{redirect:'manual',cache:'no-store'});assert.equal(version.status,200)
  const identity=record(await version.json())
  assert.equal(identity.gitSha,manifest.gitSha,'SAME_BUILD_HTTP_IDENTITY_REQUIRED')
@@ -133,8 +141,24 @@ export async function openEnabledProofFixture(){
   }
   const revoke=async(id:string)=>call('issuer',`/api/governance/authority/mandates/${id}/state`,{change:'revoke'})
   const body=(p:Producer)=>({operationId:randomUUID(),envelopeDigest:p.envelopeDigest,baseGeneration:0,expectedFailureCode:'PROVIDER_OBJECT_UNAVAILABLE_RETRY_EXHAUSTED',policyVersionId,purpose:'provider_restored',evidenceReference:'owned-served:provider-remediation-fixture'})
+  const runQualifiedSettlement=async(p:Producer,recoveryAttemptId:string,replay=false)=>{
+   assert.ok(settlementOwner&&manifest.settlement,'ACTUAL_QUALIFIED_PROVIDER_OWNER_INPUT_REQUIRED')
+   assert.ok(settlementOwner.decisions.some(d=>d.decisionId===p.decisionId&&d.envelopeDigest===p.envelopeDigest))
+   uuid(recoveryAttemptId);assert.equal(hash(readFileSync(manifestPath)),document.sha256)
+   loadServedSettlementQualification(manifest.settlement,manifest)
+   const receiptPath=path.join(path.resolve(process.env.UE_RUNTIME_STATE_DIR??''),`proof-recovery-settlement-${recoveryAttemptId}${replay?'.replay':''}.jsonl`)
+   try{await promisify(execFile)(process.execPath,['--import','tsx',path.join(app,'e2e/proof-recovery-enabled/run-settlement.mts'),
+    '--manifest',manifestPath,'--manifest-sha256',document.sha256,'--decision',p.decisionId,'--recovery',recoveryAttemptId,'--receipt',receiptPath,'--execute'],
+    {cwd:repo,timeout:240000,maxBuffer:1024*1024,env:{...process.env,TSX_TSCONFIG_PATH:path.join(app,'tsconfig.json')}})}
+   catch{throw Error('OWNED_SERVED_PROVIDER_SETTLEMENT_REFUSED_OR_INCOMPLETE')}
+   const receipt=readPrivateSettlementWitness(receiptPath,undefined,1024*1024),events=receipt.bytes.toString().trim().split('\n').map(line=>record(JSON.parse(line)))
+   const result=events.at(-1)!;assert.equal(result.event,'settlement_verified');assert.equal(result.decisionId,p.decisionId);assert.equal(result.recoveryAttemptId,recoveryAttemptId)
+   assert.equal(result.providerVerified,true);assert.equal(result.status,'settled');assert.equal(result.originalProducerRetained,true);assert.equal(result.businessMutationReplayed,false)
+   const auditRecordId=z.uuid().parse(result.auditRecordId),worker=z.object({attempted:z.number().int().min(0).max(1)}).passthrough().parse(result.worker)
+   return {...result,receiptPath,receiptSha256:receipt.sha256,auditRecordId,worker}
+  }
   const close=async()=>{try{for(const id of mandates){if((await rows('SELECT status FROM ue_authority_mandates WHERE id=$1',[id]))[0]?.status==='active')await revoke(id)}for(const id of rules)await call('issuer',`/api/governance/authority/rules/${id}/retire`)}finally{await Promise.all([...clients.values()].map(client=>client.dispose()));await db.query('ROLLBACK');await db.end()}}
-  return{manifest,profile,consumptionMarker,api,call,vote,rows,grant,revoke,body,baseline,close,policyVersionId}
+  return{manifest,profile,consumptionMarker,settlementOwner,runQualifiedSettlement,api,call,vote,rows,grant,revoke,body,baseline,close,policyVersionId}
  }catch(error){await Promise.all([...clients.values()].map(client=>client.dispose()));await db.query('ROLLBACK').catch(()=>undefined);await db.end();throw error}
 }
 export type EnabledFixture=Awaited<ReturnType<typeof openEnabledProofFixture>>

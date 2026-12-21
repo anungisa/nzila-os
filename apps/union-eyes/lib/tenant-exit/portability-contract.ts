@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { institutionClassificationSchema } from './institution-catalogue-contract'
 import { DATA_CLASS_IDS } from '@/lib/retention/data-classes'
 
 export const EXIT_PORTABILITY_PREFIX = 'exit-portability.'
@@ -66,7 +67,8 @@ export type PortabilityContent = PortabilityClassification['contents'][number]
 
 export function portabilityClassificationPolicyProblem(key: string, value: unknown): string | null {
   if (!key.startsWith(EXIT_PORTABILITY_PREFIX)) return null
-  const parsed = portabilityClassificationSchema.safeParse(value)
+  const schema=typeof value==='object'&&value!==null&&'schema' in value&&value.schema==='ue.exit-institution-classification.v1'?institutionClassificationSchema:portabilityClassificationSchema
+  const parsed = schema.safeParse(value)
   return parsed.success && key === EXIT_PORTABILITY_PREFIX + parsed.data.programmeId
     ? null : 'EXIT_PORTABILITY_CLASSIFICATION_INVALID'
 }

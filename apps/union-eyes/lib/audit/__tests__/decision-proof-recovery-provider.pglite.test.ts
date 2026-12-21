@@ -3,6 +3,7 @@
  * This is component evidence, not native PostgreSQL or a real Azure qualification.
  */
 import {readFileSync} from 'node:fs'
+import {randomUUID} from 'node:crypto'
 import {Readable} from 'node:stream'
 import {BlobServiceClient,type IHttpClient} from '@azure/storage-blob'
 import {PGlite} from '@electric-sql/pglite'
@@ -27,7 +28,7 @@ vi.mock('@/lib/db/system-transaction-scope',()=>({withSystemContext:async(work:(
 }}))
 const {recoveryFixture}=await import('./decision-proof-recovery-testkit')
 const {proposeProofRecovery,admitProofRecovery}=await import('../decision-proof-recovery')
-const {processDecisionProofRecovery}=await import('../decision-proof-recovery-worker')
+const {processDecisionProofRecovery,processExactDecisionProofRecovery}=await import('../decision-proof-recovery-worker')
 const {inspectPlatformDecisionProof}=await import('../platform-decision-obligation')
 type Fixture=Awaited<ReturnType<typeof recoveryFixture>>
 let f:Fixture|undefined,platform:PGlite|undefined
@@ -47,7 +48,7 @@ async function setup(mode:'valid'|'content'|'retention'|'identity'|'ledger_failu
  const x=f;transport.system=x.system
  platform=new PGlite();transport.platform=drizzle(platform)
  const root=new URL('../../../../../migrations/platform/',import.meta.url)
- for(const file of ['20260501_nar_audit_records.sql','20260502_nar_phase3_hardening.sql','20261210_nar_chain_linearity.sql','20261211_nar_chain_slots.sql']){
+ for(const file of ['20260501_nar_audit_records.sql','20260502_nar_phase3_hardening.sql','20261210_nar_chain_linearity.sql','20261211_nar_chain_slots.sql','20261216_nar_prepared_settlement.sql']){
   await platform.exec(readFileSync(new URL(file,root),'utf8'))
  }
  if(mode==='ledger_failure'||mode==='ledger_outage')await platform.exec(`CREATE FUNCTION component_fail_ledger() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'SYNTHETIC_LEDGER_PERSISTENCE_FAILURE' USING ERRCODE='${mode==='ledger_outage'?'08006':'P0001'}';END$$;
@@ -95,10 +96,16 @@ async function setup(mode:'valid'|'content'|'retention'|'identity'|'ledger_failu
  return {x,requests,objects}
 }
 
-it('executes real guarded recovery through signing, immutable SDK write, chain slot insertion and independent authenticated readback',async()=>{
+it('executes exact guarded recovery through signing and refuses substituted attempt/org/decision/generation before provider I/O',async()=>{
  const {x,requests,objects}=await setup()
  const original=await x.k.asAdmin(()=>x.db.query('SELECT * FROM ue_decision_proof_obligations'))
- expect(await processDecisionProofRecovery(x.system,1)).toMatchObject({attempted:1,settled:1,quarantined:0,leaseLost:0})
+ const actual=(await x.k.asAdmin(()=>x.db.query<{id:string}>('SELECT id FROM ue_decision_proof_recovery_attempts'))).rows[0].id
+ const selection={organizationId:x.org,decisionId:x.envelope.decisionId,recoveryAttemptId:actual,generation:1}
+ for(const bad of [{...selection,organizationId:randomUUID()},{...selection,decisionId:randomUUID()},{...selection,recoveryAttemptId:randomUUID()},{...selection,generation:2}]){
+  expect(await processExactDecisionProofRecovery(x.system,bad)).toMatchObject({attempted:0,settled:0})
+  expect(requests).toHaveLength(0);expect(objects.size).toBe(0)
+ }
+ expect(await processExactDecisionProofRecovery(x.system,selection)).toMatchObject({attempted:1,settled:1,quarantined:0,leaseLost:0})
  const ledger=await platform!.query<{id:string;nar_signature:string;storage_uri:string}>('SELECT id,nar_signature,storage_uri FROM audit_records')
  expect(ledger.rows).toHaveLength(1);expect(ledger.rows[0].nar_signature).toMatch(/^[a-f0-9]{64}$/)
  const bytes=[...objects.values()][0].content

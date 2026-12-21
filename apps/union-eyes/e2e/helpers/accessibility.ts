@@ -57,11 +57,17 @@ export type FocusStop = {
 };
 
 /**
- * Presses Tab up to `maxStops` times from the top of the document and records each focused
+ * Presses Tab through the full bounded page sequence and records each focused
  * element: whether it shows a visible focus indicator, and whether focus moved forward in
- * document order. Stops early when focus wraps back to the document body or the first stop.
+ * document order. Completes when focus wraps to the body or first stop; exhausting the bound fails the check.
  */
-export async function walkTabOrder(page: Page, maxStops = 40): Promise<FocusStop[]> {
+export async function walkTabOrder(page: Page, maxStops?: number): Promise<FocusStop[]> {
+  // Native segmented inputs can contribute several stops. Size the bound from
+  // this settled page so a long authority console cannot pass after forty tabs.
+  const budget = maxStops ?? await page.evaluate(() => 4 + 9 * Array.from(document.querySelectorAll<HTMLElement>(
+    'a[href],area[href],button,input:not([type=hidden]),select,textarea,iframe,[tabindex],[contenteditable=true],audio[controls],video[controls],summary'))
+    .filter(el => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[inert]')).length);
+  if (!Number.isInteger(budget) || budget < 1 || budget > 4096) throw Error('ACCESSIBILITY_BOUNDED_KEYBOARD_CENSUS_REQUIRED');
   await page.evaluate(() => {
     (document.activeElement as HTMLElement | null)?.blur();
     window.scrollTo(0, 0);
@@ -71,7 +77,8 @@ export async function walkTabOrder(page: Page, maxStops = 40): Promise<FocusStop
     document.body.removeAttribute('tabindex');
   });
   const stops: FocusStop[] = [];
-  for (let i = 0; i < maxStops; i += 1) {
+  let completed = false;
+  for (let i = 0; i < budget; i += 1) {
     await page.keyboard.press('Tab');
     const stop = await page.evaluate(() => {
       const w = window as unknown as { __ueLastFocus?: Element | null; __ueFocusKeys?: WeakMap<Element, string>; __ueNext?: number };
@@ -94,13 +101,14 @@ export async function walkTabOrder(page: Page, maxStops = 40): Promise<FocusStop
         visibleIndicator: outline || shadow, order, inDialog: !!el.closest('[role="dialog"],[role="alertdialog"],dialog'),
         inputType: el instanceof HTMLInputElement ? el.type : undefined };
     });
-    if (!stop) break;
+    if (!stop) { completed = true; break; }
     // A wrap requires visiting another element first; otherwise this would hide a trapped
     // first control or mistake the next native date segment for the end of the traversal.
-    if (stops.length > 0 && stop.key === stops[0].key && stops.some(previous => previous.key !== stop.key)) break;
+    if (stops.length > 0 && stop.key === stops[0].key && stops.some(previous => previous.key !== stop.key)) { completed = true; break; }
     stops.push(stop);
   }
   await page.evaluate(() => { const w = window as unknown as { __ueLastFocus?: Element | null }; w.__ueLastFocus = null; });
+  if (!completed) throw Error(`ACCESSIBILITY_KEYBOARD_TRAVERSAL_INCOMPLETE:${budget}`);
   return stops;
 }
 

@@ -13,7 +13,7 @@ import {loadSupportGrantNativePolicies,installCurrentSupportAuditPrerequisites,i
 import {SUPPORT_GRANT_AUTHORITY_CATALOG_QUERY,supportGrantAuthorityViolations} from '../auth/support-grant-authority'
 import type {SupportGrantOwnerTopology} from '../auth/support-grant-authority'
 import type {CurrentPolicyDescriptor} from '../../../../tooling/scripts/lib/union-eyes-current-security-contract'
-import { compileOperationalDiagnosticsSql } from '../auth/operational-controls-authority'
+import { compileOperationalDiagnosticsCurrentSql as compileOperationalDiagnosticsSql } from '../auth/operational-controls-authority'
 // Server admission is real; the browser-only renderer is outside this native SQL/server proof.
 // Auth transport answers the actor already verified by the real native gateway/session request scope.
 vi.mock('@nzila/platform-auth/entra/server',()=>({auth:async()=>({userId:(await import('@/lib/auth/canonical-request-scope')).currentCanonicalRequest()?.profile.userId??null}),currentUser:async()=>null}))

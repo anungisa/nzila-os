@@ -72,6 +72,12 @@ import {
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
+/** Optional display projection for CSV; accessors and table filtering remain based on the original data. */
+export interface DataTableExportMeta<TData> {
+  label?: string;
+  exportValue?: (row: TData) => string | number | null | undefined;
+}
+
 export interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
@@ -153,6 +159,8 @@ export function DataTableAdvanced<TData, TValue>({
       const csv = generateCSV(table.getFilteredRowModel().rows, dataColumns.map(column => ({
         header: columnLabel(column),
         accessor: (row: Row<TData>) => {
+          const projection = (column.columnDef.meta as DataTableExportMeta<TData> | undefined)?.exportValue;
+          if (projection) return projection(row.original);
           const value = row.getValue<unknown>(column.id);
           if (value == null) return null;
           if (typeof value === 'string' || typeof value === 'number') return value;
@@ -160,7 +168,7 @@ export function DataTableAdvanced<TData, TValue>({
         },
       })));
 
-      const blob = new Blob([csv], { type: "text/csv" });
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;

@@ -1,3 +1,4 @@
+import { retentionPrimaryHelperProfiles } from './retention-primary-helper-profiles'
 /** Forward0115: source-bound customer consent provenance, restrictive authority and mandatory immutable grant audits.
  * Frozen0109/0080/0110 remain reference inputs. No existing grant is promoted to verified consent. */
 import {createHash} from 'node:crypto'
@@ -374,14 +375,14 @@ export async function supportGrantCurrentFunctions(){
  const {compileCaseDomainSupportSql}=await import('./case-primary-domain-guards')
  const rowCurrent=(await projectCurrentCompilerSecurity([compileCaseDomainSupportSql()])).functions.filter(fn=>fn.schema==='public'&&fn.name==='ue_case_domain_row_current')
  const current=[...old,...rowCurrent]
- for(const expected of SUPPORT_GRANT_OLD_FUNCTIONS){const actual=current.filter(fn=>fn.signature===expected.signature);if(actual.length!==1||!isDeepStrictEqual(normal(actual[0]),normal(expected)))throw new Error('Support authority old current-source profile differs: '+expected.signature)}
+ for(const expected of retentionPrimaryHelperProfiles(SUPPORT_GRANT_OLD_FUNCTIONS)){const actual=current.filter(fn=>fn.signature===expected.signature);if(actual.length!==1||!isDeepStrictEqual(normal(actual[0]),normal(expected)))throw new Error('Support authority old current-source profile differs: '+expected.signature)}
  const next=(await projectCurrentCompilerSecurity([rawFunctions()],'ue_v2_owner',{immutableReferenceOnly:true})).functions
  if(next.length!==4)throw new Error('Exact support replacement/audit source census differs')
  for(const expected of [SUPPORT_GRANT_FINAL_FUNCTIONS.find(fn=>fn.signature===oldWrite.signature)!,SUPPORT_GRANT_FINAL_FUNCTIONS.find(fn=>fn.signature===oldRead.signature)!,newAudit,newImmutable]){
   const actual=next.filter(fn=>fn.signature===expected.signature);if(actual.length!==1||!isDeepStrictEqual(normal(actual[0]),normal(expected)))throw new Error('Support effective new source descriptor differs: '+expected.signature)
  }
  await supportGrantExecutionAttributes()
- return SUPPORT_GRANT_FINAL_FUNCTIONS
+ return retentionPrimaryHelperProfiles(SUPPORT_GRANT_FINAL_FUNCTIONS)
 }
 export function supportGrantProfileCheck(profiles:readonly CurrentFunctionDescriptor[],label:string){return `DO $grant_${label}$
  DECLARE expected jsonb:=${literal(JSON.stringify(profiles))}::jsonb;item jsonb;f record;observed jsonb;acl jsonb;

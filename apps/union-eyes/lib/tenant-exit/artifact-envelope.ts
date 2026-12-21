@@ -83,3 +83,17 @@ export function openExitArtifact(
     throw new Error('TENANT_EXIT_ARTIFACT_DIGEST_REFUSED')
   return bytes
 }
+
+/** Re-encrypt one admitted immutable artifact under an isolated transfer secret.
+ * The caller derives a unique deterministic nonce from that secret and this
+ * exact immutable part; the organization storage key is never released.
+ */
+export function resealExitArtifactForTransfer(envelope:ExitArtifactEnvelope,binding:ExitArtifactBinding,sourceSecret:string,transferSecret:string,nonce:Buffer,purpose:string):ExitArtifactEnvelope{
+ if(sourceSecret===transferSecret||transferSecret.length<32||nonce.length!==12)throw Error('TENANT_EXIT_ISOLATED_TRANSFER_KEY_REQUIRED')
+ const plaintext=openExitArtifact(envelope,binding,sourceSecret,purpose)
+ try{
+  const cipher=createCipheriv('aes-256-gcm',key(transferSecret,binding,purpose),nonce);cipher.setAAD(context(binding,purpose))
+  const ciphertext=Buffer.concat([cipher.update(plaintext),cipher.final()])
+  return {...envelope,nonce:nonce.toString('hex'),tag:cipher.getAuthTag().toString('hex'),ciphertext}
+ }finally{plaintext.fill(0)}
+}

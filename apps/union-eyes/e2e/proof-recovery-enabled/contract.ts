@@ -7,13 +7,14 @@ import {UE_TEST_ORGS} from '../../tests/fixtures/test-orgs'
 import {hasOwnedContainerLabels} from '../../../../tooling/scripts/lib/ue-disposable-container-ownership.mjs'
 import {isOwnedRuntimeDatabasePath,RUNTIME_LOGIN_BINDINGS} from '../../../../tooling/scripts/lib/ue-runtime-canonical-auth.mjs'
 import {VIEWPORT_PROFILES,type ViewportProfile} from './viewport-profile'
+import {servedSettlementBindingSchema} from './settlement-contract'
 const digest=z.string().regex(/^[a-f0-9]{64}$/),sha=z.string().regex(/^[a-f0-9]{40}$/)
 const producer=z.strictObject({decisionId:z.guid(),claimId:z.guid(),envelopeDigest:digest,
  producerAuditId:z.guid(),producerEvidencePath:z.string().min(1),producerEvidenceSha256:digest})
 export const manifestShape=z.strictObject({schema:z.literal('ue.proof-recovery-served-fixture.v1'),
  viewportProfile:z.enum(VIEWPORT_PROFILES),
  gitSha:sha,buildId:z.string().min(1).max(255),artifactId:z.string().min(1).max(255),sourcePlanSha256:digest,databaseFingerprint:digest,
- containerId:digest,ownerTokenPath:z.string().min(1),producerFixtures:z.strictObject({en:producer,fr:producer,revoked:producer,foreign:producer})})
+ containerId:digest,ownerTokenPath:z.string().min(1),producerFixtures:z.strictObject({en:producer,fr:producer,revoked:producer,foreign:producer}),settlement:servedSettlementBindingSchema.optional()})
 export type Producer=z.infer<typeof producer>
 export const ORG=UE_TEST_ORGS.primary.id
 export function assertEnabledOrigin(value:string){

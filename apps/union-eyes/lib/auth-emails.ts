@@ -12,6 +12,7 @@
  */
 import { appendFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { authEmailLocale } from '@/lib/auth-email-locale'
 import { sendEmail } from '@/lib/email-service'
 import { logger } from '@/lib/logger'
 import { isLocalQaRuntime } from '@/lib/runtime/production-guard'
@@ -41,9 +42,10 @@ function escape(s: string): string {
     .replace(/'/g, '&#39;')
 }
 
-function wrap(bodyHtml: string, preheader: string): string {
+function wrap(bodyHtml: string, preheader: string, locale: string): string {
+  const french = locale === 'fr'
   return `<!doctype html>
-<html>
+<html lang="${locale}">
   <head>
     <meta charset="utf-8" />
     <title>UnionEyes</title>
@@ -55,8 +57,7 @@ function wrap(bodyHtml: string, preheader: string): string {
       ${bodyHtml}
       <hr style="border:none; border-top:1px solid #e5e5e5; margin:32px 0;" />
       <p style="color:#888; font-size:12px; line-height:1.5; margin:0;">
-        If you did not expect this email, you can safely ignore it. For
-        account security questions, contact <a href="mailto:support@unioneyes.app" style="color:#2563eb; text-decoration:none;">support@unioneyes.app</a>.
+        ${french ? 'Si vous n’attendiez pas ce courriel, vous pouvez l’ignorer. Pour toute question sur la sécurité de votre compte, contactez' : 'If you did not expect this email, you can safely ignore it. For account security questions, contact'} <a href="mailto:support@unioneyes.app" style="color:#2563eb; text-decoration:none;">support@unioneyes.app</a>.
       </p>
     </div>
   </body>
@@ -66,98 +67,112 @@ function wrap(bodyHtml: string, preheader: string): string {
 /** Send a magic-link sign-in email. Returns {success,messageId?} or {success:false,error}. */
 export async function sendMagicLinkEmail(opts: {
   to: string
+  locale?: string
   token: string
   expiresAt: Date
   ipAddress?: string | null
 }): Promise<{ success: boolean; error?: string; messageId?: string }> {
-  const verifyUrl = `${getAppBaseUrl()}/magic-link/verify?token=${encodeURIComponent(opts.token)}`
+  const locale = authEmailLocale(opts.locale)
+  const french = locale === 'fr'
+  const verifyUrl = `${getAppBaseUrl()}/${french ? 'fr-CA' : 'en-CA'}/magic-link/verify?token=${encodeURIComponent(opts.token)}`
   const minutes = Math.max(1, Math.round((opts.expiresAt.getTime() - Date.now()) / 60000))
   const ipLine = opts.ipAddress
-    ? `<p style="color:#666; font-size:12px; margin:16px 0 0;">Request came from IP ${escape(opts.ipAddress)}.</p>`
+    ? `<p style="color:#666; font-size:12px; margin:16px 0 0;">${french ? 'Demande provenant de l’adresse IP' : 'Request came from IP'} ${escape(opts.ipAddress)}.</p>`
     : ''
   const body = `
-    <h1 style="font-size:20px; color:#111; margin:0 0 16px;">Your sign-in link</h1>
+    <h1 style="font-size:20px; color:#111; margin:0 0 16px;">${french ? 'Votre lien de connexion' : 'Your sign-in link'}</h1>
     <p style="color:#333; line-height:1.6; margin:0 0 24px;">
-      Tap the button below to sign in. This link is valid for the next ${minutes} minutes and can only be used once.
+      ${french ? `Cliquez sur le bouton ci-dessous pour vous connecter. Ce lien est valide pendant ${minutes} minutes et ne peut être utilisé qu’une seule fois.` : `Tap the button below to sign in. This link is valid for the next ${minutes} minutes and can only be used once.`}
     </p>
     <p style="margin:0 0 24px;">
-      <a href="${verifyUrl}" style="display:inline-block; background:#2563eb; color:#fff; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:600;">Sign in to UnionEyes</a>
+      <a href="${verifyUrl}" style="display:inline-block; background:#2563eb; color:#fff; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:600;">${french ? 'Se connecter à UnionEyes' : 'Sign in to UnionEyes'}</a>
     </p>
     <p style="color:#666; font-size:13px; line-height:1.5; margin:0 0 8px;">
-      Or copy and paste this URL into your browser:
+      ${french ? 'Ou copiez et collez cette adresse dans votre navigateur :' : 'Or copy and paste this URL into your browser:'}
     </p>
     <p style="color:#2563eb; font-size:13px; word-break:break-all; margin:0;">${escape(verifyUrl)}</p>
     ${ipLine}
   `
   return sendEmail({
     to: [{ email: opts.to, name: opts.to }],
-    subject: 'Your UnionEyes sign-in link',
-    html: wrap(body, `Sign in to UnionEyes — valid for ${minutes} minutes`),
+    subject: french ? 'Votre lien de connexion UnionEyes' : 'Your UnionEyes sign-in link',
+    html: wrap(body, french ? `Connexion à UnionEyes — valide pendant ${minutes} minutes` : `Sign in to UnionEyes — valid for ${minutes} minutes`, locale),
   })
+}
+
+function roleLabel(role: string, french: boolean): string {
+  const roles: Record<string, string> = { member: 'membre', steward: 'délégué', chief_steward: 'délégué en chef', officer: 'dirigeant', admin: 'administrateur de l’organisation' }
+  return french ? roles[role] ?? role : role
 }
 
 /** Send an invite email. */
 export async function sendInviteEmail(opts: {
   to: string
+  locale?: string
   token: string
   expiresAt: Date
   role: string
   organizationName?: string
   inviterName?: string
 }): Promise<{ success: boolean; error?: string; messageId?: string }> {
-  const acceptUrl = `${getAppBaseUrl()}/invite/accept?token=${encodeURIComponent(opts.token)}`
+  const locale = authEmailLocale(opts.locale)
+  const french = locale === 'fr'
+  const acceptUrl = `${getAppBaseUrl()}/${french ? 'fr-CA' : 'en-CA'}/invite/accept?token=${encodeURIComponent(opts.token)}`
   recordFixtureInvitation(opts.to, opts.token)
   const days = Math.max(1, Math.round((opts.expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000)))
-  const who = opts.inviterName ? escape(opts.inviterName) : 'A colleague'
-  const org = opts.organizationName ? escape(opts.organizationName) : 'their organization'
+  const who = opts.inviterName ? escape(opts.inviterName) : french ? 'Un collègue' : 'A colleague'
+  const org = opts.organizationName ? escape(opts.organizationName) : french ? 'son organisation' : 'their organization'
   const body = `
-    <h1 style="font-size:20px; color:#111; margin:0 0 16px;">You've been invited to UnionEyes</h1>
+    <h1 style="font-size:20px; color:#111; margin:0 0 16px;">${french ? 'Vous avez reçu une invitation à UnionEyes' : "You've been invited to UnionEyes"}</h1>
     <p style="color:#333; line-height:1.6; margin:0 0 8px;">
-      ${who} has invited you to join <strong>${org}</strong> on UnionEyes as <strong>${escape(opts.role)}</strong>.
+      ${french ? `${who} vous invite à rejoindre <strong>${org}</strong> sur UnionEyes avec le rôle <strong>${escape(roleLabel(opts.role, true))}</strong>.` : `${who} has invited you to join <strong>${org}</strong> on UnionEyes as <strong>${escape(opts.role)}</strong>.`}
     </p>
     <p style="color:#333; line-height:1.6; margin:0 0 24px;">
-      This invitation is valid for the next ${days} day${days === 1 ? '' : 's'}.
+      ${french ? `Cette invitation est valide pendant ${days} jour${days === 1 ? '' : 's'}.` : `This invitation is valid for the next ${days} day${days === 1 ? '' : 's'}.`}
     </p>
     <p style="margin:0 0 24px;">
-      <a href="${acceptUrl}" style="display:inline-block; background:#2563eb; color:#fff; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:600;">Accept invitation</a>
+      <a href="${acceptUrl}" style="display:inline-block; background:#2563eb; color:#fff; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:600;">${french ? 'Accepter l’invitation' : 'Accept invitation'}</a>
     </p>
     <p style="color:#666; font-size:13px; line-height:1.5; margin:0 0 8px;">
-      Or copy and paste this URL into your browser:
+      ${french ? 'Ou copiez et collez cette adresse dans votre navigateur :' : 'Or copy and paste this URL into your browser:'}
     </p>
     <p style="color:#2563eb; font-size:13px; word-break:break-all; margin:0;">${escape(acceptUrl)}</p>
   `
   return sendEmail({
     to: [{ email: opts.to, name: opts.to }],
-    subject: `Invitation to join UnionEyes`,
-    html: wrap(body, `${who} invited you to UnionEyes`),
+    subject: french ? 'Invitation à rejoindre UnionEyes' : 'Invitation to join UnionEyes',
+    html: wrap(body, french ? 'Invitation à rejoindre UnionEyes' : 'Invitation to join UnionEyes', locale),
   })
 }
 
 /** Send a password-reset email. */
 export async function sendPasswordResetEmail(opts: {
   to: string
+  locale?: string
   token: string
   expiresAt: Date
 }): Promise<{ success: boolean; error?: string; messageId?: string }> {
-  const resetUrl = `${getAppBaseUrl()}/reset-password?token=${encodeURIComponent(opts.token)}`
+  const locale = authEmailLocale(opts.locale)
+  const french = locale === 'fr'
+  const resetUrl = `${getAppBaseUrl()}/${french ? 'fr-CA' : 'en-CA'}/reset-password?token=${encodeURIComponent(opts.token)}`
   const minutes = Math.max(1, Math.round((opts.expiresAt.getTime() - Date.now()) / 60000))
   const body = `
-    <h1 style="font-size:20px; color:#111; margin:0 0 16px;">Reset your password</h1>
+    <h1 style="font-size:20px; color:#111; margin:0 0 16px;">${french ? 'Réinitialiser votre mot de passe' : 'Reset your password'}</h1>
     <p style="color:#333; line-height:1.6; margin:0 0 24px;">
-      We received a request to reset your UnionEyes password. Tap the button below to set a new one. This link is valid for ${minutes} minutes and can only be used once.
+      ${french ? `Nous avons reçu une demande de réinitialisation de votre mot de passe UnionEyes. Cliquez sur le bouton ci-dessous pour en définir un nouveau. Ce lien est valide pendant ${minutes} minutes et ne peut être utilisé qu’une seule fois.` : `We received a request to reset your UnionEyes password. Tap the button below to set a new one. This link is valid for ${minutes} minutes and can only be used once.`}
     </p>
     <p style="margin:0 0 24px;">
-      <a href="${resetUrl}" style="display:inline-block; background:#2563eb; color:#fff; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:600;">Set new password</a>
+      <a href="${resetUrl}" style="display:inline-block; background:#2563eb; color:#fff; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:600;">${french ? 'Définir un nouveau mot de passe' : 'Set new password'}</a>
     </p>
     <p style="color:#666; font-size:13px; line-height:1.5; margin:0 0 8px;">
-      Or copy and paste this URL into your browser:
+      ${french ? 'Ou copiez et collez cette adresse dans votre navigateur :' : 'Or copy and paste this URL into your browser:'}
     </p>
     <p style="color:#2563eb; font-size:13px; word-break:break-all; margin:0;">${escape(resetUrl)}</p>
   `
   return sendEmail({
     to: [{ email: opts.to, name: opts.to }],
-    subject: 'Reset your UnionEyes password',
-    html: wrap(body, 'Reset your UnionEyes password'),
+    subject: french ? 'Réinitialiser votre mot de passe UnionEyes' : 'Reset your UnionEyes password',
+    html: wrap(body, french ? 'Réinitialiser votre mot de passe UnionEyes' : 'Reset your UnionEyes password', locale),
   })
 }
 

@@ -5,6 +5,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useLocale } from "next-intl";
 import { Users, Download, Search, Filter } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
 import JobClassificationManagement from "@/components/admin/JobClassificationManagement";
 import { generateCSV, type CSVColumn } from "@/lib/csv-export";
+import { localizedExportColumns } from "@/lib/export-locale";
 import { useMembersConsoleData } from "@/lib/hooks/use-members-console-data";
 import { ApiShapeError, isRecord, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 import {
@@ -70,7 +72,7 @@ export function filterMembers(
 }
 
 /** Builds a CSV string for the given members list (header row + one row per member). Uses the repo's canonical CSV escaping/formula-injection guard (lib/csv-export.ts) — never hand-rolled string joining. */
-export function buildMembersExportCsv(members: Member[]): string {
+export function buildMembersExportCsv(members: Member[], locale = "en-CA"): string {
   const columns: CSVColumn<Member>[] = [
     { header: "Name", accessor: (m) => m.name },
     { header: "Email", accessor: (m) => m.email },
@@ -79,10 +81,12 @@ export function buildMembersExportCsv(members: Member[]): string {
     { header: "Department", accessor: (m) => m.department },
     { header: "Membership Number", accessor: (m) => m.membership_number },
   ];
-  return generateCSV(members, columns);
+  return generateCSV(members, localizedExportColumns(columns, locale));
 }
 
 export default function MembersConsole() {
+  const locale = useLocale();
+  const french = locale.toLowerCase().startsWith("fr");
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("all");
@@ -130,8 +134,8 @@ export default function MembersConsole() {
     // error banner above already explains which scope is unavailable.
     if (membersError) {
       toast({
-        title: "Export unavailable",
-        description: "Member data failed to load for one or more organizations. Export is blocked until the complete dataset loads successfully.",
+        title: french ? "Exportation indisponible" : "Export unavailable",
+        description: french ? "Les données des membres n’ont pas pu être chargées pour au moins une organisation. L’exportation est bloquée jusqu’au chargement de toutes les données." : "Member data failed to load for one or more organizations. Export is blocked until the complete dataset loads successfully.",
         variant: "destructive",
       });
       return;
@@ -139,14 +143,14 @@ export default function MembersConsole() {
 
     if (filteredMembers.length === 0) {
       toast({
-        title: "Nothing to export",
-        description: "No members match the current filters.",
+        title: french ? "Aucune donnée à exporter" : "Nothing to export",
+        description: french ? "Aucun membre ne correspond aux filtres actuels." : "No members match the current filters.",
         variant: "destructive",
       });
       return;
     }
 
-    const csv = buildMembersExportCsv(filteredMembers);
+    const csv = buildMembersExportCsv(filteredMembers, locale);
     const blob = new Blob([csv], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -172,11 +176,11 @@ export default function MembersConsole() {
               variant="outline"
               onClick={handleExportMembers}
               disabled={!!membersError || isLoadingMembers}
-              title={membersError ? "Export unavailable — member data failed to load for one or more organizations." : undefined}
+              title={membersError ? (french ? "Exportation indisponible — les données des membres n’ont pas pu être chargées pour au moins une organisation." : "Export unavailable — member data failed to load for one or more organizations.") : undefined}
               className="gap-2"
             >
               <Download className="w-4 h-4" />
-              Export Members
+              {french ? "Exporter les membres" : "Export Members"}
             </Button>
           </div>
         </div>

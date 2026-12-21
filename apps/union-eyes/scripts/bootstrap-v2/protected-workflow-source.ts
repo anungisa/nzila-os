@@ -5,6 +5,20 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import * as ts from 'typescript'
 
 const directories = [
+  'apps/union-eyes/app/api/governance/private-author-transitions',
+  'apps/union-eyes/app/api/documents',
+  'apps/union-eyes/app/api/admin/tenant-exit',
+  'apps/union-eyes/app/api/admin/retention',
+  'apps/union-eyes/app/api/admin/operations',
+  'apps/union-eyes/components/tenant-exit',
+  'apps/union-eyes/components/operations',
+  'apps/union-eyes/components/governance',
+  'apps/union-eyes/lib/tenant-exit',
+  'apps/union-eyes/lib/retention',
+  'apps/union-eyes/lib/operations',
+  'apps/union-eyes/lib/governance',
+  'apps/union-eyes/lib/documents',
+  'apps/union-eyes/lib/audit',
   'apps/union-eyes/db/auth',
   'apps/union-eyes/lib/authority',
   'apps/union-eyes/lib/health-safety',

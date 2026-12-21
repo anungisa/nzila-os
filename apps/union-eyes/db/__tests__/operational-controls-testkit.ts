@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { caseDomainFixture } from './case-primary-domain-testkit'
 import { compileExternalReadRolePreparationSql,compileExternalReadRoleFinalizationSql } from '../../lib/external-resource-read/source'
 import {currentCanonicalAlertTableSql,currentCanonicalAlertPolicySql,assertCurrentCanonicalAlertPolicies,OPERATIONAL_EXISTING_ALERT_POLICIES_QUERY} from './operational-source-policy-testkit'
-import { OPERATIONAL_PREAUTH_SQL,compileOperationalDiagnosticsSql } from '../auth/operational-controls-authority'
+import { OPERATIONAL_PREAUTH_SQL,compileOperationalDiagnosticsCurrentSql as compileOperationalDiagnosticsSql } from '../auth/operational-controls-authority'
 export async function operationalControlsFixture(options:{legacyV6Rls?:boolean;beforeOperationalInstall?:(fixture:Awaited<ReturnType<typeof caseDomainFixture>>)=>Promise<void>}={}){
  const f=await caseDomainFixture(false)
  try{

@@ -288,7 +288,7 @@ export async function createCurrentState(
       if(companion.id!=='external-packet'){programmes.push(companion.compile());continue}
       const restricted=options.profile==='PREPROVISIONED_NON_SUPERUSER'
       const database=(await client.query<{database:string}>('SELECT current_database() AS database')).rows[0].database
-      const packetBridge=restricted?await compileExternalPacketInstallerBridge(database):null
+      const packetBridge=restricted?await compileExternalPacketInstallerBridge(database,plan.tables):null
       // The trusted caller provisions only these exact zero-argument helpers beforehand.
       // This installer never creates a superuser helper or accepts caller-provided SQL.
       if(packetBridge)await assertExternalPacketInstallerBridge(packetBridge,async sql=>(await client.query(sql)).rows)

@@ -419,7 +419,7 @@ export async function runCleanRoom(planOverride?: Awaited<ReturnType<typeof buil
       assert.deepEqual((await installer.query('SELECT current_database() AS database,session_user::text AS login,current_user::text AS role')).rows,
         [{ database, login: 'ue_v2_fixture_installer', role: 'ue_v2_fixture_installer' }])
       await assertMinimumInstaller(installer, { postgresMajor: 16, vectorRequired: currentPlanRequiresVector(plan) })
-      const bridge = await compileExternalPacketInstallerBridge(database)
+      const bridge = await compileExternalPacketInstallerBridge(database,plan.tables)
       assert.equal(bridge.constructSql, 'SELECT ue_v2_packet_installer.construct_packet();')
       assert.equal(bridge.helperFunctions.length, 1)
       assert.equal(bridge.helperFunctions[0].signature, 'ue_v2_packet_installer.construct_packet()')

@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-const m=vi.hoisted(()=>({configs:[] as Record<string,unknown>[],list:vi.fn(),read:vi.fn(),propose:vi.fn(),admit:vi.fn(),transaction:vi.fn(),executor:vi.fn(),deps:{memberships:vi.fn()}}))
+const m=vi.hoisted(()=>({configs:[] as Record<string,unknown>[],custody:vi.fn(),list:vi.fn(),read:vi.fn(),propose:vi.fn(),admit:vi.fn(),transaction:vi.fn(),executor:vi.fn(),deps:{memberships:vi.fn()}}))
+vi.mock('@/lib/audit/nar-prepared-metadata',()=>({readPreparedNarMetadata:m.custody}))
 vi.mock('@/lib/api/framework',async()=>({ApiError:(await import('@/lib/api/errors')).ApiError,withApi:(config:Record<string,unknown>,handler:unknown)=>{m.configs.push(config);return handler}}))
 vi.mock('@/lib/db/with-rls-context',()=>({withRLSContext:m.transaction}))
 vi.mock('@/lib/authority/store/route-adapter',()=>({drizzleExecutor:m.executor,kernelDeps:m.deps}))
@@ -15,6 +16,13 @@ beforeEach(()=>{vi.clearAllMocks();vi.stubEnv('UE_DECISION_PROOF_RECOVERY_ENABLE
 it('requires authenticated sessions and explicit body schemas without treating admin titles as recovery authority',()=>{for(const config of m.configs){expect(config.auth).toEqual({required:true});expect(config.rlsOrgContext).toBe(false)}expect(m.configs[2].body).toBeDefined();expect(m.configs[3].body).toBeDefined()})
 it('binds list selectors and actor to kernel service',async()=>{await invoke(list.GET);expect(m.list).toHaveBeenCalledExactlyOnceWith('canonical-executor',m.deps,{organizationId:org,userId:'canonical-actor'},{limit:25})})
 it('binds detail lookup to the exact canonical identifier',async()=>{await invoke(detail.GET);expect(m.read).toHaveBeenCalledExactlyOnceWith('canonical-executor',m.deps,{organizationId:org,userId:'canonical-actor'},id)})
+it('reads separate platform custody only after canonical inspection succeeds and never exposes a receipt as current provider verification',async()=>{
+ m.custody.mockResolvedValue({state:'stored',providerVerification:'not_checked',ledgerOrphanPossible:true})
+ expect(await invoke(detail.GET)).toMatchObject({custody:{state:'stored',providerVerification:'not_checked'}})
+ expect(m.custody).toHaveBeenCalledExactlyOnceWith(org,id)
+ m.custody.mockClear();m.read.mockRejectedValue(new Error('protected canonical denial'))
+ await expect(invoke(detail.GET)).rejects.toThrow('Proof recovery could not be verified');expect(m.custody).not.toHaveBeenCalled()
+})
 it('rejects invalid pagination and identifiers before any store access',async()=>{await expect(invoke(list.GET,input({request:new Request('https://example.test/list?limit=51')}))).rejects.toThrow('limit');await expect(invoke(detail.GET,input({params:{decisionId:'foreign-path'}}))).rejects.toThrow('canonical proof');expect(m.transaction).not.toHaveBeenCalled()})
 it('passes immutable proposal body unchanged to kernel-backed service',async()=>{const body={operationId:rid,envelopeDigest:'a'.repeat(64),baseGeneration:0,expectedFailureCode:'PROVIDER_OBJECT_UNAVAILABLE_RETRY_EXHAUSTED',policyVersionId:org,purpose:'provider_restored',evidenceReference:'review:synthetic'};await invoke(propose.POST,input({body}));expect(m.propose).toHaveBeenCalledExactlyOnceWith('canonical-executor',m.deps,{organizationId:org,userId:'canonical-actor'},id,body)})
 it('admits the exact approved request without accepting caller state overrides',async()=>{await invoke(admit.POST);expect(m.admit).toHaveBeenCalledExactlyOnceWith('canonical-executor',m.deps,{organizationId:org,userId:'canonical-actor'},id,rid);const schema=m.configs[3].body as {safeParse:(v:unknown)=>{success:boolean}};expect(schema.safeParse({status:'settled'}).success).toBe(false)})

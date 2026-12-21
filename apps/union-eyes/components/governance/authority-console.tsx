@@ -54,7 +54,9 @@ import {
 } from '@/lib/governance/authority-client'
 import { Action, Area, Check, Field, Form, Select, useProcedureWords } from '@/components/procedure/controls'
 import { MemberAccount } from '@/components/procedure/member-account'
+import { BranchReportingPanel } from '@/components/governance/branch-reporting-panel'
 import { RightsPolicyEditor } from '@/components/governance/rights-policy-editor'
+import { privateAuthorTransitionSchema } from '@/lib/governance/private-author-transition-contract'
 import { rightsPolicySchema, RIGHTS_POLICY_KEY } from '@/lib/membership/lifecycle/rights-policy'
 
 interface Props {
@@ -164,6 +166,8 @@ const ParentProposal = z.object({
   }).nullable(),
 })
 
+const PrivateAuthorVersion = z.object({id:z.guid(),contentSha256:z.string().regex(/^[a-f0-9]{64}$/),content:privateAuthorTransitionSchema})
+const PrivateAuthorView = z.object({transitionKey:z.string(),current:PrivateAuthorVersion.nullable(),pending:z.array(PrivateAuthorVersion),acceptance:z.object({id:z.guid(),acceptedAt:z.iso.datetime(),newAuthorId:z.string()}).nullable(),grantsAuthority:z.literal(false)})
 function Workspace({ organizationId, userId }: Props) {
   const t = useProcedureWords()
   const op = useOperation()
@@ -173,6 +177,7 @@ function Workspace({ organizationId, userId }: Props) {
   const [history, setHistory] = useState<InstrumentHistoryDisplay | null>(null)
   const [parentProposals, setParentProposals] = useState<{ constituentId: string; rows: z.infer<typeof ParentProposal>[] } | null>(null)
   const [transitionReceipt,setTransitionReceipt]=useState<z.infer<typeof institutionalRestorationReceiptSchema>|null>(null)
+  const [authorHandover,setAuthorHandover]=useState<{key:string;view:z.infer<typeof PrivateAuthorView>}|null>(null)
   const parentOperation = useRef<{ input: string; id: string } | null>(null)
 
   const load = useCallback(async (signal: AbortSignal): Promise<Register> => {
@@ -600,6 +605,20 @@ function Workspace({ organizationId, userId }: Props) {
         </Form>
         <p className="text-sm">{t('A successor requires the prior mandate revoked or expired and an independently adopted transition plan. Restoration records accepted office and closed review facts; every receipt is an observation and grants no authority.', 'Un successeur exige la révocation ou l’expiration du mandat précédent et un plan de transition adopté indépendamment. Le rétablissement consigne les charges acceptées et les examens clos; chaque reçu est une observation et ne confère aucune autorité.')}</p>
         <Form busy={busy} onSubmit={form=>void op.run(async(signal,accepted)=>{
+          const reviewId=z.guid().parse(field(form,'reviewId'))
+          const evidence=z.string().trim().min(10).max(2000).parse(field(form,'closureEvidence'))
+          const closure=z.object({reviewId:z.guid(),status:z.literal('closed'),closedAt:z.iso.datetime({offset:true})})
+          const answer=await authorityRequest('/api/governance/institutional-interventions',closure,signal,post({action:'close_review',reviewId,evidence}))
+          accepted()
+          const current=await authorityRequest(`/api/governance/institutional-interventions?reviewId=${encodeURIComponent(reviewId)}`,closure,signal)
+          if(answer.reviewId!==reviewId||current.reviewId!==reviewId||answer.closedAt!==current.closedAt)throw new Error('INTERVENTION_REVIEW_CLOSURE_NOT_READ_BACK')
+        })}>
+          <p className="text-sm">{t('Close a review only under your current personal enforcement mandate. Restoration remains blocked until every required review and office disposition is reconciled.', 'Clôturez un examen uniquement en vertu de votre mandat personnel d’exécution actuel. Le rétablissement reste bloqué jusqu’au rapprochement de tous les examens requis et du sort de chaque mandat de fonction.')}</p>
+          <Field label={t('Review ID to close', 'Identifiant de l’examen à clôturer')} name="reviewId" required />
+          <Area label={t('Review closure evidence', 'Preuve de clôture de l’examen')} name="closureEvidence" required />
+          <Action type="submit" disabled={busy}>{t('Close and verify intervention review', 'Clôturer et vérifier l’examen d’intervention')}</Action>
+        </Form>
+        <Form busy={busy} onSubmit={form=>void op.run(async(signal,accepted)=>{
           setTransitionReceipt(null)
           const transitionVersionId=z.guid().parse(field(form,'transitionVersionId'))
           const transitionContentSha256=z.string().regex(/^[a-f0-9]{64}$/).parse(field(form,'transitionContentSha256'))
@@ -792,6 +811,52 @@ function Workspace({ organizationId, userId }: Props) {
           </Form>
         </details>
       </Section>
+
+      <Section id="authority-private-authors" title={t('Private policy author transition', 'Transition de l’auteur d’une politique privée')}>
+        <p className="text-sm">{t('The current author proposes the exact policy and predecessor. Two independent named reviewers approve through the approval queue, the author adopts that plan, and the nominee personally accepts it. Only the predecessor and explicitly declared history become visible. This grants no operational authority.', 'L’auteur actuel propose la politique et sa version antérieure exactes. Deux réviseurs indépendants nommés approuvent dans la file, l’auteur adopte le plan, puis la personne désignée l’accepte personnellement. Seules la version antérieure et les références historiques déclarées deviennent visibles. Aucune autorité opérationnelle n’est accordée.')}</p>
+        <Form busy={op.busy} onSubmit={form=>void op.run(async signal=>{
+          const key=field(form,'authorNamespace')
+          const view=await authorityRequest(`/api/governance/private-author-transitions?instrumentKey=${encodeURIComponent(key)}`,PrivateAuthorView,signal)
+          setAuthorHandover({key,view})
+        },true)}>
+          <Field label={t('Private policy namespace', 'Espace de noms de la politique privée')} name="authorNamespace" required />
+          <Action type="submit" disabled={op.busy}>{t('Read author transition', 'Lire la transition d’auteur')}</Action>
+        </Form>
+        {history?.kind==='policy'&&!history.key.startsWith('private-author-')&&history.current&&<Form busy={busy} onSubmit={form=>void op.run(async(signal,accepted)=>{
+          const predecessor=history.current!
+          const answer=await authorityRequest('/api/governance/private-author-transitions',z.object({versionId:z.guid(),contentSha256:z.string()}),signal,post({action:'propose',instrumentKey:history.key,
+            predecessorVersionId:predecessor.id,predecessorContentSha256:predecessor.contentSha256,newAuthorId:field(form,'newAuthorId'),namedApproverIds:list(field(form,'transitionApprovers')),
+            purpose:field(form,'transitionPurpose'),windowHours:Number(field(form,'transitionHours')),includeVisibleHistory:form.has('includeVisibleHistory')}))
+          accepted()
+          const view=await authorityRequest(`/api/governance/private-author-transitions?instrumentKey=${encodeURIComponent(history.key)}`,PrivateAuthorView,signal)
+          if(!view.pending.some(v=>v.id===answer.versionId&&v.contentSha256===answer.contentSha256))throw Error('PRIVATE_AUTHOR_PROPOSAL_READBACK_FAILED')
+          setAuthorHandover({key:history.key,view});await load(signal)
+        })}>
+          <p>{t('Propose for the open policy', 'Proposer pour la politique ouverte')}: <code>{history.key}</code> · <code>{history.current.id}</code></p>
+          <MemberAccount label={t('Incoming author', 'Nouvel auteur')} name="newAuthorId" organizationId={organizationId} required />
+          <MemberAccount label={t('Two independent transition reviewers', 'Deux réviseurs indépendants de la transition')} name="transitionApprovers" organizationId={organizationId} multiple required />
+          <Area label={t('Author transition purpose', 'Motif de la transition d’auteur')} name="transitionPurpose" required />
+          <Field label={t('Acceptance window in hours (1–24)', 'Délai d’acceptation en heures (1–24)')} name="transitionHours" type="number" min={1} max={24} value={24} required />
+          <Check label={t('Declare all visible adopted history needed for lineage (maximum 16)', 'Déclarer tout l’historique adopté visible requis pour la filiation (maximum 16)')} name="includeVisibleHistory" value="yes" />
+          <Action type="submit" disabled={busy}>{t('Propose author transition', 'Proposer la transition d’auteur')}</Action>
+        </Form>}
+        {authorHandover&&<div className="space-y-2 text-sm">
+          <p><code>{authorHandover.key}</code> · {authorHandover.view.pending.length} {t('pending plans', 'plans en attente')}</p>
+          <Action disabled={op.busy} onClick={()=>void op.run(async signal=>setHistory(await authorityRequest(`/api/governance/instruments/policy/${authorHandover.view.transitionKey}/versions`,InstrumentHistoryView,signal)),true)}>{t('Open transition approval history', 'Ouvrir l’historique d’approbation de la transition')}</Action>
+          {authorHandover.view.current&&<p>{t('Adopted transition', 'Transition adoptée')}: <code>{authorHandover.view.current.id}</code> → {authorHandover.view.current.content.newAuthorId} · {t('expires', 'expire')} {when(authorHandover.view.current.content.expiresAt)}</p>}
+          {authorHandover.view.acceptance?<p>{t('Nominee acceptance read back', 'Acceptation de la personne désignée relue')}: <code>{authorHandover.view.acceptance.id}</code></p>:authorHandover.view.current?.content.newAuthorId===userId&&<Action disabled={busy} onClick={()=>void op.run(async(signal,accepted)=>{
+            const current=authorHandover.view.current!
+            const answer=await authorityRequest('/api/governance/private-author-transitions',z.object({acceptanceVersionId:z.guid(),transitionVersionId:z.guid(),newAuthorId:z.string(),grantsAuthority:z.literal(false)}),signal,post({action:'accept',instrumentKey:authorHandover.key,transitionVersionId:current.id,transitionContentSha256:current.contentSha256}))
+            accepted()
+            const view=await authorityRequest(`/api/governance/private-author-transitions?instrumentKey=${encodeURIComponent(authorHandover.key)}`,PrivateAuthorView,signal)
+            if(view.current?.id!==current.id||view.acceptance?.id!==answer.acceptanceVersionId||view.acceptance.newAuthorId!==userId)throw Error('PRIVATE_AUTHOR_ACCEPTANCE_READBACK_FAILED')
+            setAuthorHandover({key:authorHandover.key,view})
+            setHistory(await authorityRequest(`/api/governance/instruments/policy/${encodeURIComponent(authorHandover.key)}/versions`,InstrumentHistoryView,signal))
+          })}>{t('Personally accept author transition', 'Accepter personnellement la transition d’auteur')}</Action>}
+        </div>}
+      </Section>
+
+      <BranchReportingPanel organizationId={organizationId} userId={userId} />
 
       <Section id="authority-instruments-versions" title={t('Policies and authorized interpretations', 'Politiques et interprétations autorisées')}>
         <p className="text-sm">{t('Versions are append-only. A new version stays pending until its bound approval is satisfied; the earlier approved version remains the one in force and is never rewritten.', 'Les versions s’ajoutent sans jamais être réécrites. Une nouvelle version reste en attente jusqu’à ce que son approbation soit accordée; la version approuvée antérieure demeure en vigueur.')}</p>

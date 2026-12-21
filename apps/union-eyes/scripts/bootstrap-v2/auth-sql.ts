@@ -1,3 +1,8 @@
+import { BRANCH_REPORTING_CUSTODIAN } from '../../db/auth/branch-reporting-roles'
+import { DOCUMENT_COPY_CUSTODIAN } from '../../db/auth/document-copy-roles'
+import { EXIT_CLOSURE_EXECUTOR, EXIT_CATALOGUE_READER } from '../../db/auth/institution-exit-roles'
+import { RETENTION_PRIMARY_EXECUTOR } from '../../db/auth/retention-primary-roles'
+import { compileAuthBootstrapSql as compileCanonicalAuthBootstrapSql, compileAuthOrgBindingSql as compileCanonicalAuthOrgBindingSql } from '../../../../packages/db/src/auth-storage-authority'
 import {
   AUTH_FUNCTION_EXPECTATIONS as canonicalFunctionExpectations,
   buildAuthBusinessFunctionCatalogQuery,
@@ -8,14 +13,13 @@ import { EXTERNAL_READ_OWNER } from '../../lib/external-resource-read/source'
 // qualification membership companion; generic cross-product defaults stay fixed.
 export const AUTH_FUNCTION_EXPECTATIONS = canonicalFunctionExpectations.map(expected =>
   ['auth_business_org_authorized', 'ue_authority_membership_rows'].includes(expected.name)
-    ? { ...expected, callers: [...expected.callers, EXTERNAL_READ_OWNER] }
+    ? { ...expected, callers: [...expected.callers, EXTERNAL_READ_OWNER, RETENTION_PRIMARY_EXECUTOR, ...(expected.name==='auth_business_org_authorized'?[EXIT_CLOSURE_EXECUTOR,EXIT_CATALOGUE_READER,DOCUMENT_COPY_CUSTODIAN,BRANCH_REPORTING_CUSTODIAN]:[])] }
     : expected)
 export const AUTH_BUSINESS_FUNCTION_CATALOG_QUERY = buildAuthBusinessFunctionCatalogQuery({
-  auth_business_org_authorized: [EXTERNAL_READ_OWNER],
+  auth_business_org_authorized: [EXTERNAL_READ_OWNER, RETENTION_PRIMARY_EXECUTOR, EXIT_CLOSURE_EXECUTOR, EXIT_CATALOGUE_READER, DOCUMENT_COPY_CUSTODIAN, BRANCH_REPORTING_CUSTODIAN],
 })
 
 export {
-  compileAuthBootstrapSql,
   AUTH_EXECUTION_ROLES,
   AUTH_BOUNDARY_GAPS,
   authContextSettings,
@@ -31,7 +35,15 @@ export {
   AUTH_BUSINESS_MEMBER_PARENT_PREDICATE,
   AUTH_BUSINESS_CONTEXT_KEYS,
   authBusinessContextSettings,
-  compileAuthOrgBindingSql,
   authBusinessFunctionViolations,
   type AuthExecutionContext,
 } from '../../../../packages/db/src/auth-storage-authority'
+
+/** UE-only closed retention consumer; cross-product auth defaults stay fixed. */
+export function compileAuthBootstrapSql(options: Parameters<typeof compileCanonicalAuthBootstrapSql>[0] = {}): string {
+  return compileCanonicalAuthBootstrapSql(options) + `\nGRANT USAGE ON SCHEMA user_management TO ${RETENTION_PRIMARY_EXECUTOR},${EXIT_CLOSURE_EXECUTOR},${EXIT_CATALOGUE_READER},${DOCUMENT_COPY_CUSTODIAN},${BRANCH_REPORTING_CUSTODIAN};\nGRANT EXECUTE ON FUNCTION user_management.auth_business_org_authorized(uuid,text[]) TO ${RETENTION_PRIMARY_EXECUTOR},${EXIT_CLOSURE_EXECUTOR},${EXIT_CATALOGUE_READER},${DOCUMENT_COPY_CUSTODIAN},${BRANCH_REPORTING_CUSTODIAN};`
+}
+
+export function compileAuthOrgBindingSql(options: Parameters<typeof compileCanonicalAuthOrgBindingSql>[0] = {}): string {
+  return compileCanonicalAuthOrgBindingSql(options) + `\nGRANT USAGE ON SCHEMA user_management TO ${RETENTION_PRIMARY_EXECUTOR},${EXIT_CLOSURE_EXECUTOR},${EXIT_CATALOGUE_READER},${DOCUMENT_COPY_CUSTODIAN},${BRANCH_REPORTING_CUSTODIAN};\nGRANT EXECUTE ON FUNCTION user_management.auth_business_org_authorized(uuid,text[]) TO ${RETENTION_PRIMARY_EXECUTOR},${EXIT_CLOSURE_EXECUTOR},${EXIT_CATALOGUE_READER},${DOCUMENT_COPY_CUSTODIAN},${BRANCH_REPORTING_CUSTODIAN};`
+}

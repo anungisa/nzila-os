@@ -32,14 +32,17 @@ function envFallback(name: string): string | undefined {
  * Retrieve a secret by name.
  * Exact versions require Key Vault, skip the cache and never use an env fallback.
  */
-export async function getSecret(name: string, options?: { version: string }): Promise<SecretValue> {
+export async function getSecret(name: string, options?: { version: string; vaultOrigin?: string }): Promise<SecretValue> {
   const vaultUri = process.env.KEY_VAULT_URI
   if (options) {
-    if (!options.version || !vaultUri || process.env.NODE_ENV !== 'production') {
+    const exactOrigin=options.vaultOrigin ?? vaultUri
+    if(options.vaultOrigin!==undefined&&(typeof options.vaultOrigin!=='string'||!/^https:\/\/[a-z][a-z0-9-]{1,22}[a-z0-9]\.vault\.azure\.net$/.test(options.vaultOrigin)))throw new Error('Exact secret-version retrieval requires a canonical Azure vault origin.')
+    if(options.vaultOrigin?.includes('--'))throw new Error('Exact secret-version retrieval requires a canonical Azure vault origin.')
+    if (!options.version || !exactOrigin || process.env.NODE_ENV !== 'production') {
       throw new Error('Exact secret-version retrieval requires a configured production Key Vault.')
     }
     // A disabled or replaced version must not be hidden by the latest-value or prewarm cache.
-    return fetchFromKeyVault(vaultUri, name, options.version)
+    return fetchFromKeyVault(exactOrigin, name, options.version)
   }
   // Cache hit
   const cached = SECRET_CACHE.get(name)

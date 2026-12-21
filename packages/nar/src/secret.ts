@@ -53,3 +53,27 @@ export async function resolveNarVerificationKey(keyId: string): Promise<{
     return null
   }
 }
+
+/** A redacted provider availability state; consumers must use its type/code, never provider messages. */
+export class NarExactCredentialError extends Error {
+  readonly code = 'NAR_EXACT_CREDENTIAL_UNAVAILABLE' as const
+  constructor() { super('NAR_EXACT_CREDENTIAL_UNAVAILABLE'); this.name = 'NarExactCredentialError' }
+}
+
+/** Exact provider tuple, never an environment alias or cached/latest credential. */
+export async function resolveNarExactCredential(identity: import('./seal-v2').NarV2ProviderIdentity): Promise<{
+  identity: import('./seal-v2').NarV2ProviderIdentity; secret: string; providerConfirmed: true
+}> {
+  const { narV2SealTranscript } = await import('./seal-v2')
+  // Reuse the same strict tuple validation as the cryptographic transcript.
+  narV2SealTranscript({ format: 'nzila.nar.seal.v2', domain: 'nzila.nar.record', signatureAlgorithm: 'hmac-sha256', hashAlgorithm: 'sha256',
+    organizationId: '00000000-0000-4000-8000-000000000000', recordHash: '0'.repeat(64), previousHash: null,
+    signedAt: '2026-01-01T00:00:00.000Z', identity })
+  if (process.env.NODE_ENV !== 'production') throw Error('NAR_EXACT_CREDENTIAL_PROVIDER_REQUIRED')
+  try {
+    const actual = await getSecret(identity.secretName, { version: identity.providerVersion, vaultOrigin: identity.vaultOrigin })
+    if (actual.version !== identity.providerVersion || !actual.value.trim() || Buffer.byteLength(actual.value, 'utf8') < 32 ||
+        Buffer.byteLength(actual.value, 'utf8') > 32768 || (actual.expiresOn && actual.expiresOn.getTime() <= Date.now())) throw Error('unavailable')
+    return { identity: { ...identity }, secret: actual.value, providerConfirmed: true }
+  } catch { throw new NarExactCredentialError() }
+}

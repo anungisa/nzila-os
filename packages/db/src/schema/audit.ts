@@ -19,6 +19,8 @@ export const auditRecords = pgTable(
     payload: jsonb('payload').notNull(),
     narHash: varchar('nar_hash', { length: 128 }).notNull(),
     narSignature: text('nar_signature').notNull(),
+    narV2Envelope: jsonb('nar_v2_envelope'),
+    narPreparedDecision: text('nar_prepared_decision'),
     previousHash: varchar('previous_hash', { length: 128 }),
     keyId: varchar('key_id', { length: 128 }).notNull(),
     storageType: varchar('storage_type', { length: 32 }),

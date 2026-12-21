@@ -69,9 +69,10 @@ export const DEMO_SCENARIOS: readonly DemoScenario[] = [
     evidence: [
       { file: 'e2e/runtime/03-intake-triage-assignment.spec.ts', kind: 'runtime', covers: 'intake, triage and assignment on the running application' },
       { file: 'db/__tests__/grievances-routes.postgres.test.ts', kind: 'native', covers: 'assignment, evidence upload with scan, refusal without authority' },
+      { file: 'lib/representation-workflows/__tests__/service.pglite.test.ts', kind: 'pglite', covers: 'group filing remains unready until each participant records consent; withdrawal preserves the remaining participants and consent history' },
       { file: 'db/__tests__/case-procedure-sources.postgres.test.ts', kind: 'native', covers: 'staff evidence admitted under current case authority' },
     ],
-    residual: ['group consent is not bound to an executable test', BROWSER_REHEARSAL],
+    residual: [BROWSER_REHEARSAL],
     rehearsal: 'NOT_REHEARSED',
   },
   {
@@ -82,11 +83,13 @@ export const DEMO_SCENARIOS: readonly DemoScenario[] = [
     expectedOutcome: 'An effective-dated transfer recorded with its audit; the branch aggregate counts only its own records.',
     negative: 'Another branch\'s members, cases and aggregates are refused.',
     evidence: [
+      { file: 'e2e/runtime/17-packet-lifecycle-accessibility.spec.ts', kind: 'runtime', covers: 'real governed exact transmittal, accepted case-signing delegation, immutable archive digest, independent acknowledgement and EN/FR keyboard/axe source cohort; not rehearsed' },
+      { file: 'e2e/helpers/frozen-demo-source-recipes.ts', kind: 'runtime', covers: 'clean-candidate bounded recipe joining served transmittal to explicit owned native transfer/aggregate/tenant refusals; execution pending' },
       { file: 'db/__tests__/member-lifecycle-facts.postgres.test.ts', kind: 'native', covers: 'effective-dated member transfer and lifecycle facts' },
       { file: 'db/__tests__/dashboard-reads.postgres.test.ts', kind: 'native', covers: 'organization-scoped aggregates' },
       { file: 'db/__tests__/tenant-isolation-remediation.postgres.test.ts', kind: 'native', covers: 'other organizations refused under FORCE RLS' },
     ],
-    residual: ['no authorized transmittal approval capability is bound to an executable test', BROWSER_REHEARSAL],
+    residual: [BROWSER_REHEARSAL],
     rehearsal: 'NOT_REHEARSED',
   },
   {
@@ -113,10 +116,11 @@ export const DEMO_SCENARIOS: readonly DemoScenario[] = [
     negative: 'Bulk case access from the national executive context is refused.',
     evidence: [
       { file: 'db/__tests__/case-matter-rollup.postgres.test.ts', kind: 'native', covers: 'de-identified roll-up across organizations' },
+      { file: 'scripts/provisioning/__tests__/synthetic-dataset.test.ts', kind: 'unit', covers: 'reusable deterministic 22-branch national and CI datasets, exact member/case/bargaining-group counts, bilingual synthetic identities and independent unrelated tenant' },
       { file: 'db/__tests__/platform-dashboards.postgres.test.ts', kind: 'native', covers: 'platform aggregates without case rows' },
       { file: 'e2e/runtime/07-dashboard-stats-scope.spec.ts', kind: 'runtime', covers: 'dashboard statistics scope on the running application' },
     ],
-    residual: ['no reusable 22-branch synthetic dataset', BROWSER_REHEARSAL],
+    residual: [BROWSER_REHEARSAL],
     rehearsal: 'NOT_REHEARSED',
   },
   {
@@ -170,12 +174,14 @@ export const DEMO_SCENARIOS: readonly DemoScenario[] = [
     expectedOutcome: 'Every gate refuses and records nothing it should not.',
     negative: 'All five gates fail closed.',
     evidence: [
+      { file: 'e2e/runtime/18-frozen-negative-demo.spec.ts', kind: 'runtime', covers: 'one current served cohort for revoked routing, tenant swap, absent finance authority, restricted voting and counsel gateway refusal with immutable row hashes; not rehearsed' },
+      { file: 'e2e/helpers/frozen-demo-source-recipes.ts', kind: 'runtime', covers: 'source recipe binds actual HTTP negative cohort to current revocation and missing-counsel-verifier components; not a live counsel activation claim' },
       { file: 'e2e/permission-boundaries.spec.ts', kind: 'browser', covers: 'permission boundaries in the browser' },
       { file: 'db/__tests__/tenant-isolation-remediation.postgres.test.ts', kind: 'native', covers: 'tenant swap refused' },
       { file: 'db/__tests__/authority-kernel-revocation.pglite.test.ts', kind: 'pglite', covers: 'revoked authority' },
       { file: 'e2e/runtime/09-external-counsel-read-path.spec.ts', kind: 'runtime', covers: 'counsel read path' },
     ],
-    residual: ['absent finance mandate and restricted voting are not bound to one executable scenario', BROWSER_REHEARSAL],
+    residual: [BROWSER_REHEARSAL],
     rehearsal: 'NOT_REHEARSED',
   },
   {

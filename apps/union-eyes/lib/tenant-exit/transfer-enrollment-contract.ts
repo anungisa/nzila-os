@@ -8,7 +8,7 @@ const key = z.strictObject({ principalId: principal, enrollmentId: z.uuid(), spk
 export const transferEnrollmentSchema = z.strictObject({
   schema: z.literal('ue.exit-transfer-enrollment.v1'), state: z.enum(['active', 'revoked']),
   organizationId: z.uuid(), programmeId: z.uuid(), operationId: z.uuid(), manifestSha256: digest,
-  initiatedBy: principal, providerPrincipalId: principal, recipient: key, destination: key,
+  initiatedBy: principal, providerPrincipalId: principal, recipient: key.extend({encryption:z.strictObject({algorithm:z.literal('RSA-OAEP-256'),spkiDerBase64:z.string().min(200).max(2048).regex(/^[A-Za-z0-9+/]+={0,2}$/),sha256:digest}).optional()}), destination: key,
   witnessId: principal, witnessKeySha256: digest, validFrom: instant, expiresAt: instant,
   minimumRetentionUntil: instant, sourceInstrument: z.string().trim().min(10).max(2000),
 }).refine(value => value.expiresAt > value.validFrom && value.minimumRetentionUntil >= value.expiresAt &&

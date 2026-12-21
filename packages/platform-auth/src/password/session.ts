@@ -15,6 +15,7 @@ import { authUserSessions } from '@nzila/db/schema'
 import { eq, and, gt, sql } from 'drizzle-orm'
 import { cookies } from 'next/headers'
 import { authDb, getAuthContext, withAuthContext } from '../auth-db'
+import { organizationSessionDenialStatement } from './organization-denial'
 import { isLocalQaRuntime } from '../runtime-identity'
 
 // ─── Constants ──────────────────────────────────────────────────────────────
@@ -200,6 +201,18 @@ export async function revokeAllUserSessions(
     .update(authUserSessions)
     .set({ isActive: false })
     .where(and(eq(authUserSessions.userId, userId), eq(authUserSessions.isActive, true)))
+}
+
+/** Institution-specific revocation retains sessions bound to other organizations and global identity sessions.
+ * Uses the same dedicated auth-system gateway; it grants no business-role access to auth storage.
+ */
+export async function revokeUserOrganizationSessions(userId: string, organizationId: string, dbExecutor: typeof db = authDb): Promise<void> {
+  const context = getAuthContext()
+  if (!userId || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(organizationId) ||
+      context?.phase !== 'system' || context.operation !== 'revoke-sessions' || context.targetUserId !== userId ||
+      context.organizationId?.toLowerCase() !== organizationId.toLowerCase())
+    throw new Error('Exact organization-bound session revocation context required')
+  await dbExecutor.execute(organizationSessionDenialStatement(userId,organizationId.toLowerCase()))
 }
 
 /**

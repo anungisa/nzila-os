@@ -1,3 +1,8 @@
+import { TRANSFER_ENROLLMENT_PREFIX, transferEnrollmentSchema } from '@/lib/tenant-exit/transfer-enrollment-contract'
+import { BRANCH_REPORTING_POLICY_KEY, branchReportingPolicySchema } from '@/lib/governance/branch-reporting-contract'
+import { retentionObligationSchema, RETENTION_OBLIGATION_PREFIX, retentionObligationKey } from '@/lib/retention/retention-obligation-contract'
+import { tenantExitClosurePlanSchema, EXIT_CLOSURE_PLAN_PREFIX } from '@/lib/tenant-exit/closure-plan-contract'
+import { privateAuthorTransitionKey } from '@/lib/governance/private-author-transition-key'
 /**
  * Authority store — versioned governance instruments (platform 0093).
  *
@@ -21,7 +26,11 @@ import { createHash, randomUUID } from 'node:crypto'
 import { isPrivateGovernanceKey, assertPrivateGovernanceIn, privateGovernanceCurrentIn } from '@/db/auth/private-governance-authority'
 import { EXIT_PORTABILITY_PRIVATE_PREFIX, assertExitPortabilityPrivacyIn, exitPortabilityVersionGuardIn } from '@/db/auth/tenant-exit-portability-privacy'
 import { portabilityClassificationSchema, EXIT_PORTABILITY_PREFIX } from '@/lib/tenant-exit/portability-contract'
+import { institutionClassificationSchema } from '@/lib/tenant-exit/institution-catalogue-contract'
 import { RESTORATION_RECEIPT_MODE, RESTORATION_RECEIPT_PREFIX, institutionalRestorationReceiptSchema } from '@/lib/governance/institutional-restoration-contract'
+import { narSigningIdentityLifecycleSchema, NAR_SIGNING_IDENTITY_PREFIX } from '@/lib/audit/nar-signing-identity-contract'
+import { PRIVATE_AUTHOR_TRANSITION_PREFIX, PRIVATE_AUTHOR_ACCEPTANCE_PREFIX, PRIVATE_AUTHOR_ACCEPTANCE_MODE, privateAuthorTransitionSchema, privateAuthorAcceptanceSchema } from '@/lib/governance/private-author-transition-contract'
+import { privateAuthorTransitionAllowedIn } from '@/db/auth/private-author-transition'
 import type { EnforcementDeps } from './enforce'
 import { AuthorityStoreError, bindSessionActor, type SqlExecutor } from './executor'
 import { loadIssuanceApproval } from './facts'
@@ -132,7 +141,7 @@ export interface AppendInstrumentVersionInput {
   key: string
   content: unknown
   sourceInstrument?: string | null
-  approval: InstrumentApprovalMode | typeof PARENT_TRUSTEESHIP_SUBJECT | typeof PARENT_TRUSTEESHIP_ACCEPTANCE | typeof RESTORATION_RECEIPT_MODE
+  approval: InstrumentApprovalMode | typeof PARENT_TRUSTEESHIP_SUBJECT | typeof PARENT_TRUSTEESHIP_ACCEPTANCE | typeof RESTORATION_RECEIPT_MODE | typeof PRIVATE_AUTHOR_ACCEPTANCE_MODE
   subjectAuthorId?: string
   /** kernel mode: named approvers (never the author). When empty, only live executive-office mandates with `approve` decide. */
   namedApproverIds?: readonly string[]
@@ -147,16 +156,29 @@ export async function appendInstrumentVersion(
   requireUuids(i.organizationId)
   requirePrincipals(i.authorUserId, ...(i.namedApproverIds ?? []))
   requireInstrument(i.kind, i.key)
-  if (isPrivateGovernanceKey(i.key) && (i.kind !== 'policy' || !['kernel', RESTORATION_RECEIPT_MODE].includes(i.approval)))
+  if (isPrivateGovernanceKey(i.key) && (i.kind !== 'policy' || !['kernel', RESTORATION_RECEIPT_MODE, PRIVATE_AUTHOR_ACCEPTANCE_MODE].includes(i.approval)))
     throw new AuthorityStoreError('PRECONDITION', 'PRIVATE_GOVERNANCE_KERNEL_ADOPTION_REQUIRED')
   if (i.key.startsWith(EXIT_PORTABILITY_PREFIX)) {
-    const privatePlan = portabilityClassificationSchema.safeParse(i.content)
+    const privatePlan = portabilityClassificationSchema.or(institutionClassificationSchema).safeParse(i.content)
     const named = [...new Set(i.namedApproverIds ?? [])]
     if (i.kind !== 'policy' || i.approval !== 'kernel' || !privatePlan.success ||
         privatePlan.data.organizationId !== i.organizationId || i.key !== EXIT_PORTABILITY_PREFIX + privatePlan.data.programmeId ||
-        named.length === 0 || named.includes(i.authorUserId) || named.includes(privatePlan.data.capturePrincipalId))
+        named.length < (privatePlan.data.schema === 'ue.exit-institution-classification.v1' ? 2 : 1) || named.includes(i.authorUserId) || named.includes(privatePlan.data.capturePrincipalId))
       throw new AuthorityStoreError('PRECONDITION', 'EXIT_PORTABILITY_PRIVATE_KERNEL_ADOPTION_REQUIRED')
   }
+  const authorTransition = i.key.startsWith(PRIVATE_AUTHOR_TRANSITION_PREFIX)
+  const transition = authorTransition ? privateAuthorTransitionSchema.parse(i.content) : null
+  if (transition && (i.kind !== 'policy' || i.approval !== 'kernel' || transition.organizationId !== i.organizationId ||
+      i.key !== privateAuthorTransitionKey(transition.instrumentKey) || transition.newAuthorId === i.authorUserId ||
+      !(isPrivateGovernanceKey(transition.instrumentKey) || transition.instrumentKey.startsWith(EXIT_PORTABILITY_PREFIX))))
+    throw new AuthorityStoreError('PRECONDITION', 'PRIVATE_AUTHOR_EXACT_PLAN_REQUIRED')
+  const authorAcceptance = i.approval === PRIVATE_AUTHOR_ACCEPTANCE_MODE
+  const authorAcceptanceReserved = i.key.startsWith(PRIVATE_AUTHOR_ACCEPTANCE_PREFIX)
+  const acceptance = privateAuthorAcceptanceSchema.safeParse(i.content)
+  if (authorAcceptance !== authorAcceptanceReserved || (authorAcceptance && (i.kind !== 'policy' || !acceptance.success ||
+      acceptance.data.organizationId !== i.organizationId || acceptance.data.newAuthorId !== i.authorUserId ||
+      i.key !== PRIVATE_AUTHOR_ACCEPTANCE_PREFIX + acceptance.data.transitionVersionId)))
+    throw new AuthorityStoreError('PRECONDITION', 'PRIVATE_AUTHOR_EXACT_NOMINEE_ACCEPTANCE_REQUIRED')
   const parentTrusteeship = i.approval === PARENT_TRUSTEESHIP_SUBJECT
   const parentAcceptance = i.approval === PARENT_TRUSTEESHIP_ACCEPTANCE
   const restorationReceipt = i.approval === RESTORATION_RECEIPT_MODE
@@ -174,6 +196,45 @@ export async function appendInstrumentVersion(
   }
   await bindSessionActor(exec, i.authorUserId, 'author')
   const named = [...new Set(i.namedApproverIds ?? [])]
+  const recipient = i.content&&typeof i.content==='object'?(i.content as Row).recipient:undefined
+  const encryptedTransfer = i.key.startsWith(TRANSFER_ENROLLMENT_PREFIX)&&!!recipient&&typeof recipient==='object'&&'encryption' in recipient
+  if(encryptedTransfer){
+    const plan=transferEnrollmentSchema.safeParse(i.content)
+    if(!plan.success||i.kind!=='policy'||i.approval!=='kernel'||plan.data.organizationId!==i.organizationId||i.key!==TRANSFER_ENROLLMENT_PREFIX+plan.data.operationId||named.length<2||named.includes(plan.data.initiatedBy))
+      throw new AuthorityStoreError('PRECONDITION','EXIT_TRANSFER_ENCRYPTION_CRITICAL_INDEPENDENT_APPROVAL_REQUIRED')
+  }
+  const branchReporting = i.key === BRANCH_REPORTING_POLICY_KEY
+  if (branchReporting) {
+    const policy=branchReportingPolicySchema.safeParse(i.content)
+    if(!policy.success || i.kind!=='policy' || i.approval!=='kernel' || policy.data.organizationId!==i.organizationId ||
+       policy.data.publisherUserId!==i.authorUserId || named.length<2 || named.includes(policy.data.recipientUserId))
+      throw new AuthorityStoreError('PRECONDITION','BRANCH_PUBLICATION_CRITICAL_POLICY_REQUIRED')
+  }
+  const closurePlan = i.key.startsWith(EXIT_CLOSURE_PLAN_PREFIX)
+  if (closurePlan) {
+    const plan=tenantExitClosurePlanSchema.safeParse(i.content)
+    if (!plan.success || i.kind!=='policy' || i.approval!=='kernel' || plan.data.organizationId!==i.organizationId ||
+        i.key!==EXIT_CLOSURE_PLAN_PREFIX+plan.data.programmeId || named.length<2 || named.includes(plan.data.initiatedBy))
+      throw new AuthorityStoreError('PRECONDITION','EXIT_CLOSURE_CRITICAL_INDEPENDENT_APPROVAL_REQUIRED')
+  }
+  const primaryTargets = i.content&&typeof i.content==='object'?(i.content as Row).primaryTargets:undefined
+  const copyTargets = i.content&&typeof i.content==='object'?(i.content as Row).copyTargets:undefined
+  const retentionPrimary = i.key.startsWith(RETENTION_OBLIGATION_PREFIX)&&((Array.isArray(primaryTargets)&&primaryTargets.length>0)||(Array.isArray(copyTargets)&&copyTargets.length>0))
+  if(retentionPrimary){
+    const plan=retentionObligationSchema.safeParse(i.content)
+    if(!plan.success||i.kind!=='policy'||i.approval!=='kernel'||plan.data.organizationId!==i.organizationId||retentionObligationKey(plan.data.obligationId)!==i.key||named.length<2)
+      throw new AuthorityStoreError('PRECONDITION','RETENTION_PRIMARY_CRITICAL_INDEPENDENT_APPROVAL_REQUIRED')
+  }
+  const signingActivation = i.key.startsWith(NAR_SIGNING_IDENTITY_PREFIX) &&
+    !!i.content && typeof i.content === 'object' && (i.content as Row).state === 'activation_approved'
+  if (signingActivation) {
+    const activation = narSigningIdentityLifecycleSchema.safeParse(i.content)
+    if (!activation.success || i.kind !== 'policy' || i.approval !== 'kernel' || named.length < 2 ||
+        activation.data.organizationId !== i.organizationId)
+      throw new AuthorityStoreError('PRECONDITION', 'NAR_SIGNING_ACTIVATION_CRITICAL_APPROVAL_REQUIRED')
+  }
+  if (transition && (named.length < 2 || named.includes(transition.newAuthorId)))
+    throw new AuthorityStoreError('PRECONDITION', 'PRIVATE_AUTHOR_CRITICAL_INDEPENDENT_APPROVAL_REQUIRED')
   if (named.includes(i.authorUserId)) throw new AuthorityStoreError('DENIED', 'SELF_APPROVAL: the author cannot be a named approver')
   for (const approver of named) {
     if (!(await activeMember(exec, deps, i.organizationId, approver))) {
@@ -187,8 +248,17 @@ export async function appendInstrumentVersion(
   // One writer per instrument at a time: the next version number is decided under this lock (the database re-checks it).
   await assertExitPortabilityPrivacyIn(exec, i.key)
   await assertPrivateGovernanceIn(exec, i.key)
-  await exec.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [`ue_instrument:${i.organizationId}:${i.kind}:${i.key}`])
-  if (!(await privateGovernanceCurrentIn(exec, i.organizationId, i.key, null, 'append_visible_history')))
+  if (i.key.startsWith(NAR_SIGNING_IDENTITY_PREFIX))
+    await exec.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`ue_nar_signing_org:${i.organizationId}`])
+  if (transition) {
+    for (const key of [i.key, transition.instrumentKey].sort()) await exec.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`ue_instrument:${i.organizationId}:policy:${key}`])
+    if (!(await privateAuthorTransitionAllowedIn(exec,i.organizationId,transition.instrumentKey,transition.predecessor.versionId,transition.predecessor.contentSha256,'propose')))
+      throw new AuthorityStoreError('PRECONDITION','PRIVATE_AUTHOR_EXACT_PREDECESSOR_AUTHOR_REQUIRED')
+    const disclosed = await readInstrumentHistory(exec,{organizationId:i.organizationId,kind:'policy',key:transition.instrumentKey})
+    if (transition.historicalReferences.some(ref=>!disclosed.versions.some(v=>v.id===ref.versionId&&v.contentSha256===ref.contentSha256&&v.approvedAt!==null)))
+      throw new AuthorityStoreError('PRECONDITION','PRIVATE_AUTHOR_VISIBLE_HISTORY_REFERENCE_REQUIRED')
+  } else await exec.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [`ue_instrument:${i.organizationId}:${i.kind}:${i.key}`])
+  if (!transition && !(await privateGovernanceCurrentIn(exec, i.organizationId, i.key, null, 'append_visible_history')))
     throw new AuthorityStoreError('PRECONDITION', 'PRIVATE_GOVERNANCE_AUTHOR_TRANSITION_REQUIRED')
   if (!(await exitPortabilityVersionGuardIn(exec, i.organizationId, i.key, null, 'append_visible_history')))
     throw new AuthorityStoreError('PRECONDITION', 'EXIT_PORTABILITY_AUTHOR_TRANSITION_UNSUPPORTED')
@@ -218,8 +288,8 @@ export async function appendInstrumentVersion(
       subjectId: versionId,
       proposedBy: i.authorUserId,
       subjectAuthorId: parentTrusteeship ? i.subjectAuthorId : i.authorUserId,
-      requiredApprovals: parentTrusteeship ? 2 : 1,
-      riskClass: parentTrusteeship ? 'critical' : 'medium',
+      requiredApprovals: parentTrusteeship || signingActivation || authorTransition || closurePlan || retentionPrimary || branchReporting || encryptedTransfer || (i.key.startsWith(EXIT_PORTABILITY_PREFIX) && (i.content as Row).schema === 'ue.exit-institution-classification.v1') ? 2 : 1,
+      riskClass: parentTrusteeship || signingActivation || authorTransition || closurePlan || retentionPrimary || branchReporting || encryptedTransfer || (i.key.startsWith(EXIT_PORTABILITY_PREFIX) && (i.content as Row).schema === 'ue.exit-institution-classification.v1') ? 'critical' : 'medium',
       namedApproverIds: named,
       ...(parentTrusteeship ? { eligibleCapacities: ['executive'] } : {}),
     })
@@ -252,7 +322,7 @@ export async function approveInstrumentVersion(
   requireUuids(i.organizationId, i.versionId)
   requirePrincipals(i.actorUserId)
   requireInstrument(i.kind, i.key)
-  if (i.key.startsWith(PARENT_TRUSTEESHIP_PREFIX) || i.key.startsWith(RESTORATION_RECEIPT_PREFIX)) {
+  if (i.key.startsWith(PARENT_TRUSTEESHIP_PREFIX) || i.key.startsWith(RESTORATION_RECEIPT_PREFIX) || i.key.startsWith(PRIVATE_AUTHOR_ACCEPTANCE_PREFIX)) {
     throw new AuthorityStoreError('PRECONDITION', 'INSTRUMENT_KIND_RESERVED')
   }
   await bindSessionActor(exec, i.actorUserId, 'approver')
@@ -261,11 +331,13 @@ export async function approveInstrumentVersion(
   }
   await assertExitPortabilityPrivacyIn(exec, i.key)
   await assertPrivateGovernanceIn(exec, i.key)
+  if (i.key.startsWith(NAR_SIGNING_IDENTITY_PREFIX))
+    await exec.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`ue_nar_signing_org:${i.organizationId}`])
   if (i.key.startsWith(EXIT_PORTABILITY_PRIVATE_PREFIX) || isPrivateGovernanceKey(i.key)) {
     if (i.kind !== 'policy') throw new AuthorityStoreError('PRECONDITION', 'INSTRUMENT_KIND_RESERVED')
-    // Match the private capture/DB writer fence before taking a version row lock.
-    await exec.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`ue_instrument:${i.organizationId}:${i.kind}:${i.key}`])
   }
+  // Every adoption shares the namespace writer fence before canonical principal/resource quorum locks.
+  await exec.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`ue_instrument:${i.organizationId}:${i.kind}:${i.key}`])
   const candidate = (await exec.query<Row>(`SELECT id,approved_at,approval_request_id FROM public.ue_governance_instrument_versions
     WHERE organization_id=$1 AND id=$2 AND instrument_kind=$3 AND instrument_key=$4`, [i.organizationId,i.versionId,i.kind,i.key])).rows[0]
   if (!candidate) throw new AuthorityStoreError('NOT_FOUND', 'instrument version not found in this organization')

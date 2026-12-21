@@ -165,6 +165,7 @@ native('platform NAR chain linearity on disposable PostgreSQL', () => {
     await migrate('20260502_nar_phase3_hardening.sql')
     await migrate('20261210_nar_chain_linearity.sql')
     await migrate('20261211_nar_chain_slots.sql')
+    await migrate('20261216_nar_prepared_settlement.sql')
     await pool.query('CREATE ROLE test_nar_insert_only NOLOGIN; GRANT SELECT, INSERT ON audit_records TO test_nar_insert_only')
     adapterSql = postgres({ ...connection, username: 'postgres', max: 3 })
     adapter.db = drizzle(adapterSql)

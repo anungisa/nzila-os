@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { exportLocale } from "@/lib/export-locale";
+import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import type { CbaIntelAgreement, CbaIntelClause, CbaIntelWageAdjustment } from "@/lib/services/cba-intelligence/extraction-service";
 import { ApiShapeError, apiErrorMessageFor, envelopeData, failureText } from "@/lib/client/api-envelope";
@@ -298,6 +299,7 @@ function AgreementDetailPanel({
 // ---------------------------------------------------------------------------
 
 export function AgreementExplorer({ canCurate = false }: { canCurate?: boolean }) {
+  const locale = useLocale();
   const t = useTranslations("agreementExplorer");
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -315,7 +317,7 @@ export function AgreementExplorer({ canCurate = false }: { canCurate?: boolean }
   if (sector) queryParams.set("sector", sector);
   if (status) queryParams.set("reviewStatus", status);
 
-  const exportQueryParams = new URLSearchParams();
+  const exportQueryParams = new URLSearchParams({ locale: exportLocale(locale) });
   if (search) exportQueryParams.set("search", search);
   if (jurisdiction !== "all") exportQueryParams.set("jurisdiction", jurisdiction);
   if (sector) exportQueryParams.set("sector", sector);

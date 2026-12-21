@@ -1,3 +1,4 @@
+import { currentInstitutionRevocationExecution } from '@/lib/tenant-exit/institution-revocation-context';
 import { organizationMembers } from '@/db/schema';
 import { withRLSContext, withSystemContext, type RLSTx } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
@@ -36,6 +37,8 @@ export interface RevokeMemberAccessInput {
   authUserId: string;
   organizationId: string;
   newLocalStatus: 'inactive' | 'deleted';
+  /** Institution exit preserves other-organization and global identity sessions. Existing callers retain all-session behavior. */
+  sessionScope?: 'all' | 'organization';
   /** The authenticated administrator performing the offboarding; recorded in the durable audit. */
   actorUserId: string;
 }
@@ -124,6 +127,8 @@ export async function dormantAuthorityCount(organizationId: string, authUserId: 
  * helper uses its native auth executor; no raw business-client override is used.
  */
 export async function revokeMemberAccess(input: RevokeMemberAccessInput): Promise<RevokeMemberAccessResult> {
+  const prebound=input.sessionScope==='organization'?currentInstitutionRevocationExecution(input.organizationId):null;
+  if(prebound&&(prebound.actor.userId!==input.actorUserId||input.newLocalStatus!=='inactive'))throw Error('Institution revocation actor or denial scope changed');
   const errors: string[] = [];
   let sessionsRevoked = false;
   let authMembershipDisabled = false;
@@ -136,14 +141,15 @@ export async function revokeMemberAccess(input: RevokeMemberAccessInput): Promis
   // the final record then says the attempt was not recorded.
   let intentRecorded = true;
   try {
-    await withSystemContext((tx) => persistAtomicAudit(tx as RLSTx, {
+    const intent = {
       organizationId: input.organizationId,
       userId: input.actorUserId,
       action: input.newLocalStatus === 'deleted' ? 'member.access.delete_attempt' : 'member.access.deactivate_attempt',
       resourceType: 'organization_members',
       resourceId: input.membershipId,
       details: { targetUserId: input.authUserId },
-    }));
+    };
+    if(prebound)await prebound.audit(intent);else await withSystemContext((tx)=>persistAtomicAudit(tx as RLSTx,intent));
   } catch (err) {
     intentRecorded = false;
     logger.error('member_revocation_attempt_not_recorded', { membershipId: input.membershipId, error: err });
@@ -152,8 +158,12 @@ export async function revokeMemberAccess(input: RevokeMemberAccessInput): Promis
   // 1. Revoke all active sessions for the REAL auth user id, via the
   // SYSTEM auth DB credential (cross-user operation).
   try {
-    const { revokeAllUserSessions } = await import('@nzila/platform-auth/password');
-    await withMemberAuthMutation(input, 'revoke-sessions', () => revokeAllUserSessions(input.authUserId));
+    if(prebound)await prebound.deny('sessions',input.authUserId);else {
+    const { revokeAllUserSessions, revokeUserOrganizationSessions } = await import('@nzila/platform-auth/password');
+    await withMemberAuthMutation(input, 'revoke-sessions', () => input.sessionScope === 'organization'
+      ? revokeUserOrganizationSessions(input.authUserId, input.organizationId)
+      : revokeAllUserSessions(input.authUserId));
+    }
     sessionsRevoked = true;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -168,7 +178,7 @@ export async function revokeMemberAccess(input: RevokeMemberAccessInput): Promis
   // via the SYSTEM auth DB credential (cross-user operation).
   try {
     const { authOrganizationUsers } = await import('@nzila/db/schema');
-    await withMemberAuthMutation(input, 'membership-state', () => authDb
+    if(prebound)await prebound.deny('membership',input.authUserId);else await withMemberAuthMutation(input, 'membership-state', () => authDb
       .update(authOrganizationUsers)
       .set({ isActive: false, updatedAt: new Date() })
       .where(
@@ -195,7 +205,7 @@ export async function revokeMemberAccess(input: RevokeMemberAccessInput): Promis
   // so it runs there. A platform administrator acting on an organization they are not a member of cannot open that transaction
   // (the canonical binding requires live membership): the report then says the count was not measured, as null, never as zero.
   try {
-    caseAccessRevokedCount = await withRLSContext({ organizationId: input.organizationId }, async (tx) => {
+    caseAccessRevokedCount = prebound ? await prebound.deny('case_count',input.authUserId) : await withRLSContext({ organizationId: input.organizationId }, async (tx) => {
       const rows = await tx.execute(sql`
         SELECT count(*)::int AS n FROM ue_authority_resource_relationships
          WHERE organization_id = ${input.organizationId}::uuid AND principal_user_id = ${input.authUserId}
@@ -228,21 +238,20 @@ export async function revokeMemberAccess(input: RevokeMemberAccessInput): Promis
   try {
     // The local state change and the revocation audit commit together; an outcome that records earlier-step
     // failures is audited as a failure, but the local denial is still applied.
-    await withSystemContext(async (tx) => {
-      if (input.newLocalStatus === 'deleted') {
-        await tx
+    const writeLocal = async (tx?:RLSTx) => {
+      if(prebound)await prebound.deny('local_status',input.authUserId);
+      else if (input.newLocalStatus === 'deleted') {
+        await tx!
           .update(organizationMembers)
           .set({ deletedAt: new Date(), updatedAt: new Date() })
           .where(eq(organizationMembers.id, input.membershipId));
       } else {
-        await tx
+        await tx!
           .update(organizationMembers)
           .set({ status: 'inactive', updatedAt: new Date() })
           .where(eq(organizationMembers.id, input.membershipId));
       }
-      await persistAtomicAudit(
-        tx as RLSTx,
-        {
+      const localAudit = {
           organizationId: input.organizationId,
           userId: input.actorUserId,
           action: input.newLocalStatus === 'deleted' ? 'member.access.delete' : 'member.access.deactivate',
@@ -256,10 +265,10 @@ export async function revokeMemberAccess(input: RevokeMemberAccessInput): Promis
             attemptRecorded: intentRecorded,
             incompleteSteps: errors.length > 0 ? errors : undefined,
           },
-        },
-        errors.length > 0 ? 'failure' : 'success',
-      );
-    });
+        };
+      if(prebound)await prebound.audit(localAudit,errors.length>0?'failure':'success');else await persistAtomicAudit(tx!,localAudit,errors.length>0?'failure':'success');
+    };
+    if(prebound)await writeLocal();else await withSystemContext(tx=>writeLocal(tx as RLSTx));
     localStatusUpdated = true;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

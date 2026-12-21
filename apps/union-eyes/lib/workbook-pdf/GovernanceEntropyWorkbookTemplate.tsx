@@ -1,3 +1,4 @@
+import { workbookTerm, workbookProductText } from './workbook-copy';
 /**
  * Governance Entropy Workbook PDF template.
  *
@@ -282,25 +283,26 @@ type AnySignal = { signalId: string; severity: 'note' | 'observation' | 'warning
 function moduleNarrativeFor(
   id: (typeof RESERVED_CHAPTERS)[number]['id'],
   modules: WorkbookModuleResults | undefined,
+  locale: string,
 ): ModuleNarrative | null {
   if (!modules) return null;
   switch (id) {
     case 'lineage':
-      return modules.lineage ? buildLineageNarrative(modules.lineage) : null;
+      return modules.lineage ? buildLineageNarrative(modules.lineage, locale) : null;
     case 'breakpoints':
-      return modules.breakpoint ? buildBreakpointNarrative(modules.breakpoint) : null;
+      return modules.breakpoint ? buildBreakpointNarrative(modules.breakpoint, locale) : null;
     case 'entropy':
       return modules.entropy
         ? {
-            opening: modules.entropy.reading,
-            body: `Aggregate governance drift across mapped domains: ${modules.entropy.aggregateDrift.toFixed(2)} — ${modules.entropy.level.label}.`,
-            signalsHeading: 'Entropy attribution',
+            opening: workbookProductText(modules.entropy.reading, locale),
+            body: locale === 'fr-CA' ? `Dérive agrégée de gouvernance dans les domaines cartographiés : ${workbookTerm(modules.entropy.aggregateDrift.toFixed(2), locale)} — ${workbookTerm(modules.entropy.level.label, locale)}.` : `Aggregate governance drift across mapped domains: ${modules.entropy.aggregateDrift.toFixed(2)} — ${modules.entropy.level.label}.`,
+            signalsHeading: locale === 'fr-CA' ? 'Attribution de l’entropie' : 'Entropy attribution',
           }
         : null;
     case 'modernization':
-      return modules.modernization ? buildModernizationNarrative(modules.modernization) : null;
+      return modules.modernization ? buildModernizationNarrative(modules.modernization, locale) : null;
     case 'roadmap':
-      return modules.roadmap ? buildRoadmapNarrative(modules.roadmap) : null;
+      return modules.roadmap ? buildRoadmapNarrative(modules.roadmap, locale) : null;
     default:
       return null;
   }
@@ -353,7 +355,7 @@ export function GovernanceEntropyWorkbookTemplate({ data }: { data: WorkbookPdfD
   });
 
   return (
-    <Document>
+    <Document language={data.locale}>
       {/* Cover */}
       <Page size={PAGE.size} style={S.page}>
         <View style={S.cover}>
@@ -424,8 +426,8 @@ export function GovernanceEntropyWorkbookTemplate({ data }: { data: WorkbookPdfD
         </Text>
         <View style={S.rule} />
 
-        <Text style={S.density}>{data.cartography.density.index.toFixed(2)}</Text>
-        <Text style={S.bandLabel}>{data.cartography.density.band.label}</Text>
+        <Text style={S.density}>{workbookTerm(data.cartography.density.index.toFixed(2), data.locale)}</Text>
+        <Text style={S.bandLabel}>{workbookTerm(data.cartography.density.band.label, data.locale)}</Text>
 
         <Text style={S.body}>{data.narrative.density}</Text>
         <Text style={S.pullQuote}>{data.narrative.posture}</Text>
@@ -439,9 +441,9 @@ export function GovernanceEntropyWorkbookTemplate({ data }: { data: WorkbookPdfD
             {data.cartography.signals.map((s) => (
               <View key={s.signalId} style={S.signalRow}>
                 <Text style={[S.signalLabel, { color: signalLabelColor(s.severity) }]}>
-                  {s.severity}
+                  {workbookTerm(s.severity, data.locale)}
                 </Text>
-                <Text style={S.signalText}>{s.statement}</Text>
+                <Text style={S.signalText}>{workbookProductText(s.statement, data.locale)}</Text>
               </View>
             ))}
           </>
@@ -463,8 +465,8 @@ export function GovernanceEntropyWorkbookTemplate({ data }: { data: WorkbookPdfD
               <Text style={S.holderRole}>{h.role}</Text>
               <Text style={S.holderMeta}>
                 {[
-                  h.criticality ?? '\u2014',
-                  h.tenureBand ?? '\u2014',
+                  workbookTerm(h.criticality ?? '\u2014', data.locale),
+                  workbookTerm(h.tenureBand ?? '\u2014', data.locale),
                   h.successorIdentified
                     ? fr
                       ? 'successeur identifi\u00e9'
@@ -487,7 +489,7 @@ export function GovernanceEntropyWorkbookTemplate({ data }: { data: WorkbookPdfD
 
       {/* Reserved chapters — render real content when modules data is provided. */}
       {RESERVED_CHAPTERS.map((c) => {
-        const moduleNarrative = moduleNarrativeFor(c.id, data.modules);
+        const moduleNarrative = moduleNarrativeFor(c.id, data.modules, data.locale);
         const signals = moduleSignalsFor(c.id, data.modules);
         return (
           <Page key={c.id} size={PAGE.size} style={S.page} wrap>
@@ -508,9 +510,9 @@ export function GovernanceEntropyWorkbookTemplate({ data }: { data: WorkbookPdfD
                     {signals.map((s, idx) => (
                       <View key={`${c.id}-${idx}`} style={S.signalRow}>
                         <Text style={[S.signalLabel, { color: signalLabelColor(s.severity) }]}>
-                          {s.severity}
+                          {workbookTerm(s.severity, data.locale)}
                         </Text>
-                        <Text style={S.signalText}>{s.statement}</Text>
+                        <Text style={S.signalText}>{workbookProductText(s.statement, data.locale)}</Text>
                       </View>
                     ))}
                   </>
@@ -543,7 +545,7 @@ export function GovernanceEntropyWorkbookTemplate({ data }: { data: WorkbookPdfD
           </Text>
           <View style={S.rule} />
           {(() => {
-            const n = buildSynthesisNarrative(data.modules.synthesis);
+            const n = buildSynthesisNarrative(data.modules.synthesis, data.locale);
             return (
               <>
                 <Text style={S.body}>{n.opening}</Text>
@@ -556,9 +558,9 @@ export function GovernanceEntropyWorkbookTemplate({ data }: { data: WorkbookPdfD
                     {data.modules.synthesis.crossModuleSignals.map((s, idx) => (
                       <View key={`syn-${idx}`} style={S.signalRow}>
                         <Text style={[S.signalLabel, { color: signalLabelColor(s.severity) }]}>
-                          {s.severity}
+                          {workbookTerm(s.severity, data.locale)}
                         </Text>
-                        <Text style={S.signalText}>{s.statement}</Text>
+                        <Text style={S.signalText}>{workbookProductText(s.statement, data.locale)}</Text>
                       </View>
                     ))}
                   </>
@@ -589,7 +591,7 @@ export function GovernanceEntropyWorkbookTemplate({ data }: { data: WorkbookPdfD
           <View style={S.rule} />
 
           {data.modules.stewardshipRedistribution ? (() => {
-            const n = buildStewardshipRedistributionNarrative(data.modules.stewardshipRedistribution);
+            const n = buildStewardshipRedistributionNarrative(data.modules.stewardshipRedistribution, data.locale);
             const signals = data.modules.stewardshipRedistribution.signals;
             return (
               <View>
@@ -606,9 +608,9 @@ export function GovernanceEntropyWorkbookTemplate({ data }: { data: WorkbookPdfD
                     {signals.map((s, idx) => (
                       <View key={`sr-${idx}`} style={S.signalRow}>
                         <Text style={[S.signalLabel, { color: signalLabelColor(s.severity) }]}>
-                          {s.severity}
+                          {workbookTerm(s.severity, data.locale)}
                         </Text>
-                        <Text style={S.signalText}>{s.statement}</Text>
+                        <Text style={S.signalText}>{workbookProductText(s.statement, data.locale)}</Text>
                       </View>
                     ))}
                   </>
@@ -618,7 +620,7 @@ export function GovernanceEntropyWorkbookTemplate({ data }: { data: WorkbookPdfD
           })() : null}
 
           {data.modules.governanceRecovery ? (() => {
-            const n = buildGovernanceRecoveryNarrative(data.modules.governanceRecovery);
+            const n = buildGovernanceRecoveryNarrative(data.modules.governanceRecovery, data.locale);
             const signals = data.modules.governanceRecovery.signals;
             return (
               <View style={{ marginTop: SPACE.lg }}>
@@ -635,9 +637,9 @@ export function GovernanceEntropyWorkbookTemplate({ data }: { data: WorkbookPdfD
                     {signals.map((s, idx) => (
                       <View key={`gr-${idx}`} style={S.signalRow}>
                         <Text style={[S.signalLabel, { color: signalLabelColor(s.severity) }]}>
-                          {s.severity}
+                          {workbookTerm(s.severity, data.locale)}
                         </Text>
-                        <Text style={S.signalText}>{s.statement}</Text>
+                        <Text style={S.signalText}>{workbookProductText(s.statement, data.locale)}</Text>
                       </View>
                     ))}
                   </>

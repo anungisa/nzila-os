@@ -24,9 +24,9 @@ export const retentionPolicySchema = z.object({
   scheduledInboundSourceId: z.uuid().optional(),
 }).strict().superRefine((policy, ctx) => {
   for (const [id, rule] of Object.entries(policy.classes)) {
-    const known = DISPOSABLE.find((c) => c.id === id)
-    if (!known) ctx.addIssue({ code: 'custom', message: `${id} is not a data class with a retention disposition` })
-    else if (rule.retainDays < known.floorDays!) ctx.addIssue({ code: 'custom', message: `${id} cannot be retained for less than ${known.floorDays} days` })
+    const known = DATA_CLASSES.find((c) => c.id === id)
+    if (!known) ctx.addIssue({ code: 'custom', message: `${id} is not a governed data class` })
+    else if (known.floorDays !== null && rule.retainDays < known.floorDays) ctx.addIssue({ code: 'custom', message: `${id} cannot be retained for less than ${known.floorDays} days` })
   }
   if (policy.scheduledInboundSourceId && !policy.classes.inbound_payload) {
     ctx.addIssue({ code: 'custom', path: ['scheduledInboundSourceId'], message: 'Scheduled expiry requires an explicit inbound payload retention period' })
@@ -46,6 +46,7 @@ export interface ResolvedRetention {
 export async function resolveRetention(tx: RLSTx, organizationId: string): Promise<ResolvedRetention[]> {
   const history = await readInstrumentHistory(drizzleExecutor(tx), { organizationId, kind: 'policy', key: RETENTION_POLICY_KEY })
   const parsed = history.current ? retentionPolicySchema.safeParse(history.current.content) : null
+  if (parsed && !parsed.success) throw new Error('UE_RETENTION_CURRENT_POLICY_INVALID')
   return DISPOSABLE.map((c) => {
     const adopted = parsed?.success ? parsed.data.classes[c.id]?.retainDays : undefined
     return {
@@ -53,4 +54,18 @@ export async function resolveRetention(tx: RLSTx, organizationId: string): Promi
       source: adopted !== undefined ? `adopted:v${history.current!.version}` : 'product_floor',
     }
   })
+}
+
+/** All classes carry the institution's explicit adopted period even when their content-disposition adapter is unavailable.
+ * No period, disposal, archival or erasure is inferred for those retained primary/copy populations.
+ */
+export async function readRetentionSchedule(tx: RLSTx, organizationId: string) {
+  const history = await readInstrumentHistory(drizzleExecutor(tx), { organizationId, kind: 'policy', key: RETENTION_POLICY_KEY })
+  const parsed = history.current ? retentionPolicySchema.safeParse(history.current.content) : null
+  if (parsed && !parsed.success) throw new Error('UE_RETENTION_CURRENT_POLICY_INVALID')
+  return { version: history.current ? { id: history.current.id, version: history.current.version, contentSha256: history.current.contentSha256 } : null,
+    classes: DATA_CLASSES.map(entry => ({ ...entry, retainDays: parsed?.success ? parsed.data.classes[entry.id]?.retainDays ?? entry.floorDays : entry.floorDays,
+      source: parsed?.success && parsed.data.classes[entry.id] ? 'adopted' as const : entry.floorDays !== null ? 'product_floor' as const : 'adoption_required' as const,
+      primaryDispositionImplemented: entry.disposition !== 'none', copiesDispositionVerified: false as const })),
+    cryptographicErasure: false as const }
 }

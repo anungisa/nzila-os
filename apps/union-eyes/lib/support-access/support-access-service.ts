@@ -21,6 +21,7 @@ import { ApiError } from '@/lib/api/errors';
 import { requireSupportGrantProgramme } from './support-grant-programme';
 import { requireOperationalAdministrator } from '@/lib/operations/control-authority';
 import { and, desc, eq, sql } from 'drizzle-orm';
+import type {RLSTx} from '@/lib/db/with-rls-context';
 import { withRLSContext, withSystemContext } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
 import { ueSupportAccessGrants, type UeSupportAccessGrant } from '@/db/schema/domains/infrastructure/support-access';
@@ -134,8 +135,11 @@ export async function decideSupportAccess(input: SupportAccessDecisionInput): Pr
 
 /** End any approved grant, including retained expired/nonfinite/unverified approvals. No old provenance is rewritten. */
 export async function revokeSupportAccess(input: { organizationId: string; grantId: string; revokedBy: string }): Promise<UeSupportAccessGrant> {
+  return withRLSContext({organizationId:input.organizationId,userId:input.revokedBy},tx=>revokeSupportAccessIn(tx,input));
+}
+/** Same canonical checks and atomic audit in an already authenticated caller transaction. */
+export async function revokeSupportAccessIn(tx:RLSTx,input:{organizationId:string;grantId:string;revokedBy:string}):Promise<UeSupportAccessGrant>{
   if (!UUID.test(input.grantId)) throw new SupportAccessError('not_found', 'No such support access grant');
-  return withRLSContext({ organizationId: input.organizationId, userId: input.revokedBy }, async (tx) => {
     await requireSupportGrantProgramme(tx);
     await requireOperationalAdministrator(tx, {organizationId: input.organizationId,userId: input.revokedBy});
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`ue.support.grant:${input.grantId}`},0))`);
@@ -170,7 +174,7 @@ export async function revokeSupportAccess(input: { organizationId: string; grant
       details: { granteeUserId: row.granteeUserId, requestedBy: row.requestedBy },
     });
     return row;
-  });
+
 }
 
 /** The organization's support access requests and grants, newest first, read in its own context. */

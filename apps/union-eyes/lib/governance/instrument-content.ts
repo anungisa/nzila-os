@@ -1,9 +1,13 @@
+import { BRANCH_REPORTING_POLICY_KEY, branchReportingPolicySchema } from './branch-reporting-contract'
 /**
  * Content contracts of the policy instruments the platform itself reads. A version whose content the reader would refuse is
  * refused when it is appended, so an organization never approves a policy that silently confers nothing. Readers still fail
  * closed on unreadable content (a version adopted before this check, or a contract that later tightens).
  */
 import type { z } from 'zod'
+import { privateAuthorContentProblem, PRIVATE_AUTHOR_TRANSITION_PREFIX, PRIVATE_AUTHOR_ACCEPTANCE_PREFIX } from './private-author-transition-contract'
+import { retentionObligationKey, retentionObligationSchema, RETENTION_OBLIGATION_PREFIX } from '@/lib/retention/retention-obligation-contract'
+import { privacyDeliveryPlanSchema, privacyDeliveryKey } from '@/lib/operations/privacy-notice-delivery-contract'
 import { RESTORATION_POLICY_PREFIX, RESTORATION_RECEIPT_PREFIX, institutionalRestorationSchema, restorationPolicyKey } from './institutional-restoration-contract'
 import { INSTITUTIONAL_INTERVENTION_PREFIX, institutionalInterventionSchema, interventionInstrumentKey } from './institutional-intervention-contract'
 import { PRIVACY_NOTIFICATION_PREFIX, privacyNotificationAssessmentSchema, privacyNotificationKey } from '@/lib/operations/privacy-notification-assessment'
@@ -20,6 +24,7 @@ import { EXIT_CLOSURE_PLAN_PREFIX, tenantExitClosurePolicyProblem } from '@/lib/
 import { TRANSFER_ENROLLMENT_PREFIX, transferEnrollmentPolicyProblem } from '@/lib/tenant-exit/transfer-enrollment-contract'
 
 const POLICY_CONTENT: Readonly<Record<string, z.ZodTypeAny>> = {
+  [BRANCH_REPORTING_POLICY_KEY]: branchReportingPolicySchema,
   [RIGHTS_POLICY_KEY]: rightsPolicySchema,
   [GOVERNED_MATTER_POLICY_KEY]: governedMatterPolicySchema,
   [COMMUNICATION_POLICY_KEY]: communicationPolicySchema,
@@ -31,6 +36,17 @@ const POLICY_CONTENT: Readonly<Record<string, z.ZodTypeAny>> = {
 
 /** The reason a policy version's content would be unreadable, or null when it is readable (or its key has no platform reader). */
 export function instrumentContentProblem(kind: string, key: string, content: unknown): string | null {
+  if (key.startsWith(PRIVATE_AUTHOR_TRANSITION_PREFIX) || key.startsWith(PRIVATE_AUTHOR_ACCEPTANCE_PREFIX)) return privateAuthorContentProblem(kind,key,content)
+  if (key.startsWith(RETENTION_OBLIGATION_PREFIX)) {
+    const obligation = retentionObligationSchema.safeParse(content)
+    return kind === 'policy' && obligation.success && retentionObligationKey(obligation.data.obligationId) === key
+      ? null : 'Retention obligations require an exact policy, inventory, catalogue and class decisions.'
+  }
+  if (key.startsWith('privacy-delivery.')) {
+    const plan = privacyDeliveryPlanSchema.safeParse(content)
+    return kind === 'policy' && plan.success && privacyDeliveryKey(plan.data.incidentId) === key
+      ? null : 'Privacy delivery requires an exact incident, assessment, provider and recipient routing plan.'
+  }
   if (key.startsWith(NAR_SIGNING_IDENTITY_PREFIX)) return narSigningIdentityContentProblem(kind, key, content)
   if (key.startsWith(RESTORATION_RECEIPT_PREFIX)) return 'Restoration receipts are reserved for verified transition recording.'
   if (key.startsWith(RESTORATION_POLICY_PREFIX)) {

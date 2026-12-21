@@ -75,6 +75,10 @@ export function container(name: string): ContainerClient {
 }
 
 /** Upload a buffer and return { blobPath, sha256, sizeBytes }. */
+export interface BlobVersionReceipt {
+  provider:'azure_blob';origin:string;container:string;objectName:string;versionId:string;etag:string
+  contentSha256:string;sizeBytes:number;verifiedAt:string
+}
 export async function uploadBuffer(opts: {
   container: string
   blobPath: string
@@ -82,14 +86,28 @@ export async function uploadBuffer(opts: {
   contentType: string
   /** Server-issued immutable object keys: refuse an existing blob rather than replace its bytes. */
   createOnly?: boolean
-}): Promise<{ blobPath: string; sha256: string; sizeBytes: number }> {
+  /** Opt-in new-upload custody; never infer or backfill a historical provider version. */
+  confirmVersion?: boolean
+}): Promise<{ blobPath: string; sha256: string; sizeBytes: number;providerReceipt?:BlobVersionReceipt }> {
+  if(opts.confirmVersion&&!opts.createOnly)throw Error('BLOB_VERSION_CUSTODY_REQUIRES_CREATE_ONLY')
   const sha256 = computeSha256(opts.buffer)
   const client = container(opts.container).getBlockBlobClient(opts.blobPath)
-  await client.uploadData(opts.buffer, {
+  const uploaded=await client.uploadData(opts.buffer, {
     blobHTTPHeaders: { blobContentType: opts.contentType },
     ...(opts.createOnly ? { conditions: { ifNoneMatch: '*' } } : {}),
   })
-  return { blobPath: opts.blobPath, sha256, sizeBytes: opts.buffer.length }
+  let providerReceipt:BlobVersionReceipt|undefined
+  if(opts.confirmVersion){
+    if(!uploaded.versionId||!uploaded.etag)throw Error('BLOB_NEW_UPLOAD_VERSION_UNCONFIRMED')
+    const exact=client.withVersion(uploaded.versionId),props=await exact.getProperties()
+    if(props.versionId!==uploaded.versionId||props.etag!==uploaded.etag||props.contentLength!==opts.buffer.length)
+      throw Error('BLOB_NEW_UPLOAD_VERSION_UNCONFIRMED')
+    const observed=await exact.downloadToBuffer(0,opts.buffer.length,{conditions:{ifMatch:uploaded.etag}})
+    if(!observed.equals(opts.buffer)||computeSha256(observed)!==sha256)throw Error('BLOB_NEW_UPLOAD_CONTENT_UNCONFIRMED')
+    providerReceipt={provider:'azure_blob',origin:new URL(client.url).origin,container:opts.container,objectName:opts.blobPath,
+      versionId:uploaded.versionId,etag:uploaded.etag,contentSha256:sha256,sizeBytes:opts.buffer.length,verifiedAt:new Date().toISOString()}
+  }
+  return { blobPath: opts.blobPath, sha256, sizeBytes: opts.buffer.length,...(providerReceipt?{providerReceipt}:{}) }
 }
 
 /** Download blob to a Buffer. */

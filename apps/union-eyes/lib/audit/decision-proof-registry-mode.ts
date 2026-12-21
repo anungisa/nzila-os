@@ -21,3 +21,11 @@ export function proofRecoveryEnabled(): boolean {
   if (value === 'true') return true
   throw new Error('UE_DECISION_PROOF_RECOVERY_ENABLED must be true or false')
 }
+
+/** Durable V2 settlement requires separately applied platform custody storage and governed credentials. */
+export function preparedNarSettlementEnabled(): boolean {
+  const value = process.env.UE_NAR_PREPARED_SETTLEMENT_ENABLED
+  if (value === undefined || value === 'false') return false
+  if (value === 'true') return true
+  throw new Error('UE_NAR_PREPARED_SETTLEMENT_ENABLED must be true or false')
+}
