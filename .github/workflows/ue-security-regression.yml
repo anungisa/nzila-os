@@ -320,7 +320,7 @@ jobs:
           mkdir -p artifacts/oci-writer-fencing
           python3 -I -m compileall -q scripts/oci
           python3 -I scripts/oci/test_writer_fencing.py -v 2>&1 | tee artifacts/oci-writer-fencing/tests.txt
-          grep -E '^Ran 15 tests? in ' artifacts/oci-writer-fencing/tests.txt
+          grep -E '^Ran 18 tests? in ' artifacts/oci-writer-fencing/tests.txt
           grep -Fx 'OK' artifacts/oci-writer-fencing/tests.txt
           printf '%s\n' "$EXPECTED_SHA" > artifacts/oci-writer-fencing/source-sha.txt
       - uses: actions/upload-artifact@v4
