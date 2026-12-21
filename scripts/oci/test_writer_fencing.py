@@ -18,14 +18,14 @@ class FencingTests(unittest.TestCase):
     def setUpClass(cls):
         tmp=tempfile.TemporaryDirectory(prefix="oci-fencing-test-");cls.addClassCleanup(tmp.cleanup)
         cls.root=Path(tmp.name);cls.homes={}
-        for i in range(10):
+        for i in range(11):
             home=cls.root/("key%d"%i);home.mkdir(mode=0o700)
             cls.addClassCleanup(lambda h=home:subprocess.run(["gpgconf","--homedir",str(h),"--kill","all"],capture_output=True))
             cls.gpg(home,"--pinentry-mode","loopback","--passphrase","","--quick-generate-key",
                     "fence%d@example.invalid"%i,"rsa2048","sign","1d")
             key=next(l.split(":")[9] for l in cls.gpg(home,"--with-colons","--list-keys").decode().splitlines() if l.startswith("fpr:"))
             cls.homes[key]=home
-        cls.keys=sorted(cls.homes)[:6];cls.guardians=sorted(cls.homes)[6:];cls.guard=cls.guardians[-1]
+        cls.keys=sorted(cls.homes)[:6];cls.guardians=sorted(cls.homes)[6:10];cls.replacement=sorted(cls.homes)[10];cls.guard=cls.guardians[-1]
         cls.public=b"".join(cls.gpg(cls.homes[k],"--export",k) for k in cls.keys)
     @staticmethod
     def gpg(home,*args):
@@ -102,7 +102,7 @@ class FencingTests(unittest.TestCase):
         self.counter+=1;dest=self.dir/("vote-%d.sig"%self.counter)
         reservation=None
         if self.config["version"]=="2.0.0":reservation=self.reserve_external(path,writer_sig,key)
-        if self.config["version"]=="3.0.0":
+        if self.config["version"] in ("3.0.0","4.0.0"):
             reservation=self.guardian_receipt(path,writer_sig,key,[self.guardian_vote(path,writer_sig,key,g) for g in self.guardians[:3]])
         f.issue_vote(SimpleNamespace(proposal=path,proposal_hash=core.sha(path.read_bytes()),writer_signature=writer_sig,
             voter_store=self.stores[key],voter=key,chain=self.chain,gpg_home=self.homes[key],destination=dest,reservation=reservation),self.policy)
@@ -110,7 +110,7 @@ class FencingTests(unittest.TestCase):
         return dest
     def certify(self,path,writer_sig,votes):
         self.counter+=1;cert=self.dir/("cert-%d.json"%self.counter)
-        reservations=[self.receipts[v] for v in votes] if self.config["version"] in ("2.0.0","3.0.0") else None
+        reservations=[self.receipts[v] for v in votes] if self.config["version"] in ("2.0.0","3.0.0","4.0.0") else None
         f.assemble_certificate(SimpleNamespace(chain=self.chain,proposal=path,proposal_hash=core.sha(path.read_bytes()),
             writer_signature=writer_sig,vote=votes,reservation=reservations,destination=cert),self.policy)
         return cert
@@ -290,6 +290,77 @@ class FencingTests(unittest.TestCase):
         votes=[self.guardian_vote(a,sa,voter,k) for k in self.guardians[1:]]
         receipt=self.guardian_receipt(a,sa,voter,votes)
         self.assertEqual(f.verify_reservation(receipt.read_bytes(),self.policy,core.parse_json(a.read_bytes()),a.read_bytes()),voter)
+
+
+    def membership_fixture(self):
+        self.threshold_guarded();state,_=self.grant()
+        path,ws=self.propose(state,self.writers[0],"write","e"*64)
+        cert=self.certify(path,ws,[self.vote(path,ws,k) for k in self.voters[:3]])
+        state,_=self.commit(cert,state["head"])
+        old=self.policy;previous_chain=self.chain.read_bytes()
+        old_config=self.config_path.read_bytes();old_public=self.public_path.read_bytes()
+        retired=self.guardians[0];new_guardians=sorted(self.guardians[1:]+[self.replacement])
+        public=self.public+b"".join(self.gpg(self.homes[k],"--export",k) for k in new_guardians)
+        config={**self.config,"version":"4.0.0","reservationGuardians":new_guardians,"publicKeysHash":core.sha(public),
+                "previousConfigHash":old.hash,"previousHead":state["head"],"previousSlot":state["slot"],
+                "previousTerm":state["term"],"retiredGuardians":[retired]}
+        new_config=self.dir/"successor-config.json";new_config.write_bytes(core.json_bytes(config))
+        new_public=self.dir/"successor-public.gpg";new_public.write_bytes(public)
+        successor=SimpleNamespace(config=config,hash=core.sha(new_config.read_bytes()),public=public)
+        path,ws=self.propose(state,self.writers[0],"reconfigure",successor.hash,term=state["term"]+1)
+        boundary=self.certify(path,ws,[self.vote(path,ws,k) for k in self.voters[:3]])
+        sealed,result=self.commit(boundary,state["head"]);self.assertTrue(sealed["sealed"])
+        self.assertTrue(result["configurationSealed"])
+        ack=self.dir/"incoming-ack.json"
+        ack.write_bytes(f.transition_ack(old,successor,path.read_bytes(),boundary.read_bytes()))
+        package={"version":"1.0.0","previousConfig":f.encode(old_config),"previousPublic":f.encode(old_public),
+            "previousChain":f.encode(previous_chain),"boundary":f.encode(boundary.read_bytes()),
+            "incomingGuardianVotes":[f.encode(self.sign(ack,k).read_bytes()) for k in new_guardians[:3]],
+            "incomingVoterVotes":[f.encode(self.sign(ack,k).read_bytes()) for k in self.voters[:3]]}
+        proof=self.dir/"transition-package.json";proof.write_bytes(core.json_bytes(package))
+        inputs=SimpleNamespace(config=new_config,config_hash=successor.hash,public_keys=new_public,
+                               transition_package=proof,transition_package_hash=core.sha(proof.read_bytes()))
+        return old,sealed,config,inputs,boundary,retired
+    def test_membership_transition_preserves_history_and_fences_old_guardian(self):
+        old,sealed,config,inputs,boundary,retired=self.membership_fixture()
+        old_path,old_ws=self.propose(sealed,self.writers[0],"write","f"*64)
+        with self.assertRaises(ValueError):self.vote(old_path,old_ws,self.voters[0])
+        self.policy=f.load_config(inputs,PIN);self.config=config
+        self.guardians=config["reservationGuardians"]
+        seed=f.initial(self.policy);self.assertEqual(seed["head"],sealed["head"])
+        self.assertIn("e"*64,seed["operations"]);self.assertFalse(seed["sealed"])
+        self.chain=self.dir/"successor-chain.json";self.chain.write_bytes(core.json_bytes([]))
+        self.sink=self.dir/"successor-sink.sqlite";f.initialize_sink(self.sink,self.policy)
+        for i,k in enumerate(self.voters):
+            path=self.dir/("new-voter%d.sqlite"%i);f.initialize_voter(path,self.policy,k);self.stores[k]=path
+        for i,k in enumerate(self.guardians):
+            path=self.dir/("new-guardian%d.sqlite"%i);f.initialize_reservation_authority(path,self.policy,k);self.guard_stores[k]=path
+        dup,ds=self.propose(seed,self.writers[0],"write","e"*64)
+        with self.assertRaises(ValueError):self.vote(dup,ds,self.voters[0])
+        path,ws=self.propose(seed,self.writers[0],"write","f"*64)
+        with self.assertRaises(ValueError):f.reservation_signer(self.policy,retired)
+        cert=self.certify(path,ws,[self.vote(path,ws,k) for k in self.voters[:3]])
+        final,result=self.commit(cert,seed["head"])
+        self.assertEqual(final["slot"],sealed["slot"]+1);self.assertEqual(final["term"],sealed["term"])
+        self.assertEqual(final["operations"],{"e"*64,"f"*64})
+    def test_membership_transition_missing_joint_approval_or_boundary_refused(self):
+        _,_,_,inputs,_,_=self.membership_fixture()
+        with self.assertRaises(ValueError):f.load_config(SimpleNamespace(config=inputs.config,config_hash=inputs.config_hash,public_keys=inputs.public_keys),PIN)
+        original=core.parse_json(inputs.transition_package.read_bytes())
+        for field in ("incomingGuardianVotes","incomingVoterVotes"):
+            changed={**original,field:original[field][:2]}
+            inputs.transition_package.write_bytes(core.json_bytes(changed));inputs.transition_package_hash=core.sha(inputs.transition_package.read_bytes())
+            with self.assertRaises(ValueError):f.load_config(inputs,PIN)
+        changed={**original,"previousChain":f.encode(core.json_bytes([]))}
+        inputs.transition_package.write_bytes(core.json_bytes(changed));inputs.transition_package_hash=core.sha(inputs.transition_package.read_bytes())
+        with self.assertRaises(ValueError):f.load_config(inputs,PIN)
+    def test_membership_transition_competing_config_and_reintroduced_guard_refused(self):
+        _,_,config,inputs,_,retired=self.membership_fixture()
+        changed={**config,"reservationGuardians":sorted(config["reservationGuardians"][1:]+[retired])}
+        public=self.public+b"".join(self.gpg(self.homes[k],"--export",k) for k in changed["reservationGuardians"])
+        changed["publicKeysHash"]=core.sha(public)
+        inputs.config.write_bytes(core.json_bytes(changed));inputs.config_hash=core.sha(inputs.config.read_bytes());inputs.public_keys.write_bytes(public)
+        with self.assertRaises(ValueError):f.load_config(inputs,PIN)
 
 
 if __name__=="__main__":unittest.main()
