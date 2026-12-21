@@ -24,6 +24,7 @@ MAX_TOTAL=CHUNK*MAX_SEGMENTS
 MAX_INDEX=8*1024*1024
 MAX_FILES=20000
 MAX_TIMESTAMP=256*1024
+MAX_ROLLOVER_DEPTH=8
 
 
 def pin(raw,expected):
@@ -517,7 +518,13 @@ def epoch_package_args(root,checkpoint,package_hash,destination):
     return args
 
 
-def verify_epoch_package(root,checkpoint,package_hash,destination):
+def verify_epoch_package(root,checkpoint,package_hash,destination,depth=0):
+    core.require(type(depth) is int and 0<=depth<=MAX_ROLLOVER_DEPTH)
+    raw=pin(core.read_regular(root/"package.json",core.MAX_CHECKPOINT),package_hash)
+    package=core.parse_json(raw)
+    if type(package) is dict and package.get("purpose")=="oci-rolled-epoch-evidence":
+        core.require(depth<MAX_ROLLOVER_DEPTH)
+        return verify_rolled_package(root,checkpoint,package,destination,depth)
     args=epoch_package_args(root,checkpoint,package_hash,destination)
     q.adjudicate_fork(args,checkpoint,converge=True,activate=True,replay_epoch=True)
     state=journal.inspect(core,destination/"epoch.sqlite",args.epoch_final_publication_hash,q.checkpoint_pin(checkpoint),
@@ -742,12 +749,41 @@ def open_epoch(args,checkpoint):
         return receipt
 
 
-def rollover_epoch(args,checkpoint,replay=False):
-    """Signed first-generation rollover of a completely replayable prior epoch.
+ROLLED_PINS=("previous_package_hash","previous_transport_hash","previous_journal_hash",
+             "rollover_hash","epoch_index_hash","epoch_genesis_hash","epoch_final_publication_hash","epoch_final_policy_hash")
 
-    Source database is an exact signed archival snapshot, not proof of
-    authority by itself. Full original constitutional replay is mandatory.
+
+def verify_rolled_package(root,checkpoint,package,destination,depth):
+    """Reconstruct the parent chain from signed inputs, never from receipts."""
+    core.require(core.exact(package,"version purpose checkpoint pins")
+                 and package["version"]=="1.0.0" and package["purpose"]=="oci-rolled-epoch-evidence"
+                 and package["checkpoint"]==q.checkpoint_pin(checkpoint))
+    pins=package["pins"]
+    core.require(type(pins) is dict and set(pins)==set(ROLLED_PINS) and all(core.digest(x) for x in pins.values()))
+    proof=root/"proofs";required={"rollover.json","rollover-signature-1.sig","rollover-signature-2.sig"}
+    core.require(core.stat.S_ISDIR(proof.lstat().st_mode))
+    names={path.name for path in proof.iterdir()}
+    core.require(names in (required,required|{"rollover-signature-3.sig"}))
+    core.require_directory(proof,names)
+    core.require_directory(root,{"package.json","prior-transport","prior.sqlite","proofs","epoch"})
+    args=SimpleNamespace(**pins,previous_transport=root/"prior-transport",previous_journal=root/"prior.sqlite",
+                    rollover=proof/"rollover.json",rollover_signature=[proof/name for name in sorted(names-{"rollover.json"})],
+                    epoch_transport=root/"epoch",destination=destination)
+    rollover_epoch(args,checkpoint,replay=True,depth=depth)
+    state=journal.inspect(core,destination/"epoch.sqlite",args.epoch_final_publication_hash,q.checkpoint_pin(checkpoint),
+                          args.epoch_final_policy_hash,q.history_commitment)
+    core.require(state.get("epoch")==args.rollover_hash)
+    args.convergence_hash=args.rollover_hash
+    return args,state
+
+
+def rollover_epoch(args,checkpoint,replay=False,depth=0):
+    """Signed bounded storage-generation rollover of a replayable epoch.
+
+    Full recursive constitutional replay is mandatory; the archived database
+    is exact retained evidence, not proof of authority by itself.
     """
+    core.require(type(depth) is int and 0<=depth<MAX_ROLLOVER_DEPTH)
     raw=pin(core.read_regular(args.rollover,core.MAX_CHECKPOINT),args.rollover_hash)
     event=core.parse_json(raw)
     core.require(core.exact(event,"version purpose checkpoint previousEpochHash previousPublicationHash previousGenesisHash previousPackageHash previousTransportHash previousJournalHash newSigningPolicyHash custodyHead historyHash resolutionHash retiredSigningKeys retiredRecoveryKeys keyIdentities mandatesDisposition releaseDisposition exerciseDisposition authorityRef")
@@ -769,7 +805,7 @@ def rollover_epoch(args,checkpoint,replay=False):
         core.write_exclusive(archive,source)
         unpack_segments(SimpleNamespace(transport=args.previous_transport,transport_hash=args.previous_transport_hash,
                                        destination=package),checkpoint)
-        previous,state=verify_epoch_package(package,checkpoint,args.previous_package_hash,root/"prior-verified")
+        previous,state=verify_epoch_package(package,checkpoint,args.previous_package_hash,root/"prior-verified",depth=depth+1)
         core.require(event["previousEpochHash"]==previous.convergence_hash
                      and event["previousPublicationHash"]==previous.epoch_final_publication_hash
                      and event["previousGenesisHash"]==previous.epoch_genesis_hash
@@ -840,7 +876,8 @@ def rollover_epoch(args,checkpoint,replay=False):
                  "priorPublicationCount":state["sequence"],"retirementCarriedForward":True,
                  "priorGrantsImported":False,"priorMandatesImported":False,"priorExercisesImported":False,
                  "priorAuxiliaryRegistersArchivedNotIndependentlyReverified":True,
-                 "sourceReplaced":False,"authorityActivated":False,"repeatRolloverQualified":False}
+                 "sourceReplaced":False,"authorityActivated":False,
+                 "boundedRepeatRolloverSupported":True,"externalGenerationAdoptionVerified":False}
         core.write_exclusive(args.destination/"receipt.json",core.json_bytes(receipt))
     return receipt
 

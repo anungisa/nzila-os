@@ -1601,6 +1601,98 @@ class SignatureTests(unittest.TestCase):
         result=close.rollover_epoch(args,PIN,replay=True)
         self.assertTrue(result["retirementCarriedForward"])
         self.assertTrue((args.destination/"epoch.sqlite").exists())
+    def rolled_package_fixture(self):
+        import shutil
+        close,args,event=self.rollover_fixture();close.rollover_epoch(args,PIN)
+        source=args.destination/"epoch.sqlite"
+        export=SimpleNamespace(publication_store=source,convergence_hash=args.rollover_hash,
+              epoch_genesis_hash=args.epoch_genesis_hash,epoch_final_publication_hash=args.epoch_genesis_hash,
+              epoch_final_policy_hash=event["newSigningPolicyHash"],destination=self.dir/"rolled-epoch-transport")
+        index_hash=q.export_epoch(export,PIN)
+        package=self.dir/"rolled-package";package.mkdir()
+        shutil.copytree(args.previous_transport,package/"prior-transport")
+        shutil.copyfile(args.previous_journal,package/"prior.sqlite")
+        shutil.copytree(export.destination,package/"epoch")
+        proof=package/"proofs";proof.mkdir()
+        shutil.copyfile(args.rollover,proof/"rollover.json")
+        for i,path in enumerate(args.rollover_signature,1):
+            shutil.copyfile(path,proof/("rollover-signature-%d.sig"%i))
+        pins={name:getattr(args,name) for name in ("previous_package_hash","previous_transport_hash","previous_journal_hash","rollover_hash","epoch_genesis_hash")}
+        pins.update(epoch_index_hash=index_hash,epoch_final_publication_hash=export.epoch_final_publication_hash,
+                    epoch_final_policy_hash=export.epoch_final_policy_hash)
+        raw=core.json_bytes({"version":"1.0.0","purpose":"oci-rolled-epoch-evidence","checkpoint":PIN,"pins":pins})
+        (package/"package.json").write_bytes(raw)
+        packed=SimpleNamespace(source=package,destination=self.dir/"rolled-segments")
+        digest=close.pack_segments(packed,PIN)
+        return close,args,event,package,core.sha(raw),packed.destination,digest,source
+    def test_closeout_rolled_package_independent_replay(self):
+        close,args,event,package,package_hash,_,_,source=self.rolled_package_fixture()
+        source.unlink()
+        restored,state=close.verify_epoch_package(package,PIN,package_hash,self.dir/"rolled-restored")
+        self.assertEqual(restored.convergence_hash,args.rollover_hash)
+        self.assertEqual(state["epochKeys"]["retired"],set(event["retiredSigningKeys"]))
+        self.assertEqual(state["sequence"],1)
+        self.assertFalse(core.parse_json((restored.destination/"receipt.json").read_bytes())["authorityActivated"])
+    def test_closeout_repeat_rollover_preserves_retirement(self):
+        import shutil
+        close,first,event,package,package_hash,transport,digest,source=self.rolled_package_fixture()
+        state=q.custody_publication.inspect(core,source,first.epoch_genesis_hash,PIN,event["newSigningPolicyHash"],q.history_commitment)
+        second=SimpleNamespace(previous_transport=transport,previous_transport_hash=digest,previous_package_hash=package_hash,
+                    previous_journal=source,previous_journal_hash=core.sha(source.read_bytes()),
+                    rollover=self.dir/"second-rollover.json",destination=self.dir/"second-rollover",
+                    epoch_genesis=self.dir/"second-genesis")
+        shutil.copytree(package/"epoch"/"0001",second.epoch_genesis)
+        next_event={**event,"previousEpochHash":first.rollover_hash,"previousPublicationHash":first.epoch_genesis_hash,
+                    "previousGenesisHash":first.epoch_genesis_hash,"previousPackageHash":package_hash,
+                    "previousTransportHash":digest,"previousJournalHash":second.previous_journal_hash,
+                    "authorityRef":"second-rollover-minute"}
+        self.sign_rollover(second,next_event)
+        result=close.rollover_epoch(second,PIN)
+        new=q.custody_publication.inspect(core,second.destination/"epoch.sqlite",second.epoch_genesis_hash,PIN,
+                    event["newSigningPolicyHash"],q.history_commitment)
+        self.assertTrue(result["retirementCarriedForward"])
+        self.assertEqual(new["epochKeys"]["retired"],state["epochKeys"]["retired"])
+        self.assertEqual((second.destination/"prior.sqlite").read_bytes(),source.read_bytes())
+        self.assertTrue((second.destination/"prior-verified"/"prior.sqlite").exists())
+    def test_closeout_rolled_package_tampered_prior_archive_refused(self):
+        close,_,_,package,package_hash,_,_,_=self.rolled_package_fixture()
+        (package/"prior.sqlite").write_bytes(b"tampered")
+        destination=self.dir/"tampered-rolled"
+        with self.assertRaises(ValueError):close.verify_epoch_package(package,PIN,package_hash,destination)
+        self.assertFalse(destination.exists())
+    def test_closeout_rolled_package_depth_guard(self):
+        close,_,_,package,package_hash,_,_,_=self.rolled_package_fixture()
+        with self.assertRaises(ValueError):close.verify_epoch_package(package,PIN,package_hash,self.dir/"too-deep",depth=close.MAX_ROLLOVER_DEPTH)
+    def test_closeout_rolled_epoch_encrypted_disclosure(self):
+        close,first,event,package,package_hash,transport,digest,source=self.rolled_package_fixture()
+        home=self.dir/"rolled-recipient";home.mkdir(mode=0o700)
+        self.addCleanup(lambda:subprocess.run(["gpgconf","--homedir",str(home),"--kill","all"],capture_output=True))
+        self.gpg(home,"--pinentry-mode","loopback","--passphrase","","--quick-generate-key","rolled@example.invalid","rsa2048","encr","1d")
+        key=next(line.split(":")[9] for line in self.gpg(home,"--with-colons","--list-keys").decode().splitlines() if line.startswith("fpr:"))
+        public=self.dir/"rolled-recipient.gpg";public.write_bytes(self.gpg(home,"--export",key))
+        grant={"version":"1.0.0","purpose":"oci-epoch-disclosure-authorization","checkpoint":PIN,
+               "epochHash":first.rollover_hash,"publicationHash":first.epoch_genesis_hash,
+               "signingPolicyHash":event["newSigningPolicyHash"],"packageHash":package_hash,"transportHash":digest,
+               "recipientKey":key,"recipientRef":"recipient","purposeRef":"review","authorityRef":"rolled-release",
+               "scope":"complete-epoch-evidence"}
+        path=self.dir/"rolled-grant.json";path.write_bytes(core.json_bytes(grant));grant_hash=core.sha(path.read_bytes())
+        rev={"version":"1.0.0","purpose":"oci-release-revocation-checkpoint","checkpoint":PIN,
+             "publicationHash":first.epoch_genesis_hash,"signingPolicyHash":event["newSigningPolicyHash"],
+             "sequence":1,"previousCheckpointHash":"0"*64,"grants":[grant_hash],"revoked":[]}
+        revpath=self.dir/"rolled-revocation.json";revpath.write_bytes(core.json_bytes(rev))
+        args=SimpleNamespace(transport=transport,transport_hash=digest,package_hash=package_hash,
+                grant=path,grant_hash=grant_hash,grant_signature=self.sign_convergence_bytes(path,self.keys[9:11],"rolled-release"),
+                revocation=revpath,revocation_hash=core.sha(revpath.read_bytes()),
+                revocation_signature=self.sign_convergence_bytes(revpath,self.keys[9:11],"rolled-registry"),
+                previous_revocation=None,previous_revocation_hash=None,recipient_key=key,recipient_ref="recipient",
+                purpose_ref="review",recipient_public_key=public,destination=self.dir/"rolled-sealed",gpg_home=home)
+        args.sealed_hash=close.seal_epoch(args,PIN);args.sealed=args.destination
+        args.current_revocation_hash=args.revocation_hash;args.revocation_updates=None
+        args.destination=self.dir/"rolled-open"
+        result=close.open_epoch(args,PIN)
+        self.assertTrue(result["currentPinnedDispositionVerified"])
+        self.assertEqual(result["epochHash"],first.rollover_hash)
+        self.assertTrue((args.destination/"verified"/"prior.sqlite").exists())
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()

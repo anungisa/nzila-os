@@ -630,3 +630,8 @@ At d2c5f224 all seven jobs passed (440 targeted OCI tests; run 50706177868). Add
 ## Storage-generation rollover candidate
 
 At 396dfb84 six jobs including 165-case signature suite passed at preparation; inherited UI contract pending. Added signed first-generation rollover from a fully replayed original epoch with pinned exact prior database, complete archived proof, retirement/identity continuity, separate signed genesis and fresh bounded journal. Prior grants/mandates/exercises invalidated in the new candidate, archived rather than destroyed. Five additional cases (452 targeted inventory). Repeat rollover, rolled-epoch sealed disclosure, external activation, auxiliary archive verification and live replica switch remain open. No production change or waiver.
+
+
+## Multi-generation constitutional replay and disclosure
+
+Added exact rolled-epoch package profile, bounded recursive verification to original fork convergence, second rollover and same recipient-bound seal/open path including independently pinned current revocation. Five additional integration cases (457 targeted inventory). Eight-generation recursive bound and existing segment/byte limits intentionally enforced. No claim of unlimited rollover, historical auxiliary registry acceptance, external freshness, or live replica activation. Prior exact-head CI was still running at preparation; confirm before reporting qualification.
