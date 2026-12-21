@@ -2604,7 +2604,7 @@ class SignatureTests(unittest.TestCase):
         args.exercise_id=core.sha(b"independent-synthetic-exercise-id");args.exercise_ref="offline-exercise-1"
         args.destination=self.dir/"recovery-exercise"
         return close,args,panel,incoming
-    def test_reconverged_actual_archive_exercise_and_dual_review(self):
+    def reviewed_recovery_fixture(self):
         close,args,panel,incoming=self.reconverged_archive_fixture()
         result=close.reconverged_recovery_exercise(args,PIN)
         self.assertEqual(result["verifiedPairCount"],3);self.assertTrue(result["actualDecryptionVerified"])
@@ -2623,6 +2623,38 @@ class SignatureTests(unittest.TestCase):
         self.assertEqual(reviewed["exerciseHash"],result["exerciseHash"])
         self.assertFalse(reviewed["independentHumanCustodyVerified"])
         self.assertFalse(reviewed["externalAuthorityActivated"])
+        return close,args,reviewed
+    def test_reconverged_actual_archive_exercise_and_dual_review(self):
+        self.reviewed_recovery_fixture()
+    def test_portable_reconverged_recovery_after_source_loss(self):
+        import shutil
+        close,args,reviewed=self.reviewed_recovery_fixture()
+        args.destination=self.dir/"portable-recovery"
+        result=close.export_reconverged_recovery(args,PIN)
+        package=args.destination
+        pins=self.dir/"independent-pins.json";pins.write_bytes(core.json_bytes(close.recovery_package_pins(args)))
+        self.assertEqual(result["pinsHash"],core.sha(pins.read_bytes()))
+        # Only referenced proof material and ciphertexts survive; no sender
+        # SQLite or success receipt is required or present in the transport.
+        self.assertFalse(any(p.name.endswith(".sqlite") or p.name=="receipt.json" for p in package.rglob("*")))
+        for path in (args.transport,args.evidence_vault,args.epoch_genesis,args.archive):
+            shutil.rmtree(path)
+        args.witness.unlink()
+        replay=SimpleNamespace(recovery_package=package,recovery_package_hash=result["packageHash"],
+            expected_pins=pins,expected_pins_hash=result["pinsHash"],recovery_home=args.recovery_home,
+            destination=self.dir/"portable-recovery-replayed")
+        receipt=close.replay_reconverged_recovery(replay,PIN)
+        self.assertTrue(receipt["portableRecoveryReplayVerified"])
+        self.assertEqual(receipt["exerciseHash"],reviewed["exerciseHash"])
+        self.assertFalse(receipt["writeAuthorityGranted"])
+        # An attacker can recompute a package hash but cannot substitute the
+        # independent trust anchors, even before any GnuPG work.
+        manifest=package/"package.json";index=core.parse_json(manifest.read_bytes())
+        index["pins"]["exercise_report_hash"]="d"*64
+        manifest.write_bytes(core.json_bytes(index));replay.recovery_package_hash=core.sha(manifest.read_bytes())
+        replay.destination=self.dir/"forged-portable-recovery"
+        with self.assertRaises(ValueError):close.replay_reconverged_recovery(replay,PIN)
+        self.assertFalse(replay.destination.exists())
     def test_reconverged_archive_changed_ciphertext_refused(self):
         close,args,_,_=self.reconverged_archive_fixture()
         path=args.archive/"pair-1.gpg";path.write_bytes(path.read_bytes()+b"changed")
