@@ -15,7 +15,8 @@ permissions:
 
 concurrency:
   group: ue-security-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Preserve in-flight exact-head qualification evidence when a candidate advances.
+  cancel-in-progress: false
 
 jobs:
   r51-r54:
@@ -263,7 +264,7 @@ jobs:
           mkdir -p artifacts/oci-custody-signatures
           python3 -I -m compileall -q scripts/oci
           python3 -I scripts/oci/test_custody_signatures.py -v 2>&1 | tee artifacts/oci-custody-signatures/tests.txt
-          grep -E '^Ran 232 tests? in ' artifacts/oci-custody-signatures/tests.txt
+          grep -E '^Ran 234 tests? in ' artifacts/oci-custody-signatures/tests.txt
           grep -Fx 'OK' artifacts/oci-custody-signatures/tests.txt
           printf '%s\n' "$EXPECTED_SHA" > artifacts/oci-custody-signatures/source-sha.txt
       - uses: actions/upload-artifact@v4
@@ -271,6 +272,39 @@ jobs:
         with:
           name: oci-custody-signatures-${{ github.event.pull_request.head.sha || github.sha }}
           path: artifacts/oci-custody-signatures/
+          if-no-files-found: warn
+          retention-days: 30
+
+  oci-portable-recovery-depth:
+    name: OCI portable recovery depth ${{ matrix.depth }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        depth: [3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Execute full portable recovery at assigned depth
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          DEPTH: ${{ matrix.depth }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          mkdir -p artifacts/oci-portable-recovery-depth
+          python3 -I scripts/oci/test_portable_recovery_depth.py "DeepRecoveryTests.test_depth_$DEPTH" -v 2>&1 | tee artifacts/oci-portable-recovery-depth/tests.txt
+          grep -E '^Ran 1 test in ' artifacts/oci-portable-recovery-depth/tests.txt
+          grep -Fx 'OK' artifacts/oci-portable-recovery-depth/tests.txt
+          printf '%s\n' "$EXPECTED_SHA" > artifacts/oci-portable-recovery-depth/source-sha.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oci-portable-recovery-depth-${{ matrix.depth }}-${{ github.event.pull_request.head.sha || github.sha }}
+          path: artifacts/oci-portable-recovery-depth/
           if-no-files-found: warn
           retention-days: 30
 
@@ -320,7 +354,7 @@ jobs:
           mkdir -p artifacts/oci-writer-fencing
           python3 -I -m compileall -q scripts/oci
           python3 -I scripts/oci/test_writer_fencing.py -v 2>&1 | tee artifacts/oci-writer-fencing/tests.txt
-          grep -E '^Ran 18 tests? in ' artifacts/oci-writer-fencing/tests.txt
+          grep -E '^Ran 33 tests? in ' artifacts/oci-writer-fencing/tests.txt
           grep -Fx 'OK' artifacts/oci-writer-fencing/tests.txt
           printf '%s\n' "$EXPECTED_SHA" > artifacts/oci-writer-fencing/source-sha.txt
       - uses: actions/upload-artifact@v4

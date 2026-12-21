@@ -65,6 +65,53 @@ class SignatureTests(unittest.TestCase):
     def verify(self,recovery=None):
         return q.custody_signatures.verify(core,q.fingerprint,q.checkpoint_pin,self.args,PIN,
                                           RECOVERY if recovery is None else recovery)
+    def test_recursive_workspace_is_flat_private_and_same_filesystem(self):
+        import os
+        import sqlite3
+        from contextlib import ExitStack
+        from unittest.mock import patch
+        paths=[]
+        output=self.dir/"workspace-output";output.mkdir(mode=0o700)
+        # A deeply nested replay is allowed to publish only to its own
+        # requested output; the next staging workspace is a sibling, not
+        # a descendant of the increasingly long intermediate paths.
+        with ExitStack() as stack:
+            root=Path(stack.enter_context(q.private_workspace(output)))
+            paths.append(root)
+            previous=root
+            for _ in range(32):
+                parent=previous/("intermediate-"+"x"*48);parent.mkdir(mode=0o700)
+                current=Path(stack.enter_context(q.private_workspace(parent)))
+                paths.append(current)
+                self.assertEqual(current.parent,root)
+                self.assertEqual(current.stat().st_dev,output.stat().st_dev)
+                self.assertEqual(current.stat().st_mode&0o777,0o700)
+                self.assertLess(len(os.fsencode(current/"journal.sqlite")),256)
+                store=current/"journal.sqlite"
+                conn=sqlite3.connect(store)
+                try:
+                    conn.execute("CREATE TABLE evidence (value TEXT)")
+                    conn.execute("INSERT INTO evidence VALUES ('retained')")
+                    conn.commit()
+                finally:conn.close()
+                target=parent/"published.sqlite"
+                os.link(store,target)
+                self.assertEqual(store.stat().st_ino,target.stat().st_ino)
+                with self.assertRaises(FileExistsError):os.link(store,target)
+                previous=current
+            independent=self.dir/"independent-output";independent.mkdir()
+            with q.private_workspace(independent) as directory:
+                self.assertEqual(Path(directory).parent,independent)
+            self.assertEqual(q._workspace_root.get(),root)
+        self.assertTrue(all(not path.exists() for path in paths))
+        self.assertIsNone(q._workspace_root.get())
+        with self.assertRaises(RuntimeError):
+            with q.private_workspace(output) as directory:
+                failed=Path(directory)
+                raise RuntimeError("synthetic failed replay")
+        self.assertFalse(failed.exists())
+        self.assertIsNone(q._workspace_root.get())
+
     def test_two_distinct_authorized_signatures(self):
         self.sign(self.keys[:2]);result=self.verify()
         self.assertEqual(result["verifiedSignatureCount"],2)
@@ -2308,6 +2355,104 @@ class SignatureTests(unittest.TestCase):
                   "authorityRef":"second-succession","scope":"fresh-read-only-witness"}
         self.sign_successor_boundary(args,boundary,panel,prefix="second-boundary")
         return close,args
+    def deep_successor_fixture(self,depth):
+        """Build a fresh routing-only succession for every requested generation."""
+        import base64
+        close,parent=self.recursive_successor_fixture()
+        self.assertTrue(2<=depth<=close.MAX_SUCCESSION_DEPTH)
+        # The first successor's preserved conflict is the same divergent
+        # route throughout this fixture. Each new observation must be
+        # authenticated by its own freshly admitted replica.
+        root=parent.predecessor
+        competing=core.parse_json((root.successor_transport/"conflict"/"observation.json").read_bytes())
+        for generation in range(3,depth+1):
+            prefix="deep-successor-%d"%generation
+            close.create_successor_witness(parent,PIN)
+            parent.successor_witness=parent.destination/"successor.sqlite"
+            parent.successor_head_hash=parent.genesis_observation_hash
+            selected=core.parse_json(parent.genesis_observation.read_bytes())
+            event={**competing,"sequence":2,"previousWitnessHash":parent.genesis_observation_hash,
+                   "replicaKey":selected["replicaKey"],"replicaRef":selected["replicaRef"],
+                   "replicaPublicHash":selected["replicaPublicHash"]}
+            inputs=SimpleNamespace(**{**vars(parent),"witness":parent.successor_witness,
+                "expected_witness_hash":parent.successor_head_hash,"expected_succession_hash":parent.succession_hash,
+                "replica_public":parent.genesis_replica_public,"observation":self.dir/(prefix+"-conflict.json"),
+                "governance_proof":self.dir/(prefix+"-conflict-proof.json"),
+                "replica_signature":self.dir/(prefix+"-conflict.sig")})
+            inputs.package=parent.evidence_vault/"packages"/event["packageHash"]
+            inputs.route=parent.evidence_vault/"routes"/(event["routeHash"]+".json")
+            for field,name in (("package_hash","packageHash"),("route_hash","routeHash"),
+                               ("root_epoch_hash","rootEpochHash"),("root_genesis_hash","rootGenesisHash"),
+                               ("epoch_hash","epochHash"),("epoch_genesis_hash","epochGenesisHash"),
+                               ("publication_hash","publicationHash"),("signing_policy_hash","signingPolicyHash"),
+                               ("switch_hash","switchHash")):
+                setattr(inputs,field,event[name])
+            verified={};close.verify_route_bytes(inputs,PIN,inputs.route.read_bytes(),history_out=verified)
+            self.sign_observation(inputs,event,verified)
+            close.replica_observation(inputs,PIN,quarantine=True)
+            parent.successor_conflict_hash=inputs.observation_hash
+            parent.destination=self.dir/(prefix+"-predecessor-transport")
+            result=close.export_successor_witness(parent,PIN)
+            parent.successor_transport=parent.destination;parent.successor_transport_hash=result["transportHash"]
+            rows,conflict,_=close.successor_snapshot(parent,PIN,parent.successor_witness)
+            self.assertIsNotNone(conflict)
+            child=SimpleNamespace(**{**vars(parent),"predecessor":parent,
+                "expected_witness_hash":parent.successor_head_hash,
+                "expected_conflict_hash":parent.successor_conflict_hash,
+                "transport":parent.successor_transport,"transport_hash":parent.successor_transport_hash,
+                "decision":self.dir/(prefix+"-decision.json"),"mandate_ref":prefix+"-mandate"})
+            facts,_,_=close.adjudication_facts(child,PIN,rows,conflict,self.dir)
+            self.assertEqual(facts["classification"],"routing-only")
+            inherited,excluded=close.successor_exclusions(parent.successor_witness,PIN,parent.succession_hash)
+            panel=self.independent_replica_panel(child,prefix=prefix+"-panel")
+            decision={"version":"2.0.0","purpose":"oci-successor-conflict-adjudication","checkpoint":PIN,
+                      "witnessHash":child.expected_witness_hash,"conflictHash":child.expected_conflict_hash,
+                      "witnessTransportHash":child.transport_hash,"predecessorSuccessionHash":parent.succession_hash,
+                      "adjudicatorPolicyHash":child.adjudicator_policy_hash,"mandateRef":child.mandate_ref,
+                      "incidentRef":prefix+"-incident","authorityRef":prefix+"-minute",**facts,
+                      "inheritedExcludedKeys":sorted(excluded),"selectedObservationHash":rows[-1][0],
+                      "replicaDisposition":"invalidate-all-prior-admissions","scope":"historical-selection-only"}
+            self.sign_replica_adjudication(child,decision,panel,prefix=prefix+"-decision")
+            home=self.dir/(prefix+"-replica-home");home.mkdir(mode=0o700)
+            self.addCleanup(lambda h=home:subprocess.run(["gpgconf","--homedir",str(h),"--kill","all"],capture_output=True))
+            self.gpg(home,"--pinentry-mode","loopback","--passphrase","","--quick-generate-key",
+                     prefix+"@example.invalid","rsa2048","sign","1d")
+            key=next(line.split(":")[9] for line in self.gpg(home,"--with-colons","--list-keys").decode().splitlines() if line.startswith("fpr:"))
+            self.homes={**self.homes,key:home}
+            child.genesis_replica_public=self.dir/(prefix+"-replica.gpg")
+            child.genesis_replica_public.write_bytes(self.gpg(home,"--export",key))
+            genesis={**selected,"sequence":1,"previousWitnessHash":"0"*64,"replicaKey":key,
+                     "replicaRef":prefix,"replicaPublicHash":core.sha(child.genesis_replica_public.read_bytes())}
+            child.genesis_observation=self.dir/(prefix+"-genesis.json")
+            child.genesis_observation.write_bytes(core.json_bytes(genesis))
+            child.genesis_observation_hash=core.sha(child.genesis_observation.read_bytes())
+            encoded=core.parse_json(rows[-1][3])
+            proof=core.parse_json(base64.b64decode(encoded[0]))
+            signatures=self.sign_convergence_bytes(child.genesis_observation,self.keys[9:11],prefix+"-governance")
+            child.genesis_governance_proof=self.dir/(prefix+"-governance.json")
+            child.genesis_governance_proof.write_bytes(core.json_bytes(proof[:2]+[base64.b64encode(path.read_bytes()).decode("ascii") for path in signatures]))
+            child.genesis_replica_signature=self.dir/(prefix+"-replica.sig")
+            self.gpg(home,"--pinentry-mode","loopback","--passphrase","","--local-user",key+"!","--digest-algo","SHA256",
+                     "--output",str(child.genesis_replica_signature),"--detach-sign",str(child.genesis_observation))
+            retired=close.signatures.public_identities(core,base64.b64decode(encoded[1]))
+            boundary={"version":"2.0.0","purpose":"oci-post-adjudication-witness-succession","checkpoint":PIN,
+                      "generation":generation,"predecessorSuccessionHash":parent.succession_hash,
+                      "adjudicationHash":child.decision_hash,"predecessorWitnessHash":child.expected_witness_hash,
+                      "predecessorConflictHash":child.expected_conflict_hash,"predecessorTransportHash":child.transport_hash,
+                      "adjudicatorPolicyHash":child.adjudicator_policy_hash,"selectedObservationHash":rows[-1][0],
+                      "selectedHistoryHash":selected["historyHash"],"selectedRouteHash":selected["routeHash"],
+                      "selectedPackageHash":selected["packageHash"],"selectedPublicationHash":selected["publicationHash"],
+                      "selectedPolicyHash":selected["signingPolicyHash"],"genesisObservationHash":child.genesis_observation_hash,
+                      "retiredReplicaKeys":[selected["replicaKey"]],"retiredReplicaIdentities":[list(row) for row in retired],
+                      "inheritedExcludedKeys":sorted(excluded),"inheritedExcludedIdentities":[list(row) for row in inherited],
+                      "authorityRef":prefix+"-boundary","scope":"fresh-read-only-witness"}
+            child.succession=self.dir/(prefix+"-succession.json")
+            child.destination=self.dir/(prefix+"-dossier")
+            self.sign_successor_boundary(child,boundary,panel,prefix=prefix+"-boundary")
+            self.assertEqual(close.succession_depth(child),generation)
+            parent=child
+        return close,parent
+
     def recursive_manifest(self,args,mode):
         def rel(path):return str(path.relative_to(self.dir))
         nodes=[];current=args
@@ -2378,7 +2523,12 @@ class SignatureTests(unittest.TestCase):
         import base64,shutil
         parent=None
         if recursive:
-            close,parent,_,_,event=self.successor_witness_fixture()
+            if recursive>=2:
+                close,parent=self.deep_successor_fixture(recursive)
+                event=core.parse_json(parent.genesis_observation.read_bytes())
+            else:
+                self.assertEqual(recursive,1)
+                close,parent,_,_,event=self.successor_witness_fixture()
             close.create_successor_witness(parent,PIN)
             parent.successor_witness=parent.destination/"successor.sqlite"
             args=SimpleNamespace(**{**vars(parent),"witness":parent.successor_witness,
@@ -2707,6 +2857,53 @@ class SignatureTests(unittest.TestCase):
         replay.destination=self.dir/"wrong-chain-recovery"
         with self.assertRaises(ValueError):close.replay_reconverged_recovery(replay,PIN)
         self.assertFalse(replay.destination.exists())
+    def test_portable_two_predecessor_recovery_after_source_loss(self):
+        import shutil
+        close,args,reviewed=self.reviewed_recovery_fixture(recursive=2)
+        pins=close.recovery_package_pins(args,PIN)
+        args.destination=self.dir/"two-predecessor-portable-recovery"
+        result=close.export_reconverged_recovery(args,PIN)
+        package=args.destination
+        self.assertEqual(result["predecessorGenerationCount"],2)
+        self.assertFalse(result["rootAdjudicationOnly"])
+        chain=core.parse_json((package/"chain.json").read_bytes())
+        self.assertEqual(len(chain["stages"]),2)
+        self.assertNotEqual(chain["stages"][0]["succession_hash"],chain["stages"][1]["succession_hash"])
+        self.assertFalse(any((p.name.endswith(".sqlite") and p.name!="prior.sqlite") or p.name=="receipt.json" for p in package.rglob("*")))
+        pinfile=self.dir/"two-predecessor-independent-pins.json"
+        pinfile.write_bytes(core.json_bytes(pins))
+        self.assertEqual(core.sha(pinfile.read_bytes()),result["pinsHash"])
+        # Lose the original witness journals, root and successor transports,
+        # content-addressed vault, original encrypted archive and genesis.
+        # Only the exported proof package, independent pins and recovery
+        # key homes are used by the receiving-side replay.
+        node=args.predecessor
+        transports=set();stores=set()
+        while node is not None:
+            transports.add(node.transport);transports.add(node.successor_transport)
+            stores.add(node.successor_witness)
+            node=getattr(node,"predecessor",None)
+        for path in transports|{args.evidence_vault,args.epoch_genesis,args.archive}:
+            shutil.rmtree(path)
+        for path in stores:path.unlink()
+        replay=SimpleNamespace(recovery_package=package,recovery_package_hash=result["packageHash"],
+            expected_pins=pinfile,expected_pins_hash=result["pinsHash"],recovery_home=args.recovery_home,
+            destination=self.dir/"two-predecessor-recovered")
+        receipt=close.replay_reconverged_recovery(replay,PIN)
+        self.assertTrue(receipt["portableRecoveryReplayVerified"])
+        self.assertEqual(receipt["predecessorGenerationCount"],2)
+        self.assertEqual(receipt["exerciseHash"],reviewed["exerciseHash"])
+        self.assertFalse(receipt["writeAuthorityGranted"])
+        # Rehashing a changed manifest cannot replace the independently
+        # retained chain commitment.
+        wrong=core.parse_json(pinfile.read_bytes())
+        wrong["predecessor_chain_hash"]="d"*64
+        pinfile.write_bytes(core.json_bytes(wrong))
+        replay.expected_pins_hash=core.sha(pinfile.read_bytes())
+        replay.destination=self.dir/"two-predecessor-forged-recovery"
+        with self.assertRaises(ValueError):close.replay_reconverged_recovery(replay,PIN)
+        self.assertFalse(replay.destination.exists())
+
     def test_reconverged_archive_changed_ciphertext_refused(self):
         close,args,_,_=self.reconverged_archive_fixture()
         path=args.archive/"pair-1.gpg";path.write_bytes(path.read_bytes()+b"changed")

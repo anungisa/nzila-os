@@ -23,6 +23,7 @@ ZERO="0"*64
 MAX_SLOTS=128
 MAX_CERT=1024*1024
 MAX_CHAIN=32*1024*1024
+MAX_MEMBERSHIP_TRANSITIONS=8
 
 
 def pinned(path,digest,limit):
@@ -31,7 +32,9 @@ def pinned(path,digest,limit):
     return raw
 
 
-def load_config(args,checkpoint,predecessor_only=False):
+def load_config(args,checkpoint,predecessor_only=False,_depth=0,_seen=()):
+    core.require(type(_depth) is int and 0<=_depth<=MAX_MEMBERSHIP_TRANSITIONS
+                 and args.config_hash not in _seen)
     raw=pinned(args.config,args.config_hash,core.MAX_CHECKPOINT)
     config=core.parse_json(raw)
     core.require(type(config) is dict and config.get("version") in ("1.0.0","2.0.0","3.0.0","4.0.0"))
@@ -65,11 +68,12 @@ def load_config(args,checkpoint,predecessor_only=False):
                  and len(sig.identity_owners(core,identities,writers,require_primary=True))==2
                  and len(sig.identity_owners(core,identities,guards,require_primary=True))==len(guards))
     sig.require_separate_identities(core,identities,voters,writers,guards)
-    policy=SimpleNamespace(config=config,hash=args.config_hash,public=public)
+    policy=SimpleNamespace(config=config,hash=args.config_hash,public=public,
+                           history_identities=identities,membership_generation=0,retired_guardians=(),ancestral_events=())
     proof=getattr(args,"transition_package",None);proof_hash=getattr(args,"transition_package_hash",None)
     if version=="4.0.0":
         core.require(proof is not None and core.digest(proof_hash))
-        policy.seed=verify_membership_transition(args,checkpoint,policy)
+        policy.seed=verify_membership_transition(args,checkpoint,policy,_depth,_seen+(policy.hash,))
     else:core.require(proof is None and proof_hash is None)
     return policy
 
@@ -93,9 +97,10 @@ def proposal(raw,policy,state):
     if p["action"]=="handover":
         core.require(p["writer"]!=state["writer"] and p["term"]==state["term"]+1 and p["operationHash"] is None)
     elif p["action"]=="reconfigure":
-        # First membership transition only. A certified transition is an
-        # irreversible terminal slot of the old configuration.
-        core.require(c["version"]=="3.0.0" and state["term"]>0 and p["writer"]==state["writer"]
+        # Every certified transition is an irreversible terminal slot.
+        core.require(c["version"] in ("3.0.0","4.0.0")
+                     and policy.membership_generation<MAX_MEMBERSHIP_TRANSITIONS
+                     and state["term"]>0 and p["writer"]==state["writer"]
                      and p["term"]==state["term"]+1 and core.digest(p["operationHash"])
                      and p["operationHash"] not in (ZERO,policy.hash))
     else:
@@ -160,9 +165,74 @@ def verify_reservation(raw,policy,p,event,voter=None):
     return record["voter"]
 
 
+def conflict_event(policy,state):
+    core.require(policy.config["version"] in ("3.0.0","4.0.0") and not state["sealed"] and state["slot"]<MAX_SLOTS)
+    return {"version":"1.0.0","purpose":"oci-conflict-recovery","configHash":policy.hash,
+            "epochHash":policy.config["epochHash"],"genesisHash":policy.config["genesisHash"],
+            "exerciseHash":policy.config["exerciseHash"],"slot":state["slot"]+1,"previousHash":state["head"],
+            "term":state["term"]+1,"writer":state["writer"],"action":"conflict-recovery","operationHash":None}
+
+
+def freeze_record(policy,state,guardian,reservations):
+    return {"version":"1.0.0","purpose":"oci-guardian-slot-freeze","configHash":policy.hash,
+            "epochHash":policy.config["epochHash"],"slot":state["slot"]+1,"previousHash":state["head"],
+            "previousTerm":state["term"],"guardian":guardian,"reservations":reservations}
+
+
+def verify_freeze(raw,policy,state):
+    core.require(0<len(raw)<=MAX_CERT)
+    proof=core.parse_json(raw);core.require(core.exact(proof,"version freeze signature") and proof["version"]=="1.0.0")
+    data=decode(proof["freeze"],core.MAX_CHECKPOINT);record=core.parse_json(data)
+    core.require(type(record) is dict and record.get("guardian") in policy.config["reservationGuardians"])
+    reservations=record.get("reservations")
+    core.require(type(reservations) is list and len(reservations)<=4)
+    pairs=[]
+    for row in reservations:
+        core.require(type(row) is list and len(row)==2 and row[0] in policy.config["voters"]
+                     and core.digest(row[1]) and row[1]!=ZERO)
+        pairs.append(tuple(row))
+    core.require(pairs==sorted(set(pairs)) and len({k for k,_ in pairs})==len(pairs)
+                 and record==freeze_record(policy,state,record["guardian"],reservations))
+    with tempfile.TemporaryDirectory(prefix="oci-freeze-proof-") as directory:
+        path=Path(directory)/"guardian.sig";core.write_exclusive(path,decode(proof["signature"],sig.MAX_SIGNATURE))
+        sig._verify_detached(core,policy.public,[record["guardian"]],data,[path],None,1)
+    return record["guardian"],dict(pairs)
+
+
+def conflict_impossible(policy,reports):
+    # All four signed reports are required. For EVERY possible identity of
+    # one Byzantine guardian, treat that guardian as capable of signing ANY
+    # proposal for EVERY voter, regardless of its report. A prior certificate
+    # is possible iff 3 distinct voters could each have 3 guardian signatures.
+    guardians=policy.config["reservationGuardians"];voters=policy.config["voters"]
+    core.require(set(reports)==set(guardians))
+    hashes={digest for values in reports.values() for digest in values.values()}
+    core.require(len(hashes)>=2)  # explicit conflict, not ordinary no-op
+    for faulty in guardians:
+        honest=[reports[g] for g in guardians if g!=faulty]
+        for digest in hashes:
+            possible=sum(sum(row.get(voter)==digest for row in honest)>=2 for voter in voters)
+            core.require(possible<3)
+
+
+def verify_conflict_certificate(cert,policy,state):
+    p=conflict_event(policy,state)
+    core.require(core.exact(cert,"version event freezes") and cert["version"]=="conflict-recovery-1.0.0")
+    event=decode(cert["event"],core.MAX_CHECKPOINT);core.require(event==core.json_bytes(p))
+    proofs=cert["freezes"];core.require(type(proofs) is list and len(proofs)==4)
+    reports={}
+    for item in proofs:
+        guardian,reservations=verify_freeze(decode(item,MAX_CERT),policy,state)
+        core.require(guardian not in reports);reports[guardian]=reservations
+    conflict_impossible(policy,reports)
+    return advance(event,p,state),event,p
+
+
 def verify_certificate(raw,policy,state):
     core.require(0<len(raw)<=MAX_CERT)
     cert=core.parse_json(raw)
+    if type(cert) is dict and cert.get("version")=="conflict-recovery-1.0.0":
+        return verify_conflict_certificate(cert,policy,state)
     guarded=policy.config["version"] in ("2.0.0","3.0.0","4.0.0")
     fields="version proposal writerSignature votes"+(" reservations" if guarded else "")
     core.require(core.exact(cert,fields) and cert["version"]==policy.config["version"])
@@ -204,8 +274,9 @@ def transition_ack(old,successor,event,certificate):
         "epochHash":successor.config["epochHash"],"retiredGuardians":successor.config["retiredGuardians"]})
 
 
-def verify_membership_transition(args,checkpoint,successor):
-    """First v3 -> v4 transition; no implicit reset or trust in sender state."""
+def verify_membership_transition(args,checkpoint,successor,depth=0,seen=()):
+    """Bounded recursive transition; no implicit reset or trust in sender state."""
+    core.require(depth<MAX_MEMBERSHIP_TRANSITIONS)
     c=successor.config
     core.require(core.digest(c["previousConfigHash"]) and c["previousConfigHash"]!=successor.hash
                  and core.digest(c["previousHead"]) and c["previousHead"]!=ZERO
@@ -213,8 +284,11 @@ def verify_membership_transition(args,checkpoint,successor):
                  and type(c["previousTerm"]) is int and 1<=c["previousTerm"]<=c["previousSlot"])
     raw=pinned(args.transition_package,args.transition_package_hash,MAX_CHAIN)
     package=core.parse_json(raw)
-    core.require(core.exact(package,"version previousConfig previousPublic previousChain boundary incomingGuardianVotes incomingVoterVotes")
-                 and package["version"]=="1.0.0")
+    core.require(type(package) is dict and package.get("version") in ("1.0.0","2.0.0"))
+    recursive=package["version"]=="2.0.0"
+    fields="version previousConfig previousPublic previousChain boundary incomingGuardianVotes incomingVoterVotes"
+    if recursive:fields+=" previousTransition previousTransitionHash"
+    core.require(core.exact(package,fields))
     with tempfile.TemporaryDirectory(prefix="oci-membership-replay-") as directory:
         root=Path(directory)
         old_config=decode(package["previousConfig"],core.MAX_CHECKPOINT)
@@ -222,22 +296,38 @@ def verify_membership_transition(args,checkpoint,successor):
         chain=decode(package["previousChain"],MAX_CHAIN)
         for name,data in (("config.json",old_config),("public.gpg",old_public),("chain.json",chain)):
             core.write_exclusive(root/name,data)
-        old=load_config(SimpleNamespace(config=root/"config.json",config_hash=c["previousConfigHash"],
-                        public_keys=root/"public.gpg"),checkpoint,predecessor_only=True)
-        core.require(old.config["version"]=="3.0.0")
+        previous=SimpleNamespace(config=root/"config.json",config_hash=c["previousConfigHash"],public_keys=root/"public.gpg")
+        if recursive:
+            prior=decode(package["previousTransition"],MAX_CHAIN)
+            core.require(core.digest(package["previousTransitionHash"]) and core.sha(prior)==package["previousTransitionHash"])
+            previous.transition_package=root/"previous-transition.json"
+            core.write_exclusive(previous.transition_package,prior)
+            previous.transition_package_hash=package["previousTransitionHash"]
+        old=load_config(previous,checkpoint,predecessor_only=not recursive,_depth=depth+1,_seen=seen)
+        core.require(old.config["version"]==("4.0.0" if recursive else "3.0.0")
+                     and old.membership_generation<MAX_MEMBERSHIP_TRANSITIONS)
         for field in ("checkpoint","epochHash","genesisHash","exerciseHash","voters","writers","threshold","reservationThreshold","scope"):
             core.require(c[field]==old.config[field])
         former=set(old.config["reservationGuardians"]);incoming=set(c["reservationGuardians"])
         removed=former-incoming;added=incoming-former
-        core.require(len(removed)==len(added)==1 and c["retiredGuardians"]==sorted(removed))
-        identities=sig.merge_identities(core,sig.public_identities(core,old.public),sig.public_identities(core,successor.public))
+        retired=set(old.retired_guardians)|removed
+        core.require(len(removed)==len(added)==1 and c["retiredGuardians"]==sorted(retired)
+                     and not retired.intersection(incoming))
+        identities=sig.merge_identities(core,old.history_identities,successor.history_identities)
         sig.require_separate_identities(core,identities,c["retiredGuardians"],c["reservationGuardians"]+c["voters"]+c["writers"])
-        state,_,_=replay_chain(root/"chain.json",old)
+        # Preserve every historical fingerprint/keygrip, including retired
+        # public material not present in the new membership keyring.
+        successor.history_identities=identities
+        successor.retired_guardians=tuple(sorted(retired))
+        successor.membership_generation=old.membership_generation+1
+        state,_,events=replay_chain(root/"chain.json",old)
         core.require(not state["sealed"] and (state["slot"],state["head"],state["term"])==
                      (c["previousSlot"],c["previousHead"],c["previousTerm"]))
         certificate=decode(package["boundary"],MAX_CERT)
         sealed,event,p=verify_certificate(certificate,old,state)
         core.require(sealed["sealed"] and p["action"]=="reconfigure" and p["operationHash"]==successor.hash)
+        successor.ancestral_events=old.ancestral_events+tuple(
+            (old.hash,cert,raw,record) for cert,raw,record in events)+((old.hash,certificate,event,p),)
         acknowledgement=transition_ack(old,successor,event,certificate)
         for name,keys in (("incomingGuardianVotes",c["reservationGuardians"]),("incomingVoterVotes",c["voters"])):
             votes=package[name];core.require(type(votes) is list and len(votes)==3)
@@ -316,6 +406,9 @@ def initialize_reservation_authority(path,policy,guardian=None):
         CREATE TABLE reservations (voter TEXT NOT NULL, slot INTEGER NOT NULL, digest TEXT NOT NULL, raw BLOB NOT NULL, PRIMARY KEY(voter,slot));
         CREATE TRIGGER reservation_no_update BEFORE UPDATE ON reservations BEGIN SELECT RAISE(ABORT,'immutable reservation'); END;
         CREATE TRIGGER reservation_no_delete BEFORE DELETE ON reservations BEGIN SELECT RAISE(ABORT,'immutable reservation'); END;
+        CREATE TABLE freezes (slot INTEGER PRIMARY KEY, digest TEXT NOT NULL, raw BLOB NOT NULL);
+        CREATE TRIGGER freeze_no_update BEFORE UPDATE ON freezes BEGIN SELECT RAISE(ABORT,'immutable freeze'); END;
+        CREATE TRIGGER freeze_no_delete BEFORE DELETE ON freezes BEGIN SELECT RAISE(ABORT,'immutable freeze'); END;
         """)
         seed=initial(policy)
         conn.execute("INSERT INTO authority VALUES(1,?,?,?,?)",(policy.hash,signer,seed["slot"],seed["head"]))
@@ -335,6 +428,7 @@ def reserve_external(path,policy,voter,chain,raw,writer_signature,guardian=None)
         cfg,signer,slot,head=rows[0]
         core.require(cfg==policy.hash and signer==authority
                      and type(slot) is int and 0<=slot<=state["slot"] and heads[slot]==head)
+        core.require(conn.execute("SELECT 1 FROM freezes WHERE slot=?",(p["slot"],)).fetchone() is None)
         existing=conn.execute("SELECT digest,raw FROM reservations WHERE voter=? AND slot=?",(voter,p["slot"])).fetchone()
         if existing is None:
             conn.execute("INSERT INTO reservations VALUES(?,?,?,?)",(voter,p["slot"],core.sha(record),record))
@@ -343,6 +437,60 @@ def reserve_external(path,policy,voter,chain,raw,writer_signature,guardian=None)
         conn.commit()
     finally:conn.close()
     return record
+
+
+def freeze_guardian(args,policy):
+    guardian=reservation_signer(policy,args.guardian)
+    state,heads,_=replay_chain(args.chain,policy);event=conflict_event(policy,state)
+    conn=connect(args.reservation_store)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        rows=conn.execute("SELECT policy,signer,slot,head FROM authority").fetchall()
+        core.require(len(rows)==1)
+        cfg,signer,slot,head=rows[0]
+        core.require(cfg==policy.hash and signer==guardian and type(slot) is int
+                     and 0<=slot<=state["slot"] and heads[slot]==head)
+        reservations=[]
+        for voter,digest,raw in conn.execute("SELECT voter,digest,raw FROM reservations WHERE slot=? ORDER BY voter",(event["slot"],)):
+            record=core.parse_json(raw)
+            core.require(core.sha(raw)==digest and core.exact(record,"version purpose configHash epochHash voter slot previousHash proposalHash term")
+                         and record["version"]=="1.0.0" and record["purpose"]=="oci-fence-reservation"
+                         and record["configHash"]==policy.hash and record["epochHash"]==policy.config["epochHash"]
+                         and record["voter"]==voter and voter in policy.config["voters"] and record["slot"]==event["slot"]
+                         and record["previousHash"]==state["head"] and core.digest(record["proposalHash"])
+                         and record["proposalHash"]!=ZERO)
+            reservations.append([voter,record["proposalHash"]])
+        data=core.json_bytes(freeze_record(policy,state,guardian,reservations))
+        existing=conn.execute("SELECT digest,raw FROM freezes WHERE slot=?",(event["slot"],)).fetchone()
+        if existing is None:conn.execute("INSERT INTO freezes VALUES(?,?,?)",(event["slot"],core.sha(data),data))
+        else:core.require(existing==(core.sha(data),data))
+        conn.execute("UPDATE authority SET slot=?,head=? WHERE singleton=1",(state["slot"],state["head"]))
+        conn.commit()
+    finally:conn.close()
+    # No signature until the immutable freeze is durably committed.
+    core.require(core.stat.S_ISDIR(args.gpg_home.lstat().st_mode))
+    with tempfile.TemporaryDirectory(prefix="oci-guardian-freeze-") as directory:
+        root=Path(directory);record=root/"freeze";signature=root/"freeze.sig";core.write_exclusive(record,data)
+        subprocess.run(["gpg","--no-options","--homedir",str(args.gpg_home.resolve()),"--batch","--no-tty",
+            "--disable-dirmngr","--no-auto-key-retrieve","--no-auto-key-import","--local-user",guardian+"!",
+            "--digest-algo","SHA256","--output",str(signature),"--detach-sign",str(record)],
+            check=True,capture_output=True,timeout=30)
+        proof=core.json_bytes({"version":"1.0.0","freeze":encode(data),
+            "signature":encode(core.read_regular(signature,sig.MAX_SIGNATURE))})
+        verify_freeze(proof,policy,state);core.write_exclusive(args.destination,proof)
+    return {"frozenSlot":event["slot"],"freezeHash":core.sha(proof),"writeAuthorityGranted":False}
+
+
+def assemble_conflict_recovery(args,policy):
+    state,_,_=replay_chain(args.chain,policy)
+    core.require(type(args.freeze) is list and len(args.freeze)==4)
+    event=core.json_bytes(conflict_event(policy,state))
+    cert=core.json_bytes({"version":"conflict-recovery-1.0.0","event":encode(event),
+        "freezes":[encode(core.read_regular(path,MAX_CERT)) for path in args.freeze]})
+    next_state,_,_=verify_certificate(cert,policy,state)
+    core.write_exclusive(args.destination,cert)
+    return {"certificateHash":core.sha(cert),"slot":next_state["slot"],"term":next_state["term"],
+            "historicalReservationsCleared":False,"writeAuthorityGranted":False}
 
 
 def issue_reservation(args,policy):
@@ -482,13 +630,13 @@ def commit_certificate(args,policy):
     finally:conn.close()
     return {"slot":next_state["slot"],"term":next_state["term"],"writer":next_state["writer"],
             "head":next_state["head"],"operationHash":p["operationHash"],"syntheticDigestCommitted":p["action"]=="write",
-            "configurationSealed":next_state["sealed"],
+            "configurationSealed":next_state["sealed"],"membershipGeneration":policy.membership_generation,
             "distributedExclusivityVerified":False,"externalAuthorityActivated":False,"writeAuthorityGranted":False}
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);sub=parser.add_subparsers(dest="mode",required=True)
-    for mode in ("init-voter","init-sink","init-reservation-authority","issue-reservation","init-guardian","issue-guardian-vote","assemble-reservation","issue-vote","assemble-certificate","commit-certificate"):
+    for mode in ("init-voter","init-sink","init-reservation-authority","issue-reservation","init-guardian","issue-guardian-vote","assemble-reservation","issue-vote","assemble-certificate","commit-certificate","freeze-guardian","assemble-conflict-recovery"):
         p=sub.add_parser(mode)
         for name in ("checkpoint","config","public-keys"):p.add_argument("--"+name,type=Path,required=True)
         p.add_argument("--config-hash",required=True)
@@ -496,13 +644,16 @@ def main():
         p.add_argument("--transition-package-hash")
         if mode in ("init-voter","issue-vote","issue-reservation","issue-guardian-vote","assemble-reservation"):p.add_argument("--voter",required=True)
         if mode in ("init-voter","issue-vote"):p.add_argument("--voter-store",type=Path,required=True)
-        if mode in ("init-reservation-authority","issue-reservation","init-guardian","issue-guardian-vote"):p.add_argument("--reservation-store",type=Path,required=True)
-        if mode in ("init-guardian","issue-guardian-vote"):p.add_argument("--guardian",required=True)
+        if mode in ("init-reservation-authority","issue-reservation","init-guardian","issue-guardian-vote","freeze-guardian"):p.add_argument("--reservation-store",type=Path,required=True)
+        if mode in ("init-guardian","issue-guardian-vote","freeze-guardian"):p.add_argument("--guardian",required=True)
         if mode in ("init-sink","commit-certificate"):p.add_argument("--sink",type=Path,required=True)
         if mode in ("issue-vote","assemble-certificate","issue-reservation","issue-guardian-vote","assemble-reservation"):
             for name in ("chain","proposal","writer-signature","destination"):p.add_argument("--"+name,type=Path,required=True)
             p.add_argument("--proposal-hash",required=True)
-        if mode in ("issue-vote","issue-reservation","issue-guardian-vote"):p.add_argument("--gpg-home",type=Path,required=True)
+        if mode in ("issue-vote","issue-reservation","issue-guardian-vote","freeze-guardian"):p.add_argument("--gpg-home",type=Path,required=True)
+        if mode in ("freeze-guardian","assemble-conflict-recovery"):
+            for name in ("chain","destination"):p.add_argument("--"+name,type=Path,required=True)
+        if mode=="assemble-conflict-recovery":p.add_argument("--freeze",type=Path,required=True,action="append")
         if mode=="assemble-reservation":p.add_argument("--guardian-vote",type=Path,required=True,action="append")
         if mode=="issue-vote":p.add_argument("--reservation",type=Path)
         if mode=="assemble-certificate":
@@ -520,7 +671,8 @@ def main():
         elif args.mode=="init-guardian":initialize_reservation_authority(args.reservation_store,policy,args.guardian);result={"initialized":"guardian"}
         else:result={"issue-reservation":issue_reservation,"issue-guardian-vote":issue_guardian_vote,
                      "assemble-reservation":assemble_reservation,"issue-vote":issue_vote,
-                     "assemble-certificate":assemble_certificate,"commit-certificate":commit_certificate}[args.mode](args,policy)
+                     "assemble-certificate":assemble_certificate,"commit-certificate":commit_certificate,
+                     "freeze-guardian":freeze_guardian,"assemble-conflict-recovery":assemble_conflict_recovery}[args.mode](args,policy)
         print(core.json_bytes({"candidateResult":result,"externalAuthorityActivated":False}).decode())
         return 0
     except (OSError,ValueError,TypeError,KeyError,sqlite3.Error,subprocess.SubprocessError):

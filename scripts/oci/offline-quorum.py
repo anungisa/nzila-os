@@ -3,6 +3,8 @@
 import argparse
 import base64
 import binascii
+from contextlib import contextmanager
+from contextvars import ContextVar
 import shutil
 import importlib.util
 from itertools import combinations
@@ -38,6 +40,32 @@ MAX_GENERATION = 1000
 MAX_HISTORY_RECORDS = 1000
 MAX_HISTORY_BYTES = 64 * 1024 * 1024
 CHANGES = ("initialize", "planned_replacement", "compromise_replacement", "full_rotation")
+
+
+# Recursive reconstruction previously nested temporary directories under
+# each intermediate destination. SQLite's VFS path limit can be reached
+# well before the operating system's filesystem path limit. Keep scratch
+# siblings under one private, same-filesystem operation root instead.
+# Never use an unrelated directory, share an operation root across threads,
+# or replace exclusive hard-link publication with overwrite/copy semantics.
+_workspace_root=ContextVar("oci_private_workspace_root",default=None)
+
+
+@contextmanager
+def private_workspace(parent):
+    parent=Path(parent).resolve(strict=True)
+    core.require(parent.is_dir())
+    active=_workspace_root.get()
+    if active is not None and parent.is_relative_to(active):
+        core.require(parent.stat().st_dev==active.stat().st_dev)
+        with tempfile.TemporaryDirectory(prefix="w-",dir=active) as directory:
+            yield directory
+    else:
+        with tempfile.TemporaryDirectory(prefix=".oci-",dir=parent) as directory:
+            root=Path(directory).resolve(strict=True)
+            token=_workspace_root.set(root)
+            try:yield directory
+            finally:_workspace_root.reset(token)
 
 
 def fingerprint(value):
@@ -605,7 +633,7 @@ def replay_publications(args,checkpoint):
         core.require(hashes[:len(existing["hashes"])]==existing["hashes"])
     # Stage privately on the destination filesystem. Atomic no-clobber link
     # only after every event and the final independently pinned state verify.
-    with tempfile.TemporaryDirectory(prefix=".oci-replay-",dir=args.destination.parent) as directory:
+    with private_workspace(args.destination.parent) as directory:
         store=Path(directory)/"journal.sqlite"
         custody_publication.initialize(core,store)
         expected=custody_publication.ZERO
@@ -976,7 +1004,7 @@ def open_release(args,checkpoint,require_revocation=False):
                  and hashes[-1]==args.final_publication_hash)
     # Private staging contains decrypted evidence; caller must use a trusted
     # protected filesystem. No plaintext is published if verification fails.
-    with tempfile.TemporaryDirectory(prefix=".oci-open-",dir=args.destination.parent) as directory:
+    with private_workspace(args.destination.parent) as directory:
         root=Path(directory);transport=root/"transport";transport.mkdir(mode=0o700)
         for name,data in decoded.items():
             path=transport/name;path.parent.mkdir(mode=0o700,parents=True,exist_ok=True);core.write_exclusive(path,data)
@@ -1262,7 +1290,7 @@ def adjudicate_fork(args,checkpoint,converge=False,activate=False,replay_epoch=F
                  and decision["mandateRef"]==args.mandate_ref and core.ref(decision["incidentRef"])
                  and core.ref(decision["authorityRef"]) and type(decision["commonSequence"]) is int
                  and core.digest(decision["commonAnchor"]) and core.digest(decision["selectedPublicationHash"]))
-    with tempfile.TemporaryDirectory(prefix=".oci-fork-",dir=args.destination.parent) as directory:
+    with private_workspace(args.destination.parent) as directory:
         root=Path(directory)
         left=fork_branch(args,checkpoint,"left",root/"left.sqlite")
         right=fork_branch(args,checkpoint,"right",root/"right.sqlite")
