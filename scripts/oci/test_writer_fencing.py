@@ -12,6 +12,8 @@ f=importlib.util.module_from_spec(spec);spec.loader.exec_module(f)
 core=f.core
 program_spec=importlib.util.spec_from_file_location("oci_integrated_program",Path(__file__).resolve().with_name("integrated-programme.py"))
 program=importlib.util.module_from_spec(program_spec);program_spec.loader.exec_module(program)
+witness_spec=importlib.util.spec_from_file_location("oci_anchor_witness",Path(__file__).resolve().with_name("anchor-witness.py"))
+witness=importlib.util.module_from_spec(witness_spec);witness_spec.loader.exec_module(witness)
 PIN={"institutionId":"fictional","workbookId":"workbook","manifestHash":"a"*64,"requiredKinds":["readme"]}
 
 
@@ -586,6 +588,91 @@ class FencingTests(unittest.TestCase):
         self.assertFalse(result["operationalAcceptance"]);self.assertFalse(result["externalExecutionVerified"])
         (evidence/program.EXERCISE_FILES[0]).write_bytes(b"tampered")
         with self.assertRaises(ValueError):program.review_disconnected_evidence(args,PIN,self.policy)
+
+
+    def witness_fixture(self):
+        self.threshold_guarded();self.anchor_fixture(self.policy)
+        self.anchor_history=self.dir/"anchor-history.json";self.anchor_history.write_bytes(core.json_bytes([]))
+        self.witness_stores={}
+        for i,k in enumerate(self.anchor_keys):
+            path=self.dir/("anchor-witness%d.sqlite"%i);witness.initialize_witness(path,self.anchor,k);self.witness_stores[k]=path
+    def witness_vote(self,cert,previous,challenge,key):
+        self.counter+=1;dest=self.dir/("anchor-witness-vote-%d.sig"%self.counter)
+        witness.reserve_anchor(SimpleNamespace(chain=self.chain,anchor_history=self.anchor_history,
+            certificate=cert,certificate_hash=core.sha(cert.read_bytes()),expected_anchor=previous,challenge=challenge,
+            witness=key,witness_store=self.witness_stores[key],gpg_home=self.homes[key],destination=dest),self.policy,self.anchor)
+        return dest
+    def witness_head_vote(self,key,challenge):
+        self.counter+=1;dest=self.dir/("head-witness-vote-%d.sig"%self.counter)
+        witness.attest_head(SimpleNamespace(chain=self.chain,anchor_history=self.anchor_history,challenge=challenge,
+            witness=key,witness_store=self.witness_stores[key],gpg_home=self.homes[key],destination=dest),self.policy,self.anchor)
+        return dest
+    def witness_certified_commit(self,cert,head,previous,challenge,payload=None):
+        self.counter+=1;dest=self.dir/("witness-proof-%d.json"%self.counter)
+        signatures=[self.witness_vote(cert,previous,challenge,k) for k in self.anchor_keys[:3]]
+        args=SimpleNamespace(chain=self.chain,certificate=cert,certificate_hash=core.sha(cert.read_bytes()),
+            expected_anchor=previous,expected_head=head,challenge=challenge,anchor_signature=signatures,
+            destination=dest,resource=self.resource,payload=payload)
+        proof=program.assemble_anchor(args,self.policy,self.anchor)
+        args.anchor_receipt=dest;args.anchor_receipt_hash=proof["anchorHash"]
+        result=self.commit_anchored(args)
+        proofs=core.parse_json(self.anchor_history.read_bytes());proofs.append(f.encode(dest.read_bytes()))
+        self.anchor_history.write_bytes(core.json_bytes(proofs))
+        return result
+    def witness_head_proof(self,challenge,keys=None):
+        keys=self.anchor_keys[:3] if keys is None else keys
+        votes=[self.witness_head_vote(k,challenge) for k in keys]
+        self.counter+=1;path=self.dir/("latest-head-%d.json"%self.counter)
+        result=witness.assemble_head(SimpleNamespace(chain=self.chain,anchor_history=self.anchor_history,
+            challenge=challenge,witness_signature=votes,destination=path),self.policy,self.anchor)
+        return SimpleNamespace(resource=self.resource,head_proof=path,head_proof_hash=result["headProofHash"],challenge=challenge)
+    def witness_first_cert(self):
+        path,ws=self.propose(f.initial(),self.writers[0],"handover")
+        return self.certify(path,ws,[self.vote(path,ws,k) for k in self.voters[:3]])
+    def test_witness_durable_reservation_and_pending_head_refusal(self):
+        self.witness_fixture();cert=self.witness_first_cert();key=self.anchor_keys[0]
+        vote=self.witness_vote(cert,f.ZERO,"1"*64,key)
+        retry=self.witness_vote(cert,f.ZERO,"1"*64,key)
+        self.assertTrue(vote.exists() and retry.exists())
+        with self.assertRaises(ValueError):self.witness_vote(cert,f.ZERO,"2"*64,key)
+        with self.assertRaises(ValueError):self.witness_head_vote(key,"3"*64)
+    def test_witness_monotonic_head_refuses_stale_resource_copy_and_chain(self):
+        import shutil
+        self.witness_fixture()
+        backup=self.dir/"stale-resource.sqlite";shutil.copyfile(self.resource,backup)
+        cert=self.witness_first_cert()
+        result=self.witness_certified_commit(cert,f.ZERO,f.ZERO,"1"*64)
+        args=self.witness_head_proof("2"*64)
+        check=witness.check_resource_head(args,self.policy,self.anchor)
+        self.assertTrue(check["resourceHeadMatched"]);self.assertEqual(check["observedSlot"],1)
+        with self.assertRaises(ValueError):witness.check_resource_head(SimpleNamespace(**{**vars(args),"resource":backup}),self.policy,self.anchor)
+        self.chain.write_bytes(core.json_bytes([]));self.anchor_history.write_bytes(core.json_bytes([]))
+        for key in self.anchor_keys[:3]:
+            with self.assertRaises(ValueError):self.witness_head_vote(key,"3"*64)
+    def test_witness_head_challenge_replay_and_quorum_substitution_refused(self):
+        self.witness_fixture();cert=self.witness_first_cert()
+        old=self.witness_head_proof("1"*64)
+        result=self.witness_certified_commit(cert,f.ZERO,f.ZERO,"2"*64)
+        for key in self.anchor_keys[:3]:
+            with self.assertRaises(ValueError):self.witness_head_vote(key,"1"*64)
+        current=self.witness_head_proof("3"*64)
+        with self.assertRaises(ValueError):witness.check_resource_head(SimpleNamespace(**{**vars(current),"challenge":"4"*64}),self.policy,self.anchor)
+        proof=core.parse_json(current.head_proof.read_bytes());proof["signatures"][2]=proof["signatures"][0]
+        current.head_proof.write_bytes(core.json_bytes(proof));current.head_proof_hash=core.sha(current.head_proof.read_bytes())
+        with self.assertRaises(ValueError):witness.check_resource_head(current,self.policy,self.anchor)
+    def test_witness_one_rollback_cannot_form_conflicting_reservation_quorum(self):
+        import shutil
+        self.witness_fixture();cert=self.witness_first_cert();key=self.anchor_keys[0]
+        backup=self.dir/"witness-backup.sqlite";shutil.copyfile(self.witness_stores[key],backup)
+        first=[self.witness_vote(cert,f.ZERO,"1"*64,k) for k in self.anchor_keys[:3]]
+        shutil.copyfile(backup,self.witness_stores[key])
+        conflicting=[self.witness_vote(cert,f.ZERO,"2"*64,k) for k in (key,self.anchor_keys[3])]
+        for k in self.anchor_keys[1:3]:
+            with self.assertRaises(ValueError):self.witness_vote(cert,f.ZERO,"2"*64,k)
+        args=SimpleNamespace(chain=self.chain,certificate=cert,certificate_hash=core.sha(cert.read_bytes()),
+            expected_anchor=f.ZERO,challenge="2"*64,anchor_signature=conflicting+[conflicting[0]],destination=self.dir/"bad-anchor.json")
+        with self.assertRaises(ValueError):program.assemble_anchor(args,self.policy,self.anchor)
+        self.assertFalse(args.destination.exists())
 
 
 if __name__=="__main__":unittest.main()
