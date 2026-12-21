@@ -65,6 +65,53 @@ class SignatureTests(unittest.TestCase):
     def verify(self,recovery=None):
         return q.custody_signatures.verify(core,q.fingerprint,q.checkpoint_pin,self.args,PIN,
                                           RECOVERY if recovery is None else recovery)
+    def test_recursive_workspace_is_flat_private_and_same_filesystem(self):
+        import os
+        import sqlite3
+        from contextlib import ExitStack
+        from unittest.mock import patch
+        paths=[]
+        output=self.dir/"workspace-output";output.mkdir(mode=0o700)
+        # A deeply nested replay is allowed to publish only to its own
+        # requested output; the next staging workspace is a sibling, not
+        # a descendant of the increasingly long intermediate paths.
+        with ExitStack() as stack:
+            root=Path(stack.enter_context(q.private_workspace(output)))
+            paths.append(root)
+            previous=root
+            for _ in range(32):
+                parent=previous/("intermediate-"+"x"*48);parent.mkdir(mode=0o700)
+                current=Path(stack.enter_context(q.private_workspace(parent)))
+                paths.append(current)
+                self.assertEqual(current.parent,root)
+                self.assertEqual(current.stat().st_dev,output.stat().st_dev)
+                self.assertEqual(current.stat().st_mode&0o777,0o700)
+                self.assertLess(len(os.fsencode(current/"journal.sqlite")),256)
+                store=current/"journal.sqlite"
+                conn=sqlite3.connect(store)
+                try:
+                    conn.execute("CREATE TABLE evidence (value TEXT)")
+                    conn.execute("INSERT INTO evidence VALUES ('retained')")
+                    conn.commit()
+                finally:conn.close()
+                target=parent/"published.sqlite"
+                os.link(store,target)
+                self.assertEqual(store.stat().st_ino,target.stat().st_ino)
+                with self.assertRaises(FileExistsError):os.link(store,target)
+                previous=current
+            independent=self.dir/"independent-output";independent.mkdir()
+            with q.private_workspace(independent) as directory:
+                self.assertEqual(Path(directory).parent,independent)
+            self.assertEqual(q._workspace_root.get(),root)
+        self.assertTrue(all(not path.exists() for path in paths))
+        self.assertIsNone(q._workspace_root.get())
+        with self.assertRaises(RuntimeError):
+            with q.private_workspace(output) as directory:
+                failed=Path(directory)
+                raise RuntimeError("synthetic failed replay")
+        self.assertFalse(failed.exists())
+        self.assertIsNone(q._workspace_root.get())
+
     def test_two_distinct_authorized_signatures(self):
         self.sign(self.keys[:2]);result=self.verify()
         self.assertEqual(result["verifiedSignatureCount"],2)

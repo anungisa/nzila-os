@@ -143,7 +143,7 @@ def replay_exercises(args,checkpoint):
     rows=index["entries"];core.require(type(rows) is list and 0<len(rows)<=1000)
     core.require_directory(args.transport,{"index.json",*["%04d"%i for i in range(1,len(rows)+1)]})
     # Candidate sidecar, deliberately not a mutation of the verified publication journal.
-    with tempfile.TemporaryDirectory(prefix=".oci-exercise-",dir=args.destination.parent) as directory:
+    with q.private_workspace(args.destination.parent) as directory:
         store=Path(directory)/"register.sqlite"
         conn=sqlite3.connect(store)
         try:
@@ -203,7 +203,7 @@ def adopt_exercises(args,checkpoint):
                  and args.previous_exercise_hash!=args.exercise_hash
                  and core.ref(decision["authorityRef"]) and decision["scope"]=="verified-exercise-register-only")
     core.require(type(args.adoption_signature) is list and 2<=len(args.adoption_signature)<=3)
-    with tempfile.TemporaryDirectory(prefix=".oci-exercise-adoption-",dir=args.destination.parent) as directory:
+    with q.private_workspace(args.destination.parent) as directory:
         root=Path(directory);candidate=root/"journal.sqlite";sidecar=root/"register.sqlite"
         source=sqlite3.connect(args.publication_store.resolve().as_uri()+"?mode=ro",uri=True,timeout=10,isolation_level=None)
         try:
@@ -389,7 +389,7 @@ def segment_index(args,checkpoint):
 def unpack_segments(args,checkpoint):
     index,_,known=segment_index(args,checkpoint)
     # Stage every verified file privately; publish a completion marker last.
-    with tempfile.TemporaryDirectory(prefix=".oci-segments-",dir=args.destination.parent) as directory:
+    with q.private_workspace(args.destination.parent) as directory:
         root=Path(directory)
         for name,size,digest,parts in index["files"]:
             path=root/name;path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
@@ -624,7 +624,7 @@ def seal_epoch(args,checkpoint):
     recipient=core.read_regular(args.recipient_public_key,signatures.MAX_KEYRING)
     # All evidence verified from the exact plaintext segments before any
     # ciphertext is published. Private staging is required.
-    with tempfile.TemporaryDirectory(prefix=".oci-epoch-seal-",dir=args.destination.parent) as directory:
+    with q.private_workspace(args.destination.parent) as directory:
         root=Path(directory);package=root/"package"
         unpack_segments(SimpleNamespace(transport=args.transport,transport_hash=args.transport_hash,destination=package),checkpoint)
         epoch,state=verify_epoch_package(package,checkpoint,args.package_hash,root/"verified")
@@ -717,7 +717,7 @@ def open_epoch(args,checkpoint):
     check(index["header"],"header.gpg",MAX_HEADER+1024*1024)
     for i,row in enumerate(rows):check(row,"segment-%06d.bin.gpg"%i,MAX_SEALED_SEGMENT)
     core.require_directory(args.sealed,{"index.json","header.gpg",*[row[0] for row in rows]})
-    with tempfile.TemporaryDirectory(prefix=".oci-epoch-open-",dir=args.destination.parent) as directory:
+    with q.private_workspace(args.destination.parent) as directory:
         root=Path(directory);transport=root/"segments";transport.mkdir(mode=0o700)
         def decrypt(row,limit):
             name,length,digest=row;data=pin(core.read_regular(args.sealed/name,length),digest);core.require(len(data)==length)
@@ -803,7 +803,7 @@ def rollover_epoch(args,checkpoint,replay=False,depth=0):
     for suffix in ("-wal","-shm","-journal"):
         core.require(not Path(str(args.previous_journal)+suffix).exists())
     source=pin(core.read_regular(args.previous_journal,journal.MAX_DB),args.previous_journal_hash)
-    with tempfile.TemporaryDirectory(prefix=".oci-rollover-",dir=args.destination.parent) as directory:
+    with q.private_workspace(args.destination.parent) as directory:
         root=Path(directory);package=root/"prior-package";archive=root/"prior.sqlite"
         core.write_exclusive(archive,source)
         unpack_segments(SimpleNamespace(transport=args.previous_transport,transport_hash=args.previous_transport_hash,
@@ -1118,7 +1118,7 @@ def verify_route_bytes(args,checkpoint,raw,history_out=None):
     rows=index["switches"]
     core.require(type(rows) is list and len(rows)<=MAX_ROLLOVER_DEPTH)
     core.require(all(core.digest(value) for key,value in index.items() if key.endswith("Hash")))
-    with tempfile.TemporaryDirectory(prefix=".oci-route-replay-",dir=args.destination.parent) as directory:
+    with q.private_workspace(args.destination.parent) as directory:
         root=Path(directory)
         terminal,state=verify_epoch_package(args.package,checkpoint,args.package_hash,root/"verified")
         core.require(terminal.convergence_hash==args.epoch_hash and terminal.epoch_genesis_hash==args.epoch_genesis_hash
@@ -1678,7 +1678,7 @@ def export_replica_witness(args,checkpoint):
     index=witness_transport_index(args,checkpoint,rows,conflict)
     raw=core.json_bytes(index);core.require(len(raw)<=MAX_INDEX)
     # Reverify every historical observation, not just the hash chain, before export.
-    with tempfile.TemporaryDirectory(prefix=".oci-witness-export-",dir=args.destination.parent) as directory:
+    with q.private_workspace(args.destination.parent) as directory:
         reconstruct_witness(args,checkpoint,rows,conflict,Path(directory))
         args.destination.mkdir(mode=0o700)
         try:
@@ -1716,7 +1716,7 @@ def replay_replica_witness(args,checkpoint):
         row=read("%04d"%i,descriptor);total+=sum(len(x) for x in row[1:4]);core.require(total<=journal.MAX_DB);rows.append(row)
     conflict=read("conflict",index["conflict"]) if index["conflict"] is not None else None
     core.require(witness_transport_index(args,checkpoint,rows,conflict)==index)
-    with tempfile.TemporaryDirectory(prefix=".oci-witness-replay-",dir=args.destination.parent) as directory:
+    with q.private_workspace(args.destination.parent) as directory:
         store=reconstruct_witness(args,checkpoint,rows,conflict,Path(directory))
         os.link(store,args.destination)
     return {"witnessHead":args.expected_witness_hash,"conflictHash":args.expected_conflict_hash,
@@ -1846,7 +1846,7 @@ def adjudicate_replica_conflict(args,checkpoint,successor_parent=None):
                  and type(decision["commonEntryCount"]) is int
                  and decision["replicaDisposition"]=="invalidate-all-prior-admissions"
                  and decision["scope"]=="historical-selection-only")
-    with tempfile.TemporaryDirectory(prefix=".oci-conflict-adjudication-",dir=args.destination.parent) as directory:
+    with q.private_workspace(args.destination.parent) as directory:
         root=Path(directory);store=root/"quarantined.sqlite"
         # Reconstruct the entire quarantined witness from independently
         # pinned transport plus the original content-addressed vault.
@@ -1952,7 +1952,7 @@ def constitutional_reconvergence(args,checkpoint):
                  and core.ref(event["obligationsReviewRef"]) and core.ref(event["authorityRef"])
                  and event["scope"]=="new-constitution-candidate-only")
     parent=getattr(args,"predecessor",None)
-    with tempfile.TemporaryDirectory(prefix=".oci-constitutional-reconvergence-",dir=args.destination.parent) as directory:
+    with q.private_workspace(args.destination.parent) as directory:
         root=Path(directory);dossier=root/"adjudication";store=dossier/"quarantined.sqlite"
         result=adjudicate_replica_conflict(SimpleNamespace(**{**vars(args),"destination":dossier}),checkpoint,successor_parent=parent)
         core.require(result["classification"]=="constitutional-divergence")
@@ -2034,7 +2034,7 @@ def create_reconverged_epoch(args,checkpoint):
                  and all(boundary[name]=="invalidate-all-prior" for name in (
                      "mandatesDisposition","releaseDisposition","exerciseDisposition","replicaDisposition"))
                  and boundary["scope"]=="staged-genesis-only" and core.ref(boundary["authorityRef"]))
-    with tempfile.TemporaryDirectory(prefix=".oci-reconverged-genesis-",dir=args.destination.parent) as directory:
+    with q.private_workspace(args.destination.parent) as directory:
         root=Path(directory);dossier=root/"reconvergence"
         constitutional_reconvergence(SimpleNamespace(**{**vars(args),"destination":dossier}),checkpoint)
         charter=core.parse_json(pin(core.read_regular(dossier/"charter.json",core.MAX_CHECKPOINT),args.charter_hash))
@@ -2130,7 +2130,7 @@ def reconverged_recovery_exercise(args,checkpoint,review=False):
     core.require(type(args.recovery_home) is list and len(args.recovery_home)==3)
     homes=[path.resolve(strict=True) for path in args.recovery_home]
     core.require(len(set(homes))==3 and all(core.stat.S_ISDIR(path.lstat().st_mode) for path in args.recovery_home))
-    with tempfile.TemporaryDirectory(prefix=".oci-reconverged-recovery-",dir=args.destination.parent) as directory:
+    with q.private_workspace(args.destination.parent) as directory:
         root=Path(directory);dossier=root/"epoch"
         create_reconverged_epoch(SimpleNamespace(**{**vars(args),"destination":dossier}),checkpoint)
         boundary=core.parse_json(pin(core.read_regular(dossier/"epoch-boundary.json",core.MAX_CHECKPOINT),args.epoch_boundary_hash))
@@ -2392,7 +2392,7 @@ def export_reconverged_recovery(args,checkpoint):
     args=attach_constitutional_predecessor(args,checkpoint)
     parent=getattr(args,"predecessor",None)
     pins=recovery_package_pins(args,checkpoint)
-    with tempfile.TemporaryDirectory(prefix=".oci-recovery-export-",dir=args.destination.parent) as directory:
+    with q.private_workspace(args.destination.parent) as directory:
         root=Path(directory);package=root/"package";package.mkdir(mode=0o700)
         recovery_package_tree(args.transport,package/"witness")
         if parent is not None:
@@ -2458,7 +2458,7 @@ def replay_reconverged_recovery(args,checkpoint):
                      and type(row[1]) is int and 0<row[1]<=q.MAX_OUTER and core.digest(row[2]))
         names.append(row[0]);total+=row[1];core.require(total<=MAX_TOTAL)
     core.require(names==sorted(set(names)) and [name for name,_ in tree_files(args.recovery_package)]==sorted(["package.json",*names]))
-    with tempfile.TemporaryDirectory(prefix=".oci-recovery-import-",dir=args.destination.parent) as directory:
+    with q.private_workspace(args.destination.parent) as directory:
         root=Path(directory);package=root/"package";package.mkdir(mode=0o700)
         for name,size,digest in rows:
             actual_size,actual_digest=recovery_package_copy(args.recovery_package/name,package/name)
@@ -2494,7 +2494,7 @@ def create_successor_witness(args,checkpoint):
                  and boundary["predecessorTransportHash"]==args.transport_hash
                  and boundary["adjudicatorPolicyHash"]==args.adjudicator_policy_hash
                  and boundary["genesisObservationHash"]==args.genesis_observation_hash)
-    with tempfile.TemporaryDirectory(prefix=".oci-witness-succession-",dir=args.destination.parent) as directory:
+    with q.private_workspace(args.destination.parent) as directory:
         root=Path(directory);adjudication=root/"adjudication"
         # Do not accept a preexisting receipt as an adjudication proof.
         result=adjudicate_replica_conflict(SimpleNamespace(**{**vars(args),"destination":adjudication}),checkpoint,successor_parent=parent)
@@ -2659,7 +2659,7 @@ def export_successor_witness(args,checkpoint):
     rows,conflict,boundary=successor_snapshot(args,checkpoint,args.successor_witness)
     raw=core.json_bytes(successor_transport_index(args,checkpoint,rows,conflict,boundary[3]))
     core.require(len(raw)<=MAX_INDEX)
-    with tempfile.TemporaryDirectory(prefix=".oci-successor-export-",dir=args.destination.parent) as directory:
+    with q.private_workspace(args.destination.parent) as directory:
         reconstruct_successor_history(args,checkpoint,rows,conflict,boundary[3],Path(directory))
         args.destination.mkdir(mode=0o700)
         try:
@@ -2707,7 +2707,7 @@ def replay_successor_witness(args,checkpoint):
         row=read("%04d"%i,descriptor);total+=sum(len(x) for x in row[1:4]);core.require(total<=journal.MAX_DB);rows.append(row)
     conflict=read("conflict",index["conflict"]) if index["conflict"] is not None else None
     core.require(successor_transport_index(args,checkpoint,rows,conflict,index["successionProofHash"])==index)
-    with tempfile.TemporaryDirectory(prefix=".oci-successor-replay-",dir=args.destination.parent) as directory:
+    with q.private_workspace(args.destination.parent) as directory:
         store=reconstruct_successor_history(args,checkpoint,rows,conflict,index["successionProofHash"],Path(directory))
         os.link(store,args.destination)
     return {"successionHash":args.succession_hash,"witnessHead":args.successor_head_hash,
