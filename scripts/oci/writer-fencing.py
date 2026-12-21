@@ -34,10 +34,11 @@ def pinned(path,digest,limit):
 def load_config(args,checkpoint):
     raw=pinned(args.config,args.config_hash,core.MAX_CHECKPOINT)
     config=core.parse_json(raw)
-    core.require(type(config) is dict and config.get("version") in ("1.0.0","2.0.0"))
-    guarded=config["version"]=="2.0.0"
+    core.require(type(config) is dict and config.get("version") in ("1.0.0","2.0.0","3.0.0"))
+    version=config["version"]
     fields="version purpose checkpoint epochHash genesisHash exerciseHash voters writers publicKeysHash threshold scope"
-    if guarded:fields+=" reservationAuthority"
+    if version=="2.0.0":fields+=" reservationAuthority"
+    if version=="3.0.0":fields+=" reservationGuardians reservationThreshold"
     core.require(core.exact(config,fields)
                  and config["purpose"]=="oci-writer-fencing-policy"
                  and config["scope"]=="synthetic-fencing-only" and config["checkpoint"]==q.checkpoint_pin(checkpoint)
@@ -49,7 +50,12 @@ def load_config(args,checkpoint):
                      and keys==sorted(set(keys)))
     public=pinned(args.public_keys,config["publicKeysHash"],sig.MAX_KEYRING)
     identities=sig.public_identities(core,public)
-    guards=[config["reservationAuthority"]] if guarded else []
+    guards=[config["reservationAuthority"]] if version=="2.0.0" else []
+    if version=="3.0.0":
+        guards=config["reservationGuardians"]
+        core.require(type(guards) is list and len(guards)==4 and all(q.fingerprint(k) for k in guards)
+                     and guards==sorted(set(guards)) and type(config["reservationThreshold"]) is int
+                     and config["reservationThreshold"]==3)
     core.require(all(q.fingerprint(k) for k in guards))
     core.require({owner for owner,_,_ in identities}==set(voters+writers+guards)
                  and len(sig.identity_owners(core,identities,voters,require_primary=True))==4
@@ -113,23 +119,33 @@ def reservation_event(policy,voter,p,raw):
 
 
 def verify_reservation(raw,policy,p,event,voter=None):
-    core.require(policy.config["version"]=="2.0.0" and 0<len(raw)<=MAX_CERT)
+    version=policy.config["version"]
+    core.require(version in ("2.0.0","3.0.0") and 0<len(raw)<=MAX_CERT)
     receipt=core.parse_json(raw)
-    core.require(core.exact(receipt,"version reservation signature") and receipt["version"]=="1.0.0")
+    fields="version reservation "+("signature" if version=="2.0.0" else "signatures")
+    core.require(core.exact(receipt,fields) and receipt["version"]==("1.0.0" if version=="2.0.0" else "2.0.0"))
     data=decode(receipt["reservation"],core.MAX_CHECKPOINT);record=core.parse_json(data)
     core.require(type(record) is dict and record.get("voter") in policy.config["voters"]
                  and (voter is None or record["voter"]==voter)
                  and record==reservation_event(policy,record["voter"],p,event))
     with tempfile.TemporaryDirectory(prefix="oci-fence-reservation-verify-") as d:
-        path=Path(d)/"guard.sig";core.write_exclusive(path,decode(receipt["signature"],sig.MAX_SIGNATURE))
-        sig._verify_detached(core,policy.public,[policy.config["reservationAuthority"]],data,[path],None,1)
+        if version=="2.0.0":
+            path=Path(d)/"guard.sig";core.write_exclusive(path,decode(receipt["signature"],sig.MAX_SIGNATURE))
+            sig._verify_detached(core,policy.public,[policy.config["reservationAuthority"]],data,[path],None,1)
+        else:
+            votes=receipt["signatures"];core.require(type(votes) is list and len(votes)==3)
+            paths=[]
+            for i,value in enumerate(votes):
+                path=Path(d)/("%d.sig"%i);core.write_exclusive(path,decode(value,sig.MAX_SIGNATURE));paths.append(path)
+            actual=sig.verify_detached(core,policy.public,policy.config["reservationGuardians"],data,paths)
+            core.require(len(actual)==3)
     return record["voter"]
 
 
 def verify_certificate(raw,policy,state):
     core.require(0<len(raw)<=MAX_CERT)
     cert=core.parse_json(raw)
-    guarded=policy.config["version"]=="2.0.0"
+    guarded=policy.config["version"] in ("2.0.0","3.0.0")
     fields="version proposal writerSignature votes"+(" reservations" if guarded else "")
     core.require(core.exact(cert,fields) and cert["version"]==policy.config["version"])
     event=decode(cert["proposal"],core.MAX_CHECKPOINT)
@@ -211,8 +227,16 @@ def reserve_vote(path,policy,voter,chain,raw,writer_signature):
     return p["slot"]
 
 
-def initialize_reservation_authority(path,policy):
-    core.require(policy.config["version"]=="2.0.0")
+def reservation_signer(policy,guardian=None):
+    if policy.config["version"]=="2.0.0":
+        core.require(guardian is None)
+        return policy.config["reservationAuthority"]
+    core.require(policy.config["version"]=="3.0.0" and guardian in policy.config["reservationGuardians"])
+    return guardian
+
+
+def initialize_reservation_authority(path,policy,guardian=None):
+    signer=reservation_signer(policy,guardian)
     conn=exclusive_db(path)
     try:
         conn.executescript("""
@@ -223,12 +247,13 @@ def initialize_reservation_authority(path,policy):
         CREATE TRIGGER reservation_no_update BEFORE UPDATE ON reservations BEGIN SELECT RAISE(ABORT,'immutable reservation'); END;
         CREATE TRIGGER reservation_no_delete BEFORE DELETE ON reservations BEGIN SELECT RAISE(ABORT,'immutable reservation'); END;
         """)
-        conn.execute("INSERT INTO authority VALUES(1,?,?,0,?)",(policy.hash,policy.config["reservationAuthority"],ZERO))
+        conn.execute("INSERT INTO authority VALUES(1,?,?,0,?)",(policy.hash,signer,ZERO))
     finally:conn.close()
 
 
-def reserve_external(path,policy,voter,chain,raw,writer_signature):
-    core.require(policy.config["version"]=="2.0.0" and voter in policy.config["voters"])
+def reserve_external(path,policy,voter,chain,raw,writer_signature,guardian=None):
+    authority=reservation_signer(policy,guardian)
+    core.require(voter in policy.config["voters"])
     state,heads,_=replay_chain(chain,policy);p=proposal(raw,policy,state);verify_writer(raw,p,policy,writer_signature)
     record=core.json_bytes(reservation_event(policy,voter,p,raw))
     conn=connect(path)
@@ -237,7 +262,7 @@ def reserve_external(path,policy,voter,chain,raw,writer_signature):
         rows=conn.execute("SELECT policy,signer,slot,head FROM authority").fetchall()
         core.require(len(rows)==1)
         cfg,signer,slot,head=rows[0]
-        core.require(cfg==policy.hash and signer==policy.config["reservationAuthority"]
+        core.require(cfg==policy.hash and signer==authority
                      and type(slot) is int and 0<=slot<=state["slot"] and heads[slot]==head)
         existing=conn.execute("SELECT digest,raw FROM reservations WHERE voter=? AND slot=?",(voter,p["slot"])).fetchone()
         if existing is None:
@@ -250,6 +275,7 @@ def reserve_external(path,policy,voter,chain,raw,writer_signature):
 
 
 def issue_reservation(args,policy):
+    core.require(policy.config["version"]=="2.0.0")
     raw=pinned(args.proposal,args.proposal_hash,core.MAX_CHECKPOINT)
     writer_signature=core.read_regular(args.writer_signature,sig.MAX_SIGNATURE)
     # Separate custody: only this authority may sign a reservation, after
@@ -269,11 +295,44 @@ def issue_reservation(args,policy):
             "externalNonRollbackStorageVerified":False,"writeAuthorityGranted":False}
 
 
+def issue_guardian_vote(args,policy):
+    core.require(policy.config["version"]=="3.0.0")
+    guardian=reservation_signer(policy,args.guardian)
+    raw=pinned(args.proposal,args.proposal_hash,core.MAX_CHECKPOINT)
+    writer_signature=core.read_regular(args.writer_signature,sig.MAX_SIGNATURE)
+    record=reserve_external(args.reservation_store,policy,args.voter,args.chain,raw,writer_signature,guardian)
+    core.require(core.stat.S_ISDIR(args.gpg_home.lstat().st_mode))
+    with tempfile.TemporaryDirectory(prefix="oci-guardian-sign-") as d:
+        root=Path(d);data=root/"reservation";path=root/"guardian.sig";core.write_exclusive(data,record)
+        subprocess.run(["gpg","--no-options","--homedir",str(args.gpg_home.resolve()),"--batch","--no-tty",
+            "--disable-dirmngr","--no-auto-key-retrieve","--no-auto-key-import","--local-user",guardian+"!",
+            "--digest-algo","SHA256","--output",str(path),"--detach-sign",str(data)],check=True,capture_output=True,timeout=30)
+        signature=core.read_regular(path,sig.MAX_SIGNATURE)
+        sig._verify_detached(core,policy.public,[guardian],record,[path],None,1)
+        core.write_exclusive(args.destination,signature)
+    return {"reservationHash":core.sha(record),"guardian":guardian,"externalNonRollbackStorageVerified":False,
+            "writeAuthorityGranted":False}
+
+
+def assemble_reservation(args,policy):
+    core.require(policy.config["version"]=="3.0.0" and args.voter in policy.config["voters"])
+    raw=pinned(args.proposal,args.proposal_hash,core.MAX_CHECKPOINT)
+    state,_,_=replay_chain(args.chain,policy);p=proposal(raw,policy,state)
+    verify_writer(raw,p,policy,core.read_regular(args.writer_signature,sig.MAX_SIGNATURE))
+    record=core.json_bytes(reservation_event(policy,args.voter,p,raw))
+    votes=args.guardian_vote;core.require(type(votes) is list and len(votes)==3)
+    receipt=core.json_bytes({"version":"2.0.0","reservation":encode(record),
+        "signatures":[encode(core.read_regular(path,sig.MAX_SIGNATURE)) for path in votes]})
+    verify_reservation(receipt,policy,p,raw,args.voter)
+    core.write_exclusive(args.destination,receipt)
+    return {"reservationHash":core.sha(receipt),"guardianQuorum":3,"writeAuthorityGranted":False}
+
+
 def issue_vote(args,policy):
     raw=pinned(args.proposal,args.proposal_hash,core.MAX_CHECKPOINT)
     writer_signature=core.read_regular(args.writer_signature,sig.MAX_SIGNATURE)
     receipt=getattr(args,"reservation",None)
-    if policy.config["version"]=="2.0.0":
+    if policy.config["version"] in ("2.0.0","3.0.0"):
         core.require(receipt is not None)
         state,_,_=replay_chain(args.chain,policy);p=proposal(raw,policy,state)
         verify_reservation(core.read_regular(receipt,MAX_CERT),policy,p,raw,args.voter)
@@ -301,7 +360,7 @@ def assemble_certificate(args,policy):
         "writerSignature":encode(core.read_regular(args.writer_signature,sig.MAX_SIGNATURE)),
         "votes":[encode(core.read_regular(path,sig.MAX_SIGNATURE)) for path in args.vote]}
     reservations=getattr(args,"reservation",None)
-    if policy.config["version"]=="2.0.0":
+    if policy.config["version"] in ("2.0.0","3.0.0"):
         core.require(type(reservations) is list and len(reservations)==3)
         payload["reservations"]=[encode(core.read_regular(path,MAX_CERT)) for path in reservations]
     else:core.require(reservations is None)
@@ -357,18 +416,20 @@ def commit_certificate(args,policy):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);sub=parser.add_subparsers(dest="mode",required=True)
-    for mode in ("init-voter","init-sink","init-reservation-authority","issue-reservation","issue-vote","assemble-certificate","commit-certificate"):
+    for mode in ("init-voter","init-sink","init-reservation-authority","issue-reservation","init-guardian","issue-guardian-vote","assemble-reservation","issue-vote","assemble-certificate","commit-certificate"):
         p=sub.add_parser(mode)
         for name in ("checkpoint","config","public-keys"):p.add_argument("--"+name,type=Path,required=True)
         p.add_argument("--config-hash",required=True)
-        if mode in ("init-voter","issue-vote","issue-reservation"):p.add_argument("--voter",required=True)
+        if mode in ("init-voter","issue-vote","issue-reservation","issue-guardian-vote","assemble-reservation"):p.add_argument("--voter",required=True)
         if mode in ("init-voter","issue-vote"):p.add_argument("--voter-store",type=Path,required=True)
-        if mode in ("init-reservation-authority","issue-reservation"):p.add_argument("--reservation-store",type=Path,required=True)
+        if mode in ("init-reservation-authority","issue-reservation","init-guardian","issue-guardian-vote"):p.add_argument("--reservation-store",type=Path,required=True)
+        if mode in ("init-guardian","issue-guardian-vote"):p.add_argument("--guardian",required=True)
         if mode in ("init-sink","commit-certificate"):p.add_argument("--sink",type=Path,required=True)
-        if mode in ("issue-vote","assemble-certificate","issue-reservation"):
+        if mode in ("issue-vote","assemble-certificate","issue-reservation","issue-guardian-vote","assemble-reservation"):
             for name in ("chain","proposal","writer-signature","destination"):p.add_argument("--"+name,type=Path,required=True)
             p.add_argument("--proposal-hash",required=True)
-        if mode in ("issue-vote","issue-reservation"):p.add_argument("--gpg-home",type=Path,required=True)
+        if mode in ("issue-vote","issue-reservation","issue-guardian-vote"):p.add_argument("--gpg-home",type=Path,required=True)
+        if mode=="assemble-reservation":p.add_argument("--guardian-vote",type=Path,required=True,action="append")
         if mode=="issue-vote":p.add_argument("--reservation",type=Path)
         if mode=="assemble-certificate":
             p.add_argument("--vote",type=Path,required=True,action="append")
@@ -382,7 +443,10 @@ def main():
         if args.mode=="init-voter":initialize_voter(args.voter_store,policy,args.voter);result={"initialized":"voter"}
         elif args.mode=="init-sink":initialize_sink(args.sink,policy);result={"initialized":"synthetic-sink"}
         elif args.mode=="init-reservation-authority":initialize_reservation_authority(args.reservation_store,policy);result={"initialized":"reservation-authority"}
-        else:result={"issue-reservation":issue_reservation,"issue-vote":issue_vote,"assemble-certificate":assemble_certificate,"commit-certificate":commit_certificate}[args.mode](args,policy)
+        elif args.mode=="init-guardian":initialize_reservation_authority(args.reservation_store,policy,args.guardian);result={"initialized":"guardian"}
+        else:result={"issue-reservation":issue_reservation,"issue-guardian-vote":issue_guardian_vote,
+                     "assemble-reservation":assemble_reservation,"issue-vote":issue_vote,
+                     "assemble-certificate":assemble_certificate,"commit-certificate":commit_certificate}[args.mode](args,policy)
         print(core.json_bytes({"candidateResult":result,"externalAuthorityActivated":False}).decode())
         return 0
     except (OSError,ValueError,TypeError,KeyError,sqlite3.Error,subprocess.SubprocessError):
