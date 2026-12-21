@@ -22,7 +22,7 @@ class FencingTests(unittest.TestCase):
     def setUpClass(cls):
         tmp=tempfile.TemporaryDirectory(prefix="oci-fencing-test-");cls.addClassCleanup(tmp.cleanup)
         cls.root=Path(tmp.name);cls.homes={}
-        for i in range(19):
+        for i in range(25):
             home=cls.root/("key%d"%i);home.mkdir(mode=0o700)
             cls.addClassCleanup(lambda h=home:subprocess.run(["gpgconf","--homedir",str(h),"--kill","all"],capture_output=True))
             cls.gpg(home,"--pinentry-mode","loopback","--passphrase","","--quick-generate-key",
@@ -31,6 +31,7 @@ class FencingTests(unittest.TestCase):
             cls.homes[key]=home
         cls.keys=sorted(cls.homes)[:6];cls.guardians=sorted(cls.homes)[6:10];cls.replacement=sorted(cls.homes)[10];cls.replacement2=sorted(cls.homes)[11];cls.guard=cls.guardians[-1]
         cls.anchor_keys=sorted(cls.homes)[12:16];cls.review_keys=sorted(cls.homes)[16:19]
+        cls.deep_replacements=sorted(cls.homes)[19:25]
         cls.public=b"".join(cls.gpg(cls.homes[k],"--export",k) for k in cls.keys)
     @staticmethod
     def gpg(home,*args):
@@ -425,6 +426,65 @@ class FencingTests(unittest.TestCase):
     def test_recursive_membership_signed_retirement_omission_refused(self):
         _,inputs,_,_,_=self.recursive_membership_fixture(omit_retirement=True)
         with self.assertRaises(ValueError):f.load_config(inputs,PIN)
+    def next_membership_fixture(self,prior,replacement,label):
+        old=self.policy;state,_,_=f.replay_chain(self.chain,old)
+        previous_chain=self.chain.read_bytes()
+        retired=self.guardians[0];new_guardians=sorted(self.guardians[1:]+[replacement])
+        public=self.public+b"".join(self.gpg(self.homes[k],"--export",k) for k in new_guardians)
+        config={**self.config,"version":"4.0.0","reservationGuardians":new_guardians,"publicKeysHash":core.sha(public),
+                "previousConfigHash":old.hash,"previousHead":state["head"],"previousSlot":state["slot"],
+                "previousTerm":state["term"],"retiredGuardians":sorted(set(old.retired_guardians)|{retired})}
+        new_config=self.dir/(label+"-config.json");new_config.write_bytes(core.json_bytes(config))
+        new_public=self.dir/(label+"-public.gpg");new_public.write_bytes(public)
+        successor=SimpleNamespace(config=config,hash=core.sha(new_config.read_bytes()),public=public)
+        path,ws=self.propose(state,self.writers[0],"reconfigure",successor.hash,term=state["term"]+1)
+        boundary=self.certify(path,ws,[self.vote(path,ws,k) for k in self.voters[:3]])
+        sealed,result=self.commit(boundary,state["head"])
+        self.assertTrue(result["configurationSealed"])
+        ack=self.dir/(label+"-ack.json");ack.write_bytes(f.transition_ack(old,successor,path.read_bytes(),boundary.read_bytes()))
+        previous_proof=prior.transition_package.read_bytes()
+        package={"version":"2.0.0","previousConfig":f.encode(prior.config.read_bytes()),
+            "previousPublic":f.encode(prior.public_keys.read_bytes()),"previousChain":f.encode(previous_chain),
+            "previousTransition":f.encode(previous_proof),"previousTransitionHash":core.sha(previous_proof),
+            "boundary":f.encode(boundary.read_bytes()),
+            "incomingGuardianVotes":[f.encode(self.sign(ack,k).read_bytes()) for k in new_guardians[:3]],
+            "incomingVoterVotes":[f.encode(self.sign(ack,k).read_bytes()) for k in self.voters[:3]]}
+        proof=self.dir/(label+"-transition.json");proof.write_bytes(core.json_bytes(package))
+        inputs=SimpleNamespace(config=new_config,config_hash=successor.hash,public_keys=new_public,
+                               transition_package=proof,transition_package_hash=core.sha(proof.read_bytes()))
+        return config,inputs,sealed,retired
+    def test_membership_all_eight_generations_and_ceiling(self):
+        config,inputs,sealed,first,second=self.recursive_membership_fixture()
+        seed=self.activate_candidate_fixture(inputs,config,"depth-2")
+        retired={first,second}
+        self.assertEqual(seed["operations"],{"e"*64,"f"*64})
+        for generation,replacement in enumerate(self.deep_replacements,3):
+            with self.subTest(generation=generation):
+                config,inputs,sealed,key=self.next_membership_fixture(inputs,replacement,"boundary-%d"%generation)
+                retired.add(key)
+                seed=self.activate_candidate_fixture(inputs,config,"depth-%d"%generation)
+                self.assertEqual(self.policy.membership_generation,generation)
+                self.assertEqual(set(self.policy.retired_guardians),retired)
+                self.assertEqual(seed["operations"],{"e"*64,"f"*64})
+                self.assertEqual(seed["head"],sealed["head"])
+                self.assertEqual(seed["slot"],sealed["slot"])
+                self.assertEqual(seed["term"],sealed["term"])
+                self.assertEqual(len(self.policy.ancestral_events),seed["slot"])
+                for key in retired:
+                    with self.assertRaises(ValueError):f.reservation_signer(self.policy,key)
+        self.assertEqual(self.policy.membership_generation,f.MAX_MEMBERSHIP_TRANSITIONS)
+        self.assertEqual(len(retired),8)
+        # The bound prevents a ninth transition without preventing an ordinary
+        # authorized synthetic operation under the final verified membership.
+        path,ws=self.propose(seed,self.writers[0],"reconfigure","2"*64,term=seed["term"]+1)
+        with self.assertRaises(ValueError):f.proposal(path.read_bytes(),self.policy,seed)
+        with self.assertRaises(ValueError):self.vote(path,ws,self.voters[0])
+        path,ws=self.propose(seed,self.writers[0],"write","3"*64)
+        cert=self.certify(path,ws,[self.vote(path,ws,k) for k in self.voters[:3]])
+        final,result=self.commit(cert,seed["head"])
+        self.assertEqual(result["membershipGeneration"],8)
+        self.assertEqual(final["operations"],{"e"*64,"f"*64,"3"*64})
+        self.assertFalse(result["writeAuthorityGranted"])
     def test_recursive_membership_predecessor_proof_substitution_refused(self):
         _,inputs,_,_,_=self.recursive_membership_fixture()
         package=core.parse_json(inputs.transition_package.read_bytes())
