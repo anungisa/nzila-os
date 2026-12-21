@@ -29,3 +29,5 @@
 No production activation, merge, approval waiver, external execution claim, or live data modification. Qualification and institutional acceptance remain distinct.
 
 Q3 operator interfaces: `anchor-witness.py init-witness`, `reserve-anchor`, `attest-head`, `assemble-head`, `check-resource-head`. The witness validates the entire certified history and anchor chain, reserves exact records before signing, and refuses stale prefixes or pending-slot observations. This is a local reference; point-in-time proof cannot substitute for a distributed transaction or operational latest-head service.
+
+Qualification scheduling: keep an in-flight exact-head security regression running when a newer commit advances the same PR. The new run queues; a previous passing SHA cannot qualify a different head. This avoids repeatedly cancelling the long custody-signature suite.

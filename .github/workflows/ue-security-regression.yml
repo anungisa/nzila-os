@@ -15,7 +15,8 @@ permissions:
 
 concurrency:
   group: ue-security-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Preserve in-flight exact-head qualification evidence when a candidate advances.
+  cancel-in-progress: false
 
 jobs:
   r51-r54:
