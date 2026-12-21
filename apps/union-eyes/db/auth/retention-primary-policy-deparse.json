@@ -241,5 +241,18 @@
       "relation": "claims",
       "polpermissive": true
     }
+  ],
+  "ue_retention_primary_dispositions.ue_primary_retention_exit_receipt": [
+    {
+      "name": "ue_primary_retention_exit_receipt",
+      "check": null,
+      "roles": [
+        "nzila_auth_exit_closure_executor"
+      ],
+      "using": "(((organization_id)::text = NULLIF(current_setting('ue.exit_closure_org'::text, true), ''::text)) AND ((plan_version_id)::text = NULLIF(current_setting('ue.exit_closure_disposition_version'::text, true), ''::text)))",
+      "polcmd": "r",
+      "relation": "ue_retention_primary_dispositions",
+      "polpermissive": true
+    }
   ]
 }

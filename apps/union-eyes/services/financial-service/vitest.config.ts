@@ -8,6 +8,11 @@ import path from "node:path";
 export default defineConfig({
   resolve: {
     alias: {
+      // Exercise the shared production export helpers; the general service
+      // alias below intentionally resolves service-owned source files.
+      "@/lib/locales": path.resolve(__dirname, "../../lib/locales.ts"),
+      "@/lib/export-locale": path.resolve(__dirname, "../../lib/export-locale.ts"),
+      "@/lib/csv-export": path.resolve(__dirname, "../../lib/csv-export.ts"),
       // The financial-service references '@/lib/email-service', which only
       // physically exists in the parent union-eyes app. Alias it to a local
       // stub so the package can be unit-tested in isolation. This MUST be

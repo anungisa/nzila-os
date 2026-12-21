@@ -5,7 +5,7 @@ import { drizzleExecutor } from '@/lib/authority/store/route-adapter'
 import { canonicalAuditContentHash,type CanonicalAuditEntry } from '@/lib/audit/canonical-audit-chain'
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
 import type { TenantExitActor } from './contract'
-export interface InstitutionResidualSettlement {obligationId:string;kind:'legal_hold'|'privacy_notice'|'decision_proof';recordId:string;sourceVerified:true;receipt:Record<string,unknown>}
+export interface InstitutionResidualSettlement {obligationId:string;kind:'legal_hold'|'privacy_notice'|'decision_proof'|'disposition';recordId:string;sourceVerified:true;receipt:Record<string,unknown>}
 interface Invocation {actor:TenantExitActor;programmeId:string;expiresAt:number;settlements:()=>Promise<InstitutionResidualSettlement[]>;members:()=>Promise<{userId:string;membershipId:string|null}[]>;deny:(kind:'sessions'|'membership'|'local_status'|'case_count'|'business_count',target:string)=>Promise<number>;audit:(entry:CanonicalAuditEntry,outcome?:'success'|'failure')=>Promise<void>}
 const executing=new AsyncLocalStorage<Readonly<Invocation>>()
 /** Only the canonical critical2 SQL mint below establishes this context. The

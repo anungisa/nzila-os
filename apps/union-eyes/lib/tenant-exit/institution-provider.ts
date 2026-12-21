@@ -26,22 +26,28 @@ export function createPinnedInstitutionProvider(config:{origin:string;providerPr
    const versionId=target.operationId+':'+target.objectId
    const response=await request(objectUrl(target.objectId,versionId),{method:'PUT',redirect:'error',signal,headers:{...headers(),'Content-Type':'application/octet-stream','If-None-Match':'*',
     'X-Organization-Id':target.organizationId,'X-Programme-Id':target.programmeId,'X-Manifest-Sha256':target.manifestSha256,'X-Retention-Until':String(target.requiredRetentionUntil)},body:Buffer.from(envelope)})
-   if(!response.ok&&response.status!==409&&response.status!==412)throw Error('EXIT_PROVIDER_UPLOAD_UNAVAILABLE')
+   try{if(!response.ok&&response.status!==409&&response.status!==412)throw Error('EXIT_PROVIDER_UPLOAD_UNAVAILABLE')}
+   finally{await response.body?.cancel().catch(()=>undefined)}
    const check=await request(objectUrl(target.objectId,versionId),{method:'HEAD',redirect:'error',signal,headers:headers()})
+   try{
    if(!check.ok)throw Error('EXIT_PROVIDER_OBJECT_UNAVAILABLE')
    const found=metadata(check)
    if(found.versionId!==versionId||found.bytes!==envelope.byteLength||found.immutability!=='locked'||found.lockedUntil===null||found.lockedUntil<target.requiredRetentionUntil||!/^"[\x21\x23-\x7e]+"$/.test(found.etag))throw Error('EXIT_PROVIDER_IMMUTABLE_WRITE_UNVERIFIED')
    return {objectId:target.objectId,versionId,etag:found.etag}
+   }finally{await check.body?.cancel().catch(()=>undefined)}
   },
   async inspectImmutableVersion(target,signal){
    const response=await request(objectUrl(target.objectId,target.versionId),{method:'HEAD',redirect:'error',signal,headers:headers()})
+   try{
    if(response.status===404)return null
    if(!response.ok)throw Error('EXIT_PROVIDER_READ_UNAVAILABLE')
    return metadata(response)
+   }finally{await response.body?.cancel().catch(()=>undefined)}
   },
   async readImmutableVersion(target,options){
    if(!Number.isSafeInteger(options.maxBytes)||options.maxBytes<1||options.maxBytes>MAX_WIRE_BYTES)throw Error('EXIT_PROVIDER_OBJECT_BOUNDS')
    const response=await request(objectUrl(target.objectId,target.versionId),{method:'GET',redirect:'error',signal:options.signal,headers:{...headers(),'If-Match':options.ifMatch}})
+   try{
    if(response.status===404)return null
    if(!response.ok||!response.body)throw Error('EXIT_PROVIDER_READ_UNAVAILABLE')
    const found=metadata(response)
@@ -50,6 +56,7 @@ export function createPinnedInstitutionProvider(config:{origin:string;providerPr
    try{while(true){options.signal.throwIfAborted();const next=await reader.read();if(next.done)break;bytes+=next.value.byteLength;if(bytes>options.maxBytes)throw Error('EXIT_PROVIDER_OBJECT_BOUNDS');chunks.push(next.value)}}finally{await reader.cancel().catch(()=>{})}
    if(bytes!==found.bytes)throw Error('EXIT_PROVIDER_OBJECT_TRUNCATED')
    return {versionId:found.versionId,etag:found.etag,bytes:Buffer.concat(chunks)}
+   }finally{await response.body?.cancel().catch(()=>undefined)}
   },
  }
 }

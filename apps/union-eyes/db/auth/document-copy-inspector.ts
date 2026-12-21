@@ -10,7 +10,8 @@ let query=`SELECT 'function' AS facet,to_jsonb(x) AS value FROM(
  ARRAY(SELECT CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END::text FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.privilege_type='EXECUTE' ORDER BY 1) AS callers,
  NOT EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee<>p.proowner
  AND(a.is_grantable OR NOT((a.grantee=(SELECT oid FROM pg_roles WHERE rolname='union_eyes_runtime') AND p.proname IN('ue_document_copy_record','ue_document_copy_material','ue_document_copy_preview'))
- OR(a.grantee=(SELECT oid FROM pg_roles WHERE rolname='union_eyes_system') AND p.proname='ue_document_copy_cleanup_material')))) AS callers_exact
+ OR(a.grantee=(SELECT oid FROM pg_roles WHERE rolname='union_eyes_system') AND p.proname='ue_document_copy_cleanup_material')
+ OR(a.grantee=(SELECT oid FROM pg_roles WHERE rolname='nzila_auth_exit_closure_executor') AND p.proname='ue_document_copy_material')))) AS callers_exact
  FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_language l ON l.oid=p.prolang WHERE n.nspname='public' AND p.proname LIKE 'ue_document_copy_%'
  ) x UNION ALL SELECT 'trigger',to_jsonb(x) FROM(
  SELECT c.relname AS relation,t.tgname AS name,t.tgtype,t.tgenabled,t.tgdeferrable,t.tginitdeferred,t.tgqual IS NULL AS unconditional,t.tgattr::text AS columns,
@@ -58,7 +59,7 @@ export function documentCopyCustodyViolations(rows:readonly Record<string,unknow
  const fns=get('function')
  if(fns.length!==DOCUMENT_COPY_CUSTODY_FUNCTIONS.length)return ['Document copy function family differs']
  for(const e of DOCUMENT_COPY_CUSTODY_FUNCTIONS){const f=fns.find(f=>f.name===e.name),names=e.args?e.args.split(',').map(a=>a.split(' ')[0]):null
-  const callers=[role,...(e.callable?['union_eyes_runtime']:[]),...('systemCallable' in e&&e.systemCallable?['union_eyes_system']:[])].sort()
+  const callers=[role,...(e.callable?['union_eyes_runtime']:[]),...('systemCallable' in e&&e.systemCallable?['union_eyes_system']:[]),...('extraCaller' in e?[e.extraCaller]:[])].sort()
   if(!f||f.body!==e.body||f.owner!==role||f.args!==e.args.replaceAll(',',', ')||f.returns!==e.returns||f.language!=='plpgsql'||f.prosecdef!==e.definer||f.provolatile!=='v'||f.proleakproof!==false||f.proretset!==false||f.proisstrict!==false||f.proparallel!=='u'||f.prokind!=='f'||Number(f.procost)!==100||Number(f.prorows)!==0||f.provariadic!=='0'||f.prosupport!=='-'||f.pronargdefaults!==0||f.defaults!==null||JSON.stringify(f.proargnames)!==JSON.stringify(names)||f.proargmodes!==null||JSON.stringify(f.proconfig)!==JSON.stringify(['search_path=pg_catalog'])||f.callers_exact!==true||JSON.stringify(f.callers)!==JSON.stringify(callers))return ['Document copy exact function/owner/ACL differs']
  }
  const triggers=[...['ue_document_copy_custody','ue_document_copy_bindings'].flatMap(relation=>[

@@ -11,6 +11,9 @@ import {readInstitutionCatalogue} from '@/lib/tenant-exit/institution-catalogue'
 import {INFORMATION_INVENTORY_KEY} from '@/lib/retention/information-inventory-contract'
 import {compileAdoptedCriticalInstrumentSql} from './adopted-critical-instrument-authority'
 import {compileRetentionPrimarySql,RETENTION_PRIMARY_CATALOG_QUERY,retentionPrimaryAuthorityViolations} from './retention-primary-disposition'
+import {EXIT_DISPOSITION_DECLARE_SQL,EXIT_DISPOSITION_SETTLEMENT_SQL} from './institution-exit-disposition-settlement'
+import {readInstrumentHistory} from '@/lib/authority/store/governance-instruments'
+import {compileExitPortabilityPrivacySql} from './tenant-exit-portability-privacy'
 import {DOCUMENT_ADMISSION_GUARDS} from './document-admission-guards'
 import {PRIMARY_REDACTION_MARKER} from '@/lib/retention/primary-content-contract'
 import {MESSAGING_GUARD_FUNCTIONS,MESSAGING_GUARD_TRIGGERS} from './messaging-physical-guards'
@@ -504,3 +507,59 @@ it('runs immutable new-upload custody and committed exact-version provider dispo
  const {runDocumentProviderCopyJourney}=await import('../__tests__/document-copy-journey')
  await runDocumentProviderCopyJourney(f,tenant)
 })
+
+it('reconciles exact completed primary disposition through the closed exit fragment and refuses pending, stale, foreign and newly held sources',async()=>{
+ const actor={organizationId:f.org,userId:'ops-admin'},deps={memberships:membershipSourceViaDefiner},programme=randomUUID(),document=randomUUID()
+ // Actual A kernel, source receipt, full-row replay and holds. Only the B
+ // classification-current port is controlled here; B's real prebound authority
+ // and termination remain covered by the separate institutional journey.
+ await f.db.exec(compileExitPortabilityPrivacySql())
+ await f.db.exec(`CREATE TABLE ue_tenant_exit_source_freezes(organization_id uuid PRIMARY KEY,programme_id uuid,created_at timestamptz DEFAULT clock_timestamp(),relations text[] DEFAULT ARRAY['documents']::text[]);
+ ALTER TABLE ue_tenant_exit_source_freezes OWNER TO ue_v2_owner;ALTER TABLE ue_tenant_exit_source_freezes ENABLE ROW LEVEL SECURITY;ALTER TABLE ue_tenant_exit_source_freezes FORCE ROW LEVEL SECURITY;
+ GRANT USAGE ON SCHEMA public,user_management TO nzila_auth_exit_closure_executor;GRANT SELECT ON ue_tenant_exit_source_freezes TO nzila_auth_exit_closure_executor;
+ CREATE POLICY fixture_exit_disposition_freeze ON ue_tenant_exit_source_freezes TO nzila_auth_exit_closure_executor USING(organization_id::text=current_setting('ue.exit_closure_org',true));
+ CREATE FUNCTION public.ue_exit_classification_current(row_org uuid,classification uuid,excluded_actor text) RETURNS boolean LANGUAGE sql AS $$SELECT true$$;
+ GRANT EXECUTE ON FUNCTION public.ue_exit_classification_current(uuid,uuid,text) TO nzila_auth_exit_closure_executor;
+ GRANT EXECUTE ON FUNCTION public.ue_case_domain_row_current(xid) TO nzila_auth_exit_closure_executor;
+ CREATE FUNCTION public.fixture_exit_disposition_reader(row_org uuid,programme uuid,obligation jsonb) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $fixture$
+ DECLARE receipt jsonb;${EXIT_DISPOSITION_DECLARE_SQL} BEGIN
+ PERFORM set_config('ue.exit_closure_org',row_org::text,true);PERFORM set_config('ue.exit_closure_programme',programme::text,true);
+ ${EXIT_DISPOSITION_SETTLEMENT_SQL}
+ RETURN receipt;END;$fixture$;
+ ALTER FUNCTION public.fixture_exit_disposition_reader(uuid,uuid,jsonb) OWNER TO nzila_auth_exit_closure_executor;REVOKE ALL ON FUNCTION public.fixture_exit_disposition_reader(uuid,uuid,jsonb) FROM PUBLIC;GRANT EXECUTE ON FUNCTION public.fixture_exit_disposition_reader(uuid,uuid,jsonb) TO union_eyes_runtime;
+ GRANT SELECT(id,organization_id,instrument_kind,instrument_key,version,content,content_sha256,approved_at,authored_by,approved_by,approval_request_id) ON public.ue_governance_instrument_versions TO nzila_auth_exit_closure_executor;
+ CREATE POLICY fixture_exit_disposition_plans ON public.ue_governance_instrument_versions TO nzila_auth_exit_closure_executor USING(organization_id::text=current_setting('ue.exit_closure_org',true));`)
+ await f.seed(()=>f.db.query("INSERT INTO documents(id,organization_id,document_type,status,content_text,description,created_at,updated_at,uploaded_at) VALUES($1,$2,'ordinary','archived','Synthetic eligible primary text','Synthetic eligible description','2019-01-01','2019-01-01','2019-01-01')",[document,f.org]))
+ const adopt=async(key:string,content:unknown,named=['delegator','primary-reviewer'])=>{
+  const v=await tenant('ops-admin',tx=>appendInstrumentVersion(tx,deps,{organizationId:f.org,authorUserId:actor.userId,kind:'policy',key,content,approval:'kernel',namedApproverIds:named},entry=>appendCanonicalAuditLog(asRlsTx(tx),entry).then(()=>undefined)))
+  for(const approver of named)await tenant(approver,tx=>recordApprovalDecision(tx,deps,{organizationId:f.org,approvalRequestId:v.approvalRequestId!,approverUserId:approver,decision:'approved'}))
+  await tenant('ops-admin',tx=>approveInstrumentVersion(tx,deps,{organizationId:f.org,actorUserId:actor.userId,kind:'policy',key,versionId:v.versionId,approval:'kernel'},entry=>appendCanonicalAuditLog(asRlsTx(tx),entry).then(()=>undefined)))
+  return v
+ }
+ const inventory=(await tenant('ops-admin',tx=>readInstrumentHistory(tx,{organizationId:f.org,kind:'policy',key:INFORMATION_INVENTORY_KEY}))).current!
+ const policy=await adopt('retention',{schema:'ue.retention.v1',basis:'Synthetic current exact closure disposition retention policy',classes:Object.fromEntries(DATA_CLASSES.map(c=>[c.id,{retainDays:c.floorDays??1}]))},['delegator'])
+ const catalogue=await readInstitutionCatalogue(f.db),now=Date.now()
+ const classification=await adopt('exit-portability.'+programme,{schema:'ue.exit-institution-classification.v1',state:'active',organizationId:f.org,programmeId:programme,capturePrincipalId:actor.userId,purpose:'institutional_successor',recipientId:'synthetic-recipient',destinationId:'synthetic-destination',transferOperationId:randomUUID(),recipientEncryption:{algorithm:'RSA-OAEP-256',sha256:'a'.repeat(64)},informationInventory:{versionId:inventory.id,contentSha256:inventory.contentSha256},catalogueSha256:catalogue.catalogueSha256,validFrom:now-1000,expiresAt:now+3600000,documents:[],relations:catalogue.relations.map(r=>({relation:r.relation,shapeSha256:r.shapeSha256,dataClass:RETENTION_SOURCE_CLASSES[r.relation]??'governance_shared',disposition:'retained',authorityReference:'Synthetic independent exact institution retention classification',organizationColumn:null,keyColumn:null,columns:r.columns.map(c=>({column:c.name,handling:'withhold'}))})),sourceInstrument:'Synthetic exact classification; controlled classification-current port, not native institution authority'})
+ const sourceSha=(await f.db.query<{sha:string}>("SELECT encode(sha256(convert_to(to_jsonb(d)::text,'UTF8')),'hex') sha FROM documents d WHERE id=$1",[document])).rows[0].sha
+ const id=randomUUID(),plan={schema:'ue.retention-obligation.v1',state:'active',organizationId:f.org,obligationId:id,retentionPolicy:{versionId:policy.versionId,contentSha256:policy.contentSha256},informationInventory:{versionId:inventory.id,contentSha256:inventory.contentSha256},catalogueSha256:catalogue.catalogueSha256,exitScope:{programmeId:programme,classificationVersionId:classification.versionId,classificationSha256:classification.contentSha256},purpose:'Synthetic exact primary disposition settlement without estate erasure',validFrom:new Date(now-1000).toISOString(),expiresAt:new Date(now+3600000).toISOString(),classes:DATA_CLASSES.map(c=>({dataClass:c.id,retainDays:c.floorDays??1,decision:c.id==='document'?'redact_primary_content':'retain',basis:'Synthetic independently reviewed retained source obligations',reviewAt:new Date(now+3600000).toISOString()})),relations:catalogue.relations.map(r=>({relation:r.relation,shapeSha256:r.shapeSha256,dataClass:RETENTION_SOURCE_CLASSES[r.relation]??'governance_shared',retentionBasis:'Synthetic complete exact physical source classification'})),noticeIds:[],primaryTargets:[{relation:'documents',resourceId:document,sourceSha256:sourceSha,effect:'redact_content'}],copyTargets:[]}
+ const version=await adopt(retentionObligationKey(id),plan),operation=randomUUID()
+ const input={recordId:id,authority:{versionId:version.versionId,contentSha256:version.contentSha256}}
+ const read=(value:unknown=input,org=f.org)=>tenant('ops-admin',tx=>tx.query<{receipt:Record<string,unknown>}>('SELECT public.fixture_exit_disposition_reader($1,$2,$3::jsonb) receipt',[org,programme,JSON.stringify(value)]))
+ await expect(read()).rejects.toThrow('COMMITTED_PRIMARY_DISPOSITION_REQUIRED')
+ await tenant('ops-admin',tx=>executeRetentionObligation(asRlsTx(tx),actor,id,{operationId:operation,relationOffset:0}))
+ await f.db.query('INSERT INTO ue_tenant_exit_source_freezes(organization_id,programme_id) VALUES($1,$2)',[f.org,programme])
+ const receipt=(await read()).rows[0].receipt
+ expect(receipt).toMatchObject({exactTargetsReconciled:true,automatedProviderAbsenceVerified:false,disposalPerformedDuringClosure:false,wholePopulationVerified:false,effects:[expect.objectContaining({resourceId:document,outcome:'redacted'})]})
+ expect((await read()).rows[0].receipt).toEqual(receipt)
+ expect((await f.db.query('SELECT count(*)::int n FROM ue_retention_primary_dispositions WHERE operation_id=$1',[operation])).rows).toEqual([{n:1}])
+ await expect(read({...input,authority:{...input.authority,contentSha256:'f'.repeat(64)}})).rejects.toThrow('CURRENT_DISPOSITION_AUTHORITY_REQUIRED')
+ await expect(read(input,randomUUID())).rejects.toThrow('CURRENT_DISPOSITION_AUTHORITY_REQUIRED')
+ await tenant('ops-admin',async tx=>{
+  await tx.exec('SAVEPOINT stale_exit_disposition');await tx.query('UPDATE documents SET deleted_at=clock_timestamp() WHERE id=$1',[document])
+  await expect(tx.query('SELECT public.fixture_exit_disposition_reader($1,$2,$3::jsonb)',[f.org,programme,JSON.stringify(input)])).rejects.toThrow('PRIMARY_RETENTION_RECEIPT_CONFLICT')
+  await tx.exec('ROLLBACK TO SAVEPOINT stale_exit_disposition')
+ })
+ const hold=(await tenant('ops-admin',tx=>tx.query<{id:string}>("INSERT INTO ue_legal_holds(organization_id,data_classes,resource_ids,reason,legal_authority,placed_by) VALUES($1,ARRAY['document'],ARRAY[$2::uuid],'Synthetic newly applicable preservation','Synthetic independent preservation authority','ops-admin') RETURNING id",[f.org,document]))).rows[0]
+ try{await expect(read()).rejects.toThrow('DISPOSITION_HELD_OR_SOURCE_CHANGED')}finally{await tenant('delegator',tx=>tx.query("UPDATE ue_legal_holds SET released_by='delegator',released_at=clock_timestamp(),release_reason='Synthetic independent release after source refusal proof' WHERE id=$1",[hold.id]))}
+ expect((await read()).rows[0].receipt).toEqual(receipt)
+},60000)

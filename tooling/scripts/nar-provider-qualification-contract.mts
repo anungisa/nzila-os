@@ -3,6 +3,7 @@ const lease=z.union([z.strictObject({decisionId:z.uuid(),leaseId:z.uuid()}),z.st
 const nativeSettlement=z.strictObject({contract:z.literal('ue.nar.native-settlement-qualification.v1'),canonicalDatabaseName:z.string().regex(/^ue_nar_qualification_[a-z0-9_]{1,40}$/),platformDatabaseName:z.string().regex(/^ue_nar_qualification_[a-z0-9_]{1,40}$/),fixtureOrganizationId:z.uuid(),maxNewObjects:z.literal(2),cases:z.array(z.strictObject({id:z.enum(['ledger_failure_orphan','same_decision_concurrency']),decisionId:z.uuid(),envelope:z.unknown(),lease})).length(2)}).refine(p=>new Set(p.cases.map(c=>c.id)).size===2&&new Set(p.cases.map(c=>c.decisionId)).size===2&&p.canonicalDatabaseName!==p.platformDatabaseName)
 const scenario=z.enum(['create_locked','existing_locked_retry','existing_unlocked_refusal','same_path_wrong_content','short_retention','missing_hold','provider_outage','exact_historical_key_version','disabled_historical_key'])
 export const REQUIRED_NAR_PROVIDER_SCENARIOS=scenario.options
+export const NAR_NATIVE_PROVIDER_RETENTION_YEARS=7
 /** The full gate names observations, rather than allowing an owner to redefine success. */
 export const NAR_PROVIDER_SCENARIO_CONTRACTS={
  create_locked:{mode:'create_only',expected:'verified',expectedReason:null},
@@ -37,6 +38,7 @@ export function admitNarProviderQualificationPlan(value:unknown,now=Date.now()) 
 /** A subset receipt remains a component observation; it cannot satisfy the composite provider/native gate. */
 export function requireCompleteNarProviderQualification(plan:ReturnType<typeof admitNarProviderQualificationPlan>){
  if(!plan.nativeSettlement||plan.cases.length!==REQUIRED_NAR_PROVIDER_SCENARIOS.length||REQUIRED_NAR_PROVIDER_SCENARIOS.some(id=>!plan.cases.some(c=>c.id===id)))throw Error('COMPLETE_PROVIDER_AND_NATIVE_SCENARIOS_REQUIRED')
+ if(plan.retentionYears!==NAR_NATIVE_PROVIDER_RETENTION_YEARS)throw Error('EXACT_OWNER_PROVIDER_POLICY_REQUIRED')
  for(const c of plan.cases){const required=NAR_PROVIDER_SCENARIO_CONTRACTS[c.id]
   if(c.mode!==required.mode||c.expected!==required.expected||c.expectedReason!==required.expectedReason)throw Error('FIXED_PROVIDER_SCENARIO_OBSERVATION_REQUIRED')
  }

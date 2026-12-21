@@ -100,6 +100,7 @@ export const DEMO_SCENARIOS: readonly DemoScenario[] = [
     expectedOutcome: 'The referral is accepted within its scope, the timeline and deadline trace are complete and the evidence export is approved and digested.',
     negative: 'Privileged material of an unrelated case is not readable or exportable.',
     evidence: [
+      { file: 'e2e/runtime/20-frozen-referral-demo.spec.ts', kind: 'runtime', covers: 'joined actual HTTP/browser internal scoped professional referral, independently adopted synthetic policy/calendar trace, exact approved archive and unrelated-file refusal; external institutional/national referral and privileged-content admission remain separate evidence' },
       { file: 'db/__tests__/case-procedure-sources.postgres.test.ts', kind: 'native', covers: 'governed referral; formal view retained; archived-primary submission refused' },
       { file: 'db/__tests__/deadline-dashboard.postgres.test.ts', kind: 'native', covers: 'deadline trace in the organization\'s calendar' },
       { file: 'lib/__tests__/evidence-export.lifecycle.test.ts', kind: 'unit', covers: 'evidence export lifecycle' },
@@ -131,6 +132,7 @@ export const DEMO_SCENARIOS: readonly DemoScenario[] = [
     expectedOutcome: 'Resolved identities linked; the ambiguous person quarantined for review; transfer and eligibility history kept.',
     negative: 'No imported person is linked to more than one member or confers authority.',
     evidence: [
+      { file: 'e2e/runtime/19-frozen-import-demos.spec.ts', kind: 'runtime', covers: 'joined actual HTTP/browser governed crosswalk, ambiguous quarantine, same-importer review refusal, retained documentary transfer and eligibility history; no account or office authority is minted' },
       { file: 'db/__tests__/batch-ingest.postgres.test.ts', kind: 'native', covers: 'governed identity resolution and quarantine (MIG-06)' },
       { file: 'db/__tests__/member-import-identity.postgres.test.ts', kind: 'native', covers: 'member import identity' },
       { file: 'db/__tests__/member-lifecycle-facts.postgres.test.ts', kind: 'native', covers: 'transfer and eligibility history' },
@@ -146,6 +148,7 @@ export const DEMO_SCENARIOS: readonly DemoScenario[] = [
     expectedOutcome: 'Dry-run preview writes nothing; the commit persists through the authorized writer; counts and digests reconcile; a replay adds no duplicate.',
     negative: 'An invalid row writes nothing; another organization cannot import against the manifest.',
     evidence: [
+      { file: 'e2e/runtime/19-frozen-import-demos.spec.ts', kind: 'runtime', covers: 'joined actual HTTP/browser declared synthetic batch, mapped read-only preview, invalid/foreign zero-write refusal, authorized persistence, independently read sealed count/digests and duplicate-free re-import; not migration acceptance' },
       { file: 'db/__tests__/batch-ingest.postgres.test.ts', kind: 'native', covers: 'dry run, invalid row, manifest reconciliation, idempotent re-import, governed replay' },
     ],
     residual: [BROWSER_REHEARSAL],
@@ -159,6 +162,8 @@ export const DEMO_SCENARIOS: readonly DemoScenario[] = [
     expectedOutcome: 'Appointment and certified result recorded; succession applied through the authority kernel.',
     negative: 'An uncertified or external result confers no office.',
     evidence: [
+      { file: 'e2e/runtime/21-frozen-governance-demo.spec.ts', kind: 'runtime', covers: 'actual confidential committee documentary appointment and uncertified draft workflow with request-body grant refusal and no office conferred; genuine certified-result authority is separate' },
+      { file: 'e2e/runtime/14-governed-authority-contexts.spec.ts', kind: 'runtime', covers: 'actual independent appointment approval and atomic office succession ceremony; not an external council-result certification' },
       { file: 'db/__tests__/election-certificate-succession.native.test.ts', kind: 'native', covers: 'result certification and succession' },
       { file: 'db/__tests__/governed-matters.postgres.test.ts', kind: 'native', covers: 'governed decisions under adopted policy' },
       { file: 'db/__tests__/governance-trusteeship-routes.postgres.test.ts', kind: 'native', covers: 'trusteeship lifecycle' },

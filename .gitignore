@@ -300,3 +300,7 @@ hubspot.config.yml
 
 # Generated native PostgreSQL evidence is uploaded by CI and retained locally.
 /artifacts/ue-native-pg/
+# Owned Next engineering raw evidence and its private retained executable build.
+/artifacts/ue-v2-next-ci/
+/artifacts/ue-v2-next-progress-*.log
+/artifacts/ue-v2-next-receipt-*.json

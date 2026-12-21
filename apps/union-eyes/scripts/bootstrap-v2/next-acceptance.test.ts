@@ -356,6 +356,18 @@ describe('isolated actual Next acceptance boundary', () => {
     expect(sanitizer.countPersistedSecrets(safe)).toBe(0)
   })
 
+  it('checks actual retained file bytes and refuses known fixture credentials before preserving a build', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'ue-retained-secret-unit-'))
+    try {
+      const sanitizer = nextOutputSanitizer(ownedDatabaseUrls('postgresql://synthetic:ordinary-password@127.0.0.1:54321/local_fixture'), ['owned-extra-secret'])
+      const file = path.join(directory, 'compiled-unit.bin')
+      writeFileSync(file, Buffer.from([0, 1, 2, 3]))
+      expect(sanitizer.assertRetainedTreeSecretFree(directory)).toMatchObject({ filesChecked: 1, knownSyntheticSecretMatches: 0 })
+      writeFileSync(file, Buffer.concat([Buffer.from([0, 1]), Buffer.from('owned-extra-secret'), Buffer.from([2, 3])]))
+      expect(() => sanitizer.assertRetainedTreeSecretFree(directory)).toThrow('known synthetic secret bytes')
+    } finally { rmSync(directory, { recursive: true, force: true }) }
+  })
+
   it.each(['missing', 'ordinary', 'changed-password', 'external', 'other-port', 'other-database', 'encoded-alias'] as const)(
     'refuses missing, reused or unowned auth-system credentials: %s', (kind) => {
       const urls = ownedDatabaseUrls('postgresql://synthetic:synthetic@127.0.0.1:54321/local_fixture')

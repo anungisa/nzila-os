@@ -6,7 +6,7 @@ import path from 'node:path'
 import {parseArgs} from 'node:util'
 import {createHash} from 'node:crypto'
 import pg from 'pg'
-import {admitNarProviderQualificationPlan} from '../../../tooling/scripts/nar-provider-qualification-contract.mjs'
+import {admitNarProviderQualificationPlan,NAR_NATIVE_PROVIDER_RETENTION_YEARS} from '../../../tooling/scripts/nar-provider-qualification-contract.mjs'
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../..')
 const hash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -41,7 +41,7 @@ async function main(){
   if(process.env.UE_NAR_PROVIDER_QUALIFICATION_ENABLED!=='true'||process.env.UE_NAR_NATIVE_PROVIDER_QUALIFICATION_ENABLED!=='true'||
     process.env.UE_NAR_PREPARED_SETTLEMENT_ENABLED!=='true'||process.env.UE_NAR_V2_SIGNING_ENABLED!=='true'||process.env.NODE_ENV!=='production')throw Error('EXPLICIT_NATIVE_PROVIDER_QUALIFICATION_REQUIRED')
   if(process.env.AZURE_STORAGE_ACCOUNT_NAME!==plan.account||process.env.NAR_AUDIT_CONTAINER_NAME!==plan.container||process.env.AZURE_STORAGE_CONNECTION_STRING||
-    (process.env.NAR_LEGAL_HOLD??'true')!=='true'||(process.env.NAR_IMMUTABILITY_LOCK_MODE??'locked')!=='locked'||plan.retentionYears!==7)throw Error('EXACT_OWNER_PROVIDER_POLICY_REQUIRED')
+    (process.env.NAR_LEGAL_HOLD??'true')!=='true'||(process.env.NAR_IMMUTABILITY_LOCK_MODE??'locked')!=='locked'||plan.retentionYears!==NAR_NATIVE_PROVIDER_RETENTION_YEARS)throw Error('EXACT_OWNER_PROVIDER_POLICY_REQUIRED')
   const canonical=target('DATABASE_URL',native.canonicalDatabaseName),system=target('SYSTEM_DATABASE_URL',native.canonicalDatabaseName)
   const platform=target('PLATFORM_DATABASE_URL',native.platformDatabaseName),fixtureOwner=target('UE_NAR_QUALIFICATION_PLATFORM_OWNER_URL',native.platformDatabaseName)
   if(canonical.endpoint!==system.endpoint||platform.endpoint!==fixtureOwner.endpoint||canonical.endpoint===platform.endpoint)throw Error('SEPARATE_NATIVE_DATABASE_BOUNDARIES_REQUIRED')

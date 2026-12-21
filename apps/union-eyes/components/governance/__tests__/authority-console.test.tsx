@@ -136,6 +136,35 @@ const mount = () => render(<AuthorityConsole organizationId={ORG} userId="office
 const section = async (name: RegExp) => within((await screen.findByRole('heading', { name })).closest('section')!)
 
 describe('governance authority console', () => {
+  it('reviews a parent proposal without presenting it as active (en-CA and fr-CA)', async () => {
+    nomineeAcceptance = { id: MANDATE, acceptedAt: '2026-01-02T00:00:00Z' }
+    for (const [locale, heading, label, read, review, accepted, evidence, powers, active] of [
+      ['en-CA', 'Parent trusteeship proposals', 'Constituent organization ID to review', 'Read proposal history',
+        'Independent review requirement met; no authority granted', 'Nominee accepted; no authority granted',
+        'Declared evidence references', 'Requested powers (no delegation)', 'In force'],
+      ['fr-CA', 'Propositions de tutelle par l’organisation mère', 'Identifiant de l’organisation constituante à examiner', 'Consulter l’historique des propositions',
+        'Exigence d’examen indépendant satisfaite; aucun pouvoir accordé', 'La personne proposée a accepté; aucun pouvoir accordé',
+        'Références déclarées des pièces justificatives', 'Pouvoirs demandés (sans délégation)', 'En vigueur'],
+    ]) {
+      m.locale = locale
+      const view = mount()
+      try {
+        const panel = within((await screen.findByRole('heading', { name: heading })).closest('section')!)
+        fireEvent.change(panel.getByLabelText(label), { target: { value: RULE } })
+        fireEvent.click(panel.getByRole('button', { name: read }))
+        expect(await panel.findByText(review)).toBeInTheDocument()
+        expect(panel.getByText(new RegExp(accepted))).toBeInTheDocument()
+        expect(panel.getByText(/Synthetic resolution · proposed-trustee/)).toBeInTheDocument()
+        expect(panel.getByText(new RegExp('^' + powers.replace(/[()]/g, '\\$&') + ':'))).toBeInTheDocument()
+        expect(within(panel.getByRole('list', { name: evidence })).getByText(`${RULE} · SHA-256 ${'b'.repeat(64)}`)).toBeInTheDocument()
+        expect(panel.queryByText(active, { exact: true })).not.toBeInTheDocument()
+        expect(panel.queryByRole('button', { name: /^(Activate|Activer)/ })).not.toBeInTheDocument()
+        expect(calls).toEqual([])
+        expect(m.fetch.mock.calls.some(([url, init]) => url === `/api/governance/parent-trusteeships/${RULE}` && !init?.method)).toBe(true)
+      } finally { view.unmount() }
+    }
+  })
+
   it('accepts the reviewed content digest and displays the receipt only after independent readback', async () => {
     nomineeCanAccept = true
     mount()

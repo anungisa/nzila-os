@@ -26,7 +26,7 @@ async ({ body, organizationId, userId }) => {
   const actor = requireActor({ organizationId, userId })
   const parsed = parseBody(body, action)
   if (!parsed.ok) return parsed.response
-  return runAuthority(actor, (exec, tx) => parsed.data.action === 'propose'
+  return runAuthority(actor, async (exec, tx) => parsed.data.action === 'propose'
     ? proposePrivateAuthorTransition(exec, kernelDeps, actor, parsed.data, entry => persistAtomicAudit(tx, entry))
     : acceptPrivateAuthorTransition(exec, kernelDeps, actor, parsed.data, entry => persistAtomicAudit(tx, entry)))
 })

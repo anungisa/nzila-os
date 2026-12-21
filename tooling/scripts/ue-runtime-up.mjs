@@ -31,6 +31,8 @@ import { fileURLToPath } from 'node:url'
 import pg from 'pg'
 import { createRequire } from 'node:module'
 import {deriveRuntimeCredentials,runtimeDatabaseUrl,planRuntimeLoginProvisioning,RUNTIME_OPERATOR,RUNTIME_LOGIN_BINDINGS,RUNTIME_NAR_LOGIN,LEGACY_RUNTIME_DATABASE,CANONICAL_RUNTIME_DATABASE} from './lib/ue-runtime-canonical-auth.mjs'
+import { prepareQualifiedServedBuild, startPreparedServedNext, writeOwnedServedRuntimeAdmission, readOwnedServedRuntimeAdmission,
+  stopOwnedServedRuntimeForRestart, finishOwnedServedRestart } from './lib/ue-served-runtime-admission.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const APP = join(ROOT, 'apps', 'union-eyes')
@@ -48,6 +50,10 @@ const FRESH = args.includes('--fresh')
 // A production build (next build + next start) is the reliable runtime: the dev server stalls under repeated acceptance runs.
 const PROD = args.includes('--prod')
 const REBUILD = args.includes('--rebuild')
+const QUALIFIED_BUILD = opt('qualified-build', '')
+const SERVED_PROFILE = opt('served-profile', 'default-off')
+let qualifiedPrepared
+let qualifiedPid
 // --redis adds a real Redis container so rate limiting and the cache run against the real dependency (and can be stopped to test degradation).
 const REDIS = args.includes('--redis')
 const PORT_REDIS = Number(opt('port-redis', '56379'))
@@ -80,6 +86,9 @@ const APP_DB = CANONICAL_CURRENT ? CANONICAL_RUNTIME_DATABASE : LEGACY_RUNTIME_D
 if (CANONICAL_CURRENT && LEGACY_BOOTSTRAP) throw new Error('UE_CANONICAL_QA_MODE_AMBIGUOUS')
 if (CANONICAL_CURRENT && POSTGRES_VERSION !== '16') throw new Error('UE_CANONICAL_QA_POSTGRES16_REQUIRED')
 if (CANONICAL_CURRENT && !FRESH) throw new Error('UE_CANONICAL_QA_FRESH_FLAG_REQUIRED')
+if (QUALIFIED_BUILD && (!CANONICAL_CURRENT || !PROD || REBUILD || !['up', 'all', 'restart-check', 'phases'].includes(command)))
+  throw new Error('Qualified build handoff requires canonical fresh production-mode runtime without rebuilding')
+if (!['default-off', 'proof-recovery-enabled'].includes(SERVED_PROFILE)) throw new Error('Unknown source-owned served runtime profile')
 if ((CANONICAL_CURRENT || HISTORICAL_QUALIFICATION) && resolve(process.env.TSX_TSCONFIG_PATH ?? '') !== join(APP, 'tsconfig.json')) throw new Error('UE_CANONICAL_QA_APP_TSCONFIG_REQUIRED')
 // Child commands may change cwd (including pnpm --filter); retain the validated app config.
 if (CANONICAL_CURRENT) process.env.TSX_TSCONFIG_PATH = join(APP, 'tsconfig.json')
@@ -168,6 +177,7 @@ function runtimeEnvironment(database) {
     PLAYWRIGHT_TEST_AUTH: 'false',
     UE_ENVIRONMENT: 'local',
     UE_CANONICAL_BOOTSTRAP_V2: '1',
+    ...(QUALIFIED_BUILD ? { UE_DECISION_PROOF_RECOVERY_ENABLED: SERVED_PROFILE === 'proof-recovery-enabled' ? 'true' : 'false' } : {}),
     NODE_OPTIONS: '--max-old-space-size=6144',
     UE_RUNTIME_STATE_DIR:STATE,
     NEXT_PUBLIC_APP_URL: `http://127.0.0.1:${PORT_APP}`,
@@ -187,6 +197,9 @@ function runtimeEnvironment(database) {
     NAR_SIGNING_KEY_ID: 'local-acceptance',
     NAR_STORAGE_MODE: 'local_sandbox',
     NAR_LOCAL_SANDBOX_DIR: join(STATE, 'nar-sandbox'),
+    ...(qualifiedPrepared ? { GITHUB_SHA: qualifiedPrepared.sourceSha, VERCEL_GIT_COMMIT_SHA: qualifiedPrepared.sourceSha,
+      ARTIFACT_ID: 'ue-next-' + qualifiedPrepared.runtimeArtifact.buildArtifactDigest,
+      RELEASE_ID: 'ue-owned-' + qualifiedPrepared.runtimeArtifact.executionId } : {}),
     ...ownedLocalVaultEnv(),
   }
 }
@@ -349,7 +362,8 @@ async function up() {
     if(FRESH&&redisExists)run('docker',['rm','-f',REDIS_CONTAINER])
     if (!redisRunning||FRESH) {
       if(redisExists&&!FRESH)run('docker',['start',REDIS_CONTAINER])
-      else run('docker', ['run', '-d', '--name', REDIS_CONTAINER, ...labels, '-p', `127.0.0.1:${PORT_REDIS}:6379`, 'redis:7-alpine'])
+      else run('docker', ['run', '-d', '--name', REDIS_CONTAINER, ...labels, '-p', `127.0.0.1:${PORT_REDIS}:6379`,
+        QUALIFIED_BUILD ? 'redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe' : 'redis:7-alpine'])
     }
     checkLoopbackPort(REDIS_CONTAINER, PORT_REDIS, 6379)
   }
@@ -413,12 +427,14 @@ async function up() {
   if (PROD) await ensureLocalVaultFixture()
   const alive = await fetch(`http://127.0.0.1:${PORT_APP}/api/health`, { signal: AbortSignal.timeout(5_000) }).then(() => true, () => false)
   const startedAt = Date.now()
-  if (!alive) startApp()
+  if (QUALIFIED_BUILD && alive) throw new Error('Qualified build handoff refuses an already served origin')
+  if (!alive) await startApp()
   // Cold start on a loaded workstation has exceeded 240 s on some runs (finding R-21); the wait is bounded and the elapsed time is reported, not hidden.
   const body = await healthy(480_000)
   // Elapsed time includes the production build when one runs; it is not readiness latency.
   console.log(`[ue-runtime] healthy after ${Math.round((Date.now() - startedAt) / 1000)} s (including any build): ${JSON.stringify(body.checks)}`)
   if (PROD) await requireFieldEncryptionReady()
+  if (QUALIFIED_BUILD) await writeQualifiedRuntimeBinding()
 }
 
 async function requireFieldEncryptionReady() {
@@ -430,7 +446,17 @@ async function requireFieldEncryptionReady() {
   console.log('[ue-runtime] field encryption ready through the owned vault fixture')
 }
 
-function startApp() {
+async function startApp() {
+  if (QUALIFIED_BUILD) {
+    const sourceSha = out('git', ['rev-parse', 'HEAD'], { cwd: ROOT })
+    qualifiedPrepared = await prepareQualifiedServedBuild({ stateDirectory: STATE, sourceSha,
+      engineeringDirectory: QUALIFIED_BUILD, operatorUrl: operatorDatabaseUrl() })
+    qualifiedPid = startPreparedServedNext({ prepared: qualifiedPrepared, origin: `http://127.0.0.1:${PORT_APP}`,
+      environment: runtimeEnv(), logFile: join(STATE, 'app.log') })
+    if (!Number.isSafeInteger(qualifiedPid)) throw new Error('Actual qualified Next child was not launched')
+    writeFileSync(join(STATE, 'app.pid'), String(qualifiedPid), { mode: 0o600 })
+    return
+  }
   const filter = ['--filter', '@nzila/union-eyes']
   // Use the application's canonical build command. Calling `next build`
   // directly defaults to Turbopack in Next 16 and bypasses the webpack
@@ -444,6 +470,71 @@ function startApp() {
   })
   child.unref()
   writeFileSync(join(STATE, 'app.pid'), String(child.pid))
+}
+
+async function writeQualifiedRuntimeBinding() {
+  const admission = await writeOwnedServedRuntimeAdmission({ prepared: qualifiedPrepared, pid: qualifiedPid,
+    origin: `http://127.0.0.1:${PORT_APP}` })
+  console.log(JSON.stringify({ qualification: 'MEASURED_SAME_BUILD_RUNTIME_ONLY', runtimeArtifact: admission.runtimeArtifact,
+    bindingFile: admission.bindingFile, acceptance: 'NOT_ASSERTED' }))
+  return admission
+}
+
+/** General phases share the approved authority/packet state transitions. Enabled
+ * proof recovery uses its existing separate fresh namespaces and retained
+ * producer ceremony; it never silently joins the default-off server. */
+async function runServedPhases() {
+  if (!QUALIFIED_BUILD || SERVED_PROFILE !== 'default-off') throw new Error('General phases require measured qualified default-off runtime')
+  const programmeFile = join(STATE, 'served-general-programme.json')
+  if (existsSync(programmeFile)) throw new Error('Preserve prior phase programme evidence; use a fresh qualified runtime namespace')
+  const manifestFile = join(APP, 'e2e/helpers/served-phase-manifest.json')
+  const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'))
+  if (manifest.schema !== 'ue.served-phase-manifest.v1') throw new Error('Source-owned phase manifest required')
+  const sourceSha = out('git', ['rev-parse', 'HEAD'], { cwd: ROOT })
+  const phases = Object.entries(manifest.phases), results = []
+  const executePhase = phaseId => {
+    const result = spawnSync(process.execPath, ['--import', 'tsx', join(APP, 'e2e/helpers/run-served-phase.ts'), '--run-owned', phaseId], {
+      cwd: ROOT, stdio: 'inherit', env: { ...process.env, ...testEnv(), UE_RUNTIME_CANDIDATE_SHA: sourceSha },
+    })
+    const observation = { phaseId, exitCode: result.status, signal: result.signal, status: result.status === 0 ? 'EXECUTED_SOURCE_COHORT' : 'FAILED' }
+    results.push(observation)
+    return observation
+  }
+  for (const [phaseId, phase] of phases) {
+    if (phase.orchestration === 'restart') continue
+    if (phase.runtimeProfile === 'proof-recovery-enabled') {
+      results.push({ phaseId, status: 'SEPARATE_REQUIRED_FRESH_RETAINED_PRODUCER_PROFILE_UNEXECUTED' })
+      continue
+    }
+    if (phase.runtimeProfile !== 'default-off') throw new Error('Unknown source phase runtime profile')
+    executePhase(phaseId)
+  }
+  try {
+    const restart = phases.filter(([, phase]) => phase.orchestration === 'restart')
+    const stage = name => {
+      const matched = restart.filter(([, phase]) => phase.restartStage === name && phase.runtimeProfile === 'default-off')
+      if (matched.length !== 1) throw new Error('Exactly one fixed restart source stage required')
+      return matched[0][0]
+    }
+    if (restart.length !== 3) throw new Error('Complete fixed restart programme required')
+    if (executePhase(stage('prepare-filing')).status === 'FAILED' || executePhase(stage('prepare-mandates')).status === 'FAILED')
+      throw new Error('Fresh actual restart filing and triage did not qualify')
+    const before = await readOwnedServedRuntimeAdmission({ stateDirectory: STATE, sourceSha,
+      origin: `http://127.0.0.1:${PORT_APP}`, operatorUrl: operatorDatabaseUrl() })
+    const lease = await stopOwnedServedRuntimeForRestart({ admission: before })
+    await startApp()
+    await healthy(300_000)
+    await requireFieldEncryptionReady()
+    const after = await writeQualifiedRuntimeBinding()
+    const proof = await finishOwnedServedRestart({ lease, admission: after })
+    results.push({ phaseId: 'owned-qualified-restart', status: 'MEASURED_RESTART_EXECUTED', restartProofFile: proof.restartProofFile })
+    executePhase(stage('verify-persistence'))
+  } catch {
+    results.push({ phaseId: 'owned-qualified-restart', status: 'FAILED', reason: 'Required original-child exit, same-build/database restart or persistence phase did not qualify; private artifacts retained.' })
+  }
+  writeFileSync(programmeFile, JSON.stringify({ sourceSha, runtimeProfile: SERVED_PROFILE,
+    results, acceptance: 'NOT_ASSERTED', enabledProfiles: 'SEPARATE_REQUIRED_QUALIFICATION_NOT_EXCLUDED' }, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
+  if (results.some(result => result.status === 'FAILED')) throw new Error('General served phase qualification failed; actual independent results preserved')
 }
 
 function stopApp() {
@@ -693,8 +784,9 @@ async function restartCheck() {
   })
   stopApp()
   await new Promise((r) => setTimeout(r, 5_000))
-  startApp()
+  await startApp()
   await healthy(300_000)
+  if (QUALIFIED_BUILD) await writeQualifiedRuntimeBinding()
   run('npx', ['playwright', 'test', '--config', 'playwright.runtime.config.ts', '--project=desktop', 'e2e/runtime/02'], {
     cwd: APP, env: { ...testEnv(), UE_RUNTIME_REPORT: join(STATE, 'playwright-restart-persistence.json') },
   })
@@ -784,6 +876,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   else if (command === 'up' || command === 'db') await up()
   else if (command === 'seed') seed()
   else if (command === 'test') test()
+  else if (command === 'phases') await runServedPhases()
   else if (command === 'spec') spec()
   else if (command === 'restart-check') await restartCheck()
   else if (command === 'down') await down()

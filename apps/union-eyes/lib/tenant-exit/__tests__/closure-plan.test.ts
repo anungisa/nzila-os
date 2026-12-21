@@ -31,7 +31,7 @@ function fixture() {
     globalAccountTermination: false, retainedRecordsDeletionAuthorized: false,
     accessSurfaces: EXIT_ACCESS_SURFACES.map(surface => ({ surface, organizationId, handling: surface === 'support_grants' ? 'retain_for_residual' : 'terminate',
       residualObligationId: surface === 'support_grants' ? retained.obligationId : null, sourceInstrument: 'Institution-specific reviewed access plan fixture' })),
-    residualObligations: [retained], sourceInstrument: 'Independently adopted institutional exit plan fixture',
+    providerDispositionAttestations:[],residualObligations: [retained], sourceInstrument: 'Independently adopted institutional exit plan fixture',
   }
   const version = { id: randomUUID(), version: 1, content: plan, contentSha256: instrumentContentHash(plan),
     sourceInstrument: plan.sourceInstrument, authoredBy: author, authoredAt: new Date(now - 3000).toISOString(),

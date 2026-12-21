@@ -17,18 +17,8 @@ import {
 } from './authenticated-casework-load'
 import type { seedNextHttpSmoke } from './next-http-smoke'
 
-export const BROWSER_PROFILES = [
-  { id: 'desktop-en', locale: 'en-CA', viewport: { width: 1440, height: 1000 }, mobile: false },
-  { id: 'desktop-fr', locale: 'fr-CA', viewport: { width: 1440, height: 1000 }, mobile: false },
-  { id: 'mobile-en', locale: 'en-CA', viewport: { width: 390, height: 844 }, mobile: true },
-  { id: 'mobile-fr', locale: 'fr-CA', viewport: { width: 390, height: 844 }, mobile: true },
-] as const
-export const REQUIRED_BROWSER_CHECKS = [
-  'member-password-totp-ui', 'member-intake-labels-and-create', 'member-case-list-reopen',
-  'staff-password-totp-ui', 'staff-case-read', 'staff-deadline-create-reschedule-complete-cancel',
-  'member-deadline-read-only', 'other-member-case-denial', 'foreign-tenant-case-denial',
-  'finance-read-and-write-denial', 'logout-revocation',
-] as const
+import {BROWSER_PROFILES,REQUIRED_BROWSER_CHECKS,browserProofPassed} from './engineering-proof.mjs'
+export {BROWSER_PROFILES,REQUIRED_BROWSER_CHECKS,browserProofPassed} from './engineering-proof.mjs'
 /** Fixed-value evidence of one browser intake attempt: no typed content, identifier, cookie or response body. */
 export interface IntakeSubmissionEvidence {
   blockingDialogs: number
@@ -127,20 +117,6 @@ export function browserLaunchFailureKind(error: unknown) {
   if (/has been closed|exited|signal=SIG/i.test(message)) return 'CHROMIUM_EXITED_AT_LAUNCH'
   if (/Cannot find module|ERR_MODULE_NOT_FOUND/i.test(message)) return 'PLAYWRIGHT_MODULE_UNRESOLVED'
   return browserFailureKind(error)
-}
-export function browserProofPassed(result: Pick<BrowserResult,
-  'setup' | 'profiles' | 'externalRequestsBlocked' | 'unhandledBrowserErrors' | 'serverErrors' | 'cleanup'>) {
-  return result.setup === 'PASS' && result.externalRequestsBlocked === 0 &&
-    result.unhandledBrowserErrors === 0 && result.serverErrors === 0 &&
-    result.cleanup.browserClosed && result.cleanup.contextsClosed && result.cleanup.errors.length === 0 &&
-    result.profiles.length === BROWSER_PROFILES.length &&
-    BROWSER_PROFILES.every((profile) => {
-      const matches = result.profiles.filter((row) => row.id === profile.id)
-      return matches.length === 1 && matches[0].locale === profile.locale &&
-        matches[0].viewport.width === profile.viewport.width && matches[0].viewport.height === profile.viewport.height &&
-        matches[0].status === 'PASS' && matches[0].checks.length === REQUIRED_BROWSER_CHECKS.length &&
-        REQUIRED_BROWSER_CHECKS.every((name) => matches[0].checks.filter((check) => check.name === name && check.status === 'PASS').length === 1)
-    })
 }
 function record(value: unknown): Record<string, unknown> {
   assert.ok(value && typeof value === 'object' && !Array.isArray(value), 'JSON_OBJECT_REQUIRED')

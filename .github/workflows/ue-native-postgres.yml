@@ -5,6 +5,7 @@ on:
     paths:
       - 'apps/union-eyes/**'
       - 'tooling/scripts/ue-runtime-up.mjs'
+      - 'tooling/scripts/capture-ue-native-admission.mts'
       - 'tooling/scripts/lib/ue-disposable-container-ownership*.mjs'
       - 'tooling/scripts/lib/ue-native-*'
       - 'tooling/scripts/lib/ue-historical-*'
@@ -100,8 +101,8 @@ jobs:
       - name: Prove managed admission transaction and refusal cleanup
         run: node --test tooling/scripts/lib/ue-managed-read-admission.test.mjs
 
-      - name: Prove the native results contract
-        run: node --test tooling/scripts/lib/ue-native-results-contract.test.mjs
+      - name: Prove native result completeness and measured admission bindings
+        run: node --test tooling/scripts/lib/ue-native-results-contract.test.mjs tooling/scripts/lib/ue-native-admission-contract.test.mjs
 
       - name: Prove runner is disposable and owns the selected Docker names
         if: matrix.pg == '16'
@@ -282,6 +283,15 @@ jobs:
             --out "$RUNNER_TEMP/ue-native-historical" \
             --baseline-binding "$RUNNER_TEMP/ue-native-reviewed-baseline/binding.json" --port-base 55600
 
+      - name: Measure real owned current-source admission before native execution
+        if: matrix.pg == '16'
+        env:
+          TSX_TSCONFIG_PATH: ${{ github.workspace }}/apps/union-eyes/tsconfig.json
+        run: |
+          mkdir -p artifacts/ue-native-pg
+          node --import tsx tooling/scripts/capture-ue-native-admission.mts \
+            --out "$GITHUB_WORKSPACE/artifacts/ue-native-pg/admission-before.json"
+
       - name: Run every native PostgreSQL test, each file in its own clone of the converged database
         if: matrix.pg == '16'
         shell: bash
@@ -293,6 +303,10 @@ jobs:
           UE_ELECTION_SUCCESSION_NATIVE_PROOF: '1'
           UE_NAR_CHAIN_NATIVE_PROOF: '1'
           UE_AUTHORITY_IDENTITY_NATIVE: '1'
+          # The mandatory native wrappers import their actual PostgreSQL fixture
+          # only after this explicit opt-in. Leaving it absent creates skips,
+          # which the native results contract correctly refuses.
+          UE_AUTHORITY_KERNEL_NATIVE: '1'
           UE_NATIVE_REQUIRE_PGVECTOR: '1'
           UE_AUTHORITY_NATIVE_IMAGE: postgres:${{ matrix.pg }}-alpine
         run: |
@@ -301,6 +315,14 @@ jobs:
           pnpm --filter @nzila/union-eyes exec vitest run --config vitest.native.config.ts --maxWorkers=1 \
             --reporter=default --reporter=json \
             --outputFile=../../artifacts/ue-native-pg/results.json
+
+      - name: Measure real owned current-source admission after native execution
+        if: matrix.pg == '16'
+        env:
+          TSX_TSCONFIG_PATH: ${{ github.workspace }}/apps/union-eyes/tsconfig.json
+        run: |
+          node --import tsx tooling/scripts/capture-ue-native-admission.mts \
+            --out "$GITHUB_WORKSPACE/artifacts/ue-native-pg/admission-after.json"
 
       - name: Require fixed54, additional12 and separate library26 protocol results
         if: matrix.pg == '16'
@@ -322,6 +344,8 @@ jobs:
           node tooling/scripts/lib/ue-native-results-contract.mjs \
             --results artifacts/ue-native-pg/results.json \
             --expected-skips tooling/scripts/lib/ue-native-expected-skips.json \
+            --admission-before artifacts/ue-native-pg/admission-before.json \
+            --admission-after artifacts/ue-native-pg/admission-after.json \
             --receipt artifacts/ue-native-pg/receipt.json
 
       # Step 1 (S1-A01, S1-A04): the authority kernel storage suites and the primary-handler guard suites, which build their own

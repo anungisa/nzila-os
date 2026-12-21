@@ -6,6 +6,7 @@
  * act at the expected revision. The screen decides nothing: the server, its storage guards and the kernel do.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocale } from 'next-intl'
 import { z } from 'zod'
 import { failureText } from '@/lib/client/api-envelope'
 import { authorityRequest, AuthorityRequestError, InstrumentView, post, type InstrumentDisplay } from '@/lib/governance/authority-client'
@@ -38,7 +39,32 @@ const Summary = z.object({
 const Matter = Summary.extend({ acts: z.array(ActView), roster: z.array(z.object({ principalUserId: z.string(), role: z.string() })) })
 type MatterDisplay = z.infer<typeof Matter>
 
-const human = (value: string) => value.replaceAll('_', ' ')
+const MATTER_WORDS:Record<string,readonly[string,string]>={
+  opened:['Opened','Ouvert'],closed:['Closed','Fermé'],reopened:['Reopened','Rouvert'],
+  member_appointed:['Member appointed','Membre nommé'],chair_appointed:['Chair appointed','Présidence nommée'],
+  power_delegated:['Power delegated','Pouvoir délégué'],vacancy_declared:['Vacancy declared','Vacance déclarée'],
+  party_granted:['Party added','Partie ajoutée'],party_revoked:['Party removed','Partie retirée'],note_recorded:['Note recorded','Note consignée'],
+  nomination_recorded:['Nomination recorded','Candidature consignée'],nomination_withdrawn:['Nomination withdrawn','Candidature retirée'],
+  acclamation_declared:['Acclamation declared','Élection par acclamation déclarée'],paper_count_recorded:['Paper count recorded','Dépouillement papier consigné'],
+  result_recorded:['Result recorded','Résultat consigné'],appeal_recorded:['Appeal recorded','Appel consigné'],
+  handler:['Handler','Responsable du dossier'],body_member:['Body member','Membre de l’instance'],representative:['Representative','Représentant'],observer:['Observer','Observateur'],subject:['Subject member','Membre concerné'],
+  committee:['Committee','Comité'],terms:['Terms of reference','Mandat du comité'],termEndsDay:['Term end date','Date de fin du mandat'],
+  memberUserId:['Member account','Compte du membre'],chairUserId:['Chair account','Compte de la présidence'],reasons:['Reasons','Motifs'],
+  delegationRef:['Delegation reference','Référence de délégation'],powers:['Powers','Pouvoirs'],seat:['Seat','Siège'],
+  principalUserId:['Person’s account','Compte de la personne'],role:['Role','Rôle'],office:['Office','Fonction'],
+  method:['Method','Méthode'],timeZone:['Time zone','Fuseau horaire'],windowOpensAt:['Voting opens','Ouverture du scrutin'],windowClosesAt:['Voting closes','Clôture du scrutin'],
+  nomineeUserId:['Nominee’s account','Compte de la personne candidate'],nominatorRef:['Nominator reference','Référence de la mise en candidature'],
+  electedUserId:['Elected person’s account','Compte de la personne élue'],tieResolution:['Tie resolution','Départage de l’égalité'],
+  countedAt:['Counted at','Date du dépouillement'],tally:['Counts','Décompte'],grounds:['Grounds','Motifs de l’appel'],
+  none:['None','Aucun'],adopted_tie_rule:['Adopted tie rule','Règle de départage adoptée'],paper:['Paper','Papier'],electronic:['Electronic','Électronique'],
+  executive_office:['Executive office','Fonction dirigeante'],supervisory:['Supervision','Supervision'],governance:['Governance','Gouvernance'],
+  case_assignment:['Case assignment','Affectation au dossier'],delegation:['Delegation','Délégation'],
+  servedDay:['Service date','Date de signification'],
+}
+const matterWord=(value:string,t:(en:string,fr:string)=>string)=>{
+  const words=MATTER_WORDS[value]
+  return words?t(words[0],words[1]):t(`Untranslated code: ${value}`,`Code non traduit : ${value}`)
+}
 const ROLES = ['handler', 'body_member', 'representative', 'observer'] as const
 
 /** One input per field of an object schema; the submitted form is turned back into that object. */
@@ -69,6 +95,7 @@ function valuesOf(specs: FieldSpec[], form: FormData, prefix: string): Record<st
 }
 function SchemaFields({ schema, prefix }: { schema: z.ZodTypeAny; prefix: string }) {
   const t = useProcedureWords()
+  const human=(value:string)=>matterWord(value,t)
   return (
     <>
       {fieldsOf(schema).map((spec) =>
@@ -106,6 +133,8 @@ function nextActs(type: MatterTypeDefinition, matter: MatterDisplay): string[] {
 
 export function GovernedMatterConsole({ organizationId, userId }: { organizationId: string; userId: string }) {
   const t = useProcedureWords()
+  const locale=useLocale()
+  const human=(value:string)=>matterWord(value,t)
   const french = t('en', 'fr') === 'fr'
   const [matters, setMatters] = useState<z.infer<typeof Summary>[] | null>(null)
   const [selected, setSelected] = useState<MatterDisplay | null>(null)
@@ -197,7 +226,7 @@ export function GovernedMatterConsole({ organizationId, userId }: { organization
           <ol className="space-y-2 text-sm">
             {selected.acts.map((a) => (
               <li key={a.revision} className="rounded border p-2">
-                <p><strong>{a.revision}. {human(a.act)}</strong> · {a.recordedBy} · {new Date(a.recordedAt).toLocaleString()}{a.decisionMandateId ? ` · ${t('decided under a mandate', 'décidé en vertu d’un mandat')}` : ''}</p>
+                <p><strong>{a.revision}. {human(a.act)}</strong> · {a.recordedBy} · <time dateTime={a.recordedAt}>{new Date(a.recordedAt).toLocaleString(locale)}</time>{a.decisionMandateId ? ` · ${t('decided under a mandate', 'décidé en vertu d’un mandat')}` : ''}</p>
                 <dl className="grid grid-cols-[auto,1fr] gap-x-3">
                   {Object.entries(a.payload).filter(([k]) => k !== 'openedBy' && k !== 'openerRole').map(([k, v]) => (
                     <div key={k} className="contents"><dt className="font-medium">{human(k)}</dt><dd>{Array.isArray(v) ? v.join(', ') : String(v ?? '—')}</dd></div>

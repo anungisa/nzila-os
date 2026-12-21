@@ -10,7 +10,7 @@ import {pendingReminderGeometrySourceStatements} from './ue-deadline-pending-ind
 import {assertCurrentSourceCommitments,hash,type V2Plan} from '../../../apps/union-eyes/scripts/bootstrap-v2/source'
 import {applyV2,catalogDigest,inspectCatalog,type CatalogObject} from '../../../apps/union-eyes/scripts/bootstrap-v2/installer'
 import {admissionQueries,physicalTriggerViolations} from '../../../apps/union-eyes/lib/operations/catalog-admission-core.mjs'
-import {CANONICAL_AUTH_QUERIES} from '../../../apps/union-eyes/lib/operations/canonical-catalog-admission'
+import {CANONICAL_AUTH_QUERIES} from '../../../apps/union-eyes/lib/operations/canonical-auth-catalog-queries'
 import {SECURITY_COMPANION_POLICY_CATALOG_QUERY} from './union-eyes-security-companion-contract'
 import {tableGeometryCatalogQuery, PREDECESSOR_GEOMETRY_SOURCE_PATH, type IndependentPredecessorGeometry, MANAGED_INSTALLED_PROFILE_SOURCE_PATH, type ManagedInstalledProfileRecipe} from './union-eyes-table-geometry'
 import {INSTALLER_OWNER_CONTEXT_QUERY} from '../../../apps/union-eyes/db/auth/installer-owner-context'

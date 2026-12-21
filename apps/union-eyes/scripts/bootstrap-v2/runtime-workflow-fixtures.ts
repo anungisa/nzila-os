@@ -685,6 +685,7 @@ async function produceWorkflowRows(
             organizationId: org,
             actorUserId: party.member.userId,
             matterId,
+            purpose: 'Disposable qualification purpose',
             categories: ['case_summary'],
             documentAuthorisationIds: [documentAuthId],
             confirm: true,

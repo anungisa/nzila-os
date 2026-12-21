@@ -1,43 +1,57 @@
 /** Executable recipes for the remaining frozen demo source gaps. No rehearsal/certification status is changed.
  * Default discovery executes no test, hook, server, Docker, SQL or provider operation.
- * Run via: node --import tsx e2e/helpers/frozen-demo-source-recipes.ts --run-owned Demo-03|Demo-05|Demo-09
+ * Run via: node --import tsx e2e/helpers/frozen-demo-source-recipes.ts --run-owned <scenario>
  * The operator supplies the already admitted owned canonical runtime and fresh private state directory. */
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {servedPhaseSelection} from './served-phase-admission.mjs'
 const app=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),repo=path.resolve(app,'../..')
-type Step={kind:'served'|'component'|'native';files:string[];grep?:string}
-export const FROZEN_DEMO_SOURCE_RECIPES:Record<'Demo-03'|'Demo-05'|'Demo-09',{purpose:string;requires:string;steps:Step[]}>= {
+const manifest=JSON.parse(readFileSync(path.join(app,'e2e/helpers/served-phase-manifest.json'),'utf8'))
+type Step={kind:'served'|'component'|'native';files:string[];grep?:string;phaseId?:string}
+export const FROZEN_DEMO_SOURCE_RECIPES:Record<'Demo-03'|'Demo-04'|'Demo-05'|'Demo-06'|'Demo-07'|'Demo-08'|'Demo-09',{purpose:string;requires:string;steps:Step[]}>= {
  'Demo-03':{purpose:'Authorized exact transmittal, independent receipt, branch refusal, existing transfer and scoped aggregate components',requires:'Fresh owned runtime state; no fixture manipulation or prior packet rows',steps:[
-  {kind:'served',files:['e2e/runtime/17-packet-lifecycle-accessibility.spec.ts']},
+  {kind:'served',phaseId:'packet',files:['e2e/runtime/17-packet-lifecycle-accessibility.spec.ts']},
   {kind:'native',files:['db/__tests__/member-lifecycle-facts.postgres.test.ts','db/__tests__/dashboard-reads.postgres.test.ts','db/__tests__/tenant-isolation-remediation.postgres.test.ts']},
+ ]},
+ 'Demo-04':{purpose:'Actual internally scoped professional referral, independently reviewed/adopted synthetic policy and calendar, complete day trace, exact approved archive and independent recipient readback',requires:'Fresh owned runtime; external institutional/national referral attestation and privileged-content provider admission remain separate required evidence; no institutional adoption or delivery is asserted',steps:[
+  {kind:'served',phaseId:'demo-04',files:['e2e/runtime/20-frozen-referral-demo.spec.ts']},
+ ]},
+ 'Demo-06':{purpose:'Actual governed external identity import, ambiguous quarantine, independent-review refusal and retained documentary transfer/eligibility history',requires:'Fresh owned canonical production-build server; no imported identity confers account, case or office authority',steps:[
+  {kind:'served',phaseId:'demo-06',files:['e2e/runtime/19-frozen-import-demos.spec.ts']},
+ ]},
+ 'Demo-08':{purpose:'Actual confidential committee documentary appointment, draft result withheld as NOT_CERTIFIED, request-body grant refusal and no office conferred',requires:'Positive approved office succession uses the already retained authority-http A04/A05 source phase; genuine certified council-result/institutional authority remains separate required evidence. No verifiedBy row or external certification is fabricated',steps:[
+  {kind:'served',phaseId:'demo-08',files:['e2e/runtime/21-frozen-governance-demo.spec.ts']},
+ ]},
+ 'Demo-07':{purpose:'Actual tenant-bound declared batch, mapped read-only preview, invalid/foreign zero-write refusal, authorized persistence, sealed count/digest reconciliation and duplicate-free replay',requires:'Fresh owned canonical production-build server; synthetic zero-document batch makes no provider or migration acceptance claim',steps:[
+  {kind:'served',phaseId:'demo-07',files:['e2e/runtime/19-frozen-import-demos.spec.ts']},
  ]},
  'Demo-05':{purpose:'Genuine22-branch source publication under exact critical2 kernel policies; immutable safe snapshots and exact national count bands',requires:'Synthetic component source only; native and served22-branch product qualification remain NOT_REHEARSED. No live adoption or cross-org table grant',steps:[
   {kind:'component',files:['db/auth/branch-reporting.pglite.test.ts']},
  ]},
  'Demo-09':{purpose:'One actual HTTP gate cohort plus current kernel revocation and unconfigured counsel verifier components',requires:'Successful Demo-03 served producer in the same fingerprint/candidate/state directory; authority closed by actual APIs',steps:[
-  {kind:'served',files:['e2e/runtime/18-frozen-negative-demo.spec.ts']},
+  {kind:'served',phaseId:'negative-demo',files:['e2e/runtime/18-frozen-negative-demo.spec.ts']},
   {kind:'component',files:['db/__tests__/authority-kernel-revocation.pglite.test.ts']},
   {kind:'component',files:['db/__tests__/workaid-union-side.pglite.test.ts'],grep:'with no counsel verifier configured every counsel read fails closed'},
  ]},
 }
 export function frozenDemoSourceCommands(id:keyof typeof FROZEN_DEMO_SOURCE_RECIPES){
  return FROZEN_DEMO_SOURCE_RECIPES[id].steps.map(step=>step.kind==='served'
-  ?{cwd:app,args:[path.join(repo,'node_modules/@playwright/test/cli.js'),'test','--config=playwright.runtime.config.ts',...step.files]}
+  ?{cwd:app,args:[path.join(repo,'node_modules/@playwright/test/cli.js'),...servedPhaseSelection(manifest.phases[step.phaseId??''])]}
   :step.kind==='native'?{cwd:app,args:[path.join(repo,'node_modules/vitest/vitest.mjs'),'run','--config','vitest.native.config.ts','--maxWorkers=1',...step.files]}
-  :{cwd:repo,args:[path.join(repo,'node_modules/vitest/vitest.mjs'),'run','--project','union-eyes','--maxWorkers=1',...step.files.map(file=>'apps/union-eyes/'+file),...(step.grep?['--testNamePattern',step.grep]:[])]})
+  :{cwd:app,args:[path.join(repo,'node_modules/vitest/vitest.mjs'),'run','--config','vitest.config.ts','--maxWorkers=1',...step.files,...(step.grep?['--testNamePattern',step.grep]:[])]})
 }
 async function main(){
  const[mode,id,...rest]=process.argv.slice(2)
- if(rest.length||!['--list','--run-owned'].includes(mode)||!(id in FROZEN_DEMO_SOURCE_RECIPES))throw Error('Use --list|--run-owned Demo-03|Demo-05|Demo-09')
+ if(rest.length||!['--list','--run-owned'].includes(mode)||!(id in FROZEN_DEMO_SOURCE_RECIPES))throw Error('Use --list|--run-owned '+Object.keys(FROZEN_DEMO_SOURCE_RECIPES).join('|'))
  const scenario=id as keyof typeof FROZEN_DEMO_SOURCE_RECIPES,recipe=FROZEN_DEMO_SOURCE_RECIPES[scenario]
  for(const step of recipe.steps)for(const file of step.files)if(!existsSync(path.join(app,file)))throw Error('Existing source entrypoint missing: '+file)
  if(mode==='--list'){
   const environment:NodeJS.ProcessEnv={...process.env,NODE_OPTIONS:'--max-old-space-size=1536'}
   for(const name of Object.keys(environment))if(name.startsWith('PG')||name.startsWith('UE_NATIVE_')||['DATABASE_URL','SYSTEM_DATABASE_URL','AUTH_DATABASE_URL','AUTH_SYSTEM_DATABASE_URL','UE_AUTHORITY_COMBINED_URL','UE_CENSUS_URL','UE_AUTHORITY_PG_URL'].includes(name))delete environment[name]
   const discovery=frozenDemoSourceCommands(scenario).map((command,index)=>{
-   const step=recipe.steps[index],args=step.kind==='served'?[...command.args,'--list']:[path.join(app,'e2e/helpers/frozen-demo-discovery.mjs'),JSON.stringify({config:step.kind==='native'?'vitest.native.config.ts':undefined,grep:step.grep,files:step.files.map(file=>step.kind==='native'?file:'apps/union-eyes/'+file)})]
+   const step=recipe.steps[index],args=step.kind==='served'?[...command.args,'--list']:[path.join(app,'e2e/helpers/frozen-demo-discovery.mjs'),JSON.stringify({config:step.kind==='native'?'vitest.native.config.ts':'vitest.config.ts',grep:step.grep,files:step.files})]
    const output=execFileSync(process.execPath,args,{cwd:command.cwd,env:environment,encoding:'utf8',maxBuffer:4*1024*1024})
    return{kind:step.kind,files:step.files,collected:step.kind==='served'?output:JSON.parse(output)}
   })
@@ -63,12 +77,12 @@ async function main(){
   servedBuild=identity
  }
  for(const[ordinal,command]of frozenDemoSourceCommands(scenario).entries()){
-  const step=recipe.steps[ordinal],report=path.join(process.env.UE_RUNTIME_STATE_DIR,`${scenario}-source-${ordinal}.json`)
+  const step=recipe.steps[ordinal],report=path.join(process.env.UE_RUNTIME_STATE_DIR,step.kind==='served'?`served-phase-${step.phaseId}.json`:`${scenario}-source-${ordinal}.json`)
   if(existsSync(report))throw Error('Preserve prior recipe evidence; select a fresh private evidence directory: '+report)
-  const args=step.kind!=='served'?[...command.args,'--reporter=json','--outputFile='+report]:command.args
+  const args=step.kind!=='served'?[...command.args,'--reporter=json','--outputFile='+report]:['--import','tsx',path.join(app,'e2e/helpers/run-served-phase.ts'),'--run-owned',step.phaseId??'']
   execFileSync(process.execPath,args,{cwd:command.cwd,stdio:'inherit',env:{...process.env,UE_RUNTIME_CANDIDATE_SHA:candidate,NODE_OPTIONS:'--max-old-space-size=1536',UE_RUNTIME_REPORT:report}})
   const receipt=JSON.parse(readFileSync(report,'utf8'))
-  if(step.kind==='served')process.stdout.write(JSON.stringify({scenario,servedBuild,evidence:'metadata-only selected build match; artifact attestation separate',report})+'\n')
+  if(step.kind==='served')process.stdout.write(JSON.stringify({scenario,servedBuild,evidence:'source-owned named phase; checked build/runtime admission receipt required',report})+'\n')
   if(step.kind!=='served'&&(receipt.numFailedTests!==0||receipt.numPassedTests<1||(!step.grep&&receipt.numPendingTests!==0)))throw Error('Component recipe did not execute every selected obligation: '+report)
   if(step.kind==='served'&&(receipt.stats.unexpected!==0||receipt.stats.expected<1||receipt.stats.skipped!==0))throw Error('Served recipe did not execute every selected obligation: '+report)
  }

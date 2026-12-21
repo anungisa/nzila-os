@@ -3,6 +3,18 @@ import { afterEach, expect, it } from 'vitest'
 import path from 'node:path'
 import { protectedWorkflowSourcePaths, protectedNativeQualificationSourcePaths, NATIVE_QUALIFICATION_SOURCE_FILES, STAGING_FORWARD_OPERATOR_SOURCE_FILES,protectedStagingForwardOperatorSourcePaths, protectedToolingSourceDependencies as collect } from './protected-workflow-source'
 const root=path.resolve(__dirname,'../../../..')
+it('keeps the generated whole-plan catalog out of its own inputs while binding its authority and writers',()=>{
+ const files=protectedWorkflowSourcePaths(root)
+ expect(files).not.toContain('apps/union-eyes/lib/operations/catalog-v2-decisions.json')
+ for(const file of [
+  'apps/union-eyes/lib/operations/catalog-authority-contract.json',
+  'apps/union-eyes/lib/operations/canonical-catalog-admission.ts',
+  'tooling/scripts/write-union-eyes-current-catalog.ts',
+  'tooling/scripts/lib/union-eyes-current-security-programs.ts',
+  'tooling/scripts/capture-ue-native-admission.mts',
+  'tooling/scripts/lib/ue-native-results-contract.mjs',
+ ]) expect(files).toContain(file)
+})
 it('binds actual documentary/adjudication policy, command, native programme and mounted UI sources',()=>{
  const files=protectedWorkflowSourcePaths(root)
  for(const relative of [
@@ -16,6 +28,7 @@ it('binds actual documentary/adjudication policy, command, native programme and 
   'components/procedure/adjudication-referral-console.tsx','components/procedure/representation-console.tsx',
   'components/procedure/rule-administration-console.tsx','components/procedure/controls.tsx',
   'components/grievances/grievance-detail-console.tsx',
+  'components/governed-matters/matter-console.tsx','lib/governed-matters/definitions.ts','lib/governed-matters/rules.ts',
  ])expect(files,relative).toContain('apps/union-eyes/'+relative)
  expect(files).toEqual([...new Set(files)].sort())
  expect(files.some(file=>file.includes('/__tests__/')||/\.(?:test|spec)\./.test(file))).toBe(false)

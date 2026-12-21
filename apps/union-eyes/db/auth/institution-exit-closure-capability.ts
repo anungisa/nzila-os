@@ -1,3 +1,4 @@
+import {RETENTION_DECISION_LOCK_PREFIX} from './retention-decision-fence'
 import { EXIT_BUSINESS_ACCESS_SURFACES } from '../../lib/tenant-exit/access-surfaces'
 export { EXIT_CLOSURE_EXECUTOR } from './institution-exit-roles'
 import { EXIT_CLOSURE_EXECUTOR } from './institution-exit-roles'
@@ -53,7 +54,7 @@ BEGIN
  IF (NOT FOUND OR plan.id<>closure_version OR plan.content_sha256<>closure_digest OR plan.phase<>'delivered' OR plan.effective_at>clock_timestamp()
   OR plan.content->>'schema'<>'ue.exit-closure-plan.v1' OR plan.content->>'state'<>'active' OR plan.content->>'organizationId'<>row_org::text OR plan.content->>'programmeId'<>programme::text OR plan.content->>'exportManifestSha256'<>plan.manifest_sha256
   OR (plan.content->>'expiresAt')::bigint<=extract(epoch FROM clock_timestamp())*1000) IS NOT FALSE THEN RAISE EXCEPTION 'EXIT_CLOSURE_EXACT_ADOPTED_PLAN_REQUIRED';END IF;
- PERFORM pg_advisory_xact_lock(hashtextextended('ue_instrument:'||row_org::text||':policy:retention-obligation.'||(value->>'recordId'),0)) FROM jsonb_array_elements(plan.content->'residualObligations') value WHERE value->>'kind'='retention' ORDER BY value->>'recordId';
+ PERFORM pg_advisory_xact_lock(hashtextextended('ue_instrument:'||row_org::text||':policy:retention-obligation.'||(value->>'recordId'),0)) FROM jsonb_array_elements(plan.content->'residualObligations') value WHERE value->>'kind' IN('retention','disposition') ORDER BY value->>'recordId';
  PERFORM set_config('ue.exit_closure_requests',ARRAY[plan.policy_request_id,plan.programme_request_id]::text,true);
  SELECT array_agg(DISTINCT person ORDER BY person) INTO people FROM(
   SELECT user_id::text AS person FROM user_management.organization_users WHERE organization_id=row_org
@@ -82,6 +83,7 @@ BEGIN
  IF people IS DISTINCT FROM locked_people OR public.ue_tenant_exit_current_authority(row_org,programme,NULL) IS NOT TRUE OR public.ue_exit_classification_current(row_org,closure_version,NULL) IS NOT TRUE THEN RAISE EXCEPTION 'EXIT_CLOSURE_CURRENT_CRITICAL_AUTHORITY_REQUIRED';END IF;
  SELECT payload INTO receipt FROM public.ue_tenant_exit_lifecycle_events WHERE organization_id=row_org AND programme_id=programme AND event_type='transfer_verified' AND payload->'receipt'->>'operationId'=plan.content->'transfer'->>'operationId';
  IF (NOT FOUND OR receipt.payload->'receipt'->>'manifestSha256'<>plan.manifest_sha256 OR receipt.payload->'receipt'->>'objectSetSha256'<>plan.content->'transfer'->>'objectSetSha256' OR receipt.payload->'receipt'->>'institutionalContentAuthorityVerified'<>'true') IS NOT FALSE THEN RAISE EXCEPTION 'EXIT_CLOSURE_INDEPENDENT_TRANSFER_REQUIRED';END IF;
+ IF pg_try_advisory_xact_lock(hashtextextended('${RETENTION_DECISION_LOCK_PREFIX}'||row_org::text,0)) IS NOT TRUE THEN RAISE EXCEPTION 'EXIT_RETENTION_GATE_BUSY' USING ERRCODE='40001';END IF;
  INSERT INTO public.ue_tenant_exit_closure_capabilities(id,organization_id,programme_id,operation_id,actor_user_id,nonce_sha256,mint_xid,expires_at,closure_version_id,closure_sha256)
  VALUES(cap,row_org,programme,operation,NULLIF(current_setting('app.current_user_id',true),''),encode(sha256(convert_to(nonce::text,'UTF8')),'hex'),pg_current_xact_id()::text,clock_timestamp()+interval '5 minutes',closure_version,closure_digest);
  PERFORM set_config('ue.exit_closure_org',coalesce(prior_org,''),true);PERFORM set_config('ue.exit_closure_programme',coalesce(prior_programme,''),true);PERFORM set_config('ue.exit_closure_requests',coalesce(prior_requests,''),true);RETURN cap;
@@ -100,7 +102,7 @@ BEGIN
  PERFORM set_config('ue.exit_closure_org',row_org::text,true);
  counts:=jsonb_build_object('auth_memberships',(SELECT count(*) FROM user_management.organization_users WHERE organization_id=row_org AND is_active IS NOT FALSE),
   'auth_organization_sessions',(SELECT count(*) FROM user_management.user_sessions WHERE organization_id=row_org AND is_active IS NOT FALSE),${census});
- UPDATE public.ue_tenant_exit_closure_capabilities SET outcome=jsonb_build_object('accessCounts',counts,'allAccessEnded',NOT EXISTS(SELECT FROM jsonb_each_text(counts) item WHERE item.value::bigint<>0),
+ UPDATE public.ue_tenant_exit_closure_capabilities SET outcome=coalesce(outcome,'{}'::jsonb)||jsonb_build_object('accessCounts',counts,'allAccessEnded',NOT EXISTS(SELECT FROM jsonb_each_text(counts) item WHERE item.value::bigint<>0),
   'organizationId',row_org,'programmeId',programme,'operationId',operation,'disposalAuthorized',false,'globalAccountTermination',false,'residualClosureVerified',false),consumed_at=clock_timestamp() WHERE id=cap.id;
  PERFORM set_config('ue.exit_closure_org',coalesce(prior,''),true);
  RETURN (SELECT outcome FROM public.ue_tenant_exit_closure_capabilities WHERE id=cap.id);

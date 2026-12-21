@@ -1,6 +1,7 @@
 import {PLATFORM_ORGANIZATION_ID} from '../../lib/authority/platform-organization'
 import {DOCUMENT_COPY_CUSTODIAN} from './document-copy-roles'
-import {RETENTION_DECISION_LOCK_PREFIX} from './retention-decision-fence'
+import {EXIT_CLOSURE_EXECUTOR} from './institution-exit-roles'
+import {RETENTION_DECISION_LOCK_PREFIX,RETENTION_READ_COMMITTED_REQUIRED_SQL} from './retention-decision-fence'
 export {DOCUMENT_COPY_CUSTODIAN} from './document-copy-roles'
 const role=DOCUMENT_COPY_CUSTODIAN,scope="organization_id::text=NULLIF(current_setting('ue.document.copy.org',true),'')"
 const admin=`((row_org='${PLATFORM_ORGANIZATION_ID}'::uuid AND user_management.auth_business_org_authorized(row_org,ARRAY['executive'])) OR(row_org<>'${PLATFORM_ORGANIZATION_ID}'::uuid AND user_management.auth_business_org_authorized(row_org,ARRAY['admin','president'])))`
@@ -77,6 +78,7 @@ export const DOCUMENT_COPY_MATERIAL_BODY=`
 DECLARE actor text:=NULLIF(current_setting('app.current_user_id',true),'');v record;p record;answer jsonb;held boolean;preserved_anchor timestamptz;
  prior_org text:=current_setting('ue.document.copy.org',true);prior_intake text:=current_setting('ue.document.copy.intake',true);prior_version text:=current_setting('ue.document.copy.version',true);
 BEGIN
+ ${RETENTION_READ_COMMITTED_REQUIRED_SQL}
  IF coalesce(nullif(current_setting('role',true),'none'),session_user)<>'union_eyes_runtime' OR actor IS NULL
   OR row_org IS DISTINCT FROM NULLIF(current_setting('app.current_org_id',true),'')::uuid OR ${admin} IS NOT TRUE
   OR public.ue_adopted_critical_instrument_current(row_org,plan_version,NULL) IS NOT TRUE THEN RAISE EXCEPTION 'DOCUMENT_COPY_CURRENT_CRITICAL_AUTHORITY_REQUIRED';END IF;
@@ -104,6 +106,7 @@ BEGIN
  answer:=jsonb_build_object('documentId',v.id,'versionId',v.version_id,'intakeId',v.intake_id,'custodyId',v.custody_id,'receipt',v.receipt,
   'custodySha256',v.custody_sha256,'sourceSha256',v.source_sha256,'status',v.status,'documentType',v.document_type,
   'anchor',greatest(coalesce(preserved_anchor,greatest(v.deleted_at,v.updated_at,v.uploaded_at)),v.version_uploaded_at,v.binding_created_at,v.custody_created_at,(v.receipt->>'verifiedAt')::timestamptz),'storageKey',v.storage_key,'contentHash',v.content_hash,'held',held,
+  'holdResourceIds',(SELECT coalesce(jsonb_agg(DISTINCT resource),'[]'::jsonb) FROM(SELECT unnest(ARRAY[v.id,v.version_id,v.intake_id]) resource UNION SELECT l.linked_entity_id FROM public.document_links l WHERE l.organization_id=row_org AND l.document_id=v.id AND l.linked_entity_id IS NOT NULL UNION SELECT l.claim_id FROM public.case_documents l WHERE l.organization_id=row_org AND l.document_id=v.id UNION SELECT c.id FROM public.claims c JOIN public.document_links l ON l.organization_id=c.organization_id AND l.linked_entity_id=c.claim_id WHERE c.organization_id=row_org AND l.document_id=v.id) resources),
   'documentProtected',coalesce(coalesce(v.metadata->>'legalHoldActive','false')='true' OR v.metadata->'legalHold'='true'::jsonb OR coalesce(v.metadata->'legalHold'->>'active','false')='true'
     OR greatest((v.metadata->>'retentionUntil')::timestamptz,(v.metadata->>'recordsRetentionUntil')::timestamptz,(v.metadata->'retention'->>'until')::timestamptz,(v.metadata->'retention'->>'retentionUntil')::timestamptz)>clock_timestamp(),false));
  PERFORM set_config('ue.document.copy.org',coalesce(prior_org,''),true);PERFORM set_config('ue.document.copy.intake',coalesce(prior_intake,''),true);PERFORM set_config('ue.document.copy.version',coalesce(prior_version,''),true);RETURN answer;
@@ -123,6 +126,7 @@ EXCEPTION WHEN OTHERS THEN PERFORM set_config('ue.document.copy.org',coalesce(pr
 export const DOCUMENT_COPY_CLEANUP_BODY=`
 DECLARE i record;answer jsonb;prior_org text:=current_setting('ue.document.copy.org',true);prior_intake text:=current_setting('ue.document.copy.intake',true);
 BEGIN
+ ${RETENTION_READ_COMMITTED_REQUIRED_SQL}
  IF coalesce(nullif(current_setting('role',true),'none'),session_user)<>'union_eyes_system' THEN RAISE EXCEPTION 'DOCUMENT_COPY_SYSTEM_CLEANUP_REQUIRED';END IF;
  PERFORM set_config('ue.document.copy.org',row_org::text,true);PERFORM set_config('ue.document.copy.intake',target_intake::text,true);
  SELECT s.*,s.xmin AS source_xmin INTO i FROM public.document_intakes s WHERE s.organization_id=row_org AND s.id=target_intake FOR SHARE;
@@ -156,7 +160,7 @@ export const DOCUMENT_COPY_CUSTODY_FUNCTIONS=[
  {name:'ue_document_copy_bind',args:'',types:'',returns:'trigger',body:DOCUMENT_COPY_BIND_BODY,definer:true,callable:false},
  {name:'ue_document_copy_immutable',args:'',types:'',returns:'trigger',body:DOCUMENT_COPY_IMMUTABLE_BODY,definer:false,callable:false},
  {name:'ue_document_copy_audit',args:'',types:'',returns:'trigger',body:DOCUMENT_COPY_AUDIT_BODY,definer:true,callable:false},
- {name:'ue_document_copy_material',args:'row_org uuid,plan_version uuid,plan_digest text,target_version uuid',types:'uuid,uuid,text,uuid',returns:'jsonb',body:DOCUMENT_COPY_MATERIAL_BODY,definer:true,callable:true},
+ {name:'ue_document_copy_material',args:'row_org uuid,plan_version uuid,plan_digest text,target_version uuid',types:'uuid,uuid,text,uuid',returns:'jsonb',body:DOCUMENT_COPY_MATERIAL_BODY,definer:true,callable:true,extraCaller:EXIT_CLOSURE_EXECUTOR},
  {name:'ue_document_copy_link_fence',args:'',types:'',returns:'trigger',body:DOCUMENT_COPY_LINK_FENCE_BODY,definer:false,callable:false},
  {name:'ue_document_copy_version_guard',args:'',types:'',returns:'trigger',body:DOCUMENT_COPY_VERSION_GUARD_BODY,definer:true,callable:false},
  {name:'ue_document_copy_cleanup_material',args:'row_org uuid,target_intake uuid',types:'uuid,uuid',returns:'jsonb',body:DOCUMENT_COPY_CLEANUP_BODY,definer:true,callable:false,systemCallable:true},
@@ -176,7 +180,7 @@ export function compileDocumentCopyCustodyAuthoritySql(){return [
  `CREATE POLICY ue_document_copy_lock ON public.documents FOR UPDATE TO ${role} USING(${scope} AND EXISTS(SELECT FROM public.ue_document_copy_bindings b WHERE b.organization_id=documents.organization_id AND b.document_id=documents.id AND b.version_id::text=NULLIF(current_setting('ue.document.copy.version',true),''))) WITH CHECK(false);`,
  `GRANT USAGE,CREATE ON SCHEMA public TO ${role};`,...DOCUMENT_COPY_CUSTODY_FUNCTIONS.flatMap(f=>[
  `CREATE FUNCTION public.${f.name}(${f.args}) RETURNS ${f.returns} LANGUAGE plpgsql VOLATILE SECURITY ${f.definer?'DEFINER':'INVOKER'} SET search_path=pg_catalog AS $copy$${f.body}$copy$;`,
- `ALTER FUNCTION public.${f.name}(${f.types}) OWNER TO ${role};REVOKE ALL ON FUNCTION public.${f.name}(${f.types}) FROM PUBLIC,union_eyes_runtime,union_eyes_system;${f.callable?`GRANT EXECUTE ON FUNCTION public.${f.name}(${f.types}) TO union_eyes_runtime;`:''}${'systemCallable' in f&&f.systemCallable?`GRANT EXECUTE ON FUNCTION public.${f.name}(${f.types}) TO union_eyes_system;`:''}`]),
+ `ALTER FUNCTION public.${f.name}(${f.types}) OWNER TO ${role};REVOKE ALL ON FUNCTION public.${f.name}(${f.types}) FROM PUBLIC,union_eyes_runtime,union_eyes_system;${f.callable?`GRANT EXECUTE ON FUNCTION public.${f.name}(${f.types}) TO union_eyes_runtime;`:''}${'systemCallable' in f&&f.systemCallable?`GRANT EXECUTE ON FUNCTION public.${f.name}(${f.types}) TO union_eyes_system;`:''}${'extraCaller' in f?`GRANT EXECUTE ON FUNCTION public.${f.name}(${f.types}) TO ${f.extraCaller};`:''}`]),
  `REVOKE CREATE ON SCHEMA public FROM ${role};`,
  ...['ue_document_copy_custody','ue_document_copy_bindings'].flatMap(t=>[`CREATE TRIGGER ue_document_copy_immutable BEFORE INSERT OR UPDATE OR DELETE ON public.${t} FOR EACH ROW EXECUTE FUNCTION public.ue_document_copy_immutable();`,
  `CREATE CONSTRAINT TRIGGER ue_document_copy_audit AFTER INSERT ON public.${t} DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.ue_document_copy_audit();`]),

@@ -1,0 +1,61 @@
+/** Generate reviewable source artifacts in an owned isolated runner. This is
+ * admission preparation, never native, served, provider or acceptance proof. */
+import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { SOURCE_ARTIFACT_PATHS, SOURCE_PLAN_PATH, assertSourceArtifactChanges, sourceArtifactReceipt } from './lib/ue-source-artifact-contract.mjs'
+
+const args = process.argv.slice(2)
+if (args.length !== 2 || args[0] !== '--out' || !args[1]) throw Error('Use --out <private artifact directory outside the source checkout>')
+const root = realpathSync(process.cwd()), requestedOut = path.resolve(args[1]), app = path.join(root, 'apps/union-eyes')
+if (existsSync(requestedOut)) throw Error('A fresh source artifact output directory is required')
+const out = path.join(realpathSync(path.dirname(requestedOut)), path.basename(requestedOut))
+if (out === root || out.startsWith(root + path.sep)) throw Error('Source artifact output must be outside the source checkout')
+if (!process.env.UE_V2_WHEELHOUSE) throw Error('UE_V2_WHEELHOUSE_REQUIRED; use the existing hash-locked pinned collector')
+const git = (...values) => execFileSync('git', ['--no-optional-locks', '-c', 'core.checkStat=minimal', '-c', 'core.trustctime=false', '-c', 'core.fsmonitor=false', ...values], { cwd: root, encoding: 'utf8', timeout: 30_000 })
+const candidate = git('rev-parse', 'HEAD').trim(), tree = git('rev-parse', 'HEAD^{tree}').trim()
+if (git('status', '--porcelain', '--untracked-files=all').trim()) throw Error('Clean committed source required before artifact generation')
+if (process.env.GITHUB_ACTIONS === 'true' && (process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch' || process.env.GITHUB_SHA !== candidate))
+  throw Error('Source preparation requires an exact manual-dispatch checkout')
+mkdirSync(out)
+const steps = []
+const run = (id, cwd, values) => {
+  const record = { id, argv: [process.execPath, '--import', 'tsx', ...values], cwd: path.relative(root, cwd), status: 'RUNNING' }
+  steps.push(record)
+  try {
+    record.stdout = execFileSync(process.execPath, ['--import', 'tsx', ...values], { cwd,
+      env: { ...process.env, TSX_TSCONFIG_PATH: path.join(app, 'tsconfig.json'), DOCKER_DEFAULT_PLATFORM: 'linux/amd64' },
+      encoding: 'utf8', timeout: 20 * 60_000, maxBuffer: 32 * 1024 * 1024 })
+    record.status = 'PASSED'
+  } catch (error) {
+    record.status = 'FAILED'; record.stdout = String(error.stdout ?? ''); record.stderr = String(error.stderr ?? error.message)
+    throw error
+  } finally { writeFileSync(path.join(out, 'source-generation-steps.json'), JSON.stringify({ candidate, authority: 'SOURCE_PREPARATION_ONLY', steps }, null, 2) + '\n') }
+}
+// These28 outputs are source-plan inputs. Derive them first;0142 alone needs
+// the fresh source table geometry and is generated after source collection.
+run('derive-current-independent-prospective-sql', app, ['scripts/generate-followon-authority-source.ts'])
+run('collect-current-source-twice', app, ['scripts/bootstrap-v2/plan.ts', '--self-test'])
+run('derive-current-prospective-sql', app, ['scripts/generate-followon-authority-source.ts', `--source-plan=${path.join(root, SOURCE_PLAN_PATH)}`])
+run('verify-current-source-determinism-and-commitments', app, ['scripts/bootstrap-v2/plan.ts', '--self-test', '--check'])
+run('verify-current-prospective-sql', app, ['scripts/generate-followon-authority-source.ts', '--check', `--source-plan=${path.join(root, SOURCE_PLAN_PATH)}`])
+run('derive-current-catalog-overlay', root, ['tooling/scripts/write-union-eyes-current-catalog.ts', '--write'])
+run('verify-current-catalog-overlay', root, ['tooling/scripts/write-union-eyes-current-catalog.ts'])
+if (git('rev-parse', 'HEAD').trim() !== candidate) throw Error('Source commit changed during preparation')
+const changed = [...new Set([...git('diff', '--name-only', '-z', 'HEAD').split('\0'), ...git('ls-files', '--others', '--exclude-standard', '-z').split('\0')].filter(Boolean))].sort()
+assertSourceArtifactChanges(changed)
+const files = SOURCE_ARTIFACT_PATHS.map(relative => {
+  const source = path.join(root, relative)
+  if (!lstatSync(source).isFile() || lstatSync(source).isSymbolicLink()) throw Error('Regular generated source artifact required: ' + relative)
+  const bytes = readFileSync(source), target = path.join(out, 'files', relative)
+  mkdirSync(path.dirname(target), { recursive: true }); copyFileSync(source, target, constants.COPYFILE_EXCL)
+  const sha256 = createHash('sha256').update(bytes).digest('hex'), copied = readFileSync(target)
+  if (copied.length !== bytes.length || createHash('sha256').update(copied).digest('hex') !== sha256)
+    throw Error('Generated artifact changed during preservation: ' + relative)
+  return { path: relative, bytes: bytes.length, sha256 }
+})
+const receipt = sourceArtifactReceipt({ candidate, tree, files, changed, context: { repository: process.env.GITHUB_REPOSITORY ?? null,
+  runId: process.env.GITHUB_RUN_ID ?? null, attempt: process.env.GITHUB_RUN_ATTEMPT ?? null, event: process.env.GITHUB_EVENT_NAME ?? 'local' } })
+writeFileSync(path.join(out, 'source-artifact-receipt.json'), JSON.stringify(receipt, null, 2) + '\n', { flag: 'wx' })
+console.log(JSON.stringify({ candidate, artifacts: files.length, authority: receipt.authority, step2Accepted: false }))

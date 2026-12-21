@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import {providerDispositionAttestationSchema} from './disposition-attestation-contract'
 
 export const EXIT_CLOSURE_PLAN_PREFIX = 'exit-closure-plan.'
 export const EXIT_ACCESS_SURFACES = [
@@ -38,6 +39,7 @@ export const tenantExitClosurePlanSchema = z.strictObject({
     residualObligationId: z.uuid().nullable(), sourceInstrument: z.string().trim().min(10).max(2000),
   })).length(EXIT_ACCESS_SURFACES.length),
   residualObligations: z.array(residual).max(500),
+  providerDispositionAttestations:z.array(providerDispositionAttestationSchema).max(100).default([]),
   sourceInstrument: z.string().trim().min(10).max(2000),
 }).superRefine((plan, context) => {
   const problem = (message: string) => context.addIssue({ code: 'custom', message })
@@ -48,6 +50,11 @@ export const tenantExitClosurePlanSchema = z.strictObject({
   if (obligations.size !== plan.residualObligations.length ||
       new Set(plan.residualObligations.map(value => value.kind + ':' + value.recordId)).size !== plan.residualObligations.length)
     problem('Residual obligations must be unique')
+  if(new Set(plan.providerDispositionAttestations.map(a=>a.copyId+':'+a.resourceId)).size!==plan.providerDispositionAttestations.length)problem('Duplicate exact provider attestation')
+  for(const a of plan.providerDispositionAttestations){
+    if(!plan.residualObligations.some(o=>o.kind==='disposition'&&o.handling==='settle_before_termination'&&o.recordId===a.retentionObligationId&&o.authority.versionId===a.retentionPlanVersionId&&o.authority.contentSha256===a.retentionPlanSha256))problem('External attestation requires exact adopted disposition authority')
+    if(Date.parse(a.expiresAt)>plan.expiresAt)problem('External attestation exceeds closure validity')
+  }
   for (const surface of plan.accessSurfaces) {
     if (surface.organizationId !== plan.organizationId) problem('Access scope must be this organization')
     if (surface.handling === 'retain_for_residual') {

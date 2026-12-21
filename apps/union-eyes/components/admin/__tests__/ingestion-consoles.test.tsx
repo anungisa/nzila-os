@@ -7,6 +7,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
+import {NextIntlClientProvider} from 'next-intl'
+import en from '../../../messages/en-CA.json'
+import fr from '../../../messages/fr-CA.json'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
@@ -86,6 +89,7 @@ describe('MigrationsConsole', () => {
 })
 
 describe('MigrationDetailConsole', () => {
+  const renderDetail=(batchId:string,locale:'en-CA'|'fr-CA'='en-CA')=>render(<NextIntlClientProvider locale={locale} messages={locale==='fr-CA'?fr:en}><MigrationDetailConsole batchId={batchId}/></NextIntlClientProvider>)
   const detail = {
     id: 'b1',
     sourceSystem: 'legacy-crm',
@@ -107,21 +111,31 @@ describe('MigrationDetailConsole', () => {
 
   it('shows the batch and its records, and offers to retry the failed one', async () => {
     fetchMock.mockResolvedValueOnce(wrapped(detail))
-    render(<MigrationDetailConsole batchId="b1" />)
+    renderDetail('b1')
     expect(await screen.findByText('Batch: legacy-crm')).toBeInTheDocument()
-    expect(screen.getByText('Retry 1 Failed')).toBeInTheDocument()
+    expect(screen.getByText('Retry 1 failed record')).toBeInTheDocument()
     expect(fetchMock.mock.calls[0][0]).toBe('/api/admin/ingest/batches/b1')
   })
 
   it('says a batch that does not exist is not found, and any other failure in the server\'s words', async () => {
     fetchMock.mockResolvedValueOnce(failed(404, 'Batch not found'))
-    render(<MigrationDetailConsole batchId="b1" />)
+    renderDetail('b1')
     expect(await screen.findByText('Batch not found')).toBeInTheDocument()
     cleanup()
     fetchMock.mockResolvedValueOnce(failed(500, 'The ledger could not be read'))
-    render(<MigrationDetailConsole batchId="b2" />)
+    renderDetail('b2')
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('The batch could not be loaded.')
     expect(alert).not.toHaveTextContent('The ledger could not be read')
+  })
+
+  it('shows the real batch controls and outcome in French',async()=>{
+    fetchMock.mockResolvedValueOnce(wrapped(detail))
+    renderDetail('b1','fr-CA')
+    expect(await screen.findByRole('heading',{name:'Lot : legacy-crm'})).toBeInTheDocument()
+    expect(screen.getByRole('button',{name:'Actualiser'})).toBeInTheDocument()
+    expect(screen.getByRole('button',{name:'Réessayer 1 enregistrement en échec'})).toBeInTheDocument()
+    expect(screen.getByText('Partiellement terminé')).toBeInTheDocument()
+    expect(screen.queryByRole('button',{name:'Refresh'})).not.toBeInTheDocument()
   })
 })

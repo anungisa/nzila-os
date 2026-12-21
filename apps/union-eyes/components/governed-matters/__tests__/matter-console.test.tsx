@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 
-vi.mock('next-intl', () => ({ useLocale: () => 'en-CA' }))
+const language=vi.hoisted(()=>({locale:'en-CA'}))
+vi.mock('next-intl', () => ({ useLocale: () => language.locale }))
 import { GovernedMatterConsole } from '../matter-console'
 
 const ORG = '11111111-1111-4111-8111-111111111111'
@@ -14,13 +15,16 @@ const ok = (data: unknown, status = 200) => new Response(JSON.stringify({ succes
 let acts: Array<Record<string, unknown>>
 let posts: Array<{ url: string; body: Record<string, unknown> }>
 let storeDifferentAct = false
+let matterType='human_rights_notice'
 const matter = () => ({
-  id: MATTER, matterType: 'human_rights_notice', title: 'Notice to the commission', subjectMemberUserId: null, openedBy: 'officer-a',
+  id: MATTER, matterType, title: 'Notice to the commission', subjectMemberUserId: null, openedBy: 'officer-a',
   openedAt: '2026-05-01T00:00:00.000Z', lastAct: String(acts.at(-1)!.act), revision: acts.length, closed: false, myRole: 'handler',
   acts, roster: [{ principalUserId: 'officer-a', role: 'handler' }],
 })
 
 beforeEach(() => {
+  language.locale='en-CA'
+  matterType='human_rights_notice'
   posts = []
   storeDifferentAct = false
   acts = [{ revision: 1, act: 'opened', payload: { recipientRef: 'Commission', statuteRef: 's. 40', relatedMatterRef: null, openedBy: 'officer-a', openerRole: 'handler' },
@@ -59,9 +63,9 @@ describe('governed matters console', () => {
     expect(offered).toContain('notice_served')
     expect(offered).not.toContain('notice_filed')
     fireEvent.change(next, { target: { value: 'notice_served' } })
-    expect(detail.getByLabelText('servedDay')).toHaveAttribute('type', 'date')
-    fireEvent.change(detail.getByLabelText('servedDay'), { target: { value: '2026-05-01' } })
-    fireEvent.change(detail.getByLabelText('method'), { target: { value: 'Registered mail' } })
+    expect(detail.getByLabelText('Service date')).toHaveAttribute('type', 'date')
+    fireEvent.change(detail.getByLabelText('Service date'), { target: { value: '2026-05-01' } })
+    fireEvent.change(detail.getByLabelText('Method'), { target: { value: 'Registered mail' } })
     fireEvent.change(detail.getByLabelText('Evidence reference'), { target: { value: 'receipt-1' } })
     fireEvent.click(detail.getByRole('button', { name: 'Record' }))
     expect(await screen.findByText('Recorded and read back from the server.')).toBeInTheDocument()
@@ -73,11 +77,35 @@ describe('governed matters console', () => {
     storeDifferentAct = true
     const detail = await openMatter()
     fireEvent.change(detail.getByLabelText('Next act'), { target: { value: 'notice_served' } })
-    fireEvent.change(detail.getByLabelText('servedDay'), { target: { value: '2026-05-01' } })
-    fireEvent.change(detail.getByLabelText('method'), { target: { value: 'Registered mail' } })
+    fireEvent.change(detail.getByLabelText('Service date'), { target: { value: '2026-05-01' } })
+    fireEvent.change(detail.getByLabelText('Method'), { target: { value: 'Registered mail' } })
     fireEvent.change(detail.getByLabelText('Evidence reference'), { target: { value: 'receipt-1' } })
     fireEvent.click(detail.getByRole('button', { name: 'Record' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('not read back')
     expect(screen.queryByText('Recorded and read back from the server.')).not.toBeInTheDocument()
+  })
+
+  it.each(['en-CA','fr-CA'])('renders the actual committee fields, event, role and instant in %s with explicit untranslated-code disclosure',async(locale)=>{
+    language.locale=locale;matterType='committee'
+    const at='2026-05-02T16:45:00.000Z',french=locale==='fr-CA'
+    acts=[
+      {revision:1,act:'opened',payload:{committee:'synthetic-committee',terms:'Synthetic terms only',termEndsDay:'2099-12-31',newUntranslatedFixtureCode:'retained-original-value'},evidenceRef:null,decisionMandateId:null,recordedBy:'officer-a',recordedAt:'2026-05-01T00:00:00.000Z'},
+      {revision:2,act:'member_appointed',payload:{memberUserId:'synthetic-member-account'},evidenceRef:null,decisionMandateId:null,recordedBy:'officer-a',recordedAt:at},
+    ]
+    render(<GovernedMatterConsole organizationId={ORG} userId="officer-a"/>)
+    const list=within((await screen.findByRole('heading',{name:french?'Mes dossiers régis':'My governed matters'})).closest('section')!)
+    fireEvent.click(await list.findByRole('button',{name:french?'Ouvrir':'Open'}))
+    const heading=await screen.findByRole('heading',{name:/(Committee|Comité) · Notice to the commission/}),section=heading.closest('section')!
+    const detail=within(section)
+    expect(detail.getByText(french?'2. Membre nommé':'2. Member appointed')).toBeVisible()
+    expect(detail.getByText(french?'Compte du membre':'Member account',{exact:true})).toBeVisible()
+    expect(detail.getByText(french?'Mandat du comité':'Terms of reference',{exact:true})).toBeVisible()
+    expect(detail.getByText(new RegExp(`officer-a \\(${french?'Responsable du dossier':'Handler'}\\)`))).toBeVisible()
+    fireEvent.change(detail.getByLabelText(french?'Acte suivant':'Next act'),{target:{value:'member_appointed'}})
+    expect(detail.getByLabelText(french?'Compte du membre':'Member account')).toBeVisible()
+    expect(detail.getByText((french?'Code non traduit : ':'Untranslated code: ')+'newUntranslatedFixtureCode',{exact:true})).toBeVisible()
+    expect(detail.getByText('retained-original-value')).toBeVisible()
+    expect(section.querySelector(`time[datetime="${at}"]`)).toHaveTextContent(new Intl.DateTimeFormat(locale,{year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'}).format(new Date(at)))
+    expect(posts,'displaying documentary committee history grants no authority and posts nothing').toEqual([])
   })
 })

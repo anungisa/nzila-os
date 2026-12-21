@@ -6,14 +6,14 @@ import {appendCanonicalAuditLog} from '@/lib/audit/canonical-audit-chain'
 import {instrumentContentHash} from '@/lib/authority/store/governance-instruments'
 import {documentProviderReceiptSchema,documentCopyDispositionEnabled,assertIntakeProviderOwnership} from '@/lib/documents/provider-copy-contract'
 import {documentProviderCopyTargetSchema} from './owned-copy-contract'
-import {lockRetentionDecision} from './sql'
+import {lockRetentionDecision,requireReadCommittedRetention} from './sql'
 import {deleteExactDocumentProviderCopy} from './document-provider-storage'
 type ProviderTarget=z.infer<typeof documentProviderCopyTargetSchema>
 export type ProviderCopyTransaction=<T>(work:(tx:RLSTx)=>Promise<T>)=>Promise<T>
 const digest=z.string().regex(/^[a-f0-9]{64}$/)
 const inputSchema=z.strictObject({obligationId:z.uuid(),planVersionId:z.uuid(),planSha256:digest,operationId:z.uuid(),resourceId:z.uuid()})
 const materialSchema=z.strictObject({documentId:z.uuid(),versionId:z.uuid(),intakeId:z.uuid(),custodyId:z.uuid(),receipt:documentProviderReceiptSchema,
- custodySha256:digest,sourceSha256:digest,status:z.string(),documentType:z.string().nullable(),anchor:z.iso.datetime({offset:true}),storageKey:z.string(),contentHash:digest,held:z.boolean(),documentProtected:z.boolean()})
+ custodySha256:digest,sourceSha256:digest,status:z.string(),documentType:z.string().nullable(),anchor:z.iso.datetime({offset:true}),storageKey:z.string(),contentHash:digest,held:z.boolean(),holdResourceIds:z.array(z.uuid()).min(1),documentProtected:z.boolean()})
 const unavailable=(code:string):never=>{throw Error('UE_DOCUMENT_COPY_'+code)}
 async function adoptedIn(tx:RLSTx,actor:OperationalActor,id:string){return (await import('./retention-obligation')).readRetentionObligation(tx,actor,id)}
 function providerTargets(adopted:Awaited<ReturnType<typeof adoptedIn>>):ProviderTarget[]{
@@ -43,6 +43,7 @@ async function eventsIn(tx:RLSTx,actor:OperationalActor,version:string,operation
 /** Called from the EXISTING obligation execution transaction. This commits before the separate provider execution endpoint. */
 export async function prepareProviderCopyJobsIn(tx:RLSTx,actor:OperationalActor,supplied:Awaited<ReturnType<typeof adoptedIn>>,operationId:string){
  z.uuid().parse(operationId)
+ await requireReadCommittedRetention(tx)
  const initial=await adoptedIn(tx,actor,supplied.plan.obligationId);await lockRetentionDecision(tx,actor.organizationId)
  const adopted=await adoptedIn(tx,actor,supplied.plan.obligationId)
  if(initial.version.id!==adopted.version.id||adopted.version.id!==supplied.version.id||adopted.version.contentSha256!==supplied.version.contentSha256)unavailable('PLAN_CHANGED')
@@ -86,6 +87,7 @@ export async function executeProviderCopyDisposition(transaction:ProviderCopyTra
  if(!documentCopyDispositionEnabled())unavailable('DISPOSITION_NOT_ENABLED')
  signal?.throwIfAborted()
  return transaction(async tx=>{
+  await requireReadCommittedRetention(tx)
   const first=await adoptedIn(tx,actor,input.obligationId);await lockRetentionDecision(tx,actor.organizationId)
   const adopted=await adoptedIn(tx,actor,input.obligationId)
   if(first.version.id!==adopted.version.id||adopted.version.id!==input.planVersionId||adopted.version.contentSha256!==input.planSha256)unavailable('PLAN_CHANGED')

@@ -17,4 +17,22 @@ it('refuses content/hash/generation substitution and foreign configured origins'
  m.downloadToBuffer.mockResolvedValue(Buffer.alloc(bytes.length));expect(await deleteExactDocumentProviderCopy(receipt,{prepared:true})).toMatchObject({state:'content_or_identity_conflict'});expect(m.delete).not.toHaveBeenCalled()
  await expect(deleteExactDocumentProviderCopy({...receipt,origin:'https://foreignstore.blob.core.windows.net'},{prepared:true})).rejects.toThrow('EXACT_CONFIGURED_ORIGIN')
 })
-it('retains a 409 rather than forcing an immutable provider deletion',async()=>{m.delete.mockRejectedValue({statusCode:409});expect(await deleteExactDocumentProviderCopy(receipt,{prepared:true})).toMatchObject({state:'retained_provider_hold'});expect(m.delete).toHaveBeenCalledTimes(1)})
+it.each([undefined,'ContainerBeingDeleted','BlobArchived','BlobImmutableDueToPolicy'])('keeps an initial409 read without exact identity unverified (%s)',async errorCode=>{
+ m.getProperties.mockReset().mockRejectedValue({statusCode:409,code:errorCode})
+ expect(await deleteExactDocumentProviderCopy(receipt,{prepared:true})).toMatchObject({state:'provider_unavailable',deleteAttempted:false})
+ expect(m.downloadToBuffer).not.toHaveBeenCalled();expect(m.delete).not.toHaveBeenCalled()
+})
+it.each([undefined,'ContainerBeingDeleted','LeaseIdMismatchWithLeaseOperation','BlobOperationNotSupported'])('keeps an unclassified409 deletion retryable after a positive exact read (%s)',async errorCode=>{
+ m.delete.mockRejectedValue({statusCode:409,code:errorCode})
+ expect(await deleteExactDocumentProviderCopy(receipt,{prepared:true})).toMatchObject({state:'provider_unavailable',deleteAttempted:true})
+ expect(m.downloadToBuffer).toHaveBeenCalledTimes(1);expect(m.delete).toHaveBeenCalledTimes(1)
+})
+it.each([{code:'BlobImmutableDueToPolicy'},{details:{errorCode:'BlobImmutableDueToLegalHold'}}])('retains a specifically verified immutable provider rejection after exact read %j',async details=>{
+ m.delete.mockRejectedValue({statusCode:409,...details})
+ expect(await deleteExactDocumentProviderCopy(receipt,{prepared:true})).toMatchObject({state:'retained_provider_hold',deleteAttempted:true})
+ expect(m.downloadToBuffer).toHaveBeenCalledTimes(1);expect(m.delete).toHaveBeenCalledTimes(1)
+})
+it('refuses conflicting provider error identities instead of recording a terminal hold',async()=>{
+ m.delete.mockRejectedValue({statusCode:409,code:'ContainerBeingDeleted',details:{errorCode:'BlobImmutableDueToPolicy'}})
+ expect(await deleteExactDocumentProviderCopy(receipt,{prepared:true})).toMatchObject({state:'provider_unavailable',deleteAttempted:true})
+})

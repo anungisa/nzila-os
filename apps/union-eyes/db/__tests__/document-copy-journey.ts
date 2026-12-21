@@ -20,6 +20,12 @@ import {executeRetentionObligation,readRetentionObligation} from '@/lib/retentio
 import {executeProviderCopyDisposition,readProviderCopyOperationsIn,type ProviderCopyTransaction} from '@/lib/retention/document-provider-disposition'
 type F=Awaited<ReturnType<typeof caseDomainFixture>>
 type Tenant=<T>(user:string,work:(tx:CaseDomainDb)=>Promise<T>)=>Promise<T>
+async function withDefaultIsolation<T>(db:CaseDomainDb,isolation:'repeatable read'|'serializable',work:()=>Promise<T>){
+ const previous=(await db.query<{isolation:string}>("SELECT current_setting('default_transaction_isolation') AS isolation")).rows[0].isolation
+ if(!['read committed','read uncommitted','repeatable read','serializable'].includes(previous))throw Error('Unexpected fixture isolation')
+ await db.exec(`SET default_transaction_isolation='${isolation}'`)
+ try{return await work()}finally{await db.exec(`SET default_transaction_isolation='${previous}'`)}
+}
 export async function runDocumentProviderCopyJourney(f:F,tenant:Tenant){
  await f.db.exec(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS metadata jsonb DEFAULT '{}';
  CREATE TABLE document_intakes(id uuid PRIMARY KEY,organization_id uuid NOT NULL,principal_user_id text NOT NULL,storage_key text NOT NULL,content_hash text NOT NULL,size_bytes bigint NOT NULL,status text NOT NULL,object_state text NOT NULL,expires_at timestamptz NOT NULL,accepted_document_id uuid,accepted_version_id uuid,matter_id uuid);
@@ -94,6 +100,55 @@ export async function runDocumentProviderCopyJourney(f:F,tenant:Tenant){
   expect(operations).toContainEqual(expect.objectContaining({operationId,resourceId:versionId,state:'prepared'}))
   expect(deletes).toBe(0)
   const input={obligationId,planVersionId:version.versionId,planSha256:version.contentSha256,operationId,resourceId:versionId},transaction:ProviderCopyTransaction=work=>tenant('ops-admin',tx=>work(asRlsTx(tx)))
+  const providerCallsBeforeIsolation=blob.getProperties.mock.calls.length
+  for(const isolation of ['repeatable read','serializable'] as const)await withDefaultIsolation(f.db,isolation,async()=>{
+   await expect(executeProviderCopyDisposition(transaction,actor,input)).rejects.toThrow('UE_RETENTION_REQUIRES_READ_COMMITTED')
+   await expect(tenant('ops-admin',tx=>tx.query('SELECT public.ue_document_copy_material($1,$2,$3,$4)',[f.org,version.versionId,version.contentSha256,versionId]))).rejects.toThrow('UE_RETENTION_REQUIRES_READ_COMMITTED')
+   await f.db.exec('BEGIN;SET LOCAL ROLE union_eyes_system')
+   try{await expect(f.db.query('SELECT public.ue_document_copy_cleanup_material($1,$2)',[f.org,intakeId])).rejects.toThrow('UE_RETENTION_REQUIRES_READ_COMMITTED')}
+   finally{await f.db.exec('ROLLBACK')}
+  })
+  expect(deletes).toBe(0);expect(present).toBe(true);expect(blob.getProperties).toHaveBeenCalledTimes(providerCallsBeforeIsolation)
+  blob.getProperties.mockRejectedValueOnce(Object.assign(Error('Synthetic resource conflict before identity read'),{statusCode:409,code:'ContainerBeingDeleted'}))
+  expect(await executeProviderCopyDisposition(transaction,actor,input)).toMatchObject({outcome:'provider_unavailable',state:'reconciliation_required',providerVerification:'conflict_or_unavailable',deleteAttempted:false})
+  expect((await f.db.query("SELECT id FROM audit_logs WHERE organization_id=$1 AND action='retention.copy.completed' AND details->>'operationId'=$2",[f.org,operationId])).rows).toHaveLength(0)
+  expect(deletes).toBe(0);expect(present).toBe(true)
+  const providerCallsAfterConflict=blob.getProperties.mock.calls.length
+  // Only the real PostgreSQL adapter exposes independent physical connections.
+  // PGlite executes the isolation refusals above, never this contention proof.
+  if(f.db.connect){
+   const writer=await f.db.connect(),reader=await f.db.connect()
+   let pending:Promise<{result?:Awaited<ReturnType<typeof executeProviderCopyDisposition>>;error?:unknown}>|null=null
+   try{
+    await writer.exec('BEGIN;SET LOCAL ROLE union_eyes_runtime')
+    await writer.query("SELECT set_config('app.current_user_id','ops-admin',true),set_config('app.current_org_id',$1,true),set_config('app.current_session_token','synthetic-notice-parent-session:ops-admin',true)",[f.org])
+    const hold=(await writer.query<{id:string}>("INSERT INTO ue_legal_holds(organization_id,data_classes,resource_ids,reason,legal_authority,placed_by) VALUES($1,ARRAY['document'],ARRAY[$2::uuid],'Synthetic concurrent exact-version preservation','Synthetic independent lawful preservation','ops-admin') RETURNING id",[f.org,documentId])).rows[0]
+    const pid=(await reader.query<{pid:number}>('SELECT pg_backend_pid() AS pid')).rows[0].pid
+    await reader.exec("BEGIN ISOLATION LEVEL READ COMMITTED;SET LOCAL ROLE union_eyes_runtime;SET LOCAL statement_timeout='5s'")
+    await reader.query("SELECT set_config('app.current_user_id','ops-admin',true),set_config('app.current_org_id',$1,true),set_config('app.current_session_token','synthetic-notice-parent-session:ops-admin',true)",[f.org])
+    let settled=false
+    pending=executeProviderCopyDisposition(work=>work(asRlsTx(reader)),actor,input).then(result=>{settled=true;return{result}},error=>{settled=true;return{error}})
+    const deadline=Date.now()+3000
+    for(;;){
+     const waiting=(await f.db.query<{waiting:boolean}>("SELECT wait_event_type='Lock' AS waiting FROM pg_stat_activity WHERE pid=$1",[pid])).rows[0]?.waiting
+     if(waiting)break
+     if(settled||Date.now()>deadline)throw Error('Native retention reader did not wait for the current hold decision')
+     await new Promise(resolve=>setTimeout(resolve,20))
+    }
+    expect(deletes).toBe(0);expect(blob.getProperties).toHaveBeenCalledTimes(providerCallsAfterConflict)
+    await writer.exec('COMMIT')
+    const result=await pending;if(result.error)throw result.error
+    expect(result.result).toMatchObject({outcome:'held',providerVerification:'not_checked',deleteAttempted:false})
+    await reader.exec('COMMIT')
+    expect(deletes).toBe(0);expect(present).toBe(true)
+    await tenant('delegator',tx=>tx.query("UPDATE ue_legal_holds SET released_by='delegator',released_at=clock_timestamp(),release_reason='Synthetic independent release after native contention proof' WHERE id=$1",[hold.id]))
+   }finally{
+    await writer.exec('ROLLBACK').catch(()=>undefined)
+    if(pending)await pending
+    await reader.exec('ROLLBACK').catch(()=>undefined)
+    await writer.close();await reader.close()
+   }
+  }
   await f.db.exec("CREATE FUNCTION fixture_document_copy_audit_failure() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF NEW.action='retention.copy.completed' THEN RAISE EXCEPTION 'Synthetic final audit outage';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_document_copy_audit_failure BEFORE INSERT ON audit_logs FOR EACH ROW EXECUTE FUNCTION fixture_document_copy_audit_failure()")
   await expect(executeProviderCopyDisposition(transaction,actor,input)).rejects.toThrow('Synthetic final audit outage')
   expect(deletes).toBe(1);expect(present).toBe(false)

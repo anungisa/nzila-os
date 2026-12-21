@@ -17,6 +17,12 @@ on:
       - 'tooling/scripts/lib/ue-managed-pg16-catalog*'
       - '.github/workflows/ue-bootstrap-v2-provenance.yml'
   workflow_dispatch:
+    inputs:
+      regenerate_source_artifacts:
+        description: Generate reviewable current source plan/catalog/SQL only; no qualification or deployment.
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,6 +37,7 @@ env:
 
 jobs:
   provenance:
+    if: github.event_name != 'workflow_dispatch' || !inputs.regenerate_source_artifacts
     name: V2 source plan and SYSTEM mutation provenance
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -41,6 +48,11 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup-monorepo
+
+      - name: Verify frozen Step 2 planning and evidence-view source contracts
+        run: |
+          node tooling/scripts/ue-step2-plan-validate.mjs
+          node --test tooling/scripts/lib/ue-step2-plan-model.test.mjs tooling/scripts/lib/ue-step2-claim-map.test.mjs tooling/scripts/lib/ue-source-artifact-contract.test.mjs
 
       - name: Typecheck canonical bootstrap and current security upgrade producers
         env:
@@ -178,6 +190,7 @@ jobs:
         run: git diff --exit-code
 
   invitation-concurrency:
+    if: github.event_name != 'workflow_dispatch' || !inputs.regenerate_source_artifacts
     name: Native invitation redemption and revocation races
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -200,7 +213,7 @@ jobs:
       - name: Run the real empty-database invitation concurrency fixture
         env:
           UE_AUTH_CONCURRENCY_PROOF: '1'
-          UE_AUTH_OWNER_PORT: ${{ job.services.postgres.ports[5432] }}
+          UE_AUTH_OWNER_PORT: ${{ job.services.postgres.ports['5432'] }}
           UE_AUTH_FIXTURE_PASSWORD: synthetic-${{ github.run_id }}-${{ github.run_attempt }}
           NODE_OPTIONS: --max-old-space-size=3072
         run: |
@@ -229,6 +242,7 @@ jobs:
   # Run the complete matrix alongside the component proofs on every relevant PR.
   # Check out the candidate head explicitly so the result qualifies those source bytes.
   runtime-security-native:
+    if: github.event_name != 'workflow_dispatch' || !inputs.regenerate_source_artifacts
     name: Native runtime security matrix
     runs-on: ubuntu-24.04 # same image as the other native PostgreSQL jobs
     timeout-minutes: 120
@@ -297,3 +311,52 @@ jobs:
           path: ${{ runner.temp }}/ue-runtime-security-native/results.json
           retention-days: 90
           if-no-files-found: warn
+
+  source-artifacts:
+    name: Reviewable current source artifacts only
+    if: github.event_name == 'workflow_dispatch' && inputs.regenerate_source_artifacts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Verify source-preparation controls
+        run: |
+          node tooling/scripts/ue-step2-plan-validate.mjs
+          node --test tooling/scripts/lib/ue-step2-plan-model.test.mjs tooling/scripts/lib/ue-step2-claim-map.test.mjs tooling/scripts/lib/ue-source-artifact-contract.test.mjs
+
+      - name: Build the same hash-locked pinned Linux collector wheelhouse
+        shell: bash
+        run: |
+          set -euo pipefail
+          wheelhouse="$RUNNER_TEMP/ue-v2-source-wheelhouse"
+          mkdir -p "$wheelhouse"
+          docker run --rm --platform linux/amd64 --memory 1536m --cpus 2 \
+            -v "$GITHUB_WORKSPACE/apps/union-eyes/backend/requirements.lock:/req/requirements.lock:ro" \
+            -v "$wheelhouse:/wheels" \
+            "$UE_V2_PYTHON_IMAGE" \
+            python -m pip download --quiet --disable-pip-version-check --no-cache-dir \
+              --require-hashes --no-deps --only-binary=:all: \
+              -r /req/requirements.lock -d /wheels
+          diff <(grep -o 'sha256:[0-9a-f]*' apps/union-eyes/backend/requirements.lock | cut -d: -f2 | sort) \
+               <(sha256sum "$wheelhouse"/*.whl | awk '{print $1}' | sort)
+          echo "UE_V2_WHEELHOUSE=$wheelhouse" >> "$GITHUB_ENV"
+
+      - name: Generate and independently recheck source artifacts
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: node tooling/scripts/prepare-ue-current-source-artifacts.mjs --out "$RUNNER_TEMP/ue-current-source-artifacts"
+
+      - name: Preserve source artifacts and diagnostic steps
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ue-current-source-artifacts-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ue-current-source-artifacts/
+          retention-days: 30
+          if-no-files-found: error

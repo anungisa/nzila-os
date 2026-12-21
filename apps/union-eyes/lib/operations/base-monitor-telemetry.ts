@@ -3,7 +3,7 @@ import type { OperationalMeasurement } from './arm-operational-probes'
 import { BASE_WORKER_CODES } from './base-worker-scope'
 
 export const BASE_OPERATIONAL_MEASUREMENTS = [
-  'backup', ...BASE_WORKER_CODES, 'dependencies', 'audit', 'queue', 'mail',
+  'backup', ...BASE_WORKER_CODES, 'dependencies', 'audit', 'queue', 'mail', 'canary',
 ] as const
 
 /** A missing collector result must not turn Object.every([]) into success. */

@@ -10,7 +10,7 @@ import { AuthorityStoreError, bindSessionActor, type SqlExecutor } from './execu
 import type { EnforcementDeps } from './enforce'
 import type { AppointmentAudit } from './steward-appointment'
 type Actor={organizationId:string;userId:string}
-const refuse=(code:string):never=>{throw new AuthorityStoreError('PRECONDITION',code)}
+function refuse(code:string):never{throw new AuthorityStoreError('PRECONDITION',code)}
 function namespace(key:string){if(!isPrivateGovernanceKey(key)&&!key.startsWith(EXIT_PORTABILITY_PREFIX))refuse('PRIVATE_AUTHOR_NAMESPACE_REQUIRED');if(key.startsWith('private-author-'))refuse('PRIVATE_AUTHOR_CONTROL_NAMESPACE_RESERVED')}
 async function lock(exec:SqlExecutor,actor:Actor,key:string){await bindSessionActor(exec,actor.userId);namespace(key);for(const name of [key,privateAuthorTransitionKey(key)].sort())await exec.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`ue_instrument:${actor.organizationId}:policy:${name}`])}
 export const privateAuthorProposalBody=z.strictObject({instrumentKey:z.string().regex(/^[a-z0-9][a-z0-9_.-]{0,99}$/),predecessorVersionId:z.guid(),predecessorContentSha256:z.string().regex(/^[a-f0-9]{64}$/),newAuthorId:z.string().min(1).max(255).regex(/^[^\s\u0000-\u001f\u007f]+$/),namedApproverIds:z.array(z.string().min(1).max(255).regex(/^[^\s\u0000-\u001f\u007f]+$/)).min(2).max(10),purpose:z.string().trim().min(10).max(1000),windowHours:z.number().int().min(1).max(24),includeVisibleHistory:z.boolean()})

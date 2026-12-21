@@ -101,6 +101,7 @@ DECLARE row_org uuid:=(to_jsonb(NEW)->>'organization_id')::uuid;old_org uuid;loc
 BEGIN
  IF TG_TABLE_SCHEMA<>'user_management' OR TG_TABLE_NAME NOT IN('organization_users','user_sessions') OR TG_NAME<>'aa_ue_exit_closed_scope' THEN RAISE EXCEPTION 'EXIT_REAL_AUTH_SCOPE_WRITE_REQUIRED';END IF;
  IF TG_OP='UPDATE' THEN old_org:=(to_jsonb(OLD)->>'organization_id')::uuid;END IF;
+ IF (row_org IS NOT NULL OR old_org IS NOT NULL) AND current_setting('transaction_isolation') IS DISTINCT FROM 'read committed' THEN RAISE EXCEPTION 'EXIT_ORGANIZATION_SCOPE_READ_COMMITTED_REQUIRED' USING ERRCODE='40001';END IF;
  FOR lock_key IN SELECT DISTINCT 'ue.exit.org-auth:'||value::text FROM unnest(ARRAY[row_org,old_org]) value WHERE value IS NOT NULL ORDER BY 1 LOOP
   IF pg_try_advisory_xact_lock(hashtextextended(lock_key,0)) IS NOT TRUE THEN RAISE EXCEPTION 'EXIT_ORG_AUTH_GATE_BUSY' USING ERRCODE='40001';END IF;
  END LOOP;
@@ -116,9 +117,11 @@ REVOKE ALL ON FUNCTION public.ue_exit_closed_scope_write_guard() FROM PUBLIC,uni
 CREATE TRIGGER aa_ue_exit_closed_scope BEFORE INSERT OR UPDATE ON user_management.organization_users FOR EACH ROW EXECUTE FUNCTION public.ue_exit_closed_scope_write_guard();
 CREATE TRIGGER aa_ue_exit_closed_scope BEFORE INSERT OR UPDATE ON user_management.user_sessions FOR EACH ROW EXECUTE FUNCTION public.ue_exit_closed_scope_write_guard();
 CREATE FUNCTION public.ue_exit_closed_business_scope_guard() RETURNS trigger LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $business_scope$
-DECLARE row_org uuid:=(to_jsonb(NEW)->>'organization_id')::uuid;prior_scope text:=current_setting('ue.exit_closure_org',true);
+DECLARE row_org uuid:=(to_jsonb(NEW)->>'organization_id')::uuid;old_org uuid;prior_scope text:=current_setting('ue.exit_closure_org',true);
 BEGIN
  IF TG_TABLE_SCHEMA<>'public' OR TG_NAME<>'aa_ue_exit_closed_business_scope' THEN RAISE EXCEPTION 'EXIT_REAL_BUSINESS_SCOPE_WRITE_REQUIRED';END IF;
+ IF TG_OP='UPDATE' THEN old_org:=(to_jsonb(OLD)->>'organization_id')::uuid;END IF;
+ IF (row_org IS NOT NULL OR old_org IS NOT NULL) AND current_setting('transaction_isolation') IS DISTINCT FROM 'read committed' THEN RAISE EXCEPTION 'EXIT_ORGANIZATION_SCOPE_READ_COMMITTED_REQUIRED' USING ERRCODE='40001';END IF;
  IF row_org IS NULL THEN RETURN NEW;END IF;
  IF pg_try_advisory_xact_lock(hashtextextended('ue.exit.org-auth:'||row_org::text,0)) IS NOT TRUE THEN RAISE EXCEPTION 'EXIT_ORG_AUTH_GATE_BUSY' USING ERRCODE='40001';END IF;
  PERFORM set_config('ue.exit_closure_org',row_org::text,true);

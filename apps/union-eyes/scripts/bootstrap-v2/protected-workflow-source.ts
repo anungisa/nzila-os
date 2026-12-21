@@ -13,10 +13,12 @@ const directories = [
   'apps/union-eyes/components/tenant-exit',
   'apps/union-eyes/components/operations',
   'apps/union-eyes/components/governance',
+  'apps/union-eyes/components/governed-matters',
   'apps/union-eyes/lib/tenant-exit',
   'apps/union-eyes/lib/retention',
   'apps/union-eyes/lib/operations',
   'apps/union-eyes/lib/governance',
+  'apps/union-eyes/lib/governed-matters',
   'apps/union-eyes/lib/documents',
   'apps/union-eyes/lib/audit',
   'apps/union-eyes/db/auth',
@@ -42,6 +44,8 @@ const directories = [
  * Keep this exact owner separate from unrelated ue-* facts and test files. */
 export const NATIVE_QUALIFICATION_SOURCE_FILES = Object.freeze([
   '.github/workflows/ue-native-postgres.yml',
+  'tooling/scripts/capture-ue-native-admission.mts',
+  'tooling/scripts/lib/ue-native-results-contract.mjs',
   'apps/union-eyes/scripts/runtime/native-historical-case-dispatch.ts',
   'apps/union-eyes/scripts/runtime/native-library-historical-dispatch.ts',
   'apps/union-eyes/scripts/runtime/native-test-database-isolation.ts',
@@ -192,7 +196,13 @@ export function protectedWorkflowSourcePaths(root: string): string[] {
       if (entry.isSymbolicLink()) throw Error('UE_PROTECTED_WORKFLOW_SOURCE_SYMLINK_REFUSED:' + name)
       if (entry.isDirectory()) {
         if (!['__tests__','__fixtures__'].includes(entry.name)) walk(name)
-      } else if (entry.isFile() && /\.(?:tsx?|json)$/.test(entry.name) && !/\.(?:test|spec)\./.test(entry.name)) files.add(name)
+      } else if (entry.isFile() && /\.(?:tsx?|json)$/.test(entry.name) && !/\.(?:test|spec)\./.test(entry.name)) {
+        // This generated overlay contains the whole source-plan digest. Making
+        // it an input to that same plan creates a circular hash dependency.
+        // Its source writers, historical authority contract and actual
+        // compiler comparison remain mandatory independent source checks.
+        if (name !== 'apps/union-eyes/lib/operations/catalog-v2-decisions.json') files.add(name)
+      }
     }
   }
   directories.forEach(walk)

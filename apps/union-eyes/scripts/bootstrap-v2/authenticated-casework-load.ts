@@ -25,19 +25,8 @@ import {
 } from '../../lib/authority/store/lifecycle'
 import { recordApprovalDecision } from '../../lib/authority/store/mutations'
 
-export const AUTHENTICATED_CASEWORK_PROFILE = {
-  warmupSeconds: 10,
-  warmupRequestsPerSecond: 5,
-  stages: [
-    { concurrency: 1, durationSeconds: 60, requestsPerSecond: 5 },
-    { concurrency: 5, durationSeconds: 180, requestsPerSecond: 20 },
-  ],
-  minimumScheduledThroughputRatio: 0.95,
-  p95Ms: 500,
-  p99Ms: 1500,
-  errorRate: 0,
-  maxRequests: 10000,
-} as const
+import {AUTHENTICATED_CASEWORK_PROFILE} from './engineering-proof.mjs'
+export {AUTHENTICATED_CASEWORK_PROFILE} from './engineering-proof.mjs'
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i
 const roles = [

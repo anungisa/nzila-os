@@ -25,6 +25,7 @@ import {ueLegalHolds,uePrivacyIncidentNotices} from '@/db/schema/domains/infrast
 import {privacyNoticeDeliveries} from '@/db/schema/privacy-notice-delivery-schema'
 import {decisionProofObligations} from '@/db/schema/decision-proof-obligations-schema'
 import {ROLE,seedMembership} from '@/db/__tests__/authority-kernel-harness'
+import type {CaseDomainDb} from '@/db/__tests__/case-primary-domain-testkit'
 import {prepareInstitutionTransfer,uploadInstitutionTransfer,verifyAndSettleInstitutionTransfer,type InstitutionTransferPorts} from '../institution-transfer'
 import {readCurrentTransferEnrollment} from '../transfer-enrollment'
 import {providerTransferWitnessKeyDigest,providerTransferObjectSetDigest,providerTransferWitnessMessage,transferIdentityChallengeMessage} from '../provider-transfer-verification'
@@ -306,7 +307,37 @@ it('reconciles accepted retained obligations through A actual readback and ends 
   await db.query("INSERT INTO user_management.user_sessions(session_id,user_id,organization_id,session_token,session_token_hash,is_active,expires_at) VALUES($1,$2,$3,$4,$4,true,now()+interval '1 day'),($5,$2,NULL,$6,$6,true,now()+interval '1 day')",[randomUUID(),U.member,otherOrg,hash(Buffer.from('other-session')),randomUUID(),hash(Buffer.from('global-session'))])
  })
  await k.asAdmin(async()=>{for(const surface of EXIT_BUSINESS_ACCESS_SURFACES)expect((await db.query(`SELECT count(*)::integer n FROM public.${surface.table} WHERE organization_id=$1 AND ${surface.live}`,[ORG])).rows,surface.surface).toEqual([{n:1}])})
- const result=await terminateInstitutionAccess(ports,actor,programmeId,randomUUID()).catch(error=>{throw Error(JSON.stringify({message:error.message,cause:error.cause,where:error.where,detail:error.detail,internalQuery:error.internalQuery,routine:error.routine}))})
+ await k.asAdmin(async()=>{
+  const previous=(await db.query<{isolation:string}>("SELECT current_setting('default_transaction_isolation') AS isolation")).rows[0].isolation
+  if(!['read committed','read uncommitted','repeatable read','serializable'].includes(previous))throw Error('Unexpected institutional fixture isolation')
+  try{
+   for(const isolation of ['repeatable read','serializable'] as const){
+    await db.exec(`SET default_transaction_isolation='${isolation}'`)
+    const token='synthetic-global-isolation:'+randomUUID()
+    await expect(db.query("INSERT INTO user_management.user_sessions(user_id,organization_id,session_token,is_active,expires_at) VALUES($1,$2,$3,true,now()+interval '1 day')",[U.member,ORG,token])).rejects.toThrow('EXIT_ORGANIZATION_SCOPE_READ_COMMITTED_REQUIRED')
+    await expect(db.query("INSERT INTO api_access_tokens(organization_id,name,token_hash,token_prefix,scopes,created_by) VALUES($1,'Isolation refusal',$2,'fixture','{}',$3)",[ORG,token,U.president])).rejects.toThrow('EXIT_ORGANIZATION_SCOPE_READ_COMMITTED_REQUIRED')
+    await expect(db.query('UPDATE user_management.user_sessions SET organization_id=NULL WHERE user_id=$1 AND organization_id=$2',[U.member,otherOrg])).rejects.toThrow('EXIT_ORGANIZATION_SCOPE_READ_COMMITTED_REQUIRED')
+    const global=(await db.query<{session_id:string}>("INSERT INTO user_management.user_sessions(user_id,session_token,is_active,expires_at) VALUES($1,$2,true,now()+interval '1 day') RETURNING session_id",[U.member,token])).rows[0]
+    await db.query('UPDATE user_management.user_sessions SET last_used_at=clock_timestamp() WHERE session_id=$1',[global.session_id])
+    await expect(db.query('UPDATE user_management.user_sessions SET organization_id=$2 WHERE session_id=$1',[global.session_id,ORG])).rejects.toThrow('EXIT_ORGANIZATION_SCOPE_READ_COMMITTED_REQUIRED')
+    await db.query('DELETE FROM user_management.user_sessions WHERE session_id=$1',[global.session_id])
+   }
+  }finally{await db.exec(`SET default_transaction_isolation='${previous}'`)}
+ })
+ const result=await(async()=>{
+  // Only the native owned adapter has independent physical connections. Its
+  // snapshot precedes the real governed closure; PGlite never claims this proof.
+  const native=db as unknown as CaseDomainDb,stale=native.connect?await native.connect():null
+  try{
+   if(stale){
+    await stale.exec("BEGIN ISOLATION LEVEL REPEATABLE READ;SET LOCAL statement_timeout='5s'")
+    expect((await stale.query<{phase:string}>('SELECT phase FROM public.ue_tenant_exit_programmes WHERE id=$1',[programmeId])).rows[0].phase).toBe('delivered')
+   }
+   const closed=await terminateInstitutionAccess(ports,actor,programmeId,randomUUID()).catch(error=>{throw Error(JSON.stringify({message:error.message,cause:error.cause,where:error.where,detail:error.detail,internalQuery:error.internalQuery,routine:error.routine}))})
+   if(stale)await expect(stale.query("INSERT INTO user_management.user_sessions(user_id,organization_id,session_token,is_active,expires_at) VALUES($1,$2,$3,true,now()+interval '1 day')",[U.member,ORG,'synthetic-stale-closure:'+randomUUID()])).rejects.toThrow('EXIT_ORGANIZATION_SCOPE_READ_COMMITTED_REQUIRED')
+   return closed
+  }finally{if(stale){try{await stale.exec('ROLLBACK')}finally{await stale.close()}}}
+ })()
  expect(result.report).toMatchObject({allAccessEnded:true,residualClosureVerified:true,retainedContinuityVerified:true,disposalAuthorized:false,wholePopulationVerified:false})
  expect(result.report).toHaveProperty('settledObligations',expect.arrayContaining(settlements.map(value=>expect.objectContaining({obligationId:value.obligationId,kind:value.kind,recordId:value.recordId,sourceVerified:true}))))
  expect(result.effects.memberships.remaining).toBe(0)
@@ -319,5 +350,6 @@ it('reconciles accepted retained obligations through A actual readback and ends 
   await expect(db.query("UPDATE webhook_subscriptions SET enabled=true WHERE organization_id=$1",[ORG])).rejects.toThrow('EXIT_ORGANIZATION_SCOPE_CLOSED')
   await expect(db.query("INSERT INTO api_access_tokens(organization_id,name,token_hash,token_prefix,scopes,created_by) VALUES($1,'New forbidden binding','terminal-new','fixture','{}',$2)",[ORG,U.president])).rejects.toThrow('EXIT_ORGANIZATION_SCOPE_CLOSED')
   await expect(db.query("UPDATE user_management.organization_users SET is_active=true WHERE organization_id=$1 AND user_id=$2",[ORG,U.member])).rejects.toThrow('EXIT_ORGANIZATION_SCOPE_CLOSED')
+  await expect(db.query("INSERT INTO user_management.user_sessions(user_id,organization_id,session_token,is_active,expires_at) VALUES($1,$2,$3,true,now()+interval '1 day')",[U.member,ORG,'synthetic-closed-session:'+randomUUID()])).rejects.toThrow('EXIT_ORGANIZATION_SCOPE_CLOSED')
  })
 },60000)

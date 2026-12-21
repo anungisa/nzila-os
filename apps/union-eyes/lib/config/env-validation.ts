@@ -21,6 +21,8 @@ import { logger } from '@/lib/logger';
  * This serves as the single source of truth for all required and optional vars
  */
 const envSchema = z.object({
+  UE_EMAIL_CANARY_CONFIGURATION: z.string().optional(),
+  UE_EMAIL_CANARY_INBOX_TOKEN: z.string().optional(),
   UE_DOCUMENT_COPY_CUSTODY_ENABLED: z.enum(['true', 'false']).optional(),
   UE_DOCUMENT_COPY_DISPOSITION_ENABLED: z.enum(['true', 'false']).optional(),
   UE_INSTITUTION_EXIT_PROVIDER_ORIGIN: z.string().url().refine(value => { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password && url.origin === value }, 'Institution provider requires an exact HTTPS origin').optional(),

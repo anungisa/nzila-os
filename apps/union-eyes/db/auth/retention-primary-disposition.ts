@@ -7,6 +7,7 @@ import {OWNED_COPY_MARKER,OWNED_COPY_MUTABLE_COLUMNS} from '../../lib/retention/
 import {OWNED_COPY_DECLARE_SQL,ownedCopySelectSql,ownedCopyUpdateSql,OWNED_COPY_READBACK_SQL,ownedCopyEmbeddingGrantSql,type OwnedCopyVectorProfile} from '../../lib/retention/owned-copy-sql'
 import {PLATFORM_ORGANIZATION_ID} from '../../lib/authority/platform-organization'
 import {DOCUMENT_COPY_CUSTODIAN} from './document-copy-roles'
+import {EXIT_CLOSURE_EXECUTOR} from './institution-exit-roles'
 export {RETENTION_PRIMARY_EXECUTOR} from './retention-primary-roles'
 const role=RETENTION_PRIMARY_EXECUTOR
 const adapters={...PRIMARY_CONTENT_ADAPTERS,knowledge_base:{dataClass:'case_file',fields:OWNED_COPY_MUTABLE_COLUMNS,markerField:'content'}}
@@ -84,6 +85,8 @@ ${ownedCopySelectSql(profile)}
  SELECT * INTO receipt FROM public.ue_retention_primary_dispositions WHERE organization_id=row_org AND operation_id=operation AND relation_name=requested_relation AND resource_id=target;
  IF FOUND THEN
   IF receipt.plan_version_id<>plan_version OR receipt.plan_sha256<>plan_digest OR receipt.actor_id<>actor OR receipt.after_sha256<>before_hash THEN RAISE EXCEPTION 'PRIMARY_RETENTION_RECEIPT_CONFLICT';END IF;
+  IF NULLIF(current_setting('ue.exit_closure_disposition_version',true),'')=plan_version::text AND EXISTS(SELECT FROM public.ue_legal_holds h WHERE h.organization_id=row_org AND h.released_at IS NULL AND row_class=ANY(h.data_classes)
+    AND(h.resource_ids IS NULL OR target=ANY(h.resource_ids) OR parent_id=ANY(h.resource_ids) OR(is_copy AND((target_rule->>'sourceResourceId')::uuid=ANY(h.resource_ids) OR copy_parent_id=ANY(h.resource_ids))))) THEN RAISE EXCEPTION 'EXIT_CLOSURE_DISPOSITION_HELD_OR_SOURCE_CHANGED';END IF;
  ELSE
   IF before_hash IS DISTINCT FROM target_rule->>'sourceSha256' THEN RAISE EXCEPTION 'PRIMARY_RETENTION_SOURCE_CHANGED';END IF;
   SELECT (c->>'retainDays')::integer INTO days FROM jsonb_array_elements(v.content->'classes') c WHERE c->>'dataClass'=row_class
@@ -116,7 +119,7 @@ ${OWNED_COPY_READBACK_SQL.trimEnd()}
  END IF;
  IF public.ue_adopted_critical_instrument_current(row_org,plan_version,NULL) IS NOT TRUE THEN RAISE EXCEPTION 'PRIMARY_RETENTION_CURRENT_CRITICAL_AUTHORITY_REQUIRED';END IF;
  ${context.map(key=>`PERFORM set_config('ue.retention.primary.${key}',coalesce(prior_${key},''),true);`).join('\n')}
- RETURN to_jsonb(receipt);
+ RETURN to_jsonb(receipt)||jsonb_build_object('closureHoldResourceIds',to_jsonb(array_remove(ARRAY[target,parent_id,CASE WHEN is_copy THEN copy_parent_id ELSE NULL::uuid END],NULL::uuid)));
 EXCEPTION WHEN OTHERS THEN
  ${context.map(key=>`PERFORM set_config('ue.retention.primary.${key}',coalesce(prior_${key},''),true);`).join('\n')}RAISE;
 END;`
@@ -165,7 +168,7 @@ BEGIN
  ${context.map(key=>`PERFORM set_config('ue.retention.primary.${key}',coalesce(prior_${key},''),true);`).join('\n')}RETURN answer;
 EXCEPTION WHEN OTHERS THEN ${context.map(key=>`PERFORM set_config('ue.retention.primary.${key}',coalesce(prior_${key},''),true);`).join('\n')}RAISE;END;`
 interface RetentionPrimaryFunction{name:string;args:string;types:string;returns:string;body:string;definer:boolean;callable:boolean;extraCallers?:readonly string[]}
-export const retentionPrimaryFunctions=(profile:OwnedCopyVectorProfile='none'):RetentionPrimaryFunction[]=>[{name:'ue_retention_primary_dispose',args:'row_org uuid,plan_version uuid,plan_digest text,operation uuid,requested_relation text,target uuid',types:'uuid,uuid,text,uuid,text,uuid',returns:'jsonb',body:retentionPrimaryDisposeBody(profile),definer:true,callable:true},
+export const retentionPrimaryFunctions=(profile:OwnedCopyVectorProfile='none'):RetentionPrimaryFunction[]=>[{name:'ue_retention_primary_dispose',args:'row_org uuid,plan_version uuid,plan_digest text,operation uuid,requested_relation text,target uuid',types:'uuid,uuid,text,uuid,text,uuid',returns:'jsonb',body:retentionPrimaryDisposeBody(profile),definer:true,callable:true,extraCallers:[EXIT_CLOSURE_EXECUTOR]},
   {name:'ue_retention_primary_receipt_guard',args:'',types:'',returns:'trigger',body:RETENTION_PRIMARY_RECEIPT_GUARD_BODY,definer:false,callable:false},
   {name:'ue_retention_primary_audit_guard',args:'',types:'',returns:'trigger',body:RETENTION_PRIMARY_AUDIT_GUARD_BODY,definer:true,callable:false},
   {name:'ue_retention_primary_content_guard',args:'',types:'',returns:'trigger',body:RETENTION_PRIMARY_CONTENT_GUARD_BODY,definer:false,callable:false},
@@ -180,6 +183,7 @@ export function compileRetentionPrimaryAuthoritySql(profile:OwnedCopyVectorProfi
  `DO $parents$ BEGIN IF EXISTS(SELECT FROM unnest(ARRAY[${Object.keys(adapters).map(t=>`'public.${t}'`).join(',')}]) relation WHERE NOT EXISTS(SELECT FROM pg_class c WHERE c.oid=to_regclass(relation) AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity AND pg_get_userbyid(c.relowner)='ue_v2_owner')) THEN RAISE EXCEPTION 'PRIMARY_RETENTION_CANONICAL_PARENT_RLS_REQUIRED';END IF;END $parents$;`,
  `ALTER TABLE public.ue_retention_primary_dispositions OWNER TO ue_v2_owner;ALTER TABLE public.ue_retention_primary_dispositions ENABLE ROW LEVEL SECURITY;ALTER TABLE public.ue_retention_primary_dispositions FORCE ROW LEVEL SECURITY;`,
  `GRANT USAGE ON SCHEMA public TO ${role};GRANT SELECT,INSERT ON public.ue_retention_primary_dispositions TO ${role};GRANT SELECT ON public.ue_retention_primary_dispositions TO union_eyes_runtime;`,
+ `GRANT SELECT ON public.ue_retention_primary_dispositions TO ${EXIT_CLOSURE_EXECUTOR};CREATE POLICY ue_primary_retention_exit_receipt ON public.ue_retention_primary_dispositions FOR SELECT TO ${EXIT_CLOSURE_EXECUTOR} USING(organization_id::text=NULLIF(current_setting('ue.exit_closure_org',true),'') AND plan_version_id::text=NULLIF(current_setting('ue.exit_closure_disposition_version',true),''));`,
  `CREATE POLICY ue_primary_retention_executor ON public.ue_retention_primary_dispositions TO ${role} USING(${scope} AND plan_version_id::text=NULLIF(current_setting('ue.retention.primary.version',true),'')) WITH CHECK(${scope} AND plan_version_id::text=NULLIF(current_setting('ue.retention.primary.version',true),''));`,
  `CREATE POLICY ue_primary_retention_tenant ON public.ue_retention_primary_dispositions FOR SELECT TO union_eyes_runtime USING(organization_id::text=NULLIF(current_setting('app.current_org_id',true),''));`,
  `CREATE POLICY ue_primary_retention_runtime ON public.ue_retention_primary_dispositions AS RESTRICTIVE FOR SELECT TO union_eyes_runtime USING(organization_id::text=NULLIF(current_setting('app.current_org_id',true),'') AND ${operationalAdmin('organization_id')} AND EXISTS(SELECT FROM public.ue_governance_instrument_versions p WHERE p.organization_id=ue_retention_primary_dispositions.organization_id AND p.id=ue_retention_primary_dispositions.plan_version_id));`,
@@ -205,7 +209,8 @@ export const RETENTION_PRIMARY_CATALOG_QUERY=`SELECT 'function' AS facet,to_json
  ARRAY(SELECT CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END::text FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.privilege_type='EXECUTE' ORDER BY 1) AS callers,
  NOT EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee<>p.proowner AND NOT(
   (a.grantee=(SELECT oid FROM pg_roles WHERE rolname='union_eyes_runtime') AND p.proname IN('ue_retention_primary_dispose','ue_retention_primary_document_anchor'))
-  OR(a.grantee=(SELECT oid FROM pg_roles WHERE rolname='${DOCUMENT_COPY_CUSTODIAN}') AND p.proname='ue_retention_primary_document_anchor'))) AS callers_exact
+  OR(a.grantee=(SELECT oid FROM pg_roles WHERE rolname='${DOCUMENT_COPY_CUSTODIAN}') AND p.proname='ue_retention_primary_document_anchor')
+  OR(a.grantee=(SELECT oid FROM pg_roles WHERE rolname='${EXIT_CLOSURE_EXECUTOR}') AND p.proname='ue_retention_primary_dispose'))) AS callers_exact
  FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_language l ON l.oid=p.prolang WHERE n.nspname='public' AND p.proname LIKE 'ue_retention_primary_%'
  ) x UNION ALL SELECT 'trigger',to_jsonb(x) FROM(
  SELECT c.relname AS relation,t.tgname AS name,t.tgtype,t.tgenabled,t.tgdeferrable,t.tginitdeferred,t.tgqual IS NULL AS unconditional,t.tgattr::text AS columns,
@@ -267,7 +272,7 @@ export function retentionPrimaryAuthorityViolationsForProfile(rows:readonly Reco
  const key=(r:Record<string,unknown>)=>JSON.stringify([r.schema,r.relation,r.column,r.privilege_type,r.is_grantable])
  if(JSON.stringify(get('grant').map(key).sort())!==JSON.stringify(grants.map(key).sort()))return ['Primary retention exact business/column grant manifest differs']
  const policies=get('policy'),pinned=policyDeparse as Record<string,Array<Record<string,unknown>>>
- if(policies.length!==17||Object.keys(pinned).length!==17||policies.some(p=>!pinned[String(p.relation)+'.'+String(p.name)]?.some(e=>p.polcmd===e.polcmd&&p.polpermissive===e.polpermissive&&JSON.stringify(p.roles)===JSON.stringify(e.roles)&&normalized(p.using)===normalized(e.using)&&normalized(p.check)===normalized(e.check))))return ['Primary retention exact source policy family differs']
+ if(policies.length!==18||Object.keys(pinned).length!==18||policies.some(p=>!pinned[String(p.relation)+'.'+String(p.name)]?.some(e=>p.polcmd===e.polcmd&&p.polpermissive===e.polpermissive&&JSON.stringify(p.roles)===JSON.stringify(e.roles)&&normalized(p.using)===normalized(e.using)&&normalized(p.check)===normalized(e.check))))return ['Primary retention exact source policy family differs']
  return []
 }
 export const retentionPrimaryAuthorityViolations=(rows:readonly Record<string,unknown>[])=>retentionPrimaryAuthorityViolationsForProfile(rows,'none')

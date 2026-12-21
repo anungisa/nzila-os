@@ -1,0 +1,135 @@
+/** Real filesystem producer checks and refusal controls only. Tiny build files
+ * are unit fixtures, never a real Next build, browser, PostgreSQL or CI proof. */
+import assert from 'node:assert/strict'
+import { createHash, randomUUID } from 'node:crypto'
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { describe, it } from 'node:test'
+import { measureNextBuild, retainNextBuildArtifact, startPreparedServedNext, writeOwnedServedRuntimeAdmission,
+  assertOwnedServedRuntimeAdmission, evaluateOwnedServedRuntimeAdmission, assertQualifiedServedEnvironment,
+  stopOwnedServedRuntimeForRestart, finishOwnedServedRestart, evaluateOwnedServedRestart } from './ue-served-runtime-admission.mjs'
+const sha = value => createHash('sha256').update(value).digest('hex')
+const source = 'a'.repeat(40), digest = 'b'.repeat(64), executionId = '11111111-1111-4111-8111-111111111111'
+function fixture(run) {
+  const root = mkdtempSync(path.join(tmpdir(), 'ue-build-producer-unit-')), build = path.join(root, 'built-next')
+  mkdirSync(path.join(build, 'server'), { recursive: true }); mkdirSync(path.join(build, 'cache'))
+  writeFileSync(path.join(build, 'BUILD_ID'), 'unit-fixture-build\n')
+  writeFileSync(path.join(build, 'server/index.js'), 'process.stdout.write("unit fixture")\n')
+  writeFileSync(path.join(build, 'cache/unit'), 'cache data\n')
+  try { return run({ root, build, exported: path.join(root, 'retained') }) }
+  finally { rmSync(root, { recursive: true, force: true }) }
+}
+function oldRegularFileDigest(directory) {
+  const digest = createHash('sha256')
+  const visit = current => {
+    for (const entry of readdirSync(current, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const file = path.join(current, entry.name)
+      if (entry.name === '.runtime-state' || entry.name === 'next-process.log') continue
+      if (entry.isDirectory()) visit(file)
+      else if (entry.isFile()) { digest.update(path.relative(directory, file).replaceAll('\\', '/')); digest.update(readFileSync(file)) }
+    }
+  }
+  visit(directory); return digest.digest('hex')
+}
+const retain = ({ build, exported }, override = {}) => retainNextBuildArtifact({ buildDirectory: build, exportDirectory: exported,
+  sourceSha: source, executionId, sourceSnapshotDigest: digest, sourcePlanDigest: digest,
+  sourcePlanFileSha256: digest, boundarySourceDigest: digest, buildArtifactDigest: oldRegularFileDigest(build), ...override })
+
+describe('actual retained build filesystem producer (unit fixtures only)', () => {
+  it('preserves the existing engineering digest and physically copies exact bytes with private metadata', () => fixture(context => {
+    const before = measureNextBuild(context.build), manifest = retain(context)
+    assert.equal(before.buildArtifactDigest, oldRegularFileDigest(context.build))
+    assert.deepEqual(measureNextBuild(path.join(context.exported, '.next')), before)
+    assert.equal(manifest.buildArtifactDigest, before.buildArtifactDigest)
+    assert.equal(manifest.qualification, 'PRESERVED_BUILD_BYTES_ONLY_FULL_ENGINEERING_PROOF_REQUIRED')
+    assert.equal(statSync(context.exported).mode & 0o077, 0)
+    assert.equal(statSync(path.join(context.exported, 'manifest.json')).mode & 0o077, 0)
+    assert.throws(() => retain(context), /Fresh private/)
+  }))
+  it('refuses transplanted claimed bytes and detects changed executable content', () => fixture(context => {
+    assert.throws(() => retain(context, { buildArtifactDigest: 'c'.repeat(64) }), /changed before retention/)
+    const initial = measureNextBuild(context.build)
+    writeFileSync(path.join(context.build, 'server/index.js'), 'changed executable\n')
+    const changed = measureNextBuild(context.build)
+    assert.notEqual(changed.buildArtifactDigest, initial.buildArtifactDigest)
+    assert.notEqual(changed.servingDigest, initial.servingDigest)
+  }))
+  it('distinguishes declared mutable cache from serving bytes without changing the full artifact digest protocol', () => fixture(context => {
+    const initial = measureNextBuild(context.build)
+    writeFileSync(path.join(context.build, 'cache/unit'), 'new runtime cache\n')
+    const after = measureNextBuild(context.build)
+    assert.notEqual(after.buildArtifactDigest, initial.buildArtifactDigest)
+    assert.notEqual(after.inventoryDigest, initial.inventoryDigest)
+    assert.equal(after.servingDigest, initial.servingDigest)
+  }))
+  it('preserves internal link identity and refuses a link that escapes the actual artifact', () => fixture(context => {
+    symlinkSync('../BUILD_ID', path.join(context.build, 'server/build-id-link'))
+    const manifest = retain(context)
+    assert.equal(measureNextBuild(path.join(context.exported, '.next')).inventoryDigest, manifest.inventoryDigest)
+    symlinkSync(context.root, path.join(context.build, 'outside'))
+    assert.throws(() => measureNextBuild(context.build), /escapes/)
+  }))
+  it('refuses executable bytes hidden beneath names excluded by the historical snapshot digest', () => fixture(context => {
+    const state = path.join(context.build, 'server/.runtime-state')
+    mkdirSync(state); writeFileSync(path.join(state, 'payload.js'), 'hidden executable')
+    assert.throws(() => measureNextBuild(context.build), /Unexpected runtime state/)
+    rmSync(state, { recursive: true })
+    writeFileSync(path.join(context.build, 'server/next-process.log'), 'hidden executable')
+    assert.throws(() => measureNextBuild(context.build), /Unexpected runtime state/)
+  }))
+})
+
+function localEnvironment() {
+  const stateDirectory = '/tmp/unit-owned-state', origin = 'http://127.0.0.1:3002'
+  const endpoint = new URL('postgresql://127.0.0.1:55430/ue_v2_clean_runtime')
+  endpoint.username = 'uev2admin'; endpoint.password = randomUUID()
+  const operatorUrl = endpoint.toString()
+  const connection = role => operatorUrl.replace('uev2admin:', role + ':')
+  return { stateDirectory, origin, operatorUrl, environment: {
+    NODE_ENV: 'production', QA_TEST_ENV: 'true', UE_ENVIRONMENT: 'local', UE_CANONICAL_BOOTSTRAP_V2: '1', PLAYWRIGHT_TEST_AUTH: 'false',
+    READY_REQUIRE_FIELD_ENCRYPTION: 'true', NODE_OPTIONS: '--max-old-space-size=6144', NAR_STORAGE_MODE: 'local_sandbox', NAR_SIGNING_KEY_ID: 'local-acceptance',
+    UE_V2_LOCAL_VAULT_ALIAS: '1', UE_RUNTIME_STATE_DIR: stateDirectory, NEXT_PUBLIC_APP_URL: origin, PLAYWRIGHT_BASE_URL: origin,
+    NODE_EXTRA_CA_CERTS: path.join(stateDirectory, 'owned-vault-public-ca.pem'), UE_DECISION_PROOF_RECOVERY_ENABLED: 'false',
+    DATABASE_URL: connection('ue_runtime_web'), SYSTEM_DATABASE_URL: connection('ue_runtime_system'), AUTH_DATABASE_URL: connection('ue_runtime_auth'), AUTH_SYSTEM_DATABASE_URL: connection('ue_runtime_auth_system'),
+    PLATFORM_DATABASE_URL: connection('ue_runtime_nar').replace('/ue_v2_clean_runtime', '/ue_platform_sandbox'),
+    AZURE_KEY_VAULT_URL: 'https://vault.ue-v2.localhost:54001', IDENTITY_ENDPOINT: 'http://127.0.0.1:54002/metadata/identity/oauth2/token',
+    IDENTITY_HEADER: 'e'.repeat(64), UE_V2_LOCAL_PORTS: '55430,3002,54001,54002',
+  } }
+}
+describe('served runtime issuer refusal (no live acceptance claim)', () => {
+  it('admits only the closed local configuration and refuses loaders, TLS weakening, external vaults and auth bypasses', () => {
+    assert.doesNotThrow(() => assertQualifiedServedEnvironment(localEnvironment()))
+    for (const delta of [{ NODE_OPTIONS: '--require /tmp/evil.js' }, { NODE_PATH: '/tmp/override' }, { NODE_TLS_REJECT_UNAUTHORIZED: '0' },
+      { PLAYWRIGHT_TEST_AUTH: 'true' }, { UE_CANONICAL_BOOTSTRAP_V2: '0' }, { QA_TEST_ENV: 'false' }, { AZURE_CLIENT_SECRET: 'ambient-provider-secret' },
+      { AZURE_KEY_VAULT_URL: 'https://external.vault.azure.net' }]) {
+      const input = localEnvironment(); Object.assign(input.environment, delta)
+      assert.throws(() => assertQualifiedServedEnvironment(input))
+    }
+  })
+  it('refuses caller-made prepared metadata before spawning any process or querying PostgreSQL', async () => {
+    const prepared = { sourceSha: source, runtimeArtifact: { executionId, buildArtifactDigest: digest, sourceSnapshotDigest: digest } }
+    assert.throws(() => startPreparedServedNext({ prepared, origin: 'http://127.0.0.1:3002', environment: {}, logFile: '/tmp/unused-ue-log' }), /opaque prepared/)
+    await assert.rejects(writeOwnedServedRuntimeAdmission({ prepared, pid: process.pid, origin: 'http://127.0.0.1:3002' }), /Opaque actual/)
+    assert.throws(() => assertOwnedServedRuntimeAdmission({ runtimeArtifact: prepared.runtimeArtifact }), /Opaque measured/)
+    await assert.rejects(stopOwnedServedRuntimeForRestart({ admission: {} }), /Opaque measured/)
+    await assert.rejects(finishOwnedServedRestart({ lease: {}, admission: {} }), /Opaque actual stopped/)
+  })
+  it('refuses sourceSHA, release label, successful Boolean and PID without measured source/build/native bindings', () => {
+    const result = evaluateOwnedServedRuntimeAdmission({ binding: { sourceSha: source, status: 'PASS', pid: process.pid,
+      servedBuild: { app: 'union-eyes', gitSha: source, artifactId: digest } }, engineeringReceipt: {}, sourceSha: source,
+      sourcePlanDigest: digest, sourcePlanFileSha256: digest, producerSha256: digest,
+      engineeringIndexSha256: digest, retainedManifestSha256: digest, nativeObservationBindings: {} })
+    assert.ok(result.problems.length >= 8)
+    assert.equal(result.independentlyVerifiedHostedProvenance, false)
+    assert.ok(result.problems.some(problem => problem.includes('source-pinned native image')))
+  })
+  it('refuses restart metadata without actual distinct children, raw bindings and a positively observed exit', () => {
+    const verdict = evaluateOwnedServedRestart({ receipt: { sourceSha: source, restarted: true }, beforeBinding: {}, afterBinding: {}, sourceSha: source,
+      beforeSha256: digest, afterSha256: digest })
+    assert.ok(verdict.problems.some(problem => problem.includes('Distinct measured')))
+    assert.ok(verdict.problems.some(problem => problem.includes('Positively observed')))
+    assert.ok(verdict.problems.some(problem => problem.includes('raw measured')))
+    assert.equal(verdict.independentlyVerifiedHostedProvenance, false)
+  })
+})

@@ -29,7 +29,7 @@ import { recordApprovalDecision } from '@/lib/authority/store/mutations'
 import type { SqlExecutor } from '@/lib/authority/store/executor'
 import { DATA_CLASSES } from '@/lib/retention/data-classes'
 import { INFORMATION_INVENTORY_KEY } from '@/lib/retention/information-inventory-contract'
-import { proposeTenantExit, authorizeTenantExit,cancelTenantExit } from '../programme'
+import { proposeTenantExit, authorizeTenantExit,cancelTenantExit,exportTenantExit,readTenantExit } from '../programme'
 import { EXIT_PORTABILITY_PREFIX } from '../portability-contract'
 
 vi.mock('@/lib/auth/canonical-bootstrap', () => ({ currentStateContextEnabled: () => true }))
@@ -55,7 +55,6 @@ const assign = async () => {
 }
 
 beforeAll(async () => {
-  if (process.env.UE_AUTHORITY_KERNEL_NATIVE === '1') throw Error('This bounded component suite requires disposable PGlite, not a native container')
   db = await freshDb({ canonicalAudit: true }); k = kit(db)
   await k.asAdmin(async () => {
     await db.exec(`CREATE TABLE organizations(id uuid PRIMARY KEY); INSERT INTO organizations VALUES('${ORG}');`)
@@ -138,8 +137,23 @@ afterAll(async () => db?.close())
 
 const secret='fixture-institution-export-key-0123456789abcdef'
 const capture=()=>k.as(U.president)(exec=>captureInstitutionBatch(asRlsTx(exec),actor,programmeId,{secret,maxParts:1,partMaxRows:1}))
-it('uses the real independent census and commits a resumable encrypted checkpoint',async()=>{
- expect(await capture()).toMatchObject({phase:'authorized',partsPersisted:1,expectedParts:null,finished:false,catalogueAccounted:true,organizationComplete:false})
+it('rolls back the adopted export entrypoint checkpoint, freeze and parts when its mandatory audit fails',async()=>{
+ await k.asAdmin(()=>db.exec(`CREATE FUNCTION public.fixture_exit_capture_audit_refusal() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $fixture$ BEGIN IF NEW.action='tenant_exit.capture_checkpoint' THEN RAISE EXCEPTION 'OPS07_FIXTURE_AUDIT_UNAVAILABLE';END IF;RETURN NEW;END;$fixture$;
+ CREATE TRIGGER fixture_exit_capture_audit_refusal BEFORE INSERT ON public.audit_logs FOR EACH ROW EXECUTE FUNCTION public.fixture_exit_capture_audit_refusal();`))
+ try{
+  await expect(k.as(U.president)(exec=>exportTenantExit(asRlsTx(exec),actor,programmeId,{secret,maxParts:1,partMaxRows:1}))).rejects.toThrow('OPS07_FIXTURE_AUDIT_UNAVAILABLE')
+  await k.asAdmin(async()=>{
+   expect((await db.query('SELECT 1 FROM ue_tenant_exit_export_parts WHERE programme_id=$1',[programmeId])).rows).toEqual([])
+   expect((await db.query('SELECT 1 FROM ue_tenant_exit_source_freezes WHERE programme_id=$1',[programmeId])).rows).toEqual([])
+   expect((await db.query('SELECT 1 FROM ue_tenant_exit_lifecycle_events WHERE programme_id=$1',[programmeId])).rows).toEqual([])
+  })
+  expect(await k.as(U.president)(exec=>readTenantExit(asRlsTx(exec),actor,programmeId))).toMatchObject({phase:'authorized',exported_at:null})
+ }finally{await k.asAdmin(()=>db.exec('DROP TRIGGER fixture_exit_capture_audit_refusal ON public.audit_logs;DROP FUNCTION public.fixture_exit_capture_audit_refusal();'))}
+},60000)
+it('uses the admitted programme export entrypoint and independent census for one resumable encrypted checkpoint',async()=>{
+ const readAttachment=vi.fn(async()=>Buffer.from('Unadmitted blob reader must never run'))
+ expect(await k.as(U.president)(exec=>exportTenantExit(asRlsTx(exec),actor,programmeId,{secret,maxParts:1,partMaxRows:1,readAttachment}))).toMatchObject({phase:'authorized',exported_at:null})
+ expect(readAttachment).not.toHaveBeenCalled()
  const parts=(await k.asAdmin(()=>db.query<{ciphertext:Uint8Array}>('SELECT ciphertext FROM ue_tenant_exit_export_parts'))).rows
  expect(parts).toHaveLength(1);expect(Buffer.from(parts[0].ciphertext as Uint8Array).toString()).not.toContain('never-export-secret')
 },60000)
@@ -164,10 +178,11 @@ it('independently counts the adopted scope and refuses wrong classification or p
  await expect(k.as(U.president)(exec=>exec.query('SELECT public.ue_exit_catalogue_census($1,$2,$3,$4,$5)',[ORG,programmeId,version.id,version.content_sha256,'fixture_institution_children']))).rejects.toThrow('EXIT_CATALOGUE_OWNERSHIP_FK_CHANGED')
  await k.asAdmin(()=>db.exec('ALTER TABLE fixture_institution_children ADD CONSTRAINT fixture_institution_children_root_id_fkey FOREIGN KEY(root_id) REFERENCES fixture_institution_records(id)'))
 },60000)
-it('finishes exactly reconciled source counts without including secrets or other organization records',async()=>{
- let progress=await capture()
- for(let page=0;!progress.finished&&page<20;page++)progress=await capture()
- expect(progress).toMatchObject({phase:'exported',partsPersisted:10,expectedParts:10,finished:true})
+it('exports the complete adopted organization scope into sealed parts with an exact ordered digest and retained or foreign data withheld',async()=>{
+ const checkpoint=()=>k.as(U.president)(exec=>exportTenantExit(asRlsTx(exec),actor,programmeId,{secret,maxParts:1,partMaxRows:1}))
+ let progress=await checkpoint()
+ for(let page=0;progress.phase==='authorized'&&page<20;page++)progress=await checkpoint()
+ expect(progress).toMatchObject({phase:'exported',export_parts:10})
  const {openPart}=await import('../organization-export')
  const parts=(await k.asAdmin(()=>db.query('SELECT * FROM ue_tenant_exit_export_parts ORDER BY sequence'))).rows
  const plaintext=parts.map(part=>openPart(ORG,programmeId,part as never,secret).toString()).join('')
@@ -176,6 +191,20 @@ it('finishes exactly reconciled source counts without including secrets or other
  expect(tuples).toHaveLength(4);expect(new Set(tuples.map(row=>row.key)).size).toBe(4);expect(tuples.map(row=>row.content.member_key).sort()).toEqual(['prefix','prefix.10','prefix.2','é'].sort())
  expect(tuples.every(row=>/^[a-f0-9]{64}$/.test(row.key)&&!row.key.includes(institutionRootId))).toBe(true)
  expect(tuples.every(row=>!Object.hasOwn(row.content,'root_id'))).toBe(true)
+ const census=plaintext.trim().split('\n').map(line=>JSON.parse(line)).find(row=>row.schema==='ue.exit-institution-census.v1')
+ expect(census.counts).toEqual([
+  {relation:'fixture_institution_children',expected:1,captured:1},
+  {relation:'fixture_institution_grandchildren',expected:1,captured:1},
+  {relation:'fixture_institution_records',expected:3,captured:3},
+  {relation:'fixture_institution_tuple',expected:4,captured:4},
+ ])
+ const retained=(await k.asAdmin(()=>db.query<{manifest:unknown;content_sha256:string}>('SELECT manifest,content_sha256 FROM ue_tenant_exit_programmes WHERE id=$1',[programmeId]))).rows[0]
+ const {readOrganizationManifest,verifyOrganizationExport}=await import('../organization-export-verification')
+ const binding={organizationId:ORG,programmeId,partCount:10},manifest=readOrganizationManifest(retained.manifest,binding)
+ expect(manifest).not.toBeNull()
+ expect(verifyOrganizationExport(binding,manifest,parts as never,retained.content_sha256,secret)).toMatchObject({parts:10,partsVerified:10,manifestBound:true,manifestMatchesParts:true,contentBound:true})
+ expect(manifest).toMatchObject({organizationComplete:false})
+ expect(census).toMatchObject({nullOrganizationPopulation:'shared_retained_not_exported',externalCopiesRetained:true})
 },60000)
 
 /** Controlled same-transaction ownership interleaving exercises the real guard;

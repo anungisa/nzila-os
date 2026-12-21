@@ -5,7 +5,12 @@
  */
 import { sql, type SQL } from 'drizzle-orm'
 import type { RLSTx } from '@/lib/db/with-rls-context'
-import { RETENTION_DECISION_LOCK_PREFIX } from '@/db/auth/retention-decision-fence'
+import { RETENTION_DECISION_LOCK_PREFIX, RETENTION_READ_COMMITTED_REQUIRED_SQL } from '@/db/auth/retention-decision-fence'
+
+/** Provider effects cannot use a fixed snapshot established before the hold fence. */
+export async function requireReadCommittedRetention(tx: Pick<RLSTx, 'execute'>): Promise<void> {
+  await tx.execute(sql.raw(`DO $retention_isolation$ BEGIN ${RETENTION_READ_COMMITTED_REQUIRED_SQL} END; $retention_isolation$;`))
+}
 
 /** Serialize application holds and expiry so a hold cannot commit between admission and disposition. */
 export async function lockRetentionDecision(tx: Pick<RLSTx, 'execute'>, organizationId: string): Promise<void> {

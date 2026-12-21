@@ -1,0 +1,60 @@
+/** Executes a fixed, candidate-owned phase against an already admitted owned
+ * canonical runtime. --list collects source only and emits no execution receipt. */
+import {createHash} from 'node:crypto'
+import {execFileSync,spawnSync} from 'node:child_process'
+import {existsSync,readFileSync,writeFileSync} from 'node:fs'
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {ownedRuntimeOperatorUrl,readRuntimeFixtureAuth} from '../../scripts/runtime/fixture-auth'
+import {evaluateServedPhaseAdmission,servedPhaseSelection,type ServedPhase} from './served-phase-admission.mjs'
+import {readOwnedServedRuntimeAdmission,readOwnedServedRestart} from '../../../../tooling/scripts/lib/ue-served-runtime-admission.mjs'
+const app=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),repo=path.resolve(app,'../..')
+const manifestPath=path.join(app,'e2e/helpers/served-phase-manifest.json'),manifestText=readFileSync(manifestPath,'utf8')
+const manifest=JSON.parse(manifestText) as {schema:string;phases:Record<string,ServedPhase>}
+const sha=(text:string|Buffer)=>createHash('sha256').update(text).digest('hex')
+const git=(...args:string[])=>execFileSync('git',['--no-optional-locks','-c','core.checkStat=minimal','-c','core.trustctime=false','-c','core.fsmonitor=false',...args],{cwd:repo,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim()
+async function main(){
+ const[mode,phaseId,...extra]=process.argv.slice(2),phase=manifest.phases[phaseId]
+ if(extra.length||!['--list','--run-owned'].includes(mode)||!phase)throw Error('Use --list|--run-owned <source-owned phaseId>')
+ const selection:string[]=servedPhaseSelection(phase),environment={...phase.env}
+ if(mode==='--list'){
+  const result=spawnSync(process.execPath,[path.join(repo,'node_modules/@playwright/test/cli.js'),...selection,'--list'],{cwd:app,env:{...process.env,...environment},encoding:'utf8'})
+  process.stdout.write(result.stdout??'');process.stderr.write(result.stderr??'');process.exitCode=result.status??1;return
+ }
+ if(process.env.QA_TEST_ENV!=='true'||process.env.UE_ENVIRONMENT!=='local'||process.env.UE_CANONICAL_BOOTSTRAP_V2!=='1')throw Error('Admitted owned canonical local runtime required')
+ const state=process.env.UE_RUNTIME_STATE_DIR;if(!state||!path.isAbsolute(state))throw Error('Explicit private owned runtime state directory required')
+ if(git('status','--porcelain','--untracked-files=all'))throw Error('Preserve all source in the selected clean candidate before qualification')
+ const sourceSha=git('rev-parse','HEAD');if(process.env.UE_RUNTIME_CANDIDATE_SHA!==sourceSha)throw Error('Explicit exact current candidate binding required')
+ if(git('show',sourceSha+':apps/union-eyes/e2e/helpers/served-phase-manifest.json')!==manifestText.trim())throw Error('Phase manifest differs from selected candidate')
+ const operatorUrl=ownedRuntimeOperatorUrl(),fixture=readRuntimeFixtureAuth(operatorUrl);if(!fixture?.databaseFingerprint)throw Error('Private actual canonical database fixture provenance required')
+ const origin=new URL(process.env.PLAYWRIGHT_BASE_URL??'');if(origin.protocol!=='http:'||!['127.0.0.1','localhost'].includes(origin.hostname)||origin.username||origin.password)throw Error('Owned loopback target required')
+ const version=await fetch(new URL('/api/version',origin),{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)})
+ const servedBuild=await version.json() as {app?:string;gitSha?:string;artifactId?:string};if(!version.ok||servedBuild.app!=='union-eyes'||servedBuild.gitSha!==sourceSha)throw Error('Actual served candidate differs')
+ const runtime=await readOwnedServedRuntimeAdmission({stateDirectory:state,sourceSha,origin:origin.origin,operatorUrl})
+ if(runtime.runtimeBinding.databaseFingerprint!==fixture.databaseFingerprint||runtime.runtimeBinding.runtimeProfile!==phase.runtimeProfile)throw Error('Measured runtime database/profile differs from this source-owned phase; no journey executed')
+ const measuredIdentity=runtime.runtimeBinding.servedBuild
+ if(!measuredIdentity||typeof measuredIdentity!=='object'||!('artifactId'in measuredIdentity)||servedBuild.artifactId!==measuredIdentity.artifactId)throw Error('Actual HTTP artifact identity differs from measured runtime; no journey executed')
+ const restart=phase.requiresRestart?await readOwnedServedRestart({stateDirectory:state,sourceSha,origin:origin.origin,operatorUrl}):null
+ const reportPath=path.join(state,`served-phase-${phaseId}.json`),receiptPath=path.join(state,`served-phase-${phaseId}.receipt.json`)
+ if(existsSync(reportPath)||existsSync(receiptPath))throw Error('Preserve prior evidence; select a fresh phase/runtime namespace')
+ const startedAt=new Date().toISOString()
+ const result=spawnSync(process.execPath,[path.join(repo,'node_modules/@playwright/test/cli.js'),...selection],{cwd:app,stdio:'inherit',env:{...process.env,...environment,UE_RUNTIME_REPORT:reportPath,UE_PROOF_RECOVERY_SERVED_REPORT:reportPath,UE_RUNTIME_ARTIFACTS:path.join(state,`served-phase-${phaseId}-artifacts`)}})
+ const resultsText=existsSync(reportPath)?readFileSync(reportPath,'utf8'):null
+ let runtimeBindingRevalidated=false
+ let restartProofRevalidated=!phase.requiresRestart
+ try{
+  const after=await readOwnedServedRuntimeAdmission({stateDirectory:state,sourceSha,origin:origin.origin,operatorUrl})
+  runtimeBindingRevalidated=JSON.stringify(after.runtimeArtifact)===JSON.stringify(runtime.runtimeArtifact)&&after.bindingFile.sha256===runtime.bindingFile.sha256
+  if(restart){const observed=await readOwnedServedRestart({stateDirectory:state,sourceSha,origin:origin.origin,operatorUrl});restartProofRevalidated=observed.restartProofFile.sha256===restart.restartProofFile.sha256}
+ }catch{/* Keep the actual execution report and a fixed refusal; no credentials from child errors are persisted. */}
+ const receipt={kind:'UE-SERVED-PHASE-EXECUTION-V1',phaseId,sourceSha,manifestSha256:sha(manifestText),selection,environment,startedAt,finishedAt:new Date().toISOString(),exitCode:result.status,execution:'EXECUTED',qualification:'SERVED_SOURCE_COHORT_ONLY',servedBuild,databaseFingerprint:fixture.databaseFingerprint,resultsSha256:resultsText?sha(resultsText):null,runtimeArtifact:runtime.runtimeArtifact,runtimeBinding:runtime.runtimeBinding,runtimeBindingFile:runtime.bindingFile,runtimeBindingRevalidated,...(restart?{...restart,restartProofRevalidated}:{}),buildArtifactAttestation:'CHECKED_SAME_OWNED_RUNTIME_FULL_ENGINEERING_ARTIFACTS'}
+ writeFileSync(receiptPath,JSON.stringify(receipt,null,2)+'\n',{mode:0o600})
+ if(!resultsText)throw Error('Actual Playwright report missing; failed execution receipt preserved')
+ if(!runtimeBindingRevalidated)throw Error('Measured owned runtime changed or could not be revalidated after execution; report preserved')
+ if(!restartProofRevalidated)throw Error('Actual restart preparation/process lineage changed; persistence report preserved')
+ const admission=evaluateServedPhaseAdmission({receipt,sourceSha,manifestText,manifestSha256:sha(manifestText),phaseId,resultsSha256:sha(resultsText),report:JSON.parse(resultsText)})
+ if(admission.problems.length)throw Error('Phase evidence not admitted: '+admission.problems.join('; '))
+ if(git('rev-parse','HEAD')!==sourceSha||git('status','--porcelain','--untracked-files=all'))throw Error('Candidate changed during execution')
+ process.stdout.write(JSON.stringify({phaseId,sourceSha,reportPath,receiptPath,receiptSha256:sha(readFileSync(receiptPath)),qualification:'SERVED_SOURCE_COHORT_ONLY',acceptance:'NOT_ASSERTED'})+'\n')
+}
+void main().catch(error=>{process.stderr.write(String(error)+'\n');process.exitCode=1})

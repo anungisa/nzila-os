@@ -4,7 +4,7 @@
  * institutional decision is the kernel's, never the proposer's. Then, in order, each step guarded by the storage:
  *
  *   authorize      once the kernel request is satisfied;
- *   export         unavailable until adopted portability classification and per-row/document admission exist;
+ *   export         one bounded checkpoint of the current independently adopted institutional capture;
  *   deliver        unavailable with legacy content admission; retained parts may only be integrity-inspected;
  *   revoke_access  remains blocked: tenant-visible evidence is not authoritative for export, access or governed obligations.
  *
@@ -49,7 +49,7 @@ export const tenantExitActionInput = z.discriminatedUnion('action', [
 export interface TenantExitActor { organizationId: string; userId: string }
 /** Ends every member's access to the organization through the auth plane; returns how many memberships were live and remain. */
 export type MemberAccessRevoker = (organizationId: string, actorUserId: string) => Promise<{ live: number; remaining: number }>
-export interface TenantExitPorts { readAttachment?: AttachmentReader | null; secret?: string }
+export interface TenantExitPorts { readAttachment?: AttachmentReader | null; secret?: string; maxParts?: number; partMaxRows?: number }
 
 interface ProgrammeRow {
   id: string; operation_id: string; reason: string; effective_at: string; proposed_by: string; approval_request_id: string; phase: string
@@ -87,10 +87,10 @@ async function audit(tx: RLSTx, actor: TenantExitActor, action: string, id: stri
   await persistAtomicAudit(tx, { organizationId: actor.organizationId, userId: actor.userId, action: `tenant_exit.${action}`, resourceType: 'ue_tenant_exit_programmes', resourceId: id, details })
 }
 
-async function load(tx: RLSTx, actor: TenantExitActor, id: string, lock: 'update' | 'share') {
+async function load(tx: RLSTx, actor: TenantExitActor, id: string, lock: 'update' | 'share' | 'none') {
   const [row] = rows<ProgrammeRow>(await tx.execute(sql`SELECT ${COLUMNS} FROM public.ue_tenant_exit_programmes
     WHERE organization_id = ${actor.organizationId}::uuid AND id = ${id}::uuid
-    ${lock === 'update' ? sql`FOR UPDATE` : sql`FOR SHARE`}`))
+    ${lock === 'update' ? sql`FOR UPDATE` : lock === 'share' ? sql`FOR SHARE` : sql``}`))
   if (!row) throw new TenantExitError('not_found')
   return row
 }
@@ -139,10 +139,26 @@ export async function authorizeTenantExit(tx: RLSTx, actor: TenantExitActor, id:
   return row
 }
 
-export async function exportTenantExit(tx: RLSTx, actor: TenantExitActor, id: string, _ports: TenantExitPorts = {}): Promise<ProgrammeRow> {
-  const current = await load(tx, actor, id, 'update')
+export async function exportTenantExit(tx: RLSTx, actor: TenantExitActor, id: string, ports: TenantExitPorts = {}): Promise<ProgrammeRow> {
+  // The admitted reader acquires the principal/resource fence before programme
+  // row locks. This preliminary phase read must not invert that lock order.
+  const current = await load(tx, actor, id, 'none')
   if (current.phase !== 'authorized') throw new TenantExitError('wrong_phase')
-  return requireOrganizationExportAdmission()
+  // Older programme installations and approval alone never authorize a content
+  // read. The institutional reader owns the exact catalogue, column, document,
+  // recipient and current-quorum checks; the retired blob-path reader is unused.
+  const [installed] = rows<{ available: boolean }>(await tx.execute(sql`SELECT
+    to_regprocedure('public.ue_exit_classification_current(uuid,uuid,text)') IS NOT NULL AS available`))
+  if (!installed?.available) return requireOrganizationExportAdmission()
+  const { admitInstitutionCaptureIn, captureInstitutionBatch } = await import('./institution-capture')
+  try {
+    await admitInstitutionCaptureIn(tx, actor, id)
+    await captureInstitutionBatch(tx, actor, id, { secret: ports.secret, maxParts: ports.maxParts, partMaxRows: ports.partMaxRows })
+  } catch (error) {
+    if (error instanceof Error && error.message === 'EXIT_INSTITUTION_CLASSIFICATION_REQUIRED') return requireOrganizationExportAdmission()
+    throw error
+  }
+  return load(tx, actor, id, 'share')
 }
 
 const PART_COLUMNS = sql`id::text, sequence, relation, row_count, nonce, tag, ciphertext, plaintext_sha256, plaintext_bytes`

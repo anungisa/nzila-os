@@ -197,11 +197,11 @@ export function unmeasuredProbes(): OperationalHealthCheck[] {
     unknownProbe({
       capabilityId: 'UE-EMAIL-PROBE',
       name: 'Email deliverability',
-      expectedValue: 'test email to postmaster@ delivers via Resend',
-      dependency: 'resend',
-      evidenceReference: 'apps/union-eyes/lib/email-service.ts',
+      expectedValue: 'exact configured synthetic canary independently read back from its controlled inbox',
+      dependency: 'resend and adopted controlled synthetic inbox',
+      evidenceReference: 'apps/union-eyes/lib/operations/email-canary.ts',
       remediationGuidance:
-        'Set RESEND_API_KEY; run synthetic send-to-blackhole address; scrape Resend event log.',
+        'Configure the explicit synthetic canary and authenticated inbox identity for the cron-authorized base operations monitor; inspect its measured canary heartbeat. This read-only legacy probe sends nothing and does not infer inbox delivery from provider acceptance.',
     }),
     unknownProbe({
       capabilityId: 'UE-SMS-PROBE',

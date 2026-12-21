@@ -2,6 +2,12 @@ import type { PhysicalGuardContract } from './physical-guard-catalog'
 
 export const RETENTION_DECISION_LOCK_PREFIX = 'ue:retention:'
 
+/** A lock acquired after waiting cannot refresh a repeatable-read snapshot.
+ * Destructive provider decisions must reject that isolation before external I/O. */
+export const RETENTION_READ_COMMITTED_REQUIRED_SQL = `IF current_setting('transaction_isolation') IS DISTINCT FROM 'read committed' THEN
+ RAISE EXCEPTION 'UE_RETENTION_REQUIRES_READ_COMMITTED' USING ERRCODE='25001';
+END IF;`
+
 const name = 'aa_ue_retention_decision_fence'
 const relations = [
   ['ue_legal_holds', 'INSERT OR UPDATE', 23],
