@@ -230,13 +230,63 @@ def review_obligations(args,checkpoint,policy):
         "institutionalCompletenessVerified":False,"legalSettlementVerified":False,"operationalAcceptance":False}
 
 
+EXERCISE_FILES=("authority-and-scope.json","provider-isolation.json","custody-observation.json",
+    "recovery-verification.json","semantic-validation.json","resource-fencing.json",
+    "obligation-reconciliation.json","timing-and-loss.json","exceptions.json","independent-review.json")
+
+
+def review_disconnected_evidence(args,checkpoint,policy):
+    """Verify signed documentary integrity; no assertion of physical execution."""
+    limits=core.parse_json(f.pinned(args.exercise_limits,args.exercise_limits_hash,core.MAX_CHECKPOINT))
+    core.require(core.exact(limits,"version purpose checkpoint epochHash configHash maxRtoSeconds maxRpoSeconds")
+        and limits["version"]=="1.0.0" and limits["purpose"]=="oci-exercise-acceptance-limits"
+        and limits["checkpoint"]==f.q.checkpoint_pin(checkpoint) and limits["epochHash"]==policy.config["epochHash"]
+        and limits["configHash"]==policy.hash
+        and all(type(limits[k]) is int and 0<=limits[k]<=31536000 for k in ("maxRtoSeconds","maxRpoSeconds")))
+    raw=f.pinned(args.exercise_review,args.exercise_review_hash,MAX_REVIEW)
+    report=core.parse_json(raw)
+    core.require(core.exact(report,"version purpose checkpoint epochHash genesisHash configHash exerciseHash limitsHash exerciseRef startedAtUnix recoveredAtUnix disruptionAtUnix lastRecoveredWriteUnix files scope")
+        and report["version"]=="1.0.0" and report["purpose"]=="oci-disconnected-evidence-review"
+        and report["checkpoint"]==limits["checkpoint"] and report["epochHash"]==limits["epochHash"]
+        and report["genesisHash"]==policy.config["genesisHash"] and report["configHash"]==policy.hash
+        and report["exerciseHash"]==policy.config["exerciseHash"] and report["limitsHash"]==args.exercise_limits_hash
+        and report["scope"]=="institution-run-evidence-only" and core.ref(report["exerciseRef"]))
+    for k in ("startedAtUnix","recoveredAtUnix","disruptionAtUnix","lastRecoveredWriteUnix"):
+        core.require(type(report[k]) is int and 946684800<=report[k]<=4102444800)
+    core.require(report["lastRecoveredWriteUnix"]<=report["disruptionAtUnix"]<=report["startedAtUnix"]<=report["recoveredAtUnix"])
+    rto=report["recoveredAtUnix"]-report["disruptionAtUnix"]
+    rpo=report["disruptionAtUnix"]-report["lastRecoveredWriteUnix"]
+    core.require(rto<=limits["maxRtoSeconds"] and rpo<=limits["maxRpoSeconds"])
+    files=report["files"];core.require(type(files) is list and len(files)==len(EXERCISE_FILES))
+    core.require(core.stat.S_ISDIR(args.exercise_evidence.lstat().st_mode)
+        and {path.name for path in args.exercise_evidence.iterdir()}==set(EXERCISE_FILES))
+    names=[]
+    for row in files:
+        core.require(core.exact(row,"name sha256") and row["name"] in EXERCISE_FILES
+            and core.digest(row["sha256"]) and row["sha256"]!=f.ZERO)
+        names.append(row["name"])
+        data=f.pinned(args.exercise_evidence/row["name"],row["sha256"],MAX_REVIEW)
+        core.require(type(core.parse_json(data)) is dict)
+    core.require(names==sorted(EXERCISE_FILES))
+    signers,public=sig.load_policy(core,f.q.fingerprint,f.q.checkpoint_pin,
+        SimpleNamespace(signing_policy=args.review_policy,signing_policy_hash=args.review_policy_hash,
+                        signing_public_keys=args.review_public_keys),checkpoint,[])
+    identities=sig.merge_identities(core,policy.history_identities,sig.public_identities(core,public))
+    sig.require_separate_identities(core,identities,signers,{owner for owner,_,_ in policy.history_identities})
+    core.require(len(sig.verify_detached(core,public,signers,raw,args.review_signature))>=2)
+    return {"exerciseReviewHash":args.exercise_review_hash,"documentaryIntegrityVerified":True,
+        "reportedRtoSeconds":rto,"reportedRpoSeconds":rpo,"reportedLimitsSatisfied":True,
+        "physicalIsolationVerified":False,"independentHumanCustodyVerified":False,
+        "semanticRestorationVerified":False,"externalExecutionVerified":False,"operationalAcceptance":False}
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__);sub=parser.add_subparsers(dest="mode",required=True)
-    for mode in ("init-resource","prepare-anchor","assemble-anchor","apply-resource","adopt-resource","review-obligations"):
+    for mode in ("init-resource","prepare-anchor","assemble-anchor","apply-resource","adopt-resource","review-obligations","review-disconnected-evidence"):
         p=sub.add_parser(mode)
         for name in ("checkpoint","config","public-keys"):p.add_argument("--"+name,type=Path,required=True)
         p.add_argument("--config-hash",required=True);p.add_argument("--transition-package",type=Path);p.add_argument("--transition-package-hash")
-        if mode!="review-obligations":
+        if mode not in ("review-obligations","review-disconnected-evidence"):
             for name in ("anchor-policy","anchor-public-keys"):p.add_argument("--"+name,type=Path,required=True)
             p.add_argument("--anchor-policy-hash",required=True)
         if mode in ("init-resource","apply-resource","adopt-resource"):p.add_argument("--resource",type=Path,required=True)
@@ -254,13 +304,20 @@ def main():
             for name in ("old-config-hash","expected-head","expected-anchor"):p.add_argument("--"+name,required=True)
             p.add_argument("--old-transition-package",type=Path);p.add_argument("--old-transition-package-hash")
         if mode=="review-obligations":
-            for name in ("obligation-inventory","obligation-review","review-policy","review-public-keys"):p.add_argument("--"+name,type=Path,required=True)
-            for name in ("obligation-inventory-hash","obligation-review-hash","review-policy-hash"):p.add_argument("--"+name,required=True)
+            for name in ("obligation-inventory","obligation-review"):p.add_argument("--"+name,type=Path,required=True)
+            for name in ("obligation-inventory-hash","obligation-review-hash"):p.add_argument("--"+name,required=True)
+        if mode=="review-disconnected-evidence":
+            for name in ("exercise-limits","exercise-review","exercise-evidence"):p.add_argument("--"+name,type=Path,required=True)
+            for name in ("exercise-limits-hash","exercise-review-hash"):p.add_argument("--"+name,required=True)
+        if mode in ("review-obligations","review-disconnected-evidence"):
+            for name in ("review-policy","review-public-keys"):p.add_argument("--"+name,type=Path,required=True)
+            p.add_argument("--review-policy-hash",required=True)
             p.add_argument("--review-signature",type=Path,action="append",required=True)
     args=parser.parse_args();os.umask(0o077)
     try:
         checkpoint=core.load(args.checkpoint,core.MAX_CHECKPOINT);policy=f.load_config(args,checkpoint)
         if args.mode=="review-obligations":result=review_obligations(args,checkpoint,policy)
+        elif args.mode=="review-disconnected-evidence":result=review_disconnected_evidence(args,checkpoint,policy)
         else:
             anchor=load_anchor(args,checkpoint,policy)
             if args.mode=="init-resource":
