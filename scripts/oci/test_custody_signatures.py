@@ -2374,9 +2374,24 @@ class SignatureTests(unittest.TestCase):
         with self.assertRaises(ValueError):close.succession_depth(SimpleNamespace(predecessor=parent))
         root.predecessor=root
         with self.assertRaises(ValueError):close.succession_depth(root)
-    def constitutional_conflict_fixture(self):
+    def constitutional_conflict_fixture(self,recursive=False):
         import base64,shutil
-        close,args,event,verified=self.replica_observation_fixture()
+        parent=None
+        if recursive:
+            close,parent,_,_,event=self.successor_witness_fixture()
+            close.create_successor_witness(parent,PIN)
+            parent.successor_witness=parent.destination/"successor.sqlite"
+            args=SimpleNamespace(**{**vars(parent),"witness":parent.successor_witness,
+                "expected_witness_hash":parent.genesis_observation_hash,"expected_succession_hash":parent.succession_hash,
+                "replica_public":parent.genesis_replica_public,"observation":self.dir/"recursive-constitution-observation.json",
+                "governance_proof":self.dir/"recursive-constitution-proof.json","replica_signature":self.dir/"recursive-constitution-replica.sig"})
+            args.package=args.evidence_vault/"packages"/event["packageHash"];args.package_hash=event["packageHash"]
+            args.route=args.evidence_vault/"routes"/(event["routeHash"]+".json");args.route_hash=event["routeHash"]
+            for field,name in (("root_epoch_hash","rootEpochHash"),("root_genesis_hash","rootGenesisHash"),("epoch_hash","epochHash"),
+                               ("epoch_genesis_hash","epochGenesisHash"),("publication_hash","publicationHash"),
+                               ("signing_policy_hash","signingPolicyHash"),("switch_hash","switchHash")):
+                setattr(args,field,event[name])
+        else:close,args,event,verified=self.replica_observation_fixture()
         original_package=args.package;original_route=core.parse_json(args.route.read_bytes())
         # Strict predecessor reserves keys[12:15] for recovery.
         branch_role=SimpleNamespace()
@@ -2412,17 +2427,28 @@ class SignatureTests(unittest.TestCase):
             args.route=self.dir/("constitutional-route-"+side+".json");args.route.write_bytes(core.json_bytes(route))
             args.route_hash=core.sha(args.route.read_bytes())
             verified={};close.verify_route_bytes(args,PIN,args.route.read_bytes(),history_out=verified)
-            event.update(sequence=i,previousWitnessHash=args.expected_witness_hash,packageHash=args.package_hash,
+            event.update(sequence=i+(1 if recursive else 0),previousWitnessHash=args.expected_witness_hash,packageHash=args.package_hash,
                          routeHash=args.route_hash,publicationHash=digest,signingPolicyHash=policy_hash,
                          historyHash=core.sha(core.json_bytes(verified["history"])))
             self.sign_observation(args,event,verified,branch_keys[:2]);self.witness_vault(args)
             close.replica_observation(args,PIN,quarantine=i==2)
             if i==1:args.expected_witness_hash=args.observation_hash
         args.expected_conflict_hash=args.observation_hash;args.destination=self.dir/"constitutional-transport"
-        result=close.export_replica_witness(args,PIN);args.transport=args.destination;args.transport_hash=result["transportHash"]
+        if parent is None:
+            result=close.export_replica_witness(args,PIN)
+            rows,conflict=close.witness_snapshot(args,PIN);inherited=();excluded=set()
+        else:
+            parent.successor_head_hash=args.expected_witness_hash;parent.successor_conflict_hash=args.expected_conflict_hash
+            parent.destination=args.destination
+            result=close.export_successor_witness(parent,PIN)
+            parent.successor_transport=parent.destination;parent.successor_transport_hash=result["transportHash"]
+            rows,conflict,_=close.successor_snapshot(parent,PIN,parent.successor_witness)
+            inherited,excluded=close.successor_exclusions(parent.successor_witness,PIN,parent.succession_hash)
+            args.predecessor=parent
+        args.transport=args.destination;args.transport_hash=result["transportHash"]
         args.destination=self.dir/"constitutional-dossier";args.mandate_ref="constitution-mandate"
-        rows,conflict=close.witness_snapshot(args,PIN)
         facts,identities,blocked=close.adjudication_facts(args,PIN,rows,conflict,self.dir)
+        identities=close.signatures.merge_identities(core,identities,inherited);blocked.update(excluded)
         self.assertEqual(facts["classification"],"constitutional-divergence")
         panel=self.independent_replica_panel(args,prefix="constitution-panel")
         decision={"version":"1.0.0","purpose":"oci-replica-conflict-adjudication","checkpoint":PIN,
@@ -2431,7 +2457,10 @@ class SignatureTests(unittest.TestCase):
                   "mandateRef":args.mandate_ref,"incidentRef":"constitution-incident","authorityRef":"constitution-minute",
                   **facts,"selectedObservationHash":args.expected_witness_hash,
                   "replicaDisposition":"invalidate-all-prior-admissions","scope":"historical-selection-only"}
-        args.decision=self.dir/"constitution-decision.json";self.sign_replica_adjudication(args,decision,panel)
+        if parent is not None:
+            decision.update(version="2.0.0",purpose="oci-successor-conflict-adjudication",
+                            predecessorSuccessionHash=parent.succession_hash,inheritedExcludedKeys=sorted(excluded))
+        args.decision=self.dir/"constitution-decision.json";self.sign_replica_adjudication(args,decision,panel,prefix="constitutional-decision")
         identities=close.signatures.merge_identities(core,identities,close.signatures.public_identities(core,args.adjudicator_public_keys.read_bytes()))
         blocked.update(key for key,_ in panel);blocked.update(owner for owner,_,_ in identities)
         incoming_args=SimpleNamespace();incoming=self.independent_replica_panel(incoming_args,prefix="incoming-constitution")
@@ -2493,10 +2522,11 @@ class SignatureTests(unittest.TestCase):
         args.charter_incoming_signature=args.charter_incoming_signature[:1]
         with self.assertRaises(ValueError):close.constitutional_reconvergence(args,PIN)
         self.assertFalse(args.destination.exists())
-    def reconverged_epoch_fixture(self,bundle=None):
+    def reconverged_epoch_fixture(self,bundle=None,recursive=False):
         import base64
-        close,args,charter,panel,incoming=self.constitutional_conflict_fixture()
-        rows,conflict=close.witness_snapshot(args,PIN)
+        close,args,charter,panel,incoming=self.constitutional_conflict_fixture(recursive=recursive)
+        if recursive:rows,conflict,_=close.successor_snapshot(args.predecessor,PIN,args.witness)
+        else:rows,conflict=close.witness_snapshot(args,PIN)
         details={};close.adjudication_branch(args,PIN,rows[-1],self.dir,details)
         prior=core.parse_json(details["publication"]);files=core.parse_json(details["evidence"])
         args.epoch_genesis=self.dir/"reconverged-genesis";args.epoch_genesis.mkdir()
@@ -2587,7 +2617,7 @@ class SignatureTests(unittest.TestCase):
         close,args,_,_,_=self.reconverged_epoch_fixture();args.epoch_incoming_signature=args.epoch_incoming_signature[:1]
         with self.assertRaises(ValueError):close.create_reconverged_epoch(args,PIN)
         self.assertFalse(args.destination.exists())
-    def reconverged_archive_fixture(self):
+    def reconverged_archive_fixture(self,recursive=False):
         import base64
         from unittest.mock import patch
         payload=b"synthetic reconverged disconnected archive"
@@ -2600,12 +2630,12 @@ class SignatureTests(unittest.TestCase):
         bundle=self.dir/"reconverged-bundle.json"
         bundle.write_bytes(core.json_bytes({"manifest":manifest,"payloads":[{"path":"readme.txt",
                     "base64":base64.b64encode(payload).decode("ascii")}]}))
-        close,args,_,panel,incoming=self.reconverged_epoch_fixture(bundle=bundle)
+        close,args,_,panel,incoming=self.reconverged_epoch_fixture(bundle=bundle,recursive=recursive)
         args.exercise_id=core.sha(b"independent-synthetic-exercise-id");args.exercise_ref="offline-exercise-1"
         args.destination=self.dir/"recovery-exercise"
         return close,args,panel,incoming
-    def reviewed_recovery_fixture(self):
-        close,args,panel,incoming=self.reconverged_archive_fixture()
+    def reviewed_recovery_fixture(self,recursive=False):
+        close,args,panel,incoming=self.reconverged_archive_fixture(recursive=recursive)
         result=close.reconverged_recovery_exercise(args,PIN)
         self.assertEqual(result["verifiedPairCount"],3);self.assertTrue(result["actualDecryptionVerified"])
         self.assertFalse(result["dualQuorumReviewVerified"]);self.assertFalse(result["writeAuthorityGranted"])
@@ -2636,7 +2666,7 @@ class SignatureTests(unittest.TestCase):
         self.assertEqual(result["pinsHash"],core.sha(pins.read_bytes()))
         # Only referenced proof material and ciphertexts survive; no sender
         # SQLite or success receipt is required or present in the transport.
-        self.assertFalse(any(p.name.endswith(".sqlite") or p.name=="receipt.json" for p in package.rglob("*")))
+        self.assertFalse(any((p.name.endswith(".sqlite") and p.name!="prior.sqlite") or p.name=="receipt.json" for p in package.rglob("*")))
         for path in (args.transport,args.evidence_vault,args.epoch_genesis,args.archive):
             shutil.rmtree(path)
         args.witness.unlink()
@@ -2653,6 +2683,28 @@ class SignatureTests(unittest.TestCase):
         index["pins"]["exercise_report_hash"]="d"*64
         manifest.write_bytes(core.json_bytes(index));replay.recovery_package_hash=core.sha(manifest.read_bytes())
         replay.destination=self.dir/"forged-portable-recovery"
+        with self.assertRaises(ValueError):close.replay_reconverged_recovery(replay,PIN)
+        self.assertFalse(replay.destination.exists())
+    def test_portable_recursive_reconverged_recovery(self):
+        close,args,_=self.reviewed_recovery_fixture(recursive=True)
+        pins=close.recovery_package_pins(args,PIN)
+        args.destination=self.dir/"recursive-portable-recovery"
+        result=close.export_reconverged_recovery(args,PIN)
+        self.assertEqual(result["predecessorGenerationCount"],1)
+        self.assertFalse(result["rootAdjudicationOnly"])
+        pinfile=self.dir/"recursive-independent-pins.json";pinfile.write_bytes(core.json_bytes(pins))
+        replay=SimpleNamespace(recovery_package=args.destination,recovery_package_hash=result["packageHash"],
+            expected_pins=pinfile,expected_pins_hash=core.sha(pinfile.read_bytes()),recovery_home=args.recovery_home,
+            destination=self.dir/"recursive-recovered")
+        receipt=close.replay_reconverged_recovery(replay,PIN)
+        self.assertTrue(receipt["portableRecoveryReplayVerified"])
+        self.assertEqual(receipt["predecessorGenerationCount"],1)
+        self.assertFalse(receipt["writeAuthorityGranted"])
+        chain=core.parse_json((args.destination/"chain.json").read_bytes())
+        self.assertEqual(len(chain["stages"]),1)
+        wrong=core.parse_json(pinfile.read_bytes());wrong["predecessor_chain_hash"]="d"*64
+        pinfile.write_bytes(core.json_bytes(wrong));replay.expected_pins_hash=core.sha(pinfile.read_bytes())
+        replay.destination=self.dir/"wrong-chain-recovery"
         with self.assertRaises(ValueError):close.replay_reconverged_recovery(replay,PIN)
         self.assertFalse(replay.destination.exists())
     def test_reconverged_archive_changed_ciphertext_refused(self):
