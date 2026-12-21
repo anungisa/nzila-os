@@ -25,6 +25,7 @@ MAX_INDEX=8*1024*1024
 MAX_FILES=20000
 MAX_TIMESTAMP=256*1024
 MAX_ROLLOVER_DEPTH=8
+MAX_SUCCESSION_DEPTH=8
 
 
 def pin(raw,expected):
@@ -1389,8 +1390,11 @@ def witness_relation(old,new):
 
 def succession_fields(raw,checkpoint):
     event=core.parse_json(raw)
-    core.require(core.exact(event,"version purpose checkpoint adjudicationHash predecessorWitnessHash predecessorConflictHash predecessorTransportHash adjudicatorPolicyHash selectedObservationHash selectedHistoryHash selectedRouteHash selectedPackageHash selectedPublicationHash selectedPolicyHash genesisObservationHash retiredReplicaKeys retiredReplicaIdentities authorityRef scope")
-                 and event["version"]=="1.0.0" and event["purpose"]=="oci-post-adjudication-witness-succession"
+    fields="version purpose checkpoint adjudicationHash predecessorWitnessHash predecessorConflictHash predecessorTransportHash adjudicatorPolicyHash selectedObservationHash selectedHistoryHash selectedRouteHash selectedPackageHash selectedPublicationHash selectedPolicyHash genesisObservationHash retiredReplicaKeys retiredReplicaIdentities authorityRef scope"
+    recursive=event.get("version")=="2.0.0"
+    if recursive:fields+=" generation predecessorSuccessionHash inheritedExcludedKeys inheritedExcludedIdentities"
+    core.require(core.exact(event,fields)
+                 and event["version"] in ("1.0.0","2.0.0") and event["purpose"]=="oci-post-adjudication-witness-succession"
                  and event["checkpoint"]==q.checkpoint_pin(checkpoint)
                  and all(core.digest(value) for key,value in event.items() if key.endswith("Hash"))
                  and core.ref(event["authorityRef"]) and event["scope"]=="fresh-read-only-witness")
@@ -1401,7 +1405,30 @@ def succession_fields(raw,checkpoint):
         core.require(type(row) is list and len(row)==3 and all(q.fingerprint(value) for value in row))
     identities=signatures.merge_identities(core,rows)
     core.require(rows==[list(row) for row in identities] and {owner for owner,_,_ in identities}==set(keys))
+    if recursive:
+        inherited=event["inheritedExcludedKeys"];inherited_rows=event["inheritedExcludedIdentities"]
+        core.require(type(event["generation"]) is int and 2<=event["generation"]<=MAX_SUCCESSION_DEPTH
+                     and event["predecessorSuccessionHash"]!=journal.ZERO
+                     and type(inherited) is list and 0<len(inherited)<=8000
+                     and all(q.fingerprint(key) for key in inherited) and inherited==sorted(set(inherited))
+                     and type(inherited_rows) is list and 0<len(inherited_rows)<=12000)
+        for row in inherited_rows:
+            core.require(type(row) is list and len(row)==3 and all(q.fingerprint(value) for value in row))
+        merged=signatures.merge_identities(core,inherited_rows)
+        core.require(inherited_rows==[list(row) for row in merged]
+                     and {owner for owner,_,_ in merged}==set(inherited)
+                     and not set(keys).intersection(inherited))
+        signatures.require_separate_identities(core,signatures.merge_identities(core,identities,merged),keys,inherited)
     return event
+
+
+def succession_depth(args):
+    seen=set();depth=0
+    while args is not None:
+        core.require(id(args) not in seen and depth<MAX_SUCCESSION_DEPTH)
+        seen.add(id(args));depth+=1
+        args=getattr(args,"predecessor",None)
+    return depth
 
 
 def witness_succession(conn,checkpoint,expected):
@@ -1422,16 +1449,18 @@ def witness_succession(conn,checkpoint,expected):
     core.require(type(encoded) is list and 4<=len(encoded)<=5)
     policy=pin(bounded_b64(encoded[0],core.MAX_CHECKPOINT),boundary["adjudicatorPolicyHash"])
     public=bounded_b64(encoded[1],signatures.MAX_KEYRING)
+    excluded=sorted(set(boundary["retiredReplicaKeys"])|set(boundary.get("inheritedExcludedKeys",[])))
     with tempfile.TemporaryDirectory(prefix="oci-successor-panel-") as directory:
         root=Path(directory)
         core.write_exclusive(root/"policy.json",policy)
         core.write_exclusive(root/"public.gpg",public)
         signers,keys=signatures.load_policy(core,q.fingerprint,q.checkpoint_pin,
             SimpleNamespace(signing_policy=root/"policy.json",signing_policy_hash=boundary["adjudicatorPolicyHash"],
-                            signing_public_keys=root/"public.gpg"),checkpoint,boundary["retiredReplicaKeys"])
+                            signing_public_keys=root/"public.gpg"),checkpoint,excluded)
         panel_ids=signatures.public_identities(core,keys)
-        identities=signatures.merge_identities(core,boundary["retiredReplicaIdentities"],panel_ids)
-        signatures.require_separate_identities(core,identities,signers,boundary["retiredReplicaKeys"])
+        identities=signatures.merge_identities(core,boundary["retiredReplicaIdentities"],
+                                               boundary.get("inheritedExcludedIdentities",[]),panel_ids)
+        signatures.require_separate_identities(core,identities,signers,excluded)
         paths=[]
         for i,value in enumerate(encoded[2:]):
             path=root/("signature-%d.sig"%i)
@@ -1447,8 +1476,8 @@ def succession_observation(boundary,event,digest,proof,sequence):
     core.require(type(encoded) is list and len(encoded)==3)
     public=pin(bounded_b64(encoded[1],signatures.MAX_KEYRING),event["replicaPublicHash"])
     identities=signatures.merge_identities(core,boundary["retiredReplicaIdentities"],boundary["_panelIdentities"],
-                                          signatures.public_identities(core,public))
-    blocked=set(boundary["retiredReplicaKeys"])|set(boundary["_panelKeys"])
+                                          boundary.get("inheritedExcludedIdentities",[]),signatures.public_identities(core,public))
+    blocked=set(boundary["retiredReplicaKeys"])|set(boundary["_panelKeys"])|set(boundary.get("inheritedExcludedKeys",[]))
     blocked.update(owner for owner,_,_ in boundary["_panelIdentities"])
     signatures.require_separate_identities(core,identities,[event["replicaKey"]],blocked)
     if sequence==1:
@@ -1772,8 +1801,9 @@ def successor_exclusions(store,checkpoint,succession_hash):
         conn.execute("PRAGMA query_only=ON");conn.execute("BEGIN")
         boundary=witness_succession(conn,checkpoint,succession_hash)
         core.require(boundary is not None)
-        identities=signatures.merge_identities(core,boundary["retiredReplicaIdentities"],boundary["_panelIdentities"])
-        blocked=set(boundary["retiredReplicaKeys"])|set(boundary["_panelKeys"])
+        identities=signatures.merge_identities(core,boundary["retiredReplicaIdentities"],boundary["_panelIdentities"],
+                                               boundary.get("inheritedExcludedIdentities",[]))
+        blocked=set(boundary["retiredReplicaKeys"])|set(boundary["_panelKeys"])|set(boundary.get("inheritedExcludedKeys",[]))
         blocked.update(owner for owner,_,_ in identities)
         conn.commit()
         return identities,blocked
@@ -1866,7 +1896,7 @@ def adjudicate_replica_conflict(args,checkpoint,successor_parent=None):
         if successor_parent is not None:
             receipt.update(predecessorSuccessionHash=successor_parent.succession_hash,
                            inheritedExcludedKeys=sorted(inherited_blocked),
-                           successorGeneration=1,fullPredecessorReplayVerified=True,
+                           successorGeneration=succession_depth(successor_parent),fullPredecessorReplayVerified=True,
                            furtherSuccessionSupported=False)
         # Preserve both histories in the reconstructed immutable quarantine.
         # Complete route/package vault and exact transport remain mandatory
@@ -1886,6 +1916,13 @@ def create_successor_witness(args,checkpoint):
     """
     raw=pin(core.read_regular(args.succession,core.MAX_CHECKPOINT),args.succession_hash)
     boundary=succession_fields(raw,checkpoint)
+    parent=getattr(args,"predecessor",None);depth=succession_depth(args)
+    core.require(boundary["version"]==("1.0.0" if parent is None else "2.0.0"))
+    if parent is not None:
+        core.require(boundary["generation"]==depth and boundary["predecessorSuccessionHash"]==parent.succession_hash
+                     and args.expected_witness_hash==parent.successor_head_hash
+                     and args.expected_conflict_hash==parent.successor_conflict_hash
+                     and args.transport_hash==parent.successor_transport_hash)
     core.require(boundary["adjudicationHash"]==args.decision_hash
                  and boundary["predecessorWitnessHash"]==args.expected_witness_hash
                  and boundary["predecessorConflictHash"]==args.expected_conflict_hash
@@ -1895,7 +1932,7 @@ def create_successor_witness(args,checkpoint):
     with tempfile.TemporaryDirectory(prefix=".oci-witness-succession-",dir=args.destination.parent) as directory:
         root=Path(directory);adjudication=root/"adjudication"
         # Do not accept a preexisting receipt as an adjudication proof.
-        result=adjudicate_replica_conflict(SimpleNamespace(**{**vars(args),"destination":adjudication}),checkpoint)
+        result=adjudicate_replica_conflict(SimpleNamespace(**{**vars(args),"destination":adjudication}),checkpoint,successor_parent=parent)
         core.require(result["classification"]=="routing-only")
         decision=core.parse_json(pin(core.read_regular(adjudication/"decision.json",core.MAX_CHECKPOINT),args.decision_hash))
         selected=next(branch for branch in decision["branches"] if branch["observationHash"]==decision["selectedObservationHash"])
@@ -1904,8 +1941,16 @@ def create_successor_witness(args,checkpoint):
                          ("selectedHistoryHash","historyHash"),("selectedRouteHash","routeHash"),
                          ("selectedPackageHash","packageHash"),("selectedPublicationHash","publicationHash"),
                          ("selectedPolicyHash","signingPolicyHash"))))
-        snapshot=SimpleNamespace(**{**vars(args),"witness":adjudication/"quarantined.sqlite"})
-        rows,conflict=witness_snapshot(snapshot,checkpoint)
+        store=adjudication/"quarantined.sqlite"
+        if parent is None:
+            snapshot=SimpleNamespace(**{**vars(args),"witness":store})
+            rows,conflict=witness_snapshot(snapshot,checkpoint)
+            inherited_ids=();inherited_blocked=set()
+        else:
+            rows,conflict,_=successor_snapshot(parent,checkpoint,store)
+            inherited_ids,inherited_blocked=successor_exclusions(store,checkpoint,parent.succession_hash)
+            core.require(boundary["inheritedExcludedKeys"]==sorted(inherited_blocked)
+                         and boundary["inheritedExcludedIdentities"]==[list(row) for row in inherited_ids])
         retired=set();identities=()
         for row in [*rows,conflict]:
             event=replica_fields(row[1],checkpoint);encoded=core.parse_json(row[3])
@@ -1922,7 +1967,7 @@ def create_successor_witness(args,checkpoint):
         core.require(type(args.succession_signature) is list and 2<=len(args.succession_signature)<=3)
         signers,keys=signatures.load_policy(core,q.fingerprint,q.checkpoint_pin,
             SimpleNamespace(signing_policy=adjudication/"policy.json",signing_policy_hash=args.adjudicator_policy_hash,
-                            signing_public_keys=adjudication/"public.gpg"),checkpoint,sorted(retired))
+                            signing_public_keys=adjudication/"public.gpg"),checkpoint,sorted(retired|inherited_blocked))
         sigs=[core.read_regular(path,signatures.MAX_SIGNATURE) for path in args.succession_signature]
         paths=[]
         for i,sig in enumerate(sigs,1):
@@ -1935,9 +1980,9 @@ def create_successor_witness(args,checkpoint):
         # Also forbid the independent panel from becoming a newly admitted
         # replica in the very transition it authorizes.
         replica_public=pin(core.read_regular(args.genesis_replica_public,signatures.MAX_KEYRING),genesis["replicaPublicHash"])
-        all_ids=signatures.merge_identities(core,identities,signatures.public_identities(core,keys),
+        all_ids=signatures.merge_identities(core,identities,inherited_ids,signatures.public_identities(core,keys),
                                            signatures.public_identities(core,replica_public))
-        signatures.require_separate_identities(core,all_ids,[genesis["replicaKey"]],set(signers)|retired)
+        signatures.require_separate_identities(core,all_ids,[genesis["replicaKey"]],set(signers)|retired|inherited_blocked)
         candidate=root/"successor.sqlite";init_replica_witness(SimpleNamespace(witness=candidate),checkpoint)
         conn=journal.connect(core,candidate)
         try:
@@ -1976,6 +2021,7 @@ def create_successor_witness(args,checkpoint):
                  "retiredReplicaKeys":boundary["retiredReplicaKeys"],"oldWitnessRemainsQuarantined":True,
                  "priorAdmissionsImported":False,"freshReplicaAdmissionVerified":True,
                  "successorGenesisReconstructable":True,"generalSuccessorTransportSupported":True,
+                 "successorGeneration":depth,"inheritedExcludedKeys":sorted(inherited_blocked),
                  "substantiveConvergenceSupported":False,"writeAuthorityGranted":False,
                  "distributedExclusivityVerified":False,"externalAuthorityActivated":False}
         core.write_exclusive(args.destination/"receipt.json",core.json_bytes(receipt))
@@ -2005,13 +2051,16 @@ def successor_snapshot(args,checkpoint,store):
 
 def successor_transport_index(args,checkpoint,rows,conflict,proof_hash):
     core.require(core.digest(proof_hash))
-    return {"version":"1.0.0","purpose":"oci-successor-witness-transport",
+    parent=getattr(args,"predecessor",None)
+    index={"version":"1.0.0" if parent is None else "2.0.0","purpose":"oci-successor-witness-transport",
             "checkpoint":q.checkpoint_pin(checkpoint),"successionHash":args.succession_hash,
             "successionProofHash":proof_hash,"adjudicationHash":args.decision_hash,
             "predecessorTransportHash":args.transport_hash,"witnessHash":args.successor_head_hash,
             "conflictHash":args.successor_conflict_hash,
             "observations":[witness_row_descriptor(row) for row in rows],
             "conflict":witness_row_descriptor(conflict) if conflict is not None else None}
+    if parent is not None:index.update(generation=succession_depth(args),predecessorSuccessionHash=parent.succession_hash)
+    return index
 
 
 def reconstruct_successor_history(args,checkpoint,rows,conflict,proof_hash,root):
@@ -2065,13 +2114,19 @@ def export_successor_witness(args,checkpoint):
 def replay_successor_witness(args,checkpoint):
     raw=pin(core.read_regular(args.successor_transport/"index.json",MAX_INDEX),args.successor_transport_hash)
     index=core.parse_json(raw)
-    core.require(core.exact(index,"version purpose checkpoint successionHash successionProofHash adjudicationHash predecessorTransportHash witnessHash conflictHash observations conflict")
-                 and index["version"]=="1.0.0" and index["purpose"]=="oci-successor-witness-transport"
+    parent=getattr(args,"predecessor",None)
+    fields="version purpose checkpoint successionHash successionProofHash adjudicationHash predecessorTransportHash witnessHash conflictHash observations conflict"
+    if parent is not None:fields+=" generation predecessorSuccessionHash"
+    core.require(core.exact(index,fields)
+                 and index["version"]==("1.0.0" if parent is None else "2.0.0") and index["purpose"]=="oci-successor-witness-transport"
                  and index["checkpoint"]==q.checkpoint_pin(checkpoint)
                  and index["successionHash"]==args.succession_hash and index["adjudicationHash"]==args.decision_hash
                  and index["predecessorTransportHash"]==args.transport_hash
                  and index["witnessHash"]==args.successor_head_hash and index["conflictHash"]==args.successor_conflict_hash
                  and core.digest(index["successionProofHash"]))
+    if parent is not None:
+        core.require(type(index["generation"]) is int and index["generation"]==succession_depth(args)
+                     and index["predecessorSuccessionHash"]==parent.succession_hash)
     descriptors=index["observations"];core.require(type(descriptors) is list and 0<len(descriptors)<=1000)
     core.require((index["conflict"] is None)==(args.successor_conflict_hash==journal.ZERO))
     core.require_directory(args.successor_transport,{"index.json",*["%04d"%i for i in range(1,len(descriptors)+1)],
@@ -2094,6 +2149,73 @@ def replay_successor_witness(args,checkpoint):
             "conflictHash":args.successor_conflict_hash,"verifiedObservationCount":len(rows),
             "witnessQuarantined":conflict is not None,"historicalProofsReverified":True,
             "writeAuthorityGranted":False,"externalFreshnessVerified":False}
+
+
+def load_recursive_chain(args,checkpoint,mode):
+    """Explicit independently pinned local manifest; no implicit predecessor discovery."""
+    core.require(mode in ("create","export","replay"))
+    raw=pin(core.read_regular(args.chain,MAX_INDEX),args.chain_hash)
+    manifest=core.parse_json(raw)
+    core.require(core.exact(manifest,"version purpose checkpoint transport transport_hash expected_witness_hash expected_conflict_hash stages")
+                 and manifest["version"]=="1.0.0" and manifest["purpose"]=="oci-recursive-witness-chain"
+                 and manifest["checkpoint"]==q.checkpoint_pin(checkpoint))
+    base=args.chain.parent.resolve(strict=True)
+    def path(value):
+        core.require(type(value) is str and 0<len(value)<=4096)
+        relative=Path(value)
+        core.require(not relative.is_absolute() and relative.parts and ".." not in relative.parts)
+        target=base/relative
+        core.require(target.resolve(strict=True)==target)
+        return target
+    root_pins={name:manifest[name] for name in ("transport_hash","expected_witness_hash","expected_conflict_hash")}
+    core.require(all(core.digest(value) and value!=journal.ZERO for value in root_pins.values()))
+    root_pins["transport"]=path(manifest["transport"])
+    stages=manifest["stages"]
+    core.require(type(stages) is list and 1<=len(stages)<=MAX_SUCCESSION_DEPTH)
+    path_fields="decision adjudicator_policy adjudicator_public_keys succession genesis_observation genesis_governance_proof genesis_replica_public genesis_replica_signature".split()
+    hash_fields="decision_hash adjudicator_policy_hash succession_hash genesis_observation_hash".split()
+    signature_fields="adjudicator_signature succession_signature".split()
+    parent=None;seen=set()
+    for i,stage in enumerate(stages):
+        terminal=i==len(stages)-1
+        have_transport=not terminal or mode=="replay"
+        have_head=have_transport or mode=="export"
+        fields=path_fields+hash_fields+signature_fields+["mandate_ref"]
+        if have_head:fields+=["successor_head_hash","successor_conflict_hash"]
+        if have_transport:fields+=["successor_transport","successor_transport_hash"]
+        core.require(core.exact(stage," ".join(fields)) and core.ref(stage["mandate_ref"]))
+        values={name:path(stage[name]) for name in path_fields}
+        for name in hash_fields:
+            core.require(core.digest(stage[name]) and stage[name]!=journal.ZERO)
+            values[name]=stage[name]
+        core.require(values["succession_hash"] not in seen);seen.add(values["succession_hash"])
+        for name in signature_fields:
+            core.require(type(stage[name]) is list and 2<=len(stage[name])<=3)
+            values[name]=[path(value) for value in stage[name]]
+        if have_head:
+            for name in ("successor_head_hash","successor_conflict_hash"):
+                core.require(core.digest(stage[name]));values[name]=stage[name]
+            core.require(values["successor_head_hash"]!=journal.ZERO)
+            if not terminal:core.require(values["successor_conflict_hash"]!=journal.ZERO)
+        if have_transport:
+            core.require(core.digest(stage["successor_transport_hash"]) and stage["successor_transport_hash"]!=journal.ZERO)
+            values.update(successor_transport=path(stage["successor_transport"]),
+                          successor_transport_hash=stage["successor_transport_hash"])
+        previous=root_pins if parent is None else {
+            "transport":parent.successor_transport,"transport_hash":parent.successor_transport_hash,
+            "expected_witness_hash":parent.successor_head_hash,"expected_conflict_hash":parent.successor_conflict_hash}
+        parent=SimpleNamespace(**values,**previous,predecessor=parent,mandate_ref=stage["mandate_ref"],
+                               destination=args.destination,evidence_vault=args.evidence_vault)
+    core.require(succession_depth(parent)==len(stages))
+    if mode=="export":parent.successor_witness=args.successor_witness
+    return parent
+
+
+def recursive_chain_operation(args,checkpoint,mode):
+    terminal=load_recursive_chain(args,checkpoint,mode)
+    result={"create":create_successor_witness,"export":export_successor_witness,
+            "replay":replay_successor_witness}[mode](terminal,checkpoint)
+    return {**result,"chainHash":args.chain_hash,"successorGeneration":succession_depth(terminal)}
 
 
 def main():
@@ -2220,6 +2342,12 @@ def main():
             for name in ("next-decision-hash","next-adjudicator-policy-hash","next-mandate-ref"):
                 adjudicate.add_argument("--"+name,required=True)
             adjudicate.add_argument("--next-adjudicator-signature",required=True,type=Path,action="append")
+    for mode in ("create-recursive-successor","export-recursive-successor","replay-recursive-successor"):
+        sub=modes.add_parser(mode)
+        for name in ("checkpoint","evidence-vault","chain","destination"):
+            sub.add_argument("--"+name,required=True,type=Path)
+        sub.add_argument("--chain-hash",required=True)
+        if mode=="export-recursive-successor":sub.add_argument("--successor-witness",required=True,type=Path)
     args=parser.parse_args();os.umask(0o077)
     try:
         if args.mode=="verify-timestamp":print(core.json_bytes({"verifiedTimestampUnix":timestamp_verify(args),"historicalKeyValidityProven":False}).decode())
@@ -2238,7 +2366,10 @@ def main():
                     "export-replica-witness":export_replica_witness,"replay-replica-witness":replay_replica_witness,
                     "adjudicate-replica-conflict":adjudicate_replica_conflict,"create-successor-witness":create_successor_witness,
                     "export-successor-witness":export_successor_witness,"replay-successor-witness":replay_successor_witness,
-                    "adjudicate-successor-conflict":adjudicate_successor_conflict}[args.mode](args,checkpoint)
+                    "adjudicate-successor-conflict":adjudicate_successor_conflict,
+                    "create-recursive-successor":lambda a,c:recursive_chain_operation(a,c,"create"),
+                    "export-recursive-successor":lambda a,c:recursive_chain_operation(a,c,"export"),
+                    "replay-recursive-successor":lambda a,c:recursive_chain_operation(a,c,"replay")}[args.mode](args,checkpoint)
             if args.mode in ("capacity-report","audit-historical-exercises"):core.write_exclusive(args.destination,core.json_bytes(result))
             print(core.json_bytes({"candidateResult":result,"externalAuthorityActivated":False}).decode())
         return 0
