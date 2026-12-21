@@ -1764,7 +1764,36 @@ def adjudication_facts(args,checkpoint,rows,conflict,root):
             "branches":[left[0],right[0]],"priorReplicaKeys":sorted(replicas)},identities,blocked
 
 
-def adjudicate_replica_conflict(args,checkpoint):
+def successor_exclusions(store,checkpoint,succession_hash):
+    """Authenticate the predecessor boundary before deriving inherited exclusions."""
+    core.require(succession_hash!=journal.ZERO)
+    conn=journal.connect(core,store)
+    try:
+        conn.execute("PRAGMA query_only=ON");conn.execute("BEGIN")
+        boundary=witness_succession(conn,checkpoint,succession_hash)
+        core.require(boundary is not None)
+        identities=signatures.merge_identities(core,boundary["retiredReplicaIdentities"],boundary["_panelIdentities"])
+        blocked=set(boundary["retiredReplicaKeys"])|set(boundary["_panelKeys"])
+        blocked.update(owner for owner,_,_ in identities)
+        conn.commit()
+        return identities,blocked
+    finally:conn.close()
+
+
+def adjudicate_successor_conflict(args,checkpoint):
+    """Second-generation historical disposition, never a new admission or writer."""
+    core.require(args.succession_hash!=journal.ZERO and args.successor_conflict_hash!=journal.ZERO)
+    next_args=SimpleNamespace(**{**vars(args),
+        "expected_witness_hash":args.successor_head_hash,"expected_conflict_hash":args.successor_conflict_hash,
+        "transport_hash":args.successor_transport_hash,"decision":args.next_decision,
+        "decision_hash":args.next_decision_hash,"adjudicator_policy":args.next_adjudicator_policy,
+        "adjudicator_policy_hash":args.next_adjudicator_policy_hash,
+        "adjudicator_public_keys":args.next_adjudicator_public_keys,
+        "adjudicator_signature":args.next_adjudicator_signature,"mandate_ref":args.next_mandate_ref})
+    return adjudicate_replica_conflict(next_args,checkpoint,successor_parent=args)
+
+
+def adjudicate_replica_conflict(args,checkpoint,successor_parent=None):
     # No mutations to the witness, its quarantine, or either authority
     # journal. The independently retained mandate and panel pin must be
     # authenticated outside the disputed histories.
@@ -1772,8 +1801,11 @@ def adjudicate_replica_conflict(args,checkpoint):
                  and args.expected_conflict_hash!=journal.ZERO)
     raw=pin(core.read_regular(args.decision,core.MAX_CHECKPOINT),args.decision_hash)
     decision=core.parse_json(raw)
-    core.require(core.exact(decision,"version purpose checkpoint witnessHash conflictHash witnessTransportHash adjudicatorPolicyHash mandateRef incidentRef authorityRef classification commonEntryCount commonHistoryHash branches selectedObservationHash priorReplicaKeys replicaDisposition scope")
-                 and decision["version"]=="1.0.0" and decision["purpose"]=="oci-replica-conflict-adjudication"
+    fields="version purpose checkpoint witnessHash conflictHash witnessTransportHash adjudicatorPolicyHash mandateRef incidentRef authorityRef classification commonEntryCount commonHistoryHash branches selectedObservationHash priorReplicaKeys replicaDisposition scope"
+    if successor_parent is not None:fields+=" predecessorSuccessionHash inheritedExcludedKeys"
+    core.require(core.exact(decision,fields)
+                 and decision["version"]==("2.0.0" if successor_parent is not None else "1.0.0")
+                 and decision["purpose"]==("oci-successor-conflict-adjudication" if successor_parent is not None else "oci-replica-conflict-adjudication")
                  and decision["checkpoint"]==q.checkpoint_pin(checkpoint)
                  and decision["witnessHash"]==args.expected_witness_hash and decision["conflictHash"]==args.expected_conflict_hash
                  and decision["witnessTransportHash"]==args.transport_hash
@@ -1787,10 +1819,22 @@ def adjudicate_replica_conflict(args,checkpoint):
         root=Path(directory);store=root/"quarantined.sqlite"
         # Reconstruct the entire quarantined witness from independently
         # pinned transport plus the original content-addressed vault.
-        replay_replica_witness(SimpleNamespace(**{**vars(args),"destination":store}),checkpoint)
-        snapshot=SimpleNamespace(**{**vars(args),"witness":store})
-        rows,conflict=witness_snapshot(snapshot,checkpoint)
+        if successor_parent is None:
+            replay_replica_witness(SimpleNamespace(**{**vars(args),"destination":store}),checkpoint)
+            snapshot=SimpleNamespace(**{**vars(args),"witness":store})
+            rows,conflict=witness_snapshot(snapshot,checkpoint)
+            inherited_ids=();inherited_blocked=set()
+        else:
+            # Replay the entire first adjudication, boundary, genesis and
+            # successor observations. A signed receipt alone is insufficient.
+            core.require(decision["predecessorSuccessionHash"]==successor_parent.succession_hash)
+            replay_successor_witness(SimpleNamespace(**{**vars(successor_parent),"destination":store}),checkpoint)
+            rows,conflict,_=successor_snapshot(successor_parent,checkpoint,store)
+            inherited_ids,inherited_blocked=successor_exclusions(store,checkpoint,successor_parent.succession_hash)
+            core.require(decision["inheritedExcludedKeys"]==sorted(inherited_blocked))
         facts,identities,blocked=adjudication_facts(args,checkpoint,rows,conflict,root)
+        identities=signatures.merge_identities(core,identities,inherited_ids)
+        blocked.update(inherited_blocked)
         core.require(all(decision[field]==value for field,value in facts.items())
                      and decision["selectedObservationHash"] in (args.expected_witness_hash,args.expected_conflict_hash))
         policy=pin(core.read_regular(args.adjudicator_policy,core.MAX_CHECKPOINT),args.adjudicator_policy_hash)
@@ -1819,6 +1863,11 @@ def adjudicate_replica_conflict(args,checkpoint):
                  "historicalDispositionVerified":True,"newConstitutionalConvergenceRequired":facts["classification"]=="constitutional-divergence",
                  "newReplicaAdmissionRequired":True,"newAuthorityActivated":False,"writeAuthorityGranted":False,
                  "distributedExclusivityVerified":False,"externalMandateAuthorityVerified":False}
+        if successor_parent is not None:
+            receipt.update(predecessorSuccessionHash=successor_parent.succession_hash,
+                           inheritedExcludedKeys=sorted(inherited_blocked),
+                           successorGeneration=1,fullPredecessorReplayVerified=True,
+                           furtherSuccessionSupported=False)
         # Preserve both histories in the reconstructed immutable quarantine.
         # Complete route/package vault and exact transport remain mandatory
         # independent inputs for re-verification, not a trusted receipt.
@@ -2147,7 +2196,7 @@ def main():
         if mode=="export-replica-witness":sub.add_argument("--witness",required=True,type=Path)
         else:
             sub.add_argument("--transport",required=True,type=Path);sub.add_argument("--transport-hash",required=True)
-    for mode in ("adjudicate-replica-conflict","create-successor-witness","export-successor-witness","replay-successor-witness"):
+    for mode in ("adjudicate-replica-conflict","create-successor-witness","export-successor-witness","replay-successor-witness","adjudicate-successor-conflict"):
         adjudicate=modes.add_parser(mode)
         for name in ("checkpoint","evidence-vault","transport","decision","adjudicator-policy","adjudicator-public-keys","destination"):
             adjudicate.add_argument("--"+name,required=True,type=Path)
@@ -2159,12 +2208,18 @@ def main():
                 adjudicate.add_argument("--"+name,required=True,type=Path)
             for name in ("succession-hash","genesis-observation-hash"):adjudicate.add_argument("--"+name,required=True)
             adjudicate.add_argument("--succession-signature",required=True,type=Path,action="append")
-        if mode in ("export-successor-witness","replay-successor-witness"):
+        if mode in ("export-successor-witness","replay-successor-witness","adjudicate-successor-conflict"):
             for name in ("successor-head-hash","successor-conflict-hash"):adjudicate.add_argument("--"+name,required=True)
             if mode=="export-successor-witness":adjudicate.add_argument("--successor-witness",required=True,type=Path)
             else:
                 adjudicate.add_argument("--successor-transport",required=True,type=Path)
                 adjudicate.add_argument("--successor-transport-hash",required=True)
+        if mode=="adjudicate-successor-conflict":
+            for name in ("next-decision","next-adjudicator-policy","next-adjudicator-public-keys"):
+                adjudicate.add_argument("--"+name,required=True,type=Path)
+            for name in ("next-decision-hash","next-adjudicator-policy-hash","next-mandate-ref"):
+                adjudicate.add_argument("--"+name,required=True)
+            adjudicate.add_argument("--next-adjudicator-signature",required=True,type=Path,action="append")
     args=parser.parse_args();os.umask(0o077)
     try:
         if args.mode=="verify-timestamp":print(core.json_bytes({"verifiedTimestampUnix":timestamp_verify(args),"historicalKeyValidityProven":False}).decode())
@@ -2182,7 +2237,8 @@ def main():
                     "quarantine-replica-conflict":lambda a,c:replica_observation(a,c,quarantine=True),
                     "export-replica-witness":export_replica_witness,"replay-replica-witness":replay_replica_witness,
                     "adjudicate-replica-conflict":adjudicate_replica_conflict,"create-successor-witness":create_successor_witness,
-                    "export-successor-witness":export_successor_witness,"replay-successor-witness":replay_successor_witness}[args.mode](args,checkpoint)
+                    "export-successor-witness":export_successor_witness,"replay-successor-witness":replay_successor_witness,
+                    "adjudicate-successor-conflict":adjudicate_successor_conflict}[args.mode](args,checkpoint)
             if args.mode in ("capacity-report","audit-historical-exercises"):core.write_exclusive(args.destination,core.json_bytes(result))
             print(core.json_bytes({"candidateResult":result,"externalAuthorityActivated":False}).decode())
         return 0

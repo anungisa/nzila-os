@@ -1978,11 +1978,11 @@ class SignatureTests(unittest.TestCase):
         self.assertTrue(result["witnessQuarantined"])
         self.assertEqual(result["conflictHash"],args.observation_hash)
         self.assertEqual(result["verifiedObservationCount"],1)
-    def independent_replica_panel(self,args,keys=None):
+    def independent_replica_panel(self,args,keys=None,prefix="independent-panel"):
         if keys is None:
             keys=[]
             for i in range(3):
-                home=self.dir/("independent-panel-%d"%i);home.mkdir(mode=0o700)
+                home=self.dir/("%s-%d"%(prefix,i));home.mkdir(mode=0o700)
                 self.addCleanup(lambda h=home:subprocess.run(["gpgconf","--homedir",str(h),"--kill","all"],capture_output=True))
                 self.gpg(home,"--pinentry-mode","loopback","--passphrase","","--quick-generate-key",
                          "panel%d@example.invalid"%i,"rsa2048","sign","1d")
@@ -1990,17 +1990,17 @@ class SignatureTests(unittest.TestCase):
                 keys.append((key,home))
         else:keys=[(key,self.homes[key]) for key in keys]
         keys.sort();public=b"".join(self.gpg(home,"--export",key) for key,home in keys)
-        args.adjudicator_public_keys=self.dir/"independent-panel.gpg";args.adjudicator_public_keys.write_bytes(public)
-        args.adjudicator_policy=self.dir/"independent-panel.json"
+        args.adjudicator_public_keys=self.dir/(prefix+".gpg");args.adjudicator_public_keys.write_bytes(public)
+        args.adjudicator_policy=self.dir/(prefix+".json")
         args.adjudicator_policy.write_bytes(core.json_bytes({"version":"1.0.0","checkpoint":PIN,
             "signers":[key for key,_ in keys],"publicKeysHash":core.sha(public),"threshold":2}))
         args.adjudicator_policy_hash=core.sha(args.adjudicator_policy.read_bytes())
         return keys
-    def sign_replica_adjudication(self,args,decision,keys):
+    def sign_replica_adjudication(self,args,decision,keys,prefix="independent-decision"):
         args.decision.write_bytes(core.json_bytes(decision));args.decision_hash=core.sha(args.decision.read_bytes())
         paths=[]
         for i,(key,home) in enumerate(keys[:2]):
-            path=self.dir/("independent-decision-%d.sig"%i);path.unlink(missing_ok=True)
+            path=self.dir/("%s-%d.sig"%(prefix,i));path.unlink(missing_ok=True)
             self.gpg(home,"--pinentry-mode","loopback","--passphrase","","--local-user",key+"!","--digest-algo","SHA256",
                 "--output",str(path),"--detach-sign",str(args.decision));paths.append(path)
         args.adjudicator_signature=paths
@@ -2202,6 +2202,75 @@ class SignatureTests(unittest.TestCase):
         close,args=self.successor_transport_fixture(extend=False)
         (args.transport/"index.json").unlink()
         with self.assertRaises(OSError):close.replay_successor_witness(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def successor_conflict_fixture(self,reuse_panel=False):
+        close,args,_,prior_panel,genesis=self.successor_witness_fixture()
+        close.create_successor_witness(args,PIN)
+        args.successor_witness=args.destination/"successor.sqlite"
+        args.successor_head_hash=args.genesis_observation_hash
+        # The retained competing route was signed under the same constitution,
+        # but its new observation must be signed by the fresh successor replica.
+        event=core.parse_json(args.observation.read_bytes())
+        event.update(sequence=2,previousWitnessHash=args.genesis_observation_hash,
+                     replicaKey=genesis["replicaKey"],replicaRef=genesis["replicaRef"],
+                     replicaPublicHash=genesis["replicaPublicHash"])
+        inputs=SimpleNamespace(**{**vars(args),"witness":args.successor_witness,
+            "expected_witness_hash":args.successor_head_hash,"expected_succession_hash":args.succession_hash,
+            "replica_public":args.genesis_replica_public,"observation":self.dir/"successor-conflict.json",
+            "governance_proof":self.dir/"successor-conflict-proof.json",
+            "replica_signature":self.dir/"successor-conflict.sig"})
+        verified={};close.verify_route_bytes(inputs,PIN,inputs.route.read_bytes(),history_out=verified)
+        self.sign_observation(inputs,event,verified)
+        close.replica_observation(inputs,PIN,quarantine=True)
+        args.successor_conflict_hash=inputs.observation_hash
+        args.destination=self.dir/"successor-conflict-transport"
+        result=close.export_successor_witness(args,PIN)
+        args.successor_transport=args.destination;args.successor_transport_hash=result["transportHash"]
+        args.destination=self.dir/"second-adjudication"
+        next_args=SimpleNamespace(**{**vars(args),"expected_witness_hash":args.successor_head_hash,
+            "expected_conflict_hash":args.successor_conflict_hash,"decision":self.dir/"second-decision.json"})
+        rows,conflict,_=close.successor_snapshot(args,PIN,args.successor_witness)
+        facts,_,_=close.adjudication_facts(next_args,PIN,rows,conflict,self.dir)
+        _,excluded=close.successor_exclusions(args.successor_witness,PIN,args.succession_hash)
+        if reuse_panel:
+            panel=prior_panel
+        else:
+            panel=self.independent_replica_panel(next_args,prefix="second-panel")
+        decision={"version":"2.0.0","purpose":"oci-successor-conflict-adjudication","checkpoint":PIN,
+                  "witnessHash":args.successor_head_hash,"conflictHash":args.successor_conflict_hash,
+                  "witnessTransportHash":args.successor_transport_hash,"predecessorSuccessionHash":args.succession_hash,
+                  "adjudicatorPolicyHash":next_args.adjudicator_policy_hash,"mandateRef":"second-mandate",
+                  "incidentRef":"incident-2","authorityRef":"second-minute",**facts,
+                  "inheritedExcludedKeys":sorted(excluded),"selectedObservationHash":args.successor_head_hash,
+                  "replicaDisposition":"invalidate-all-prior-admissions","scope":"historical-selection-only"}
+        self.sign_replica_adjudication(next_args,decision,panel,prefix="second-signature")
+        for field in ("decision","decision_hash","adjudicator_policy","adjudicator_policy_hash","adjudicator_public_keys","adjudicator_signature"):
+            setattr(args,"next_"+field,getattr(next_args,field))
+        args.next_mandate_ref="second-mandate"
+        return close,args,decision,panel,next_args
+    def test_second_adjudication_replays_full_predecessor(self):
+        close,args,decision,_,_=self.successor_conflict_fixture()
+        originals=[(path,path.read_bytes()) for path in (args.witness,args.successor_witness)]
+        result=close.adjudicate_successor_conflict(args,PIN)
+        self.assertTrue(result["fullPredecessorReplayVerified"])
+        self.assertEqual(result["inheritedExcludedKeys"],decision["inheritedExcludedKeys"])
+        self.assertFalse(result["writeAuthorityGranted"])
+        self.assertFalse(result["furtherSuccessionSupported"])
+        rows,conflict,_=close.successor_snapshot(args,PIN,args.destination/"quarantined.sqlite")
+        self.assertEqual(rows[-1][0],args.successor_head_hash)
+        self.assertEqual(conflict[0],args.successor_conflict_hash)
+        for path,before in originals:self.assertEqual(path.read_bytes(),before)
+    def test_second_adjudication_prior_panel_refused(self):
+        close,args,_,_,_=self.successor_conflict_fixture(reuse_panel=True)
+        with self.assertRaises(ValueError):close.adjudicate_successor_conflict(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_second_adjudication_signed_exclusion_omission_refused(self):
+        close,args,decision,panel,next_args=self.successor_conflict_fixture()
+        decision["inheritedExcludedKeys"]=decision["inheritedExcludedKeys"][1:]
+        self.sign_replica_adjudication(next_args,decision,panel,prefix="second-signature")
+        args.next_decision_hash=next_args.decision_hash
+        args.next_adjudicator_signature=next_args.adjudicator_signature
+        with self.assertRaises(ValueError):close.adjudicate_successor_conflict(args,PIN)
         self.assertFalse(args.destination.exists())
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
