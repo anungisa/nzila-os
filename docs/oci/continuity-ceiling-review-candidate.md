@@ -650,3 +650,8 @@ At 67bfc3f3 all seven jobs passed (463 targeted OCI tests; run 50709329895). Add
 ## Monotonic replica observation candidate
 
 Added local signed read-only replica observation witness with current quorum plus distinct primary replica possession proof, complete package/route replay, immutable CAS chain and prefix/divergence classification. Five additional cases (475 candidate tests). No distributed writer authorization, remote fencing, global freshness, historical witness proof replay or external acceptance. Previous exact-head qualification must be checked before publication of candidate.
+
+
+## Portable witness replay and conflict containment
+
+Historical reconciliation 7d81caba passed seven jobs (470 targeted tests). 5412d998 advanced to release candidate for qualification. Added complete historical witness proof replay from hash-addressed package/route vault, exact portable registry reconstruction and independently pinned immutable divergent observation quarantine; freeze further admission, preserve comparison, no automatic winner or unfreeze. Six additional cases (481 targeted inventory). Separate evidence vault required; no global freshness, write authorization, distributed consensus or institutional acceptance. Previous candidate CI must finish before advancing branch.

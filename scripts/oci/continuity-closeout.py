@@ -1327,6 +1327,11 @@ WITNESS_DDL=(
     "CREATE TRIGGER observations_no_update BEFORE UPDATE ON observations BEGIN SELECT RAISE(ABORT,'immutable observation'); END",
     "CREATE TRIGGER observations_no_delete BEFORE DELETE ON observations BEGIN SELECT RAISE(ABORT,'immutable observation'); END",
 )
+CONFLICT_DDL=(
+    "CREATE TABLE witness_conflict (singleton INTEGER PRIMARY KEY CHECK(singleton=1), digest TEXT NOT NULL UNIQUE, raw BLOB NOT NULL, history BLOB NOT NULL, proof BLOB NOT NULL, proof_hash TEXT NOT NULL)",
+    "CREATE TRIGGER conflict_no_update BEFORE UPDATE ON witness_conflict BEGIN SELECT RAISE(ABORT,'immutable conflict'); END",
+    "CREATE TRIGGER conflict_no_delete BEFORE DELETE ON witness_conflict BEGIN SELECT RAISE(ABORT,'immutable conflict'); END",
+)
 MAX_WITNESS_HISTORY=2*1024*1024
 
 
@@ -1335,7 +1340,7 @@ def init_replica_witness(args,checkpoint):
     conn=sqlite3.connect(args.witness)
     try:
         conn.execute("PRAGMA journal_mode=DELETE");conn.execute("PRAGMA synchronous=FULL")
-        for statement in WITNESS_DDL:conn.execute(statement)
+        for statement in (*WITNESS_DDL,*CONFLICT_DDL):conn.execute(statement)
         conn.commit()
     finally:conn.close()
     return {"witnessHead":journal.ZERO,"observationCount":0,"writeAuthorityGranted":False}
@@ -1397,7 +1402,26 @@ def read_witness(conn,checkpoint,expected):
     return head,sequence,history,root,replicas,owners
 
 
-def replica_observation(args,checkpoint,commit=True):
+def read_witness_conflict(conn,checkpoint,head,sequence,history,root,replicas,owners):
+    present=conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='witness_conflict'").fetchone()
+    if present is None:return None
+    rows=conn.execute("SELECT singleton,digest,raw,history,proof,proof_hash FROM witness_conflict").fetchall()
+    core.require(len(rows)<=1)
+    if not rows:return None
+    singleton,digest,raw,stored,proof,proof_hash=rows[0]
+    core.require(singleton==1 and core.sha(raw)==digest and core.sha(proof)==proof_hash
+                 and 0<len(stored)<=MAX_WITNESS_HISTORY and 0<len(proof)<=2*1024*1024)
+    event=replica_fields(raw,checkpoint);candidate=core.parse_json(stored)
+    validate_witness_history(candidate,event)
+    core.require(event["sequence"]==sequence+1 and event["previousWitnessHash"]==head
+                 and root==(event["rootEpochHash"],event["rootGenesisHash"])
+                 and witness_relation(history,candidate)["status"]=="divergent"
+                 and replicas.get(event["replicaRef"],event["replicaKey"])==event["replicaKey"]
+                 and owners.get(event["replicaKey"],event["replicaRef"])==event["replicaRef"])
+    return (digest,raw,stored,proof,proof_hash)
+
+
+def verify_observation_inputs(args,checkpoint):
     raw=pin(core.read_regular(args.observation,core.MAX_CHECKPOINT),args.observation_hash)
     event=replica_fields(raw,checkpoint)
     fields={"packageHash":"package_hash","routeHash":"route_hash","rootEpochHash":"root_epoch_hash","rootGenesisHash":"root_genesis_hash",
@@ -1424,25 +1448,166 @@ def replica_observation(args,checkpoint,commit=True):
     evidence=core.json_bytes([base64.b64encode(data).decode("ascii") for data in (proof,public,sig)])
     stored=core.json_bytes(history)
     core.require(len(stored)<=MAX_WITNESS_HISTORY and len(evidence)<=2*1024*1024)
+    return event,history,raw,stored,evidence
+
+
+def replica_observation(args,checkpoint,commit=True,quarantine=False):
+    core.require(not quarantine or commit)
+    event,history,raw,stored,evidence=verify_observation_inputs(args,checkpoint)
     conn=journal.connect(core,args.witness)
     try:
         if not commit:conn.execute("PRAGMA query_only=ON")
         conn.execute("BEGIN IMMEDIATE" if commit else "BEGIN")
         head,seq,old,root,replicas,owners=read_witness(conn,checkpoint,args.expected_witness_hash)
+        conflict=read_witness_conflict(conn,checkpoint,head,seq,old,root,replicas,owners)
         core.require(event["sequence"]==seq+1 and (root is None or root==(event["rootEpochHash"],event["rootGenesisHash"])))
         relation=witness_relation(old,history)
         ref,key=event["replicaRef"],event["replicaKey"]
         core.require(replicas.get(ref,key)==key and owners.get(key,ref)==ref)
         if commit:
-            core.require(relation["status"] in ("identical","forward_extension"))
-            conn.execute("INSERT INTO observations VALUES(?,?,?,?,?,?)",(seq+1,args.observation_hash,raw,stored,evidence,core.sha(evidence)))
+            core.require(conflict is None)
+            if quarantine:
+                core.require(relation["status"]=="divergent")
+                if conn.execute("SELECT 1 FROM sqlite_master WHERE name='witness_conflict' AND type='table'").fetchone() is None:
+                    for statement in CONFLICT_DDL:conn.execute(statement)
+                conn.execute("INSERT INTO witness_conflict VALUES(1,?,?,?,?,?)",(args.observation_hash,raw,stored,evidence,core.sha(evidence)))
+            else:
+                core.require(relation["status"] in ("identical","forward_extension"))
+                conn.execute("INSERT INTO observations VALUES(?,?,?,?,?,?)",(seq+1,args.observation_hash,raw,stored,evidence,core.sha(evidence)))
             core.require(conn.execute("PRAGMA page_count").fetchone()[0]*conn.execute("PRAGMA page_size").fetchone()[0]<=journal.MAX_DB)
         conn.commit()
     finally:conn.close()
-    return {**relation,"observationHash":args.observation_hash,"witnessHead":args.observation_hash if commit else head,
+    accepted=commit and not quarantine
+    return {**relation,"observationHash":args.observation_hash,"witnessHead":args.observation_hash if accepted else head,
             "replicaRef":ref,"replicaPossessionVerified":True,"governanceQuorumVerified":True,
-            "observationRecorded":commit,"readOnlyAdmission":commit,"writeAuthorityGranted":False,
+            "observationRecorded":accepted,"readOnlyAdmission":accepted,"writeAuthorityGranted":False,
+            "conflictRecorded":quarantine,"witnessQuarantined":quarantine or conflict is not None,
+            "conflictHash":args.observation_hash if quarantine else (conflict[0] if conflict is not None else journal.ZERO),
             "distributedExclusivityVerified":False,"externalFreshnessVerified":False}
+
+
+def witness_snapshot(args,checkpoint):
+    conn=journal.connect(core,args.witness)
+    try:
+        conn.execute("PRAGMA query_only=ON");conn.execute("BEGIN")
+        state=read_witness(conn,checkpoint,args.expected_witness_hash)
+        conflict=read_witness_conflict(conn,checkpoint,*state)
+        core.require((conflict[0] if conflict is not None else journal.ZERO)==args.expected_conflict_hash)
+        rows=conn.execute("SELECT digest,raw,history,proof,proof_hash FROM observations ORDER BY sequence").fetchall()
+        core.require(len(rows)==state[1] and len(rows)>0)
+        conn.commit()
+        return rows,conflict
+    finally:conn.close()
+
+
+def witness_row_descriptor(row):
+    digest,raw,stored,proof,proof_hash=row
+    pin(raw,digest);pin(proof,proof_hash)
+    core.require(len(stored)<=MAX_WITNESS_HISTORY)
+    return [digest,core.sha(stored),proof_hash]
+
+
+def witness_transport_index(args,checkpoint,rows,conflict):
+    return {"version":"1.0.0","purpose":"oci-witness-transport","checkpoint":q.checkpoint_pin(checkpoint),
+            "witnessHash":args.expected_witness_hash,"conflictHash":args.expected_conflict_hash,
+            "observations":[witness_row_descriptor(row) for row in rows],
+            "conflict":witness_row_descriptor(conflict) if conflict is not None else None}
+
+
+def replay_witness_row(args,checkpoint,row,store,expected,root,quarantine=False):
+    digest,raw,stored,proof,proof_hash=row
+    witness_row_descriptor(row);event=replica_fields(raw,checkpoint)
+    encoded=core.parse_json(proof)
+    core.require(type(encoded) is list and len(encoded)==3)
+    root.mkdir(mode=0o700)
+    paths={}
+    for name,data in (("observation",raw),("governance_proof",bounded_b64(encoded[0],1024*1024)),
+                      ("replica_public",bounded_b64(encoded[1],signatures.MAX_KEYRING)),
+                      ("replica_signature",bounded_b64(encoded[2],signatures.MAX_SIGNATURE))):
+        path=root/name;core.write_exclusive(path,data);paths[name]=path
+    package=args.evidence_vault/"packages"/event["packageHash"]
+    route=args.evidence_vault/"routes"/(event["routeHash"]+".json")
+    core.require(core.stat.S_ISDIR(package.lstat().st_mode))
+    candidate=SimpleNamespace(**paths,witness=store,package=package,route=route,
+        package_hash=event["packageHash"],route_hash=event["routeHash"],
+        root_epoch_hash=event["rootEpochHash"],root_genesis_hash=event["rootGenesisHash"],
+        epoch_hash=event["epochHash"],epoch_genesis_hash=event["epochGenesisHash"],
+        publication_hash=event["publicationHash"],signing_policy_hash=event["signingPolicyHash"],
+        switch_hash=event["switchHash"],observation_hash=digest,expected_witness_hash=expected)
+    result=replica_observation(candidate,checkpoint,quarantine=quarantine)
+    # No hidden reserialization or replacement of retained evidence.
+    conn=journal.connect(core,store)
+    try:
+        table="witness_conflict" if quarantine else "observations"
+        actual=conn.execute("SELECT digest,raw,history,proof,proof_hash FROM "+table+" WHERE digest=?",(digest,)).fetchone()
+        core.require(actual==row)
+    finally:conn.close()
+    return result["witnessHead"]
+
+
+def reconstruct_witness(args,checkpoint,rows,conflict,root):
+    core.require(0<len(rows)<=1000 and sum(len(row[1])+len(row[2])+len(row[3]) for row in rows)<=journal.MAX_DB)
+    store=root/"witness.sqlite";init_replica_witness(SimpleNamespace(witness=store),checkpoint)
+    expected=journal.ZERO
+    for i,row in enumerate(rows,1):
+        expected=replay_witness_row(args,checkpoint,row,store,expected,root/("row-%04d"%i))
+    core.require(expected==args.expected_witness_hash)
+    if conflict is not None:
+        core.require(conflict[0]==args.expected_conflict_hash)
+        core.require(replay_witness_row(args,checkpoint,conflict,store,expected,root/"conflict",quarantine=True)==expected)
+    else:core.require(args.expected_conflict_hash==journal.ZERO)
+    return store
+
+
+def export_replica_witness(args,checkpoint):
+    rows,conflict=witness_snapshot(args,checkpoint)
+    index=witness_transport_index(args,checkpoint,rows,conflict)
+    raw=core.json_bytes(index);core.require(len(raw)<=MAX_INDEX)
+    # Reverify every historical observation, not just the hash chain, before export.
+    with tempfile.TemporaryDirectory(prefix=".oci-witness-export-",dir=args.destination.parent) as directory:
+        reconstruct_witness(args,checkpoint,rows,conflict,Path(directory))
+        args.destination.mkdir(mode=0o700)
+        try:
+            for name,row in [(("%04d"%i),row) for i,row in enumerate(rows,1)]+([("conflict",conflict)] if conflict is not None else []):
+                folder=args.destination/name;folder.mkdir(mode=0o700)
+                for file,data in zip(("observation.json","history.json","proof.json"),row[1:4]):
+                    core.write_exclusive(folder/file,data)
+            core.write_exclusive(args.destination/"index.json",raw)
+        except BaseException:
+            shutil.rmtree(args.destination);raise
+    return {"transportHash":core.sha(raw),"witnessHead":args.expected_witness_hash,
+            "conflictHash":args.expected_conflict_hash,"verifiedObservationCount":len(rows),
+            "witnessQuarantined":conflict is not None,"writeAuthorityGranted":False}
+
+
+def replay_replica_witness(args,checkpoint):
+    raw=pin(core.read_regular(args.transport/"index.json",MAX_INDEX),args.transport_hash)
+    index=core.parse_json(raw)
+    core.require(core.exact(index,"version purpose checkpoint witnessHash conflictHash observations conflict")
+                 and index["version"]=="1.0.0" and index["purpose"]=="oci-witness-transport"
+                 and index["checkpoint"]==q.checkpoint_pin(checkpoint)
+                 and index["witnessHash"]==args.expected_witness_hash and index["conflictHash"]==args.expected_conflict_hash)
+    descriptors=index["observations"];core.require(type(descriptors) is list and 0<len(descriptors)<=1000)
+    core.require((index["conflict"] is None)==(args.expected_conflict_hash==journal.ZERO))
+    core.require_directory(args.transport,{"index.json",*["%04d"%i for i in range(1,len(descriptors)+1)],
+                                          *([] if index["conflict"] is None else ["conflict"])})
+    def read(name,descriptor):
+        core.require(type(descriptor) is list and len(descriptor)==3 and all(core.digest(x) for x in descriptor))
+        folder=args.transport/name;core.require_directory(folder,{"observation.json","history.json","proof.json"})
+        data=[pin(core.read_regular(folder/file,limit),digest) for file,limit,digest in zip(
+               ("observation.json","history.json","proof.json"),(core.MAX_CHECKPOINT,MAX_WITNESS_HISTORY,2*1024*1024),descriptor)]
+        return (descriptor[0],*data,descriptor[2])
+    rows=[];total=0
+    for i,descriptor in enumerate(descriptors,1):
+        row=read("%04d"%i,descriptor);total+=sum(len(x) for x in row[1:4]);core.require(total<=journal.MAX_DB);rows.append(row)
+    conflict=read("conflict",index["conflict"]) if index["conflict"] is not None else None
+    core.require(witness_transport_index(args,checkpoint,rows,conflict)==index)
+    with tempfile.TemporaryDirectory(prefix=".oci-witness-replay-",dir=args.destination.parent) as directory:
+        store=reconstruct_witness(args,checkpoint,rows,conflict,Path(directory))
+        os.link(store,args.destination)
+    return {"witnessHead":args.expected_witness_hash,"conflictHash":args.expected_conflict_hash,
+            "verifiedObservationCount":len(rows),"witnessQuarantined":conflict is not None,
+            "historicalProofsReverified":True,"writeAuthorityGranted":False,"externalFreshnessVerified":False}
 
 
 def main():
@@ -1529,7 +1694,7 @@ def main():
         if mode=="audit-auxiliary-registers":sub.add_argument("--inventory-hash",required=True)
     init=modes.add_parser("init-replica-witness")
     init.add_argument("--checkpoint",required=True,type=Path);init.add_argument("--witness",required=True,type=Path)
-    for mode in ("admit-replica-observation","compare-replica-observation"):
+    for mode in ("admit-replica-observation","compare-replica-observation","quarantine-replica-conflict"):
         sub=modes.add_parser(mode)
         sub.add_argument("--checkpoint",required=True,type=Path)
         for name in ("witness","package","route","observation","governance-proof","replica-public","replica-signature"):
@@ -1537,6 +1702,13 @@ def main():
         for name in ("package-hash","route-hash","root-epoch-hash","root-genesis-hash","epoch-hash","epoch-genesis-hash",
                      "publication-hash","signing-policy-hash","switch-hash","observation-hash","expected-witness-hash"):
             sub.add_argument("--"+name,required=True)
+    for mode in ("export-replica-witness","replay-replica-witness"):
+        sub=modes.add_parser(mode)
+        for name in ("checkpoint","evidence-vault","destination"):sub.add_argument("--"+name,required=True,type=Path)
+        for name in ("expected-witness-hash","expected-conflict-hash"):sub.add_argument("--"+name,required=True)
+        if mode=="export-replica-witness":sub.add_argument("--witness",required=True,type=Path)
+        else:
+            sub.add_argument("--transport",required=True,type=Path);sub.add_argument("--transport-hash",required=True)
     args=parser.parse_args();os.umask(0o077)
     try:
         if args.mode=="verify-timestamp":print(core.json_bytes({"verifiedTimestampUnix":timestamp_verify(args),"historicalKeyValidityProven":False}).decode())
@@ -1550,7 +1722,9 @@ def main():
                     "verify-generation-route":verify_generation_route,"prepare-auxiliary-inventory":prepare_auxiliary_inventory,
                     "audit-auxiliary-registers":audit_auxiliary_registers,"init-replica-witness":init_replica_witness,
                     "admit-replica-observation":replica_observation,
-                    "compare-replica-observation":lambda a,c:replica_observation(a,c,commit=False)}[args.mode](args,checkpoint)
+                    "compare-replica-observation":lambda a,c:replica_observation(a,c,commit=False),
+                    "quarantine-replica-conflict":lambda a,c:replica_observation(a,c,quarantine=True),
+                    "export-replica-witness":export_replica_witness,"replay-replica-witness":replay_replica_witness}[args.mode](args,checkpoint)
             if args.mode in ("capacity-report","audit-historical-exercises"):core.write_exclusive(args.destination,core.json_bytes(result))
             print(core.json_bytes({"candidateResult":result,"externalAuthorityActivated":False}).decode())
         return 0

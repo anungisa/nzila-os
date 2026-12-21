@@ -1891,6 +1891,93 @@ class SignatureTests(unittest.TestCase):
         self.assertEqual(close.witness_relation(old,old[:2])["status"],"stale_prefix")
         self.assertEqual(close.witness_relation(old,old[:2]+[["publication","d"*64]])["status"],"divergent")
         self.assertEqual(close.witness_relation(old,old+[["publication","e"*64]])["status"],"forward_extension")
+    def witness_vault(self,args):
+        import shutil
+        vault=self.dir/"witness-vault"
+        (vault/"packages").mkdir(parents=True,exist_ok=True);(vault/"routes").mkdir(exist_ok=True)
+        package=vault/"packages"/args.package_hash
+        if not package.exists():shutil.copytree(args.package,package)
+        (vault/"routes"/(args.route_hash+".json")).write_bytes(args.route.read_bytes())
+        args.evidence_vault=vault
+    def witness_export_fixture(self):
+        close,args,event,verified=self.replica_observation_fixture()
+        close.replica_observation(args,PIN);self.witness_vault(args)
+        args.expected_witness_hash=args.observation_hash;args.expected_conflict_hash="0"*64
+        args.destination=self.dir/"witness-transport"
+        result=close.export_replica_witness(args,PIN)
+        args.transport=args.destination;args.transport_hash=result["transportHash"]
+        args.destination=self.dir/"replayed-witness.sqlite"
+        return close,args
+    def test_witness_portable_replay_after_original_loss(self):
+        close,args=self.witness_export_fixture();args.witness.unlink()
+        result=close.replay_replica_witness(args,PIN)
+        self.assertTrue(result["historicalProofsReverified"])
+        self.assertEqual(result["verifiedObservationCount"],1)
+        self.assertFalse(result["writeAuthorityGranted"])
+        self.assertTrue(args.destination.exists())
+    def test_witness_portable_replay_wrong_independent_head_refused(self):
+        close,args=self.witness_export_fixture();args.expected_witness_hash="d"*64
+        with self.assertRaises(ValueError):close.replay_replica_witness(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_witness_portable_replay_missing_original_route_refused(self):
+        close,args=self.witness_export_fixture()
+        (args.evidence_vault/"routes"/(args.route_hash+".json")).unlink()
+        with self.assertRaises(OSError):close.replay_replica_witness(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_witness_portable_replay_rehashed_invalid_signature_refused(self):
+        import base64
+        close,args=self.witness_export_fixture()
+        path=args.transport/"0001"/"proof.json"
+        proof=core.parse_json(path.read_bytes());proof[-1]=base64.b64encode(b"invalid").decode("ascii")
+        path.write_bytes(core.json_bytes(proof))
+        index=args.transport/"index.json";data=core.parse_json(index.read_bytes())
+        data["observations"][0][2]=core.sha(path.read_bytes());index.write_bytes(core.json_bytes(data))
+        args.transport_hash=core.sha(index.read_bytes())
+        with self.assertRaises(ValueError):close.replay_replica_witness(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def witness_divergence_fixture(self):
+        import base64
+        close,args,event,verified=self.replica_observation_fixture()
+        close.replica_observation(args,PIN);self.witness_vault(args)
+        args.expected_witness_hash=args.observation_hash
+        route=core.parse_json(args.route.read_bytes())
+        row=route["switches"][0]
+        switch=core.parse_json(base64.b64decode(row[1]));switch["authorityRef"]="competing-switch"
+        switch_raw=core.json_bytes(switch);path=self.dir/"competing-switch.json";path.write_bytes(switch_raw)
+        proof=core.parse_json(base64.b64decode(row[2]))
+        proof[2:]=[base64.b64encode(sig.read_bytes()).decode("ascii") for sig in
+                   self.sign_convergence_bytes(path,self.keys[9:11],"competing-switch")]
+        row[:]=[core.sha(switch_raw),base64.b64encode(switch_raw).decode("ascii"),base64.b64encode(core.json_bytes(proof)).decode("ascii")]
+        route["terminalSwitchHash"]=row[0];args.switch_hash=row[0]
+        args.route=self.dir/"competing-route.json";args.route.write_bytes(core.json_bytes(route));args.route_hash=core.sha(args.route.read_bytes())
+        verified={};close.verify_route_bytes(args,PIN,args.route.read_bytes(),history_out=verified)
+        event.update(sequence=2,previousWitnessHash=args.expected_witness_hash,switchHash=args.switch_hash,routeHash=args.route_hash,
+                     historyHash=core.sha(core.json_bytes(verified["history"])))
+        self.sign_observation(args,event,verified);self.witness_vault(args)
+        return close,args
+    def test_witness_signed_divergence_quarantine_and_freeze(self):
+        close,args=self.witness_divergence_fixture()
+        result=close.replica_observation(args,PIN,commit=False)
+        self.assertEqual(result["status"],"divergent")
+        with self.assertRaises(ValueError):close.replica_observation(args,PIN)
+        result=close.replica_observation(args,PIN,quarantine=True)
+        self.assertTrue(result["witnessQuarantined"])
+        self.assertFalse(result["readOnlyAdmission"])
+        self.assertEqual(result["witnessHead"],args.expected_witness_hash)
+        with self.assertRaises(ValueError):close.replica_observation(args,PIN,quarantine=True)
+        self.assertTrue(close.replica_observation(args,PIN,commit=False)["witnessQuarantined"])
+    def test_witness_quarantine_portable_replay_and_required_pin(self):
+        close,args=self.witness_divergence_fixture();close.replica_observation(args,PIN,quarantine=True)
+        args.expected_conflict_hash="0"*64;args.destination=self.dir/"quarantine-transport"
+        with self.assertRaises(ValueError):close.export_replica_witness(args,PIN)
+        args.expected_conflict_hash=args.observation_hash
+        result=close.export_replica_witness(args,PIN)
+        args.transport=args.destination;args.transport_hash=result["transportHash"]
+        args.destination=self.dir/"quarantine-replay.sqlite"
+        result=close.replay_replica_witness(args,PIN)
+        self.assertTrue(result["witnessQuarantined"])
+        self.assertEqual(result["conflictHash"],args.observation_hash)
+        self.assertEqual(result["verifiedObservationCount"],1)
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()
