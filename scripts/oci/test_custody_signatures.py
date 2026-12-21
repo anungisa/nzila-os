@@ -2378,7 +2378,12 @@ class SignatureTests(unittest.TestCase):
         import base64,shutil
         parent=None
         if recursive:
-            close,parent,_,_,event=self.successor_witness_fixture()
+            if recursive==2:
+                close,parent=self.recursive_successor_fixture()
+                event=core.parse_json(parent.genesis_observation.read_bytes())
+            else:
+                self.assertEqual(recursive,1)
+                close,parent,_,_,event=self.successor_witness_fixture()
             close.create_successor_witness(parent,PIN)
             parent.successor_witness=parent.destination/"successor.sqlite"
             args=SimpleNamespace(**{**vars(parent),"witness":parent.successor_witness,
@@ -2707,6 +2712,53 @@ class SignatureTests(unittest.TestCase):
         replay.destination=self.dir/"wrong-chain-recovery"
         with self.assertRaises(ValueError):close.replay_reconverged_recovery(replay,PIN)
         self.assertFalse(replay.destination.exists())
+    def test_portable_two_predecessor_recovery_after_source_loss(self):
+        import shutil
+        close,args,reviewed=self.reviewed_recovery_fixture(recursive=2)
+        pins=close.recovery_package_pins(args,PIN)
+        args.destination=self.dir/"two-predecessor-portable-recovery"
+        result=close.export_reconverged_recovery(args,PIN)
+        package=args.destination
+        self.assertEqual(result["predecessorGenerationCount"],2)
+        self.assertFalse(result["rootAdjudicationOnly"])
+        chain=core.parse_json((package/"chain.json").read_bytes())
+        self.assertEqual(len(chain["stages"]),2)
+        self.assertNotEqual(chain["stages"][0]["succession_hash"],chain["stages"][1]["succession_hash"])
+        self.assertFalse(any((p.name.endswith(".sqlite") and p.name!="prior.sqlite") or p.name=="receipt.json" for p in package.rglob("*")))
+        pinfile=self.dir/"two-predecessor-independent-pins.json"
+        pinfile.write_bytes(core.json_bytes(pins))
+        self.assertEqual(core.sha(pinfile.read_bytes()),result["pinsHash"])
+        # Lose the original witness journals, root and successor transports,
+        # content-addressed vault, original encrypted archive and genesis.
+        # Only the exported proof package, independent pins and recovery
+        # key homes are used by the receiving-side replay.
+        node=args.predecessor
+        transports=set();stores=set()
+        while node is not None:
+            transports.add(node.transport);transports.add(node.successor_transport)
+            stores.add(node.successor_witness)
+            node=getattr(node,"predecessor",None)
+        for path in transports|{args.evidence_vault,args.epoch_genesis,args.archive}:
+            shutil.rmtree(path)
+        for path in stores:path.unlink()
+        replay=SimpleNamespace(recovery_package=package,recovery_package_hash=result["packageHash"],
+            expected_pins=pinfile,expected_pins_hash=result["pinsHash"],recovery_home=args.recovery_home,
+            destination=self.dir/"two-predecessor-recovered")
+        receipt=close.replay_reconverged_recovery(replay,PIN)
+        self.assertTrue(receipt["portableRecoveryReplayVerified"])
+        self.assertEqual(receipt["predecessorGenerationCount"],2)
+        self.assertEqual(receipt["exerciseHash"],reviewed["exerciseHash"])
+        self.assertFalse(receipt["writeAuthorityGranted"])
+        # Rehashing a changed manifest cannot replace the independently
+        # retained chain commitment.
+        wrong=core.parse_json(pinfile.read_bytes())
+        wrong["predecessor_chain_hash"]="d"*64
+        pinfile.write_bytes(core.json_bytes(wrong))
+        replay.expected_pins_hash=core.sha(pinfile.read_bytes())
+        replay.destination=self.dir/"two-predecessor-forged-recovery"
+        with self.assertRaises(ValueError):close.replay_reconverged_recovery(replay,PIN)
+        self.assertFalse(replay.destination.exists())
+
     def test_reconverged_archive_changed_ciphertext_refused(self):
         close,args,_,_=self.reconverged_archive_fixture()
         path=args.archive/"pair-1.gpg";path.write_bytes(path.read_bytes()+b"changed")
