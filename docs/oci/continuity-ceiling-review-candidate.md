@@ -617,3 +617,6 @@ At 1429766b six jobs passed including 146-case signature suite; final inherited 
 
 
 Integrated batch addition: self-contained epoch constitutional package, signed exact segment scope/recipient authorization and signed revocation check; bounded encrypted header and segments, independent receiver replay, known recipient-role separation. Three real integration cases (437 targeted inventory). No transfer, global freshness, live grant registry adoption or external acceptance.
+
+
+Integrated batch qualification additions: real synthetic RFC3161 TSA, timestamp-bound signature-set verification and actual three-pair encrypted archive restoration after original bundle deletion. Three additional cases (440 targeted inventory). Timestamp validation is bounded to supplied historical metadata and independently pinned trust; no compromise/authority truth or current validity. Full live journal rollover and independent operational acceptance remain open.

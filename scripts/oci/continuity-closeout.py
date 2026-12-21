@@ -287,11 +287,14 @@ def timestamp_verify(args):
     with tempfile.TemporaryDirectory(prefix="oci-timestamp-") as directory:
         root=Path(directory)
         for name,data in (("evidence",evidence),("response.tsr",response),("ca.pem",trust)):core.write_exclusive(root/name,data)
-        cmd=["openssl","ts","-verify","-data",str(root/"evidence"),"-in",str(root/"response.tsr"),"-CAfile",str(root/"ca.pem")]
-        result=subprocess.run(cmd,capture_output=True,timeout=30,check=False)
+        empty=root/"empty-ca";empty.mkdir(mode=0o700)
+        env={**os.environ,"LC_ALL":"C","SSL_CERT_FILE":str(root/"ca.pem"),"SSL_CERT_DIR":str(empty)}
+        cmd=["openssl","ts","-verify","-data",str(root/"evidence"),"-in",str(root/"response.tsr"),"-CAfile",str(root/"ca.pem"),"-CApath",str(empty)]
+        result=subprocess.run(cmd,capture_output=True,timeout=30,check=False,env=env)
         core.require(result.returncode==0 and b"Verification: OK" in result.stdout)
         result=subprocess.run(["openssl","ts","-reply","-in",str(root/"response.tsr"),"-text"],capture_output=True,timeout=30,env={**os.environ,"LC_ALL":"C"})
-        core.require(result.returncode==0 and len(result.stdout)<=MAX_TIMESTAMP)
+        core.require(result.returncode==0 and len(result.stdout)<=MAX_TIMESTAMP
+                     and re.search(rb"^Hash Algorithm: sha(256|384|512)$",result.stdout,re.MULTILINE) is not None)
         # OpenSSL provides the authenticated UTC genTime after verification.
         import datetime
         match=re.search(rb"^Time stamp: (.+) GMT$",result.stdout,re.MULTILINE)
@@ -300,6 +303,35 @@ def timestamp_verify(args):
         value=re.sub(r"\.\d+","",value)
         instant=datetime.datetime.strptime(value,"%b %d %H:%M:%S %Y").replace(tzinfo=datetime.timezone.utc)
         return int(instant.timestamp())
+
+
+def verify_timestamped_signatures(args,checkpoint):
+    # The authenticated timestamp covers the exact detached signature set
+    # and policy/keyring, not just an unsigned event digest.
+    instant=timestamp_verify(args)
+    raw=pin(core.read_regular(args.evidence,MAX_INDEX),args.evidence_hash)
+    evidence=core.parse_json(raw)
+    data=core.read_regular(args.signed_event,core.MAX_CHECKPOINT)
+    policy=core.read_regular(args.signing_policy,core.MAX_CHECKPOINT)
+    public=core.read_regular(args.signing_public_keys,signatures.MAX_KEYRING)
+    core.require(type(args.signature) is list and 2<=len(args.signature)<=3)
+    sigs=[core.read_regular(path,signatures.MAX_SIGNATURE) for path in args.signature]
+    core.require(evidence=={"version":"1.0.0","purpose":"oci-timestamped-signature-evidence",
+                 "checkpoint":q.checkpoint_pin(checkpoint),"eventHash":core.sha(data),"policyHash":core.sha(policy),
+                 "publicKeysHash":core.sha(public),"signatureHashes":[core.sha(sig) for sig in sigs]})
+    with tempfile.TemporaryDirectory(prefix="oci-historical-signatures-") as directory:
+        root=Path(directory)
+        core.write_exclusive(root/"policy",policy);core.write_exclusive(root/"public",public)
+        signers,keys=signatures.load_policy(core,q.fingerprint,q.checkpoint_pin,
+             SimpleNamespace(signing_policy=root/"policy",signing_policy_hash=core.sha(policy),signing_public_keys=root/"public"),
+             checkpoint,[])
+        paths=[]
+        for i,sig in enumerate(sigs):
+            path=root/("signature-%d"%i);core.write_exclusive(path,sig);paths.append(path)
+        verified=signatures.verify_detached(core,keys,signers,data,paths,verified_time=instant)
+    return {"verifiedTimestampUnix":instant,"verifiedSignatureCount":len(verified),"eventHash":core.sha(data),
+            "signatureValidityUnderSuppliedMetadataAtTimestamp":True,"historicalCompromiseStatusProven":False,
+            "historicalInstitutionalAuthorityProven":False,"currentValidityProven":False}
 
 
 EPOCH_PINS=("genesis_policy_hash","left_index_hash","left_publication_hash","left_policy_hash","left_revocation_hash",
@@ -548,9 +580,14 @@ def main():
         if mode=="verify-archive-exercise":
             for name in ("archive","custody-record","restorations"):sub.add_argument("--"+name,type=Path,required=True)
             sub.add_argument("--custody-hash",required=True);sub.add_argument("--exercise-ref",required=True)
-    stamp=modes.add_parser("verify-timestamp")
-    for name in ("evidence","timestamp","tsa-ca"):
-        stamp.add_argument("--"+name,type=Path,required=True);stamp.add_argument("--"+name+"-hash",required=True)
+    for mode in ("verify-timestamp","verify-timestamped-signatures"):
+        stamp=modes.add_parser(mode)
+        for name in ("evidence","timestamp","tsa-ca"):
+            stamp.add_argument("--"+name,type=Path,required=True);stamp.add_argument("--"+name+"-hash",required=True)
+        if mode=="verify-timestamped-signatures":
+            for name in ("checkpoint","signed-event","signing-policy","signing-public-keys"):
+                stamp.add_argument("--"+name,type=Path,required=True)
+            stamp.add_argument("--signature",type=Path,required=True,action="append")
     for mode in ("seal-epoch","open-epoch"):
         sub=modes.add_parser(mode)
         sub.add_argument("--checkpoint",required=True,type=Path);sub.add_argument("--destination",required=True,type=Path)
@@ -571,7 +608,7 @@ def main():
         if args.mode=="verify-timestamp":print(core.json_bytes({"verifiedTimestampUnix":timestamp_verify(args),"historicalKeyValidityProven":False}).decode())
         else:
             checkpoint=core.load(args.checkpoint,core.MAX_CHECKPOINT)
-            result={"export-exercises":export_exercises,"replay-exercises":replay_exercises,"verify-archive-exercise":verify_archive_exercise,
+            result={"verify-timestamped-signatures":verify_timestamped_signatures,"export-exercises":export_exercises,"replay-exercises":replay_exercises,"verify-archive-exercise":verify_archive_exercise,
                     "pack-segments":pack_segments,"unpack-segments":unpack_segments,"seal-epoch":seal_epoch,"open-epoch":open_epoch}[args.mode](args,checkpoint)
             print(core.json_bytes({"candidateResult":result,"externalAuthorityActivated":False}).decode())
         return 0

@@ -129,7 +129,7 @@ def load_policy(core,fingerprint,checkpoint_pin,args,checkpoint,recovery_keys):
     return signers, public_keys
 
 
-def verify_detached(core,public_keys,signers,publication,signature_paths):
+def verify_detached(core,public_keys,signers,publication,signature_paths,verified_time=None):
     # Copy the exact validated public metadata to a private, fresh GPG home.
     # Never import any secret keys from an externally supplied key bundle.
     core.require(type(signature_paths) is list and 2 <= len(signature_paths) <= 3)
@@ -138,6 +138,9 @@ def verify_detached(core,public_keys,signers,publication,signature_paths):
         home = Path(directory)
         cmd = ["gpg","--no-options","--homedir",str(home),"--batch","--no-tty",
                "--disable-dirmngr","--no-auto-key-retrieve","--no-auto-key-import","--status-fd","1"]
+        if verified_time is not None:
+            core.require(type(verified_time) is int and 946684800<=verified_time<=4102444800)
+            cmd+=["--faked-system-time",str(verified_time)]
         def run(*options):
             result = subprocess.run(cmd+list(options), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                     timeout=30, check=False)
@@ -170,6 +173,7 @@ def verify_detached(core,public_keys,signers,publication,signature_paths):
             core.require(len(row)==12 and row[2]==row[11] and row[2] in signers
                          and row[9] in ("8","9","10") and row[10]=="00"
                          and row[2] not in verified)
+            if verified_time is not None:core.require(row[4].isdigit() and int(row[4])<=verified_time)
             verified.add(row[2])
         core.require(len(verified)>=2)
     return verified

@@ -1378,6 +1378,91 @@ class SignatureTests(unittest.TestCase):
         close,args,_=self.closeout_epoch_disclosure_fixture();args.purpose_ref="different"
         with self.assertRaises(ValueError):close.seal_epoch(args,PIN)
         self.assertFalse(args.destination.exists())
+    def timestamp_fixture(self,evidence):
+        root=self.dir/"tsa";root.mkdir()
+        def run(*args):
+            return subprocess.run(["openssl",*args],cwd=root,capture_output=True,check=True,timeout=30)
+        run("req","-x509","-newkey","rsa:2048","-nodes","-keyout","ca.key","-out","ca.pem","-days","2",
+            "-subj","/CN=OCI-Synthetic-CA","-addext","basicConstraints=critical,CA:TRUE",
+            "-addext","keyUsage=critical,keyCertSign,cRLSign")
+        run("req","-new","-newkey","rsa:2048","-nodes","-keyout","tsa.key","-out","tsa.csr","-subj","/CN=OCI-Synthetic-TSA")
+        (root/"extensions").write_text("basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=critical,timeStamping\n")
+        run("x509","-req","-in","tsa.csr","-CA","ca.pem","-CAkey","ca.key","-CAcreateserial","-out","tsa.pem","-days","2","-extfile","extensions")
+        (root/"serial").write_text("01\n")
+        (root/"ts.cnf").write_text("[ tsa ]\ndefault_tsa = tsa_config\n[ tsa_config ]\nserial = serial\nsigner_cert = tsa.pem\ncerts = ca.pem\nsigner_key = tsa.key\nsigner_digest = sha256\ndefault_policy = 1.2.3.4.1\ndigests = sha256\naccuracy = secs:1\nordering = yes\ntsa_name = yes\ness_cert_id_chain = no\ness_cert_id_alg = sha256\n")
+        run("ts","-query","-data",str(evidence),"-sha256","-cert","-out","query.tsq")
+        run("ts","-reply","-config","ts.cnf","-queryfile","query.tsq","-out","response.tsr")
+        return SimpleNamespace(evidence=evidence,evidence_hash=core.sha(evidence.read_bytes()),
+                   timestamp=root/"response.tsr",timestamp_hash=core.sha((root/"response.tsr").read_bytes()),
+                   tsa_ca=root/"ca.pem",tsa_ca_hash=core.sha((root/"ca.pem").read_bytes()))
+    def test_closeout_timestamp_real_rfc3161(self):
+        close=self.closeout_module();args=self.timestamp_fixture(self.publication)
+        self.assertGreater(close.timestamp_verify(args),946684800)
+    def test_closeout_timestamped_signature_set_real_verification(self):
+        close=self.closeout_module();self.sign(self.keys[:2])
+        evidence=self.dir/"timestamped.json"
+        evidence.write_bytes(core.json_bytes({"version":"1.0.0","purpose":"oci-timestamped-signature-evidence",
+            "checkpoint":PIN,"eventHash":core.sha(self.publication.read_bytes()),"policyHash":core.sha(self.policy.read_bytes()),
+            "publicKeysHash":core.sha(self.pub.read_bytes()),"signatureHashes":[core.sha(p.read_bytes()) for p in self.args.publication_signature]}))
+        args=self.timestamp_fixture(evidence);args.signed_event=self.publication;args.signing_policy=self.policy
+        args.signing_public_keys=self.pub;args.signature=self.args.publication_signature
+        result=close.verify_timestamped_signatures(args,PIN)
+        self.assertEqual(result["verifiedSignatureCount"],2)
+        self.assertFalse(result["historicalCompromiseStatusProven"])
+    def test_closeout_three_actual_archive_restorations(self):
+        import base64
+        close=self.closeout_module()
+        _,homes=self.challenge_fixture()
+        keys=sorted(homes);public=b"".join(self.gpg(homes[k],"--export",k) for k in keys)
+        public_home=self.dir/"archive-public";public_home.mkdir(mode=0o700)
+        self.addCleanup(lambda:subprocess.run(["gpgconf","--homedir",str(public_home),"--kill","all"],capture_output=True))
+        pub=self.dir/"archive-public.gpg";pub.write_bytes(public);self.gpg(public_home,"--import",str(pub))
+        payload=b"synthetic disconnected archive"
+        manifest={"version":"1.0.0","institutionId":"fictional","workbookId":"workbook",
+                  "entries":[{"path":"readme.txt","kind":"readme","byteLength":len(payload),"sha256":core.sha(payload)}]}
+        packed=["1.0.0","manifest","1.0.0","fictional","workbook",[["readme.txt","readme",len(payload),core.sha(payload)]]]
+        checkpoint={**PIN,"manifestHash":core.sha(json.dumps(packed,separators=(",",":")).encode())}
+        cp=self.dir/"archive-checkpoint.json";cp.write_bytes(core.json_bytes(checkpoint))
+        bundle=self.dir/"archive-bundle.json";bundle.write_bytes(core.json_bytes({"manifest":manifest,
+                   "payloads":[{"path":"readme.txt","base64":base64.b64encode(payload).decode("ascii")}]}))
+        archive=self.dir/"archive"
+        q.create(SimpleNamespace(recipient=keys,bundle=bundle,checkpoint=cp,destination=archive,gpg_home=public_home),checkpoint)
+        bundle.unlink()
+        catalog=archive/"catalog.json";catalog_hash=core.sha(catalog.read_bytes())
+        record={"version":"2.0.0","checkpoint":checkpoint,"generation":1,"previousRecordHash":None,"catalogHash":catalog_hash,
+                "keys":keys,"retiredKeys":[],"change":"initialize","authorityRef":"archive-minute",
+                "recoveryPublicKeys":base64.b64encode(public).decode("ascii")}
+        raw=core.json_bytes(record);head=core.sha(raw);recordpath=self.dir/"archive-custody.json";recordpath.write_bytes(raw)
+        folder=self.dir/"archive-event";folder.mkdir();(folder/"history").mkdir()
+        (folder/"history"/(head+".json")).write_bytes(raw)
+        self.p["checkpoint"]=checkpoint;self.p["signers"]=self.keys[:3]
+        self.r={"version":"2.0.0","purpose":"oci-custody-publication","checkpoint":checkpoint,"custodyHead":head,
+                "historyHash":q.history_commitment([head]),"resolutionHash":None,"authorityRef":"archive-minute",
+                "sequence":1,"previousPublicationHash":"0"*64}
+        self.save();self.sign(self.keys[:2])
+        import shutil
+        shutil.copyfile(self.publication,folder/"publication.json")
+        current=folder/"current";current.mkdir()
+        shutil.copyfile(self.policy,current/"policy.json");shutil.copyfile(self.pub,current/"public.gpg")
+        for i,sig in enumerate(self.args.publication_signature,1):shutil.copyfile(sig,current/("signature-%d.sig"%i))
+        store=self.dir/"archive-journal.sqlite";q.custody_publication.initialize(core,store)
+        publication_hash=q.transport_event(folder,self.args.publication_hash,checkpoint,store,"0"*64)
+        restorations=self.dir/"restorations";restorations.mkdir()
+        for pair in core.parse_json(catalog.read_bytes())["pairs"]:
+            inner=self.dir/("archive-inner-%d.gpg"%pair["index"])
+            args=SimpleNamespace(mode="unwrap",catalog=catalog,catalog_hash=catalog_hash,custody_record=None,custody_hash=None,
+                          pair=pair["index"],input=archive/pair["path"],destination=inner,gpg_home=homes[pair["outer"]])
+            q.operate(args,checkpoint)
+            args.mode="recover";args.input=inner;args.gpg_home=homes[pair["inner"]]
+            args.destination=restorations/("pair-%d"%pair["index"])
+            q.operate(args,checkpoint)
+        args=SimpleNamespace(checkpoint=cp,custody_record=recordpath,custody_hash=head,publication_store=store,
+                   publication_hash=publication_hash,signing_policy_hash=self.args.signing_policy_hash,archive=archive,
+                   restorations=restorations,exercise_ref="synthetic-archive",destination=self.dir/"actual-archive-receipt.json")
+        close.verify_archive_exercise(args,checkpoint)
+        receipt=core.parse_json(args.destination.read_bytes())
+        self.assertEqual(receipt["verifiedRestorationCount"],3)
+        self.assertFalse(receipt["disconnectedOperationsObserved"])
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()
