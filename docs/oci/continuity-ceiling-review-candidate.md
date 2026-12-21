@@ -665,3 +665,8 @@ Historical reconciliation 7d81caba passed seven jobs (470 targeted tests). 5412d
 ## Routing-only post-adjudication witness succession candidate
 
 023a9996 passed all seven jobs (481 targeted tests), fffb038e advanced for qualification. Added independently panel-signed successor boundary, exact selected route and fresh governance/replica-signed genesis, cumulative prior replica identity refusal under independent succession pin, exclusive preserved old adjudication and new witness. Five additional cases (491 targeted inventory). Ordinary successor export refuses rather than strip boundary; generalized successor transport, substantive convergence and distributed write authority remain open. No external activation or waiver.
+
+
+## Portable successor witness history candidate
+
+fffb038e passed seven jobs (486 targeted tests); 11bed553 advanced for exact-head qualification. Added dedicated successor transport/export/replay retaining succession boundary, revalidating complete original adjudication and fresh genesis, exact suffix and optional quarantine replay. Five additional cases (496 targeted inventory). Independent predecessor transport/vault and signed original inputs still required. Ordinary witness export still refuses successor. No repeat successor adjudication, substantive constitutional convergence, distributed write authority or external acceptance. Prior exact-head CI must finish before branch advance.

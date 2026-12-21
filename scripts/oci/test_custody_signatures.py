@@ -2122,6 +2122,67 @@ class SignatureTests(unittest.TestCase):
         args.expected_conflict_hash="0"*64;args.destination=self.dir/"unbound-export"
         with self.assertRaises(ValueError):close.export_replica_witness(args,PIN)
         self.assertFalse(args.destination.exists())
+    def successor_transport_fixture(self,extend=True):
+        import base64
+        close,args,boundary,_,genesis=self.successor_witness_fixture()
+        close.create_successor_witness(args,PIN)
+        args.successor_witness=args.destination/"successor.sqlite"
+        args.successor_head_hash=args.genesis_observation_hash;args.successor_conflict_hash="0"*64
+        if extend:
+            event={**genesis,"sequence":2,"previousWitnessHash":args.genesis_observation_hash,"authorityRef":"second-observation"}
+            observation=self.dir/"second-observation.json";observation.write_bytes(core.json_bytes(event))
+            digest=core.sha(observation.read_bytes())
+            proof=self.dir/"second-governance.json"
+            original=core.parse_json(args.genesis_governance_proof.read_bytes())
+            sigs=self.sign_convergence_bytes(observation,self.keys[9:11],"second-governance")
+            proof.write_bytes(core.json_bytes(original[:2]+[base64.b64encode(path.read_bytes()).decode("ascii") for path in sigs]))
+            signature=self.dir/"second-replica.sig";key=event["replicaKey"]
+            self.gpg(self.homes[key],"--pinentry-mode","loopback","--passphrase","","--local-user",key+"!","--digest-algo","SHA256",
+                     "--output",str(signature),"--detach-sign",str(observation))
+            inputs=SimpleNamespace(witness=args.successor_witness,observation=observation,observation_hash=digest,
+                 governance_proof=proof,replica_public=args.genesis_replica_public,replica_signature=signature,
+                 package=args.evidence_vault/"packages"/event["packageHash"],route=args.evidence_vault/"routes"/(event["routeHash"]+".json"),
+                 package_hash=event["packageHash"],route_hash=event["routeHash"],root_epoch_hash=event["rootEpochHash"],
+                 root_genesis_hash=event["rootGenesisHash"],epoch_hash=event["epochHash"],epoch_genesis_hash=event["epochGenesisHash"],
+                 publication_hash=event["publicationHash"],signing_policy_hash=event["signingPolicyHash"],switch_hash=event["switchHash"],
+                 expected_witness_hash=args.genesis_observation_hash,expected_succession_hash=args.succession_hash)
+            close.replica_observation(inputs,PIN);args.successor_head_hash=digest
+        args.destination=self.dir/"successor-transport"
+        result=close.export_successor_witness(args,PIN)
+        args.successor_transport=args.destination;args.successor_transport_hash=result["transportHash"]
+        args.destination=self.dir/"successor-replay.sqlite"
+        return close,args
+    def test_successor_transport_reconstructs_extended_history(self):
+        close,args=self.successor_transport_fixture()
+        args.successor_witness.unlink()
+        result=close.replay_successor_witness(args,PIN)
+        self.assertEqual(result["verifiedObservationCount"],2)
+        self.assertTrue(result["historicalProofsReverified"])
+        self.assertFalse(result["writeAuthorityGranted"])
+        rows,conflict,boundary=close.successor_snapshot(args,PIN,args.destination)
+        self.assertEqual(rows[-1][0],args.successor_head_hash)
+        self.assertIsNone(conflict)
+        self.assertEqual(boundary[0],args.succession_hash)
+    def test_successor_transport_wrong_independent_boundary_refused(self):
+        close,args=self.successor_transport_fixture(extend=False);args.succession_hash="d"*64
+        with self.assertRaises(ValueError):close.replay_successor_witness(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_successor_transport_wrong_independent_terminal_refused(self):
+        close,args=self.successor_transport_fixture(extend=False);args.successor_head_hash="d"*64
+        with self.assertRaises(ValueError):close.replay_successor_witness(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_successor_transport_changed_boundary_proof_refused(self):
+        close,args=self.successor_transport_fixture(extend=False)
+        path=args.successor_transport/"index.json";index=core.parse_json(path.read_bytes())
+        index["successionProofHash"]="d"*64;path.write_bytes(core.json_bytes(index))
+        args.successor_transport_hash=core.sha(path.read_bytes())
+        with self.assertRaises(ValueError):close.replay_successor_witness(args,PIN)
+        self.assertFalse(args.destination.exists())
+    def test_successor_transport_cannot_omit_predecessor_evidence(self):
+        close,args=self.successor_transport_fixture(extend=False)
+        (args.transport/"index.json").unlink()
+        with self.assertRaises(OSError):close.replay_successor_witness(args,PIN)
+        self.assertFalse(args.destination.exists())
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()
