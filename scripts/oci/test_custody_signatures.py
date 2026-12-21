@@ -1218,6 +1218,58 @@ class SignatureTests(unittest.TestCase):
         args,_=self.challenge_roundtrip();args.destination.write_bytes(b"keep")
         with self.assertRaises(OSError):q.verify_recovery_challenge(args,PIN)
         self.assertEqual(args.destination.read_bytes(),b"keep")
+    def exercise_acceptance_fixture(self):
+        args,_=self.challenge_roundtrip()
+        receipt,manifest,_=q.recovery_challenge_evidence(args,PIN)
+        args.expected_previous_decision="0"*64
+        args.decision=self.dir/"exercise-acceptance.json"
+        decision={"version":"1.0.0","purpose":"oci-recovery-exercise-acceptance","checkpoint":PIN,
+                  "sequence":1,"previousDecisionHash":"0"*64,"publicationHash":args.publication_hash,
+                  "signingPolicyHash":args.signing_policy_hash,"custodyHash":args.custody_hash,
+                  "challengeHash":args.challenge_hash,"challengeId":manifest["challengeId"],"exerciseRef":args.exercise_ref,
+                  "receiptHash":core.sha(receipt),"authorityRef":"exercise-minute","reviewEvidenceRef":"review-1",
+                  "scope":"synthetic-three-pair-capability-only"}
+        self.sign_exercise(args,decision)
+        return args,decision
+    def sign_exercise(self,args,decision):
+        args.decision.write_bytes(core.json_bytes(decision));args.decision_hash=core.sha(args.decision.read_bytes())
+        args.acceptance_signature=self.sign_convergence_bytes(args.decision,self.keys[1:3],"exercise-accept")
+    def test_exercise_acceptance_register_and_current_inspection(self):
+        args,_=self.exercise_acceptance_fixture();q.exercise_acceptance(args,PIN)
+        args.expected_previous_decision=args.decision_hash
+        q.exercise_acceptance(args,PIN,inspect_only=True)
+        import sqlite3
+        with sqlite3.connect(args.publication_store) as conn:
+            self.assertEqual(conn.execute("SELECT count(*) FROM recovery_exercises").fetchone()[0],1)
+            with self.assertRaises(sqlite3.Error):conn.execute("DELETE FROM recovery_exercises")
+    def test_exercise_acceptance_missing_quorum_refused(self):
+        args,_=self.exercise_acceptance_fixture();args.acceptance_signature=args.acceptance_signature[:1]
+        with self.assertRaises(ValueError):q.exercise_acceptance(args,PIN)
+    def test_exercise_acceptance_forged_receipt_pin_refused(self):
+        args,decision=self.exercise_acceptance_fixture();decision["receiptHash"]="d"*64
+        self.sign_exercise(args,decision)
+        with self.assertRaises(ValueError):q.exercise_acceptance(args,PIN)
+    def test_exercise_acceptance_reuse_refused_under_new_decision(self):
+        args,decision=self.exercise_acceptance_fixture();q.exercise_acceptance(args,PIN)
+        args.expected_previous_decision=args.decision_hash
+        decision.update(sequence=2,previousDecisionHash=args.decision_hash,authorityRef="different-minute")
+        self.sign_exercise(args,decision)
+        with self.assertRaises(ValueError):q.exercise_acceptance(args,PIN)
+    def test_exercise_acceptance_wrong_register_anchor_refused(self):
+        args,_=self.exercise_acceptance_fixture();args.expected_previous_decision="d"*64
+        with self.assertRaises(ValueError):q.exercise_acceptance(args,PIN)
+    def test_exercise_acceptance_scope_inflation_refused(self):
+        args,decision=self.exercise_acceptance_fixture();decision["scope"]="actual-archive-recovered"
+        self.sign_exercise(args,decision)
+        with self.assertRaises(ValueError):q.exercise_acceptance(args,PIN)
+    def test_exercise_acceptance_changed_response_refused(self):
+        args,_=self.exercise_acceptance_fixture();(args.responses/"response-0.json").write_bytes(b"tampered")
+        with self.assertRaises(ValueError):q.exercise_acceptance(args,PIN)
+    def test_exercise_acceptance_stale_publication_refused(self):
+        args,_=self.exercise_acceptance_fixture();q.exercise_acceptance(args,PIN)
+        args.expected_previous_decision=args.decision_hash
+        args.publication_hash="d"*64
+        with self.assertRaises(ValueError):q.exercise_acceptance(args,PIN,inspect_only=True)
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()

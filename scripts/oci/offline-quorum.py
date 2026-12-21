@@ -1448,7 +1448,7 @@ def validate_challenge_response(raw,manifest,pair):
                  and response==challenge_payload(manifest,pair,response["nonce"]))
 
 
-def verify_recovery_challenge(args,checkpoint):
+def recovery_challenge_evidence(args,checkpoint):
     record=challenge_current(args,checkpoint)
     manifest=read_challenge(args,checkpoint)
     core.require(manifest["keys"]==record["keys"] and manifest["custodyHash"]==args.custody_hash
@@ -1456,9 +1456,11 @@ def verify_recovery_challenge(args,checkpoint):
                  and manifest["signingPolicyHash"]==args.signing_policy_hash
                  and manifest["exerciseRef"]==args.exercise_ref)
     core.require_directory(args.responses,{"response-0.json","response-1.json","response-2.json"})
+    responses=[]
     for pair in manifest["pairs"]:
         raw=core.read_regular(args.responses/("response-%d.json"%pair["index"]),MAX_CHALLENGE)
         validate_challenge_response(raw,manifest,pair)
+        responses.append(raw)
     challenge_current(args,checkpoint)
     receipt=core.json_bytes({"version":"1.0.0","status":"synthetic_recovery_challenge_matched",
                 "checkpoint":checkpoint_pin(checkpoint),"challengeHash":args.challenge_hash,
@@ -1469,9 +1471,138 @@ def verify_recovery_challenge(args,checkpoint):
                 "actualArchiveRecovered":False,"independentHumanCustodyVerified":False,
                 "trustedTimestampVerified":False,"externalFreshnessVerified":False,
                 "institutionalAuthorityVerified":False,"authorityActivated":False})
+    return receipt,manifest,responses
+
+
+def verify_recovery_challenge(args,checkpoint):
+    receipt,_,_=recovery_challenge_evidence(args,checkpoint)
     core.write_exclusive(args.destination,receipt)
     print("All three synthetic pair challenges matched. Independent governance review required.")
     return core.sha(receipt)
+
+
+EXERCISE_DDL=(
+    "CREATE TABLE IF NOT EXISTS recovery_exercises (sequence INTEGER PRIMARY KEY CHECK(sequence BETWEEN 1 AND 1000), decision_hash TEXT NOT NULL UNIQUE, challenge_hash TEXT NOT NULL UNIQUE, challenge_id TEXT NOT NULL UNIQUE, exercise_ref TEXT NOT NULL UNIQUE, raw BLOB NOT NULL, evidence BLOB NOT NULL, evidence_hash TEXT NOT NULL)",
+    "CREATE TRIGGER IF NOT EXISTS recovery_exercises_no_update BEFORE UPDATE ON recovery_exercises BEGIN SELECT RAISE(ABORT,'immutable exercise'); END",
+    "CREATE TRIGGER IF NOT EXISTS recovery_exercises_no_delete BEFORE DELETE ON recovery_exercises BEGIN SELECT RAISE(ABORT,'immutable exercise'); END",
+)
+MAX_EXERCISE_EVIDENCE=2*1024*1024
+
+
+def exercise_decision_fields(raw,checkpoint):
+    decision=core.parse_json(raw)
+    core.require(core.exact(decision,"version purpose checkpoint sequence previousDecisionHash publicationHash signingPolicyHash custodyHash challengeHash challengeId exerciseRef receiptHash authorityRef reviewEvidenceRef scope")
+                 and decision["version"]=="1.0.0" and decision["purpose"]=="oci-recovery-exercise-acceptance"
+                 and decision["checkpoint"]==checkpoint_pin(checkpoint)
+                 and type(decision["sequence"]) is int and 1<=decision["sequence"]<=1000
+                 and all(core.digest(decision[field]) for field in ("previousDecisionHash","publicationHash",
+                       "signingPolicyHash","custodyHash","challengeHash","challengeId","receiptHash"))
+                 and all(core.ref(decision[field]) for field in ("exerciseRef","authorityRef","reviewEvidenceRef"))
+                 and decision["scope"]=="synthetic-three-pair-capability-only")
+    return decision
+
+
+def exercise_register_head(conn,checkpoint,expected):
+    core.require(core.digest(expected))
+    last=custody_publication.ZERO;sequence=0
+    for seq,digest,challenge,challenge_id,exercise,raw,evidence,evidence_hash in conn.execute(
+                 "SELECT sequence,decision_hash,challenge_hash,challenge_id,exercise_ref,raw,evidence,evidence_hash FROM recovery_exercises ORDER BY sequence"):
+        core.require(seq==sequence+1 and seq<=1000 and core.sha(raw)==digest
+                     and type(evidence) is bytes and 0<len(evidence)<=MAX_EXERCISE_EVIDENCE
+                     and core.sha(evidence)==evidence_hash)
+        decision=exercise_decision_fields(raw,checkpoint)
+        core.require(decision["sequence"]==seq and decision["previousDecisionHash"]==last
+                     and decision["challengeHash"]==challenge and decision["challengeId"]==challenge_id
+                     and decision["exerciseRef"]==exercise)
+        sequence=seq;last=digest
+    core.require(last==expected)
+    return sequence
+
+
+def exercise_acceptance(args,checkpoint,inspect_only=False):
+    # Reconstruct the receipt from exact challenge and response evidence,
+    # not from an externally supplied success declaration.
+    receipt,manifest,responses=recovery_challenge_evidence(args,checkpoint)
+    raw=core.read_regular(args.decision,core.MAX_CHECKPOINT)
+    core.require(core.digest(args.decision_hash) and core.sha(raw)==args.decision_hash)
+    decision=exercise_decision_fields(raw,checkpoint)
+    core.require(decision["receiptHash"]==core.sha(receipt)
+                 and decision["publicationHash"]==args.publication_hash
+                 and decision["signingPolicyHash"]==args.signing_policy_hash
+                 and decision["custodyHash"]==args.custody_hash
+                 and decision["challengeHash"]==args.challenge_hash
+                 and decision["challengeId"]==manifest["challengeId"]
+                 and decision["exerciseRef"]==args.exercise_ref)
+    conn=custody_publication.connect(core,args.publication_store)
+    try:
+        if inspect_only:
+            conn.execute("PRAGMA query_only=ON");conn.execute("BEGIN")
+        else:
+            conn.execute("BEGIN IMMEDIATE")
+        state=custody_publication.read_current(core,conn,args.publication_hash,checkpoint_pin(checkpoint),
+                                            args.signing_policy_hash,history_commitment)
+        core.require(state["record"] is not None and state["record"]["custodyHead"]==args.custody_hash)
+        # Retained terminal evidence is mandatory. Recheck current policy
+        # using its pinned bytes, not an independent caller-selected keyring.
+        row=conn.execute("SELECT evidence,evidence_hash FROM publication_evidence WHERE digest=?",
+                         (args.publication_hash,)).fetchone()
+        core.require(row is not None and type(row[0]) is bytes and core.sha(row[0])==row[1])
+        files=core.parse_json(row[0])
+        policy=base64.b64decode(files["current/policy.json"],validate=True)
+        public=base64.b64decode(files["current/public.gpg"],validate=True)
+        core.require(type(args.acceptance_signature) is list and 2<=len(args.acceptance_signature)<=3)
+        sigs=[core.read_regular(path,custody_signatures.MAX_SIGNATURE) for path in args.acceptance_signature]
+        record=read_pinned_record(args.custody_record,args.custody_hash,checkpoint)
+        with tempfile.TemporaryDirectory(prefix="oci-exercise-acceptance-") as directory:
+            root=Path(directory)
+            core.write_exclusive(root/"policy.json",policy);core.write_exclusive(root/"public.gpg",public)
+            signers,keys=custody_signatures.load_policy(core,fingerprint,checkpoint_pin,
+                       SimpleNamespace(signing_policy=root/"policy.json",signing_policy_hash=args.signing_policy_hash,
+                                       signing_public_keys=root/"public.gpg"),checkpoint,record["keys"]+record["retiredKeys"])
+            identities=custody_signatures.merge_identities(core,custody_signatures.public_identities(core,keys),
+                            custody_signatures.recovery_identities(core,record))
+            custody_signatures.require_separate_identities(core,identities,signers,record["keys"]+record["retiredKeys"])
+            signature_paths=[]
+            for i,sig in enumerate(sigs):
+                path=root/("signature-%d.sig"%i);core.write_exclusive(path,sig);signature_paths.append(path)
+            custody_signatures.verify_detached(core,keys,signers,raw,signature_paths)
+        # Retain exact exercise bytes, including synthetic responses and
+        # ciphertexts, with the review signature proof. Do not record secrets.
+        evidence_files={"receipt.json":receipt,"custody.json":core.read_regular(args.custody_record,MAX_RECORD),
+                        "challenge.json":core.json_bytes(manifest),"policy.json":policy,"public.gpg":public}
+        core.require(core.sha(evidence_files["custody.json"])==args.custody_hash)
+        # Retain the exact original manifest, not a reserialization.
+        evidence_files["challenge.json"]=core.read_regular(args.challenge/"challenge.json",MAX_CHALLENGE)
+        core.require(core.sha(evidence_files["challenge.json"])==args.challenge_hash)
+        for i,response in enumerate(responses):
+            cipher=core.read_regular(args.challenge/("pair-%d.gpg"%i),MAX_CHALLENGE_CIPHER)
+            core.require(core.sha(cipher)==manifest["pairs"][i]["outerHash"])
+            evidence_files["pair-%d.gpg"%i]=cipher
+            evidence_files["response-%d.json"%i]=response
+        for i,sig in enumerate(sigs):evidence_files["signature-%d.sig"%i]=sig
+        evidence=core.json_bytes({name:base64.b64encode(data).decode("ascii") for name,data in sorted(evidence_files.items())})
+        core.require(len(evidence)<=MAX_EXERCISE_EVIDENCE)
+        if not inspect_only:
+            for statement in EXERCISE_DDL:conn.execute(statement)
+        sequence=exercise_register_head(conn,checkpoint,args.expected_previous_decision)
+        if inspect_only:
+            core.require(args.decision_hash==args.expected_previous_decision and sequence==decision["sequence"])
+            stored=conn.execute("SELECT raw,evidence,evidence_hash FROM recovery_exercises WHERE decision_hash=?",
+                                (args.decision_hash,)).fetchone()
+            core.require(stored is not None and stored[0]==raw and stored[1]==evidence and stored[2]==core.sha(evidence))
+        else:
+            core.require(decision["sequence"]==sequence+1 and decision["previousDecisionHash"]==args.expected_previous_decision)
+            core.require(conn.execute("SELECT 1 FROM recovery_exercises WHERE challenge_hash=? OR challenge_id=? OR exercise_ref=?",
+                         (args.challenge_hash,manifest["challengeId"],args.exercise_ref)).fetchone() is None)
+            conn.execute("INSERT INTO recovery_exercises VALUES(?,?,?,?,?,?,?,?)",
+                         (decision["sequence"],args.decision_hash,args.challenge_hash,manifest["challengeId"],
+                          args.exercise_ref,raw,evidence,core.sha(evidence)))
+            core.require(conn.execute("PRAGMA page_count").fetchone()[0]*conn.execute("PRAGMA page_size").fetchone()[0]<=custody_publication.MAX_DB)
+        conn.commit()
+    finally:
+        conn.close()
+    print("Current local synthetic exercise acceptance SHA-256: "+args.decision_hash)
+    print("Not actual archive recovery, independent human custody, trusted time or institutional operational acceptance.")
 
 
 def main():
@@ -1661,6 +1792,14 @@ def main():
             sub.add_argument("--pair",required=True,type=int,choices=range(3))
         if mode=="respond-recovery-challenge":sub.add_argument("--input",required=True,type=Path)
         if mode=="verify-recovery-challenge":sub.add_argument("--responses",required=True,type=Path)
+    for mode in ("accept-recovery-exercise","inspect-recovery-exercise"):
+        sub=commands.add_parser(mode)
+        for name in ("checkpoint","custody-record","publication-store","challenge","responses","decision"):
+            sub.add_argument("--"+name,required=True,type=Path)
+        for name in ("custody-hash","publication-hash","signing-policy-hash","challenge-hash","exercise-ref",
+                     "decision-hash","expected-previous-decision"):
+            sub.add_argument("--"+name,required=True)
+        sub.add_argument("--acceptance-signature",required=True,type=Path,action="append")
     args = parser.parse_args()
     os.umask(0o077)
     try:
@@ -1707,6 +1846,10 @@ def main():
             answer_recovery_challenge(args,checkpoint,outer=False)
         elif args.mode == "verify-recovery-challenge":
             verify_recovery_challenge(args,checkpoint)
+        elif args.mode == "accept-recovery-exercise":
+            exercise_acceptance(args,checkpoint)
+        elif args.mode == "inspect-recovery-exercise":
+            exercise_acceptance(args,checkpoint,inspect_only=True)
         elif args.mode == "publish":
             core.require(args.history is not None and all(getattr(args,name,None) is not None for name in SIGNATURE_OPTIONS))
             digest=publish_with_evidence(args,checkpoint)

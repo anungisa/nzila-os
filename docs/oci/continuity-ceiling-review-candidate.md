@@ -604,3 +604,8 @@ At a6bf2a8c all seven targeted jobs passed (406 OCI tests). Added custody v2 exa
 ## C01.5 — synthetic recovery capability challenge
 
 At c361c0e4 dedicated 130-case signature suite passed; inherited governance jobs running at preparation. Added fresh random encrypted challenge for all three exact recovery pairs against independently pinned current publication and v2 custody evidence. Separate outer/inner decryption, exact response commitments, no private-key sharing, bounded exclusive receipt. Eight new real-GnuPG cases (420 targeted inventory), including sign-only key, wrong key, missing/swapped response and wrong pins. Trusted challenger can know plaintext; no proof of distinct humans, trusted time, global single use, actual archive recovery or authority activation. No production change or waiver.
+
+
+## C01.5 — governed recovery exercise acceptance
+
+At 202a6f00 six jobs passed including the 138-case signature suite; R51–55 still running at preparation. Added current-quorum signed local chained exercise acceptance, exact evidence reconstruction and preservation, single-use challenge hash/ID/exercise reference, CAS and current-only inspection. Eight real integration cases (428 targeted inventory). Publication change invalidates current qualification. Local-only register; portable reconciliation and independent operational review, actual archive recovery, trusted time and distributed single-use remain outstanding. No production change or waiver.
