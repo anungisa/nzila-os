@@ -18,14 +18,14 @@ class FencingTests(unittest.TestCase):
     def setUpClass(cls):
         tmp=tempfile.TemporaryDirectory(prefix="oci-fencing-test-");cls.addClassCleanup(tmp.cleanup)
         cls.root=Path(tmp.name);cls.homes={}
-        for i in range(6):
+        for i in range(7):
             home=cls.root/("key%d"%i);home.mkdir(mode=0o700)
             cls.addClassCleanup(lambda h=home:subprocess.run(["gpgconf","--homedir",str(h),"--kill","all"],capture_output=True))
             cls.gpg(home,"--pinentry-mode","loopback","--passphrase","","--quick-generate-key",
                     "fence%d@example.invalid"%i,"rsa2048","sign","1d")
             key=next(l.split(":")[9] for l in cls.gpg(home,"--with-colons","--list-keys").decode().splitlines() if l.startswith("fpr:"))
             cls.homes[key]=home
-        cls.keys=sorted(cls.homes)
+        cls.keys=sorted(cls.homes)[:6];cls.guard=sorted(cls.homes)[-1]
         cls.public=b"".join(cls.gpg(cls.homes[k],"--export",k) for k in cls.keys)
     @staticmethod
     def gpg(home,*args):
@@ -45,6 +45,22 @@ class FencingTests(unittest.TestCase):
             path=self.dir/("voter%d.sqlite"%i);f.initialize_voter(path,self.policy,k);self.stores[k]=path
         self.chain=self.dir/"chain.json";self.chain.write_bytes(core.json_bytes([]))
         self.sink=self.dir/"sink.sqlite";f.initialize_sink(self.sink,self.policy);self.counter=0
+    def guarded(self):
+        public=self.public+self.gpg(self.homes[self.guard],"--export",self.guard)
+        self.public_path.write_bytes(public)
+        self.config.update(version="2.0.0",reservationAuthority=self.guard,publicKeysHash=core.sha(public))
+        self.config_path.write_bytes(core.json_bytes(self.config))
+        self.policy=f.load_config(SimpleNamespace(config=self.config_path,config_hash=core.sha(self.config_path.read_bytes()),public_keys=self.public_path),PIN)
+        for i,k in enumerate(self.voters):
+            path=self.dir/("guarded-voter%d.sqlite"%i);f.initialize_voter(path,self.policy,k);self.stores[k]=path
+        self.sink=self.dir/"guarded-sink.sqlite";f.initialize_sink(self.sink,self.policy)
+        self.guard_store=self.dir/"reservation-authority.sqlite";f.initialize_reservation_authority(self.guard_store,self.policy)
+        self.receipts={}
+    def reserve_external(self,path,writer_sig,key):
+        self.counter+=1;dest=self.dir/("reservation-%d.json"%self.counter)
+        f.issue_reservation(SimpleNamespace(proposal=path,proposal_hash=core.sha(path.read_bytes()),writer_signature=writer_sig,
+            voter=key,chain=self.chain,reservation_store=self.guard_store,gpg_home=self.homes[self.guard],destination=dest),self.policy)
+        return dest
     def sign(self,path,key):
         self.counter+=1;target=self.dir/("signature-%d.sig"%self.counter)
         self.gpg(self.homes[key],"--pinentry-mode","loopback","--passphrase","","--local-user",key+"!",
@@ -60,13 +76,16 @@ class FencingTests(unittest.TestCase):
         return path,self.sign(path,writer)
     def vote(self,path,writer_sig,key):
         self.counter+=1;dest=self.dir/("vote-%d.sig"%self.counter)
+        reservation=self.reserve_external(path,writer_sig,key) if self.config["version"]=="2.0.0" else None
         f.issue_vote(SimpleNamespace(proposal=path,proposal_hash=core.sha(path.read_bytes()),writer_signature=writer_sig,
-            voter_store=self.stores[key],voter=key,chain=self.chain,gpg_home=self.homes[key],destination=dest),self.policy)
+            voter_store=self.stores[key],voter=key,chain=self.chain,gpg_home=self.homes[key],destination=dest,reservation=reservation),self.policy)
+        if reservation is not None:self.receipts[dest]=reservation
         return dest
     def certify(self,path,writer_sig,votes):
         self.counter+=1;cert=self.dir/("cert-%d.json"%self.counter)
+        reservations=[self.receipts[v] for v in votes] if self.config["version"]=="2.0.0" else None
         f.assemble_certificate(SimpleNamespace(chain=self.chain,proposal=path,proposal_hash=core.sha(path.read_bytes()),
-            writer_signature=writer_sig,vote=votes,destination=cert),self.policy)
+            writer_signature=writer_sig,vote=votes,reservation=reservations,destination=cert),self.policy)
         return cert
     def commit(self,cert,expected):
         result=f.commit_certificate(SimpleNamespace(certificate=cert,certificate_hash=core.sha(cert.read_bytes()),
@@ -137,6 +156,62 @@ class FencingTests(unittest.TestCase):
         forged=self.sign(path,self.writers[1])
         with self.assertRaises(ValueError):self.vote(path,forged,self.voters[0])
         with self.assertRaises(ValueError):f.load_config(SimpleNamespace(config=self.config_path,config_hash="f"*64,public_keys=self.public_path),PIN)
+
+
+    def test_guarded_voter_snapshot_rollback_and_clone_refused(self):
+        import shutil
+        self.guarded();key=self.voters[0];store=self.stores[key]
+        backup=self.dir/"voter-backup.sqlite";shutil.copyfile(store,backup)
+        a,sa=self.propose(f.initial(),self.writers[0],"handover")
+        b,sb=self.propose(f.initial(),self.writers[1],"handover")
+        av=self.vote(a,sa,key)
+        shutil.copyfile(backup,store)
+        with self.assertRaises(ValueError):self.vote(b,sb,key)
+        clone=self.dir/"cloned-voter.sqlite";shutil.copyfile(backup,clone);self.stores[key]=clone
+        with self.assertRaises(ValueError):self.vote(b,sb,key)
+        retry=self.vote(a,sa,key)
+        self.assertTrue(retry.exists());self.assertTrue(av.exists())
+        cert=self.certify(a,sa,[retry,*[self.vote(a,sa,k) for k in self.voters[1:3]]])
+        state,result=self.commit(cert,f.ZERO)
+        self.assertEqual(state["writer"],self.writers[0]);self.assertFalse(result["writeAuthorityGranted"])
+    def test_guarded_certificate_rejects_bare_signatures_and_mismatched_receipts(self):
+        self.guarded()
+        a,sa=self.propose(f.initial(),self.writers[0],"handover")
+        votes=[self.vote(a,sa,k) for k in self.voters[:3]]
+        cert=self.certify(a,sa,votes);raw=core.parse_json(cert.read_bytes())
+        omitted={k:v for k,v in raw.items() if k!="reservations"};omitted["version"]="1.0.0"
+        with self.assertRaises(ValueError):f.verify_certificate(core.json_bytes(omitted),self.policy,f.initial())
+        raw["reservations"][2]=raw["reservations"][0]
+        with self.assertRaises(ValueError):f.verify_certificate(core.json_bytes(raw),self.policy,f.initial())
+        raw=core.parse_json(cert.read_bytes())
+        b,sb=self.propose(f.initial(),self.writers[1],"handover")
+        # Compromised voter keys can directly sign a conflicting proposal,
+        # but cannot reuse the original guard receipts for that proposal.
+        raw.update(proposal=f.encode(b.read_bytes()),writerSignature=f.encode(sb.read_bytes()),
+                   votes=[f.encode(self.sign(b,k).read_bytes()) for k in self.voters[:3]])
+        with self.assertRaises(ValueError):f.verify_certificate(core.json_bytes(raw),self.policy,f.initial())
+    def test_guarded_authority_concurrent_reservation_has_one_winner(self):
+        self.guarded();key=self.voters[0]
+        a,sa=self.propose(f.initial(),self.writers[0],"handover")
+        b,sb=self.propose(f.initial(),self.writers[1],"handover")
+        def reserve(pair):
+            try:f.reserve_external(self.guard_store,self.policy,key,self.chain,pair[0].read_bytes(),pair[1].read_bytes());return True
+            except ValueError:return False
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(sorted(pool.map(reserve,[(a,sa),(b,sb)])),[False,True])
+    def test_guarded_stale_chain_and_missing_authority_refused(self):
+        self.guarded();state,_=self.grant()
+        path,ws=self.propose(state,self.writers[1],"handover")
+        receipt=self.reserve_external(path,ws,self.voters[0])
+        self.assertTrue(receipt.exists())
+        old=self.dir/"old-chain.json";old.write_bytes(core.json_bytes([]))
+        a,sa=self.propose(f.initial(),self.writers[1],"handover")
+        with self.assertRaises(ValueError):f.reserve_external(self.guard_store,self.policy,self.voters[3],old,a.read_bytes(),sa.read_bytes())
+        args=SimpleNamespace(proposal=path,proposal_hash=core.sha(path.read_bytes()),writer_signature=ws,
+            voter_store=self.stores[self.voters[0]],voter=self.voters[0],chain=self.chain,
+            gpg_home=self.homes[self.voters[0]],destination=self.dir/"unguarded.sig")
+        with self.assertRaises(ValueError):f.issue_vote(args,self.policy)
+        self.assertFalse(args.destination.exists())
 
 
 if __name__=="__main__":unittest.main()
