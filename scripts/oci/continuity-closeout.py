@@ -1924,8 +1924,23 @@ def constitutional_registry(args,checkpoint,side,descriptor,details,root):
     return {"observationHash":descriptor["observationHash"],"registryHash":core.sha(raw)},set(snapshot["grants"])
 
 
+def attach_constitutional_predecessor(args,checkpoint):
+    chain=getattr(args,"predecessor_chain",None);chain_hash=getattr(args,"predecessor_chain_pin",None)
+    core.require((chain is None)==(chain_hash is None))
+    if chain is None:return args
+    core.require(getattr(args,"predecessor",None) is None)
+    parent=load_recursive_chain(SimpleNamespace(chain=chain,chain_hash=chain_hash,
+        destination=args.destination,evidence_vault=args.evidence_vault),checkpoint,"replay")
+    core.require(args.transport_hash==parent.successor_transport_hash
+                 and args.expected_witness_hash==parent.successor_head_hash
+                 and args.expected_conflict_hash==parent.successor_conflict_hash
+                 and args.transport.resolve()==parent.successor_transport.resolve())
+    return SimpleNamespace(**{**vars(args),"predecessor":parent,"predecessor_chain":None,"predecessor_chain_pin":None})
+
+
 def constitutional_reconvergence(args,checkpoint):
     """Signed reconvergence charter candidate; never create or activate a writer."""
+    args=attach_constitutional_predecessor(args,checkpoint)
     raw=pin(core.read_regular(args.charter,core.MAX_CHECKPOINT),args.charter_hash)
     event=core.parse_json(raw)
     core.require(core.exact(event,"version purpose checkpoint adjudicationHash witnessTransportHash commonHistoryHash branches selectedObservationHash selectedPublicationHash selectedCustodyHead selectedHistoryHash selectedResolutionHash registryCheckpoints invalidatedGrantHashes excludedPriorKeys excludedPriorIdentities incomingPolicyHash mandatesDisposition releasesDisposition exercisesDisposition replicasDisposition obligationsReviewRef authorityRef scope")
@@ -2008,6 +2023,7 @@ def constitutional_reconvergence(args,checkpoint):
 
 def create_reconverged_epoch(args,checkpoint):
     """Reconstruct a separately signed, fenced genesis with fresh recovery custody."""
+    args=attach_constitutional_predecessor(args,checkpoint)
     raw=pin(core.read_regular(args.epoch_boundary,core.MAX_CHECKPOINT),args.epoch_boundary_hash)
     boundary=core.parse_json(raw)
     core.require(core.exact(boundary,"version purpose checkpoint reconvergenceHash newSigningPolicyHash custodyHead historyHash resolutionHash retiredSigningKeys retiredRecoveryKeys keyIdentities mandatesDisposition releaseDisposition exerciseDisposition replicaDisposition authorityRef scope")
@@ -2109,6 +2125,7 @@ def create_reconverged_epoch(args,checkpoint):
 
 def reconverged_recovery_exercise(args,checkpoint,review=False):
     """Local offline exercise only; no operational access or private-key export."""
+    args=attach_constitutional_predecessor(args,checkpoint)
     core.require(core.ref(args.exercise_ref) and core.digest(args.exercise_id) and args.exercise_id!=journal.ZERO)
     core.require(type(args.recovery_home) is list and len(args.recovery_home)==3)
     homes=[path.resolve(strict=True) for path in args.recovery_home]
@@ -2210,10 +2227,55 @@ RECOVERY_PACKAGE_SIGNATURES=("adjudicator_signature","charter_panel_signature","
     "epoch_panel_signature","epoch_incoming_signature","exercise_panel_signature","exercise_incoming_signature")
 
 
-def recovery_package_pins(args):
+PORTABLE_CHAIN_PATHS=("decision","adjudicator_policy","adjudicator_public_keys","succession",
+    "genesis_observation","genesis_governance_proof","genesis_replica_public","genesis_replica_signature")
+PORTABLE_CHAIN_HASHES=("decision_hash","adjudicator_policy_hash","succession_hash","genesis_observation_hash",
+    "successor_head_hash","successor_conflict_hash","successor_transport_hash")
+PORTABLE_CHAIN_SIGNATURES=("adjudicator_signature","succession_signature")
+
+
+def portable_predecessor_manifest(parent,checkpoint):
+    depth=succession_depth(parent);core.require(depth>0)
+    nodes=[];node=parent
+    while node is not None:
+        nodes.append(node);node=getattr(node,"predecessor",None)
+    nodes.reverse();stages=[]
+    for i,node in enumerate(nodes,1):
+        base="predecessors/stage-%04d/"%i
+        stage={name:base+name for name in PORTABLE_CHAIN_PATHS}
+        stage.update({name:getattr(node,name) for name in PORTABLE_CHAIN_HASHES})
+        stage["mandate_ref"]=node.mandate_ref
+        for name in PORTABLE_CHAIN_SIGNATURES:
+            paths=getattr(node,name);core.require(type(paths) is list and 2<=len(paths)<=3)
+            stage[name]=[base+"%s-%d.sig"%(name,j) for j in range(1,len(paths)+1)]
+        stage["successor_transport"]="witness" if i==depth else base+"transport"
+        core.require(stage["successor_conflict_hash"]!=journal.ZERO)
+        stages.append(stage)
+    first=nodes[0]
+    return {"version":"1.0.0","purpose":"oci-recursive-witness-chain","checkpoint":q.checkpoint_pin(checkpoint),
+            "transport":"predecessors/root-witness","transport_hash":first.transport_hash,
+            "expected_witness_hash":first.expected_witness_hash,"expected_conflict_hash":first.expected_conflict_hash,
+            "stages":stages},nodes
+
+
+def recovery_package_pins(args,checkpoint=None):
     pins={name:getattr(args,name) for name in (*RECOVERY_PACKAGE_HASH_FIELDS,*RECOVERY_PACKAGE_REFS)}
     core.require(all(core.digest(pins[name]) and pins[name]!=journal.ZERO for name in RECOVERY_PACKAGE_HASH_FIELDS)
                  and all(core.ref(pins[name]) for name in RECOVERY_PACKAGE_REFS))
+    parent=getattr(args,"predecessor",None)
+    chain_hash=getattr(args,"predecessor_chain_hash",None)
+    if parent is not None:
+        core.require(checkpoint is not None)
+        manifest,_=portable_predecessor_manifest(parent,checkpoint)
+        calculated=core.sha(core.json_bytes(manifest))
+        core.require(chain_hash is None or chain_hash==calculated)
+        chain_hash=calculated
+        core.require(args.expected_witness_hash==parent.successor_head_hash and
+                     args.expected_conflict_hash==parent.successor_conflict_hash and
+                     args.transport_hash==parent.successor_transport_hash)
+    if chain_hash is not None:
+        core.require(core.digest(chain_hash) and chain_hash!=journal.ZERO)
+        pins["predecessor_chain_hash"]=chain_hash
     return pins
 
 
@@ -2230,12 +2292,22 @@ def recovery_package_tree(source,target):
         core.require(total<=MAX_TOTAL)
 
 
-def recovery_package_vault_refs(root,checkpoint,pins):
-    transport=root/"witness";index=core.parse_json(pin(core.read_regular(transport/"index.json",MAX_INDEX),pins["transport_hash"]))
-    core.require(core.exact(index,"version purpose checkpoint witnessHash conflictHash observations conflict")
-                 and index["version"]=="1.0.0" and index["purpose"]=="oci-witness-transport"
+def portable_transport_refs(transport,checkpoint,transport_hash,witness_hash,conflict_hash,node=None):
+    index=core.parse_json(pin(core.read_regular(transport/"index.json",MAX_INDEX),transport_hash))
+    fields="version purpose checkpoint witnessHash conflictHash observations conflict"
+    parent=getattr(node,"predecessor",None)
+    if node is not None:fields+=" successionHash successionProofHash adjudicationHash predecessorTransportHash"
+    if parent is not None:fields+=" generation predecessorSuccessionHash"
+    core.require(core.exact(index,fields)
+                 and index["version"]==("2.0.0" if parent is not None else "1.0.0")
+                 and index["purpose"]==("oci-successor-witness-transport" if node is not None else "oci-witness-transport")
                  and index["checkpoint"]==q.checkpoint_pin(checkpoint)
-                 and index["witnessHash"]==pins["expected_witness_hash"] and index["conflictHash"]==pins["expected_conflict_hash"])
+                 and index["witnessHash"]==witness_hash and index["conflictHash"]==conflict_hash)
+    if node is not None:
+        core.require(index["successionHash"]==node.succession_hash and index["adjudicationHash"]==node.decision_hash
+                     and index["predecessorTransportHash"]==node.transport_hash and core.digest(index["successionProofHash"]))
+    if parent is not None:
+        core.require(index["generation"]==succession_depth(node) and index["predecessorSuccessionHash"]==parent.succession_hash)
     rows=index["observations"];core.require(type(rows) is list and 0<len(rows)<=1000 and index["conflict"] is not None)
     names=["%04d"%i for i in range(1,len(rows)+1)]+["conflict"]
     core.require_directory(transport,{"index.json",*names})
@@ -2248,15 +2320,54 @@ def recovery_package_vault_refs(root,checkpoint,pins):
     return packages,routes
 
 
+def portable_package_predecessor(root,pins,checkpoint):
+    if "predecessor_chain_hash" not in pins:return None
+    parent=load_recursive_chain(SimpleNamespace(chain=root/"chain.json",chain_hash=pins["predecessor_chain_hash"],
+        destination=root/"unused",evidence_vault=root/"vault"),checkpoint,"replay")
+    expected,nodes=portable_predecessor_manifest(parent,checkpoint)
+    raw=pin(core.read_regular(root/"chain.json",MAX_INDEX),pins["predecessor_chain_hash"])
+    core.require(raw==core.json_bytes(expected)
+                 and parent.successor_transport==root.resolve()/"witness"
+                 and parent.successor_transport_hash==pins["transport_hash"]
+                 and parent.successor_head_hash==pins["expected_witness_hash"]
+                 and parent.successor_conflict_hash==pins["expected_conflict_hash"])
+    core.require_directory(root/"predecessors",{"root-witness",*["stage-%04d"%i for i in range(1,len(nodes)+1)]})
+    for i,stage in enumerate(expected["stages"],1):
+        names={Path(stage[name]).name for name in PORTABLE_CHAIN_PATHS}
+        names.update(Path(path).name for name in PORTABLE_CHAIN_SIGNATURES for path in stage[name])
+        if i<len(nodes):names.add("transport")
+        core.require_directory(root/"predecessors"/("stage-%04d"%i),names)
+    return parent
+
+
+def recovery_package_vault_refs(root,checkpoint,pins):
+    parent=portable_package_predecessor(root,pins,checkpoint)
+    if parent is None:
+        return portable_transport_refs(root/"witness",checkpoint,pins["transport_hash"],
+                                       pins["expected_witness_hash"],pins["expected_conflict_hash"])
+    _,nodes=portable_predecessor_manifest(parent,checkpoint)
+    first=nodes[0]
+    packages,routes=portable_transport_refs(first.transport,checkpoint,first.transport_hash,
+        first.expected_witness_hash,first.expected_conflict_hash)
+    for node in nodes:
+        p,r=portable_transport_refs(node.successor_transport,checkpoint,node.successor_transport_hash,
+                                    node.successor_head_hash,node.successor_conflict_hash,node)
+        packages.update(p);routes.update(r)
+    return packages,routes
+
+
 def recovery_package_args(root,pins,checkpoint,homes,destination):
-    core.require_directory(root,{"witness","vault","genesis","archive","proofs","package.json"})
+    names={"witness","vault","genesis","archive","proofs","package.json"}
+    if "predecessor_chain_hash" in pins:names.update(("chain.json","predecessors"))
+    core.require_directory(root,names)
     packages,routes=recovery_package_vault_refs(root,checkpoint,pins)
     core.require_directory(root/"vault",{"packages","routes"})
     core.require_directory(root/"vault"/"packages",packages)
     core.require_directory(root/"vault"/"routes",routes)
     proof=root/"proofs";names=set(RECOVERY_PACKAGE_PROOFS.values())
     args=SimpleNamespace(**pins,transport=root/"witness",evidence_vault=root/"vault",
-        epoch_genesis=root/"genesis",archive=root/"archive",recovery_home=homes,destination=destination)
+        epoch_genesis=root/"genesis",archive=root/"archive",recovery_home=homes,destination=destination,
+        predecessor=portable_package_predecessor(root,pins,checkpoint))
     for field,name in RECOVERY_PACKAGE_PROOFS.items():setattr(args,field,proof/name)
     for field in RECOVERY_PACKAGE_SIGNATURES:
         paths=[proof/("%s-%d.sig"%(field,i)) for i in range(1,4) if (proof/("%s-%d.sig"%(field,i))).exists()]
@@ -2277,12 +2388,22 @@ def recovery_package_inventory(root):
 
 
 def export_reconverged_recovery(args,checkpoint):
-    """Root-adjudication portable proof package, with no sender journal or key homes."""
-    core.require(getattr(args,"predecessor",None) is None)
-    pins=recovery_package_pins(args)
+    """Portable proof package with exact root or recursive predecessor evidence."""
+    args=attach_constitutional_predecessor(args,checkpoint)
+    parent=getattr(args,"predecessor",None)
+    pins=recovery_package_pins(args,checkpoint)
     with tempfile.TemporaryDirectory(prefix=".oci-recovery-export-",dir=args.destination.parent) as directory:
         root=Path(directory);package=root/"package";package.mkdir(mode=0o700)
         recovery_package_tree(args.transport,package/"witness")
+        if parent is not None:
+            manifest,nodes=portable_predecessor_manifest(parent,checkpoint)
+            recovery_package_tree(nodes[0].transport,package/manifest["transport"])
+            for i,(node,stage) in enumerate(zip(nodes,manifest["stages"]),1):
+                for name in PORTABLE_CHAIN_PATHS:recovery_package_copy(getattr(node,name),package/stage[name])
+                for name in PORTABLE_CHAIN_SIGNATURES:
+                    for source,target in zip(getattr(node,name),stage[name]):recovery_package_copy(source,package/target)
+                if i<len(nodes):recovery_package_tree(node.successor_transport,package/stage["successor_transport"])
+            core.write_exclusive(package/"chain.json",pin(core.json_bytes(manifest),pins["predecessor_chain_hash"]))
         packages,routes=recovery_package_vault_refs(package,checkpoint,pins)
         for name in sorted(packages):
             recovery_package_tree(args.evidence_vault/"packages"/name,package/"vault"/"packages"/name)
@@ -2296,7 +2417,7 @@ def export_reconverged_recovery(args,checkpoint):
         for field in RECOVERY_PACKAGE_SIGNATURES:
             paths=getattr(args,field);core.require(type(paths) is list and 2<=len(paths)<=3)
             for i,path in enumerate(paths,1):recovery_package_copy(path,package/"proofs"/("%s-%d.sig"%(field,i)))
-        index={"version":"1.0.0","purpose":"oci-portable-reconverged-recovery","checkpoint":q.checkpoint_pin(checkpoint),
+        index={"version":"2.0.0" if parent is not None else "1.0.0","purpose":"oci-portable-reconverged-recovery","checkpoint":q.checkpoint_pin(checkpoint),
                "pins":pins,"files":recovery_package_inventory(package)}
         raw=core.json_bytes(index);core.require(len(raw)<=MAX_INDEX)
         core.write_exclusive(package/"package.json",raw)
@@ -2310,7 +2431,8 @@ def export_reconverged_recovery(args,checkpoint):
                 target=args.destination/name;target.parent.mkdir(mode=0o700,parents=True,exist_ok=True);os.link(path,target)
         except BaseException:shutil.rmtree(args.destination);raise
     return {"packageHash":core.sha(raw),"pinsHash":core.sha(core.json_bytes(pins)),
-            "fileCount":len(index["files"]),"rootAdjudicationOnly":True,"exerciseReperformed":True,
+            "fileCount":len(index["files"]),"rootAdjudicationOnly":parent is None,
+            "predecessorGenerationCount":succession_depth(parent) if parent is not None else 0,"exerciseReperformed":True,
             "senderJournalIncluded":False,"privateKeyHomesIncluded":False,"plaintextArchiveIncluded":False,
             "writeAuthorityGranted":False,"externalAuthorityActivated":False}
 
@@ -2319,12 +2441,15 @@ def replay_reconverged_recovery(args,checkpoint):
     # Both the package and its complete independent trust-anchor set must
     # be supplied separately. A manifest hash alone is not an authority pin.
     pins=core.parse_json(pin(core.read_regular(args.expected_pins,core.MAX_CHECKPOINT),args.expected_pins_hash))
-    core.require(core.exact(pins," ".join((*RECOVERY_PACKAGE_HASH_FIELDS,*RECOVERY_PACKAGE_REFS))))
+    fields=(*RECOVERY_PACKAGE_HASH_FIELDS,*RECOVERY_PACKAGE_REFS)
+    if type(pins) is dict and "predecessor_chain_hash" in pins:fields+=("predecessor_chain_hash",)
+    core.require(core.exact(pins," ".join(fields)))
     core.require(pins==recovery_package_pins(SimpleNamespace(**pins)))
     raw=pin(core.read_regular(args.recovery_package/"package.json",MAX_INDEX),args.recovery_package_hash)
     index=core.parse_json(raw)
     core.require(core.exact(index,"version purpose checkpoint pins files")
-                 and index["version"]=="1.0.0" and index["purpose"]=="oci-portable-reconverged-recovery"
+                 and index["version"]==("2.0.0" if "predecessor_chain_hash" in pins else "1.0.0")
+                 and index["purpose"]=="oci-portable-reconverged-recovery"
                  and index["checkpoint"]==q.checkpoint_pin(checkpoint) and index["pins"]==pins)
     rows=index["files"];core.require(type(rows) is list and 0<len(rows)<MAX_FILES)
     names=[];total=0
@@ -2343,7 +2468,9 @@ def replay_reconverged_recovery(args,checkpoint):
         result=reconverged_recovery_exercise(inputs,checkpoint,review=True)
     return {**result,"packageHash":args.recovery_package_hash,"independentPinsVerified":True,
             "senderJournalTrusted":False,"portableRecoveryReplayVerified":True,
-            "rootAdjudicationOnly":True,"externalFreshnessVerified":False}
+            "rootAdjudicationOnly":inputs.predecessor is None,
+            "predecessorGenerationCount":succession_depth(inputs.predecessor) if inputs.predecessor is not None else 0,
+            "externalFreshnessVerified":False}
 
 
 def create_successor_witness(args,checkpoint):
@@ -2781,6 +2908,8 @@ def main():
                 adjudicate.add_argument("--"+name,required=True)
             adjudicate.add_argument("--next-adjudicator-signature",required=True,type=Path,action="append")
         if mode in ("constitutional-reconvergence","create-reconverged-epoch","exercise-reconverged-recovery","review-reconverged-recovery","export-reconverged-recovery"):
+            adjudicate.add_argument("--predecessor-chain",type=Path)
+            adjudicate.add_argument("--predecessor-chain-pin")
             for name in ("charter","incoming-policy","incoming-public-keys","left-registry","left-registry-proof","right-registry","right-registry-proof"):
                 adjudicate.add_argument("--"+name,required=True,type=Path)
             for name in ("charter-hash","incoming-policy-hash","left-registry-hash","right-registry-hash"):
