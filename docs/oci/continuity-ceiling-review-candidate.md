@@ -584,3 +584,8 @@ At 3926b7ab all seven targeted jobs passed (378 OCI tests). Added create-authori
 ## C01.5 — portable constitutional epoch replay candidate
 
 At 423791bd all seven targeted jobs passed (386 OCI tests). Dedicated epoch export requires exact constitutional/genesis/terminal pins and retains evidence; dedicated replay re-verifies all original convergence proofs and reconstructs genesis plus subsequent events under local retirement restrictions. Optional same-epoch prefix verification, legacy downgrade refusal, exclusive dossier and no sender epoch database dependency. Eight integration cases (394 targeted inventory). Original convergence inputs must accompany the separate epoch transport; no authorization, release-state migration, global activation, historical-time proof, continuous retirement accumulator or independent acceptance. No production change or waiver.
+
+
+## C01.5 — continuous epoch fingerprint retirement
+
+At 884a93f7 all seven targeted jobs passed (394 OCI tests). Epoch journal reconstructs active, reserved and cumulatively retired fingerprint sets at append and replay, including ordinary succession, emergency activation, abandoned/revoked/expired reservations and custody retirements. Prevents new policy hash or cross-role recovery bypass. Six additional real GnuPG integration cases (400 targeted inventory). Legacy non-epoch journal remains unchanged; primary fingerprint equality only, subkey aliases and historical-time proof remain outstanding. No production activation or waiver.

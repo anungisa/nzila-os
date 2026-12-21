@@ -21,7 +21,7 @@ class SignatureTests(unittest.TestCase):
     def setUpClass(cls):
         tmp=tempfile.TemporaryDirectory(prefix="oci-signers-");cls.addClassCleanup(tmp.cleanup)
         cls.root=Path(tmp.name);cls.homes={}
-        for i in range(12):
+        for i in range(18):
             home=cls.root/str(i);home.mkdir(mode=0o700)
             def cleanup(h):
                 subprocess.run(["gpgconf","--homedir",str(h),"--kill","all"],
@@ -964,6 +964,109 @@ class SignatureTests(unittest.TestCase):
     def test_portable_epoch_missing_convergence_proof_refused(self):
         args,_=self.portable_epoch_fixture();args.convergence_adjudicator_signature=args.convergence_adjudicator_signature[:1]
         with self.assertRaises(ValueError):q.adjudicate_fork(args,PIN,converge=True,activate=True,replay_epoch=True)
+    def epoch_signed_event(self,args,record,label,roles,history=None):
+        import shutil
+        folder=self.dir/label;folder.mkdir()
+        shutil.copytree(history or args.epoch_genesis/"history",folder/"history")
+        path=folder/"publication.json";path.write_bytes(core.json_bytes(record))
+        for role,policy,keys in roles:
+            directory=folder/role;directory.mkdir()
+            shutil.copyfile(policy,directory/"policy.json");shutil.copyfile(self.pub,directory/"public.gpg")
+            for i,sig in enumerate(self.sign_convergence_bytes(path,keys,label+"-"+role),1):
+                shutil.copyfile(sig,directory/("signature-%d.sig"%i))
+        return folder,core.sha(path.read_bytes())
+    def epoch_rotation_fixture(self):
+        args,record=self.epoch_fixture();q.adjudicate_fork(args,PIN,converge=True,activate=True)
+        store=args.destination/"epoch.sqlite"
+        policy,pin=self.make_role("epoch-next-policy",self.keys[12:15])
+        record.update(version="3.0.0",sequence=2,previousPublicationHash=args.epoch_genesis_hash,
+                      previousSigningPolicyHash=args.new_policy_hash,signingPolicyHash=pin,authorityRef="rotation")
+        folder,digest=self.epoch_signed_event(args,record,"epoch-rotation",
+                  [("current",policy,self.keys[12:14]),("previous",args.new_policy,self.keys[9:11])])
+        q.transport_event(folder,digest,PIN,store,args.epoch_genesis_hash)
+        return args,record,store,policy,pin,digest
+    def test_continuous_retirement_accumulates_removed_signers(self):
+        args,_,store,_,pin,digest=self.epoch_rotation_fixture()
+        state=q.custody_publication.inspect(core,store,digest,PIN,pin,q.history_commitment)
+        self.assertTrue(set(self.keys[9:12]).issubset(state["epochKeys"]["retired"]))
+        self.assertEqual(state["epochKeys"]["active"],set(self.keys[12:15]))
+    def test_continuous_retirement_reissued_policy_refused(self):
+        args,record,store,policy,pin,digest=self.epoch_rotation_fixture()
+        # A distinct policy hash containing even one retired key is refused.
+        reused,rpin=self.make_role("epoch-reissue",sorted([self.keys[9],*self.keys[15:17]]))
+        record.update(sequence=3,previousPublicationHash=digest,previousSigningPolicyHash=pin,
+                      signingPolicyHash=rpin,authorityRef="reissue")
+        folder,attempt=self.epoch_signed_event(args,record,"reissue",
+                 [("current",reused,[self.keys[9],self.keys[15]]),("previous",policy,self.keys[12:14])])
+        with self.assertRaises(ValueError):q.transport_event(folder,attempt,PIN,store,digest)
+        self.assertEqual(q.custody_publication.inspect(core,store,digest,PIN,pin,q.history_commitment)["sequence"],2)
+    def test_continuous_retirement_removed_signer_as_recovery_refused(self):
+        args,record,store,policy,pin,digest=self.epoch_rotation_fixture()
+        import shutil
+        history=self.dir/"new-history";shutil.copytree(args.epoch_genesis/"history",history)
+        prior=record["custodyHead"]
+        custody={"version":"1.0.0","checkpoint":PIN,"generation":2,"previousRecordHash":prior,
+                 "catalogHash":"b"*64,"keys":sorted([*RECOVERY[1:],self.keys[9]]),
+                 "retiredKeys":[RECOVERY[0]],"change":"planned_replacement","authorityRef":"rotation"}
+        raw=core.json_bytes(custody);head=core.sha(raw);(history/(head+".json")).write_bytes(raw)
+        record.pop("previousSigningPolicyHash")
+        record.update(version="2.0.0",sequence=3,previousPublicationHash=digest,custodyHead=head,
+                      historyHash=q.history_commitment([prior,head]),authorityRef="recovery")
+        folder,attempt=self.epoch_signed_event(args,record,"retired-recovery",[("current",policy,self.keys[12:14])],history)
+        with self.assertRaises(ValueError):q.transport_event(folder,attempt,PIN,store,digest)
+    def epoch_mandate_fixture(self):
+        args,record=self.epoch_fixture();q.adjudicate_fork(args,PIN,converge=True,activate=True)
+        store=args.destination/"epoch.sqlite"
+        emergency,epin=self.make_role("epoch-emergency",self.keys[12:15])
+        successor,spin=self.make_role("epoch-successor",self.keys[15:18])
+        record.update(version="6.0.0",sequence=2,previousPublicationHash=args.epoch_genesis_hash,
+                      authorityRef="mandate-minute",emergencySigningPolicyHash=epin,successorSigningPolicyHash=spin,
+                      mandateRef="mandate",trigger="permanent_quorum_loss",previousStandingMandateHash=None,expiresAtSequence=5)
+        folder,digest=self.epoch_signed_event(args,record,"epoch-mandate",
+                 [("current",args.new_policy,self.keys[9:11]),("emergency",emergency,self.keys[12:14]),
+                  ("successor",successor,self.keys[15:17])])
+        q.transport_event(folder,digest,PIN,store,args.epoch_genesis_hash)
+        return args,record,store,emergency,epin,successor,spin,digest
+    def test_continuous_retirement_emergency_activation_consumes_reservation(self):
+        args,record,store,emergency,epin,successor,spin,digest=self.epoch_mandate_fixture()
+        for name in ("successorSigningPolicyHash","mandateRef","previousStandingMandateHash","expiresAtSequence"):
+            record.pop(name)
+        record.update(version="8.0.0",sequence=3,previousPublicationHash=digest,
+                      authorityRef="activation",previousSigningPolicyHash=args.new_policy_hash,
+                      signingPolicyHash=spin,mandatePublicationHash=digest,triggerEvidenceRef="loss")
+        folder,anchor=self.epoch_signed_event(args,record,"epoch-activation",
+                  [("current",successor,self.keys[15:17]),("emergency",emergency,self.keys[12:14])])
+        q.transport_event(folder,anchor,PIN,store,digest)
+        state=q.custody_publication.inspect(core,store,anchor,PIN,spin,q.history_commitment)
+        self.assertTrue(set(self.keys[9:15]).issubset(state["epochKeys"]["retired"]))
+        self.assertEqual(state["epochKeys"]["active"],set(self.keys[15:18]))
+        self.assertFalse(state["epochKeys"]["reserved"])
+    def test_continuous_retirement_revoked_mandate_keys_cannot_return(self):
+        args,record,store,emergency,epin,successor,spin,digest=self.epoch_mandate_fixture()
+        control={k:v for k,v in record.items() if k not in ("emergencySigningPolicyHash","successorSigningPolicyHash",
+                    "mandateRef","trigger","previousStandingMandateHash","expiresAtSequence")}
+        control.update(version="7.0.0",sequence=3,previousPublicationHash=digest,authorityRef="revocation",
+                       standingMandateHash=digest,mandateAction="revoke",actionEvidenceRef="review")
+        folder,anchor=self.epoch_signed_event(args,control,"epoch-revoke",[("current",args.new_policy,self.keys[9:11])])
+        q.transport_event(folder,anchor,PIN,store,digest)
+        state=q.custody_publication.inspect(core,store,anchor,PIN,args.new_policy_hash,q.history_commitment)
+        self.assertTrue(set(self.keys[12:18]).issubset(state["epochKeys"]["retired"]))
+        record.update(sequence=4,previousPublicationHash=anchor,previousStandingMandateHash=digest,expiresAtSequence=7)
+        folder,attempt=self.epoch_signed_event(args,record,"epoch-reregister",
+                  [("current",args.new_policy,self.keys[9:11]),("emergency",emergency,self.keys[12:14]),
+                   ("successor",successor,self.keys[15:17])])
+        with self.assertRaises(ValueError):q.transport_event(folder,attempt,PIN,store,anchor)
+    def test_continuous_retirement_suspended_mandate_reservation_preserved(self):
+        args,record,store,_,_,_,_,digest=self.epoch_mandate_fixture()
+        control={k:v for k,v in record.items() if k not in ("emergencySigningPolicyHash","successorSigningPolicyHash",
+                    "mandateRef","trigger","previousStandingMandateHash","expiresAtSequence")}
+        control.update(version="7.0.0",sequence=3,previousPublicationHash=digest,authorityRef="suspension",
+                       standingMandateHash=digest,mandateAction="suspend",actionEvidenceRef="review")
+        folder,anchor=self.epoch_signed_event(args,control,"epoch-suspend",[("current",args.new_policy,self.keys[9:11])])
+        q.transport_event(folder,anchor,PIN,store,digest)
+        state=q.custody_publication.inspect(core,store,anchor,PIN,args.new_policy_hash,q.history_commitment)
+        self.assertEqual(state["epochKeys"]["reserved"]["emergency"],set(self.keys[12:15]))
+        self.assertFalse(set(self.keys[12:18]).intersection(state["epochKeys"]["retired"]))
     def test_malformed_signature_refused(self):
         self.sign(self.keys[:2]);self.args.publication_signature[0].write_bytes(b"not a signature")
         with self.assertRaises(ValueError):self.verify()

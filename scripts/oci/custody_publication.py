@@ -232,7 +232,7 @@ def epoch_boundary(core,conn,checkpoint):
     return {"charter":charter,"hash":digest,"genesis":genesis}
 
 
-def check_epoch_event(core,epoch,record,digest,inventory,previous_inventory,evidence):
+def check_epoch_event(core,epoch,record,digest,inventory,previous_inventory,evidence,last):
     marked=record["authorityRef"].startswith(EPOCH_MARKER)
     if epoch is None:
         core.require(not marked)
@@ -251,7 +251,12 @@ def check_epoch_event(core,epoch,record,digest,inventory,previous_inventory,evid
     core.require(type(evidence) is bytes and 0<len(evidence)<=MAX_EVIDENCE)
     files=core.parse_json(evidence)
     core.require(type(files) is dict)
-    blocked=set(charter["retiredSigningKeys"])|set(charter["retiredRecoveryKeys"])
+    prior=last.get("epochKeys")
+    core.require((prior is None)==(record["sequence"]==1))
+    retired=set(charter["retiredSigningKeys"])|set(charter["retiredRecoveryKeys"]) if prior is None else set(prior["retired"])
+    active=set() if prior is None else set(prior["active"])
+    reserved={} if prior is None else {role:set(keys) for role,keys in prior["reserved"].items()}
+    blocked=set(retired)
     roles={"current":record["signingPolicyHash"]}
     version=record["version"]
     if version=="3.0.0":roles["previous"]=record["previousSigningPolicyHash"]
@@ -264,6 +269,7 @@ def check_epoch_event(core,epoch,record,digest,inventory,previous_inventory,evid
         core.require(len(raw)<=limit)
         return raw
     core.require(core.sha(decode("publication.json",core.MAX_CHECKPOINT))==digest)
+    role_keys={}
     for role,expected in roles.items():
         raw=decode(role+"/policy.json",core.MAX_CHECKPOINT)
         core.require(core.sha(raw)==expected)
@@ -271,7 +277,44 @@ def check_epoch_event(core,epoch,record,digest,inventory,previous_inventory,evid
         keys=policy.get("signers") if type(policy) is dict else None
         core.require(type(keys) is list and len(keys)==3
                      and all(type(x) is str and re.fullmatch(r"[0-9A-F]{40}",x) for x in keys)
-                     and not set(keys).intersection(blocked))
+                     and len(set(keys))==3 and not set(keys).intersection(blocked))
+        role_keys[role]=set(keys)
+    current=role_keys["current"]
+    # Reserve emergency and successor fingerprints only for the exact
+    # registered mandate. Once abandoned, expired, revoked or consumed,
+    # unused fingerprints are retired; a new policy hash cannot reuse them.
+    old_reservations=set().union(*reserved.values()) if reserved else set()
+    activating=version in ("5.0.0","8.0.0")
+    if activating:
+        core.require(set(reserved)=={"emergency","successor"}
+                     and role_keys["emergency"]==reserved["emergency"]
+                     and current==reserved["successor"])
+        retired.update(active-current)
+        retired.update(old_reservations-current)
+        reserved={}
+    else:
+        core.require(not current.intersection(old_reservations))
+        if prior is not None:
+            if version=="3.0.0":
+                core.require(role_keys["previous"]==active)
+                retired.update(active-current)
+            else:
+                core.require(current==active)
+        keep=bool(reserved) and last["record"]["version"]!="4.0.0" and version not in ("3.0.0","4.0.0","6.0.0") and standing_status(last["standing"],record["sequence"]) in ("active","suspended")
+        if version=="7.0.0" and record["mandateAction"]=="revoke":keep=False
+        if not keep:
+            retired.update(old_reservations);reserved={}
+        if version in ("4.0.0","6.0.0"):
+            new_reserved={role:role_keys[role] for role in ("emergency","successor")}
+            combined=set().union(*new_reserved.values())
+            core.require(not combined.intersection(retired|current) and len(combined)==6)
+            reserved=new_reserved
+    core.require(not current.intersection(retired))
+    reserved_keys=set().union(*reserved.values()) if reserved else set()
+    # Prior/next governance roles cannot be moved into recovery custody.
+    # On a transition the prior active keys remain forbidden even before
+    # their retirement is accumulated.
+    recovery_blocked=blocked|retired|active|current|old_reservations|reserved_keys
     names={name for name in files if name.startswith("history/")}
     core.require(names=={"history/"+item+".json" for item in inventory})
     check=set(inventory)-set(previous_inventory)
@@ -279,6 +322,17 @@ def check_epoch_event(core,epoch,record,digest,inventory,previous_inventory,evid
     # fingerprints. Only its selected active head is checked at genesis.
     if record["sequence"]==1:check=set()
     check.add(record["custodyHead"])
+    # Accumulate custody retirements from the entire pinned inventory,
+    # including rejected branches; do not allow them into new signing roles.
+    custody_retired=set()
+    for item in inventory:
+        raw=decode("history/"+item+".json",256*1024)
+        core.require(core.sha(raw)==item)
+        custody=core.parse_json(raw)
+        keys=custody.get("retiredKeys") if type(custody) is dict else None
+        core.require(type(keys) is list and all(type(x) is str and re.fullmatch(r"[0-9A-F]{40}",x) for x in keys))
+        custody_retired.update(keys)
+    core.require(not (current|reserved_keys).intersection(custody_retired))
     for item in check:
         raw=decode("history/"+item+".json",256*1024)
         core.require(core.sha(raw)==item)
@@ -286,7 +340,11 @@ def check_epoch_event(core,epoch,record,digest,inventory,previous_inventory,evid
         keys=custody.get("keys") if type(custody) is dict else None
         core.require(type(keys) is list and len(keys)==3
                      and all(type(x) is str and re.fullmatch(r"[0-9A-F]{40}",x) for x in keys)
-                     and not set(keys).intersection(blocked))
+                     and not set(keys).intersection(recovery_blocked))
+        if item==record["custodyHead"]:
+            core.require(not set(keys).intersection(custody_retired))
+    retired.update(custody_retired)
+    return {"active":current,"reserved":reserved,"retired":retired}
 
 
 def read_current(core,conn,expected,checkpoint,policy,commitment):
@@ -307,7 +365,7 @@ def read_current(core,conn,expected,checkpoint,policy,commitment):
             row=conn.execute("SELECT evidence,evidence_hash FROM publication_evidence WHERE digest=?",(digest,)).fetchone()
             core.require(row is not None and type(row[0]) is bytes and core.sha(row[0])==row[1])
             evidence=row[0]
-        check_epoch_event(core,epoch,record,digest,inventory,last["inventory"],evidence)
+        epoch_keys=check_epoch_event(core,epoch,record,digest,inventory,last["inventory"],evidence,last)
         if last["record"] is None:
             core.require(record["version"]=="2.0.0")
         elif record["version"]=="3.0.0":
@@ -324,6 +382,7 @@ def read_current(core,conn,expected,checkpoint,policy,commitment):
         last={"sequence":sequence,"digest":digest,"record":record,"inventory":inventory,
               "policy":record["signingPolicyHash"],
               "priorPolicies":last["priorPolicies"] | {record["signingPolicyHash"]},"standing":standing}
+        if epoch is not None:last["epochKeys"]=epoch_keys
     core.require(last["digest"]==expected and (last["record"] is None or last["policy"]==policy))
     if epoch is not None:last["epoch"]=epoch["hash"]
     return last
@@ -382,7 +441,7 @@ def append_verified(core,path,expected,raw,digest,checkpoint,policy,lineage,comm
                          and (candidate["custodyHead"]!=last["record"]["custodyHead"]
                               or inventory!=last["inventory"]))
         next_standing(core,candidate,inventory,last,digest)
-        check_epoch_event(core,epoch_boundary(core,conn,checkpoint),candidate,digest,inventory,last["inventory"],evidence)
+        check_epoch_event(core,epoch_boundary(core,conn,checkpoint),candidate,digest,inventory,last["inventory"],evidence,last)
         conn.execute("INSERT INTO publications(sequence,digest,raw,inventory) VALUES(?,?,?,?)",
                      (candidate["sequence"],digest,raw,json.dumps(inventory,separators=(",",":"))))
         if evidence is not None:

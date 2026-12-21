@@ -693,3 +693,26 @@ of original convergence proofs; retain those alongside it. No export
 permission, release-registry migration, external activation, historical
 time proof or distributed freshness is implied. Subsequent signer-key
 retirement accumulation and integrated epoch release transport remain open.
+
+
+## Continuous epoch fingerprint retirement (candidate)
+
+Epoch structural replay deterministically derives active signing fingerprints,
+reserved emergency/successor fingerprints and cumulative retired fingerprints
+from exact retained policy and custody evidence. Normal succession retires
+removed primary signers (overlapping retained signers may continue).
+Emergency activation consumes the exact reservation, retires outgoing and
+unused emergency keys, and retains only the successor. Revoked, expired,
+superseded or abandoned mandates retire their unused reserved fingerprints;
+suspension retains the reservation but does not authorize activation.
+New policies cannot include retired fingerprints under a different hash.
+Selected/new recovery custody cannot contain prior, current or reserved
+governance fingerprints, and cumulative custody retirement across the
+pinned inventory is excluded from future active signing and selected recovery.
+The same deterministic checks run during append and portable epoch replay.
+Legacy non-epoch journals do not acquire this stronger lifecycle automatically.
+The profile is intentionally conservative: abandoned reservation keys must
+be replaced, and a selected key retired in any disclosed branch is refused.
+Only declared primary fingerprint equality is enforced; cross-primary/subkey
+alias detection, historical-time proof and independent authorization remain
+outstanding.
