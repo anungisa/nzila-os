@@ -1827,7 +1827,7 @@ def create_successor_witness(args,checkpoint):
                      and all(boundary[field]==selected[key] for field,key in (
                          ("selectedHistoryHash","historyHash"),("selectedRouteHash","routeHash"),
                          ("selectedPackageHash","packageHash"),("selectedPublicationHash","publicationHash"),
-                         ("selectedPolicyHash","signingPolicyHash")))
+                         ("selectedPolicyHash","signingPolicyHash"))))
         snapshot=SimpleNamespace(**{**vars(args),"witness":adjudication/"quarantined.sqlite"})
         rows,conflict=witness_snapshot(snapshot,checkpoint)
         retired=set();identities=()
