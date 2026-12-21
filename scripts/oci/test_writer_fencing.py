@@ -18,14 +18,14 @@ class FencingTests(unittest.TestCase):
     def setUpClass(cls):
         tmp=tempfile.TemporaryDirectory(prefix="oci-fencing-test-");cls.addClassCleanup(tmp.cleanup)
         cls.root=Path(tmp.name);cls.homes={}
-        for i in range(7):
+        for i in range(10):
             home=cls.root/("key%d"%i);home.mkdir(mode=0o700)
             cls.addClassCleanup(lambda h=home:subprocess.run(["gpgconf","--homedir",str(h),"--kill","all"],capture_output=True))
             cls.gpg(home,"--pinentry-mode","loopback","--passphrase","","--quick-generate-key",
                     "fence%d@example.invalid"%i,"rsa2048","sign","1d")
             key=next(l.split(":")[9] for l in cls.gpg(home,"--with-colons","--list-keys").decode().splitlines() if l.startswith("fpr:"))
             cls.homes[key]=home
-        cls.keys=sorted(cls.homes)[:6];cls.guard=sorted(cls.homes)[-1]
+        cls.keys=sorted(cls.homes)[:6];cls.guardians=sorted(cls.homes)[6:];cls.guard=cls.guardians[-1]
         cls.public=b"".join(cls.gpg(cls.homes[k],"--export",k) for k in cls.keys)
     @staticmethod
     def gpg(home,*args):
@@ -56,6 +56,30 @@ class FencingTests(unittest.TestCase):
         self.sink=self.dir/"guarded-sink.sqlite";f.initialize_sink(self.sink,self.policy)
         self.guard_store=self.dir/"reservation-authority.sqlite";f.initialize_reservation_authority(self.guard_store,self.policy)
         self.receipts={}
+    def threshold_guarded(self):
+        public=self.public+b"".join(self.gpg(self.homes[k],"--export",k) for k in self.guardians)
+        self.public_path.write_bytes(public)
+        self.config.update(version="3.0.0",reservationGuardians=self.guardians,reservationThreshold=3,publicKeysHash=core.sha(public))
+        self.config_path.write_bytes(core.json_bytes(self.config))
+        self.policy=f.load_config(SimpleNamespace(config=self.config_path,config_hash=core.sha(self.config_path.read_bytes()),public_keys=self.public_path),PIN)
+        for i,k in enumerate(self.voters):
+            path=self.dir/("threshold-voter%d.sqlite"%i);f.initialize_voter(path,self.policy,k);self.stores[k]=path
+        self.sink=self.dir/"threshold-sink.sqlite";f.initialize_sink(self.sink,self.policy)
+        self.guard_stores={}
+        for i,k in enumerate(self.guardians):
+            path=self.dir/("guardian%d.sqlite"%i);f.initialize_reservation_authority(path,self.policy,k);self.guard_stores[k]=path
+        self.receipts={}
+    def guardian_vote(self,path,writer_sig,voter,guardian):
+        self.counter+=1;dest=self.dir/("guardian-vote-%d.sig"%self.counter)
+        f.issue_guardian_vote(SimpleNamespace(proposal=path,proposal_hash=core.sha(path.read_bytes()),writer_signature=writer_sig,
+            voter=voter,guardian=guardian,chain=self.chain,reservation_store=self.guard_stores[guardian],
+            gpg_home=self.homes[guardian],destination=dest),self.policy)
+        return dest
+    def guardian_receipt(self,path,writer_sig,voter,votes):
+        self.counter+=1;dest=self.dir/("guardian-receipt-%d.json"%self.counter)
+        f.assemble_reservation(SimpleNamespace(proposal=path,proposal_hash=core.sha(path.read_bytes()),writer_signature=writer_sig,
+            voter=voter,chain=self.chain,guardian_vote=votes,destination=dest),self.policy)
+        return dest
     def reserve_external(self,path,writer_sig,key):
         self.counter+=1;dest=self.dir/("reservation-%d.json"%self.counter)
         f.issue_reservation(SimpleNamespace(proposal=path,proposal_hash=core.sha(path.read_bytes()),writer_signature=writer_sig,
@@ -76,14 +100,17 @@ class FencingTests(unittest.TestCase):
         return path,self.sign(path,writer)
     def vote(self,path,writer_sig,key):
         self.counter+=1;dest=self.dir/("vote-%d.sig"%self.counter)
-        reservation=self.reserve_external(path,writer_sig,key) if self.config["version"]=="2.0.0" else None
+        reservation=None
+        if self.config["version"]=="2.0.0":reservation=self.reserve_external(path,writer_sig,key)
+        if self.config["version"]=="3.0.0":
+            reservation=self.guardian_receipt(path,writer_sig,key,[self.guardian_vote(path,writer_sig,key,g) for g in self.guardians[:3]])
         f.issue_vote(SimpleNamespace(proposal=path,proposal_hash=core.sha(path.read_bytes()),writer_signature=writer_sig,
             voter_store=self.stores[key],voter=key,chain=self.chain,gpg_home=self.homes[key],destination=dest,reservation=reservation),self.policy)
         if reservation is not None:self.receipts[dest]=reservation
         return dest
     def certify(self,path,writer_sig,votes):
         self.counter+=1;cert=self.dir/("cert-%d.json"%self.counter)
-        reservations=[self.receipts[v] for v in votes] if self.config["version"]=="2.0.0" else None
+        reservations=[self.receipts[v] for v in votes] if self.config["version"] in ("2.0.0","3.0.0") else None
         f.assemble_certificate(SimpleNamespace(chain=self.chain,proposal=path,proposal_hash=core.sha(path.read_bytes()),
             writer_signature=writer_sig,vote=votes,reservation=reservations,destination=cert),self.policy)
         return cert
@@ -212,6 +239,57 @@ class FencingTests(unittest.TestCase):
             gpg_home=self.homes[self.voters[0]],destination=self.dir/"unguarded.sig")
         with self.assertRaises(ValueError):f.issue_vote(args,self.policy)
         self.assertFalse(args.destination.exists())
+
+
+    def test_threshold_guardians_end_to_end_handover(self):
+        self.threshold_guarded()
+        state,_=self.grant()
+        path,ws=self.propose(state,self.writers[1],"handover")
+        cert=self.certify(path,ws,[self.vote(path,ws,k) for k in self.voters[1:]])
+        state,result=self.commit(cert,state["head"])
+        self.assertEqual(state["term"],2);self.assertFalse(result["writeAuthorityGranted"])
+    def test_threshold_guardians_one_rollback_cannot_equivocate(self):
+        import shutil
+        self.threshold_guarded();voter=self.voters[0];guardian=self.guardians[0]
+        backup=self.dir/"guard-backup.sqlite";shutil.copyfile(self.guard_stores[guardian],backup)
+        a,sa=self.propose(f.initial(),self.writers[0],"handover")
+        b,sb=self.propose(f.initial(),self.writers[1],"handover")
+        av=[self.guardian_vote(a,sa,voter,g) for g in self.guardians[:3]]
+        self.guardian_receipt(a,sa,voter,av)
+        shutil.copyfile(backup,self.guard_stores[guardian])
+        bv=[self.guardian_vote(b,sb,voter,g) for g in (guardian,self.guardians[3])]
+        for g in self.guardians[1:3]:
+            with self.assertRaises(ValueError):self.guardian_vote(b,sb,voter,g)
+        with self.assertRaises(ValueError):self.guardian_receipt(b,sb,voter,bv)
+        with self.assertRaises(ValueError):self.guardian_receipt(b,sb,voter,[bv[0],bv[1],bv[0]])
+    def test_threshold_guardians_partition_and_mismatched_voter_refused(self):
+        self.threshold_guarded();voter=self.voters[0]
+        a,sa=self.propose(f.initial(),self.writers[0],"handover")
+        b,sb=self.propose(f.initial(),self.writers[1],"handover")
+        av=[self.guardian_vote(a,sa,voter,g) for g in self.guardians[:2]]
+        bv=[self.guardian_vote(b,sb,voter,g) for g in self.guardians[2:]]
+        with self.assertRaises(ValueError):self.guardian_receipt(a,sa,voter,av)
+        with self.assertRaises(ValueError):self.guardian_receipt(b,sb,voter,bv)
+        with self.assertRaises(ValueError):self.guardian_receipt(a,sa,self.voters[1],[av[0],av[1],bv[0]])
+    def test_threshold_guardians_config_and_legacy_receipt_refused(self):
+        self.threshold_guarded();voter=self.voters[0]
+        a,sa=self.propose(f.initial(),self.writers[0],"handover")
+        record=core.json_bytes(f.reservation_event(self.policy,voter,core.parse_json(a.read_bytes()),a.read_bytes()))
+        data=self.dir/"record.json";data.write_bytes(record)
+        proof=self.sign(data,self.guard)
+        legacy=core.json_bytes({"version":"1.0.0","reservation":f.encode(record),"signature":f.encode(proof.read_bytes())})
+        with self.assertRaises(ValueError):f.verify_reservation(legacy,self.policy,core.parse_json(a.read_bytes()),a.read_bytes(),voter)
+        self.config["reservationThreshold"]=2;self.config_path.write_bytes(core.json_bytes(self.config))
+        with self.assertRaises(ValueError):f.load_config(SimpleNamespace(config=self.config_path,
+            config_hash=core.sha(self.config_path.read_bytes()),public_keys=self.public_path),PIN)
+    def test_threshold_guardian_store_identity_and_unavailable_quorum(self):
+        self.threshold_guarded();voter=self.voters[0]
+        a,sa=self.propose(f.initial(),self.writers[0],"handover")
+        g=self.guardians[0]
+        with self.assertRaises(ValueError):f.reserve_external(self.guard_stores[g],self.policy,voter,self.chain,a.read_bytes(),sa.read_bytes(),self.guardians[1])
+        votes=[self.guardian_vote(a,sa,voter,k) for k in self.guardians[1:]]
+        receipt=self.guardian_receipt(a,sa,voter,votes)
+        self.assertEqual(f.verify_reservation(receipt.read_bytes(),self.policy,core.parse_json(a.read_bytes()),a.read_bytes()),voter)
 
 
 if __name__=="__main__":unittest.main()
