@@ -23,6 +23,7 @@ import {assertPrivateRestoreParent} from './lib/ue-private-restore-paths.mjs'
 import {storageHealth} from './development-storage-health.mjs'
 import {VIEW_CATALOG_QUERY} from './lib/union-eyes-view-catalog.mjs'
 import {requirePrivateQualificationEnvironment} from './lib/ue-private-qualification-environment.cjs'
+import {ORIGINAL_CATALOGUE_FILE_SHA256,ORIGINAL_PHYSICAL_SCOPE_SHA256,ORIGINAL_PHYSICAL_IDENTITIES_SHA256,ORIGINAL_PHYSICAL_GEOMETRY_QUERY_SHA256,originalPhysicalPredecessorScope,assertOriginalPhysicalGeometryIdentity} from './lib/union-eyes-original-physical-scope.mjs'
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),sha=(bytes:string|Buffer)=>createHash('sha256').update(bytes).digest('hex')
 const json=(file:string,value:unknown)=>writeFileSync(file,JSON.stringify(value,null,2)+'\n',{flag:'wx',mode:0o600})
 function privateBytes(file:string){assert.ok(path.isAbsolute(file)&&realpathSync(file)===file);const s=lstatSync(file);assert.ok(s.isFile()&&!s.isSymbolicLink()&&!(s.mode&0o077)&&s.size>0&&s.size<128*1024*1024);return readFileSync(file)}
@@ -38,7 +39,7 @@ async function main(){
  // expectations come solely from the immutable original source, never that
  // stale/missing current plan or a current installation.
  const codeInputs=['tooling/scripts/derive-ue-complete-predecessor-source.mts','tooling/scripts/lib/union-eyes-complete-predecessor-geometry.ts',
-  'tooling/scripts/lib/union-eyes-view-catalog.mjs','tooling/scripts/lib/union-eyes-table-geometry.ts','tooling/scripts/lib/ue-observed-forward-baseline.ts','tooling/scripts/lib/ue-managed-pg16-catalog.mjs',
+  'tooling/scripts/lib/union-eyes-view-catalog.mjs','tooling/scripts/lib/union-eyes-original-physical-scope.mjs','tooling/scripts/lib/union-eyes-original-physical-scope.d.mts','tooling/scripts/lib/union-eyes-table-geometry.ts','tooling/scripts/lib/ue-observed-forward-baseline.ts','tooling/scripts/lib/ue-managed-pg16-catalog.mjs',
   'tooling/scripts/lib/ue-guarded-postgres-dump.mjs','tooling/scripts/lib/ue-private-restore-paths.mjs','tooling/scripts/development-storage-health.mjs',
   'apps/union-eyes/scripts/bootstrap-v2/native-postgres-image.ts','apps/union-eyes/scripts/bootstrap-v2/catalog-normalization.ts',
   'apps/union-eyes/scripts/bootstrap-v2/source-schema-shape.ts','apps/union-eyes/scripts/lib/source-projection-memo.ts',
@@ -59,6 +60,8 @@ async function main(){
  assert.equal(baseline.metadataFileSha256,approved.metadataFileSha256);assert.equal(baseline.ledger.length,40);assert.deepEqual(baseline.bootstrap,approved.bootstrap)
  assert.deepEqual(Object.fromEntries(Object.entries(baseline.manifest.files).map(([name,value])=>[name,value.sha256])),approved.files)
  const catalog=baseline.catalog as UpgradeObject[]
+  assert.equal(baseline.manifest.files['expected-catalog.json'].sha256,ORIGINAL_CATALOGUE_FILE_SHA256)
+  const completeScope=originalPhysicalPredecessorScope(catalog)
  assert.deepEqual(catalog.filter(row=>row.kind==='relation'&&row.id.startsWith('user_management.')).map(row=>row.id).sort(),[...ORIGINAL_AUTH_PREDECESSOR_SCOPE])
  mkdirSync(out,{mode:0o700});json(path.join(out,'capacity-before.json'),capacity)
  const image=nativePostgres16Image(),name='ue-original-source-geometry-'+randomUUID(),owner=randomUUID(),mission='UE_ORIGINAL_SOURCE_PREDECESSOR_AUTHORING',started=Date.now()
@@ -119,9 +122,12 @@ async function main(){
    const publicRows=(await provider.query(tableGeometryCatalogQuery(original.scope))).rows
   assert.deepEqual(publicRows,original.tables,'PUBLISHED_PUBLIC_PREDECESSOR_REOBSERVATION_REQUIRED')
   stage='construct-complete-geometry'
-  const scope=[...original.scope,...ORIGINAL_AUTH_PREDECESSOR_SCOPE].sort(),combined=(await provider.query(tableGeometryCatalogQuery(scope))).rows
-  const construction:CompletePredecessorConstruction={schema:'UE_ACTUAL_ORIGINAL_SOURCE_COMPLETE_PREDECESSOR/1',classification:'ORIGINAL_SOURCE_CONSTRUCTION_ONLY_NOT_QUALIFICATION',
+   const scope=completeScope,query=tableGeometryCatalogQuery(scope)
+   assert.equal(sha(query),ORIGINAL_PHYSICAL_GEOMETRY_QUERY_SHA256)
+   const combined=(await provider.query(query)).rows,counts=assertOriginalPhysicalGeometryIdentity(scope,combined)
+   const construction:CompletePredecessorConstruction={schema:'UE_ACTUAL_ORIGINAL_SOURCE_COMPLETE_PREDECESSOR/2',classification:'ORIGINAL_SOURCE_CONSTRUCTION_ONLY_NOT_QUALIFICATION',
    originalPublicArtifactSha256:ORIGINAL_PUBLIC_PREDECESSOR_SHA256,originalPublicQuerySha256:original.querySha256,originalPublicRowsSha256:sha(JSON.stringify(original.tables)),image,
+    originalPhysicalScopeSha256:ORIGINAL_PHYSICAL_SCOPE_SHA256,originalPhysicalIdentitiesSha256:ORIGINAL_PHYSICAL_IDENTITIES_SHA256,originalPhysicalTables:counts.totalTables,
    originalApplicationSourceSha:'6a60c95c9de17e9343e0414bb51766afbc190054',archivedCatalogSha256:baseline.manifest.files['expected-catalog.json'].sha256,archivedSourceCatalogProofSha256:sha(JSON.stringify(catalogProof)),
    originalMetadataFileSha256:baseline.metadataFileSha256,originalBootstrapSha256:sha(JSON.stringify({contract_version:baseline.bootstrap.contract_version,source_digest:baseline.bootstrap.source_digest,catalog_digest:baseline.bootstrap.catalog_digest})),originalLedgerSha256:sha(JSON.stringify(baseline.ledger)),originalLedgerRows:40,
    businessRecordsRestored:false,currentSourceDdlExecuted:false,nativeQualificationClaimed:false,servedQualificationClaimed:false,providerQualificationClaimed:false,acceptance:'NOT_ASSERTED'}
@@ -135,8 +141,8 @@ async function main(){
   const actual=own();assert.ok(actual.State.Running&&!actual.State.OOMKilled)
   stage='publish-source-artifact'
   const bytes=Buffer.from(JSON.stringify(complete,null,2)+'\n');writeFileSync(path.join(out,path.basename(COMPLETE_PREDECESSOR_GEOMETRY_SOURCE_PATH)),bytes,{flag:'wx',mode:0o600})
-  json(path.join(out,'complete-predecessor-source-authoring-receipt.json'),{schema:'UE_ACTUAL_ORIGINAL_PREDECESSOR_SOURCE_AUTHORING/1',candidate,image,containerId,sourceBaselineManifestSha256:baseline.manifestSha256,toolSources,inputGitStatusSha256,inputGitDiffSha256,currentPlanRead:false,requiresCurrentSourcePlan:false,
-   originalPublicArtifactSha256:ORIGINAL_PUBLIC_PREDECESSOR_SHA256,combinedQuerySha256:complete.querySha256,originalPublicTables:96,originalAuthTables:11,totalTables:107,restoredLedgerRows:40,
+   json(path.join(out,'complete-predecessor-source-authoring-receipt.json'),{schema:'UE_ACTUAL_ORIGINAL_PREDECESSOR_SOURCE_AUTHORING/2',candidate,image,containerId,sourceBaselineManifestSha256:baseline.manifestSha256,toolSources,inputGitStatusSha256,inputGitDiffSha256,currentPlanRead:false,requiresCurrentSourcePlan:false,
+    originalPublicArtifactSha256:ORIGINAL_PUBLIC_PREDECESSOR_SHA256,combinedQuerySha256:complete.querySha256,publishedPublicTables:original.tables.length,...counts,originalPhysicalScopeSha256:ORIGINAL_PHYSICAL_SCOPE_SHA256,originalPhysicalIdentitiesSha256:ORIGINAL_PHYSICAL_IDENTITIES_SHA256,restoredLedgerRows:40,
    originalViewAbsence:{querySha256:sha(VIEW_CATALOG_QUERY),count:originalViews.length,rows:originalViews},
     generatedSourcePath:COMPLETE_PREDECESSOR_GEOMETRY_SOURCE_PATH,generatedSourceSha256:sha(bytes),classification:'ORIGINAL_SOURCE_CONSTRUCTION_ONLY_NOT_QUALIFICATION',
    nativeQualificationClaimed:false,servedQualificationClaimed:false,providerQualificationClaimed:false,acceptance:'NOT_ASSERTED',requiresSourcePlanRecollection:true})

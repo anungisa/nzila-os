@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest'
 import {
   TABLE_GEOMETRY_VERSION, tableGeometryCatalogQuery, tableGeometrySourceIdentity, tableGeometryViolations,
   projectManagedTableGeometry, type TableGeometry, type TableGeometrySourceArtifact,
-  type IndependentPredecessorGeometry, type ManagedGeometrySourceInputs, type ManagedInstalledProfileRecipe,
+  type IndependentPredecessorGeometry, type ManagedInstalledProfileRecipe,
 } from '../../../../tooling/scripts/lib/union-eyes-table-geometry'
 import {
   COMPANION_SOURCE_CONTEXT_VERSION, completeCompanionContextInputs, createManagedCompanionSourceContext,
@@ -24,6 +24,8 @@ import { managedCatalogMetadataReadStatement, isolatedForwardPurposeRoleSource, 
 import { projectCurrentCompilerSecurity } from '../../../../tooling/scripts/lib/union-eyes-current-security-contract'
 import { executeForwardUpgrade, type ForwardUpgradeBundle } from '../../../../tooling/scripts/lib/ue-v2-forward-upgrade-runtime'
 import type pg from 'pg'
+import {originalPredecessorValidatorFixture,originalPublicValidatorBytes} from './fixtures/original-predecessor-validator'
+import type {CompleteManagedGeometrySourceInputs} from '../../../../tooling/scripts/lib/union-eyes-complete-predecessor-geometry'
 
 const sha = (value: string) => createHash('sha256').update(value).digest('hex')
 const bytes = (value: unknown) => JSON.stringify(value, null, 2) + '\n'
@@ -58,20 +60,25 @@ function metadataPrivileges(): Record<string, unknown>[] {
     ledger_column_acl: ['id', 'hash', 'created_at'].map(column => ({ column, grantee: 'ue_v2_owner', grantor: 'uev2admin', privilege: 'SELECT', grantable: false })),
   }]
 }
-async function fixture() {
+async function fixture(projectionOnly=false) {
   const fresh: TableGeometrySourceArtifact = { version: TABLE_GEOMETRY_VERSION, postgresMajor: 16,
     ...await tableGeometrySourceIdentity(programmes, scope), tables: [row('profile_a', true), row('profile_b', true)] }
-  const baseline = { manifestSha256: 'b'.repeat(64), sourcePlanDigest: 'c'.repeat(64), schemaSqlSha256: 'd'.repeat(64), restoreSqlSha256: 'e'.repeat(64) }
-  const predecessor: IndependentPredecessorGeometry = { version: 'UE_INDEPENDENT_PREDECESSOR_TABLE_GEOMETRY_PG16/1', postgresMajor: 16,
+  let baseline = { manifestSha256: 'b'.repeat(64), sourcePlanDigest: 'c'.repeat(64), schemaSqlSha256: 'd'.repeat(64), restoreSqlSha256: 'e'.repeat(64) }
+  let predecessor: IndependentPredecessorGeometry = { version: 'UE_INDEPENDENT_PREDECESSOR_TABLE_GEOMETRY_PG16/1', postgresMajor: 16,
     sourceBaselineManifestSha256: baseline.manifestSha256, sourcePlanDigest: baseline.sourcePlanDigest, schemaSqlSha256: baseline.schemaSqlSha256,
     restoreSqlSha256: baseline.restoreSqlSha256, querySha256: sha(tableGeometryCatalogQuery(scope)), scope,
     tables: [row('profile_a', false), row('profile_b', false)],
     managedMetadataSource: { prefixSqlSha256: 'f'.repeat(64), querySha256: sha(CATALOG_INSTALLED_PROFILE_CATALOG_QUERY), privileges: metadataPrivileges() },
   }
-  const inputs: ManagedGeometrySourceInputs = { predecessor, predecessorSha256: sha(bytes(predecessor)), baseline,
+  if(!projectionOnly){predecessor=originalPredecessorValidatorFixture().complete;baseline={manifestSha256:predecessor.sourceBaselineManifestSha256,sourcePlanDigest:predecessor.sourcePlanDigest,schemaSqlSha256:predecessor.schemaSqlSha256,restoreSqlSha256:predecessor.restoreSqlSha256}}
+  const inputs: CompleteManagedGeometrySourceInputs = { predecessor, predecessorSha256: sha(bytes(predecessor)), baseline,
+    ...(!projectionOnly?{originalPublicArtifactBytes:originalPublicValidatorBytes,originalPublicArtifactSha256:sha(originalPublicValidatorBytes)}:{}),
     before: scope.flatMap(id => [{ kind: 'relation', id }, { kind: 'index', id: `${id}_legacy_lookup` }]),
     statements: scope.map(id => ({ phase: 'nullable-column', object: `${id}.new_value`, sql: `ALTER TABLE ${id} ADD COLUMN new_value text` })),
   }
+  // Pure two-table slot/index projection stays synthetic. Published proof tests
+  // use the full original source identity fixture and genuinely absent-before additions.
+  if(!projectionOnly){inputs.before=[];inputs.statements=scope.map((id,index)=>({phase:'create-table',object:id,sql:programmes[index]}))}
   const profile = projectManagedTableGeometry(fresh, inputs)
   const tables = scope.map(name => ({ name, columns: [{ name: 'id', type: 'uuid', notNull: true }, { name: 'new_value', type: 'text', notNull: false }, { name: 'legacy_value', type: 'text', notNull: false }] }))
   const policies = await policySourceInputs(programmes, scope, tables)
@@ -85,13 +92,14 @@ async function fixture() {
     freshGeometryArtifactSha256: context.geometryArtifactSha256, predecessorGeometryArtifactSha256: inputs.predecessorSha256,
     geometryInputs: { baseline, before: inputs.before, statements: inputs.statements.map(({ phase, object, sql }) => ({ phase, object, sqlSha256: sha(sql!) })) },
     managedGeometryArtifactSha256: sha(bytes(profile)), originalMetadata: { receiptDigest: '1'.repeat(64), metadataDigest: '2'.repeat(64), metadataSourceSha256: '3'.repeat(64), ledgerRows: 40 },
-    metadataPrivileges: metadataPrivileges(),
+    metadataPrivileges: projectionOnly?metadataPrivileges():structuredClone(predecessor.managedMetadataSource!.privileges),
   }
   const proof: InstalledCompanionSourceProof = { sourcePlanDigest: context.sourcePlanDigest, freshReceiptDigest: '4'.repeat(64), managed: {
     recipeArtifactBytes: bytes(recipe), recipeArtifactSha256: sha(bytes(recipe)), predecessorArtifactBytes: bytes(predecessor), predecessorArtifactSha256: inputs.predecessorSha256,
+    ...(!projectionOnly?{originalPublicArtifactBytes:originalPublicValidatorBytes,originalPublicArtifactSha256:sha(originalPublicValidatorBytes)}:{}),
     approvedOriginalSource: { ...baseline, receiptDigest: recipe.originalMetadata.receiptDigest, metadataSourceSha256: recipe.originalMetadata.metadataSourceSha256, ledgerRows: 40 },
   } }
-  const packaged = await attachInstalledCompanionSourceProof(context, proof)
+  const packaged = projectionOnly?context:await attachInstalledCompanionSourceProof(context, proof)
   return { fresh, predecessor, inputs, profile, context, recipe, proof, packaged }
 }
 function executor(proof: Record<string, unknown>) {
@@ -104,7 +112,7 @@ function executor(proof: Record<string, unknown>) {
 const managedProof = () => ({ version: 'UE_FIXED_INSTALLED_SOURCE_PROOF/1', target, receiptRows: 1, receiptDigest: '1'.repeat(64), ledgerPresent: true, ledgerRows: 40, metadataDigest: '2'.repeat(64) })
 
 it('projects one complete managed profile from source slots, exact ADD order and independently declared retained indexes', async () => {
-  const f = await fixture()
+  const f = await fixture(true)
   for (const table of f.profile.tables) {
     expect(table.columns.map(column => [column.name, column.ordinal])).toEqual([['id', 1], ['legacy_value', 2], ['new_value', 3]])
     expect(table.indexes).toHaveLength(2)
@@ -113,7 +121,7 @@ it('projects one complete managed profile from source slots, exact ADD order and
   expect(tableGeometryViolations(f.profile.tables, f.fresh.tables, scope)).not.toEqual([])
 })
 it('retains strict ordinal/index/type/default/nullability/collation/dropped-slot comparisons', async () => {
-  const f = await fixture()
+  const f = await fixture(true)
   const mutations: Array<(row: TableGeometry) => void> = [
     row => { row.columns[1].ordinal = 77 }, row => { row.indexes.pop() },
     row => { row.indexes.push({ name: 'public.unregistered_index', method: 'btree' }) },
@@ -127,7 +135,7 @@ it('retains strict ordinal/index/type/default/nullability/collation/dropped-slot
   }
 })
 it('rejects unknown predecessor provenance, missing old geometry, duplicate ADD order and unregistered retention', async () => {
-  const f = await fixture()
+  const f = await fixture(true)
   const wrong = structuredClone(f.inputs); wrong.baseline.schemaSqlSha256 = '0'.repeat(64)
   expect(() => projectManagedTableGeometry(f.fresh, wrong)).toThrow('PROVENANCE_DRIFT')
   const absent = structuredClone(f.inputs); absent.predecessor.tables.pop()
@@ -152,7 +160,7 @@ it('selects managed source only through exact original receipt/all40 metadata an
   expect(context.geometryArtifactSha256).toBe(f.recipe.managedGeometryArtifactSha256)
   await revalidateInstalledCompanionSource(selection, execute)
   expect(() => installedCompanionSourceContext(structuredClone(selection))).toThrow('OPAQUE_INSTALLED_SOURCE_SELECTION_REQUIRED')
-  const mixed = structuredClone(f.profile.tables); mixed[1] = f.fresh.tables[1]
+  const mixed = structuredClone(f.profile.tables); mixed[1].columns[0].ordinal=77
   expect(await completeCompanionGeometryViolations(context, scope, async () => mixed as unknown as Record<string, unknown>[])).not.toEqual([])
 })
 it('refuses missing/forged receipts, unknown or changed history and fresh/managed metadata mixtures', async () => {

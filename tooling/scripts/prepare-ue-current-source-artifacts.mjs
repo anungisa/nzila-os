@@ -8,6 +8,7 @@ import path from 'node:path'
 import { COMPLETE_PREDECESSOR_SOURCE_PATH, CURRENT_SOURCE_ASSET_PATHS, SOURCE_ARTIFACT_PATHS, SOURCE_PLAN_PATH, assertSourceArtifactChanges, sourceArtifactReceipt } from './lib/ue-source-artifact-contract.mjs'
 import { requirePrivateQualificationEnvironment } from './lib/ue-private-qualification-environment.cjs'
 import { VIEW_CATALOG_QUERY } from './lib/union-eyes-view-catalog.mjs'
+import { assertOriginalPhysicalSourceReceipt } from './lib/union-eyes-original-physical-scope.mjs'
 
 requirePrivateQualificationEnvironment(process.env)
 const args = process.argv.slice(2)
@@ -48,7 +49,7 @@ const authorOriginalPredecessor = (id, directory) => {
     return readFileSync(file)
   }
   const receipt = JSON.parse(readPrivate('complete-predecessor-source-authoring-receipt.json'))
-  assert.equal(receipt.schema, 'UE_ACTUAL_ORIGINAL_PREDECESSOR_SOURCE_AUTHORING/1')
+  assert.equal(receipt.schema, 'UE_ACTUAL_ORIGINAL_PREDECESSOR_SOURCE_AUTHORING/2')
   assert.equal(receipt.candidate, candidate); assert.equal(receipt.classification, 'ORIGINAL_SOURCE_CONSTRUCTION_ONLY_NOT_QUALIFICATION')
   for (const key of ['nativeQualificationClaimed', 'servedQualificationClaimed', 'providerQualificationClaimed']) assert.equal(receipt[key], false)
   assert.equal(receipt.acceptance, 'NOT_ASSERTED'); assert.equal(receipt.generatedSourcePath, COMPLETE_PREDECESSOR_SOURCE_PATH)
@@ -57,6 +58,7 @@ const authorOriginalPredecessor = (id, directory) => {
   assert.equal(cleanup.exactContainerId, receipt.containerId); assert.equal(cleanup.ownedLabelsVerified, true); assert.equal(cleanup.removed, true)
   const bytes = readPrivate(path.basename(COMPLETE_PREDECESSOR_SOURCE_PATH))
   assert.equal(createHash('sha256').update(bytes).digest('hex'), receipt.generatedSourceSha256)
+  assertOriginalPhysicalSourceReceipt(receipt, JSON.parse(bytes.toString('utf8')))
   const target = path.join(root, COMPLETE_PREDECESSOR_SOURCE_PATH), temporary = target + '.source-authoring'
   assert.equal(realpathSync(path.dirname(target)), path.dirname(target))
   if (existsSync(target)) { assert.ok(lstatSync(target).isFile() && !lstatSync(target).isSymbolicLink()); assert.equal(realpathSync(target), target) }

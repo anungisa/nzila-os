@@ -15,16 +15,18 @@ const manifestPath=path.join(app,'e2e/helpers/served-phase-manifest.json'),manif
 const manifest=JSON.parse(manifestText) as {schema:string;phases:Record<string,ServedPhase>}
 const sha=(text:string|Buffer)=>createHash('sha256').update(text).digest('hex')
 const git=(...args:string[])=>execFileSync('git',['--no-optional-locks','-c','core.checkStat=minimal','-c','core.trustctime=false','-c','core.fsmonitor=false',...args],{cwd:repo,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim()
-async function main(){
+export async function runOwnedServedPhase(mode:string,phaseId:string){
  requirePrivateC01Environment(process.env)
- const[mode,phaseId,...extra]=process.argv.slice(2),phase=manifest.phases[phaseId]
- if(extra.length||!['--list','--run-owned'].includes(mode)||!phase)throw Error('Use --list|--run-owned <source-owned phaseId>')
+ const phase=manifest.phases[phaseId]
+ if(!['--list','--run-owned'].includes(mode)||!phase)throw Error('Use --list|--run-owned <source-owned phaseId>')
  const selection:string[]=servedPhaseSelection(phase),environment={...phase.env}
  if(mode==='--list'){
   const state=realpathSync(mkdtempSync(path.join(tmpdir(),'ue-qualified-source-collection-')))
-  try{const result=await runPrivateQualifiedPhase({state,candidate:git('rev-parse','HEAD'),phaseId,mode:'COLLECT',environment:{...process.env,...environment}})
-   process.stdout.write(JSON.stringify({phaseId,mode:'SOURCE_COLLECTION_ONLY',status:result.valid?'COLLECTED':'FAILED',report:result.report})+'\n');process.exitCode=result.valid?0:1
-  }finally{rmSync(state,{recursive:true,force:true})}return
+  const collectionEnvironment:NodeJS.ProcessEnv={...process.env,...environment}
+  for(const name of Object.keys(collectionEnvironment))if(name.startsWith('PG')||name.startsWith('UE_NATIVE_')||['DATABASE_URL','SYSTEM_DATABASE_URL','AUTH_DATABASE_URL','AUTH_SYSTEM_DATABASE_URL','UE_AUTHORITY_COMBINED_URL','UE_CENSUS_URL','UE_AUTHORITY_PG_URL'].includes(name))delete collectionEnvironment[name]
+  try{const result=await runPrivateQualifiedPhase({state,candidate:git('rev-parse','HEAD'),phaseId,mode:'COLLECT',environment:collectionEnvironment})
+   return {phaseId,mode:'SOURCE_COLLECTION_ONLY',status:result.valid?'COLLECTED':'FAILED',report:result.report}
+  }finally{rmSync(state,{recursive:true,force:true})}
  }
  if(process.env.QA_TEST_ENV!=='true'||process.env.UE_ENVIRONMENT!=='local'||process.env.UE_CANONICAL_BOOTSTRAP_V2!=='1')throw Error('Admitted owned canonical local runtime required')
  const state=process.env.UE_RUNTIME_STATE_DIR;if(!state||!path.isAbsolute(state))throw Error('Explicit private owned runtime state directory required')
@@ -61,6 +63,13 @@ async function main(){
  const admission=evaluateServedPhaseAdmission({receipt,sourceSha,manifestText,manifestSha256:sha(manifestText),phaseId,resultsSha256:sha(resultsText),report:JSON.parse(resultsText)})
  if(admission.problems.length)throw Error('Phase evidence not admitted: '+admission.problems.join('; '))
  if(git('rev-parse','HEAD')!==sourceSha||git('status','--porcelain','--untracked-files=all'))throw Error('Candidate changed during execution')
- process.stdout.write(JSON.stringify({phaseId,sourceSha,reportPath,receiptPath,receiptSha256:sha(readFileSync(receiptPath)),qualification:'SERVED_SOURCE_COHORT_ONLY',acceptance:'NOT_ASSERTED'})+'\n')
+ return {phaseId,sourceSha,reportPath,receiptPath,receiptSha256:sha(readFileSync(receiptPath)),qualification:'SERVED_SOURCE_COHORT_ONLY',acceptance:'NOT_ASSERTED'}
 }
-void main().catch(()=>{process.stderr.write('QUALIFIED_SERVED_PHASE_REFUSED_OR_FAILED_PRIVATE_DIAGNOSTICS_RETAINED\n');process.exitCode=1})
+async function main(){
+ const[mode,phaseId,...extra]=process.argv.slice(2)
+ if(extra.length)throw Error('Unexpected phase arguments')
+ const result=await runOwnedServedPhase(mode,phaseId)
+ process.stdout.write(JSON.stringify(result)+'\n')
+ if('status'in result&&result.status!=='COLLECTED')process.exitCode=1
+}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))void main().catch(()=>{process.stderr.write('QUALIFIED_SERVED_PHASE_REFUSED_OR_FAILED_PRIVATE_DIAGNOSTICS_RETAINED\n');process.exitCode=1})

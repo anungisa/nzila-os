@@ -39,7 +39,7 @@ const builtinTypes = new Set([
   'jsonb',
   'inet',
 ])
-function columnType(value: ParseNode) {
+export function columnType(value: ParseNode) {
   const result = clean(value),
     parts = names(result.names)
   if (parts[0] === 'pg_catalog' && parts.length === 2 && builtinTypes.has(parts[1]))

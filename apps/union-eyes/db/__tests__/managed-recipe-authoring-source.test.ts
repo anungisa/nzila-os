@@ -22,8 +22,9 @@ vi.mock('../../../../tooling/scripts/lib/union-eyes-current-security-programs',(
 import {createManagedInstalledProfileSourceRecipe,prepareCanonicalManagedForwardSource,bindCanonicalManagedForwardSource,currentAdmissionObservationQueries,CURRENT_ADMISSION_SOURCE_VERSION,CURRENT_ADMISSION_SOURCE_PATH,MANAGED_PROVENANCE_SOURCE_PATH,type ManagedForwardSourceContext} from '../../../../tooling/scripts/lib/union-eyes-current-admission-source'
 import {COMPANION_SOURCE_CONTEXT_VERSION,completeCompanionContextInputs,attachInstalledCompanionSourceProof,type CompleteCompanionSourceContext,type InstalledCompanionSourceProof} from '../../../../tooling/scripts/lib/union-eyes-companion-source-context'
 import {policySourceInputs,CURRENT_POLICY_SOURCE_VERSION} from '../../../../tooling/scripts/lib/union-eyes-policy-source-contract'
-import {TABLE_GEOMETRY_VERSION,tableGeometrySourceIdentity,projectManagedTableGeometry,PREDECESSOR_GEOMETRY_SOURCE_PATH,MANAGED_INSTALLED_PROFILE_SOURCE_PATH,type TableGeometry,type TableGeometrySourceArtifact,type IndependentPredecessorGeometry,type ManagedGeometrySourceInputs,type ManagedInstalledProfileRecipe} from '../../../../tooling/scripts/lib/union-eyes-table-geometry'
-import {originalPublicPredecessor,ORIGINAL_METADATA_READ_PREFIX_SQL,ORIGINAL_PUBLIC_PREDECESSOR_SHA256} from '../../../../tooling/scripts/lib/union-eyes-complete-predecessor-geometry'
+import {TABLE_GEOMETRY_VERSION,tableGeometrySourceIdentity,projectManagedTableGeometry,PREDECESSOR_GEOMETRY_SOURCE_PATH,MANAGED_INSTALLED_PROFILE_SOURCE_PATH,type TableGeometry,type TableGeometrySourceArtifact,type IndependentPredecessorGeometry,type ManagedInstalledProfileRecipe} from '../../../../tooling/scripts/lib/union-eyes-table-geometry'
+import {originalPublicPredecessor,ORIGINAL_METADATA_READ_PREFIX_SQL,ORIGINAL_PUBLIC_PREDECESSOR_SHA256,COMPLETE_PREDECESSOR_GEOMETRY_SOURCE_PATH,type CompleteManagedGeometrySourceInputs} from '../../../../tooling/scripts/lib/union-eyes-complete-predecessor-geometry'
+import {originalPredecessorValidatorFixture} from './fixtures/original-predecessor-validator'
 const sha = (value: string) => createHash('sha256').update(value).digest('hex')
 const bytes = (value: unknown) => JSON.stringify(value, null, 2) + '\n'
 const scope = ['public.profile_a', 'public.profile_b']
@@ -50,10 +51,11 @@ const publicPredecessor = originalPublicPredecessor(publicPredecessorBytes)
 async function geometryFixture() {
   const fresh: TableGeometrySourceArtifact = { version: TABLE_GEOMETRY_VERSION, postgresMajor: 16,
     ...await tableGeometrySourceIdentity(programmes, scope), tables: [row('profile_a', true), row('profile_b', true)] }
-  const predecessor: IndependentPredecessorGeometry = structuredClone(publicPredecessor)
+  const predecessor: IndependentPredecessorGeometry = originalPredecessorValidatorFixture().complete
   const baseline = { manifestSha256: predecessor.sourceBaselineManifestSha256, sourcePlanDigest: predecessor.sourcePlanDigest,
     schemaSqlSha256: predecessor.schemaSqlSha256, restoreSqlSha256: predecessor.restoreSqlSha256 }
-  const inputs: ManagedGeometrySourceInputs = { predecessor, predecessorSha256: sha(publicPredecessorBytes), baseline,
+  const inputs: CompleteManagedGeometrySourceInputs = { predecessor, predecessorSha256: sha(bytes(predecessor)), baseline,
+    originalPublicArtifactBytes:publicPredecessorBytes,originalPublicArtifactSha256:sha(publicPredecessorBytes),
     before: [], statements: scope.map((id, index) => ({ phase: 'create-table', object: id, sql: programmes[index] })),
   }
   const profile = projectManagedTableGeometry(fresh, inputs)
@@ -72,7 +74,8 @@ async function geometryFixture() {
     metadataPrivileges: predecessor.managedMetadataSource!.privileges,
   }
   const proof: InstalledCompanionSourceProof = { sourcePlanDigest: context.sourcePlanDigest, freshReceiptDigest: '4'.repeat(64), managed: {
-    recipeArtifactBytes: bytes(recipe), recipeArtifactSha256: sha(bytes(recipe)), predecessorArtifactBytes: publicPredecessorBytes, predecessorArtifactSha256: inputs.predecessorSha256,
+    recipeArtifactBytes: bytes(recipe), recipeArtifactSha256: sha(bytes(recipe)), predecessorArtifactBytes: bytes(predecessor), predecessorArtifactSha256: inputs.predecessorSha256,
+    originalPublicArtifactBytes:publicPredecessorBytes,originalPublicArtifactSha256:sha(publicPredecessorBytes),
     approvedOriginalSource: { ...baseline, receiptDigest: recipe.originalMetadata.receiptDigest, metadataSourceSha256: recipe.originalMetadata.metadataSourceSha256, ledgerRows: 40 },
   } }
   const packaged = await attachInstalledCompanionSourceProof(context, proof)
@@ -89,7 +92,7 @@ async function sourceFixture(stale:string|null){
  state.fresh=g.context;state.producer={sourcePrograms:programmes,physicalProgrammes:programmes,policyTables:scope,functions:[],requiredPhysicalTriggers:[]}
  const plan={tables:g.context.tables,sourceCommitments:{}} as unknown as V2Plan
  const asset={version:CURRENT_ADMISSION_SOURCE_VERSION,postgresMajor:16,inputs:await completeCompanionContextInputs(plan,programmes,programmes,scope),scope:{tables:scope,functions:[],triggers:[]},catalogue:state.target,observations:currentAdmissionObservationQueries(scope).map(q=>({...q,rows:[]}))}
- state.files.set(CURRENT_ADMISSION_SOURCE_PATH,bytes(asset));state.files.set(PREDECESSOR_GEOMETRY_SOURCE_PATH,publicPredecessorBytes);state.files.set(MANAGED_PROVENANCE_SOURCE_PATH,bytes({version:'UE_REVIEWED_MANAGED_CURRENT_PROVENANCE/1',ledgerRows:40,applicationSourceSha:'a'.repeat(40),artifactManifestSha256:'b'.repeat(64),sourcePlanFileSha256:'c'.repeat(64),sourcePlanDigest:original.sourcePlanDigest,metadataFileSha256:'3'.repeat(64),files:Object.fromEntries(Object.entries(oldFiles).map(([name,file])=>[name,file.sha256])),bootstrap:receipt}))
+  state.files.set(CURRENT_ADMISSION_SOURCE_PATH,bytes(asset));state.files.set(PREDECESSOR_GEOMETRY_SOURCE_PATH,publicPredecessorBytes);state.files.set(COMPLETE_PREDECESSOR_GEOMETRY_SOURCE_PATH,bytes(g.predecessor));state.files.set(MANAGED_PROVENANCE_SOURCE_PATH,bytes({version:'UE_REVIEWED_MANAGED_CURRENT_PROVENANCE/1',ledgerRows:40,applicationSourceSha:'a'.repeat(40),artifactManifestSha256:'b'.repeat(64),sourcePlanFileSha256:'c'.repeat(64),sourcePlanDigest:original.sourcePlanDigest,metadataFileSha256:'3'.repeat(64),files:Object.fromEntries(Object.entries(oldFiles).map(([name,file])=>[name,file.sha256])),bootstrap:receipt}))
  if(stale!==null)state.files.set(MANAGED_INSTALLED_PROFILE_SOURCE_PATH,stale)
  for(const [name,data] of state.files)plan.sourceCommitments[name]=sha(data)
  state.fresh={...g.context,sourcePlanDigest:sha(JSON.stringify(plan))}

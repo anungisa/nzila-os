@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto'
 import {isDeepStrictEqual} from 'node:util'
 import {nativePostgres16Image} from '../../../apps/union-eyes/scripts/bootstrap-v2/native-postgres-image'
 import {tableGeometryCatalogQuery,tableGeometryViolations,type IndependentPredecessorGeometry,type ManagedGeometrySourceInputs,type TableGeometry} from './union-eyes-table-geometry'
+import {ORIGINAL_CATALOGUE_FILE_SHA256,ORIGINAL_PHYSICAL_SCOPE_SHA256,ORIGINAL_PHYSICAL_IDENTITIES_SHA256,ORIGINAL_PHYSICAL_GEOMETRY_QUERY_SHA256,assertOriginalPhysicalGeometryIdentity} from './union-eyes-original-physical-scope.mjs'
 export const COMPLETE_PREDECESSOR_GEOMETRY_SOURCE_PATH='apps/union-eyes/db/auth/managed-complete-predecessor-table-geometry-contract.json'
 export const ORIGINAL_PUBLIC_PREDECESSOR_SHA256='9628f2db1f176a8f73344d195e3d309ec4e4d25d2e53d7ec53dec38d9fba6c39'
 /** Exact already-published predecessor metadata-read prefix; no current DDL. */
@@ -12,11 +13,14 @@ export const ORIGINAL_METADATA_READ_PREFIX_SQL='GRANT USAGE ON SCHEMA "drizzle" 
 export const ORIGINAL_AUTH_PREDECESSOR_SCOPE=Object.freeze(['auth_audit_log','invites','magic_links','mfa_challenges','mfa_totp','oauth_providers','org_auth_policies','organization_users','password_reset_tokens','user_sessions','users'].map(table=>'user_management.'+table).sort())
 const sha=(value:string|Buffer)=>createHash('sha256').update(value).digest('hex')
 export interface CompletePredecessorConstruction {
- schema:'UE_ACTUAL_ORIGINAL_SOURCE_COMPLETE_PREDECESSOR/1'
+ schema:'UE_ACTUAL_ORIGINAL_SOURCE_COMPLETE_PREDECESSOR/2'
  classification:'ORIGINAL_SOURCE_CONSTRUCTION_ONLY_NOT_QUALIFICATION'
  originalPublicArtifactSha256:string
  originalPublicQuerySha256:string
  originalPublicRowsSha256:string
+ originalPhysicalScopeSha256:string
+ originalPhysicalIdentitiesSha256:string
+ originalPhysicalTables:number
  image:string
  originalApplicationSourceSha:'6a60c95c9de17e9343e0414bb51766afbc190054'
  archivedCatalogSha256:string
@@ -45,21 +49,27 @@ export function originalPublicPredecessor(bytes:string|Buffer){
 }
 /** A source artifact cannot substitute fresh-current rows for old auth tables. */
 export function assertCompletePredecessorGeometry(value:CompleteIndependentPredecessorGeometry,publicBytes:string|Buffer,requiredScope:readonly string[]=[]){
- const original=originalPublicPredecessor(publicBytes),scope=[...original.scope,...ORIGINAL_AUTH_PREDECESSOR_SCOPE].sort()
+ const original=originalPublicPredecessor(publicBytes),scope=value.scope
+ assert.ok(requiredScope.every(name=>/^(public|user_management)\.[a-z_][a-z0-9_]*$/.test(name)),'QUALIFIED_ORIGINAL_SOURCE_SCOPE_REQUIRED')
+ const counts=assertOriginalPhysicalGeometryIdentity(scope,value.tables)
  for(const key of ['version','postgresMajor','sourceBaselineManifestSha256','sourcePlanDigest','schemaSqlSha256','restoreSqlSha256'] as const)
   assert.equal(value[key],original[key],'EXACT_ORIGINAL_PREDECESSOR_PROVENANCE_REQUIRED')
- assert.deepEqual(value.scope,scope,'COMPLETE_ORIGINAL_PUBLIC_AND_AUTH_SCOPE_REQUIRED')
  assert.ok(requiredScope.filter(name=>name.startsWith('user_management.')).every(name=>scope.includes(name)),'REQUESTED_AUTH_SCOPE_OUTSIDE_ORIGINAL_SOURCE')
  assert.equal(value.querySha256,sha(tableGeometryCatalogQuery(scope)),'ACTUAL_COMBINED_ORIGINAL_QUERY_REQUIRED')
+ assert.equal(value.querySha256,ORIGINAL_PHYSICAL_GEOMETRY_QUERY_SHA256,'EXACT_ORIGINAL_PHYSICAL_QUERY_REQUIRED')
  assert.equal(tableGeometryViolations(value.tables,value.tables,scope).length,0,'COMPLETE_ORIGINAL_TABLE_POPULATION_REQUIRED')
- assert.deepEqual(value.tables.filter(row=>row.schema==='public'),original.tables,'IMMUTABLE_PUBLIC_PREDECESSOR_ROWS_REQUIRED')
+ assert.deepEqual(value.tables.filter(row=>original.scope.includes(row.schema+'.'+row.table)),original.tables,'IMMUTABLE_PUBLIC_PREDECESSOR_ROWS_REQUIRED')
+ assert.deepEqual(scope.filter(name=>name.startsWith('user_management.')),[...ORIGINAL_AUTH_PREDECESSOR_SCOPE],'EXACT_ORIGINAL_AUTH_SCOPE_REQUIRED')
  assert.deepEqual(value.managedMetadataSource,original.managedMetadataSource,'EXACT_ORIGINAL_METADATA_SOURCE_REQUIRED')
  const c=value.construction
- assert.ok(c&&c.schema==='UE_ACTUAL_ORIGINAL_SOURCE_COMPLETE_PREDECESSOR/1'&&c.classification==='ORIGINAL_SOURCE_CONSTRUCTION_ONLY_NOT_QUALIFICATION')
+ assert.ok(c&&c.schema==='UE_ACTUAL_ORIGINAL_SOURCE_COMPLETE_PREDECESSOR/2'&&c.classification==='ORIGINAL_SOURCE_CONSTRUCTION_ONLY_NOT_QUALIFICATION')
  assert.equal(c.originalPublicArtifactSha256,ORIGINAL_PUBLIC_PREDECESSOR_SHA256)
  assert.equal(c.originalPublicQuerySha256,original.querySha256);assert.equal(c.originalPublicRowsSha256,sha(JSON.stringify(original.tables)))
  assert.equal(c.image,nativePostgres16Image('x64'));assert.equal(c.originalApplicationSourceSha,'6a60c95c9de17e9343e0414bb51766afbc190054')
- assert.equal(c.archivedCatalogSha256,'eea17405f39d8e2ff7ff617b27bbfbd6a9b0ead2df64949a6dde45274a1c1bbb')
+ assert.equal(c.archivedCatalogSha256,ORIGINAL_CATALOGUE_FILE_SHA256)
+ assert.equal(c.originalPhysicalScopeSha256,ORIGINAL_PHYSICAL_SCOPE_SHA256)
+ assert.equal(c.originalPhysicalIdentitiesSha256,ORIGINAL_PHYSICAL_IDENTITIES_SHA256)
+ assert.equal(c.originalPhysicalTables,counts.totalTables)
  assert.equal(c.originalMetadataFileSha256,'b2b68ee7233be6c3ea1b268c457731b8493e9a09e02d6258f74a8244b4f155c6')
  assert.equal(c.originalBootstrapSha256,'89dc4e1f31622b387b674cb2325c595592e347261811f4cd63dc77cab4fcc772')
  for(const key of ['archivedCatalogSha256','archivedSourceCatalogProofSha256','originalMetadataFileSha256','originalBootstrapSha256','originalLedgerSha256'] as const)assert.match(c[key],/^[a-f0-9]{64}$/)
@@ -71,18 +81,24 @@ export function assertCompletePredecessorGeometry(value:CompleteIndependentPrede
 /** Called only after the author reobserves the full original restored source.
  * Every published public row must match; no per-table fallback is allowed. */
 export function mergeCompletePredecessorGeometry(publicBytes:string|Buffer,observed:readonly TableGeometry[],construction:CompletePredecessorConstruction){
- const original=originalPublicPredecessor(publicBytes),scope=[...original.scope,...ORIGINAL_AUTH_PREDECESSOR_SCOPE].sort()
+ const original=originalPublicPredecessor(publicBytes),scope=observed.map(row=>row.schema+'.'+row.table)
+ assertOriginalPhysicalGeometryIdentity(scope,observed)
  assert.equal(tableGeometryViolations(observed,observed,scope).length,0,'ACTUAL_COMPLETE_ORIGINAL_GEOMETRY_REQUIRED')
- assert.ok(isDeepStrictEqual(observed.filter(row=>row.schema==='public'),original.tables),'REOBSERVED_ORIGINAL_PUBLIC_GEOMETRY_DRIFT')
+ assert.ok(isDeepStrictEqual(observed.filter(row=>original.scope.includes(row.schema+'.'+row.table)),original.tables),'REOBSERVED_ORIGINAL_PUBLIC_GEOMETRY_DRIFT')
  const complete:CompleteIndependentPredecessorGeometry={...original,scope,querySha256:sha(tableGeometryCatalogQuery(scope)),
-  tables:[...structuredClone(original.tables),...structuredClone(observed.filter(row=>row.schema==='user_management'))],construction}
+  tables:structuredClone([...observed]),construction}
  return assertCompletePredecessorGeometry(complete,publicBytes)
 }
 
 
 export type CompleteManagedGeometrySourceInputs=ManagedGeometrySourceInputs&{originalPublicArtifactBytes?:string;originalPublicArtifactSha256?:string}
 export function assertManagedPredecessorForScope(inputs:CompleteManagedGeometrySourceInputs,scope:readonly string[]){
- if(!scope.some(name=>name.startsWith('user_management.')))return
+ const predecessorBytes=JSON.stringify(inputs.predecessor,null,2)+'\n'
+ if(sha(predecessorBytes)===ORIGINAL_PUBLIC_PREDECESSOR_SHA256){
+  const original=originalPublicPredecessor(predecessorBytes)
+  if(scope.every(name=>original.scope.includes(name)))return
+  throw Error('COMMITTED_COMPLETE_ORIGINAL_PREDECESSOR_REQUIRED')
+ }
  assert.ok(inputs.originalPublicArtifactBytes,'COMMITTED_ORIGINAL_PUBLIC_PREDECESSOR_REQUIRED')
  assert.equal(inputs.originalPublicArtifactSha256,ORIGINAL_PUBLIC_PREDECESSOR_SHA256)
  assert.equal(sha(inputs.originalPublicArtifactBytes),inputs.originalPublicArtifactSha256)
@@ -93,7 +109,8 @@ export function assertManagedPredecessorForScope(inputs:CompleteManagedGeometryS
  * the incomplete old public profile or to a fresh-current table. */
 export function selectCompletePredecessorSource(publicBytes:string,completeBytes:string|undefined,scope:readonly string[]){
  const original=originalPublicPredecessor(publicBytes)
- if(!scope.some(name=>name.startsWith('user_management.')))return {artifact:original,bytes:publicBytes,sha256:sha(publicBytes)}
+ assert.ok(scope.every(name=>/^(public|user_management)\.[a-z_][a-z0-9_]*$/.test(name)),'QUALIFIED_ORIGINAL_SOURCE_SCOPE_REQUIRED')
+ if(scope.every(name=>original.scope.includes(name)))return {artifact:original,bytes:publicBytes,sha256:sha(publicBytes)}
  assert.ok(completeBytes,'COMMITTED_COMPLETE_ORIGINAL_PREDECESSOR_REQUIRED')
  const artifact=assertCompletePredecessorGeometry(JSON.parse(completeBytes) as CompleteIndependentPredecessorGeometry,publicBytes,scope)
  return {artifact,bytes:completeBytes,sha256:sha(completeBytes)}

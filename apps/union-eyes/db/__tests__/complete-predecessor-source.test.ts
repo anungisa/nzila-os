@@ -1,27 +1,21 @@
-/** Source admission/refusal contracts only. Auth rows are synthetic validator
- * fixtures and are never emitted as an original native construction artifact. */
+/** Source admission/refusal contracts only. Metadata beyond the immutable96
+ * is synthetic validator data, never original native construction evidence. */
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {describe,it,expect} from 'vitest'
-import {nativePostgres16Image} from '../../scripts/bootstrap-v2/native-postgres-image'
-import {tableGeometryCatalogQuery,type TableGeometry} from '../../../../tooling/scripts/lib/union-eyes-table-geometry'
+import {tableGeometryCatalogQuery,projectManagedTableGeometry,TABLE_GEOMETRY_VERSION} from '../../../../tooling/scripts/lib/union-eyes-table-geometry'
 import {ORIGINAL_AUTH_PREDECESSOR_SCOPE,ORIGINAL_PUBLIC_PREDECESSOR_SHA256,originalPublicPredecessor,mergeCompletePredecessorGeometry,
- originalSourceFailureDiagnostic,assertCompletePredecessorGeometry,assertManagedPredecessorForScope,selectCompletePredecessorSource,type CompletePredecessorConstruction} from '../../../../tooling/scripts/lib/union-eyes-complete-predecessor-geometry'
+ originalSourceFailureDiagnostic,assertCompletePredecessorGeometry,assertManagedPredecessorForScope,selectCompletePredecessorSource} from '../../../../tooling/scripts/lib/union-eyes-complete-predecessor-geometry'
+import {originalPredecessorValidatorFixture as fixture,originalValidatorCatalogue,originalValidatorPhysicalScope} from './fixtures/original-predecessor-validator'
 const bytes=readFileSync(new URL('../auth/managed-predecessor-table-geometry-contract.json',import.meta.url),'utf8'),original=originalPublicPredecessor(bytes)
 const sha=(value:string)=>createHash('sha256').update(value).digest('hex')
-function fixture(){
- const auth=ORIGINAL_AUTH_PREDECESSOR_SCOPE.map(name=>({...structuredClone(original.tables[0]),schema:'user_management',table:name.split('.')[1]}))
- const rows:TableGeometry[]=[...structuredClone(original.tables),...auth]
- const construction:CompletePredecessorConstruction={schema:'UE_ACTUAL_ORIGINAL_SOURCE_COMPLETE_PREDECESSOR/1',classification:'ORIGINAL_SOURCE_CONSTRUCTION_ONLY_NOT_QUALIFICATION',
-  originalPublicArtifactSha256:ORIGINAL_PUBLIC_PREDECESSOR_SHA256,originalPublicQuerySha256:original.querySha256,originalPublicRowsSha256:sha(JSON.stringify(original.tables)),
-  image:nativePostgres16Image('x64'),originalApplicationSourceSha:'6a60c95c9de17e9343e0414bb51766afbc190054',archivedCatalogSha256:'eea17405f39d8e2ff7ff617b27bbfbd6a9b0ead2df64949a6dde45274a1c1bbb',
-  archivedSourceCatalogProofSha256:'a'.repeat(64),originalMetadataFileSha256:'b2b68ee7233be6c3ea1b268c457731b8493e9a09e02d6258f74a8244b4f155c6',originalBootstrapSha256:'89dc4e1f31622b387b674cb2325c595592e347261811f4cd63dc77cab4fcc772',originalLedgerSha256:'b'.repeat(64),originalLedgerRows:40,
-  businessRecordsRestored:false,currentSourceDdlExecuted:false,nativeQualificationClaimed:false,servedQualificationClaimed:false,providerQualificationClaimed:false,acceptance:'NOT_ASSERTED'}
- return {rows,construction,complete:mergeCompletePredecessorGeometry(bytes,rows,construction)}
-}
 describe('additive pinned original predecessor source',()=>{
- it('preserves all96 old public rows exactly and requires the complete107-table combined query commitment',()=>{
-  const x=fixture();expect(x.complete.tables).toHaveLength(107);expect(x.complete.tables.slice(0,96)).toEqual(original.tables)
+ it('preserves all96 old public rows and binds source784 identities without claiming their synthetic metadata was observed',()=>{
+  const x=fixture();expect(x.complete.tables).toHaveLength(784);expect(x.complete.tables.filter(row=>original.scope.includes(row.schema+'.'+row.table))).toEqual(original.tables)
+  expect(x.complete.scope.filter(name=>name.startsWith('user_management.'))).toEqual([...ORIGINAL_AUTH_PREDECESSOR_SCOPE])
+  const sequences=originalValidatorCatalogue.filter((row:{kind:string;definition:{kind:string}})=>row.kind==='relation'&&row.definition.kind==='S')
+  expect(sequences).toHaveLength(19);for(const sequence of sequences)expect(x.complete.scope).not.toContain(sequence.id)
+  expect(x.complete.scope).toEqual(originalValidatorPhysicalScope)
   expect(x.complete.querySha256).toBe(sha(tableGeometryCatalogQuery(x.complete.scope)))
   expect(assertCompletePredecessorGeometry(x.complete,bytes,['user_management.user_sessions','public.new_source_only_table'])).toBe(x.complete)
   expect(sha(bytes)).toBe(ORIGINAL_PUBLIC_PREDECESSOR_SHA256)
@@ -32,19 +26,29 @@ describe('additive pinned original predecessor source',()=>{
   expect(()=>selectCompletePredecessorSource(bytes,undefined,['user_management.user_sessions'])).toThrow('COMMITTED_COMPLETE_ORIGINAL_PREDECESSOR_REQUIRED')
   expect(()=>selectCompletePredecessorSource(bytes,bytes,['user_management.user_sessions'])).toThrow()
   expect(selectCompletePredecessorSource(bytes,undefined,['public.audit_logs']).artifact).toEqual(original)
+  expect(selectCompletePredecessorSource(bytes,encoded,['public.ab_tests']).bytes).toBe(encoded)
+  expect(()=>selectCompletePredecessorSource(bytes,undefined,['public.ab_tests'])).toThrow('COMMITTED_COMPLETE_ORIGINAL_PREDECESSOR_REQUIRED')
+  expect(()=>selectCompletePredecessorSource(bytes,bytes,['public.ab_tests'])).toThrow()
   const input={predecessor:x.complete,predecessorSha256:sha(encoded),baseline:{manifestSha256:original.sourceBaselineManifestSha256,sourcePlanDigest:original.sourcePlanDigest,schemaSqlSha256:original.schemaSqlSha256,restoreSqlSha256:original.restoreSqlSha256},before:[],statements:[]}
   expect(()=>assertManagedPredecessorForScope(input,['user_management.user_sessions'])).toThrow('COMMITTED_ORIGINAL_PUBLIC_PREDECESSOR_REQUIRED')
   expect(()=>assertManagedPredecessorForScope({...input,originalPublicArtifactBytes:bytes,originalPublicArtifactSha256:sha(bytes)},['user_management.user_sessions'])).not.toThrow()
   expect(()=>assertManagedPredecessorForScope({...input,predecessorSha256:'f'.repeat(64),originalPublicArtifactBytes:bytes,originalPublicArtifactSha256:sha(bytes)},['user_management.user_sessions'])).toThrow('EXACT_COMPLETE_PREDECESSOR_BYTES_REQUIRED')
+  expect(()=>assertManagedPredecessorForScope({predecessor:original,predecessorSha256:sha(bytes),baseline:input.baseline,before:[],statements:[]},['public.ab_tests'])).toThrow('COMMITTED_COMPLETE_ORIGINAL_PREDECESSOR_REQUIRED')
+  expect(()=>assertManagedPredecessorForScope({predecessor:original,predecessorSha256:sha(bytes),baseline:input.baseline,before:[],statements:[]},['public.audit_logs'])).not.toThrow()
  })
- for(const changed of ['public-bytes','public-row','missing-auth','duplicate-auth','extra-auth','wrong-baseline','wrong-plan','wrong-schema','wrong-restore','wrong-query','wrong-public-source','wrong-image','wrong-archive','wrong-metadata','wrong-bootstrap','short-ledger','current-ddl','qualification-promotion'] as const)
+ for(const changed of ['public-bytes','public-row','missing-auth','duplicate-auth','extra-auth','missing-public','wrong-kind','legacy107','wrong-scope-pin','wrong-kind-pin','wrong-baseline','wrong-plan','wrong-schema','wrong-restore','wrong-query','wrong-public-source','wrong-image','wrong-archive','wrong-metadata','wrong-bootstrap','short-ledger','current-ddl','qualification-promotion'] as const)
   it('refuses false original-predecessor admission: '+changed,()=>{
    const x=fixture(),c=structuredClone(x.complete);let published=bytes
    if(changed==='public-bytes')published+=' '
-   if(changed==='public-row')c.tables[0].persistence='u'
+   if(changed==='public-row')c.tables.find(row=>original.scope.includes(row.schema+'.'+row.table))!.persistence='u'
    if(changed==='missing-auth'){c.tables.pop();c.scope.pop()}
    if(changed==='duplicate-auth')c.tables.push(c.tables.at(-1)!)
    if(changed==='extra-auth'){c.tables.push({...c.tables.at(-1)!,table:'unknown'});c.scope.push('user_management.unknown')}
+   if(changed==='missing-public'){c.tables=c.tables.filter(row=>row.table!=='ab_tests');c.scope=c.scope.filter(name=>name!=='public.ab_tests')}
+   if(changed==='wrong-kind')c.tables.find(row=>row.table==='ab_tests')!.kind='S'
+   if(changed==='legacy107'){c.tables=c.tables.filter(row=>original.scope.includes(row.schema+'.'+row.table)||row.schema==='user_management');c.scope=c.tables.map(row=>row.schema+'.'+row.table)}
+   if(changed==='wrong-scope-pin')c.construction.originalPhysicalScopeSha256='e'.repeat(64)
+   if(changed==='wrong-kind-pin')c.construction.originalPhysicalIdentitiesSha256='e'.repeat(64)
    if(changed==='wrong-baseline')c.sourceBaselineManifestSha256='e'.repeat(64)
    if(changed==='wrong-plan')c.sourcePlanDigest='e'.repeat(64)
    if(changed==='wrong-schema')c.schemaSqlSha256='e'.repeat(64)
@@ -61,8 +65,23 @@ describe('additive pinned original predecessor source',()=>{
    expect(()=>assertCompletePredecessorGeometry(c,published)).toThrow()
   })
  it('rejects observed public drift before any merge can replace published public rows',()=>{
-  const x=fixture();x.rows[0].persistence='u'
+  const x=fixture();x.rows.find(row=>original.scope.includes(row.schema+'.'+row.table))!.persistence='u'
   expect(()=>mergeCompletePredecessorGeometry(bytes,x.rows,x.construction)).toThrow('REOBSERVED_ORIGINAL_PUBLIC_GEOMETRY_DRIFT')
+ })
+ it('retains the missing-original-table refusal while the full source profile covers public-only ab_tests',()=>{
+  const x=fixture(),id='public.ab_tests',fresh={version:TABLE_GEOMETRY_VERSION,postgresMajor:16 as const,scope:[id],sourceSha256:'d'.repeat(64),tables:[x.complete.tables.find(row=>row.schema+'.'+row.table===id)!]}
+  const baseline={manifestSha256:original.sourceBaselineManifestSha256,sourcePlanDigest:original.sourcePlanDigest,schemaSqlSha256:original.schemaSqlSha256,restoreSqlSha256:original.restoreSqlSha256}
+  const legacy=structuredClone(x.complete);legacy.tables=legacy.tables.filter(row=>original.scope.includes(row.schema+'.'+row.table)||row.schema==='user_management');legacy.scope=legacy.tables.map(row=>row.schema+'.'+row.table);legacy.querySha256=sha(tableGeometryCatalogQuery(legacy.scope))
+  const before=originalValidatorCatalogue.filter((row:{kind:string})=>row.kind==='relation')
+  expect(()=>projectManagedTableGeometry(fresh,{predecessor:legacy,predecessorSha256:sha(JSON.stringify(legacy)),baseline,before,statements:[]})).toThrow('PREDECESSOR_TABLE_MISSING:public.ab_tests')
+  expect(projectManagedTableGeometry(fresh,{predecessor:x.complete,predecessorSha256:sha(JSON.stringify(x.complete)),baseline,before,statements:[]}).tables).toEqual(fresh.tables)
+ })
+ it('keeps genuine absent-before public source additions distinct from missing original tables',()=>{
+  const x=fixture(),id='public.brand_new_source_table',fresh={version:TABLE_GEOMETRY_VERSION,postgresMajor:16 as const,scope:[id],sourceSha256:'d'.repeat(64),tables:[{...structuredClone(x.complete.tables[0]),table:'brand_new_source_table'}]}
+  const baseline={manifestSha256:original.sourceBaselineManifestSha256,sourcePlanDigest:original.sourcePlanDigest,schemaSqlSha256:original.schemaSqlSha256,restoreSqlSha256:original.restoreSqlSha256},before=originalValidatorCatalogue.filter((row:{kind:string})=>row.kind==='relation')
+  const inputs={predecessor:x.complete,predecessorSha256:sha(JSON.stringify(x.complete)),baseline,before,statements:[]}
+  expect(projectManagedTableGeometry(fresh,inputs).tables).toEqual(fresh.tables)
+  expect(()=>projectManagedTableGeometry(fresh,{...inputs,before:[...before,{kind:'relation',id}]})).toThrow('PREDECESSOR_TABLE_MISSING:public.brand_new_source_table')
  })
 })
 

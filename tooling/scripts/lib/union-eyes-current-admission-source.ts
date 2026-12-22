@@ -13,7 +13,7 @@ import {admissionQueries,physicalTriggerViolations} from '../../../apps/union-ey
 import {CANONICAL_AUTH_QUERIES} from '../../../apps/union-eyes/lib/operations/canonical-auth-catalog-queries'
 import {SECURITY_COMPANION_POLICY_CATALOG_QUERY} from './union-eyes-security-companion-contract'
 import {tableGeometryCatalogQuery, PREDECESSOR_GEOMETRY_SOURCE_PATH,  MANAGED_INSTALLED_PROFILE_SOURCE_PATH, type ManagedInstalledProfileRecipe} from './union-eyes-table-geometry'
-import {COMPLETE_PREDECESSOR_GEOMETRY_SOURCE_PATH,selectCompletePredecessorSource} from './union-eyes-complete-predecessor-geometry'
+import {COMPLETE_PREDECESSOR_GEOMETRY_SOURCE_PATH,selectCompletePredecessorSource,originalPublicPredecessor} from './union-eyes-complete-predecessor-geometry'
 import {INSTALLER_OWNER_CONTEXT_QUERY} from '../../../apps/union-eyes/db/auth/installer-owner-context'
 import {completeCompanionContextInputs, createManagedCompanionSourceContext, assertCompleteCompanionGeometrySource, attachInstalledCompanionSourceProof, type InstalledCompanionSourceProof, type CompleteCompanionSourceContext} from './union-eyes-companion-source-context'
 import {sourceObservationValueSql} from './union-eyes-source-observation-spellings'
@@ -410,7 +410,8 @@ function committedPredecessorSource(plan:V2Plan,scope:readonly string[]){
   return bytes
  }
  const originalPublicArtifactBytes=read(PREDECESSOR_GEOMETRY_SOURCE_PATH)
- const selected=selectCompletePredecessorSource(originalPublicArtifactBytes,scope.some(name=>name.startsWith('user_management.'))?read(COMPLETE_PREDECESSOR_GEOMETRY_SOURCE_PATH):undefined,scope)
+ const legacyScope=originalPublicPredecessor(originalPublicArtifactBytes).scope
+ const selected=selectCompletePredecessorSource(originalPublicArtifactBytes,scope.some(name=>!legacyScope.includes(name))?read(COMPLETE_PREDECESSOR_GEOMETRY_SOURCE_PATH):undefined,scope)
  return {...selected,originalPublicArtifactBytes,originalPublicArtifactSha256:sha(originalPublicArtifactBytes)}
 }
 

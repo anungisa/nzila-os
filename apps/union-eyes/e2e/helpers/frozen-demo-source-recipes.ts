@@ -1,12 +1,16 @@
 /** Executable recipes for the remaining frozen demo source gaps. No rehearsal/certification status is changed.
  * Default discovery executes no test, hook, server, Docker, SQL or provider operation.
- * Run via: node --import tsx e2e/helpers/frozen-demo-source-recipes.ts --run-owned <scenario>
+ * From the repository root, run via: python3 -I -S tooling/scripts/qualify-ue-frozen-demo-private.py --run-owned <scenario>
  * The operator supplies the already admitted owned canonical runtime and fresh private state directory. */
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, mkdtempSync, chmodSync, realpathSync } from 'node:fs'
+import { createHash, randomUUID } from 'node:crypto'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {servedPhaseSelection} from './served-phase-admission.mjs'
+import {requirePrivateQualificationEnvironment} from '../../../../tooling/scripts/lib/ue-private-qualification-environment.cjs'
+import {assertFrozenDemoPrivateDirectory,captureFrozenDemoCommand,readFrozenDemoPrivateJson} from '../../../../tooling/scripts/lib/ue-frozen-demo-private.mjs'
 const app=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),repo=path.resolve(app,'../..')
 const manifest=JSON.parse(readFileSync(path.join(app,'e2e/helpers/served-phase-manifest.json'),'utf8'))
 type Step={kind:'served'|'component'|'native';files:string[];grep?:string;phaseId?:string}
@@ -48,50 +52,88 @@ export function frozenDemoSourceCommands(id:keyof typeof FROZEN_DEMO_SOURCE_RECI
   :step.kind==='native'?{cwd:app,args:[path.join(repo,'node_modules/vitest/vitest.mjs'),'run','--config','vitest.native.config.ts','--maxWorkers=1',...step.files]}
   :{cwd:app,args:[path.join(repo,'node_modules/vitest/vitest.mjs'),'run','--config','vitest.config.ts','--maxWorkers=1',...step.files,...(step.grep?['--testNamePattern',step.grep]:[])]})
 }
-async function main(){
- const[mode,id,...rest]=process.argv.slice(2)
- if(rest.length||!['--list','--run-owned'].includes(mode)||!(id in FROZEN_DEMO_SOURCE_RECIPES))throw Error('Use --list|--run-owned '+Object.keys(FROZEN_DEMO_SOURCE_RECIPES).join('|'))
+export async function runFrozenDemoSourceRecipe(mode:string,id:string){
+ requirePrivateQualificationEnvironment(process.env)
+ process.umask(0o077)
+ if(!['--list','--run-owned'].includes(mode)||!Object.hasOwn(FROZEN_DEMO_SOURCE_RECIPES,id))throw Error('UE_FROZEN_DEMO_SELECTION_REFUSED')
  const scenario=id as keyof typeof FROZEN_DEMO_SOURCE_RECIPES,recipe=FROZEN_DEMO_SOURCE_RECIPES[scenario]
  for(const step of recipe.steps)for(const file of step.files)if(!existsSync(path.join(app,file)))throw Error('Existing source entrypoint missing: '+file)
+ const git=(...args:string[])=>execFileSync('git',['--no-optional-locks','-c','core.checkStat=minimal','-c','core.trustctime=false','-c','core.fsmonitor=false',...args],{cwd:repo,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim()
+ const candidate=git('rev-parse','HEAD'),runId=randomUUID()
+ if(!/^[a-f0-9]{40}$/.test(candidate))throw Error('UE_FROZEN_DEMO_SOURCE_REQUIRED')
+ const sourceSha256=createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex')
  if(mode==='--list'){
   const environment:NodeJS.ProcessEnv={...process.env,NODE_OPTIONS:'--max-old-space-size=1536'}
   for(const name of Object.keys(environment))if(name.startsWith('PG')||name.startsWith('UE_NATIVE_')||['DATABASE_URL','SYSTEM_DATABASE_URL','AUTH_DATABASE_URL','AUTH_SYSTEM_DATABASE_URL','UE_AUTHORITY_COMBINED_URL','UE_CENSUS_URL','UE_AUTHORITY_PG_URL'].includes(name))delete environment[name]
-  const discovery=frozenDemoSourceCommands(scenario).map((command,index)=>{
-   const step=recipe.steps[index],args=step.kind==='served'?[...command.args,'--list']:[path.join(app,'e2e/helpers/frozen-demo-discovery.mjs'),JSON.stringify({config:step.kind==='native'?'vitest.native.config.ts':'vitest.config.ts',grep:step.grep,files:step.files})]
-   const output=execFileSync(process.execPath,args,{cwd:command.cwd,env:environment,encoding:'utf8',maxBuffer:4*1024*1024})
-   return{kind:step.kind,files:step.files,collected:step.kind==='served'?output:JSON.parse(output)}
-  })
-  process.stdout.write(JSON.stringify({scenario,...recipe,commands:frozenDemoSourceCommands(scenario),discovery,rehearsal:'NOT_REHEARSED',execution:'NOT_EXECUTED'},null,2)+'\n');return
+  const directory=realpathSync(mkdtempSync(path.join(tmpdir(),'ue-frozen-demo-source-')));chmodSync(directory,0o700)
+  const discovery=[]
+  for(const[index,command]of frozenDemoSourceCommands(scenario).entries()){
+   const step=recipe.steps[index]
+   let collected=0
+   let privateEvidenceSha256:string|null=null
+   if(step.kind==='served'){
+    const {runOwnedServedPhase}=await import('./run-served-phase')
+    const output=await runOwnedServedPhase('--list',step.phaseId??'')
+    if(!('status'in output)||output.phaseId!==step.phaseId||output.status!=='COLLECTED'||output.report?.status!=='passed'||!Array.isArray(output.report.suites)||output.report.suites.length!==manifest.phases[step.phaseId??''].expectedInstances)throw Error('UE_FROZEN_DEMO_COLLECTION_FAILED')
+    collected=output.report.suites.length
+    privateEvidenceSha256=createHash('sha256').update(JSON.stringify(output.report)).digest('hex')
+   }else{
+    const args=[path.join(app,'e2e/helpers/frozen-demo-discovery.mjs'),JSON.stringify({config:step.kind==='native'?'vitest.native.config.ts':'vitest.config.ts',grep:step.grep,files:step.files})]
+    const observed=await captureFrozenDemoCommand({args,cwd:command.cwd,environment,directory})
+    const output=readFrozenDemoPrivateJson(path.join(observed.directory,'diagnostics.log')) as Array<{file:string;tests:unknown[]}>
+    if(!Array.isArray(output)||output.length!==step.files.length)throw Error('UE_FROZEN_DEMO_COLLECTION_FAILED')
+    const remaining=new Set(step.files.map(file=>path.join(app,file)))
+    for(const file of output){if(!remaining.delete(file.file)||!Array.isArray(file.tests)||file.tests.length<1||file.tests.length>10000)throw Error('UE_FROZEN_DEMO_COLLECTION_FAILED');collected+=file.tests.length}
+    if(remaining.size)throw Error('UE_FROZEN_DEMO_COLLECTION_FAILED')
+    privateEvidenceSha256=observed.diagnosticsSha256
+   }
+   discovery.push({kind:step.kind,files:step.files,collected,privateEvidenceSha256})
+  }
+  return{schema:'UE_FROZEN_DEMO_PRIVATE_RECIPE/1',scenario,candidate,sourceSha256,runId,mode:'SOURCE_COLLECTION_ONLY',discovery,rehearsal:'NOT_REHEARSED',execution:'NOT_EXECUTED',acceptance:'NOT_ASSERTED',rawDiagnosticsPrivate:true}
  }
  if(process.env.QA_TEST_ENV!=='true'||process.env.UE_ENVIRONMENT!=='local'||process.env.UE_CANONICAL_BOOTSTRAP_V2!=='1'||!process.env.UE_RUNTIME_STATE_DIR||!path.isAbsolute(process.env.UE_RUNTIME_STATE_DIR))throw Error('Already admitted owned local canonical runtime and explicit private state directory required')
  const origin=new URL(process.env.PLAYWRIGHT_BASE_URL??'');if(origin.protocol!=='http:'||!['127.0.0.1','localhost'].includes(origin.hostname)||origin.username||origin.password)throw Error('Owned loopback HTTP runtime required')
- execFileSync('git',['diff','--exit-code','HEAD','--'],{cwd:repo,stdio:'pipe'})
- const candidate=execFileSync('git',['rev-parse','HEAD'],{cwd:repo,encoding:'utf8'}).trim()
+ if(git('status','--porcelain','--untracked-files=all'))throw Error('UE_FROZEN_DEMO_CLEAN_SOURCE_REQUIRED')
  if(process.env.UE_RUNTIME_CANDIDATE_SHA&&process.env.UE_RUNTIME_CANDIDATE_SHA!==candidate)throw Error('Bound candidate differs from selected source')
- if(execFileSync('git',['ls-files','--others','--exclude-standard','--'],{cwd:repo,encoding:'utf8'}).trim())throw Error('Untracked source must be preserved in the selected candidate before rehearsal')
+ process.env.UE_RUNTIME_CANDIDATE_SHA=candidate
  if(recipe.steps.some(step=>step.kind==='native')){
   const template=process.env.UE_NATIVE_TEMPLATE_URL;if(!template)throw Error('Explicit already admitted UE_NATIVE_TEMPLATE_URL required')
   const selected=new URL(template);if(!['postgres:','postgresql:'].includes(selected.protocol)||!['127.0.0.1','localhost','[::1]'].includes(selected.hostname)||!selected.username||!selected.password||selected.search||selected.hash)throw Error('Owned canonical native template and per-file restricted credentials required')
  }
  for(const step of recipe.steps)for(const file of step.files)execFileSync('git',['ls-files','--error-unmatch','--','apps/union-eyes/'+file],{cwd:repo,stdio:'pipe'})
- let servedBuild:unknown=null
  if(recipe.steps.some(step=>step.kind==='served')){
   const response=await fetch(new URL('/api/version',origin),{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)})
   if(!response.ok)throw Error('Selected served build identity unavailable')
   const identity=await response.json() as Record<string,unknown>
   if(identity.app!=='union-eyes'||identity.gitSha!==candidate)throw Error('Served metadata does not name selected exact source candidate')
-  servedBuild=identity
  }
+ assertFrozenDemoPrivateDirectory(process.env.UE_RUNTIME_STATE_DIR)
+ const directory=mkdtempSync(path.join(process.env.UE_RUNTIME_STATE_DIR,'frozen-demo-private-'));chmodSync(directory,0o700)
+ const observations=[]
  for(const[ordinal,command]of frozenDemoSourceCommands(scenario).entries()){
   const step=recipe.steps[ordinal],report=path.join(process.env.UE_RUNTIME_STATE_DIR,step.kind==='served'?`served-phase-${step.phaseId}.json`:`${scenario}-source-${ordinal}.json`)
   if(existsSync(report))throw Error('Preserve prior recipe evidence; select a fresh private evidence directory: '+report)
-  const args=step.kind!=='served'?[...command.args,'--reporter=json','--outputFile='+report]:['--import','tsx',path.join(app,'e2e/helpers/run-served-phase.ts'),'--run-owned',step.phaseId??'']
-  execFileSync(process.execPath,args,{cwd:command.cwd,stdio:'inherit',env:{...process.env,UE_RUNTIME_CANDIDATE_SHA:candidate,NODE_OPTIONS:'--max-old-space-size=1536',UE_RUNTIME_REPORT:report}})
-  const receipt=JSON.parse(readFileSync(report,'utf8'))
-  if(step.kind==='served')process.stdout.write(JSON.stringify({scenario,servedBuild,evidence:'source-owned named phase; checked build/runtime admission receipt required',report})+'\n')
-  if(step.kind!=='served'&&(receipt.numFailedTests!==0||receipt.numPassedTests<1||(!step.grep&&receipt.numPendingTests!==0)))throw Error('Component recipe did not execute every selected obligation: '+report)
-  if(step.kind==='served'&&(receipt.stats.unexpected!==0||receipt.stats.expected<1||receipt.stats.skipped!==0))throw Error('Served recipe did not execute every selected obligation: '+report)
+  const privateReport=step.kind==='served'?report:path.join(directory,`${scenario}-source-${ordinal}.json`)
+  let privateEvidenceSha256:string|null=null
+  if(step.kind==='served'){
+   const {runOwnedServedPhase}=await import('./run-served-phase')
+   const observed=await runOwnedServedPhase('--run-owned',step.phaseId??'')
+   if(!('receiptSha256'in observed))throw Error('UE_FROZEN_DEMO_SERVED_COHORT_FAILED')
+   privateEvidenceSha256=observed.receiptSha256
+  }else{
+   const args=[...command.args,'--reporter=json','--outputFile='+privateReport]
+   const observed=await captureFrozenDemoCommand({args,cwd:command.cwd,environment:{...process.env,UE_RUNTIME_CANDIDATE_SHA:candidate,NODE_OPTIONS:'--max-old-space-size=1536',UE_RUNTIME_REPORT:privateReport},directory})
+   privateEvidenceSha256=observed.diagnosticsSha256
+  }
+  const receipt=readFrozenDemoPrivateJson(privateReport) as {status?:string;success?:boolean;numTotalTests?:number;numFailedTests?:number;numPassedTests?:number;numPendingTests?:number;numTodoTests?:number;stats?:{unexpected?:number;expected?:number;skipped?:number;flaky?:number}}
+  if(step.kind!=='served'&&(receipt.success!==true||receipt.numFailedTests!==0||!Number.isSafeInteger(receipt.numPassedTests)||(receipt.numPassedTests??0)<1||receipt.numTodoTests!==0||(!step.grep&&receipt.numPendingTests!==0)))throw Error('UE_FROZEN_DEMO_COMPONENT_COHORT_FAILED')
+  if(step.kind==='served'&&(receipt.status!=='passed'||receipt.stats?.unexpected!==0||receipt.stats.expected!==manifest.phases[step.phaseId??''].expectedInstances||receipt.stats.skipped!==0||receipt.stats.flaky!==0))throw Error('UE_FROZEN_DEMO_SERVED_COHORT_FAILED')
+  observations.push({kind:step.kind,files:step.files,phaseId:step.phaseId??null,passed:step.kind==='served'?receipt.stats!.expected:receipt.numPassedTests,filtered:step.grep?receipt.numPendingTests:0,privateEvidenceSha256})
  }
-
+ if(git('rev-parse','HEAD')!==candidate||git('status','--porcelain','--untracked-files=all')||createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex')!==sourceSha256)throw Error('UE_FROZEN_DEMO_SOURCE_CHANGED')
+ return{schema:'UE_FROZEN_DEMO_PRIVATE_RECIPE/1',scenario,candidate,sourceSha256,runId,mode:'EXECUTED_SELECTED_COHORTS',status:'PASS_SELECTED_COHORTS_ONLY',observations,acceptance:'NOT_ASSERTED',rawDiagnosticsPrivate:true}
 }
-if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))void main().catch(error=>{process.stderr.write(String(error)+'\n');process.exitCode=1})
+// The public entrypoint is the isolated Python launcher above. Importing this module never starts a recipe.
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ process.stderr.write('UE_FROZEN_DEMO_ISOLATED_PYTHON_LAUNCHER_REQUIRED\n');process.exitCode=1
+}

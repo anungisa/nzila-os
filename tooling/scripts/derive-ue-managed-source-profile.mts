@@ -11,6 +11,7 @@ import { requirePrivateQualificationEnvironment } from './lib/ue-private-qualifi
 import { projectManagedSourceFailure } from './lib/ue-managed-source-diagnostics.mjs'
 import { VIEW_CATALOG_QUERY } from './lib/union-eyes-view-catalog.mjs'
 import { COMPLETE_PREDECESSOR_SOURCE_PATH } from './lib/ue-source-artifact-contract.mjs'
+import { assertOriginalPhysicalSourceReceipt } from './lib/union-eyes-original-physical-scope.mjs'
 import type { V2Plan } from '../../apps/union-eyes/scripts/bootstrap-v2/source'
 const require = createRequire(import.meta.url)
 const { assertCurrentSourceCommitments, hash } = require('../../apps/union-eyes/scripts/bootstrap-v2/source') as typeof import('../../apps/union-eyes/scripts/bootstrap-v2/source')
@@ -68,7 +69,7 @@ async function main() {
   assert.ok(predecessorStat.isDirectory() && !predecessorStat.isSymbolicLink() && !(predecessorStat.mode & 0o077))
   const predecessorReceiptBytes = privateFile(path.join(predecessor, 'complete-predecessor-source-authoring-receipt.json'))
   const predecessorReceipt = JSON.parse(predecessorReceiptBytes.toString())
-  assert.equal(predecessorReceipt.schema, 'UE_ACTUAL_ORIGINAL_PREDECESSOR_SOURCE_AUTHORING/1')
+  assert.equal(predecessorReceipt.schema, 'UE_ACTUAL_ORIGINAL_PREDECESSOR_SOURCE_AUTHORING/2')
   assert.equal(predecessorReceipt.candidate, candidate)
   assert.equal(predecessorReceipt.classification, 'ORIGINAL_SOURCE_CONSTRUCTION_ONLY_NOT_QUALIFICATION')
   assert.equal(predecessorReceipt.sourceBaselineManifestSha256, baseline.manifestSha256)
@@ -76,6 +77,7 @@ async function main() {
   assert.equal(predecessorReceipt.toolSources['tooling/scripts/lib/union-eyes-view-catalog.mjs'], sha(readFileSync(path.join(root, 'tooling/scripts/lib/union-eyes-view-catalog.mjs'))))
   assert.equal(predecessorReceipt.generatedSourcePath, COMPLETE_PREDECESSOR_SOURCE_PATH)
   assert.equal(predecessorReceipt.generatedSourceSha256, sha(readFileSync(path.join(root, COMPLETE_PREDECESSOR_SOURCE_PATH))))
+  assertOriginalPhysicalSourceReceipt(predecessorReceipt, JSON.parse(readFileSync(path.join(root, COMPLETE_PREDECESSOR_SOURCE_PATH), 'utf8')))
   for (const claim of ['nativeQualificationClaimed', 'servedQualificationClaimed', 'providerQualificationClaimed']) assert.equal(predecessorReceipt[claim], false)
   assert.equal(predecessorReceipt.acceptance, 'NOT_ASSERTED')
   const predecessorCleanup = JSON.parse(privateFile(path.join(predecessor, 'complete-predecessor-owned-cleanup.json')).toString())

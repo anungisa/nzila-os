@@ -128,6 +128,7 @@ it('binds native workflow CLI programmes and immutable inputs while retaining th
  for(const name of NATIVE_QUALIFICATION_SOURCE_FILES)assert(selected.includes(name),'Unbound native acceptance source: '+name)
  assert(NATIVE_QUALIFICATION_SOURCE_FILES.includes('tooling/scripts/ue-local-vault-fixture-server.mjs'))
  for(const name of ['tooling/scripts/lib/ue-private-qualification-preload.cjs','tooling/scripts/lib/ue-private-qualification-environment.cjs','tooling/scripts/lib/ue-private-qualification-environment.d.cts'] as const)assert(NATIVE_QUALIFICATION_SOURCE_FILES.includes(name),'Unbound private diagnostic guard owner: '+name)
+  for(const name of ['tooling/scripts/qualify-ue-frozen-demo-private.py','tooling/scripts/qualify-ue-frozen-demo-private.mjs','tooling/scripts/lib/ue-frozen-demo-private.mjs','tooling/scripts/lib/ue-frozen-demo-private.d.mts'] as const)assert(NATIVE_QUALIFICATION_SOURCE_FILES.includes(name),'Unbound manual demo privacy owner: '+name)
  for(const name of ['tooling/scripts/lib/union-eyes-view-catalog.mjs','tooling/scripts/lib/ue-proof-recovery-view-source.ts'])assert(selected.includes(name),'Unbound canonical view source: '+name)
  const workflow=parse(fs.readFileSync(path.join(root,'.github/workflows/ue-native-postgres.yml'),'utf8')) as {jobs:Record<string,{steps:Array<{run?:string}>}>}
  const commands=Object.values(workflow.jobs).flatMap(job=>job.steps.map(step=>step.run??''))
@@ -145,13 +146,15 @@ it('native CLI ownership is explicit and its selected literal closure neither ex
  entries['tooling/scripts/lib/ue-private-qualification-preload.cjs']="require('./ue-private-qualification-environment.cjs');throw Error('SOURCE_CUSTODY_MUST_NOT_EXECUTE_GUARD');"
  entries['tooling/scripts/lib/ue-private-qualification-environment.cjs']="module.exports={};throw Error('SOURCE_CUSTODY_MUST_NOT_EXECUTE_GUARD');"
  entries['tooling/scripts/lib/ue-private-qualification-environment.d.cts']='export declare function requirePrivateQualificationEnvironment(env:NodeJS.ProcessEnv):void;'
+ entries['tooling/scripts/qualify-ue-frozen-demo-private.py']="raise RuntimeError('SOURCE_CUSTODY_MUST_NOT_EXECUTE_BROKER')"
  entries['tooling/scripts/lib/ue-unrelated-native-facts.mjs']='export {;'
  const f=fixture(entries)
  const explicit=protectedNativeQualificationSourcePaths(f.root)
  assert.deepEqual(explicit,[...NATIVE_QUALIFICATION_SOURCE_FILES])
- const actual=collect(f.root,explicit.filter(name=>name.startsWith('tooling/scripts/')))
+ const actual=collect(f.root,explicit.filter(name=>name.startsWith('tooling/scripts/')&&/\.(?:[cm]?[jt]sx?|json)$/.test(name)))
  assert(actual.includes('tooling/scripts/lib/ue-native-literal-child.mjs'))
  for(const name of ['tooling/scripts/lib/ue-private-qualification-preload.cjs','tooling/scripts/lib/ue-private-qualification-environment.cjs','tooling/scripts/lib/ue-private-qualification-environment.d.cts'])assert(actual.includes(name))
+ for(const name of ['tooling/scripts/qualify-ue-frozen-demo-private.py','tooling/scripts/qualify-ue-frozen-demo-private.mjs','tooling/scripts/lib/ue-frozen-demo-private.mjs','tooling/scripts/lib/ue-frozen-demo-private.d.mts'])assert(explicit.includes(name))
  assert(!actual.includes('tooling/scripts/lib/ue-unrelated-native-facts.mjs'))
  assert(actual.every(name=>!/\.(?:test|spec)\./.test(name)))
 })

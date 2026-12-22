@@ -8,8 +8,8 @@ import {
 describe('runtime schema authority oracle', () => {
   let oracle: RuntimeSchemaOracle
 
-  beforeAll(() => {
-    oracle = buildRuntimeSchemaOracle()
+  beforeAll(async () => {
+    oracle = await buildRuntimeSchemaOracle()
   }, 180_000)
 
   it('records the f60040 baseline as partial runtime-schema proof, with full creation-lineage closure but bootstrap-execution gaps remaining', () => {
