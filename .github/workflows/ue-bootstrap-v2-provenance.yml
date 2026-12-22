@@ -64,7 +64,7 @@ jobs:
       - name: Verify frozen Step 2 planning and evidence-view source contracts
         run: |
           node tooling/scripts/ue-step2-plan-validate.mjs
-          node --test tooling/scripts/lib/ue-step2-plan-model.test.mjs tooling/scripts/lib/ue-step2-claim-map.test.mjs tooling/scripts/lib/ue-source-artifact-contract.test.mjs tooling/scripts/lib/ue-private-qualification-environment.test.mjs tooling/scripts/prepare-ue-hosted-capacity.test.mjs
+          node --test tooling/scripts/lib/ue-step2-plan-model.test.mjs tooling/scripts/lib/ue-step2-claim-map.test.mjs tooling/scripts/lib/ue-source-artifact-contract.test.mjs tooling/scripts/lib/ue-canonical-oracle-source-regression.test.mjs tooling/scripts/lib/ue-private-qualification-environment.test.mjs tooling/scripts/prepare-ue-hosted-capacity.test.mjs
 
       - name: Typecheck canonical bootstrap and current security upgrade producers
         env:
@@ -347,7 +347,7 @@ jobs:
       - name: Verify source-preparation controls
         run: |
           node tooling/scripts/ue-step2-plan-validate.mjs
-          node --test tooling/scripts/lib/ue-step2-plan-model.test.mjs tooling/scripts/lib/ue-step2-claim-map.test.mjs tooling/scripts/lib/ue-source-artifact-contract.test.mjs
+          node --test tooling/scripts/lib/ue-step2-plan-model.test.mjs tooling/scripts/lib/ue-step2-claim-map.test.mjs tooling/scripts/lib/ue-source-artifact-contract.test.mjs tooling/scripts/lib/ue-canonical-oracle-source-regression.test.mjs
 
       - name: Build the same hash-locked pinned Linux collector wheelhouse
         shell: bash

@@ -1,0 +1,166 @@
+{
+  "schema": "UE_FROZEN_DEMO_REHEARSAL_MANIFEST/1",
+  "config": "playwright.frozen-demo-rehearsal.config.ts",
+  "file": "e2e/frozen-demo-rehearsal/qualified-joins.spec.ts",
+  "workers": 1,
+  "retries": 0,
+  "repeatEach": 1,
+  "cells": [
+    {
+      "cellId": "Demo-01/en-CA/desktop",
+      "demoId": "Demo-01",
+      "locale": "en-CA",
+      "project": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "titlePath": [
+        "Demo01 qualified MFA filing and unrelated-member boundary \u00b7 en-CA"
+      ]
+    },
+    {
+      "cellId": "Demo-01/en-CA/mobile",
+      "demoId": "Demo-01",
+      "locale": "en-CA",
+      "project": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "titlePath": [
+        "Demo01 qualified MFA filing and unrelated-member boundary \u00b7 en-CA"
+      ]
+    },
+    {
+      "cellId": "Demo-01/fr-CA/desktop",
+      "demoId": "Demo-01",
+      "locale": "fr-CA",
+      "project": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "titlePath": [
+        "Demo01 qualified MFA filing and unrelated-member boundary \u00b7 fr-CA"
+      ]
+    },
+    {
+      "cellId": "Demo-01/fr-CA/mobile",
+      "demoId": "Demo-01",
+      "locale": "fr-CA",
+      "project": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "titlePath": [
+        "Demo01 qualified MFA filing and unrelated-member boundary \u00b7 fr-CA"
+      ]
+    },
+    {
+      "cellId": "Demo-08/en-CA/desktop",
+      "demoId": "Demo-08",
+      "locale": "en-CA",
+      "project": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "titlePath": [
+        "Demo08 qualified independent appointment and atomic succession \u00b7 en-CA"
+      ]
+    },
+    {
+      "cellId": "Demo-08/en-CA/mobile",
+      "demoId": "Demo-08",
+      "locale": "en-CA",
+      "project": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "titlePath": [
+        "Demo08 qualified independent appointment and atomic succession \u00b7 en-CA"
+      ]
+    },
+    {
+      "cellId": "Demo-08/fr-CA/desktop",
+      "demoId": "Demo-08",
+      "locale": "fr-CA",
+      "project": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "titlePath": [
+        "Demo08 qualified independent appointment and atomic succession \u00b7 fr-CA"
+      ]
+    },
+    {
+      "cellId": "Demo-08/fr-CA/mobile",
+      "demoId": "Demo-08",
+      "locale": "fr-CA",
+      "project": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "titlePath": [
+        "Demo08 qualified independent appointment and atomic succession \u00b7 fr-CA"
+      ]
+    },
+    {
+      "cellId": "Demo-09/en-CA/desktop",
+      "demoId": "Demo-09",
+      "locale": "en-CA",
+      "project": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "titlePath": [
+        "Demo09 qualified five refusal gates after exact packet \u00b7 en-CA"
+      ]
+    },
+    {
+      "cellId": "Demo-09/en-CA/mobile",
+      "demoId": "Demo-09",
+      "locale": "en-CA",
+      "project": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "titlePath": [
+        "Demo09 qualified five refusal gates after exact packet \u00b7 en-CA"
+      ]
+    },
+    {
+      "cellId": "Demo-09/fr-CA/desktop",
+      "demoId": "Demo-09",
+      "locale": "fr-CA",
+      "project": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "titlePath": [
+        "Demo09 qualified five refusal gates after exact packet \u00b7 fr-CA"
+      ]
+    },
+    {
+      "cellId": "Demo-09/fr-CA/mobile",
+      "demoId": "Demo-09",
+      "locale": "fr-CA",
+      "project": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "titlePath": [
+        "Demo09 qualified five refusal gates after exact packet \u00b7 fr-CA"
+      ]
+    }
+  ]
+}

@@ -33,8 +33,10 @@ test('Demo09 linked source recipe: revoked routing, tenant substitution, absent 
   const elections=async()=>(await db.query("SELECT id::text,encode(sha256(convert_to(to_jsonb(e)::text,'UTF8')),'hex') AS sha256 FROM public.council_elections e WHERE organization_id=$1 ORDER BY id",[org])).rows
   const packetRows=async()=>(await db.query("SELECT id::text,encode(sha256(convert_to(to_jsonb(r)::text,'UTF8')),'hex') AS sha256 FROM public.grievance_representation_records r WHERE organization_id=$1 AND grievance_id=$2 ORDER BY id",[org,caseId])).rows
   const before={finance:await financeBoundarySnapshot(),elections:await elections(),packet:await packetRows()};expect(before.finance.fixtureFinancialMandates).toBe(0)
-  const revoked=await coordinator.post(`/api/grievances/${caseId}/access`,{data:{userId:U.stewardPrimary.userId,accessRole:'read_only'}})
-  expect([403,404],'the actual producer revoked the exact routing mandate').toContain(revoked.status())
+  const revoked=await coordinator.post(`/api/grievances/${caseId}/access`,{data:{userId:U.stewardPrimary.userId,accessRole:'read_only',expiresAt:new Date(Date.now()+3_600_000).toISOString()}})
+  expect(revoked.status(),'valid grant terms must reach the revoked authority check').toBe(403)
+  const revokedBody=packetObject(await revoked.json());expect(revokedBody.code).toBe('FORBIDDEN')
+  expect(revokedBody.message).toBe('The kernel did not authorize this change: case:assign authority under an adopted issuance rule is required.')
   const foreignCase=Object.values(UE_TEST_CASES).find(value=>value.organizationId===UE_TEST_ORGS.secondary.id)
   expect(foreignCase,'declared other-tenant source case').toBeTruthy()
   const swap=await swapped.get(`/api/cases/${foreignCase!.claimId}`);expect([401,403,404]).toContain(swap.status())
