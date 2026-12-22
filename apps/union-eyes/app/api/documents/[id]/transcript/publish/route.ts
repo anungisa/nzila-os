@@ -10,11 +10,11 @@ import { withApi, ApiError } from '@/lib/api/framework';
 import { ErrorCode, standardErrorResponse, standardSuccessResponse } from '@/lib/api/standardized-responses';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { isDocumentId } from '@/lib/documents/canonical-journey';
-import { loadDocumentAuthorityContext } from '@/lib/documents/ocr-authority';
+import { loadCurrentDocumentAuthorityContextIn } from '@/lib/documents/ocr-authority';
 import { decideTranscriptAccess, publishTranscriptAsEvidence } from '@/lib/documents/transcripts';
 import { logger } from '@/lib/logger';
 
-const publishSchema = z.object({ revisionNo: z.number().int().min(2), purpose: z.string().trim().min(3).max(500) }).strict();
+const publishSchema = z.object({ expectedVersionId: z.string().uuid(), revisionNo: z.number().int().min(2), purpose: z.string().trim().min(3).max(500) }).strict();
 
 export const POST = withApi(
   {
@@ -29,7 +29,7 @@ export const POST = withApi(
     if (!params.id || !isDocumentId(params.id)) return standardErrorResponse(ErrorCode.VALIDATION_ERROR, 'Invalid document ID');
     const documentId = params.id;
 
-    const ctx = await withRLSContext({ organizationId }, (tx) => loadDocumentAuthorityContext(tx, { organizationId, userId, documentId }));
+    const ctx = await withRLSContext({ organizationId }, (tx) => loadCurrentDocumentAuthorityContextIn(tx, { organizationId, userId, documentId }));
     if (!ctx) return standardErrorResponse(ErrorCode.NOT_FOUND, 'Document not found');
     const access = decideTranscriptAccess(ctx, userId);
     if (!access.canRead) return standardErrorResponse(ErrorCode.NOT_FOUND, 'Document not found');
@@ -44,10 +44,10 @@ export const POST = withApi(
     let outcome;
     try {
       outcome = await withRLSContext({ organizationId }, (tx) =>
-        publishTranscriptAsEvidence(tx, { organizationId, userId, documentId: ctx.documentId, linkedCaseId, revisionNo: parsed.data.revisionNo, purpose: parsed.data.purpose }),
+        publishTranscriptAsEvidence(tx, { organizationId, userId, documentId: ctx.documentId, linkedCaseId, expectedVersionId: parsed.data.expectedVersionId, revisionNo: parsed.data.revisionNo, purpose: parsed.data.purpose }),
       );
-    } catch (error) {
-      logger.error('Transcript publication could not be recorded', { documentId: ctx.documentId, error: error instanceof Error ? error.message : String(error) });
+    } catch {
+      logger.error('Transcript publication could not be recorded', { reason: 'PUBLICATION_OR_AUDIT_REFUSED' });
       return standardErrorResponse(ErrorCode.SERVICE_UNAVAILABLE, 'The publication and its audit could not be recorded');
     }
 
@@ -56,6 +56,7 @@ export const POST = withApi(
         case 'not_reviewed':
           return standardErrorResponse(ErrorCode.CONFLICT, 'Only a human-reviewed revision can be published as evidence');
         case 'stale':
+        case 'version_changed':
           return standardErrorResponse(ErrorCode.CONFLICT, 'The transcript changed since it was reviewed', { currentRevisionNo: outcome.currentRevisionNo });
         case 'already_published':
           return standardErrorResponse(ErrorCode.CONFLICT, 'This revision is already published as evidence');

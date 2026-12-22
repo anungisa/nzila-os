@@ -306,5 +306,6 @@ hubspot.config.yml
 /artifacts/ue-v2-next-receipt-*.json
 /artifacts/ue-http-storage/
 /artifacts/ue-enterprise-load/
+/artifacts/ue-ocr-readiness/
 /artifacts/ue-enterprise-storage/
 /artifacts/ue-retained-proof/

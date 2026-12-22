@@ -5,6 +5,7 @@
  */
 import { processImageOCR, processPDFOCR } from '@/lib/services/ocr-service';
 import { boundExtractedText, ocrDispatchKind } from '@/lib/documents/ocr-bytes';
+import { withDocumentOcrModels, DOCUMENT_OCR_LANGUAGE, DOCUMENT_OCR_MODELS } from './ocr-language-data';
 
 export interface BytesExtraction {
   text: string;
@@ -32,12 +33,12 @@ export async function extractTextFromBytes(
   let metadata: Record<string, unknown> = {};
 
   if (kind === 'image') {
-    const result = await processImageOCR(buffer);
+    const result = await withDocumentOcrModels(languagePath => processImageOCR(buffer, { language: DOCUMENT_OCR_MODELS.join('+'), languagePath }));
     text = result.text;
     confidence = result.confidence;
     engine = 'image-ocr';
   } else if (kind === 'pdf') {
-    const result = await processPDFOCR(buffer);
+    const result = await withDocumentOcrModels(languagePath => processPDFOCR(buffer, { language: DOCUMENT_OCR_MODELS.join('+'), languagePath }));
     text = result.fullText;
     confidence = result.pages.length > 0
       ? Math.round(result.pages.reduce((sum, page) => sum + page.confidence, 0) / result.pages.length)
@@ -56,9 +57,10 @@ export async function extractTextFromBytes(
   return {
     text: bounded.text,
     confidence,
-    language: 'en',
+    // These are configured recognition models, not detected human language.
+    language: kind === 'text' ? 'und' : DOCUMENT_OCR_LANGUAGE,
     engine,
     engineVersion: kind === 'pdf' ? PDF_ENGINE_VERSION : ENGINE_VERSION,
-    metadata: { ...metadata, truncated: bounded.truncated },
+    metadata: { ...metadata, truncated: bounded.truncated, languageBasis: kind === 'text' ? 'not_detected' : 'configured_ocr_models' },
   };
 }

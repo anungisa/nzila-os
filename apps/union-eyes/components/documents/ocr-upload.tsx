@@ -42,6 +42,7 @@ interface OCRFile {
   acceptedDocument?: { id: string; versionId: string }
   extractedText?: string
   revisionNo?: number | null
+  versionId?: string
   correction?: string
   notice?: string
   privacyLabel?: string
@@ -54,13 +55,15 @@ interface OCRUploadProps {
   maxFiles?: number
   acceptedFormats?: string[]
   autoProcessOCR?: boolean
+  /** A case context is only a request; the server still enforces the live kernel relationship. */
+  caseId?: string
 }
 
 export function OCRUpload(props: OCRUploadProps) {
   const current = useOrganizationId(),
     t = useTranslations('documentsPage.repository')
   if (current !== props.organizationId) return <p role="alert">{t('contextChanged')}</p>
-  return <OCRWorkspace key={props.organizationId} {...props} />
+  return <OCRWorkspace key={`${props.organizationId}:${props.caseId ?? ''}`} {...props} />
 }
 function OCRWorkspace({
   onUploadComplete,
@@ -68,6 +71,7 @@ function OCRWorkspace({
   maxFiles = 10,
   acceptedFormats,
   autoProcessOCR = true,
+  caseId,
 }: OCRUploadProps) {
   const locale = useLocale()
   const copy = useMemo(() => ocrCopy(locale), [locale])
@@ -99,17 +103,23 @@ function OCRWorkspace({
   }
 
   const requestOcr = async (entry: OCRFile, documentId: string, signal: AbortSignal) => {
+    if (!caseId) { update(entry.id, { status: 'saved', notice: copy.caseRequired }); return }
     update(entry.id, { status: 'processing', progress: 85, notice: copy.processing, documentId })
     const ocrResponse = await fetch(`/api/documents/${documentId}/ocr`, { method: 'POST', signal })
     const ocrBody = await ocrResponse.json().catch(() => null)
     const extraction = interpretOcr(ocrResponse.status, ocrBody)
-    if (extraction.kind === 'review') {
+    const expectedVersion = entry.versionId ?? entry.acceptedDocument?.versionId
+    if (extraction.kind === 'review' && expectedVersion && extraction.versionId !== expectedVersion) {
+      update(entry.id, { status: 'error', notice: copy.transcriptStale }); return
+    }
+    if (extraction.kind === 'review' && ocrBody?.data?.documentId === documentId) {
       update(entry.id, {
         status: 'review',
         progress: 100,
         documentId,
         extractedText: extraction.text,
         revisionNo: extraction.revisionNo,
+        versionId: extraction.versionId,
         correction: extraction.text,
         notice: extraction.text ? copy.review : copy.noText,
       })
@@ -127,7 +137,7 @@ function OCRWorkspace({
   }
 
   const saveCorrection = async (entry: OCRFile) => {
-    if (!entry.documentId || !entry.revisionNo || !entry.correction) {
+    if (!entry.documentId || !entry.versionId || !entry.revisionNo || !entry.correction) {
       update(entry.id, { notice: copy.transcriptFailed })
       return
     }
@@ -138,14 +148,14 @@ function OCRWorkspace({
         body: JSON.stringify({
           action: 'draft',
           expectedRevisionNo: entry.revisionNo,
+          expectedVersionId: entry.versionId,
           text: entry.correction,
         }),
       })
-      const result = interpretTranscriptSave(
-        response.status,
-        await response.json().catch(() => null),
-      )
-      if (result.kind === 'saved')
+      const body = await response.json().catch(() => null)
+      const result = interpretTranscriptSave(response.status, body)
+      if (result.kind === 'saved' && body?.data?.documentId === entry.documentId
+          && body.data.versionId === entry.versionId && result.revisionNo === entry.revisionNo + 1)
         update(entry.id, { revisionNo: result.revisionNo, notice: copy.transcript })
       else
         update(entry.id, {
@@ -206,7 +216,8 @@ function OCRWorkspace({
             ? await retryRepositoryDocumentFile(entry.pendingDocument, fetchBound)
             : await submitRepositoryDocumentFile(
                 entry.file,
-                { title: entry.file.name, documentType: 'ocr_upload', privacyLabel },
+                { title: entry.file.name, documentType: 'ocr_upload', privacyLabel,
+                  ...(caseId ? { linkedEntityType: 'grievance' as const, linkedEntityId: caseId } : {}) },
                 fetchBound,
                 (pending) => {
                   retained = pending
@@ -246,6 +257,7 @@ function OCRWorkspace({
         status: 'saved',
         progress: 70,
         documentId: result.document.id,
+        versionId: result.document.versionId,
         pendingDocument: undefined,
         acceptedDocument: undefined,
         privacyLabel,
@@ -254,8 +266,8 @@ function OCRWorkspace({
       update(entry.id, saved)
       onUploadComplete?.([{ ...saved }])
 
-      if (!autoProcessOCR) return
-      await requestOcr(entry, result.document.id, controller.signal)
+      if (!autoProcessOCR || !caseId) { if (!caseId) update(entry.id, { notice: copy.caseRequired }); return }
+      await requestOcr(saved, result.document.id, controller.signal)
     } catch (error) {
       if (!lifetime.current) return
       const aborted =

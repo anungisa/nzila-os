@@ -40,12 +40,13 @@ test('workflow preparation is opt-in, scoped to source authoring and leaves norm
     'invitation-concurrency': "github.event_name != 'workflow_dispatch' || (!inputs.regenerate_source_artifacts && !inputs.author_ocr_dependencies)",
     'runtime-security-native': "github.event_name != 'workflow_dispatch' || (!inputs.regenerate_source_artifacts && !inputs.author_ocr_dependencies)",
     'source-artifacts': "github.event_name == 'workflow_dispatch' && inputs.regenerate_source_artifacts && !inputs.author_ocr_dependencies",
+    'source-regressions': "github.event_name == 'workflow_dispatch' && inputs.regenerate_source_artifacts && !inputs.author_ocr_dependencies",
     'ocr-dependency-source': "github.event_name == 'workflow_dispatch' && inputs.author_ocr_dependencies && !inputs.regenerate_source_artifacts",
   }
   assert.deepEqual(Object.keys(workflow.jobs).sort(), Object.keys(conditions).sort())
   for (const [id, job] of Object.entries(workflow.jobs)) {
     assert.equal(job.environment, undefined)
-    assert.deepEqual(job.permissions, id === 'source-artifacts' ? { contents: 'read', 'id-token': 'write' } : undefined)
+    assert.deepEqual(job.permissions, id === 'source-artifacts' ? { contents: 'read', 'id-token': 'write' } : id === 'source-regressions' ? { contents: 'read' } : undefined)
     assert.equal(job.if, conditions[id])
   }
   const commands = id => workflow.jobs[id].steps.map(step => step.run ?? '').join('\n')

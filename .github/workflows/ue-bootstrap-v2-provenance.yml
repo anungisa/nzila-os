@@ -444,6 +444,90 @@ jobs:
             ${{ runner.temp }}/ue-current-source-artifacts/native-source-second/owned-cleanup.json
           retention-days: 30
           if-no-files-found: error
+  source-regressions:
+    name: Full UE typecheck, lint and closed158 source/component regressions only
+    if: github.event_name == 'workflow_dispatch' && inputs.regenerate_source_artifacts && !inputs.author_ocr_dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Refuse private diagnostic and loader overrides before dependency setup
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" -e "void 0"
+      - uses: ./.github/actions/setup-monorepo
+        id: setup
+        with:
+          node-version: '24'
+      - name: Prepare source-bound private regression evidence
+        id: prepare
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/lib/ue-source-regression-results.mjs --prepare
+      - name: Run closed source check typecheck independently
+        id: source_typecheck
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.prepare.outcome == 'success' }}
+        continue-on-error: true
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/lib/ue-source-regression-results.mjs --run typecheck
+
+      - name: Run closed source check lint independently
+        id: source_lint
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.prepare.outcome == 'success' }}
+        continue-on-error: true
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/lib/ue-source-regression-results.mjs --run lint
+
+      - name: Run closed source check A independently
+        id: source_a
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.prepare.outcome == 'success' }}
+        continue-on-error: true
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/lib/ue-source-regression-results.mjs --run A
+
+      - name: Run closed source check B independently
+        id: source_b
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.prepare.outcome == 'success' }}
+        continue-on-error: true
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/lib/ue-source-regression-results.mjs --run B
+
+      - name: Run closed source check C independently
+        id: source_c
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.prepare.outcome == 'success' }}
+        continue-on-error: true
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/lib/ue-source-regression-results.mjs --run C
+
+      - name: Run closed source check D independently
+        id: source_d
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.prepare.outcome == 'success' }}
+        continue-on-error: true
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/lib/ue-source-regression-results.mjs --run D
+
+      - name: Run closed source check E independently
+        id: source_e
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.prepare.outcome == 'success' }}
+        continue-on-error: true
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/lib/ue-source-regression-results.mjs --run E
+
+      - name: Require every actual check and preserve failure truth
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        env:
+          UE_SOURCE_REGRESSION_OUTCOME_TYPECHECK: ${{ steps.source_typecheck.outcome }}
+          UE_SOURCE_REGRESSION_OUTCOME_LINT: ${{ steps.source_lint.outcome }}
+          UE_SOURCE_REGRESSION_OUTCOME_A: ${{ steps.source_a.outcome }}
+          UE_SOURCE_REGRESSION_OUTCOME_B: ${{ steps.source_b.outcome }}
+          UE_SOURCE_REGRESSION_OUTCOME_C: ${{ steps.source_c.outcome }}
+          UE_SOURCE_REGRESSION_OUTCOME_D: ${{ steps.source_d.outcome }}
+          UE_SOURCE_REGRESSION_OUTCOME_E: ${{ steps.source_e.outcome }}
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/lib/ue-source-regression-results.mjs --finalize
+      - name: Preserve only the bounded source-only regression receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ue-source-regressions-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ue-source-regressions-safe/receipt.json
+          if-no-files-found: warn
+          retention-days: 30
+
   ocr-dependency-source:
     name: Reviewable bundled OCR dependency source only
     if: github.event_name == 'workflow_dispatch' && inputs.author_ocr_dependencies && !inputs.regenerate_source_artifacts

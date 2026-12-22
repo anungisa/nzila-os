@@ -44,7 +44,7 @@ describe('transcript review from document preview', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(await screen.findByText('Revision saved and read back.')).toBeInTheDocument();
     const request = fetcher.mock.calls.find(([, init]) => init?.method === 'PUT');
-    expect(JSON.parse(String(request?.[1]?.body))).toEqual({ action: 'draft', expectedRevisionNo: 1, text: 'Corrected text' });
+    expect(JSON.parse(String(request?.[1]?.body))).toEqual({ action: 'draft', expectedVersionId: VERSION, expectedRevisionNo: 1, text: 'Corrected text' });
     expect(screen.getByText('Revision 2 · Human draft — not reviewed', { selector: 'p' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Publish reviewed/ })).not.toBeInTheDocument();
   });
@@ -92,7 +92,7 @@ describe('transcript review from document preview', () => {
     await userEvent.click(publish); expect(await screen.findByText('Publication saved and read back.')).toBeInTheDocument();
     const post = fetcher.mock.calls.find(([, init]) => init?.method === 'POST');
     expect(post?.[0]).toBe(`/api/documents/${DOC}/transcript/publish`);
-    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ revisionNo: 2, purpose: 'Case preparation' });
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ expectedVersionId: VERSION, revisionNo: 2, purpose: 'Case preparation' });
   });
 
   it('refuses a successful response naming another document', async () => {

@@ -10,7 +10,7 @@ export function retentionPrimaryHelperProfiles(profiles: readonly CurrentFunctio
   return profiles.map(profile => {
     if (!names.has(`${profile.schema}.${profile.name}`)) return profile
     if (profile.executeAcl.some(entry => entry.role === RETENTION_PRIMARY_EXECUTOR)) throw Error('RETENTION_PRIMARY_CALLER_ALREADY_IN_REFERENCE_PROFILE')
-    const extra = profile.schema==='user_management' && profile.name==='auth_business_org_authorized' ? [{role:EXIT_CLOSURE_EXECUTOR,grantable:false},{role:EXIT_CATALOGUE_READER,grantable:false},{role:DOCUMENT_COPY_CUSTODIAN,grantable:false},{role:BRANCH_REPORTING_CUSTODIAN,grantable:false}] : profile.schema==='public'&&profile.name==='ue_case_domain_row_current'?[{role:DOCUMENT_COPY_CUSTODIAN,grantable:false}]:[]
+    const extra = profile.schema==='user_management' && profile.name==='auth_business_org_authorized' ? [{role:EXIT_CLOSURE_EXECUTOR,grantable:false},{role:EXIT_CATALOGUE_READER,grantable:false},{role:DOCUMENT_COPY_CUSTODIAN,grantable:false},{role:BRANCH_REPORTING_CUSTODIAN,grantable:false}] : profile.schema==='public'&&profile.name==='ue_case_domain_row_current'?[{role:DOCUMENT_COPY_CUSTODIAN,grantable:false},{role:EXIT_CLOSURE_EXECUTOR,grantable:false}]:[]
     if(extra.some(entry=>profile.executeAcl.some(existing=>existing.role===entry.role)))throw Error('EXIT_CLOSURE_CALLER_ALREADY_IN_REFERENCE_PROFILE')
     return { ...profile, executeAcl: [...profile.executeAcl, { role: RETENTION_PRIMARY_EXECUTOR, grantable: false },...extra].sort((a,b)=>a.role.localeCompare(b.role)) }
   })

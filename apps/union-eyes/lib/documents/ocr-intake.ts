@@ -115,7 +115,7 @@ export function readCreatedDocument(body: unknown): CreatedDocumentRef | null {
 }
 
 export type OcrInterpretation =
-  | { kind: 'review'; text: string; revisionNo: number | null }
+  | { kind: 'review'; text: string; revisionNo: number | null; versionId: string }
   | { kind: 'unavailable' }
   | { kind: 'denied' }
   | { kind: 'failed' };
@@ -134,11 +134,12 @@ export function interpretOcr(status: number, body: unknown): OcrInterpretation {
   const data = (body as { data?: unknown }).data;
   if (!data || typeof data !== 'object') return { kind: 'failed' };
   const record = data as Record<string, unknown>;
+  if (typeof record.versionId !== 'string' || !UUID.test(record.versionId)) return { kind: 'failed' };
   if (REFUSED_FLAGS.some((flag) => record[flag] === true)) return { kind: 'failed' };
   if (typeof record.text !== 'string') return { kind: 'failed' };
   if (REFUSED_MEMBERS.some((member) => member in record)) return { kind: 'failed' };
   const revisionNo = typeof record.revisionNo === 'number' && Number.isInteger(record.revisionNo) ? record.revisionNo : null;
-  return { kind: 'review', text: record.text, revisionNo };
+  return { kind: 'review', text: record.text, revisionNo, versionId: record.versionId };
 }
 
 export type TranscriptSaveResult =
@@ -167,6 +168,8 @@ export function ocrCopy(locale: string) {
   if (french) {
     return {
       title: 'Versement OCR',
+      existing: 'Texte machine du document',
+      extract: 'Demander le texte non vérifié',
       classification: 'Classification',
       chooseClassification: 'Choisissez une classification avant le versement.',
       choose: 'Choisir ou capturer un document',
@@ -175,6 +178,7 @@ export function ocrCopy(locale: string) {
       unsupported: 'Ce type de fichier n’est pas accepté.',
       uploading: 'Versement autorisé en cours.',
       saved: 'Le document canonique est enregistré. Le texte OCR n’est pas une preuve.',
+      caseRequired: 'Le document est enregistré. Demandez le traitement depuis un dossier autorisé auquel le document est lié.',
       processing: 'Extraction en cours.',
       review: 'Texte extrait non vérifié. Il ne devient pas une preuve.',
       noText: 'Aucun texte extrait. Ce n’est pas un enregistrement vérifié.',
@@ -197,6 +201,8 @@ export function ocrCopy(locale: string) {
   }
   return {
     title: 'OCR upload',
+    existing: 'Document machine text',
+    extract: 'Request unverified text',
     classification: 'Classification',
     chooseClassification: 'Choose a classification before upload.',
     choose: 'Choose or capture a document',
@@ -205,6 +211,7 @@ export function ocrCopy(locale: string) {
     unsupported: 'This file type is not accepted.',
     uploading: 'Authorized upload in progress.',
     saved: 'The canonical document is saved. OCR text is not evidence.',
+    caseRequired: 'The document is saved. Request processing from an authorized case linked to the document.',
     processing: 'Extraction in progress.',
     review: 'Unverified extracted text. It does not become evidence.',
     noText: 'No text was extracted. This is not a verified record.',

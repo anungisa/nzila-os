@@ -28,6 +28,12 @@ function fixture() {
   const worker = pkg('node_modules/tesseract.js', 'tesseract.js', { dependencies: { 'tesseract.js-core': '1.0.0' } })
   const core = pkg('node_modules/tesseract.js-core', 'tesseract.js-core')
   const pdfkit = pkg('node_modules/pdfkit', 'pdfkit')
+  for (const code of ['eng', 'fra']) {
+    const model = pkg('node_modules/@tesseract.js-data/' + code, '@tesseract.js-data/' + code)
+    const asset = join(model, '4.0.0_best_int/' + code + '.traineddata.gz')
+    mkdirSync(dirname(asset), { recursive: true })
+    writeFileSync(asset, Buffer.from([31, 139, ...new Array(1022).fill(0)]))
+  }
   return { root, standaloneDirectory, pkg, pdf, canvas, worker, core, pdfkit }
 }
 
@@ -48,11 +54,12 @@ describe('Union Eyes document runtime packaging', () => {
     }
     f.pkg('node_modules/unrelated-service', 'unrelated-service')
     const report = copy(f)
-    expect(report.packages.map(pkg => pkg.name).sort()).toEqual(['@napi-rs/canvas', 'pdf-parse', 'pdfkit', 'tesseract.js', 'tesseract.js-core'])
+    expect(report.packages.map(pkg => pkg.name).sort()).toEqual(['@napi-rs/canvas', '@tesseract.js-data/eng', '@tesseract.js-data/fra', 'pdf-parse', 'pdfkit', 'tesseract.js', 'tesseract.js-core'])
     expect(readFileSync(join(f.standaloneDirectory, 'node_modules/tesseract.js/src/worker-script/node/index.js'), 'utf8')).toBe('synthetic installed runtime asset')
     expect(existsSync(join(f.standaloneDirectory, 'node_modules/@napi-rs/canvas/native-binding.node'))).toBe(true)
     expect(existsSync(join(f.standaloneDirectory, 'node_modules/pdfkit/js/data/Helvetica.afm'))).toBe(true)
     expect(existsSync(join(f.standaloneDirectory, 'node_modules/unrelated-service'))).toBe(false)
+    for (const code of ['eng', 'fra']) expect(readFileSync(join(f.standaloneDirectory, 'node_modules/@tesseract.js-data/' + code + '/4.0.0_best_int/' + code + '.traineddata.gz'))).toEqual(Buffer.from([31, 139, ...new Array(1022).fill(0)]))
     expect(report.packages.every(pkg => pkg.files.every(([, digest]) => /^[a-f0-9]{64}$/.test(digest)))).toBe(true)
   })
 

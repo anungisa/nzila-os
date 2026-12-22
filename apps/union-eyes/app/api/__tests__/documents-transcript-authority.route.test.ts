@@ -24,7 +24,7 @@ vi.mock('@/lib/api/framework', async (importOriginal) => {
 vi.mock('@/services/platform-economics/entitlement-guard', () => ({ requireEntitlement: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/lib/api-auth-guard', () => ({ hasMinRole: m.hasMinRole }))
 vi.mock('@/lib/db/with-rls-context', () => ({ withRLSContext: (_o: unknown, fn: (tx: unknown) => unknown) => fn({}) }))
-vi.mock('@/lib/documents/ocr-authority', () => ({ loadDocumentAuthorityContext: m.loadContext }))
+vi.mock('@/lib/documents/ocr-authority', () => ({ loadCurrentDocumentAuthorityContextIn: m.loadContext }))
 vi.mock('@/lib/documents/transcripts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/documents/transcripts')>()),
   decideTranscriptAccess: m.decide, saveHumanRevision: m.save, publishTranscriptAsEvidence: m.publish,
@@ -41,7 +41,8 @@ const publish = async (body: unknown, id = DOC) => {
   return (POST as unknown as (r: Request, c: { params: Promise<{ id: string }> }) => Promise<Response>)(
     new Request(`http://localhost/api/documents/${id}/transcript/publish`, { method: 'POST', body: JSON.stringify(body) }), { params: Promise.resolve({ id }) })
 }
-const revision = { action: 'draft', expectedRevisionNo: 1, text: 'Synthetic transcript text.' }
+const VERSION = '33333333-3333-4333-8333-333333333333'
+const revision = { expectedVersionId: VERSION, action: 'draft', expectedRevisionNo: 1, text: 'Synthetic transcript text.' }
 const ctx = { documentId: DOC, privacyLabel: 'internal', linkedCaseId: 'case-1' }
 
 describe('transcript revision and publication authority', () => {
@@ -52,13 +53,13 @@ describe('transcript revision and publication authority', () => {
   it('refuses an unauthenticated caller with 401 before loading the document', async () => {
     m.authed = false
     expect((await put(revision)).status).toBe(401)
-    expect((await publish({ revisionNo: 2, purpose: 'Evidence for the case' })).status).toBe(401)
+    expect((await publish({ expectedVersionId: VERSION, revisionNo: 2, purpose: 'Evidence for the case' })).status).toBe(401)
     expect(m.loadContext).not.toHaveBeenCalled()
   })
   it('answers 404 for a document the caller cannot read, for revision and publication alike', async () => {
     m.decide.mockReturnValue({ canRead: false, canWrite: false, canPublish: false })
     expect((await put(revision)).status).toBe(404)
-    expect((await publish({ revisionNo: 2, purpose: 'Evidence for the case' })).status).toBe(404)
+    expect((await publish({ expectedVersionId: VERSION, revisionNo: 2, purpose: 'Evidence for the case' })).status).toBe(404)
     m.loadContext.mockResolvedValue(null)
     expect((await put(revision)).status).toBe(404)
     expect(m.save).not.toHaveBeenCalled(); expect(m.publish).not.toHaveBeenCalled()
@@ -70,15 +71,31 @@ describe('transcript revision and publication authority', () => {
   })
   it('refuses publication without the publish right, or without a linked case, with 403', async () => {
     m.decide.mockReturnValue({ canRead: true, canWrite: true, canPublish: false })
-    expect((await publish({ revisionNo: 2, purpose: 'Evidence for the case' })).status).toBe(403)
+    expect((await publish({ expectedVersionId: VERSION, revisionNo: 2, purpose: 'Evidence for the case' })).status).toBe(403)
     m.decide.mockReturnValue({ canRead: true, canWrite: true, canPublish: true })
     m.loadContext.mockResolvedValue({ ...ctx, linkedCaseId: null })
-    expect((await publish({ revisionNo: 2, purpose: 'Evidence for the case' })).status).toBe(403)
+    expect((await publish({ expectedVersionId: VERSION, revisionNo: 2, purpose: 'Evidence for the case' })).status).toBe(403)
     expect(m.publish).not.toHaveBeenCalled()
   })
   it('refuses an invalid document id with 400', async () => {
     expect((await put(revision, 'not-a-document')).status).toBe(400)
-    expect((await publish({ revisionNo: 2, purpose: 'Evidence for the case' }, 'not-a-document')).status).toBe(400)
+    expect((await publish({ expectedVersionId: VERSION, revisionNo: 2, purpose: 'Evidence for the case' }, 'not-a-document')).status).toBe(400)
     expect(m.loadContext).not.toHaveBeenCalled()
+  })
+  it('requires the caller version for human revision and publication before either write', async () => {
+    m.decide.mockReturnValue({ canRead: true, canWrite: true, canPublish: true })
+    const { expectedVersionId: _version, ...missingVersion } = revision
+    expect((await put(missingVersion)).status).toBe(400)
+    expect((await publish({ revisionNo: 2, purpose: 'Synthetic exact-version intent' })).status).toBe(400)
+    expect(m.save).not.toHaveBeenCalled(); expect(m.publish).not.toHaveBeenCalled()
+  })
+  it('forwards exact displayed versions and refuses stale version results with 409', async () => {
+    m.decide.mockReturnValue({ canRead: true, canWrite: true, canPublish: true })
+    m.save.mockResolvedValue({ ok: false, kind: 'version_changed' })
+    m.publish.mockResolvedValue({ ok: false, kind: 'version_changed' })
+    expect((await put(revision)).status).toBe(409)
+    expect(m.save).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ expectedVersionId: VERSION }))
+    expect((await publish({ expectedVersionId: VERSION, revisionNo: 2, purpose: 'Synthetic exact-version intent' })).status).toBe(409)
+    expect(m.publish).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ expectedVersionId: VERSION }))
   })
 })

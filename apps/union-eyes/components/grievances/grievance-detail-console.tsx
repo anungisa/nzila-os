@@ -59,6 +59,7 @@ import {
 } from '@/components/grievances/grievance-detail-model'
 import { requestAuthorizedDownload } from '@/lib/documents/document-repository-client'
 import { journeyCopy } from '@/lib/documents/canonical-journey'
+import { DocumentOcrReview } from '@/components/documents/document-ocr-review'
 import { failureLanguage, readApiFailure, readUserFailure, userFailureText } from '@/lib/client/api-envelope'
 
 
@@ -643,6 +644,7 @@ function GrievanceDetailWorkspace({
                       {labelOf('privacyLabels', PRIVACY, doc.privacyLabel)}
                     </span>
                     <span className="text-xs text-gray-500">{day(doc.createdAt)}</span>
+                    {internal && <DocumentOcrReview documentId={doc.id} name={name} />}
                   </li>
                 )
               })}

@@ -111,6 +111,148 @@ jobs:
       - name: Pull the exact Redis fixture image for production rate limiting
         run: docker pull redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
 
+      - &ocr-component-readiness
+        name: Verify bundled OCR processor and component readiness (not native or served qualification)
+        timeout-minutes: 10
+        env:
+          NODE_OPTIONS: --max-old-space-size=2048
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          umask 077
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" <<'OCR_SOURCE'
+          const { execFileSync } = require('node:child_process')
+          const assertCleanCandidate = () => {
+            try {
+              const options = { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }
+              const head = execFileSync('git', ['rev-parse', 'HEAD'], options).trim()
+              const status = execFileSync('git', ['status', '--porcelain=v1', '--untracked-files=all'], options)
+              if (!/^[a-f0-9]{40}$/.test(process.env.SOURCE_SHA || '') || head !== process.env.SOURCE_SHA || status !== '') throw new Error()
+            } catch { throw new Error('UE_OCR_READINESS_DIRTY_OR_UNBOUND_SOURCE') }
+          }
+          assertCleanCandidate()
+          OCR_SOURCE
+          pnpm exec vitest run --project union-eyes --maxWorkers=1 \
+            apps/union-eyes/lib/services/__tests__/ocr-engine-real.test.ts \
+            apps/union-eyes/lib/services/__tests__/ocr-pdf-real.test.ts \
+            apps/union-eyes/lib/services/__tests__/ocr-service.test.ts \
+            --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/ue-ocr-readiness.private.json"
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --input-type=module <<'OCR_DEPS'
+          import fs from 'node:fs'
+          import path from 'node:path'
+          import { createHash } from 'node:crypto'
+          import { execFileSync } from 'node:child_process'
+          import { pathToFileURL } from 'node:url'
+          const requireCondition = (condition) => { if (!condition) throw new Error('UE_OCR_DEPENDENCY_COPY_CUSTODY_REFUSED') }
+          const hash = bytes => createHash('sha256').update(bytes).digest('hex')
+          const root = fs.realpathSync(process.cwd()), uid = process.getuid()
+          const parent = path.join(root, 'artifacts/ue-ocr-readiness')
+          execFileSync('git', ['check-ignore', '--quiet', '--', 'artifacts/ue-ocr-readiness/'], { stdio: 'pipe' })
+          const checkParent = directory => {
+            const stat = fs.lstatSync(directory)
+            requireCondition(stat.isDirectory() && !stat.isSymbolicLink() && stat.uid === uid && fs.realpathSync(directory) === directory)
+          }
+          for (const directory of [path.join(root, 'artifacts'), parent]) {
+            if (!fs.existsSync(directory)) fs.mkdirSync(directory, { mode: 0o700 })
+            checkParent(directory)
+          }
+          const created = fs.mkdtempSync(path.join(parent, 'dependencies-'))
+          fs.chmodSync(created, 0o700)
+          const identity = fs.lstatSync(created)
+          const checkCreated = () => {
+            checkParent(path.join(root, 'artifacts')); checkParent(parent)
+            const stat = fs.lstatSync(created)
+            requireCondition(path.dirname(created) === parent && /^dependencies-[A-Za-z0-9]{6}$/.test(path.basename(created))
+              && stat.isDirectory() && !stat.isSymbolicLink() && stat.uid === uid && (stat.mode & 0o777) === 0o700
+              && stat.dev === identity.dev && stat.ino === identity.ino && fs.realpathSync(created) === created)
+          }
+          let observation, failed = false
+          try {
+            checkCreated()
+            const helper = path.join(root, 'tooling/scripts/lib/ue-document-runtime-deps.mjs')
+            const helperSha256 = hash(fs.readFileSync(helper))
+            const { copyDocumentRuntimeDependencies, verifyDocumentRuntimeDependencies } = await import(pathToFileURL(helper).href)
+            const report = copyDocumentRuntimeDependencies({ root, standaloneDirectory: created })
+            verifyDocumentRuntimeDependencies(created, report)
+            requireCondition(hash(fs.readFileSync(helper)) === helperSha256 && report.packages.length > 0 && report.packages.length < 2048)
+            for (const code of ['eng', 'fra']) requireCondition(report.packages.some(row => row.name === '@tesseract.js-data/' + code && row.version === '1.0.0'))
+            observation = { kind: 'UE_DOCUMENT_RUNTIME_COPY_READINESS', sourceSha: process.env.SOURCE_SHA,
+              runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT,
+              helperSha256, copiedManifestSha256: hash(fs.readFileSync(path.join(created, 'ue-document-runtime-dependencies.json'))),
+              packages: report.packages.length, status: 'COPY_LOAD_MODELS_AND_OWNED_CLEANUP_VERIFIED' }
+          } catch { failed = true }
+          finally {
+            try {
+              checkCreated()
+              fs.rmSync(created, { recursive: true, force: false })
+              requireCondition(!fs.existsSync(created))
+            } catch { failed = true }
+          }
+          if (failed || !observation) throw new Error('UE_OCR_DEPENDENCY_COPY_OR_OWNED_CLEANUP_FAILED')
+          fs.writeFileSync(path.join(process.env.RUNNER_TEMP, 'ue-ocr-dependencies.private.json'), JSON.stringify(observation) + '\n', { flag: 'wx', mode: 0o600 })
+          OCR_DEPS
+          node <<'NODE'
+          const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto')
+          const { execFileSync } = require('node:child_process')
+          const assertCleanCandidate = () => {
+            try {
+              const options = { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }
+              const head = execFileSync('git', ['rev-parse', 'HEAD'], options).trim()
+              const status = execFileSync('git', ['status', '--porcelain=v1', '--untracked-files=all'], options)
+              if (!/^[a-f0-9]{40}$/.test(process.env.SOURCE_SHA || '') || head !== process.env.SOURCE_SHA || status !== '') throw new Error()
+            } catch { throw new Error('UE_OCR_READINESS_DIRTY_OR_UNBOUND_SOURCE') }
+          }
+          const requireCondition = (condition, code) => { if (!condition) throw new Error('UE_OCR_READINESS_' + code) }
+          const cohort = [
+            ['apps/union-eyes/lib/services/__tests__/ocr-engine-real.test.ts', 4, 'ACTUAL_UNMOCKED_OCR_ENGINE'],
+            ['apps/union-eyes/lib/services/__tests__/ocr-pdf-real.test.ts', 3, 'REAL_PDF_PARSER_MOCKED_RECOGNITION'],
+            ['apps/union-eyes/lib/services/__tests__/ocr-service.test.ts', 33, 'MOCKED_RECOGNIZER_COMPONENT_CONTROLS'],
+          ]
+          const raw = fs.readFileSync(path.join(process.env.RUNNER_TEMP, 'ue-ocr-readiness.private.json'))
+          let report
+          try { report = JSON.parse(raw.toString('utf8')) } catch { throw new Error('UE_OCR_READINESS_REPORT_DECODE_FAILED') }
+          requireCondition(report.success === true, 'RUN_FAILED')
+          requireCondition(report.numTotalTests === 40 && report.numPassedTests === 40, 'EXACT_TOTAL_REQUIRED')
+          requireCondition(report.numFailedTests === 0 && report.numPendingTests === 0 && report.numTodoTests === 0, 'ZERO_FAILURES_SKIPS_TODO_REQUIRED')
+          requireCondition(report.numFailedTestSuites === 0 && report.numPendingTestSuites === 0, 'ZERO_FAILED_OR_PENDING_SUITES_REQUIRED')
+          requireCondition(Array.isArray(report.testResults) && report.testResults.length === cohort.length, 'EXACT_FILE_POPULATION_REQUIRED')
+          requireCondition(/^[a-f0-9]{40}$/.test(process.env.SOURCE_SHA || ''), 'SOURCE_SHA_REQUIRED')
+          const remaining = new Map(cohort.map(row => [path.resolve(row[0]), row]))
+          const observations = []
+          for (const suite of report.testResults) {
+            const expected = remaining.get(suite.name)
+            requireCondition(Boolean(expected), 'UNKNOWN_OR_DUPLICATE_FILE')
+            remaining.delete(suite.name)
+            requireCondition(suite.status === 'passed', 'FILE_NOT_PASSED')
+            requireCondition(Array.isArray(suite.assertionResults) && suite.assertionResults.length === expected[1], 'EXACT_FILE_COUNT_REQUIRED')
+            requireCondition(suite.assertionResults.every(test => test.status === 'passed'), 'ASSERTION_NOT_PASSED')
+            observations.push({ file: expected[0], sourceSha256: crypto.createHash('sha256').update(fs.readFileSync(expected[0])).digest('hex'),
+              evidenceClass: expected[2], passed: expected[1] })
+          }
+          requireCondition(remaining.size === 0, 'MISSING_FILE')
+          let dependencies
+          try { dependencies = JSON.parse(fs.readFileSync(path.join(process.env.RUNNER_TEMP, 'ue-ocr-dependencies.private.json'), 'utf8')) }
+          catch { throw new Error('UE_OCR_READINESS_DEPENDENCY_COPY_RECEIPT_REQUIRED') }
+          requireCondition(dependencies.kind === 'UE_DOCUMENT_RUNTIME_COPY_READINESS'
+            && dependencies.status === 'COPY_LOAD_MODELS_AND_OWNED_CLEANUP_VERIFIED'
+            && dependencies.sourceSha === process.env.SOURCE_SHA
+            && dependencies.runId === process.env.GITHUB_RUN_ID && dependencies.runAttempt === process.env.GITHUB_RUN_ATTEMPT
+            && /^[a-f0-9]{64}$/.test(dependencies.helperSha256) && /^[a-f0-9]{64}$/.test(dependencies.copiedManifestSha256)
+            && Number.isInteger(dependencies.packages) && dependencies.packages > 0 && dependencies.packages < 2048, 'EXACT_DEPENDENCY_COPY_RECEIPT_REQUIRED')
+          observations.sort((a, b) => a.file.localeCompare(b.file))
+          assertCleanCandidate()
+          fs.mkdirSync('artifacts/ue-ocr-readiness', { recursive: true })
+          fs.writeFileSync('artifacts/ue-ocr-readiness/receipt.json', JSON.stringify({
+            kind: 'UE_OCR_COMPONENT_REAL_PROCESSOR_READINESS', sourceSha: process.env.SOURCE_SHA,
+            runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT,
+            status: 'PASS_COMPONENT_READINESS_ONLY', total: 40, passed: 40, failed: 0, skipped: 0, todo: 0,
+            rawResultsSha256: crypto.createHash('sha256').update(raw).digest('hex'), observations,
+            documentRuntimeDependencies: { helperSha256: dependencies.helperSha256, copiedManifestSha256: dependencies.copiedManifestSha256, packages: dependencies.packages, status: dependencies.status },
+            nativeQualification: false, servedQualification: false,
+            limitation: 'Four actual OCR-engine cases plus 36 parser/service component cases; does not establish native persistence, served UI, provider or final acceptance.',
+          }, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
+          NODE
+
       - name: Verify the component evidence parser fails closed
         env:
           NODE_OPTIONS: --max-old-space-size=2048
@@ -166,6 +308,7 @@ jobs:
             artifacts/ue-enterprise-load/*.json
             artifacts/ue-enterprise-load/*.authentication.jsonl
             artifacts/ue-enterprise-storage/*.json
+            artifacts/ue-ocr-readiness/receipt.json
           if-no-files-found: warn
           retention-days: 7
 
@@ -237,6 +380,8 @@ jobs:
         run: docker pull pgvector/pgvector:0.8.1-pg16@sha256:33198da2828a14c30348d2ccb4750833d5ed9a44c88d840a0e523d7417120337
       - name: Pull the exact Redis fixture image for production rate limiting
         run: docker pull redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+
+      - *ocr-component-readiness
 
       - name: Verify the component evidence parser fails closed
         env:
@@ -329,6 +474,7 @@ jobs:
             artifacts/ue-v2-next-ci/*.json
             artifacts/ue-v2-next-ci/*.log
             artifacts/ue-v2-next-ci/retained-build/manifest.json
+            artifacts/ue-ocr-readiness/receipt.json
             artifacts/ue-v2-next-ci/restore/*.json
             artifacts/ue-v2-next-ci/restore/operator-public.pem
           if-no-files-found: error

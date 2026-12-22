@@ -266,18 +266,20 @@ describe.skipIf(!URL)('document intake, transcripts and signature acknowledgment
   describe('reviewed transcription', () => {
     const DOC = randomUUID()
     const OTHER_DOC = randomUUID()
+    let viewedVersionId: string
     const extract = (user = USER_A) =>
       inRole('union_eyes_runtime', ORG_A, user, (tx) =>
         transcripts!.recordMachineExtraction(tx as never, { organizationId: ORG_A, userId: user, documentId: DOC, classification: 'team_confidential', text: 'machine text', engine: 'tesseract', engineVersion: '5', language: 'en', confidence: 0.9 }))
     const revise = (expected: number, text: string, review: boolean, user: string) =>
       inRole('union_eyes_runtime', ORG_A, user, (tx) =>
-        transcripts!.saveHumanRevision(tx as never, { organizationId: ORG_A, userId: user, documentId: DOC, classification: 'team_confidential', expectedRevisionNo: expected, text, review }))
+        transcripts!.saveHumanRevision(tx as never, { organizationId: ORG_A, userId: user, documentId: DOC, classification: 'team_confidential', expectedVersionId: viewedVersionId, expectedRevisionNo: expected, text, review }))
     const publish = (revisionNo: number) =>
       inRole('union_eyes_runtime', ORG_A, REVIEWER, (tx) =>
-        transcripts!.publishTranscriptAsEvidence(tx as never, { organizationId: ORG_A, userId: REVIEWER, documentId: DOC, linkedCaseId: randomUUID(), revisionNo, purpose: 'exhibit' }))
+        transcripts!.publishTranscriptAsEvidence(tx as never, { organizationId: ORG_A, userId: REVIEWER, documentId: DOC, linkedCaseId: randomUUID(), expectedVersionId: viewedVersionId, revisionNo, purpose: 'exhibit' }))
 
     beforeAll(async () => {
       await seedDocument(DOC, ORG_A, USER_A, 'transcript')
+      viewedVersionId = (await admin.query('SELECT id::text FROM document_versions WHERE document_id=$1 AND version_no=1', [DOC])).rows[0].id
       await seedDocument(OTHER_DOC, ORG_B, USER_B, 'other-tenant')
     })
 

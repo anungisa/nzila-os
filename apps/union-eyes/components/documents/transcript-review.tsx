@@ -100,7 +100,7 @@ export function TranscriptReview({ documentId }: { documentId: string }) {
       if (action === 'publish') {
         const response = await fetch(`/api/documents/${documentId}/transcript/publish`, {
           method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ revisionNo: previous.head.revisionNo, purpose: purpose.trim() }),
+          body: JSON.stringify({ expectedVersionId: previous.versionId, revisionNo: previous.head.revisionNo, purpose: purpose.trim() }),
         });
         const body: unknown = await response.json().catch(() => null);
         if (controller.signal.aborted) return;
@@ -110,7 +110,7 @@ export function TranscriptReview({ documentId }: { documentId: string }) {
       } else {
         const response = await fetch(`/api/documents/${documentId}/transcript`, {
           method: 'PUT', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action, expectedRevisionNo: previous.head.revisionNo, text: draft, ...(note.trim() ? { changeNote: note.trim() } : {}) }),
+          body: JSON.stringify({ action, expectedVersionId: previous.versionId, expectedRevisionNo: previous.head.revisionNo, text: draft, ...(note.trim() ? { changeNote: note.trim() } : {}) }),
         });
         const body: unknown = await response.json().catch(() => null);
         if (controller.signal.aborted) return;

@@ -106,10 +106,10 @@ export async function prepareDocumentRuntimeFixtures(input: WorkflowRuntimeInput
       await bindIntakeInTx(tx,{...actor,intakeId:intake.id,documentId:document.id,versionId:version.id})
       const extraction=await recordMachineExtraction(tx,{...actor,documentId:document.id,classification:'team_confidential',text:'controlled native extraction',engine:'native-source-fixture',engineVersion:'1',language:'en',confidence:0.91,verifySource:async source=>source.contentHash===sha256Bytes(bytes)&&source.storageKey===intake.storageKey})
       assert(extraction.ok,'DOCUMENT_SOURCE_EXTRACTION_REQUIRED')
-      const reviewed=await saveHumanRevision(tx,{...actor,documentId:document.id,classification:'team_confidential',expectedRevisionNo:1,text:'controlled reviewed extraction',review:true})
+      const reviewed=await saveHumanRevision(tx,{...actor,documentId:document.id,classification:'team_confidential',expectedVersionId:version.id,expectedRevisionNo:1,text:'controlled reviewed extraction',review:true})
       assert(reviewed.ok,'DOCUMENT_SOURCE_REVIEW_REQUIRED')
       // Supported direct review of a machine head; no invented independent-reviewer entitlement.
-      const publication=await publishTranscriptAsEvidence(tx,{...actor,documentId:document.id,linkedCaseId:caseId,revisionNo:reviewed.revision.revisionNo,purpose:'owned native SQL component; not served evidence delivery'})
+      const publication=await publishTranscriptAsEvidence(tx,{...actor,documentId:document.id,linkedCaseId:caseId,expectedVersionId:version.id,revisionNo:reviewed.revision.revisionNo,purpose:'owned native SQL component; not served evidence delivery'})
       assert(publication.ok,'DOCUMENT_SOURCE_PUBLICATION_REQUIRED')
       return {actor,intakeId:opened.intake.intakeId,acceptedIntakeId:intake.id,documentId:document.id,versionId:version.id,linkId:link.id,revisionId:reviewed.revision.id,publicationId:publication.publication.id,caseId}
     },{rollback})
@@ -169,7 +169,7 @@ export async function prepareDocumentRuntimeFixtures(input: WorkflowRuntimeInput
       const g=pair[0],before=await history()
       if(table==='document_intakes')await assert.rejects(withinRequest(g.actor,async tx=>{const [row]=await tx.select().from(documentIntakes).where(eq(documentIntakes.id,g.intakeId));assert(row);const badId=randomUUID();await tx.insert(documentIntakes).values({...row,id:badId,contentHash:'invalid',storageKey:`documents/${g.actor.organizationId}/intake/${badId}/bad`})},{rollback:true}),(error:unknown)=>sourceFailure(error,'23514','document_intakes_hash_ck','constraint'))
       else if(table==='document_transcript_revisions')await assert.rejects(withinRequest(g.actor,async tx=>{await tx.insert(documentTranscriptRevisions).values({organizationId:g.actor.organizationId,documentId:g.documentId,versionId:g.versionId,revisionNo:3,baseRevisionNo:2,state:'human_draft',text:'invalid source',textHash:sha256Bytes(Buffer.from('invalid source')),sourceContentHash:'0'.repeat(64),classification:'team_confidential',authoredBy:g.actor.userId})},{rollback:true}),(error:unknown)=>sourceFailure(error,'23000','a transcript records the content hash of the version it was read from'))
-      else if(table==='document_transcript_publications')await withinRequest(g.actor,async tx=>{const missing=await publishTranscriptAsEvidence(tx,{...g.actor,documentId:g.documentId,linkedCaseId:g.caseId,revisionNo:999,purpose:'refused stale native head'});assert.equal(missing.ok,false);if(!missing.ok)assert.equal(missing.kind,'stale')},{rollback:true})
+      else if(table==='document_transcript_publications')await withinRequest(g.actor,async tx=>{const missing=await publishTranscriptAsEvidence(tx,{...g.actor,documentId:g.documentId,linkedCaseId:g.caseId,expectedVersionId:g.versionId,revisionNo:999,purpose:'refused stale native head'});assert.equal(missing.ok,false);if(!missing.ok)assert.equal(missing.kind,'stale')},{rollback:true})
       else assert(parentTables.has(table))
       assert.deepEqual(await history(),before);cases.push(`${table}:INVALID_PARENT_OR_HASH_REFUSED`)
       const auditBefore=await history()

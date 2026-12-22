@@ -8,7 +8,7 @@
  * Every write runs on the caller's tenant transaction and commits with its audit record (persistAtomicAudit): a
  * failed audit rolls the write back, so there is no transcript without its record and no record of a lost write. The
  * audit carries hashes and lengths, never the text. Concurrent writers are serialized by a lock on the version row and
- * judged by expectedRevisionNo, so a stale edit is refused rather than silently winning.
+ * judged by the caller's exact expectedVersionId and revision number, so stale intent cannot attach to another version.
  *
  * Authority is not decided here. Read, write and publish decisions are made by decideTranscriptAccess from the kernel
  * and the document tables (lib/documents/ocr-authority.ts loads the facts); they are separate capabilities, none of
@@ -25,8 +25,6 @@ import {
   documentVersions,
   type DocumentTranscriptRevision,
 } from '@/db/schema/documents-schema';
-import { isDocumentVisibleByPolicy, type GovernancePrivacyLabel } from '@/lib/services/document-governance-service';
-import { hasDocumentContextAccess } from '@/lib/services/document-member-scope';
 import type { DocumentAuthorityContext } from '@/lib/documents/ocr-authority';
 
 export const TRANSCRIPT_MAX_CHARS = 200_000;
@@ -43,35 +41,17 @@ export interface TranscriptAccess {
 
 /**
  * Three decisions, none implying another:
- *  - read: the document is visible to the principal under the classification policy and the document context rule
- *    (role seniority is not an input);
+ *  - read: the current fenced loader supplies the canonical source-document read verdict; missing or denied facts
+ *    never fall back to label visibility, uploader identity or a document grant;
  *  - write (draft or review): linked, the kernel's case:modify_document on a live case relationship; unlinked, the
  *    document's own uploader;
  *  - publish as evidence: the kernel's case:upload_evidence on the linked case; an unlinked document has no case to
  *    carry evidence and cannot be published.
  */
 export function decideTranscriptAccess(ctx: DocumentAuthorityContext, userId: string): TranscriptAccess {
+  if (ctx.canonicalReadAllowed !== true) return { canRead: false, canWrite: false, canPublish: false };
   if (!ctx.privacyLabel || !LABELS.includes(ctx.privacyLabel)) return { canRead: false, canWrite: false, canPublish: false };
-  const label = ctx.privacyLabel as GovernancePrivacyLabel;
   const kernel = ctx.kernel;
-  const visible =
-    isDocumentVisibleByPolicy(label, {
-      isOrgMember: true,
-      isPrimaryOwner: kernel?.isPrimaryOwner === true,
-      hasCaseAccess: hasDocumentContextAccess({
-        isStaff: false,
-        canViewCase: kernel?.canViewCase === true,
-        hasExplicitGrant: ctx.grant !== null,
-        linkedEntityType: ctx.linkedCaseId ? 'case' : ctx.linkedEntityType,
-        linkedEntityId: ctx.linkedCaseId ?? ctx.linkedEntityId ?? null,
-        privacyLabel: ctx.privacyLabel,
-        uploadedBy: ctx.uploadedBy,
-        userId,
-      }),
-      canViewPrivateDocuments: kernel?.canViewPrivateDocuments === true,
-      hasExplicitDocumentGrant: ctx.grant !== null,
-    });
-  if (!visible) return { canRead: false, canWrite: false, canPublish: false };
   if (ctx.linkedCaseId) {
     const live = kernel?.canViewCase === true;
     return { canRead: true, canWrite: live && kernel?.canModifyDocuments === true, canPublish: live && kernel?.canUploadDocuments === true };
@@ -125,6 +105,8 @@ export interface MachineExtractionInput {
   engineVersion: string;
   language: string;
   confidence: number;
+  /** Slow processors must bind the exact admitted version, even for identical bytes. */
+  expectedVersionId?: string;
   /** Called with the version the extraction will attach to, before it is written; lets the caller verify the bytes. */
   verifySource?: (version: { storageKey: string; contentHash: string }) => Promise<boolean>;
 }
@@ -138,6 +120,7 @@ export async function recordMachineExtraction(tx: RLSTx, input: MachineExtractio
   if (input.text.length > TRANSCRIPT_MAX_CHARS) return fail('too_large');
   const version = await lockLatestVersion(tx, input.organizationId, input.documentId);
   if (!version) return fail('no_version');
+  if (input.expectedVersionId !== undefined && version.id !== input.expectedVersionId) return fail('source_integrity');
   if (input.verifySource && !(await input.verifySource({ storageKey: version.storageKey, contentHash: version.contentHash }))) {
     return fail('source_integrity');
   }
@@ -191,6 +174,8 @@ export interface HumanRevisionInput {
   userId: string;
   documentId: string;
   classification: string;
+  /** Exact document version whose text the caller viewed. Never inferred from the current head. */
+  expectedVersionId: string;
   /** The head revision the caller edited from. A different head means someone else wrote first. */
   expectedRevisionNo: number;
   text: string;
@@ -203,6 +188,7 @@ export async function saveHumanRevision(tx: RLSTx, input: HumanRevisionInput) {
   if (input.text.length === 0 || input.text.length > TRANSCRIPT_MAX_CHARS) return fail('invalid_text');
   const version = await lockLatestVersion(tx, input.organizationId, input.documentId);
   if (!version) return fail('no_version');
+  if (version.id !== input.expectedVersionId) return fail('version_changed');
   const head = await headRevision(tx, input.documentId, version.id);
   if (!head) return fail('no_extraction');
   if (head.revisionNo !== input.expectedRevisionNo) return fail('stale', { currentRevisionNo: head.revisionNo });
@@ -255,6 +241,8 @@ export interface PublishInput {
   userId: string;
   documentId: string;
   linkedCaseId: string;
+  /** Exact version the caller reviewed and selected for publication. */
+  expectedVersionId: string;
   revisionNo: number;
   purpose: string;
 }
@@ -263,6 +251,7 @@ export interface PublishInput {
 export async function publishTranscriptAsEvidence(tx: RLSTx, input: PublishInput) {
   const version = await lockLatestVersion(tx, input.organizationId, input.documentId);
   if (!version) return fail('no_version');
+  if (version.id !== input.expectedVersionId) return fail('version_changed');
   const head = await headRevision(tx, input.documentId, version.id);
   if (!head) return fail('no_extraction');
   if (head.revisionNo !== input.revisionNo) return fail('stale', { currentRevisionNo: head.revisionNo });

@@ -64,15 +64,15 @@ describe('ocr intake contract', () => {
       documentType: 'ocr_upload',
       privacyLabel: 'privileged',
     });
-    expect(interpretOcr(200, { data: { text: 'draft', persisted: false, authoritative: false } })).toEqual({
+    expect(interpretOcr(200, { data: { versionId: DOC, text: 'draft', persisted: false, authoritative: false } })).toEqual({
       kind: 'review',
-      text: 'draft',
+      versionId: DOC, text: 'draft',
       revisionNo: null,
     });
-    expect(interpretOcr(200, { data: { text: 'draft', authoritative: true } })).toEqual({ kind: 'failed' });
-    expect(interpretOcr(200, { data: { text: 'draft', blobPath: 'documents/org-1/file.pdf' } })).toEqual({ kind: 'failed' });
+    expect(interpretOcr(200, { data: { versionId: DOC, text: 'draft', authoritative: true } })).toEqual({ kind: 'failed' });
+    expect(interpretOcr(200, { data: { versionId: DOC, text: 'draft', blobPath: 'documents/org-1/file.pdf' } })).toEqual({ kind: 'failed' });
     expect(interpretOcr(501, {})).toEqual({ kind: 'unavailable' });
-    expect(interpretOcr(200, { data: { text: 'draft', revisionNo: 1 } })).toEqual({ kind: 'review', text: 'draft', revisionNo: 1 });
+    expect(interpretOcr(200, { data: { versionId: DOC, text: 'draft', revisionNo: 1 } })).toEqual({ kind: 'review', versionId: DOC, text: 'draft', revisionNo: 1 });
     expect(interpretTranscriptSave(200, { data: { revision: { revisionNo: 2 } } })).toEqual({ kind: 'saved', revisionNo: 2 });
     expect(interpretTranscriptSave(200, { data: {} })).toEqual({ kind: 'failed' });
     expect(interpretTranscriptSave(409, {})).toEqual({ kind: 'stale' });

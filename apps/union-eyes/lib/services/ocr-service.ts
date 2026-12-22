@@ -134,6 +134,8 @@ export interface OCRResult {
 }
 
 export interface OCROptions {
+  /** Server document processing supplies a private directory of pinned models. */
+  languagePath?: string;
   language?: string;
   tesseractPath?: string;
   provider?: "tesseract" | "aws-textract" | "google-vision" | "azure";
@@ -168,7 +170,7 @@ export async function processImageOCR(
 
   switch (provider) {
     case "tesseract":
-      return processTesseractOCR(imageBuffer, language);
+      return processTesseractOCR(imageBuffer, language, options.languagePath);
     case "aws-textract":
       return processAWSTextractOCR(imageBuffer);
     case "google-vision":
@@ -176,7 +178,7 @@ export async function processImageOCR(
     case "azure":
       return processAzureOCR(imageBuffer);
     default:
-      return processTesseractOCR(imageBuffer, language);
+      return processTesseractOCR(imageBuffer, language, options.languagePath);
   }
 }
 
@@ -185,9 +187,14 @@ export async function processImageOCR(
  */
 async function processTesseractOCR(
   imageBuffer: Buffer | string,
-  language: string
+  language: string,
+  languagePath?: string,
 ): Promise<OCRResult> {
   const worker = await createWorker(language, 1, {
+    ...(languagePath ? { langPath: languagePath, cacheMethod: 'none' } : {}),
+    // Job rejection is handled below. Never let a worker print raw document
+    // diagnostics as an uncaught parent-process exception.
+    errorHandler: () => undefined,
     logger: (m: unknown) => {
       const message = toProgressMessage(m);
       if (message.status === "recognizing text") {

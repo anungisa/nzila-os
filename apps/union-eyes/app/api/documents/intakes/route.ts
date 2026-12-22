@@ -22,7 +22,7 @@ import { isMalwareScanError } from '@/lib/security/clamav';
 import { OCR_MIME_TYPES, OCR_MAX_BYTES } from '@/lib/documents/ocr-intake';
 import { openIntake } from '@/lib/documents/intake-lifecycle';
 import { blobIntakeStorage } from '@/lib/documents/intake-storage';
-import { loadDocumentAuthorityContext } from '@/lib/documents/ocr-authority';
+import { loadCurrentDocumentAuthorityContextIn } from '@/lib/documents/ocr-authority';
 import { decideTranscriptAccess } from '@/lib/documents/transcripts';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 
@@ -69,7 +69,7 @@ export const POST = withApi({ auth: { required: true, minRole: 'member' }, rlsOr
   if (fields.data.targetDocumentId) {
     const targetDocumentId = fields.data.targetDocumentId;
     const target = await withRLSContext({ organizationId }, (tx) =>
-      loadDocumentAuthorityContext(tx, { organizationId, userId, documentId: targetDocumentId }),
+      loadCurrentDocumentAuthorityContextIn(tx, { organizationId, userId, documentId: targetDocumentId }),
     );
     if (!target || !decideTranscriptAccess(target, userId).canWrite) return standardErrorResponse(ErrorCode.NOT_FOUND, 'Document not found');
   }

@@ -87,18 +87,19 @@ describe('ocr upload canonical journey', () => {
           expect(payload).toEqual({
             action: 'draft',
             expectedRevisionNo: 1,
+            expectedVersionId: VERSION,
             text: 'unverified draft',
           })
-          return json({ data: { revision: { revisionNo: 2 } } })
+          return json({ data: { documentId: DOC, versionId: VERSION, revision: { revisionNo: 2 } } })
         }
         return json({
-          data: { text: 'unverified draft', revisionNo: 1, persisted: false, authoritative: false },
+          data: { documentId: DOC, versionId: VERSION, text: 'unverified draft', revisionNo: 1, persisted: false, authoritative: false },
         })
       }),
     )
 
     render(
-      <OCRUpload organizationId="org-1" folderId="folder-1" onUploadComplete={onUploadComplete} />,
+      <OCRUpload caseId="44444444-4444-4444-8444-444444444444" organizationId="org-1" folderId="folder-1" onUploadComplete={onUploadComplete} />,
     )
     expect(screen.getByText(/requested folder is not a field/)).toBeInTheDocument()
     await choose(new File(['hello'], 'note.pdf', { type: 'application/pdf' }))
@@ -141,7 +142,7 @@ describe('ocr upload canonical journey', () => {
       }),
     )
     const onUploadComplete = vi.fn()
-    render(<OCRUpload organizationId="org-1" onUploadComplete={onUploadComplete} />)
+    render(<OCRUpload caseId="44444444-4444-4444-8444-444444444444" organizationId="org-1" onUploadComplete={onUploadComplete} />)
     await choose(new File(['hello'], 'note.pdf', { type: 'application/pdf' }))
     expect(await screen.findByText('createUnconfirmed')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'retryCreate' })).toBeInTheDocument()
@@ -153,7 +154,7 @@ describe('ocr upload canonical journey', () => {
   it('rejects bad files locally and reports an unavailable processor after the document is saved', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
-    render(<OCRUpload organizationId="org-1" />)
+    render(<OCRUpload caseId="44444444-4444-4444-8444-444444444444" organizationId="org-1" />)
     const input = screen.getByLabelText('Choose or capture a document')
     await userEvent.upload(input, new File(['hello'], 'note.pdf', { type: 'application/pdf' }))
     expect(await screen.findByTestId('ocr-notice')).toHaveTextContent('Choose a classification')
@@ -202,7 +203,7 @@ describe('ocr upload canonical journey', () => {
       }),
     )
     const onUploadComplete = vi.fn()
-    render(<OCRUpload organizationId="org-1" onUploadComplete={onUploadComplete} />)
+    render(<OCRUpload caseId="44444444-4444-4444-8444-444444444444" organizationId="org-1" onUploadComplete={onUploadComplete} />)
     await choose(new File(['hello'], 'note.pdf', { type: 'application/pdf' }))
     expect(await screen.findByText('OCR is not available for this file.')).toBeInTheDocument()
     expect(
@@ -223,7 +224,7 @@ describe('ocr upload canonical journey', () => {
           }),
       ),
     )
-    render(<OCRUpload organizationId="org-1" />)
+    render(<OCRUpload caseId="44444444-4444-4444-8444-444444444444" organizationId="org-1" />)
     const file = new File(['hello'], 'note.pdf', { type: 'application/pdf' })
     await choose([file, new File(['hello'], 'note.pdf', { type: 'application/pdf' })])
     expect(await screen.findByText('This file is already being processed.')).toBeInTheDocument()
@@ -233,7 +234,7 @@ describe('ocr upload canonical journey', () => {
 
   it('renders the French intake limits', async () => {
     language.locale = 'fr'
-    render(<OCRUpload organizationId="org-1" />)
+    render(<OCRUpload caseId="44444444-4444-4444-8444-444444444444" organizationId="org-1" />)
     expect(screen.getByRole('heading', { name: 'Versement OCR' })).toBeInTheDocument()
     expect(screen.getByLabelText('Choisir ou capturer un document')).toBeInTheDocument()
   })
@@ -306,7 +307,7 @@ describe('OCR document creation recovery phases', () => {
       throw new Error('Unexpected request ' + url)
     })
     vi.stubGlobal('fetch', fetchMock)
-    render(<OCRUpload organizationId="org-1" autoProcessOCR={false} onUploadComplete={done} />)
+    render(<OCRUpload caseId="44444444-4444-4444-8444-444444444444" organizationId="org-1" autoProcessOCR={false} onUploadComplete={done} />)
     await choose(new File(['hello'], 'note.pdf', { type: 'application/pdf' }))
     await screen.findByText('createReadbackFailed')
     expect(done).not.toHaveBeenCalled()
@@ -340,7 +341,7 @@ describe('OCR document creation recovery phases', () => {
       throw new Error('Unexpected request ' + url)
     })
     vi.stubGlobal('fetch', fetchMock)
-    render(<OCRUpload organizationId="org-1" autoProcessOCR={false} onUploadComplete={done} />)
+    render(<OCRUpload caseId="44444444-4444-4444-8444-444444444444" organizationId="org-1" autoProcessOCR={false} onUploadComplete={done} />)
     await choose(new File(['hello'], 'note.pdf', { type: 'application/pdf' }))
     await waitFor(() => expect(posts).toBe(1))
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -361,13 +362,13 @@ describe('OCR document creation recovery phases', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
     const rendered = render(
-      <OCRUpload organizationId="org-1" autoProcessOCR={false} onUploadComplete={done} />,
+      <OCRUpload caseId="44444444-4444-4444-8444-444444444444" organizationId="org-1" autoProcessOCR={false} onUploadComplete={done} />,
     )
     await choose(new File(['hello'], 'note.pdf', { type: 'application/pdf' }))
     await waitFor(() => expect(signal).toBeDefined())
     language.org = 'org-2'
     rendered.rerender(
-      <OCRUpload organizationId="org-1" autoProcessOCR={false} onUploadComplete={done} />,
+      <OCRUpload caseId="44444444-4444-4444-8444-444444444444" organizationId="org-1" autoProcessOCR={false} onUploadComplete={done} />,
     )
     expect(screen.getByRole('alert')).toHaveTextContent('contextChanged')
     expect(signal?.aborted).toBe(true)

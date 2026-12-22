@@ -21,6 +21,10 @@
 import { createHash, randomUUID } from 'node:crypto'
 import type pg from 'pg'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { RLSTx } from '@/lib/db/with-rls-context'
+import type { GuardedWithin } from '../../scripts/bootstrap-v2/runtime-guarded-case-fixtures'
+import { drizzleExecutor } from '@/lib/authority/store/route-adapter'
+import { establishNativeCaseAssignment } from './native-case-authority-fixture'
 
 const URL = process.env.UE_AUTHORITY_COMBINED_URL
 const ORIGINAL_DOCUMENT_SEAL_KEY = process.env.EVIDENCE_SEAL_KEY
@@ -101,6 +105,9 @@ vi.mock('@/lib/services/case-access-service', () => {
   const none = { isPrimaryOwner: false, isSecondaryCollaborator: false, accessRole: null, canViewCase: false, canUploadDocuments: false, canModifyDocuments: false, canProcessOcr: false, canViewPrivateDocuments: false }
   return {
     getEffectiveCaseAccess: async ({ userId, grievanceId }: { userId: string; grievanceId: string }) => ({ ...none, ...(state.caseAccess.get(`${userId}|${grievanceId}`) ?? {}) }),
+    // This retained SQL/route component cohort still declares its kernel port;
+    // it is not the real-kernel/real-OCR revocation qualification cohort.
+    kernelCaseAccess: async (_tx: unknown, { userId, grievanceId }: { userId: string; grievanceId: string }) => ({ ...none, ...(state.caseAccess.get(`${userId}|${grievanceId}`) ?? {}) }),
   }
 })
 vi.mock('@/lib/services/document-blob-integrity-service', async (importOriginal) => {
@@ -561,14 +568,20 @@ describe.skipIf(!URL)('the document, external and workbook routes on the combine
 
   describe('text extraction: POST /api/documents/[id]/ocr', () => {
     it('reads storage with no transaction open, stores the machine revision in the owning organization, and answers 404 elsewhere', async () => {
-      const id = await newDocument(ORG_A, `Scan ${tag}`, { uploadedBy: staffA })
-      await admin.query(
-        `INSERT INTO document_access_grants (organization_id, document_id, user_id, status, can_view, can_download, can_process_ocr, granted_by) VALUES ($1,$2,$3,'active',true,true,true,$4)`,
-        [ORG_A, id, memberA, staffA],
-      )
+      const caseId = await newGrievance(ORG_A, memberA)
+      const assigner = { userId: randomUUID(), organizationId: ORG_A }
+      const executives = [randomUUID(), randomUUID(), randomUUID()].map(userId => ({ userId, organizationId: ORG_A })) as [Who, Who, Who]
+      await harness.setRole(assigner.userId, ORG_A, 'chief_steward')
+      for (const [index, role] of ['president', 'vice_president', 'secretary_treasurer'].entries())
+        await harness.setRole(executives[index].userId, ORG_A, role)
+      const within: GuardedWithin = (actor, work) => harness.tenant(RUNTIME_ROLE, actor.organizationId, actor.userId,
+        tx => work(tx as unknown as RLSTx, drizzleExecutor(tx as unknown as RLSTx)))
+      await establishNativeCaseAssignment({ within, organizationId: ORG_A, executives, assigner, assignee: asStewardA, caseId })
+      const id = await newDocument(ORG_A, `Scan ${tag}`, { uploadedBy: stewardA, grievanceId: caseId })
+      state.caseAccess.set(`${stewardA}|${caseId}`, { canViewCase: true, canViewPrivateDocuments: true, canProcessOcr: true, isPrimaryOwner: true })
       const call = (who: Who) => run(ocr!.POST, who, { request: request(`/api/documents/${id}/ocr`, 'POST'), params: { id } })
 
-      const response = await call(asMemberA)
+      const response = await call(asStewardA)
       expect(response.status).toBe(200)
       const body = (await json(response)).data as { documentId: string; revisionNo: number; authoritative: boolean; reviewRequired: boolean }
       expect(body).toMatchObject({ documentId: id, revisionNo: 1, authoritative: false, reviewRequired: true })
