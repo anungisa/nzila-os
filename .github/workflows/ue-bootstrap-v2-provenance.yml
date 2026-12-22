@@ -471,6 +471,7 @@ jobs:
             ${{ runner.temp }}/ue-ocr-dependency-source/files/apps/union-eyes/package.json
             ${{ runner.temp }}/ue-ocr-dependency-source/files/pnpm-lock.yaml
             ${{ runner.temp }}/ue-ocr-dependency-source/dependency-source.diff
+            ${{ runner.temp }}/ue-ocr-dependency-source/package-manager-generated.diff
             ${{ runner.temp }}/ue-ocr-dependency-source/dependency-source-receipt.json
           retention-days: 30
           if-no-files-found: error

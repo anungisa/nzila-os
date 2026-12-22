@@ -30,18 +30,36 @@ test('workflow preparation is opt-in, scoped to source authoring and leaves norm
     description: 'Generate reviewable current source plan/catalog/SQL only; no qualification or deployment.',
     required: false, type: 'boolean', default: false,
   })
+  assert.deepEqual(workflow.on.workflow_dispatch.inputs.author_ocr_dependencies, {
+    description: 'Generate the exact two bundled OCR model dependencies and lock for source review only.',
+    required: false, type: 'boolean', default: false,
+  })
+  const conditions = {
+    'invalid-source-mode': "github.event_name == 'workflow_dispatch' && inputs.regenerate_source_artifacts && inputs.author_ocr_dependencies",
+    provenance: "github.event_name != 'workflow_dispatch' || (!inputs.regenerate_source_artifacts && !inputs.author_ocr_dependencies)",
+    'invitation-concurrency': "github.event_name != 'workflow_dispatch' || (!inputs.regenerate_source_artifacts && !inputs.author_ocr_dependencies)",
+    'runtime-security-native': "github.event_name != 'workflow_dispatch' || (!inputs.regenerate_source_artifacts && !inputs.author_ocr_dependencies)",
+    'source-artifacts': "github.event_name == 'workflow_dispatch' && inputs.regenerate_source_artifacts && !inputs.author_ocr_dependencies",
+    'ocr-dependency-source': "github.event_name == 'workflow_dispatch' && inputs.author_ocr_dependencies && !inputs.regenerate_source_artifacts",
+  }
+  assert.deepEqual(Object.keys(workflow.jobs).sort(), Object.keys(conditions).sort())
   for (const [id, job] of Object.entries(workflow.jobs)) {
     assert.equal(job.environment, undefined)
     assert.deepEqual(job.permissions, id === 'source-artifacts' ? { contents: 'read', 'id-token': 'write' } : undefined)
-    assert.equal(job.if, id === 'source-artifacts'
-      ? "github.event_name == 'workflow_dispatch' && inputs.regenerate_source_artifacts"
-      : "github.event_name != 'workflow_dispatch' || !inputs.regenerate_source_artifacts")
+    assert.equal(job.if, conditions[id])
   }
   const commands = id => workflow.jobs[id].steps.map(step => step.run ?? '').join('\n')
   assert.match(commands('source-artifacts'), /prepare-ue-current-source-artifacts\.mjs/)
   assert.doesNotMatch(commands('source-artifacts'), /qualification:native|azure\/login|deploy/)
   assert.match(commands('provenance'), /plan\.ts --self-test --check/)
   assert.match(commands('provenance'), /qualification:native-case-decisions/)
+  assert.equal(commands('invalid-source-mode'), 'exit 1')
+  assert.doesNotMatch(commands('ocr-dependency-source'), /qualification:native|azure\/login|deploy/)
+  const dependencySteps = workflow.jobs['ocr-dependency-source'].steps
+  const guardIndex = dependencySteps.findIndex(step => /ue-private-qualification-preload/.test(step.run ?? ''))
+  const setupIndex = dependencySteps.findIndex(step => step.uses === './.github/actions/setup-monorepo')
+  assert.ok(guardIndex >= 0 && guardIndex < setupIndex)
+  assert.equal(dependencySteps[setupIndex].with.install, 'false')
 })
 test('actual producer refuses missing collector input, reused output and checkout aliases before writing', () => {
   const root = fileURLToPath(new URL('../../../', import.meta.url)), dir = mkdtempSync(join(tmpdir(), 'ue-artifact-admission-'))
