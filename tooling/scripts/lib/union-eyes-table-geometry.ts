@@ -1,5 +1,5 @@
 import { sourceProjectionMemo } from '../../../apps/union-eyes/scripts/lib/source-projection-memo'
-/** Exact public table geometry, bound to independently executed source DDL.
+/** Exact application table geometry, bound to independently executed source DDL.
  * This observes no business rows. OIDs, row counts and physical file locations are excluded. */
 import { createHash } from 'node:crypto'
 import { assertClosedPendingReminderGeometryRetirement } from './ue-deadline-pending-index-retirement'
@@ -159,15 +159,21 @@ function checkedScope(scope: readonly string[]) {
   if (
     !scope.length ||
     new Set(scope).size !== scope.length ||
-    scope.some((table) => !/^public\.[a-z_][a-z0-9_]*$/.test(table))
+    scope.some((table) => !/^(public|user_management)\.[a-z_][a-z0-9_]*$/.test(table))
   )
-    throw Error('UE_TABLE_GEOMETRY_EXACT_PUBLIC_SCOPE_REQUIRED')
+    throw Error('UE_TABLE_GEOMETRY_EXACT_SOURCE_SCOPE_REQUIRED')
   return [...scope].sort()
 }
 export function tableGeometryCatalogQuery(scope: readonly string[]) {
-  const names = checkedScope(scope)
+  const selected = checkedScope(scope)
+  const names = selected
     .map((table) => "'" + table.slice(7) + "'")
     .join(',')
+  // Keep historical public-only query commitments byte-identical. Mixed
+  // schema profiles select exact qualified identities, never matching leaves.
+  const predicate = selected.every(table => table.startsWith('public.'))
+    ? `n.nspname='public' AND c.relname IN(${names})`
+    : `(n.nspname||'.'||c.relname) IN(${selected.map(table => "'"+table+"'").join(',')})`
   return `SELECT (SELECT jsonb_build_object('encoding',pg_encoding_to_char(db.encoding),'provider',db.datlocprovider::text,'collate',db.datcollate,'ctype',db.datctype,'icuLocale',db.daticulocale,'version',db.datcollversion) FROM pg_database db WHERE db.datname=current_database()) AS "databaseCollation",n.nspname AS schema,c.relname AS table,c.relkind::text AS kind,c.relpersistence::text AS persistence,c.relispartition AS partition,
  pg_get_expr(c.relpartbound,c.oid) AS "partitionBound",
  ARRAY(SELECT pn.nspname||'.'||pc.relname FROM pg_inherits h JOIN pg_class pc ON pc.oid=h.inhparent JOIN pg_namespace pn ON pn.oid=pc.relnamespace WHERE h.inhrelid=c.oid ORDER BY h.inhseqno) AS parents,
@@ -208,7 +214,7 @@ export function tableGeometryCatalogQuery(scope: readonly string[]) {
   'predicate',pg_get_expr(i.indpred,i.indrelid,false),'options',ARRAY(SELECT value FROM unnest(ic.reloptions)value ORDER BY value),
   'tablespace',spc.spcname) ORDER BY ixn.nspname,ic.relname)
  FROM pg_index i JOIN pg_class ic ON ic.oid=i.indexrelid JOIN pg_namespace ixn ON ixn.oid=ic.relnamespace JOIN pg_am am ON am.oid=ic.relam LEFT JOIN pg_tablespace spc ON spc.oid=ic.reltablespace WHERE i.indrelid=c.oid),'[]'::jsonb) AS indexes
- FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname IN(${names}) ORDER BY n.nspname,c.relname`
+ FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE ${predicate} ORDER BY n.nspname,c.relname`
 }
 function canonical(value: unknown, key?: string): unknown {
   if (
@@ -235,6 +241,7 @@ function canonical(value: unknown, key?: string): unknown {
   return value
 }
 const geometrySourceIdentity = sourceProjectionMemo(compileTableGeometrySourceIdentity)
+const sourceShapeKey = (table: string) => table.startsWith('public.') ? table.slice(7) : table
 export async function tableGeometrySourceIdentity(
   programmes: readonly string[],
   scope: readonly string[],
@@ -248,9 +255,9 @@ async function compileTableGeometrySourceIdentity(
   const selected = checkedScope(scope),
     shapes = await sourceTableShapes(
       programmes,
-      selected.map((table) => table.slice(7)),
+      selected.map(sourceShapeKey),
     )
-  if (selected.some((table) => !Object.keys(shapes[table.slice(7)]?.columns ?? {}).length))
+  if (selected.some((table) => !Object.keys(shapes[sourceShapeKey(table)]?.columns ?? {}).length))
     throw Error('UE_TABLE_GEOMETRY_FULL_SOURCE_DDL_REQUIRED')
   return {
     scope: selected,
@@ -281,11 +288,11 @@ export async function assertTableGeometrySourceBinding(
     throw Error('UE_TABLE_GEOMETRY_COMPLETE_SOURCE_SCOPE_REQUIRED')
   const sourceShapes = await sourceTableShapes(
     programmes,
-    source.scope.map((table) => table.slice(7)),
+    source.scope.map(sourceShapeKey),
   )
   const constructorDrift: string[] = []
   for (const row of artifact.tables) {
-    const shape = sourceShapes[row.table]
+    const shape = sourceShapes[sourceShapeKey(row.schema+'.'+row.table)]
     const columns = row.columns.filter((column) => column.dropped !== true)
     if (
       JSON.stringify(columns.map((column) => column.name).sort()) !==
@@ -364,7 +371,7 @@ export async function assertTableGeometrySourceBinding(
         )
         .map(([name]) => name),
     ]
-      .map((name) => 'public.' + name)
+      .map((name) => row.schema + '.' + name)
       .sort()
     if (JSON.stringify(row.indexes.map((value) => value.name).sort()) !== JSON.stringify(indexes))
       constructorDrift.push(row.table + ':indexes')

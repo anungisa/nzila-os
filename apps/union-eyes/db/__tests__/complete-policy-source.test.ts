@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import {
   CURRENT_POLICY_SOURCE_VERSION, assertPolicySourceArtifactBytes, assertPolicySourceBinding,
-  completePolicySourceViolations, currentPolicyDependencyScope, policySourceInputs, type PolicySourceBinding,
+  completePolicySourceViolations, currentPolicyDependencyScope, sourcePolicyTableIdentity, policySourceInputs, type PolicySourceBinding,
 } from '../../../../tooling/scripts/lib/union-eyes-policy-source-contract'
 
 const scope=['public.protected_records']
@@ -85,8 +85,25 @@ it('derives full helper and physical dependencies from source rather than a clos
   'GRANT SELECT ON user_management.identities TO private_worker;',
  ])
  const result=currentPolicyDependencyScope(['public.declared_scope'],[...source.columnGrants,...source.tableGrants],[{schema:'public',table_name:'guarded_parent'},{schema:'public',table_name:'authority_parent'}])
- expect(result).toEqual(['public.authority_parent','public.declared_scope','public.guarded_parent','public.other_private_parent'])
+ expect(result).toEqual(['public.authority_parent','public.declared_scope','public.guarded_parent','public.other_private_parent','user_management.identities'])
  expect(currentPolicyDependencyScope(result,[...source.columnGrants,...source.tableGrants],[])).toEqual(result)
+})
+
+it('binds auth-schema policy identities and types independently from a same-name public table',async()=>{
+ const scopes=['public.user_sessions','user_management.user_sessions']
+ const types=scopes.map(name=>({name,columns:[{name:'session_id',type:'uuid',notNull:true}]}))
+ const programs=scopes.map(name=>`CREATE POLICY current_session ON ${name} AS RESTRICTIVE FOR SELECT TO nzila_auth_lookup USING(session_id IS NOT NULL);`)
+ const projected=await policySourceInputs(programs,scopes,types)
+ expect(projected.policies.map(row=>row.schema+'.'+row.table)).toEqual(scopes)
+ expect(sourcePolicyTableIdentity('user_sessions')).toBe('public.user_sessions')
+ for(const name of ['other.user_sessions','user_management.user_sessions.extra','user_management.user_sessions;DROP TABLE x','USER_MANAGEMENT.user_sessions'])
+  expect(()=>sourcePolicyTableIdentity(name)).toThrow('TABLE_IDENTITY_REQUIRED')
+ await expect(policySourceInputs(programs,scopes,types.slice(0,1))).rejects.toThrow('EXACT_TABLE_REQUIRED:user_management.user_sessions')
+ const changed=structuredClone(types);changed[1].columns[0].type='text'
+ expect((await policySourceInputs(programs,scopes,changed)).schemaTypesSha256).not.toBe(projected.schemaTypesSha256)
+ const observed=projected.policies.map(row=>({...row,using:'session_id IS NOT NULL',check:null}))
+ expect(completePolicySourceViolations(observed,observed.filter(row=>row.schema==='public'),scopes)).toHaveLength(1)
+ expect(currentPolicyDependencyScope([],[],[{schema:'user_management',table_name:'user_sessions'}])).toEqual(['user_management.user_sessions'])
 })
 
 it('rechecks changed policy source and column types after repeated projections without trusting returned objects', async () => {

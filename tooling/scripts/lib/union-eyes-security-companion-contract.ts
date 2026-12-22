@@ -6,7 +6,7 @@ import { projectSourcePhysicalTriggers } from '../../../apps/union-eyes/scripts/
 import { projectCurrentCompilerSecurity, currentFunctionDeclarationSignatures, type CurrentFunctionDescriptor } from './union-eyes-current-security-contract'
 import { compileAuthBootstrapSql } from '../../../apps/union-eyes/scripts/bootstrap-v2/auth-sql'
 import { compileAuthorityMembershipReaderSql } from '../../../apps/union-eyes/lib/authority/store/platform-identity'
-import { completePolicySourceViolations, publicPolicyTableIdentity, currentPolicyDependencyScope } from './union-eyes-policy-source-contract'
+import { completePolicySourceViolations, sourcePolicyTableIdentity, currentPolicyDependencyScope } from './union-eyes-policy-source-contract'
 import { projectFunctionExecutionAttributes } from './union-eyes-function-execution-attributes'
 
 /** Includes PUBLIC (OID zero) even when a policy also names concrete roles. */
@@ -17,7 +17,7 @@ export const SECURITY_COMPANION_POLICY_CATALOG_QUERY = `SELECT n.nspname AS sche
    FROM unnest(p.polroles) AS roles(role_oid) LEFT JOIN pg_catalog.pg_roles r ON r.oid=role_oid
    ORDER BY CASE WHEN role_oid=0 THEN 'PUBLIC'::text ELSE r.rolname::text END)::text[] AS roles
  FROM pg_catalog.pg_policy p JOIN pg_catalog.pg_class c ON c.oid=p.polrelid
- JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'`
+ JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN('public','user_management')`
 
 export async function assertSecurityCompanionRegistration(
   tables: readonly { name: string }[], programs: readonly string[],
@@ -30,10 +30,10 @@ export async function assertSecurityCompanionRegistration(
     registry.some((entry,index)=>typeof entry.compile !== 'function' || entry.compile()!==programs[index] ||
       typeof entry.inspect !== 'function' || !entry.catalogQuery || !entry.source))
     throw new Error('UE_SECURITY_COMPANION_REGISTRATION_INCOMPLETE')
-  const publicTables=new Set(tables.filter(table=>!table.name.includes('.')||table.name.startsWith('public.')).map(table=>publicPolicyTableIdentity(table.name)))
+  const sourceTables=new Set(tables.filter(table=>!table.name.includes('.')||/^(public|user_management)\./.test(table.name)).map(table=>sourcePolicyTableIdentity(table.name)))
   for(const entry of registry)if(entry.policyTables){
-    const scope=entry.policyTables.map(publicPolicyTableIdentity)
-    if(!scope.length||new Set(scope).size!==scope.length||scope.some(name=>!publicTables.has(name)))throw new Error('UE_SECURITY_COMPANION_POLICY_SCOPE_REQUIRED:'+entry.id)
+    const scope=entry.policyTables.map(sourcePolicyTableIdentity)
+    if(!scope.length||new Set(scope).size!==scope.length||scope.some(name=>!sourceTables.has(name)))throw new Error('UE_SECURITY_COMPANION_POLICY_SCOPE_REQUIRED:'+entry.id)
   }
   // A companion may grant an already-created canonical prerequisite without
   // claiming to produce that function. Validate every grant in real source
@@ -72,10 +72,10 @@ export async function qualifyRegisteredSecurityCompanions(
   effectiveSource?: EffectiveCompanionSource,
 ) {
   const compiled=await assertSecurityCompanionRegistration(tables,registry.map(entry=>entry.compile()),registry)
-  const declaredPolicyTables=[...new Set(registry.flatMap(entry=>entry.policyTables??[]).map(publicPolicyTableIdentity))].sort()
+  const declaredPolicyTables=[...new Set(registry.flatMap(entry=>entry.policyTables??[]).map(sourcePolicyTableIdentity))].sort()
   const completeProjection=effectiveSource?.completeSource?await projectCurrentCompilerSecurity(effectiveSource.completeSource.programmes):undefined
   const policyTables=completeProjection?currentPolicyDependencyScope(declaredPolicyTables,[...completeProjection.columnGrants,...completeProjection.tableGrants],effectiveSource!.requiredPhysicalTriggers??[]):declaredPolicyTables
-  if(policyTables.length && (!effectiveSource?.policies || JSON.stringify((effectiveSource.policyTables??[]).map(publicPolicyTableIdentity).sort())!==JSON.stringify(policyTables)))
+  if(policyTables.length && (!effectiveSource?.policies || JSON.stringify((effectiveSource.policyTables??[]).map(sourcePolicyTableIdentity).sort())!==JSON.stringify(policyTables)))
     throw new Error('UE_SECURITY_COMPANION_COMPLETE_POLICY_SOURCE_REQUIRED')
   const policyFailures:string[]=[]
   if(policyTables.length){

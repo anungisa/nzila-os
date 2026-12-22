@@ -6,10 +6,11 @@ import type { CurrentPolicyDescriptor } from './union-eyes-current-security-cont
 
 export const CURRENT_POLICY_SOURCE_VERSION = 'UE_COMPLETE_SOURCE_POLICIES_PG16/1'
 export const CURRENT_POLICY_SOURCE_PATH = 'apps/union-eyes/db/auth/current-policy-source-contract.json'
-/** Public-only source scopes use one qualified identity in plans, registries and catalogues. */
-export function publicPolicyTableIdentity(name: string): string {
-  if (!/^(?:public\.)?[a-z_][a-z0-9_]*$/.test(name)) throw Error('UE_POLICY_SOURCE_PUBLIC_TABLE_IDENTITY_REQUIRED')
-  return name.startsWith('public.') ? name : 'public.' + name
+/** Only the programme's two declared application schemas may own policy scope.
+ * Bare legacy public identities retain the same canonical spelling. */
+export function sourcePolicyTableIdentity(name: string): string {
+  if (typeof name !== 'string' || !/^(?:(?:public|user_management)\.)?[a-z_][a-z0-9_]*$/.test(name)) throw Error('UE_POLICY_SOURCE_TABLE_IDENTITY_REQUIRED')
+  return name.includes('.') ? name : 'public.' + name
 }
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 const key = (value: { schema: string; table: string; name: string }) => `${value.schema}.${value.table}:${value.name}`
@@ -40,7 +41,7 @@ export async function policySourceInputs(programs: readonly string[], scope: rea
   return policyInputs(programs, scope, tables)
 }
 async function compilePolicySourceInputs(programs: readonly string[], scope: readonly string[], tables: readonly PolicySourceTable[]) {
-  if (new Set(scope).size!==scope.length || scope.some(name=>!/^public\.[a-z_][a-z0-9_]*$/.test(name)))
+  if (new Set(scope).size!==scope.length || scope.some(name=>sourcePolicyTableIdentity(name)!==name))
     throw new Error('UE_POLICY_SOURCE_EXACT_SCOPE_REQUIRED')
   const selected=new Set(scope)
   const policies=new Map<string,{identity:PolicySourceIdentity;node:unknown;sql:string}>()
@@ -120,11 +121,12 @@ export function completePolicySourceViolations(expected: readonly CurrentPolicyD
   return JSON.stringify(source)===JSON.stringify(target)?[]:['complete source policy geometry or body differs']
 }
 
-/** Complete public dependency scope comes from actual source authority, never target catalogue names. */
+/** Complete application dependency scope comes from source authority, never target catalogue names. */
 export function currentPolicyDependencyScope(declared: readonly string[], grants: readonly {schema: string;table: string;role: string}[], triggers: readonly {schema: string;table_name: string}[]) {
   const businessPrincipals = new Set(['PUBLIC','union_eyes_runtime','union_eyes_system','ue_v2_owner'])
-  return [...new Set([...declared.map(publicPolicyTableIdentity),
-    ...grants.filter(grant => grant.schema === 'public' && !businessPrincipals.has(grant.role)).map(grant => publicPolicyTableIdentity(grant.table)),
-    ...triggers.filter(trigger => trigger.schema === 'public').map(trigger => publicPolicyTableIdentity(trigger.table_name)),
+  const supported = (schema: string) => schema === 'public' || schema === 'user_management'
+  return [...new Set([...declared.map(sourcePolicyTableIdentity),
+    ...grants.filter(grant => supported(grant.schema) && !businessPrincipals.has(grant.role)).map(grant => sourcePolicyTableIdentity(grant.schema+'.'+grant.table)),
+    ...triggers.filter(trigger => supported(trigger.schema)).map(trigger => sourcePolicyTableIdentity(trigger.schema+'.'+trigger.table_name)),
   ])].sort()
 }

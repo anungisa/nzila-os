@@ -11,8 +11,10 @@ export const clean = <T>(value: T, table?: string): T =>
             .sort(([a], [b]) => a.localeCompare(b))
             .map(([key, v]) => [
               key,
-              key === 'fields' && Array.isArray(v) && v.length === 2 && v[0].String?.sval === table
-                ? [clean(v[1], table)]
+              key === 'fields' && Array.isArray(v) && table &&
+                (v.length === 2 && v[0].String?.sval === table.split('.').at(-1) ||
+                  v.length === 3 && table.includes('.') && v.slice(0,2).map(part=>part.String?.sval).join('.') === table)
+                ? [clean(v.at(-1), table)]
                 : clean(v, table),
             ]),
         )
@@ -53,7 +55,8 @@ async function compileSourceTableShapes(programmes: readonly string[], scope: re
   const make = (name: string) => (tables[name] ??= { columns: {}, constraints: {}, indexes: {} })
   function constraint(table: string, c: ParseNode, column?: string) {
     const s = make(table),
-      kind = c.contype
+      kind = c.contype,
+      relationName = table.split('.').at(-1)!
     if (
       ![
         'CONSTR_CHECK',
@@ -68,13 +71,13 @@ async function compileSourceTableShapes(programmes: readonly string[], scope: re
     if (!columns.length && column) columns = [column]
     const auto =
       kind === 'CONSTR_PRIMARY'
-        ? table + '_pkey'
+        ? relationName + '_pkey'
         : kind === 'CONSTR_UNIQUE'
-          ? table + '_' + columns.join('_') + '_key'
+          ? relationName + '_' + columns.join('_') + '_key'
           : kind === 'CONSTR_FOREIGN'
-            ? table + '_' + columns.join('_') + '_fkey'
+            ? relationName + '_' + columns.join('_') + '_fkey'
             : kind === 'CONSTR_CHECK' && column
-              ? table + '_' + column + '_check'
+              ? relationName + '_' + column + '_check'
               : null
     const name = c.conname ?? auto
     if (!name || name.length > 63) throw Error('Reviewed exact constraint name required: ' + table)
@@ -132,18 +135,20 @@ async function compileSourceTableShapes(programmes: readonly string[], scope: re
     }
   }
   for (const sql of programmes) {
-    if (!scope.some((name) => sql.includes(name))) continue
+    if (!scope.some((name) => sql.includes(name.split('.').at(-1)!))) continue
     const p = await parseSql(sql)
     if (!p.ok) throw Error(p.message)
     for (const node of p.statements) {
       const create = node.CreateStmt,
         alter = node.AlterTableStmt,
         index = node.IndexStmt,
-        trigger = node.CreateTrigStmt,
-        name = create?.relation?.relname ?? alter?.relation?.relname ?? index?.relation?.relname ?? trigger?.relation?.relname
-      if (!scope.includes(name)) continue
+        trigger = node.CreateTrigStmt
       const relation = create?.relation ?? alter?.relation ?? index?.relation ?? trigger?.relation
-      if (relation.schemaname && relation.schemaname !== 'public') continue
+      if (!relation) continue
+      const schema = relation.schemaname ?? 'public', qualified = schema + '.' + relation.relname
+      // Existing public callers keep bare keys; explicit schemas remain exact.
+      const name = scope.includes(qualified) ? qualified : schema === 'public' && scope.includes(relation.relname) ? relation.relname : undefined
+      if (!name) continue
       if (create) {
         const s = make(name)
         if (Object.keys(s.columns).length) throw Error('Duplicate source table producer: ' + name)

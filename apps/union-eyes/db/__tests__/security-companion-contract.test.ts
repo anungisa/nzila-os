@@ -49,6 +49,16 @@ describe('single source security companion registration',()=>{
   const scoped={...provider,policyTables:['notification_delivery_log']}
   await expect(assertSecurityCompanionRegistration([], [scoped.compile()], [scoped])).rejects.toThrow('POLICY_SCOPE_REQUIRED:notification-provider')
  })
+ it('requires the exact auth-schema relation and reads its actual catalogue policies',async()=>{
+  const sql='CREATE POLICY exact_auth_scope ON user_management.user_sessions AS RESTRICTIVE FOR SELECT TO PUBLIC USING(false);'
+  const scoped:SecurityCompanion={id:'auth-scope',source:provider.source,kind:'POLICY_ONLY',compile:()=>sql,catalogQuery:'SELECT 1',inspect:()=>[],policyTables:['user_management.user_sessions']}
+  await expect(assertSecurityCompanionRegistration([{name:'public.user_sessions'}],[sql],[scoped])).rejects.toThrow('POLICY_SCOPE_REQUIRED:auth-scope')
+  await expect(assertSecurityCompanionRegistration([{name:'user_management.user_sessions'}],[sql],[scoped])).resolves.toHaveLength(1)
+  db=new PGlite()
+  await db.exec('CREATE SCHEMA user_management;CREATE TABLE user_management.user_sessions(id uuid);CREATE TABLE public.user_sessions(id uuid);'+sql+'CREATE POLICY public_scope ON public.user_sessions FOR SELECT USING(true);')
+  const actual=(await db.query<Record<string,unknown>>(SECURITY_COMPANION_POLICY_CATALOG_QUERY)).rows
+  expect(actual.map(row=>row.schema_name+'.'+row.table_name+':'+row.polname).sort()).toEqual(['public.user_sessions:public_scope','user_management.user_sessions:exact_auth_scope'])
+ },20000)
  it('refuses an unregistered programme, missing verifier, function hidden in policy-only registration and duplicate producers',async()=>{
   await expect(assertSecurityCompanionRegistration(tables,[provider.compile(),'CREATE FUNCTION public.unreviewed() RETURNS int LANGUAGE sql AS $$SELECT 1$$;'],[provider])).rejects.toThrow('REGISTRATION_INCOMPLETE')
   await expect(assertSecurityCompanionRegistration(tables,[provider.compile()],[provider],{})).rejects.toThrow('SOURCE_COMMITMENT_REQUIRED')
@@ -56,7 +66,7 @@ describe('single source security companion registration',()=>{
   await expect(assertSecurityCompanionRegistration(tables,[missing.compile()],[missing])).rejects.toThrow('REGISTRATION_INCOMPLETE')
   const policy={...provider,kind:'POLICY_ONLY'} as SecurityCompanion
   await expect(assertSecurityCompanionRegistration(tables,[policy.compile()],[policy])).rejects.toThrow('FUNCTION_VERIFIER_REQUIRED')
-  await expect(assertSecurityCompanionRegistration(tables,[provider.compile(),provider.compile()],[provider,{...provider,id:'other-programme'}])).rejects.toThrow('DUPLICATE_FUNCTION')
+  await expect(assertSecurityCompanionRegistration(tables,[provider.compile(),provider.compile()],[provider,{...provider,id:'other-programme'}])).rejects.toThrow('Duplicate current function producer:')
  })
  it('admits only source-exact verified function metadata, with no name-only exemption',async()=>{
   await fixture();const result=await verify()
