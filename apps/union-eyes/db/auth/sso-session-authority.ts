@@ -150,7 +150,7 @@ export function compileSsoSessionAuthoritySql(): string {
  ${SSO_SESSION_FUNCTIONS.map(f => `CREATE FUNCTION ${f.schema}.${f.name}(${f.args}) RETURNS ${f.returns} LANGUAGE ${f.language} VOLATILE SECURITY ${f.definer ? 'DEFINER' : 'INVOKER'} SET search_path=pg_catalog AS $sso_session$${f.body}$sso_session$;
  ALTER FUNCTION ${f.schema}.${f.name}(${f.types}) OWNER TO ${f.definer ? SSO_SESSION_CUSTODIAN : 'ue_v2_owner'};
  REVOKE ALL ON FUNCTION ${f.schema}.${f.name}(${f.types}) FROM PUBLIC,union_eyes_runtime,union_eyes_system;
- ${f.callers.length ? `GRANT EXECUTE ON FUNCTION ${f.schema}.${f.name}(${f.types}) TO ${f.callers.join(',')};` : ''}`).join('\n')}
+${f.callers.length ? `GRANT EXECUTE ON FUNCTION ${f.schema}.${f.name}(${f.types}) TO ${f.callers.join(',')};` : ''}`).join('\n')}
  REVOKE CREATE ON SCHEMA public,user_management FROM ${SSO_SESSION_CUSTODIAN};
  ${policies.map(([table, name, role, expression, restrictive]) => `CREATE POLICY ${name} ON ${table}${restrictive ? ' AS RESTRICTIVE' : ''} FOR SELECT TO ${role} USING(${expression});`).join('\n')}
  CREATE TRIGGER ue_sso_completion_immutable BEFORE INSERT OR UPDATE OR DELETE ON public.ue_sso_session_authorizations FOR EACH ROW EXECUTE FUNCTION user_management.ue_oidc_session_record_guard();
@@ -273,9 +273,9 @@ export function compileSsoSessionAuthorityRollbackSql(): string {
  IF(SELECT coalesce(jsonb_agg(jsonb_build_array(relation,column_name,privilege_type,is_grantable) ORDER BY relation COLLATE "C",column_name COLLATE "C",privilege_type COLLATE "C"),'[]'::jsonb)
  FROM(${readerGrantQuery}) g)<>${literal(JSON.stringify(expectedReaderGrants.map(row => JSON.parse(row))))}::jsonb
  THEN RAISE EXCEPTION 'SSO_SESSION_ROLLBACK_EXACT_COLUMN_ACL_REQUIRED';END IF;
- ${functions}
- ${policyChecks}
- ${[['public.ue_sso_session_authorizations','ue_sso_completion_immutable',31,'ue_oidc_session_record_guard'],
+${functions}
+${policyChecks}
+${[['public.ue_sso_session_authorizations','ue_sso_completion_immutable',31,'ue_oidc_session_record_guard'],
     ['user_management.user_sessions','ue_sso_session_tag_immutable',27,'ue_oidc_session_tag_guard']].map(([relation,name,type,fn]) => `
  IF NOT EXISTS(SELECT FROM pg_trigger t WHERE t.tgrelid='${relation}'::regclass AND t.tgname='${name}' AND t.tgtype=${type}
  AND t.tgenabled='O' AND NOT t.tgisinternal AND t.tgnargs=0 AND t.tgattr=''::int2vector AND t.tgqual IS NULL
