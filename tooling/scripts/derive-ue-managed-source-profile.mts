@@ -23,6 +23,7 @@ const privateFile = (file: string) => {
   return readFileSync(file)
 }
 const write = (file: string, value: unknown) => writeFileSync(file, JSON.stringify(value, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
+let stage: 'input-admission' | 'source-receipt' | 'source-plan' | 'source-assets' | 'reviewed-baseline' | 'forward-bundle' | 'source-recipe' | 'source-publication' | 'complete' = 'input-admission'
 async function main() {
   requirePrivateQualificationEnvironment(process.env)
   const args = process.argv.slice(2)
@@ -31,6 +32,7 @@ async function main() {
   assert.ok(path.isAbsolute(source) && realpathSync(source) === source && !source.startsWith(root + path.sep), 'UE_MANAGED_SOURCE_OUTSIDE_CHECKOUT_REQUIRED')
   const directoryStat = lstatSync(source)
   assert.ok(directoryStat.isDirectory() && !directoryStat.isSymbolicLink() && !(directoryStat.mode & 0o077))
+  stage = 'source-receipt'
   const receipt = JSON.parse(privateFile(path.join(source, 'source-authoring-receipt.json')).toString())
   assert.equal(receipt.schema, 'UE_ACTUAL_PG16_SOURCE_AUTHORING/1')
   assert.equal(receipt.classification, 'INDEPENDENT_SOURCE_CONSTRUCTOR_ONLY')
@@ -40,9 +42,11 @@ async function main() {
   assert.equal(receipt.candidate, candidate)
   const cleanup = JSON.parse(privateFile(path.join(source, 'owned-cleanup.json')).toString())
   assert.equal(cleanup.exactContainerId, receipt.containerId); assert.equal(cleanup.ownedLabelsVerified, true); assert.equal(cleanup.removed, true)
+  stage = 'source-plan'
   const planFile = path.join(root, 'docs/union-eyes/bootstrap-v2/UE_CANONICAL_SCHEMA_V2_SOURCE_PLAN.json')
   const planBytes = readFileSync(planFile), plan = JSON.parse(planBytes.toString()) as V2Plan
   assertCurrentSourceCommitments(plan)
+  stage = 'source-assets'
   assert.ok(Array.isArray(receipt.assets) && receipt.assets.length === 4)
   for (const asset of receipt.assets) {
     assert.ok(typeof asset.path === 'string' && /^apps\/union-eyes\/db\/auth\/current-(?:policy-source-contract|table-geometry-contract|security-source-context|admission-source-contract)\.json$/.test(asset.path))
@@ -52,6 +56,7 @@ async function main() {
   const dumpFile = path.join(source, 'schema.sql'), dump = privateFile(dumpFile).toString()
   const catalogue = JSON.parse(privateFile(path.join(source, 'expected-catalog.json')).toString())
   assert.equal(sha(dump), receipt.schemaSqlSha256); assert.equal(catalogDigest(catalogue), receipt.catalogueSha256)
+  stage = 'reviewed-baseline'
   const binding = JSON.parse(privateFile(bindingFile).toString())
   assert.equal(binding.classification, 'PREPARED_REVIEWED_SOURCE_INPUT_ONLY_NOT_EXECUTION_WITNESS')
   const baseline = loadObservedForwardBaseline(binding.manifest.path, binding.manifest.sha256, binding.layout)
@@ -59,11 +64,14 @@ async function main() {
   // them only after admission has verified the freshly recollected source plan.
   const { createManagedForwardCallerBundle } = require('./lib/union-eyes-managed-forward-caller') as typeof import('./lib/union-eyes-managed-forward-caller')
   const { createManagedInstalledProfileSourceRecipe } = require('./lib/union-eyes-current-admission-source') as typeof import('./lib/union-eyes-current-admission-source')
+  stage = 'forward-bundle'
   const bundle = await createManagedForwardCallerBundle(baseline, { catalogue, dump, applicationSourceSha: candidate, sourcePlanDigest: hash(JSON.stringify(plan)) })
   const bundleFile = path.join(source, 'managed-source-forward-bundle.json')
   write(bundleFile, bundle)
+  stage = 'source-recipe'
   const recipe = await createManagedInstalledProfileSourceRecipe(plan, { baselineManifest: binding.manifest, baselineLayout: binding.layout,
     currentDump: { path: dumpFile, sha256: sha(dump) }, forwardBundle: { path: bundleFile, sha256: sha(readFileSync(bundleFile)) } })
+  stage = 'source-publication'
   const target = path.join(root, MANAGED_INSTALLED_PROFILE_SOURCE_PATH), before = readFileSync(target)
   assert.ok(lstatSync(target).isFile() && !lstatSync(target).isSymbolicLink() && realpathSync(target) === target)
   assert.equal(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), candidate)
@@ -76,6 +84,7 @@ async function main() {
     path: MANAGED_INSTALLED_PROFILE_SOURCE_PATH, beforeSha256: sha(before), afterSha256: sha(bytes),
     reviewedPredecessorManifestSha256: baseline.manifestSha256, independentSourceReceiptSha256: sha(privateFile(path.join(source, 'source-authoring-receipt.json'))),
     nativeQualificationClaimed: false, servedQualificationClaimed: false, providerQualificationClaimed: false, acceptance: 'NOT_ASSERTED' })
+  stage = 'complete'
   process.stdout.write('Managed installed source recipe derived from reviewed predecessor and actual fresh native source; no target or qualification evidence claimed.\n')
 }
-void main().catch(() => { process.stderr.write('UE_MANAGED_INSTALLED_SOURCE_AUTHORING_REFUSED_OR_FAILED\n'); process.exitCode = 1 })
+void main().catch(() => { process.stderr.write(JSON.stringify({ code: 'UE_MANAGED_INSTALLED_SOURCE_AUTHORING_REFUSED_OR_FAILED', stage }) + '\n'); process.exitCode = 1 })

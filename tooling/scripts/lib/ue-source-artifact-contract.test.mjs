@@ -5,6 +5,9 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import vm from 'node:vm'
+import ts from 'typescript'
+import { catalogContractDigest } from '../../../apps/union-eyes/lib/operations/catalog-admission-core.mjs'
 import { parse as parseYaml } from 'yaml'
 import { SOURCE_ARTIFACT_PATHS, assertSourceArtifactChanges, sourceArtifactReceipt } from './ue-source-artifact-contract.mjs'
 const files = SOURCE_ARTIFACT_PATHS.map(path => ({ path, bytes: 1, sha256: 'a'.repeat(64) }))
@@ -85,4 +88,64 @@ test('actual producer refuses missing collector input, reused output and checkou
     assert.equal(viaAlias.status, 1); assert.match(viaAlias.stderr, /outside the source checkout/)
     assert.equal(existsSync(resolve(root, 'refused-source-output')), false)
   } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+// Execute the actual extracted implementation with closed data-only imports.
+// Runtime guard initialization is deliberately forbidden by this test port.
+const pureContract = () => {
+  const source = readFileSync(new URL('../../../apps/union-eyes/lib/operations/canonical-catalog-contract.ts', import.meta.url), 'utf8')
+  const base = { payload: { entries: [{ table: 'historical', classification: 'CONTAINED_NO_AUTHORITY', runtime: [], system: [] }], nonPublic: [] } }
+  base.digest = catalogContractDigest(base.payload)
+  const overlay = { entries: [{ table: 'current', classification: 'CURRENT', runtime: ['SELECT'], system: [], decision: 'source' }], currentSecurity: {
+    nonPublic: [{ schema: 'audit', table: 'event' }], runtimeSchemaUsage: ['public'], systemSchemaUsage: [], approvedColumnGrants: [], dedicatedRolePrivileges: [],
+    currentFunctions: [{ signature: 'source()' }], currentFunctionExecutionAttributes: [], policies: [], policyTables: ['current'], completeCompanionSource: { sourcePlanDigest: 'source' },
+    requiredSessionPolicy: { name: 'session' }, requiredContainedParentPolicies: [], requiredPhysicalTriggers: [],
+  } }
+  const module = { exports: {} }, imports = []
+  const code = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText
+  vm.runInNewContext(code, { exports: module.exports, module, structuredClone, require: name => {
+    imports.push(name)
+    if (name === './catalog-authority-contract.json') return base
+    if (name === './catalog-v2-decisions.json') return overlay
+    if (name === './catalog-admission-core.mjs') return { catalogContractDigest }
+    throw Error('Runtime dependency forbidden for pure source projection')
+  } })
+  return { api: module.exports, base, overlay, imports }
+}
+test('pure contract preserves exact current authority data and digest without initializing runtime admission', () => {
+  const { api, base, overlay, imports } = pureContract(), before = JSON.stringify({ base, overlay })
+  const actual = api.canonicalCatalogContract()
+  assert.deepEqual(JSON.parse(JSON.stringify(actual.payload.entries)), overlay.entries.map(({ decision, ...row }) => row))
+  assert.deepEqual(actual.payload.currentFunctions, overlay.currentSecurity.currentFunctions)
+  assert.deepEqual(actual.payload.completeCompanionSource, overlay.currentSecurity.completeCompanionSource)
+  assert.equal(actual.digest, catalogContractDigest(actual.payload))
+  assert.equal(JSON.stringify({ base, overlay }), before)
+  assert.deepEqual(imports.sort(), ['./catalog-admission-core.mjs', './catalog-authority-contract.json', './catalog-v2-decisions.json'].sort())
+})
+test('pure source projection preserves invalid historical digest and absent current-source denial', () => {
+  const { api, base } = pureContract(), invalid = { ...base, digest: 'invalid' }
+  assert.equal(api.canonicalCatalogContractFromOverlay(invalid, { entries: [] }), invalid)
+  const absent = api.canonicalCatalogContractFromOverlay(base, { entries: [] })
+  assert.equal(absent.payload.currentFunctions, undefined)
+  assert.deepEqual(absent.payload.entries, base.payload.entries)
+  assert.equal(absent.digest, catalogContractDigest(absent.payload))
+})
+test('source planning avoids runtime admission while each actual executor initializes it before client effects', () => {
+  const root = new URL('../../../', import.meta.url), read = path => readFileSync(new URL(path, root), 'utf8')
+  const planner = read('tooling/scripts/lib/ue-v2-forward-upgrade.ts')
+  assert.match(planner, /import \{ canonicalCatalogContract \} from ['"].*canonical-catalog-contract['"]/)
+  assert.doesNotMatch(planner, /from ['"].*canonical-catalog-admission['"]/)
+  const runtime = read('tooling/scripts/lib/ue-v2-forward-upgrade-runtime.ts')
+  for (const fn of ['executeForwardUpgrade', 'verifyForwardTarget']) {
+    const start = runtime.indexOf('export async function ' + fn), body = runtime.indexOf(') {', start)
+    assert.ok(start >= 0 && body > start)
+    assert.match(runtime.slice(body, body + 510), /await import\('.*canonical-catalog-admission'\)/)
+    assert.ok(runtime.indexOf("await import('../../../apps/union-eyes/lib/operations/canonical-catalog-admission')", body) < runtime.indexOf('const bundle =', body))
+  }
+  const caller = read('tooling/scripts/lib/union-eyes-managed-forward-caller.ts'), start = caller.indexOf('export async function proveManagedForwardOnRestoredSource')
+  assert.doesNotMatch(caller.slice(0, start), /from ['"].*\/catalog-admission['"]/)
+  assert.ok(caller.indexOf("await import('../../../apps/union-eyes/lib/operations/catalog-admission')", start) < caller.indexOf('const fixtureAttestation=', start))
+  const admission = read('apps/union-eyes/lib/operations/canonical-catalog-admission.ts')
+  assert.match(admission, /const physicalContracts = .*currentEnterpriseWorkflowGuards\(currentOverlay\.entries/)
+  assert.match(admission, /export const canonicalAdmissionQueries = canonicalAdmissionQueriesForMajor\(\)/)
 })

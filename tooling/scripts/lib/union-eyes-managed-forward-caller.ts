@@ -8,7 +8,6 @@ import {execFileSync} from 'node:child_process'
 import {nativePostgres16Image} from '../../../apps/union-eyes/scripts/bootstrap-v2/native-postgres-image'
 import {inspectCatalog} from '../../../apps/union-eyes/scripts/bootstrap-v2/installer'
 import {assertCurrentSourceCommitments,root as candidateSourceRoot,type V2Plan} from '../../../apps/union-eyes/scripts/bootstrap-v2/source'
-import {evaluateCatalogAdmissionSnapshot} from '../../../apps/union-eyes/lib/operations/catalog-admission'
 import {projectManagedPg16SourceCatalog} from './ue-managed-pg16-catalog.mjs'
 import {observedLedgerNamespaceCatalog,assertObservedMetadataPreserved,type ObservedForwardBaseline} from './ue-observed-forward-baseline'
 import {retainedForwardProfile,planCanonicalForwardUpgrade,type UpgradeObject} from './ue-v2-forward-upgrade'
@@ -147,6 +146,7 @@ async function assertInitialManagedCallerPreimage(source:ManagedForwardSourceCon
  }
 }
 export async function proveManagedForwardOnRestoredSource(args:{operator:pg.Client;provider:pg.Client;runtime:pg.Client;baseline:ObservedForwardBaseline;baselineManifest:ReviewedFile;baselineLayout?:ReviewedFile;currentPlan:ReviewedFile;currentDump:ReviewedFile;currentExport:{catalogue:UpgradeObject[];applicationSourceSha:string;sourcePlanDigest:string};qualificationSourceSha:string;out:string;fixture:OwnedManagedForwardFixture}){
+ const {evaluateCatalogAdmissionSnapshot}=await import('../../../apps/union-eyes/lib/operations/catalog-admission')
  const {operator,provider,runtime,baseline}=args
  const fixtureAttestation=await assertOwnedManagedForwardFixture({operator,provider,runtime},args.fixture)
  assert.equal(args.currentExport.applicationSourceSha,args.qualificationSourceSha,'UE_MANAGED_CALLER_CURRENT_EXPORT_SOURCE_MISMATCH')

@@ -6,7 +6,7 @@ import { AUTHORITY_ISSUER_GUARDS } from '@/db/auth/authority-issuer-guards'
 import { REWARD_NOMINATION_GUARDS } from '@/db/auth/reward-nomination-guards'
 import { AUDIT_AUTHOR_GUARDS } from '@/db/auth/audit-author-guards'
 import { CASE_PRIMARY_DOMAIN_GUARDS } from '@/db/auth/case-primary-domain-guards'
-import { physicalGuardQueries, physicalGuardViolations, type PhysicalTriggerDescriptor } from '@/db/auth/physical-guard-catalog'
+import { physicalGuardQueries, physicalGuardViolations } from '@/db/auth/physical-guard-catalog'
 import {
   inspectMessagingPhysicalCatalog,
   MESSAGING_PHYSICAL_QUERIES,
@@ -20,9 +20,8 @@ import {
 import { AUTH_FUNCTION_EXPECTATIONS } from '../../scripts/bootstrap-v2/auth-sql'
 import { EXTERNAL_READ_CATALOG_QUERIES, inspectExternalRead, externalReadCatalogViolations } from '../external-resource-read/catalog'
 import { CONTAINED_PARENT_POLICY_QUERY, containedParentPolicyInstallViolations } from '../../scripts/bootstrap-v2/contained-parent-policies'
-import baseContract from './catalog-authority-contract.json'
 import v2Decisions from './catalog-v2-decisions.json'
-import { catalogContractDigest, type CatalogRow, type ContainedParentPolicy } from './catalog-admission-core.mjs'
+import { type CatalogRow } from './catalog-admission-core.mjs'
 import {
   BUSINESS_SESSION_POLICY,
   BUSINESS_SESSION_CATALOG_PREDICATE,
@@ -36,70 +35,16 @@ import {
 import type { CanonicalPostgresMajor } from '../../../../packages/db/src/auth-storage-authority/membership-semantics'
 import { CANONICAL_AUTH_QUERIES, canonicalAuthMembershipQuery } from './canonical-auth-catalog-queries'
 export { CANONICAL_AUTH_QUERIES, canonicalAuthMembershipQuery } from './canonical-auth-catalog-queries'
-import type { FunctionExecutionAttributes } from '../../../../tooling/scripts/lib/union-eyes-function-execution-attributes'
 import { tableGeometryCatalogQuery } from '../../../../tooling/scripts/lib/union-eyes-table-geometry'
-import { completeCompanionGeometryViolations, selectInstalledCompanionSource, installedCompanionSourceContext, revalidateInstalledCompanionSource, type CompleteCompanionSourceContext } from '../../../../tooling/scripts/lib/union-eyes-companion-source-context'
+import { completeCompanionGeometryViolations, selectInstalledCompanionSource, installedCompanionSourceContext, revalidateInstalledCompanionSource } from '../../../../tooling/scripts/lib/union-eyes-companion-source-context'
 import { CATALOG_INSTALLED_PROFILE_QUERY, CATALOG_INSTALLED_TARGET_QUERY } from '@/db/auth/catalog-installed-profile-source'
-import type { CurrentFunctionDescriptor, CurrentPolicyDescriptor } from '../../../../tooling/scripts/lib/union-eyes-current-security-contract'
+import { type CurrentOverlay } from './canonical-catalog-contract'
+export { canonicalCatalogContract, canonicalCatalogContractFromOverlay, type CurrentOverlay } from './canonical-catalog-contract'
 
 type Execute = (statement: string) => Promise<CatalogRow[]>
 const roles = [...Object.values(AUTH_EXECUTION_ROLES), 'union_eyes_runtime', 'union_eyes_system']
-export type CurrentOverlay = {
-  entries: { table: string; classification: string; runtime: string[]; system: string[]; decision: string }[]
-  currentSecurity?: {
-    sourcePlanDigest?: string
-    currentFunctions: CurrentFunctionDescriptor[]
-    currentFunctionExecutionAttributes?: FunctionExecutionAttributes[]
-    policies?: readonly CurrentPolicyDescriptor[]
-    policyTables?: string[]
-    completeCompanionSource?: CompleteCompanionSourceContext
-    approvedColumnGrants: { schema: string; table: string; role: string; privilege: string; columns: string[]; grantable: boolean }[]
-    dedicatedRolePrivileges: { schema: string; table: string; role: string; privileges: string[] }[]
-    nonPublic: { schema: string; table: string; runtime: string[]; system: string[] }[]
-    runtimeSchemaUsage: string[]; systemSchemaUsage: string[]
-    requiredSessionPolicy: { name: string; command: string; permissive: boolean; roles: string[]; predicate: string }
-    requiredContainedParentPolicies: ContainedParentPolicy[]
-    requiredPhysicalTriggers: PhysicalTriggerDescriptor[]
-  }
-}
 const currentOverlay = v2Decisions as unknown as CurrentOverlay
 const physicalContracts = [AUTHORITY_PHYSICAL_GUARDS, CASE_SCOPE_PHYSICAL_GUARDS, AUTHORITY_ISSUER_GUARDS, CASE_PRIMARY_DOMAIN_GUARDS, REWARD_NOMINATION_GUARDS, AUDIT_AUTHOR_GUARDS, ...currentEnterpriseWorkflowGuards(currentOverlay.entries.map(entry => ({ name: entry.table })))]
-
-/** The canonical source projection replaces current permissions, never history.
- * A corrupt base or an ungenerated current overlay remains a denial. */
-export function canonicalCatalogContract(base = baseContract) {
-  return canonicalCatalogContractFromOverlay(base, currentOverlay)
-}
-
-/** Installer callers provide the freshly compiled source projection; application
- * reads use only the packaged projection above. An invalid historical digest
- * stays invalid in either path. */
-export function canonicalCatalogContractFromOverlay(base: typeof baseContract, overlay: CurrentOverlay) {
-  if (catalogContractDigest(base.payload) !== base.digest) return base
-  const historical = structuredClone(base.payload), current = overlay.currentSecurity
-  if (!current) {
-    const payload = { ...historical, currentFunctions: undefined }
-    return { payload, digest: catalogContractDigest(payload) }
-  }
-  const payload = {
-    ...historical,
-    entries: overlay.entries.map(({ decision: _decision, ...entry }) => entry),
-    nonPublic: current.nonPublic,
-    runtimeSchemaUsage: current.runtimeSchemaUsage,
-    systemSchemaUsage: current.systemSchemaUsage,
-    approvedColumnGrants: current.approvedColumnGrants,
-    dedicatedRolePrivileges: current.dedicatedRolePrivileges,
-    currentFunctions: current.currentFunctions,
-    currentFunctionExecutionAttributes: current.currentFunctionExecutionAttributes,
-    currentPolicies: current.policies,
-    currentPolicyTables: current.policyTables,
-    completeCompanionSource: current.completeCompanionSource,
-    requiredSessionPolicy: current.requiredSessionPolicy,
-    requiredContainedParentPolicies: current.requiredContainedParentPolicies,
-    requiredPhysicalTriggers: current.requiredPhysicalTriggers,
-  }
-  return { payload, digest: catalogContractDigest(payload) }
-}
 
 export const canonicalAdmissionQueriesForMajor = (postgresMajor: CanonicalPostgresMajor = 16): readonly string[] => [
   ...Object.values({ ...CANONICAL_AUTH_QUERIES, memberships: canonicalAuthMembershipQuery(postgresMajor) }),

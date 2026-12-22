@@ -12,10 +12,7 @@ import {
   admissionQueries,
   assessCatalogAdmission,
 } from '../../../apps/union-eyes/lib/operations/catalog-admission-core.mjs'
-import {
-  canonicalCatalogContract,
-  inspectCanonicalAuthCatalog,
-} from '../../../apps/union-eyes/lib/operations/canonical-catalog-admission'
+import { canonicalCatalogContract } from '../../../apps/union-eyes/lib/operations/canonical-catalog-contract'
 import {
   canonicalFunctionOwnerHandoff,
   managedCatalogMetadataReadStatement,
@@ -429,6 +426,9 @@ export async function verifyForwardTarget(
   phase: 'RESTORE_OPEN' | 'FINAL' = 'FINAL',
   managedContext?: ManagedForwardExecutionContext,
 ) {
+  // Runtime admission is initialized before any target read. Pure source planners
+  // may load this module before the current packaged overlay has been generated.
+  const { inspectCanonicalAuthCatalog } = await import('../../../apps/union-eyes/lib/operations/canonical-catalog-admission')
   const bundle = structuredClone(bundleInput)
   const managed = managedContext ? await import('./union-eyes-current-admission-source') : undefined
   const currentSecurity = managedContext ? await managed!.assertCanonicalManagedForwardExecution(managedContext, client, bundle, phase) : undefined
@@ -512,6 +512,8 @@ export async function executeForwardUpgrade(
     managedClients?: { catalog: pg.Client; receipt: pg.Client; ledger: pg.Client }
   } = {},
 ) {
+  // Preserve eager refusal before any direct-executor target/lease effect.
+  await import('../../../apps/union-eyes/lib/operations/canonical-catalog-admission')
   const bundle = structuredClone(bundleInput)
   const pendingRetirements = prepareClosedPendingReminderRetirements(bundle.before, bundle.target, bundle.statements)
   assert.equal(bundle.version, 1, 'UE_UPGRADE_BUNDLE_VERSION')

@@ -43,10 +43,6 @@ export async function createDocumentDatabase(): Promise<PGlite> {
     CREATE TRIGGER inject_fault BEFORE INSERT ON audit_security.audit_logs FOR EACH ROW EXECUTE FUNCTION audit_security.refuse_faulted();
   `);
   for (const table of [documents, documentVersions, documentLinks, documentAccessGrants]) await pg.exec(ddl(table));
-  // Canonical classification also consumes these retained source flags. This
-  // component schema does not grant kernel/session authority by adding columns.
-  await pg.exec(`ALTER TABLE documents ADD COLUMN medical_sensitive boolean DEFAULT false,
-    ADD COLUMN disciplinary_sensitive boolean DEFAULT false, ADD COLUMN member_pii boolean DEFAULT false`);
   // The case parents and the membership directory a stored link can name (only the columns the document readers use).
   await pg.exec(`
     CREATE TABLE claims (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), claim_id uuid NOT NULL UNIQUE, organization_id uuid NOT NULL, metadata jsonb);

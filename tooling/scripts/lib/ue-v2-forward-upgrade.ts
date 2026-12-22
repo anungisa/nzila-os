@@ -21,7 +21,7 @@ import {
   BUSINESS_SESSION_POLICY,
   BUSINESS_SESSION_CATALOG_PREDICATE,
 } from '../../../apps/union-eyes/db/auth/business-session-policy'
-import { canonicalCatalogContract } from '../../../apps/union-eyes/lib/operations/canonical-catalog-admission'
+import { canonicalCatalogContract } from '../../../apps/union-eyes/lib/operations/canonical-catalog-contract'
 import { retainedAuditTarget, retainedAuditRetirement } from './ue-v2-retained-audit-acl'
 import {preservingShapeSource,sourcePreservesChangedFacet,sourceAddedColumnStatement,sourceExistingColumnStatements,type PreservingShapeSource} from './ue-preserving-forward-shapes'
 import { INSTALLER_FUNCTION_OWNER_ROLES } from '../../../apps/union-eyes/scripts/bootstrap-v2/execution-roles'
