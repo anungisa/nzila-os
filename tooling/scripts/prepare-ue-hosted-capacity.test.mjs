@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign } from 'node:crypto'
 import { describe, it } from 'node:test'
-import { CAPACITY_GUARD_BYTES, UNUSED_HOSTED_SDKS, assertNoSdkMount, inspectUnusedSdk, prepareHostedCapacity, verifyHostedToken } from './prepare-ue-hosted-capacity.mjs'
+import { CAPACITY_GUARD_BYTES, UNUSED_HOSTED_SDKS, assertNoSdkMount, inspectUnusedSdk, prepareHostedCapacity, verifyHostedToken, hostedTokenRequestUrl } from './prepare-ue-hosted-capacity.mjs'
 
 const GiB = 1024 ** 3
 const env = { GITHUB_WORKFLOW_REF: 'anungisa/nzila-os/.github/workflows/ue-native-postgres.yml@refs/heads/integration/ue-s2-source-20261221', GITHUB_WORKFLOW_SHA: 'a'.repeat(40), GITHUB_SHA: 'b'.repeat(40), GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '1', GITHUB_EVENT_NAME: 'workflow_dispatch' }
@@ -15,6 +15,24 @@ function token(body = claims, header = { alg: 'RS256', typ: 'JWT', kid: 'test-si
 const health = bytes => ({ workload: 'full-qualification', requiredFreeBytes: 20 * GiB, volumes: [{ paths: ['/checkout', '/scratch'], freeBytes: bytes, admitsWorkload: bytes >= 20 * GiB }], admitsWorkload: bytes >= 20 * GiB, cleanupExecuted: false })
 
 describe('authenticated hosted capacity preparation', () => {
+  it('accepts actual regional and legacy GitHub OIDC request endpoints while rejecting alternate destinations', () => {
+    for (const hostname of ['vstoken.actions.githubusercontent.com', 'run-actions-3-azure-eastus.actions.githubusercontent.com']) {
+      const request = hostedTokenRequestUrl(`https://${hostname}/job/token?api-version=2.0`)
+      assert.equal(request.hostname, hostname)
+      assert.equal(request.searchParams.get('api-version'), '2.0')
+    }
+    for (const value of [
+      'https://actions.githubusercontent.com/token', 'https://vstoken.actions.githubusercontent.com.evil.invalid/token',
+      'https://evil-actions.githubusercontent.com/token', 'https://githubusercontent.com/token',
+      'http://vstoken.actions.githubusercontent.com/token', 'https://127.0.0.1/token',
+      'https://user:password@vstoken.actions.githubusercontent.com/token',
+      'https://vstoken.actions.githubusercontent.com:8443/token',
+      'https://vstoken.actions.githubusercontent.com/token#fragment',
+      ' https://vstoken.actions.githubusercontent.com/token',
+      'https://vstoken.actions.githubusercontent.com/to\tken',
+    ]) assert.throws(() => hostedTokenRequestUrl(value))
+  })
+
   it('requires a valid official issuer signature and exact hosted job claims', () => {
     assert.equal(verifyHostedToken(token(), jwks, env, 1020).repository, 'anungisa/nzila-os')
     for (const changed of [{ runner_environment: 'self-hosted' }, { repository: 'anungis437/nzila-os' }, { aud: 'other' }, { run_id: '124' }, { sha: 'c'.repeat(40) }, { workflow_ref: 'anungisa/nzila-os/.github/workflows/other.yml@refs/heads/main' }, { iat: 1, nbf: 1 }, { exp: 1020 }]) {

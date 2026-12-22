@@ -74,6 +74,21 @@ async function boundedJson(url, options = {}) {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'))
 }
 
+/** The request endpoint is supplied by the runner and lives under GitHub's
+ * documented OIDC transport namespace. The signed token issuer stays fixed.
+ * https://docs.github.com/en/actions/reference/runners/github-hosted-runners#communication-requirements-for-github-hosted-runners */
+export function hostedTokenRequestUrl(value) {
+  assert.ok(typeof value === 'string' && value.trim() === value && !/\s/.test(value), 'Canonical runner token URL required')
+  const request = new URL(value)
+  assert.equal(request.protocol, 'https:')
+  assert.match(request.hostname, /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.actions\.githubusercontent\.com$/, 'Runner token URL must remain in the official GitHub Actions namespace')
+  assert.equal(request.port, '')
+  assert.equal(request.username, '')
+  assert.equal(request.password, '')
+  assert.equal(request.hash, '')
+  return request
+}
+
 async function authenticatedHostedIdentity(env) {
   assert.equal(process.platform, 'linux', 'SDK cleanup is restricted to the disposable Linux runner')
   assert.equal(process.arch, 'x64')
@@ -95,13 +110,7 @@ async function authenticatedHostedIdentity(env) {
   assert.match(release, /^ID=ubuntu$/m)
   assert.match(release, /^VERSION_ID="24\.04"$/m)
   assert.ok(typeof env.ACTIONS_ID_TOKEN_REQUEST_TOKEN === 'string' && env.ACTIONS_ID_TOKEN_REQUEST_TOKEN.length > 0, 'This job requires id-token:write for the hosted identity check')
-  const request = new URL(env.ACTIONS_ID_TOKEN_REQUEST_URL)
-  assert.equal(request.protocol, 'https:')
-  assert.equal(request.hostname, 'vstoken.actions.githubusercontent.com')
-  assert.equal(request.port, '')
-  assert.equal(request.username, '')
-  assert.equal(request.password, '')
-  assert.equal(request.hash, '')
+  const request = hostedTokenRequestUrl(env.ACTIONS_ID_TOKEN_REQUEST_URL)
   request.searchParams.set('audience', AUDIENCE)
   const actual = await boundedJson(request, { headers: { Authorization: `bearer ${env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` } })
   const jwks = await boundedJson(`${ISSUER}/.well-known/jwks`)
