@@ -16,6 +16,7 @@ import {
   assertOwnedLocalOrigin, governPrimaryAssignment, login as loginOwnedFixturePrincipal, type OwnedLoadFixture,
 } from './authenticated-casework-load'
 import type { seedNextHttpSmoke } from './next-http-smoke'
+import {closeCredentialObservedContext,observeBrowserCookieValues,observeBrowserIssuedCredentials,type CredentialObserver} from './issued-auth-credentials'
 
 import {BROWSER_PROFILES,REQUIRED_BROWSER_CHECKS,browserProofPassed} from './engineering-proof.mjs'
 export {BROWSER_PROFILES,REQUIRED_BROWSER_CHECKS,browserProofPassed} from './engineering-proof.mjs'
@@ -122,7 +123,8 @@ function record(value: unknown): Record<string, unknown> {
   assert.ok(value && typeof value === 'object' && !Array.isArray(value), 'JSON_OBJECT_REQUIRED')
   return value as Record<string, unknown>
 }
-async function json(response: BrowserResponse) {
+async function json(response: BrowserResponse,observeCredential?:CredentialObserver) {
+  await observeBrowserIssuedCredentials(response,observeCredential)
   assert.ok(response.status() < 300, 'ACTUAL_BROWSER_WRITE_FAILED')
   return record(await response.json())
 }
@@ -228,6 +230,7 @@ async function uiLogin(input: {
   person: { id: string; email: string }; password: string; mfaSecret: string
   scan?: (page: Page, label: string) => Promise<void>
   onPasswordFailure?: (evidence: PasswordSubmissionEvidence) => void
+  observeCredential?:CredentialObserver
 }) {
   const copy = input.locale === 'fr-CA' ? fr : en
   const { page, context, origin, person, password, mfaSecret } = input
@@ -252,7 +255,7 @@ async function uiLogin(input: {
   try {
     const loginPromise = actualResponse(page, '/api/auth/login', 'POST')
     await passwordField.press('Enter')
-    login = await json(await loginPromise)
+    login = await json(await loginPromise,input.observeCredential)
   } catch (error) {
     const form = await page.evaluate(() => {
       const email = document.querySelector<HTMLInputElement>('form[data-hydrated="true"] input[type="email"]')
@@ -267,7 +270,8 @@ async function uiLogin(input: {
   } finally { page.off('request', onRequest); page.off('response', onResponse) }
   assert.equal(login.requiresMfa, true, 'PASSWORD_MUST_REQUIRE_REAL_MFA')
   assert.equal(record(login.user).id, person.id, 'LOGIN_IDENTITY_SUBSTITUTION')
-  assert.ok(!(await ownedCookies(context, origin)).some((cookie) => cookie.name === 'nzila_session'), 'SESSION_ISSUED_BEFORE_MFA')
+  const beforeMfa=await ownedCookies(context,origin);observeBrowserCookieValues(beforeMfa,input.observeCredential)
+  assert.ok(!beforeMfa.some((cookie) => cookie.name === 'nzila_session'), 'SESSION_ISSUED_BEFORE_MFA')
   stage('MFA_FIELD')
   const code = page.getByLabel(copy.loginForm.authenticatorCode, { exact: true })
   await code.waitFor({ state: 'visible' })
@@ -277,15 +281,18 @@ async function uiLogin(input: {
   await code.fill(invalidCode)
   const refusedPromise = actualResponse(page, '/api/auth/mfa/challenge', 'POST')
   await code.press('Enter')
-  assert.equal((await refusedPromise).status(), 401, 'INVALID_UI_MFA_WAS_NOT_DENIED')
+  const refused=await refusedPromise;await observeBrowserIssuedCredentials(refused,input.observeCredential)
+  assert.equal(refused.status(), 401, 'INVALID_UI_MFA_WAS_NOT_DENIED')
   stage('INVALID_MFA_ALERT')
   await page.getByRole('alert').filter({ hasText: copy.loginForm.invalidCode }).waitFor({ state: 'visible' })
-  assert.ok(!(await ownedCookies(context, origin)).some((cookie) => cookie.name === 'nzila_session'), 'SESSION_ISSUED_AFTER_INVALID_MFA')
+  const afterInvalidMfa=await ownedCookies(context,origin);observeBrowserCookieValues(afterInvalidMfa,input.observeCredential)
+  assert.ok(!afterInvalidMfa.some((cookie) => cookie.name === 'nzila_session'), 'SESSION_ISSUED_AFTER_INVALID_MFA')
   stage('VALID_MFA')
   await code.fill(computeTotp(mfaSecret))
   const challengePromise = actualResponse(page, '/api/auth/mfa/challenge', 'POST')
   await code.press('Enter')
-  const challenge = await json(await challengePromise)
+  const challenge = await json(await challengePromise,input.observeCredential)
+  observeBrowserCookieValues(await ownedCookies(context,origin),input.observeCredential)
   assert.equal(challenge.ok, true, 'MFA_DID_NOT_CONFIRM_SESSION')
   assert.equal(challenge.userId, person.id, 'MFA_IDENTITY_SUBSTITUTION')
   stage('ORGANIZATION_OR_DASHBOARD')
@@ -304,13 +311,14 @@ async function uiLogin(input: {
       await organizationChoice.selectOption(input.organizationId)
       const selected = actualResponse(page, '/api/organizations/switch', 'POST')
       await page.getByRole('button', { name: copy.loginForm.continueOrganization, exact: true }).click()
-      assert.equal((await json(await selected)).activeOrganizationId, input.organizationId, 'UI_ORGANIZATION_SUBSTITUTION')
+      assert.equal((await json(await selected,input.observeCredential)).activeOrganizationId, input.organizationId, 'UI_ORGANIZATION_SUBSTITUTION')
     }
   }
   stage('DASHBOARD')
   await page.waitForURL((url) => url.pathname.startsWith(`/${input.locale}/dashboard`), { timeout: 45000 })
   stage('SESSION_COOKIE')
-  const session = (await ownedCookies(context, origin)).find((cookie) => cookie.name === 'nzila_session')
+  const issuedCookies=await ownedCookies(context,origin);observeBrowserCookieValues(issuedCookies,input.observeCredential)
+  const session = issuedCookies.find((cookie) => cookie.name === 'nzila_session')
   assert.ok(session?.value && session.httpOnly, 'REAL_HTTP_ONLY_SESSION_REQUIRED')
   if (input.scan) { stage('DASHBOARD_ACCESSIBILITY'); await input.scan(page, 'dashboard') }
   stage('SESSION_ORGANIZATION')
@@ -336,6 +344,7 @@ export async function runBrowserAcceptance(input: {
   authUrl: string
   stateDirectory: string
   browserChannel?: 'chrome' | 'chromium'
+  observeCredential?:CredentialObserver
 }): Promise<BrowserResult> {
   const result: BrowserResult = {
     status: 'FAIL', engine: null, engineVersion: null, profiles: [], setup: 'UNEXECUTED',
@@ -353,6 +362,7 @@ export async function runBrowserAcceptance(input: {
   let browser: Browser | undefined
   let browserTemp: string | undefined
   const contexts = new Set<BrowserContext>()
+  const credentialObservations=new Set<Promise<void>>()
   let fixture: OwnedLoadFixture
   const origin = assertOwnedLocalOrigin(input.origin)
   const browserChannel = engineeringBrowserChannel(input.browserChannel)
@@ -361,8 +371,11 @@ export async function runBrowserAcceptance(input: {
   const strayRejection = () => { result.cleanup.errors.push('UNHANDLED_BROWSER_REJECTION') }
   process.on('unhandledRejection', strayRejection)
   const close = async (context: BrowserContext) => {
-    await context.close()
-    contexts.delete(context)
+    if(!input.observeCredential){await context.close();contexts.delete(context);return}
+    await closeCredentialObservedContext({pending:credentialObservations,
+      cookies:async()=>observeBrowserCookieValues(await ownedCookies(context,origin),input.observeCredential),
+      close:async()=>{await context.close();contexts.delete(context)},
+      observationFailed:()=>result.cleanup.errors.push('CREDENTIAL_OBSERVATION_FAILED')})
   }
   const open = async (profile: Profile) => {
     assert.ok(browser, 'BROWSER_NOT_STARTED')
@@ -384,6 +397,10 @@ export async function runBrowserAcceptance(input: {
       page.on('pageerror', () => { result.unhandledBrowserErrors++ })
       page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) lastPagePath = maskedPath(frame.url()) })
       page.on('response', (response) => {
+        if(input.observeCredential){
+          const pending=observeBrowserIssuedCredentials(response,input.observeCredential).catch(()=>{result.cleanup.errors.push('CREDENTIAL_OBSERVATION_FAILED')})
+          credentialObservations.add(pending);void pending.finally(()=>credentialObservations.delete(pending))
+        }
         if (response.status() >= 500) {
           result.serverErrors++
           const masked = maskedPath(response.url())
@@ -466,7 +483,7 @@ export async function runBrowserAcceptance(input: {
       const cookies = new Map<string, string>()
       for (const role of Object.keys(fixture.people) as (keyof OwnedLoadFixture['people'])[]) {
         cookies.set(role, await loginOwnedFixturePrincipal(origin, fixture.people[role], input.fixture.password,
-          input.fixture.mfaSecret, fixture.organizationId))
+          input.fixture.mfaSecret, fixture.organizationId,undefined,input.observeCredential))
       }
       await governPrimaryAssignment({ fixture, cookies, runtimeUrl: input.runtimeUrl, authUrl: input.authUrl })
       cookies.clear()
@@ -499,7 +516,7 @@ export async function runBrowserAcceptance(input: {
         const scan = (page: Page, label: string) => scanAccessibility(page, label,
           (violations) => { result.accessibilityScans.push({ profile: profile.id, page: label, violations }) })
         const memberLogin = { ...member, origin, locale: profile.locale, organizationId: fixture.organizationId,
-          person: fixture.people.member, password: input.fixture.password, mfaSecret: input.fixture.mfaSecret, scan }
+          person: fixture.people.member, password: input.fixture.password, mfaSecret: input.fixture.mfaSecret, scan,observeCredential:input.observeCredential }
         await step('member-password-totp-ui', async () => { memberCookie = await uiLogin(memberLogin) })
         await step('member-intake-labels-and-create', async () => {
           const startedAt = new Date()
@@ -587,6 +604,7 @@ export async function runBrowserAcceptance(input: {
         await step('staff-password-totp-ui', async () => {
           await uiLogin({ ...staff, origin, locale: profile.locale, organizationId: fixture.organizationId,
             person: fixture.people.steward, password: input.fixture.password, mfaSecret: input.fixture.mfaSecret,
+            observeCredential:input.observeCredential,
             onPasswordFailure: (evidence) => { activeCheck.authentication = evidence } })
         })
         await step('staff-case-read', async () => {
@@ -700,7 +718,7 @@ export async function runBrowserAcceptance(input: {
           const outsider = await open(profile); scope.push(outsider.context)
           await uiLogin({ ...outsider, origin, locale: profile.locale, organizationId: fixture.organizationId,
             person: { id: input.fixture.actor, email: `${input.fixture.actor}@example.invalid` },
-            password: input.fixture.password, mfaSecret: input.fixture.mfaSecret })
+            password: input.fixture.password, mfaSecret: input.fixture.mfaSecret,observeCredential:input.observeCredential })
           const response = await outsider.context.request.get(origin + `/api/cases/${createdId}`, { headers: await sessionHeaders(outsider.context, origin) })
           assert.ok([403, 404].includes(response.status()), 'OTHER_MEMBER_CASE_READ_ALLOWED')
           assert.ok(!(await response.text()).includes(createdNumber), 'DENIED_CASE_METADATA_DISCLOSED')

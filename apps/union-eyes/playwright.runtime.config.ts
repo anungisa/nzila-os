@@ -1,3 +1,4 @@
+import {requireQualifiedPhaseConfig} from '../../tooling/scripts/lib/ue-c01-private-run.cjs'
 import { defineConfig, devices } from '@playwright/test'
 
 /**
@@ -9,11 +10,11 @@ import { defineConfig, devices } from '@playwright/test'
  * Projects run every acceptance spec at desktop, tablet and mobile sizes.
  */
 process.env.PLAYWRIGHT_TEST_AUTH ??= 'false'
-const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:3002'
 
+const qualifiedPrivacy=requireQualifiedPhaseConfig('playwright.runtime.config.ts')
 export default defineConfig({
   // This source-owned .mjs is already native ESM; preserve its module format.
-  build: { external: ['**/tooling/scripts/lib/ue-runtime-canonical-auth.mjs'] },
+  build: { external: ['**/e2e/helpers/qualified-private-reporter.mjs','**/tooling/scripts/lib/ue-c01-private-run.mjs','**/tooling/scripts/lib/ue-runtime-canonical-auth.mjs'] },
   // Keep generated .next/standalone copies out of discovery: duplicate tests can run
   // against the same disposable state and invalidate restart-persistence evidence.
   testDir: 'e2e/runtime',
@@ -24,23 +25,11 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   timeout: 120_000,
   expect: { timeout: 20_000 },
-  reporter: [
-    ['list'],
-    ['json', { outputFile: process.env.UE_RUNTIME_REPORT ?? 'test-results/runtime-report.json' }],
-  ],
-  outputDir: process.env.UE_RUNTIME_ARTIFACTS ?? 'test-results/runtime',
-  use: {
-    baseURL,
-    ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}),
-    trace: 'retain-on-failure',
-    screenshot: 'on',
-    video: 'off',
-    navigationTimeout: 90_000,
-    actionTimeout: 30_000,
-  },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'tablet', use: { ...devices['iPad (gen 7)'], browserName: 'chromium' } },
     { name: 'mobile', use: { ...devices['Pixel 7'] } },
   ],
+  reporter:qualifiedPrivacy.reporter,outputDir:qualifiedPrivacy.outputDir,
+  use:{baseURL:process.env.PLAYWRIGHT_BASE_URL??'http://127.0.0.1:3002',trace:'off',screenshot:'off',video:'off',navigationTimeout:90000,actionTimeout:30000},
 })

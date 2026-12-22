@@ -43,6 +43,7 @@ export interface Context {
   profile: string
   mfaEncryptionKey: string
   sourceProvenance: { candidateSha: string; sourceSnapshotDigest: string; sourcePlanDigest: string }
+  confidentialMarkers?: { caseDescription: string; caseNote: string }
 }
 
 export function readPrivateWorkloadJson<T>(file: string): T {
@@ -77,7 +78,10 @@ export async function observeNationalRosterDistribution(
   return new Map(rows.map((row) => [row.organizationId, row.n]))
 }
 
-export async function runEnterpriseLoadCommand(argv: readonly string[]) {
+export async function runEnterpriseLoadCommand(argv: readonly string[], privateObservers?: {
+  credential?(setCookie: string): void
+  beforeEvidence?(json: string): void
+}) {
   const command = argv[0]
   assert.ok(command === 'prepare' || command === 'run', 'EXPECTED_PREPARE_OR_RUN_COMMAND')
   const option = (name: string) => {
@@ -231,6 +235,7 @@ export async function runEnterpriseLoadCommand(argv: readonly string[]) {
           deadlineAt: performance.now() + 20 * 60_000,
           maxRetries: 2,
           maxWaitMs: 60_000,
+          observeCredential: privateObservers?.credential,
           observe: (attempt) =>
             writeSync(
               journal,
@@ -269,6 +274,7 @@ export async function runEnterpriseLoadCommand(argv: readonly string[]) {
       context.authUrl,
     ])
       assert.ok(!report.includes(secret), 'SECRET_IN_WORKLOAD_REPORT')
+    privateObservers?.beforeEvidence?.(report)
     writeFileSync(option('report-file'), report, { mode: 0o600, flag: 'wx' })
     return {
       status: result.assessment.passed

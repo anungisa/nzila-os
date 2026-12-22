@@ -158,6 +158,26 @@ Recovery drill (same owned PostgreSQL 16 server, on the `enterprise-100` clone a
 Provisioning the `national` dataset into a fresh clone took 28–105 s on this workstation, depending on concurrent host load. An earlier
 measurement on 2026-11-29 took 3.3 s. A non-loopback template is refused before any connection.
 
+### 5.3 Current-source hosted programme (prepared 2026-12-22; unexecuted)
+
+The `enterprise-load-qualification` job in `.github/workflows/ue-http-runtime.yml` now invokes
+`tooling/scripts/run-ue-enterprise-load-qualification.mjs --execute` after the same-job complete engineering build and retained-byte
+qualification. Each of the three profiles receives a separate fresh exact-image PostgreSQL 16/Redis runtime, owned local vault,
+national `ue_native_*` clone, restricted login roles and actual production Next process. A missed profile does not suppress attempts
+of the remaining profiles. Existing ramp, steady-state duration, think time, workload mix, latency/error/throughput thresholds and
+observed capacity reserves remain unchanged.
+
+Closed receipts bind the actual clone catalogue witness, process executable/start ticks/parent/group/loopback socket, committed
+candidate and retained serving-byte digest before and after the workload. The common SEC06 inspector checks captured raw Next
+stdout/stderr in memory against actual fixture secrets, dynamically issued authentication cookies and two actual synthetic request
+markers before any raw-log persistence. Only counts and stream digests leave that inspector; raw log chunks are never saved.
+Private contexts, MFA/password material, cookie values and vault state remain outside the artifact upload allowlist.
+
+This is source preparation. No new native, served or concurrency measurement is asserted here. The December 4 `enterprise-100`
+threshold failure and the absence of measured `enterprise-500`/`enterprise-1000` stages remain the latest recorded results until an
+actual admitted same-candidate programme is independently reconciled. A successful job means the existing proposed engineering
+targets were measured and met; it cannot approve those targets, establish production capacity or accept Step 2.
+
 ## 6. What is still needed
 
 1. **Profile the `enterprise-100` saturation** (section 5.1): measure per-request database round trips and application CPU. Rerun with

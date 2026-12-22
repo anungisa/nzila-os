@@ -7,8 +7,9 @@ import type { PhysicalGuardContract } from '../../../apps/union-eyes/db/auth/phy
 import type { InstallerOwnerContext } from '../../../apps/union-eyes/db/auth/installer-owner-context'
 import { sourceTableShapes } from '../../../apps/union-eyes/scripts/bootstrap-v2/source-schema-shape'
 import { assertPolicySourceArtifactBytes, assertPolicySourceBinding, policySourceInputs, CURRENT_POLICY_SOURCE_PATH, type PolicySourceBinding, type PolicySourceTable } from './union-eyes-policy-source-contract'
-import { assertTableGeometryArtifactBytes, assertTableGeometrySourceBinding, tableGeometrySourceIdentity, tableGeometryCatalogQuery, tableGeometryViolations, type TableGeometry, type TableGeometrySourceArtifact, projectManagedTableGeometry, type ManagedGeometrySourceInputs, type ManagedInstalledProfileRecipe, type IndependentPredecessorGeometry } from './union-eyes-table-geometry'
+import { assertTableGeometryArtifactBytes, assertTableGeometrySourceBinding, tableGeometrySourceIdentity, tableGeometryCatalogQuery, tableGeometryViolations, type TableGeometry, type TableGeometrySourceArtifact, projectManagedTableGeometry,  type ManagedInstalledProfileRecipe, type IndependentPredecessorGeometry } from './union-eyes-table-geometry'
 
+import {assertManagedPredecessorForScope,type CompleteManagedGeometrySourceInputs} from './union-eyes-complete-predecessor-geometry'
 import { CATALOG_INSTALLED_PROFILE_QUERY, CATALOG_INSTALLED_TARGET_QUERY, catalogInstalledProfileViolations } from '../../../apps/union-eyes/db/auth/catalog-installed-profile-source'
 
 export const COMPANION_SOURCE_CONTEXT_VERSION = 'UE_COMPLETE_COMPANION_SOURCE_CONTEXT/1'
@@ -45,6 +46,7 @@ export interface InstalledCompanionSourceProof {
   managed?: {
     recipeArtifactBytes: string; recipeArtifactSha256: string
     predecessorArtifactBytes: string; predecessorArtifactSha256: string
+    originalPublicArtifactBytes?:string;originalPublicArtifactSha256?:string
     approvedOriginalSource: { sourcePlanDigest: string; schemaSqlSha256: string; restoreSqlSha256: string; receiptDigest: string; metadataSourceSha256: string; ledgerRows: 40 }
   }
 }
@@ -67,6 +69,7 @@ export async function attachInstalledCompanionSourceProof(context: CompleteCompa
     assertTableGeometryArtifactBytes(source.predecessorArtifactBytes, source.predecessorArtifactSha256)
     const recipe = JSON.parse(source.recipeArtifactBytes) as ManagedInstalledProfileRecipe
     const predecessor = JSON.parse(source.predecessorArtifactBytes) as IndependentPredecessorGeometry
+    assertManagedPredecessorForScope({predecessor,predecessorSha256:source.predecessorArtifactSha256,...recipe.geometryInputs,originalPublicArtifactBytes:source.originalPublicArtifactBytes,originalPublicArtifactSha256:source.originalPublicArtifactSha256},fresh.scope)
     const currentInputs = await completeCompanionContextInputs({ tables: context.tables }, context.programmes, context.physicalProgrammes, fresh.scope)
     if (recipe.version !== 'UE_SOURCE_MANAGED_INSTALLED_PROFILE_PG16/1' || recipe.postgresMajor !== 16 ||
         !isDeepStrictEqual(recipe.currentInputs, currentInputs) || recipe.freshGeometryArtifactSha256 !== context.geometryArtifactSha256 ||
@@ -122,7 +125,7 @@ export async function selectInstalledCompanionSource(context: CompleteCompanionS
       throw Error('UE_INSTALLED_ORIGINAL_RECEIPT_AND_COMPLETE_HISTORY_REQUIRED')
     selected = await createManagedCompanionSourceContext(checked, { ...recipe.geometryInputs,
       predecessor: JSON.parse(published.predecessorArtifactBytes) as IndependentPredecessorGeometry,
-      predecessorSha256: published.predecessorArtifactSha256 })
+      predecessorSha256: published.predecessorArtifactSha256,originalPublicArtifactBytes:published.originalPublicArtifactBytes,originalPublicArtifactSha256:published.originalPublicArtifactSha256 })
     if (selected.geometryArtifactSha256 !== recipe.managedGeometryArtifactSha256) throw Error('UE_INSTALLED_MANAGED_SOURCE_PROFILE_CHANGED')
     mode = 'MANAGED_CURRENT'
   }
@@ -148,7 +151,7 @@ export async function revalidateInstalledCompanionSource(selection: InstalledCom
   await assertCompleteCompanionGeometrySource(saved.selected)
 }
 
-const managedSelections = new WeakMap<object, { fresh: CompleteCompanionSourceContext; inputs: ManagedGeometrySourceInputs }>()
+const managedSelections = new WeakMap<object, { fresh: CompleteCompanionSourceContext; inputs: CompleteManagedGeometrySourceInputs }>()
 
 /** Validate the entire selected source profile before any programme may project a subset.
  * A managed profile is recomputed from its immutable independent source inputs, never from observed tables. */
@@ -166,6 +169,7 @@ export async function assertCompleteCompanionGeometrySource(context: CompleteCom
   if (selection.fresh.sourcePlanDigest !== context.sourcePlanDigest ||
       !isDeepStrictEqual(selection.fresh.physicalProgrammes, context.physicalProgrammes))
     throw Error('UE_MANAGED_GEOMETRY_COMPLETE_SOURCE_CHANGED')
+  assertManagedPredecessorForScope(selection.inputs,fresh.scope)
   const whole = projectManagedTableGeometry(fresh, selection.inputs)
   const physical = await tableGeometrySourceIdentity(context.physicalProgrammes, geometry.scope)
   const expected = { ...whole, ...physical, tables: whole.tables.filter(row => geometry.scope.includes(row.schema + '.' + row.table)) }
@@ -175,9 +179,10 @@ export async function assertCompleteCompanionGeometrySource(context: CompleteCom
 
 /** Source projection only. This grants no execution or installed-state authority.
  * The existing managed admission issuer must separately qualify the complete source bundle and bind real metadata/transaction. */
-export async function createManagedCompanionSourceContext(fresh: CompleteCompanionSourceContext, inputs: ManagedGeometrySourceInputs): Promise<CompleteCompanionSourceContext> {
+export async function createManagedCompanionSourceContext(fresh: CompleteCompanionSourceContext, inputs: CompleteManagedGeometrySourceInputs): Promise<CompleteCompanionSourceContext> {
   if (fresh.geometryProfile !== undefined) throw Error('UE_MANAGED_GEOMETRY_REQUIRES_FRESH_SOURCE_CONSTRUCTOR')
   const current = await assertCompleteCompanionGeometrySource(fresh)
+  assertManagedPredecessorForScope(inputs,current.scope)
   const savedInputs = freezeSource(structuredClone(inputs))
   const geometry = projectManagedTableGeometry(current, savedInputs)
   const geometryArtifactBytes = JSON.stringify(geometry, null, 2) + '\n'

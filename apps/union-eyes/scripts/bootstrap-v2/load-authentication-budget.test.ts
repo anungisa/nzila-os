@@ -126,3 +126,20 @@ it('refuses an exhausted/invalid budget before making any request', async () => 
   ).rejects.toMatchObject({ code: 'AUTH_PREPARATION_BUDGET_INVALID' })
   expect(send).not.toHaveBeenCalled()
 })
+
+it('observes actual response credentials privately before serializing safe attempts', async () => {
+  const headers = new Headers()
+  headers.append('set-cookie', 'nzila_session=owned-opaque-session-test-value; HttpOnly; SameSite=Lax')
+  headers.append('set-cookie', 'nzila_mfa=owned-opaque-mfa-test-value; HttpOnly')
+  const cookies: string[] = [], events: AuthenticationAttempt[] = [], order: string[] = []
+  const sent = { response: new Response(null, { status: 200, headers }) }
+  const received = await requestAuthenticationStage('mfa', 'a'.repeat(64), async () => sent, {
+    ...policy(events), observeCredential: value => { cookies.push(value); order.push('private') },
+    observe: event => { events.push(event); order.push('safe') },
+  })
+  expect(received).toBe(sent)
+  expect(cookies).toEqual(headers.getSetCookie())
+  expect(order).toEqual(['private', 'private', 'safe'])
+  expect(events).toHaveLength(1)
+  for (const value of cookies) expect(JSON.stringify(events)).not.toContain(value)
+})

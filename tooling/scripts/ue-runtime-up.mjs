@@ -25,6 +25,7 @@ import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync, statfsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import {runPrivateQualifiedPhase,requirePrivateC01Environment,assertPrivateQualifiedCleanup} from './lib/ue-c01-private-run.mjs'
 import { hasOwnedContainerLabels, UE_DISPOSABLE_MISSION } from './lib/ue-disposable-container-ownership.mjs'
 import { resetRestartCaseHandoff, requireRestartCaseHandoff } from './lib/ue-runtime-restart-handoff.mjs'
 import { fileURLToPath } from 'node:url'
@@ -32,8 +33,9 @@ import pg from 'pg'
 import { createRequire } from 'node:module'
 import {deriveRuntimeCredentials,runtimeDatabaseUrl,planRuntimeLoginProvisioning,RUNTIME_OPERATOR,RUNTIME_LOGIN_BINDINGS,RUNTIME_NAR_LOGIN,LEGACY_RUNTIME_DATABASE,CANONICAL_RUNTIME_DATABASE} from './lib/ue-runtime-canonical-auth.mjs'
 import { prepareQualifiedServedBuild, startPreparedServedNext, writeOwnedServedRuntimeAdmission, readOwnedServedRuntimeAdmission,
-  stopOwnedServedRuntimeForRestart, finishOwnedServedRestart } from './lib/ue-served-runtime-admission.mjs'
+  stopOwnedServedRuntimeForRestart, finishOwnedServedRestart, qualifiedMessageClassEnvironment } from './lib/ue-served-runtime-admission.mjs'
 
+requirePrivateC01Environment(process.env)
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const APP = join(ROOT, 'apps', 'union-eyes')
 const STATE_ROOT = join(ROOT, '.ue-runtime')
@@ -209,10 +211,8 @@ function runtimeEnvironment(database) {
  * The actual sender independently validates candidate, loopback host, exact
  * recipients and admitted message classes before any transport operation. */
 function qualifiedMailEnvironment() {
-  if (!QUALIFIED_BUILD || !process.env.UE_MESSAGE_CLASS_QUALIFICATION_PLAN) return {}
-  const keys = ['UE_MESSAGE_CLASS_QUALIFICATION_PLAN', 'UE_EMAIL_CANARY_CONFIGURATION', 'UE_EMAIL_CANARY_INBOX_TOKEN']
-  if (keys.some(key => !process.env[key])) throw new Error('Complete private owned-mail qualification inputs required')
-  return Object.fromEntries(keys.map(key => [key, process.env[key]]))
+  return qualifiedMessageClassEnvironment({ enabled: Boolean(QUALIFIED_BUILD && qualifiedPrepared),
+    environment: { ...process.env, EVIDENCE_SEAL_KEY: secrets().seal }, sourceSha: qualifiedPrepared?.sourceSha })
 }
 
 function run(cmd, cmdArgs, options = {}) {
@@ -556,13 +556,13 @@ function stopApp() {
   else try { process.kill(-Number(pid)) } catch { /* already gone */ }
 }
 
-function testGeneral() {
-  // Separate machine-readable reports ensure later Playwright invocations never overwrite earlier proof.
-  // They stay under the ignored disposable state directory and must be selectively uploaded (no secrets.json).
-  run('npx', ['playwright', 'test', '--config', 'playwright.runtime.config.ts', '--grep-invert', 'persistence after a restart|authority-http|authority-review-browser|authority-session'], {
-    cwd: APP, env: { ...testEnv(), ...ownedAzuriteEnv(), UE_RUNTIME_REPORT: join(STATE, 'playwright-main.json') },
-  })
+async function privateQaPhase(phaseId,label){
+  const candidate=out('git',['--no-optional-locks','-c','core.fsmonitor=false','rev-parse','HEAD'])
+  const result=await runPrivateQualifiedPhase({state:STATE,candidate,phaseId,environment:{...process.env,...testEnv(),...ownedAzuriteEnv(),UE_RUNTIME_CANDIDATE_SHA:candidate},timeoutMs:80*60000})
+  if(result.report)writeFileSync(join(STATE,'playwright-'+label+'.json'),JSON.stringify(result.report)+'\n',{flag:'wx',mode:0o600})
+  if(!result.valid)throw Error('PRIVATE_QA_PHASE_FAILED_DIAGNOSTICS_RETAINED')
 }
+async function testGeneral(){await privateQaPhase('legacy-runtime-main','main')}
 
 /** Storage settings recorded by `up --azurite`, so a later spec or test sees the same loopback fixture. */
 function ownedAzuriteEnv() {
@@ -728,41 +728,17 @@ async function stopLocalVaultFixture() {
 }
 
 /** Runs one extra Playwright config (browser or document acceptance) against the owned runtime, with its own report. */
-function spec() {
-  const config = opt('config', '')
-  if (!/^playwright\.[a-z-]+\.config\.ts$/.test(config)) throw new Error('spec requires --config playwright.<name>.config.ts')
-  const extra = ['project', 'grep'].flatMap((name) => (opt(name, '') ? [`--${name}`, opt(name, '')] : []))
-  const label = opt('label', config.replace(/^playwright\.|\.config\.ts$/g, ''))
-  run('npx', ['playwright', 'test', '--config', config, ...extra], {
-    cwd: APP,
-    env: {
-      ...testEnv(),
-      ...ownedAzuriteEnv(),
-      PLAYWRIGHT_BASE_URL: `http://127.0.0.1:${PORT_APP}`,
-      UE_RUNTIME_STATE_DIR: STATE,
-      UE_RUNTIME_REPORT: join(STATE, `playwright-${label}.json`),
-      UE_RUNTIME_ARTIFACTS: join(STATE, `playwright-${label}-artifacts`),
-    },
-  })
+async function spec(){
+  const phaseId=opt('phase','')
+  if(!phaseId||opt('config','')||opt('project','')||opt('grep','')||opt('label',''))throw Error('spec requires one source-owned --phase; raw CLI selection is refused')
+  await privateQaPhase(phaseId,phaseId)
 }
 
-// These existing authority cohorts declare narrower project and sequencing contracts.
-// Keep the original desktop HTTP ceremony, all eight desktop/mobile browser contexts,
-// and the independent current-session HTTP journey on the same fresh owned runtime.
-function governedAuthorityCheck() {
-  run('npx', ['playwright', 'test', '--config', 'playwright.runtime.config.ts', '--project=desktop', 'e2e/runtime/14', '--grep', 'authority-http'], {
-    cwd: APP, env: { ...testEnv(), UE_RUNTIME_REPORT: join(STATE, 'playwright-authority-http.json') },
-  })
-  run('npx', ['playwright', 'test', '--config', 'playwright.runtime.config.ts', '--project=desktop', '--project=mobile', 'e2e/runtime/14', '--grep', 'authority-review-browser'], {
-    cwd: APP, env: { ...testEnv(), UE_RUNTIME_REPORT: join(STATE, 'playwright-authority-review-browser.json') },
-  })
+async function governedAuthorityCheck(){
+  await privateQaPhase('authority-http','authority-http')
+  await privateQaPhase('authority-review-browser','authority-review-browser')
 }
-
-function authoritySessionCheck() {
-  run('npx', ['playwright', 'test', '--config', 'playwright.runtime.config.ts', '--project=desktop', 'e2e/runtime/15'], {
-    cwd: APP, env: { ...testEnv(), UE_RUNTIME_REPORT: join(STATE, 'playwright-authority-session.json') },
-  })
-}
+async function authoritySessionCheck(){await privateQaPhase('authority-session','authority-session')}
 
 /** Re-applies the deterministic QA fixtures (idempotent) to a running database. */
 function seed() {
@@ -771,7 +747,7 @@ function seed() {
 
 /** Files a case, stops the application, starts it again, and proves the case, its audit proof and its boundaries survived. */
 // The manual test command keeps every supported cohort; all() inserts its original restart proof between these phases.
-function test() { governedAuthorityCheck(); testGeneral(); authoritySessionCheck() }
+async function test() { await governedAuthorityCheck(); await testGeneral(); await authoritySessionCheck() }
 
 async function restartCheck() {
   // Prepare a fresh filing and independent triage journey without rewriting
@@ -779,31 +755,19 @@ async function restartCheck() {
   const caseStateFile = join(STATE, 'journey-a-state.json')
   // Never accept a stale hand-off from an earlier QA run as evidence of this run's filing.
   resetRestartCaseHandoff(caseStateFile)
-  const desktop = ['playwright', 'test', '--config', 'playwright.runtime.config.ts', '--project=desktop']
-  run('npx', [...desktop, 'e2e/runtime/01', '-g', 'the member files an intake through the real route'], {
-    cwd: APP,
-    env: {
-      ...testEnv(),
-      // Isolated Playwright output directory, never a production setting.
-      UE_RUNTIME_ARTIFACTS: join(STATE, 'playwright-restart-artifacts'),
-      UE_RUNTIME_REPORT: join(STATE, 'playwright-restart-pre-case.json'),
-    },
-  })
+  await privateQaPhase('restart-pre-case','restart-pre-case')
   requireRestartCaseHandoff(caseStateFile)
-  run('npx', [...desktop, 'e2e/runtime/03', 'e2e/runtime/05'], {
-    cwd: APP, env: { ...testEnv(), UE_RUNTIME_REPORT: join(STATE, 'playwright-restart-pre-mandates.json') },
-  })
+  await privateQaPhase('restart-pre-mandates','restart-pre-mandates')
   stopApp()
   await new Promise((r) => setTimeout(r, 5_000))
   await startApp()
   await healthy(300_000)
   if (QUALIFIED_BUILD) await writeQualifiedRuntimeBinding()
-  run('npx', ['playwright', 'test', '--config', 'playwright.runtime.config.ts', '--project=desktop', 'e2e/runtime/02'], {
-    cwd: APP, env: { ...testEnv(), UE_RUNTIME_REPORT: join(STATE, 'playwright-restart-persistence.json') },
-  })
+  await privateQaPhase('restart-persistence','restart-persistence')
 }
 
 async function down() {
+  assertPrivateQualifiedCleanup(STATE)
   const pgOwned = isOwnedContainer(CONTAINER)
   const redisOwned = isOwnedContainer(REDIS_CONTAINER)
   const azuriteOwned = isOwnedContainer(AZURITE_CONTAINER)
@@ -886,9 +850,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (command === 'env') console.log(JSON.stringify(runtimeEnv(), null, 2))
   else if (command === 'up' || command === 'db') await up()
   else if (command === 'seed') seed()
-  else if (command === 'test') test()
+  else if (command === 'test') await test()
   else if (command === 'phases') await runServedPhases()
-  else if (command === 'spec') spec()
+  else if (command === 'spec') await spec()
   else if (command === 'restart-check') await restartCheck()
   else if (command === 'down') await down()
   else if (command === 'all') {
@@ -896,10 +860,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     // The governed ceremony requires a fresh authority namespace and closes its
     // own rules/grants through the real APIs. Run it before the external-counsel
     // cohort legitimately adopts its separate live institution rules.
-    governedAuthorityCheck()
-    testGeneral()
+    await governedAuthorityCheck()
+    await testGeneral()
     await restartCheck()
-    authoritySessionCheck()
+    await authoritySessionCheck()
   } else {
     console.error(`unknown command ${command}`)
     process.exit(2)

@@ -25,6 +25,7 @@ const { createCurrentAdmissionSourceAsset, currentAdmissionObservationQueries, C
 const { SECURITY_COMPANION_POLICY_CATALOG_QUERY } = require('./lib/union-eyes-security-companion-contract') as typeof import('./lib/union-eyes-security-companion-contract')
 import { assertPrivateRestoreParent } from './lib/ue-private-restore-paths.mjs'
 import { storageHealth } from './development-storage-health.mjs'
+import { requirePrivateQualificationEnvironment } from './lib/ue-private-qualification-environment.cjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const hash = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex')
@@ -34,6 +35,7 @@ const run = (args: string[], options: { timeout?: number; maxBuffer?: number } =
 const json = (file: string, value: unknown) => writeFileSync(file, JSON.stringify(value, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
 interface Inspection { Id: string; Name: string; Created: string; Config: { Image: string; Labels: Record<string, string> }; State: { Running: boolean; OOMKilled: boolean }; NetworkSettings: { Ports: Record<string, Array<{ HostIp: string; HostPort: string }>> } }
 async function main() {
+  requirePrivateQualificationEnvironment(process.env)
   const args = process.argv.slice(2)
   assert.ok(args.length === 2 && args[0] === '--out', 'UE_SOURCE_AUTHORING_EXPLICIT_OUTPUT_REQUIRED')
   const output = args[1]

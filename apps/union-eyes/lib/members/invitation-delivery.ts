@@ -7,7 +7,7 @@ export async function deliverOrganizationInvitation(result: CreateInviteResult, 
   if (result.token && result.email && result.role && result.expiresAt) {
     try {
       const sent = await sendInviteEmail({
-        locale, to: result.email, token: result.token, role: result.role, expiresAt: result.expiresAt,
+        locale, invitationId: result.inviteId, to: result.email, token: result.token, role: result.role, expiresAt: result.expiresAt,
       })
       delivery = sent.success ? 'sent' : 'failed'
     } catch {

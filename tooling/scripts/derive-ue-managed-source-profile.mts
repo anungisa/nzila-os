@@ -7,6 +7,7 @@ import { constants, copyFileSync, existsSync, lstatSync, readFileSync, realpathS
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { requirePrivateQualificationEnvironment } from './lib/ue-private-qualification-environment.cjs'
 import type { V2Plan } from '../../apps/union-eyes/scripts/bootstrap-v2/source'
 const require = createRequire(import.meta.url)
 const { assertCurrentSourceCommitments, hash } = require('../../apps/union-eyes/scripts/bootstrap-v2/source') as typeof import('../../apps/union-eyes/scripts/bootstrap-v2/source')
@@ -23,6 +24,7 @@ const privateFile = (file: string) => {
 }
 const write = (file: string, value: unknown) => writeFileSync(file, JSON.stringify(value, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
 async function main() {
+  requirePrivateQualificationEnvironment(process.env)
   const args = process.argv.slice(2)
   assert.ok(args.length === 4 && args[0] === '--native-source' && args[2] === '--baseline-binding', 'Use --native-source <private-directory> --baseline-binding <reviewed-binding>')
   const source = args[1], bindingFile = args[3]

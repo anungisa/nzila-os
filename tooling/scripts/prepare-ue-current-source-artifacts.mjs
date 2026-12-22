@@ -1,11 +1,14 @@
 /** Generate reviewable source artifacts in an owned isolated runner. This is
  * admission preparation, never native, served, provider or acceptance proof. */
 import { createHash } from 'node:crypto'
+import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { CURRENT_SOURCE_ASSET_PATHS, SOURCE_ARTIFACT_PATHS, SOURCE_PLAN_PATH, assertSourceArtifactChanges, sourceArtifactReceipt } from './lib/ue-source-artifact-contract.mjs'
+import { COMPLETE_PREDECESSOR_SOURCE_PATH, CURRENT_SOURCE_ASSET_PATHS, SOURCE_ARTIFACT_PATHS, SOURCE_PLAN_PATH, assertSourceArtifactChanges, sourceArtifactReceipt } from './lib/ue-source-artifact-contract.mjs'
+import { requirePrivateQualificationEnvironment } from './lib/ue-private-qualification-environment.cjs'
 
+requirePrivateQualificationEnvironment(process.env)
 const args = process.argv.slice(2)
 if (args.length !== 2 || args[0] !== '--out' || !args[1]) throw Error('Use --out <private artifact directory outside the source checkout>')
 const root = realpathSync(process.cwd()), requestedOut = path.resolve(args[1]), app = path.join(root, 'apps/union-eyes')
@@ -34,9 +37,34 @@ const run = (id, cwd, values) => {
     throw error
   } finally { writeFileSync(path.join(out, 'source-generation-steps.json'), JSON.stringify({ candidate, authority: 'SOURCE_PREPARATION_ONLY', steps }, null, 2) + '\n') }
 }
+const authorOriginalPredecessor = (id, directory) => {
+  run(id, root, ['tooling/scripts/derive-ue-complete-predecessor-source.mts', '--baseline-binding', process.env.UE_V2_SOURCE_BASELINE_BINDING, '--out', directory])
+  assert.equal(realpathSync(directory), directory)
+  const readPrivate = name => {
+    const file = path.join(directory, name), stat = lstatSync(file)
+    assert.ok(stat.isFile() && !stat.isSymbolicLink() && !(stat.mode & 0o077) && stat.size > 0 && stat.size < 128 * 1024 * 1024)
+    assert.equal(realpathSync(file), file)
+    return readFileSync(file)
+  }
+  const receipt = JSON.parse(readPrivate('complete-predecessor-source-authoring-receipt.json'))
+  assert.equal(receipt.schema, 'UE_ACTUAL_ORIGINAL_PREDECESSOR_SOURCE_AUTHORING/1')
+  assert.equal(receipt.candidate, candidate); assert.equal(receipt.classification, 'ORIGINAL_SOURCE_CONSTRUCTION_ONLY_NOT_QUALIFICATION')
+  for (const key of ['nativeQualificationClaimed', 'servedQualificationClaimed', 'providerQualificationClaimed']) assert.equal(receipt[key], false)
+  assert.equal(receipt.acceptance, 'NOT_ASSERTED'); assert.equal(receipt.generatedSourcePath, COMPLETE_PREDECESSOR_SOURCE_PATH)
+  const cleanup = JSON.parse(readPrivate('complete-predecessor-owned-cleanup.json'))
+  assert.equal(cleanup.exactContainerId, receipt.containerId); assert.equal(cleanup.ownedLabelsVerified, true); assert.equal(cleanup.removed, true)
+  const bytes = readPrivate(path.basename(COMPLETE_PREDECESSOR_SOURCE_PATH))
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), receipt.generatedSourceSha256)
+  const target = path.join(root, COMPLETE_PREDECESSOR_SOURCE_PATH), temporary = target + '.source-authoring'
+  assert.equal(realpathSync(path.dirname(target)), path.dirname(target))
+  if (existsSync(target)) { assert.ok(lstatSync(target).isFile() && !lstatSync(target).isSymbolicLink()); assert.equal(realpathSync(target), target) }
+  assert.equal(git('rev-parse', 'HEAD').trim(), candidate)
+  writeFileSync(temporary, bytes, { flag: 'wx', mode: 0o600 }); renameSync(temporary, target)
+}
 // These30 outputs are source-plan inputs. Derive them first;0142 alone needs
 // the fresh source table geometry and is generated after source collection.
 run('derive-current-independent-prospective-sql', app, ['scripts/generate-followon-authority-source.ts'])
+authorOriginalPredecessor('author-complete-original-predecessor-source', path.join(out, 'predecessor-source-first'))
 run('collect-current-source-twice', app, ['scripts/bootstrap-v2/plan.ts', '--self-test'])
 run('derive-current-prospective-sql', app, ['scripts/generate-followon-authority-source.ts', `--source-plan=${path.join(root, SOURCE_PLAN_PATH)}`])
 run('author-current-native-source-assets', root, ['tooling/scripts/derive-ue-current-native-source-assets.mts', '--out', path.join(out, 'native-source-first')])
@@ -44,6 +72,7 @@ run('collect-current-native-source-commitments', app, ['scripts/bootstrap-v2/pla
 run('author-current-managed-source-profile', root, ['tooling/scripts/derive-ue-managed-source-profile.mts', '--native-source', path.join(out, 'native-source-first'), '--baseline-binding', process.env.UE_V2_SOURCE_BASELINE_BINDING])
 run('collect-all-current-source-commitments', app, ['scripts/bootstrap-v2/plan.ts', '--self-test'])
 const firstSourceAssets = CURRENT_SOURCE_ASSET_PATHS.map(relative => ({ path: relative, sha256: createHash('sha256').update(readFileSync(path.join(root, relative))).digest('hex') }))
+authorOriginalPredecessor('independently-reauthor-complete-original-predecessor-source', path.join(out, 'predecessor-source-second'))
 run('independently-reauthor-current-native-source-assets', root, ['tooling/scripts/derive-ue-current-native-source-assets.mts', '--out', path.join(out, 'native-source-second')])
 run('independently-reauthor-current-managed-source-profile', root, ['tooling/scripts/derive-ue-managed-source-profile.mts', '--native-source', path.join(out, 'native-source-second'), '--baseline-binding', process.env.UE_V2_SOURCE_BASELINE_BINDING])
 for (const file of firstSourceAssets) if (createHash('sha256').update(readFileSync(path.join(root, file.path))).digest('hex') !== file.sha256)

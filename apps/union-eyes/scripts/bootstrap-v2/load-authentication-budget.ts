@@ -15,6 +15,8 @@ export interface AuthenticationBudget {
   maxRetries: number
   maxWaitMs: number
   observe(attempt: AuthenticationAttempt): void
+  /** Private in-memory observer owned by qualification; never serialized into evidence. */
+  observeCredential?(value: string): void
 }
 
 export function authenticationRetryAfter(value: string | null, now = Date.now()): number | null {
@@ -71,6 +73,11 @@ export async function requestAuthenticationStage<T extends { response: Response 
         retryScheduled: false,
       })
       throw error
+    }
+    if (budget.observeCredential) {
+      const values = typeof result.response.headers.getSetCookie === 'function'
+        ? result.response.headers.getSetCookie() : [result.response.headers.get('set-cookie')].filter((value): value is string => Boolean(value))
+      for (const value of values) budget.observeCredential(value)
     }
     const retryAfterMs =
       result.response.status === 429

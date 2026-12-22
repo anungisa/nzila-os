@@ -237,6 +237,7 @@ export function enterpriseRequest(
   operation: WorkloadOperation,
   person: EnterpriseLoadPerson,
   sequence: number,
+  confidentialMarkers?: { caseDescription: string; caseNote: string },
 ) {
   let path = operation.route
     .replace('[caseId]', encodeURIComponent(person.caseId))
@@ -249,7 +250,7 @@ export function enterpriseRequest(
   )
     path += '?page=1&limit=20'
   if (operation.id === 'steward.case-note.write')
-    body = { text: `Owned synthetic workload note ${sequence}`, isInternal: true }
+    body = { text: `${confidentialMarkers?.caseNote ?? 'Owned synthetic workload note'} ${sequence}`, isInternal: true }
   if (operation.id === 'steward.case-update.write')
     body = { desiredOutcome: `Owned synthetic workload update ${sequence}` }
   // The same member-facing intake schema and real route used by the app, never an operator SQL substitute.
@@ -261,7 +262,7 @@ export function enterpriseRequest(
       title: `Owned synthetic workload case ${randomUUID()}`,
       caseType: 'safety',
       priority: 'medium',
-      description: `Owned synthetic enterprise workload ${randomUUID()}`,
+      description: `${confidentialMarkers?.caseDescription ?? 'Owned synthetic enterprise workload'} ${randomUUID()}`,
       incidentDate: '2026-01-10',
       location: 'Synthetic workplace',
       desiredOutcome: 'Synthetic review',
@@ -326,6 +327,8 @@ export interface EnterpriseRunInput {
   password: string
   mfaSecret: string
   authentication?: AuthenticationBudget
+  /** Optional actual synthetic request markers; no workload weights or timing change. */
+  confidentialMarkers?: { caseDescription: string; caseNote: string }
 }
 
 /** Real password + TOTP + organization binding for every distinct workload actor. No injected cookies or auth bypass port. */
@@ -442,7 +445,7 @@ export async function runEnterpriseAuthenticatedLoad(input: EnterpriseRunInput) 
     for (const operation of WORKLOAD_MIX.filter(
       (operation) => operation.persona === person.persona,
     )) {
-      const prepared = enterpriseRequest(operation, person, 0)
+      const prepared = enterpriseRequest(operation, person, 0, input.confidentialMarkers)
       const result = await request(base, person, prepared.path, operation.method, prepared.body)
       assert.ok(
         result.status >= 200 && result.status < 300,
@@ -520,7 +523,7 @@ export async function runEnterpriseAuthenticatedLoad(input: EnterpriseRunInput) 
           if (pending || arrivalExpired || observationFailed) {
             if (phase === 'steady') skipped++
           } else {
-            const prepared = enterpriseRequest(operation, person, sequence)
+            const prepared = enterpriseRequest(operation, person, sequence, input.confidentialMarkers)
             active++
             maxInFlight = Math.max(maxInFlight, active)
             const requestStart = performance.now()

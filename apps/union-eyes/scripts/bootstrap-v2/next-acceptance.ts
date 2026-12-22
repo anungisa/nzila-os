@@ -1,3 +1,6 @@
+import {requirePrivateC01Environment} from '../../../../tooling/scripts/lib/ue-c01-private-run.mjs'
+import { nextRawOutputInspector } from './next-raw-output-inspector'
+export { nextRawOutputInspector } from './next-raw-output-inspector'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
@@ -68,7 +71,7 @@ interface OwnedNextDatabaseUrls {
   authSystemUrl?: string
 }
 
-export function nextOutputSanitizer(urls: OwnedNextDatabaseUrls, additionalSecrets: string[]) {
+export function nextOutputSanitizer(urls: OwnedNextDatabaseUrls, additionalSecrets: string[], confidentialValues: string[] = []) {
   const secrets = [...new Set([
     ...additionalSecrets,
     ...[urls.runtimeUrl, urls.systemUrl, urls.authUrl, urls.authSystemUrl]
@@ -78,9 +81,19 @@ export function nextOutputSanitizer(urls: OwnedNextDatabaseUrls, additionalSecre
         return [encoded, decodeURIComponent(encoded)]
       }),
   ].filter(Boolean))]
+  const withheldValues = [...new Set([...secrets, ...confidentialValues])]
+  const inspectors: ReturnType<typeof nextRawOutputInspector>[] = []
+  const dynamicValues = new Set<string>()
   return {
-    redact: (value: string) => secrets.reduce((text, secret) => text.replaceAll(secret, '[REDACTED]'), value),
-    countPersistedSecrets: (value: string) => secrets.reduce((count, secret) => count + Number(value.includes(secret)), 0),
+    registerCredential: (value: string) => {
+      if (!value || withheldValues.includes(value)) return
+      withheldValues.push(value); secrets.push(value); dynamicValues.add(value)
+      for (const inspector of inspectors) inspector.registerCredential(value)
+    },
+    dynamicCredentialValues: () => dynamicValues.size,
+    rawInspector: () => { const inspector = nextRawOutputInspector(secrets, confidentialValues); inspectors.push(inspector); return inspector },
+    redact: (value: string) => withheldValues.reduce((text, secret) => text.replaceAll(secret, '[REDACTED]'), value),
+    countPersistedSecrets: (value: string) => withheldValues.reduce((count, secret) => count + Number(value.includes(secret)), 0),
     assertRetainedTreeSecretFree: (directory: string) => {
       let filesChecked = 0
       const visit = (current: string) => {
@@ -89,7 +102,7 @@ export function nextOutputSanitizer(urls: OwnedNextDatabaseUrls, additionalSecre
           if (entry.isDirectory()) visit(file)
           else if (entry.isFile()) {
             const bytes = readFileSync(file)
-            assert.ok(secrets.every(secret => !bytes.includes(Buffer.from(secret))), 'Retained build contains known synthetic secret bytes')
+            assert.ok(withheldValues.every(secret => !bytes.includes(Buffer.from(secret))), 'Retained build contains known synthetic secret bytes')
             filesChecked++
           }
         }
@@ -179,7 +192,11 @@ export function observedNetworkEvents(output: string) {
     assert.equal(typeof entry.allowed, 'boolean')
     assert.equal(typeof entry.targetDigest, 'string')
     assert.match(entry.targetDigest as string, /^[a-f0-9]{64}$/)
-    return entry
+    assert.ok(Number.isInteger(entry.pid) && Number(entry.pid)>0)
+    assert.ok(['PIPE','TCP','DNS_LOOKUP','DNS_RESOLVE','UDP'].includes(String(entry.transport)))
+    assert.ok(['LOOPBACK','NON_LOOPBACK'].includes(String(entry.targetClass)))
+    assert.ok(entry.port===null||Number.isInteger(entry.port))
+    return {pid:entry.pid,transport:entry.transport,targetDigest:entry.targetDigest,targetClass:entry.targetClass,port:entry.port,allowed:entry.allowed}
   })
 }
 
@@ -328,6 +345,7 @@ async function stop(child: ChildProcess | undefined) {
 }
 
 export async function runNextAcceptance() {
+  requirePrivateC01Environment(process.env)
   const ownership = process.env.UE_V2_NEXT_EXECUTION_ID ?? randomUUID()
   assert.match(ownership, /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/)
   const authenticatedCaseworkLoad = process.env.UE_V2_AUTHENTICATED_CASEWORK_LOAD === '1'
@@ -367,6 +385,7 @@ export async function runNextAcceptance() {
   let phase = 'BUILD'
   let redact = (value: string) => value
   let countPersistedSecrets: ((value: string) => number) | undefined
+  const rawOutputPhases: Array<{ phase: string; pid: number | null; closed: boolean; cancellationFailed: boolean; inspector: ReturnType<typeof nextRawOutputInspector> }> = []
   try {
     result.sourceSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()
     result.trackedSourceChangesAtStart = trackedSourceChanges()
@@ -440,7 +459,7 @@ export async function runNextAcceptance() {
       httpFixture.password,
       httpFixture.mfaSecret,
       ...vault.secrets,
-    ].filter((value): value is string => Boolean(value)))
+    ].filter((value): value is string => Boolean(value)), Object.values(httpFixture.confidentialMarkers))
     redact = sanitizer.redact
     countPersistedSecrets = sanitizer.countPersistedSecrets
     const next = createRequire(import.meta.url).resolve('next/dist/bin/next')
@@ -452,14 +471,24 @@ export async function runNextAcceptance() {
         stdio: ['ignore', 'pipe', 'pipe'],
         detached: globalThis.process.platform !== 'win32',
       })
-      process.stdout?.on('data', (bytes: Buffer) => {
+      const raw = { phase, pid: process.pid ?? null, closed: false, cancellationFailed: false, inspector: sanitizer.rawInspector() }
+      rawOutputPhases.push(raw)
+      process.once('close', () => { raw.closed = true })
+      let cancelling = false
+      const consume = (channel: 'stdout' | 'stderr') => (bytes: Buffer) => {
+        raw.inspector.observe(channel, bytes)
         output += bytes.toString()
-        writeFileSync(path.join(snapshot, 'next-process.log'), redact(output))
-      })
-      process.stderr?.on('data', (bytes: Buffer) => {
-        output += bytes.toString()
-        writeFileSync(path.join(snapshot, 'next-process.log'), redact(output))
-      })
+        // Issued values can arrive after their raw server writes. Keep output
+        // in bounded private memory until every observer has completed and the
+        // child has closed; no live progress file can predate registration.
+        if (Buffer.byteLength(output) > 64 * 1024 * 1024) { raw.cancellationFailed = true; void stop(process).catch(() => {}) }
+        if (raw.inspector.hasMatches() && !cancelling) {
+          cancelling = true
+          void stop(process).catch(() => { raw.cancellationFailed = true })
+        }
+      }
+      process.stdout?.on('data', consume('stdout'))
+      process.stderr?.on('data', consume('stderr'))
       return process
     }
     const verifyBoundary = () => {
@@ -543,7 +572,7 @@ export async function runNextAcceptance() {
     })
     result.initialHttpProbe = { path: '/api/version', status: response.status }
     assert.equal(response.status, 200, 'Actual version HTTP probe failed')
-    result.serverOutput = redact(output)
+    result.serverOutput = 'WITHHELD_RAW_SERVER_TEXT_COUNTS_AND_DIGESTS_ONLY'
     const httpObservations: HttpObservation[] = []
     result.httpObservations = httpObservations
     const httpSmoke = await runNextHttpSmoke(
@@ -553,27 +582,30 @@ export async function runNextAcceptance() {
       httpObservations,
       {
         cronSecret: env.CRON_SECRET,
+        observeCredential: sanitizer.registerCredential,
         ...(authenticatedCaseworkLoad
           ? { authenticatedCaseworkLoad: { runtimeUrl: fixture.runtimeUrl, authUrl: fixture.authUrl! } }
           : {}),
       },
     )
+    result.dynamicIssuedCredentialValues = sanitizer.dynamicCredentialValues()
     result.httpSmoke = httpSmoke
     result.authenticatedCaseworkLoad = httpSmoke.authenticatedCaseworkLoad
     // Collect independent browser evidence even when a completed load profile misses its thresholds.
     if (browserAcceptance) result.browserAcceptance = await runBrowserAcceptance({
       origin: `http://127.0.0.1:${port}`, seed: fixture.seed, fixture: httpFixture,
       runtimeUrl: fixture.runtimeUrl, authUrl: fixture.authUrl!, stateDirectory: statePath,
+      observeCredential: sanitizer.registerCredential,
     })
     assert.equal(httpSmoke.status, 'PASS', 'Actual authenticated casework load profile failed')
     if (browserAcceptance) assert.equal((result.browserAcceptance as { status: string }).status, 'PASS', 'Actual V2 browser journeys failed')
-    result.serverOutput = redact(output)
+    result.serverOutput = 'WITHHELD_RAW_SERVER_TEXT_COUNTS_AND_DIGESTS_ONLY'
     result.serverRuntimeSmoke = 'PASS'
     // Remaining canonical action/environment proofs are separately bound. Positive finance is excluded.
     result.status = 'HTTP_SMOKE_PASS_FINAL_ACCEPTANCE_NOT_PROVEN'
   } catch (error) {
-    result.error = redact(error instanceof Error ? error.message : String(error))
-    result.lastProcessOutput = redact(output)
+    result.error = phase==='SERVER'?'SERVER_QUALIFICATION_FAILED_PRIVATE_OUTPUT_WITHHELD':redact(error instanceof Error ? error.message : String(error))
+    result.lastProcessOutput = phase==='SERVER'?'WITHHELD_RAW_SERVER_TEXT_COUNTS_AND_DIGESTS_ONLY':redact(output)
     if (browserAcceptance && (result.browserAcceptance as { status: string }).status === 'PENDING')
       result.browserAcceptance = { status: 'INCOMPLETE', reason: 'Requested browser journeys did not reach execution; see sanitized run error.' }
     if (
@@ -594,6 +626,21 @@ export async function runNextAcceptance() {
       await stop(child)
     } catch (error) {
       failures.push(String(error))
+    }
+    const inspected = rawOutputPhases.map(({ inspector, ...identity }) => ({ ...identity, ...inspector.evidence() }))
+    const rawLogsPassed = JSON.stringify(inspected.map(row => row.phase)) === JSON.stringify(['BUILD', 'SERVER'])
+      && inspected.every(row => row.closed && !row.cancellationFailed && row.pid && row.channels.reduce((sum, channel) => sum + channel.bytes, 0) > 0
+        && row.matches.credentials === 0 && row.matches.confidentialPayloads === 0 && !row.overflow && row.allHistoricalBytesRetained
+        && (row.phase !== 'SERVER' || row.dynamicCredentialValues > 0))
+    result.serverOutputPublication='WITHHELD_RAW_TEXT_COUNTS_AND_DIGESTS_ONLY'
+    result.rawOutputInspection = { version: 'UE_RAW_OUTPUT_INSPECTION/1', scope: 'OWNED_NEXT_CHILD_STDOUT_STDERR_BEFORE_REDACTION',
+      status: rawLogsPassed ? 'PASS' : 'FAIL_OR_INCOMPLETE', transformedBeforeInspection: false, allObservedBytesScanned: true,
+      phases: inspected, limitations: ['Known actual synthetic fixture credentials and two confidential request values only.',
+        'Does not attest absence of every partial private prefix from transient progress files.',
+        'Observed dynamically issued challenge/session values are included; unknown secrets, other served processes, third-party logs and deployed residency are not asserted.'] }
+    if (!rawLogsPassed) {
+      result.status = 'FAIL_RAW_OUTPUT_INSPECTION'
+      failures.push('Owned child raw-output confidentiality was not verified')
     }
     try {
       if (phase === 'SERVER' || !('buildExitCode' in result))
@@ -648,7 +695,7 @@ export async function runNextAcceptance() {
     try {
       if (output) {
         const progress = path.join(root, 'artifacts', `ue-v2-next-progress-${ownership}.log`)
-        const sanitized = redact(output)
+        const sanitized = phase==='SERVER'?JSON.stringify({phase,rawServerTextWithheld:true,rawInspection:inspected}):redact(output)
         if (countPersistedSecrets) assert.equal(countPersistedSecrets(sanitized), 0)
         writeFileSync(progress, sanitized)
         result.processProgressLog = { path: path.relative(root, progress), sha256: hash(sanitized), phase }

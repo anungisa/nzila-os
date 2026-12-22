@@ -1,6 +1,7 @@
 /** Existing O02/O03 profile on the owned disposable HTTP fixture. No staging URL, cookie or case content is persisted. */
 import assert from 'node:assert/strict'
 import { requestAuthenticationStage, type AuthenticationBudget } from './load-authentication-budget'
+import {observeFetchIssuedCredentials,type CredentialObserver} from './issued-auth-credentials'
 import { createHash, randomUUID } from 'node:crypto'
 import pg from 'pg'
 import type { Client } from 'pg'
@@ -222,7 +223,7 @@ export function assertCaseProjection(
 async function jsonRequest(
   base: string,
   path: string,
-  options: { cookie?: string; body?: unknown; method?: string } = {},
+  options: { cookie?: string; body?: unknown; method?: string;observeCredential?:CredentialObserver } = {},
 ) {
   const response = await fetch(`${base}${path}`, {
     method: options.method ?? 'GET',
@@ -235,18 +236,18 @@ async function jsonRequest(
     },
     ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
   })
-  if (response.status === 429) {
-    await response.body?.cancel().catch(() => undefined)
-    return { response, body: null }
-  }
+  observeFetchIssuedCredentials(response,null,options.observeCredential)
   const text = await response.text()
   assert.ok(text.length <= 1024 * 1024, 'BOUND_RESPONSE_TOO_LARGE')
   let body: unknown
   try {
     body = text ? JSON.parse(text) : null
   } catch {
+    if(response.status===429)return{response,body:null}
     throw new Error('NON_JSON_RESPONSE')
   }
+  observeFetchIssuedCredentials(response,body,options.observeCredential)
+  if(response.status===429)return{response,body:null}
   return { response, body }
 }
 export async function login(
@@ -256,10 +257,12 @@ export async function login(
   mfaSecret: string,
   organizationId: string,
   authentication?: AuthenticationBudget,
+  observeCredential?:CredentialObserver,
 ) {
   assertOwnedLocalOrigin(base)
   assert.ok(UUID.test(organizationId), 'OWNED_ORGANIZATION_REQUIRED')
   const principalDigest = digest(person.id)
+  const observe=(value:string)=>{authentication?.observeCredential?.(value);if(observeCredential!==authentication?.observeCredential)observeCredential?.(value)}
   const initial = await requestAuthenticationStage(
     'login',
     principalDigest,
@@ -267,6 +270,7 @@ export async function login(
       jsonRequest(base, '/api/auth/login', {
         method: 'POST',
         body: { email: person.email, password },
+        observeCredential:observe,
       }),
     authentication,
   )
@@ -281,6 +285,7 @@ export async function login(
       jsonRequest(base, '/api/auth/mfa/challenge', {
         method: 'POST',
         body: { challengeToken: result.mfaChallengeToken, code: computeTotp(mfaSecret) },
+        observeCredential:observe,
       }),
     authentication,
   )
@@ -300,6 +305,7 @@ export async function login(
         method: 'POST',
         cookie,
         body: { organizationId },
+        observeCredential:observe,
       }),
     authentication,
   )
@@ -563,6 +569,7 @@ export async function runAuthenticatedCaseworkLoad(input: {
   mfaSecret: string
   runtimeUrl: string
   authUrl: string
+  observeCredential?:CredentialObserver
 }) {
   const base = assertOwnedLocalOrigin(input.origin),
     f = input.fixture
@@ -585,7 +592,7 @@ export async function runAuthenticatedCaseworkLoad(input: {
   for (const role of roles)
     cookies.set(
       role,
-      await login(base, f.people[role], input.password, input.mfaSecret, f.organizationId),
+      await login(base, f.people[role], input.password, input.mfaSecret, f.organizationId,undefined,input.observeCredential),
     )
   const relationshipId = await governPrimaryAssignment({
     fixture: f,

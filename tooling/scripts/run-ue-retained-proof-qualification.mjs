@@ -12,6 +12,8 @@ import { createRequire } from 'node:module'
 import pg from 'pg'
 import { UE_DISPOSABLE_MISSION } from './lib/ue-disposable-container-ownership.mjs'
 import { prepareQualifiedServedBuild, startPreparedServedNext, writeOwnedServedRuntimeAdmission } from './lib/ue-served-runtime-admission.mjs'
+import { requirePrivateQualificationEnvironment } from './lib/ue-private-qualification-environment.cjs'
+import { assertPrivateQualifiedCleanup } from './lib/ue-c01-private-run.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url)), app = path.join(root, 'apps/union-eyes')
 const self = fileURLToPath(import.meta.url), require = createRequire(import.meta.url)
@@ -36,6 +38,59 @@ const inspect = id => JSON.parse(run('docker', ['inspect', container(id)]))[0]
 const children = new Set(), ownedContainers = new Map(), attemptedContainers = new Map()
 const programmeStarted = Date.now()
 const processStartTicks = pid => { const text = readFileSync('/proc/' + pid + '/stat', 'utf8'); return text.slice(text.lastIndexOf(')') + 2).trim().split(/\s+/)[19] }
+function processGroupMembers(group) {
+  assert.ok(Number.isInteger(group) && group > 1)
+  const members = []
+  for (const name of readdirSync('/proc').filter(name => /^\d+$/.test(name))) {
+    try {
+      const text = readFileSync('/proc/' + name + '/stat', 'utf8'), fields = text.slice(text.lastIndexOf(')') + 2).trim().split(/\s+/)
+      if (Number(fields[2]) === group) members.push(Number(name))
+    } catch (error) { if (!['ENOENT', 'ESRCH'].includes(error.code)) throw error }
+  }
+  return members
+}
+function nextProcessIdentity(pid) {
+  try {
+    const text = readFileSync('/proc/' + pid + '/stat', 'utf8'), fields = text.slice(text.lastIndexOf(')') + 2).trim().split(/\s+/)
+    return { pid, startedTicks: fields[19], group: Number(fields[2]), executable: realpathSync('/proc/' + pid + '/exe'),
+      cwd: realpathSync('/proc/' + pid + '/cwd'), command: readFileSync('/proc/' + pid + '/cmdline').toString().split('\0').filter(Boolean) }
+  } catch (error) { if (['ENOENT', 'ESRCH'].includes(error.code)) return null; throw error }
+}
+/** Source contract only: a vanished leader never proves its descendants exited.
+ * This pure decision is re-evaluated against actual /proc immediately before a
+ * signal; uncertain or changed identity preserves all owned databases. */
+export function retainedNextCleanupDecision(record, expected, actual, groupMembers) {
+  assert.equal(record.candidate, expected.candidate)
+  assert.ok(Number.isSafeInteger(record.pid) && record.pid > 1 && /^[0-9]+$/.test(record.startedTicks))
+  assert.equal(record.origin, 'http://127.0.0.1:' + expected.port)
+  assert.equal(record.executable, expected.executable)
+  assert.ok(Array.isArray(groupMembers) && groupMembers.every(pid => Number.isSafeInteger(pid) && pid > 1))
+  if (!actual) { assert.equal(groupMembers.length, 0, 'OWNED_NEXT_DESCENDANTS_REMAIN_DATABASE_PRESERVED'); return 'EMPTY' }
+  assert.equal(actual.pid, record.pid); assert.equal(actual.startedTicks, record.startedTicks, 'OWNED_NEXT_PID_REUSED_DATABASE_PRESERVED')
+  assert.equal(actual.group, record.pid); assert.equal(actual.executable, record.executable); assert.equal(actual.cwd, expected.app)
+  assert.ok(groupMembers.includes(record.pid), 'OWNED_NEXT_GROUP_OBSERVATION_REQUIRED')
+  const argv = [expected.node, expected.next, 'start', '--hostname', '127.0.0.1', '--port', String(expected.port)]
+  assert.ok(JSON.stringify(actual.command) === JSON.stringify(argv) || actual.command.length === 1 && /^next-server \(v[0-9.]+\)$/.test(actual.command[0]))
+  return 'SIGNAL_OWNED_LEADER'
+}
+async function stopRecordedNext(record, port) {
+  const expected = { candidate: process.env.UE_RETAINED_EXPECTED_SOURCE_SHA, port, executable: realpathSync(process.execPath),
+    node: process.execPath, next: require.resolve('next/dist/bin/next'), app: realpathSync(app) }
+  const decision = () => retainedNextCleanupDecision(record, expected, nextProcessIdentity(record.pid), processGroupMembers(record.pid))
+  if (decision() === 'EMPTY') return
+  // Signal only the source-owned leader. If it disappears while descendants
+  // survive, refuse any further signal and keep the database for recovery.
+  if (decision() === 'SIGNAL_OWNED_LEADER') {
+    try { process.kill(record.pid, 'SIGTERM') } catch (error) { if (error.code !== 'ESRCH') throw error }
+  }
+  try { await waitFor(() => assert.equal(decision(), 'EMPTY'), 10000) }
+  catch {
+    if (decision() === 'SIGNAL_OWNED_LEADER') {
+      try { process.kill(record.pid, 'SIGKILL') } catch (error) { if (error.code !== 'ESRCH') throw error }
+    }
+    await waitFor(() => assert.equal(decision(), 'EMPTY'), 5000)
+  }
+}
 function remainingBudget(reserveMs = 180000) {
   const remaining = Date.parse(process.env.UE_RETAINED_JOB_STARTED_AT ?? '') + 360 * 60000 - Date.now() - reserveMs
   assert.ok(Number.isFinite(remaining) && remaining > 0, 'Owned job budget exhausted; partial evidence retained')
@@ -137,9 +192,14 @@ async function profileChild(configFile) {
   // handle verifies identical retained executable bytes at admission.
   write(path.join(environment.UE_RUNTIME_STATE_DIR, 'prepared.json'), { profile, candidate, runtimeArtifact: prepared.runtimeArtifact })
   await waitFor(() => { assert.ok(existsSync(path.join(sourceState, 'all-profiles-prepared.json'))) }, 180000)
-  const pid = startPreparedServedNext({ prepared, origin, environment, logFile: path.join(environment.UE_RUNTIME_STATE_DIR, 'app.log') })
-  write(path.join(environment.UE_RUNTIME_STATE_DIR, 'next-process.json'), { candidate, pid, origin, startedTicks: processStartTicks(pid), executable: realpathSync(process.execPath) })
+  const launchIntent = path.join(environment.UE_RUNTIME_STATE_DIR, 'next-launch-intent.json')
+  write(launchIntent, { candidate, profile, origin })
+  let pid, record
   try {
+    pid = startPreparedServedNext({ prepared, origin, environment, logFile: path.join(environment.UE_RUNTIME_STATE_DIR, 'app.log') })
+    assert.ok(Number.isSafeInteger(pid) && pid > 1, 'ACTUAL_NEXT_CHILD_IDENTITY_REQUIRED')
+    record = { candidate, pid, origin, startedTicks: processStartTicks(pid), executable: realpathSync(process.execPath) }
+    write(path.join(environment.UE_RUNTIME_STATE_DIR, 'next-process.json'), record)
     await waitFor(async () => { const response = await fetch(new URL('/api/ready', origin), { signal: AbortSignal.timeout(10000) });
       const body = await response.json(); assert.ok(response.ok && body.checks?.fieldEncryption === 'ok') }, Math.min(480000, remainingBudget()))
     const admission = await writeOwnedServedRuntimeAdmission({ prepared, pid, origin })
@@ -161,8 +221,13 @@ async function profileChild(configFile) {
     copyFileSync(admission.bindingFile.path, path.join(output, profile + '.served-admission.json'))
     copyFileSync(config.custodyFile, path.join(output, profile + '.physical-restore.json'))
   } finally {
-    try { process.kill(-pid, 'SIGTERM') } catch (error) { if (error.code !== 'ESRCH') throw error }
-    await waitFor(() => { try { process.kill(pid, 0) } catch (error) { if (error.code === 'ESRCH') return; throw error }; throw Error('OWNED_NEXT_EXIT_NOT_YET_OBSERVED') }, 15000)
+    assertPrivateQualifiedCleanup(environment.UE_RUNTIME_STATE_DIR)
+    if (record) await stopRecordedNext(record, Number(new URL(origin).port))
+    else {
+      assert.ok(Number.isSafeInteger(pid) && pid > 1, 'NEXT_START_OWNERSHIP_UNCERTAIN_DATABASE_PRESERVED')
+      await waitFor(() => assert.equal(processGroupMembers(pid).length, 0, 'NEXT_START_GROUP_UNCERTAIN_DATABASE_PRESERVED'), 5000)
+    }
+    write(path.join(environment.UE_RUNTIME_STATE_DIR, 'next-group-empty.json'), { candidate, pid, origin, groupEmpty: true })
   }
 }
 async function main() {
@@ -286,20 +351,22 @@ async function cleanup() {
   // A timed-out profile process may have been terminated before its finally
   // block. Stop only its exact recorded detached Next process before any DB.
   for (const [index, profile] of profiles.entries()) {
-    const file = path.join(stateRoot, 'runs', 'retained-' + profile, 'next-process.json')
-    if (!existsSync(file)) continue
+    const state = path.join(stateRoot, 'runs', 'retained-' + profile), file = path.join(state, 'next-process.json')
+    const readPrivate = name => { const selected = path.join(state, name), stat = lstatSync(selected)
+      assert.ok(stat.isFile() && !stat.isSymbolicLink() && !(stat.mode & 0o077)); assert.equal(stat.uid, process.getuid()); assert.equal(realpathSync(selected), selected)
+      return JSON.parse(readFileSync(selected)) }
     try {
-      const stat = lstatSync(file); assert.ok(stat.isFile() && !stat.isSymbolicLink() && !(stat.mode & 0o077)); assert.equal(realpathSync(file), file)
-      const record = JSON.parse(readFileSync(file)); assert.equal(record.candidate, process.env.UE_RETAINED_EXPECTED_SOURCE_SHA)
-      try { process.kill(record.pid, 0) } catch (error) { if (error.code === 'ESRCH') continue; throw error }
-      assert.equal(processStartTicks(record.pid), record.startedTicks); assert.equal(realpathSync('/proc/' + record.pid + '/exe'), record.executable)
-      assert.equal(record.executable, realpathSync(process.execPath)); assert.equal(realpathSync('/proc/' + record.pid + '/cwd'), realpathSync(app))
-      assert.equal(Number(run('ps', ['-p', String(record.pid), '-o', 'pgid='])), record.pid)
-      const command = readFileSync('/proc/' + record.pid + '/cmdline').toString().split('\0').filter(Boolean)
-      const expected = [process.execPath, require.resolve('next/dist/bin/next'), 'start', '--hostname', '127.0.0.1', '--port', String(3013 + index)]
-      assert.ok(JSON.stringify(command) === JSON.stringify(expected) || (command.length === 1 && /^next-server \(v[0-9.]+\)$/.test(command[0])))
-      process.kill(-record.pid, 'SIGTERM')
-      await waitFor(() => { try { process.kill(record.pid, 0) } catch (error) { if (error.code === 'ESRCH') return; throw error }; throw Error('Owned Next still stopping') }, 15000)
+      assertPrivateQualifiedCleanup(state)
+      if (!existsSync(file)) {
+        if (!existsSync(path.join(state, 'next-launch-intent.json'))) continue
+        const intent = readPrivate('next-launch-intent.json'), stopped = readPrivate('next-group-empty.json')
+        assert.equal(intent.candidate, process.env.UE_RETAINED_EXPECTED_SOURCE_SHA); assert.equal(intent.profile, profile)
+        assert.equal(intent.origin, 'http://127.0.0.1:' + (3013 + index)); assert.equal(stopped.candidate, intent.candidate); assert.equal(stopped.origin, intent.origin)
+        assert.equal(stopped.groupEmpty, true); assert.ok(Number.isSafeInteger(stopped.pid) && stopped.pid > 1)
+        assert.equal(processGroupMembers(stopped.pid).length, 0, 'OWNED_NEXT_DESCENDANTS_REMAIN_DATABASE_PRESERVED')
+        continue
+      }
+      await stopRecordedNext(readPrivate('next-process.json'), 3013 + index)
     } catch (error) { failures.push(error) }
   }
   if (failures.length) throw new AggregateError(failures, 'Refused database cleanup while an owned Next child could remain live')
@@ -329,6 +396,7 @@ async function cleanup() {
   if (failures.length) throw new AggregateError(failures, 'Owned retained programme cleanup failed')
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === self) {
+  requirePrivateQualificationEnvironment(process.env)
   if (process.argv[2] === '--profile-child' && process.argv.length === 4) await profileChild(process.argv[3]).catch(() => { console.error('RETAINED_PROFILE_INCOMPLETE_PRIVATE_PROGRESS_RETAINED'); process.exitCode = 1 })
   else {
     try { assert.deepEqual(process.argv.slice(2), ['--execute']); await main() }

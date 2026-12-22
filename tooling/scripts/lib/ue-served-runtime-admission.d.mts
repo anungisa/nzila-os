@@ -69,3 +69,7 @@ export function evaluateOwnedServedRuntimeAdmission(options: {
   engineeringIndexSha256: string; retainedManifestSha256: string;
   nativeObservationBindings: { expectedImage: string; sourceAssetFileSha256: string; emitterSha256: string };
 }): { problems: string[]; independentlyVerifiedHostedProvenance: false }
+
+export function qualifiedMessageClassEnvironment(options: {
+  enabled: boolean; environment: NodeJS.ProcessEnv; sourceSha?: string; now?: number;
+}): Record<string, string>

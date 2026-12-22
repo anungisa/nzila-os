@@ -89,6 +89,46 @@ export function verifyNextEngineeringComponents(raw, rawExit, expected) {
     assert.equal(result.legacyPredevInvoked, false);
     assert.deepEqual(result.mandatorySecurityBypasses, []);
     assert.equal(result.rawSyntheticSecretsPersisted, 0);
+    assert.equal(result.serverOutputPublication,'WITHHELD_RAW_TEXT_COUNTS_AND_DIGESTS_ONLY');
+    const rawInspection = proofObject(result.rawOutputInspection, 'pre-redaction child log inspection');
+    assert.equal(rawInspection.version, 'UE_RAW_OUTPUT_INSPECTION/1');
+    assert.equal(rawInspection.scope, 'OWNED_NEXT_CHILD_STDOUT_STDERR_BEFORE_REDACTION');
+    assert.equal(rawInspection.status, 'PASS');
+    assert.equal(rawInspection.transformedBeforeInspection, false);
+    assert.equal(rawInspection.allObservedBytesScanned, true);
+    const rawPhases = proofArray(rawInspection.phases, 'raw output phases').map(value => proofObject(value, 'raw output phase'));
+    assert.deepEqual(rawPhases.map(row => row.phase), ['BUILD', 'SERVER']);
+    for (const row of rawPhases) {
+        assert.ok(proofNumber(row.pid, 'inspected child pid', true) > 1);
+        assert.equal(row.closed, true, 'Actual child streams must close before log qualification');
+        assert.equal(row.cancellationFailed, false);
+        assert.equal(row.overflow, false);
+        assert.equal(row.allHistoricalBytesRetained, true);
+        if (row.phase === 'SERVER') assert.ok(proofNumber(row.dynamicCredentialValues, 'actual dynamically issued credential values', true) > 0);
+        const configured = proofObject(row.configuredValues, 'known fixture values');
+        assert.ok(proofNumber(configured.credentials, 'known actual credentials', true) > 0);
+        assert.ok(proofNumber(configured.confidentialPayloads, 'known actual confidential request values', true) >= 2);
+        const matches = proofObject(row.matches, 'pre-redaction matches');
+        assert.equal(row.matchCountMeaning, 'DISTINCT_CONFIGURED_VALUES_IN_RAW_PIPES_OR_MERGED_ARRIVAL_ORDER');
+        assert.equal(matches.credentials, 0, 'Actual child emitted a known fixture credential');
+        assert.equal(matches.confidentialPayloads, 0, 'Actual child emitted confidential fixture content');
+        const streams = proofArray(row.channels, 'raw child streams').map(value => proofObject(value, 'raw stream'));
+        assert.deepEqual(streams.map(stream => stream.channel).sort(), ['stderr', 'stdout']);
+        let bytes = 0;
+        let chunks = 0;
+        for (const stream of streams) {
+            bytes += proofNumber(stream.bytes, 'inspected raw bytes', true);
+            chunks += proofNumber(stream.chunks, 'inspected raw chunks', true);
+            proofHash(stream.sha256, 'raw stream digest');
+        }
+        assert.ok(bytes > 0, 'An unobserved child cannot qualify as secret-free');
+        const merged = proofObject(row.mergedArrivalOrder, 'raw merged arrival-order inspection');
+        assert.equal(merged.bytes, bytes);
+        assert.equal(merged.chunks, chunks);
+        proofHash(merged.sha256, 'raw merged stream digest');
+        const loaded = proofArray(result[row.phase === 'BUILD' ? 'buildBoundaryLoads' : 'serverBoundaryLoads'], 'inspected child boundary');
+        assert.ok(loaded.some(value => proofObject(value, 'loaded inspected child').pid === row.pid), 'Log inspection must name the actual source-bound child');
+    }
     assert.ok(!('error' in result), 'Runtime execution reported an error');
     assert.equal(result.nextBuild, 'PASS');
     assert.equal(result.buildExitCode, 0);

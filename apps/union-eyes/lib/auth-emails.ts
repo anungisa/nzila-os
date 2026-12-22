@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 /**
  * Auth-related email senders for UnionEyes.
  *
@@ -108,6 +109,7 @@ function roleLabel(role: string, french: boolean): string {
 /** Send an invite email. */
 export async function sendInviteEmail(opts: {
   to: string
+  invitationId?: string
   locale?: string
   token: string
   expiresAt: Date
@@ -142,6 +144,8 @@ export async function sendInviteEmail(opts: {
     to: [{ email: opts.to, name: opts.to }],
     subject: french ? 'Invitation à rejoindre UnionEyes' : 'Invitation to join UnionEyes',
     html: wrap(body, french ? 'Invitation à rejoindre UnionEyes' : 'Invitation to join UnionEyes', locale),
+  }, { feature: 'organization-invitation', correlationId: opts.invitationId, sensitiveContent: true, disableRetry: true,
+    ...(opts.invitationId ? { qualificationSource: { kind: 'organization-invitation' as const, invitationId: opts.invitationId, tokenSha256: createHash('sha256').update(opts.token).digest('hex') } } : {}),
   })
 }
 

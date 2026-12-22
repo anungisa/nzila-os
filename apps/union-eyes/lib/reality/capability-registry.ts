@@ -1964,16 +1964,26 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
   },
   {
     id: 'UE-SSO-SIGN-IN',
-    title: 'Enterprise SSO sign-in, token exchange, provisioning and SCIM driven by a stored provider',
-    state: 'NOT_IMPLEMENTED',
-    ownedBy: [],
+    title: 'Stored-provider OIDC sign-in and guarded canonical session completion',
+    state: 'LIMITED',
+    ownedBy: [
+      'lib/sso/oidc-runtime.ts', 'lib/sso/oidc-transport.ts',
+      'lib/sso/provider-current.ts', 'lib/sso/provider-session-authority.ts',
+      'db/auth/sso-provider-current-authority.ts', 'db/auth/sso-session-authority.ts',
+      'db/rls-storage-authority/sso-session-authorizations.ts',
+      'db/schema/sso-scim-schema.ts', 'instrumentation.ts',
+      'app/api/auth/sso/start/route.ts', 'app/api/auth/sso/callback/route.ts',
+      'app/api/enterprise/sso/providers/route.ts', 'app/api/enterprise/sso/providers/[id]/route.ts',
+      'lib/reality/configuration-effect.ts',
+    ],
     evidence: [
-      'app/api/enterprise/sso/providers/route.ts and [id]/route.ts — the only readers and writers of sso_providers; every response and audit record carries lib/reality/configuration-effect.ts SSO_SIGN_IN_EFFECT (inEffect: false)',
-      'no sign-in, token-exchange, provisioning or SCIM code reads sso_providers, and the OIDC client-secret decryption helper has no caller',
+      'lib/sso/oidc-runtime.ts — consumes an independently approved immutable OIDC provider version; issuer discovery, state/nonce/PKCE and verified immutable subject binding precede canonical session completion. configuration-effect.ts reports the implemented OIDC consumer separately from SAML, JIT provisioning and SCIM.',
+      'db/auth/sso-session-authority.ts and lib/sso/provider-session-authority.ts — persisted exact session/provider/version completion and current identity authority gate both ordinary session lookup and raw business RLS; failed or uncommitted completion confers no authority.',
+      'lib/sso/oidc-runtime.test.ts, db/auth/sso-provider-current.pglite.test.ts, db/auth/sso-session-authority.pglite.test.ts and lib/sso/provider-session-qualification.pglite.test.ts — scoped source/component controls for stale authority, independent approval, strict MFA, audit/commit failure and exact recovery. Component transports/cookies are controlled; these are not native or external-provider qualification.',
     ],
     targetWave: 2,
     notes:
-      'Provider configuration can be stored, and a provider is created disabled unless the administrator asks otherwise, but nothing consumes it: enabling a provider or auto-provisioning does not change how anyone signs in. A consumer needs the identity-provider protocol work and a real provider to qualify against; the stored configuration says so on every read and write rather than implying an effect.',
+      'Source preparation only, not REAL or acceptance evidence. OIDC sign-in requires a distinct tenant approval, exact current provider configuration/version, a pre-provisioned verified provider-subject binding, active membership and applicable MFA/group policy. The prepared session remains inactive until mandatory application audit commits; durable exact completion and current provider authority remain required after cookie publication and process restart. Provider configuration alone grants no access. SAML activation, just-in-time provisioning and SCIM remain unavailable and are refused. Genuine current-constructor/native races, served callback/browser and real Entra/provider sign-in qualification remain outstanding; no production capability or provider has been activated.',
   },
   {
     id: 'UE-EXT-INTEGRATION-SYNC',

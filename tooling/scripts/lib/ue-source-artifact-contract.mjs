@@ -4,7 +4,9 @@ import { createHash } from 'node:crypto'
 export const SOURCE_ARTIFACT_KIND = 'UE_CURRENT_SOURCE_ARTIFACT_PREPARATION_ONLY/1'
 export const SOURCE_PLAN_PATH = 'docs/union-eyes/bootstrap-v2/UE_CANONICAL_SCHEMA_V2_SOURCE_PLAN.json'
 export const CURRENT_CATALOG_PATH = 'apps/union-eyes/lib/operations/catalog-v2-decisions.json'
+export const COMPLETE_PREDECESSOR_SOURCE_PATH = 'apps/union-eyes/db/auth/managed-complete-predecessor-table-geometry-contract.json'
 export const CURRENT_SOURCE_ASSET_PATHS = Object.freeze([
+  COMPLETE_PREDECESSOR_SOURCE_PATH,
   'apps/union-eyes/db/auth/current-policy-source-contract.json',
   'apps/union-eyes/db/auth/current-table-geometry-contract.json',
   'apps/union-eyes/db/auth/current-security-source-context.json',

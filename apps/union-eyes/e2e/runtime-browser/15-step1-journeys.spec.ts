@@ -1,3 +1,4 @@
+import {requirePrivateQualifiedTest} from '../../../../tooling/scripts/lib/ue-c01-private-run.cjs'
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -13,6 +14,7 @@ import { queryOwnedRuntime } from '../../scripts/runtime/db-inspect'
 import { PLATFORM_ORGANIZATION_ID } from '../../lib/authority/platform-organization'
 import { UE_TEST_ORGS } from '../../tests/fixtures/test-orgs'
 import { UE_TEST_USERS } from '../../tests/fixtures/test-users'
+import { invitationAuthoritySnapshot, refuseInvalidInvitation, verifyInvitationFirstCase } from '../helpers/invitation-evidence'
 
 /**
  * The Step 1 journeys that sit beside the sign-in and filing matrix. Each one uses the signed-in browser session,
@@ -120,7 +122,8 @@ async function appointDisposableExecutive(): Promise<{ userId: string; context: 
 
 test.describe.configure({ mode: 'serial', timeout: 180_000 })
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page },info) => {
+  requirePrivateQualifiedTest(info)
   await releaseFixtureSignInWindow()
   await page.addLocatorHandler(
     page.getByRole('dialog').filter({ has: page.getByRole('button', { name: /^(Reject All|Tout refuser)$/i }) }).first(),
@@ -154,10 +157,7 @@ test('invitation: private outbox, redeem, first case, and invalid-token refusals
   expect(stored[0]?.email).toBe(email)
   expect(stored[0]?.accepted_at).toBeNull()
 
-  const forged = await guest.post('/api/auth/invite/accept', {
-    data: { token: 'forged-token-value', firstName: 'No', lastName: 'One' },
-  })
-  expect(forged.status()).toBeGreaterThanOrEqual(400)
+  await refuseInvalidInvitation(guest, email, { token: 'forged-token-value', firstName: 'No', lastName: 'One' })
   expect((await sql<{ accepted_at: string | null }>(`SELECT accepted_at FROM user_management.invites WHERE id = $1`, [inviteId]))[0]?.accepted_at).toBeNull()
 
   const createdBody = JSON.stringify(invitation)
@@ -180,6 +180,9 @@ test('invitation: private outbox, redeem, first case, and invalid-token refusals
     [email, PRIMARY],
   )
   expect(member).toHaveLength(1)
+  expect(acceptance.user.id).toBe(member[0].user_id)
+  expect(acceptance.user.email).toBe(email)
+  expect(acceptance.user.organizationId).toBe(PRIMARY)
   const foreignMembership = await sql<{ organization_id: string }>(
     `SELECT organization_id::text FROM user_management.organization_users WHERE user_id = $1`,
     [member[0].user_id],
@@ -201,7 +204,7 @@ test('invitation: private outbox, redeem, first case, and invalid-token refusals
   expect(filing.status(), await filing.text()).toBe(201)
   const firstCase = await filing.json()
   expect(firstCase.claimId).toMatch(/^[a-f0-9-]{36}$/i)
-  expect(firstCase.decision.proof).toBeTruthy()
+  await verifyInvitationFirstCase(firstCase, member[0].user_id, PRIMARY)
   const persisted = await sql<{ member_id: string; organization_id: string; title: string }>(
     'SELECT member_id,organization_id::text,title FROM public.claims WHERE claim_id=$1', [firstCase.claimId],
   )
@@ -210,17 +213,11 @@ test('invitation: private outbox, redeem, first case, and invalid-token refusals
   const outsider = await runtimeRequestAs(U.memberSecondary.userId, UE_TEST_ORGS.secondary.id)
   expect((await outsider.get(`/api/cases/${firstCase.claimId}`)).status()).toBe(404)
   await outsider.dispose()
-  const usedAgain = await guest.post('/api/auth/invite/accept', {
-    data: { token, firstName: 'Step', lastName: 'Again' },
-  })
-  expect(usedAgain.status()).toBeGreaterThanOrEqual(400)
+  const usedAgain = await refuseInvalidInvitation(guest, email, { token, firstName: 'Step', lastName: 'Again' })
   expect(await sql(`SELECT user_id FROM user_management.users WHERE lower(email) = $1`, [email])).toHaveLength(1)
 
   const tampered = `${token!.slice(0, -1)}${token!.endsWith('a') ? 'b' : 'a'}`
-  const tamperedAccept = await guest.post('/api/auth/invite/accept', {
-    data: { token: tampered, firstName: 'Tampered' },
-  })
-  expect(tamperedAccept.status()).toBeGreaterThanOrEqual(400)
+  const tamperedAccept = await refuseInvalidInvitation(guest, email, { token: tampered, firstName: 'Tampered' })
 
   const expiredEmail = `expired.${stamp()}@nzila.test`
   const expired = await admin.post('/api/auth/invite/create', { data: { email: expiredEmail, role: 'member', organizationId: UE_TEST_ORGS.secondary.id } })
@@ -236,10 +233,7 @@ test('invitation: private outbox, redeem, first case, and invalid-token refusals
   await sql(`UPDATE user_management.invites SET created_at = now() - interval '8 days', expires_at = now() - interval '1 minute' WHERE id = $1`, [expiredOffer.inviteId])
   const expiredToken = invitationBearer(expiredEmail)
   expect(expiredToken).toBeTruthy()
-  const expiredAccept = await guest.post('/api/auth/invite/accept', {
-    data: { token: expiredToken, firstName: 'Late' },
-  })
-  expect(expiredAccept.status()).toBeGreaterThanOrEqual(400)
+  const expiredAccept = await refuseInvalidInvitation(guest, expiredEmail, { token: expiredToken, firstName: 'Late' })
   expect((await sql<{ accepted_at: string | null }>(`SELECT accepted_at FROM user_management.invites WHERE id = $1`, [expiredOffer.inviteId]))[0]?.accepted_at).toBeNull()
 
   const revokeEmail = `revoke.${stamp()}@nzila.test`
@@ -251,13 +245,18 @@ test('invitation: private outbox, redeem, first case, and invalid-token refusals
   const revokedRow = await sql<{ revoked_at: string | null }>(`SELECT revoked_at FROM user_management.invites WHERE id = $1`, [revokedOffer.inviteId])
   expect(revokedRow[0]?.revoked_at).toBeTruthy()
   const revokedToken = invitationBearer(revokeEmail)
-  const reuse = await guest.post('/api/auth/invite/accept', { data: { token: revokedToken, firstName: 'Late' } })
-  expect(reuse.status()).toBeGreaterThanOrEqual(400)
+  await refuseInvalidInvitation(guest, revokeEmail, { token: revokedToken, firstName: 'Late' })
   await guest.dispose()
-  const foreignRevoke = await (await runtimeRequestAs(U.wrongOrgSteward.userId, UE_TEST_ORGS.secondary.id)).post('/api/auth/invite/manage', {
-    data: { action: 'revoke', inviteId },
-  })
-  expect(foreignRevoke.status()).toBeGreaterThanOrEqual(400)
+  const beforeForeignRevoke = await invitationAuthoritySnapshot(email)
+  const foreign = await runtimeRequestAs(U.wrongOrgSteward.userId, UE_TEST_ORGS.secondary.id)
+  let foreignRevokeStatus: number
+  try {
+    const foreignRevoke = await foreign.post('/api/auth/invite/manage', { data: { action: 'revoke', inviteId } })
+    foreignRevokeStatus = foreignRevoke.status()
+    expect(foreignRevokeStatus).toBe(403)
+    expect(await foreignRevoke.json()).toEqual({ error: 'Forbidden' })
+    expect(await invitationAuthoritySnapshot(email)).toEqual(beforeForeignRevoke)
+  } finally { await foreign.dispose() }
   expect((await sql<{ accepted_at: string | null }>(`SELECT accepted_at FROM user_management.invites WHERE id = $1`, [inviteId]))[0]?.accepted_at).toBeTruthy()
   EVIDENCE.push({
     journey: 'invitation_to_first_case',
@@ -270,7 +269,7 @@ test('invitation: private outbox, redeem, first case, and invalid-token refusals
     expired: expiredAccept.status(),
     tampered: tamperedAccept.status(),
     reused: usedAgain.status(),
-    foreignRevoke: foreignRevoke.status(),
+    foreignRevoke: foreignRevokeStatus,
   })
 })
 
@@ -478,7 +477,8 @@ test('an officer reads leadership reporting, a steward drafts correspondence, an
   expect(letter).toHaveLength(1)
   expect(letter[0].status).toBe('draft')
   const memberLetter = await (await runtimeRequestAfterSignIn(U.memberPrimary.userId, PRIMARY)).get(`/api/correspondence/${letter[0].id}`)
-  expect(memberLetter.status()).toBeGreaterThanOrEqual(400)
+  expect(memberLetter.status()).toBe(403)
+  expect(await memberLetter.json()).toMatchObject({ code: 'INSUFFICIENT_PERMISSIONS' })
   const foreignLetter = await (await runtimeRequestAfterSignIn(U.memberSecondary.userId, UE_TEST_ORGS.secondary.id)).get(`/api/correspondence/${letter[0].id}`)
   expect([403, 404]).toContain(foreignLetter.status())
   EVIDENCE.push({

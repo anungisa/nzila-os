@@ -1,13 +1,13 @@
 /** Real filesystem producer checks and refusal controls only. Tiny build files
  * are unit fixtures, never a real Next build, browser, PostgreSQL or CI proof. */
 import assert from 'node:assert/strict'
-import { createHash, randomUUID } from 'node:crypto'
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createHash, generateKeyPairSync, randomUUID } from 'node:crypto'
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, it } from 'node:test'
 import { measureNextBuild, retainNextBuildArtifact, startPreparedServedNext, writeOwnedServedRuntimeAdmission,
-  assertOwnedServedRuntimeAdmission, evaluateOwnedServedRuntimeAdmission, assertQualifiedServedEnvironment,
+  assertOwnedServedRuntimeAdmission, evaluateOwnedServedRuntimeAdmission, assertQualifiedServedEnvironment, qualifiedMessageClassEnvironment,
   stopOwnedServedRuntimeForRestart, finishOwnedServedRestart, evaluateOwnedServedRestart, RESTART_PREPARATION_FILES } from './ue-served-runtime-admission.mjs'
 const sha = value => createHash('sha256').update(value).digest('hex')
 const source = 'a'.repeat(40), digest = 'b'.repeat(64), executionId = '11111111-1111-4111-8111-111111111111'
@@ -153,4 +153,55 @@ describe('served runtime issuer refusal (no live acceptance claim)', () => {
       assert.ok(evaluateOwnedServedRestart(changed).problems.some(problem => problem.includes('preparation lineage')))
     }
   })
+})
+
+
+describe('explicit owned synthetic mail environment (no provider I/O)', () => {
+  const profile = (root) => {
+    const key = generateKeyPairSync('ed25519'), filename = path.join(root, 'mail-plan.json')
+    const sourcePlan = new URL('../../../docs/union-eyes/bootstrap-v2/UE_CANONICAL_SCHEMA_V2_SOURCE_PLAN.json', import.meta.url)
+    const plan = { schema: 'ue.message-class-qualification-plan.v1', candidate: source, sourcePlanSha256: sha(readFileSync(sourcePlan)),
+      authorizationReference: 'SYNTHETIC UNIT AUTHORIZATION ONLY', syntheticRecipient: true, expiresAt: new Date(Date.now() + 3600000).toISOString(),
+      messages: [{ messageClass: 'invitation', objectId: null }, { messageClass: 'correspondence', objectId: randomUUID() }, { messageClass: 'reminder', objectId: randomUUID() }] }
+    writeFileSync(filename, JSON.stringify(plan), { mode: 0o600 })
+    const environment = { UE_MESSAGE_CLASS_QUALIFICATION_PLAN: realpathSync(filename), UE_EMAIL_CANARY_CONFIGURATION: JSON.stringify({
+      schema: 'ue.email-canary.configuration.v1', provider: 'resend', syntheticRecipient: true, recipient: 'ue-canary@owned.invalid',
+      from: 'sender@owned.invalid', inboxProviderId: 'independent.unit', inboxOrigin: 'https://inbox.invalid',
+      inboxPublicKey: key.publicKey.export({ type: 'spki', format: 'pem' }).toString() }), UE_EMAIL_CANARY_INBOX_TOKEN: 'unit-inbox-'.repeat(4),
+      RESEND_API_KEY: 'synthetic-unit-key-no-provider', RESEND_FROM_EMAIL: 'sender@owned.invalid', EVIDENCE_SEAL_KEY: 'unit-seal-'.repeat(4) }
+    return { environment, plan, filename }
+  }
+  it('passes exactly five adopted private values only under a current complete source-bound plan', () => fixture(({ root }) => {
+    const input = profile(root), result = qualifiedMessageClassEnvironment({ enabled: true, environment: input.environment, sourceSha: source })
+    assert.deepEqual(Object.keys(result).sort(), ['RESEND_API_KEY', 'RESEND_FROM_EMAIL', 'UE_EMAIL_CANARY_CONFIGURATION', 'UE_EMAIL_CANARY_INBOX_TOKEN', 'UE_MESSAGE_CLASS_QUALIFICATION_PLAN'])
+    assert.equal(result.RESEND_API_KEY, input.environment.RESEND_API_KEY)
+    const local = localEnvironment(); Object.assign(local.environment, input.environment, { GITHUB_SHA: source })
+    assert.doesNotThrow(() => assertQualifiedServedEnvironment(local))
+  }))
+  it('drops ambient provider values without explicit qualified plan activation and rejects credential injection into the closed child', () => {
+    assert.deepEqual(qualifiedMessageClassEnvironment({ enabled: false, environment: { UE_MESSAGE_CLASS_QUALIFICATION_PLAN: '/unread/not-loaded', RESEND_API_KEY: 'ambient' } }), {})
+    assert.deepEqual(qualifiedMessageClassEnvironment({ enabled: true, environment: { RESEND_API_KEY: 'ambient' }, sourceSha: source }), {})
+    const local = localEnvironment(); local.environment.RESEND_API_KEY = 'ambient'
+    assert.throws(() => assertQualifiedServedEnvironment(local), /owned-mail plan required/)
+  })
+  for (const changed of ['missing-key', 'wrong-source', 'expired', 'wrong-plan', 'duplicate-class', 'unknown-class', 'wrong-sender', 'non-synthetic-recipient', 'http-inbox', 'bad-inbox-identity', 'token-newline']) {
+    it('refuses private mail profile: ' + changed, () => fixture(({ root }) => {
+      const input = profile(root); let sourceSha = source
+      if (changed === 'missing-key') delete input.environment.RESEND_API_KEY
+      if (changed === 'wrong-source') sourceSha = 'c'.repeat(40)
+      if (changed === 'expired') input.plan.expiresAt = new Date(Date.now() - 1000).toISOString()
+      if (changed === 'wrong-plan') input.plan.sourcePlanSha256 = 'd'.repeat(64)
+      if (changed === 'duplicate-class') input.plan.messages[2].messageClass = 'invitation'
+      if (changed === 'unknown-class') input.plan.messages[2].messageClass = 'other'
+      if (changed === 'wrong-sender') input.environment.RESEND_FROM_EMAIL = 'another@owned.invalid'
+      const config = JSON.parse(input.environment.UE_EMAIL_CANARY_CONFIGURATION)
+      if (changed === 'non-synthetic-recipient') config.recipient = 'member@owned.invalid'
+      if (changed === 'http-inbox') config.inboxOrigin = 'http://inbox.invalid'
+      if (changed === 'bad-inbox-identity') config.inboxPublicKey = generateKeyPairSync('rsa', { modulusLength: 1024 }).publicKey.export({ type: 'spki', format: 'pem' }).toString()
+      if (changed === 'token-newline') input.environment.UE_EMAIL_CANARY_INBOX_TOKEN += '\n'
+      input.environment.UE_EMAIL_CANARY_CONFIGURATION = JSON.stringify(config)
+      writeFileSync(input.filename, JSON.stringify(input.plan))
+      assert.throws(() => qualifiedMessageClassEnvironment({ enabled: true, environment: input.environment, sourceSha }))
+    }))
+  }
 })

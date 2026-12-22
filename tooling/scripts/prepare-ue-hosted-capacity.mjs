@@ -9,6 +9,7 @@ import { userInfo } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { storageHealth } from './development-storage-health.mjs'
+import { requirePrivateQualificationEnvironment } from './lib/ue-private-qualification-environment.cjs'
 
 const GiB = 1024 ** 3
 export const CAPACITY_GUARD_BYTES = 20.5 * GiB
@@ -137,6 +138,8 @@ export function assertNoSdkMount(path, mountInfo) {
 }
 
 export async function prepareHostedCapacity({ apply = false, env = process.env } = {}, deps = {}) {
+  requirePrivateQualificationEnvironment(process.env)
+  requirePrivateQualificationEnvironment(env)
   const identity = await (deps.identity ?? authenticatedHostedIdentity)(env)
   const measure = deps.measure ?? (() => storageHealth([WORKSPACE, SCRATCH], 'full-qualification'))
   const inspect = deps.inspect ?? (path => inspectUnusedSdk(path, lstatSync(WORKSPACE).dev))

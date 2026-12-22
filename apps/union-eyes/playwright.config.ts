@@ -22,7 +22,7 @@ export default defineConfig({
   // Dedicated native runtime cohorts have explicit project/state/restart contracts.
   // ue-http-runtime.yml executes them completely through ue-runtime-up.mjs all;
   // this broad four-shard smoke must not replay them as unordered chromium tests.
-  testIgnore: ['e2e/runtime/**', 'e2e/proof-recovery-enabled/**', 'tests/e2e/ue-workflow.spec.ts', '**/.next/**', '**/node_modules/**'],
+  testIgnore: ['e2e/runtime-browser/**', 'e2e/accessibility/**', 'e2e/runtime/**', 'e2e/proof-recovery-enabled/**', 'e2e/message-class-c01/**', 'tests/e2e/ue-workflow.spec.ts', '**/.next/**', '**/node_modules/**'],
   reporter: process.env.CI
     ? [['html', { open: 'never' }], ['github']]
     : [['html', { open: 'on-failure' }]],

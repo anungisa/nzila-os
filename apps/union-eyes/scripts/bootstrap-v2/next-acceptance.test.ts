@@ -14,6 +14,7 @@ import {
   nextResourceProfile,
   nextDiskAdmission,
   nextOutputSanitizer,
+  nextRawOutputInspector,
   verifyNextEngineeringComponents,
   verifyNextEngineeringArtifacts,
 } from './next-acceptance'
@@ -57,7 +58,14 @@ function engineeringFixture() {
     boundarySourceDigest: expectation.boundarySourceDigest, sourceSnapshotDigest: '4'.repeat(64), buildArtifactDigest: '5'.repeat(64),
     sourceCommitmentsVerified: true, trackedSourceChangesAtStart: [] as string[], trackedSourceChangesAtEnd: [] as string[],
     requestFlags: { browserAcceptance: true, authenticatedCaseworkLoad: true },
-    legacyPredevInvoked: false, mandatorySecurityBypasses: [] as string[], rawSyntheticSecretsPersisted: 0,
+    legacyPredevInvoked: false, mandatorySecurityBypasses: [] as string[], rawSyntheticSecretsPersisted: 0,serverOutputPublication:'WITHHELD_RAW_TEXT_COUNTS_AND_DIGESTS_ONLY',
+    rawOutputInspection: { version: 'UE_RAW_OUTPUT_INSPECTION/1', scope: 'OWNED_NEXT_CHILD_STDOUT_STDERR_BEFORE_REDACTION',
+      status: 'PASS', transformedBeforeInspection: false, allObservedBytesScanned: true,
+      phases: ['BUILD', 'SERVER'].map(phase => ({ phase, pid: 1234, closed: true, cancellationFailed: false,
+        overflow: false, allHistoricalBytesRetained: true, dynamicCredentialValues: 3, configuredValues: { credentials: 8, confidentialPayloads: 2 }, matches: { credentials: 0, confidentialPayloads: 0 },
+        matchCountMeaning: 'DISTINCT_CONFIGURED_VALUES_IN_RAW_PIPES_OR_MERGED_ARRIVAL_ORDER',
+        mergedArrivalOrder: { bytes: 48, chunks: 2, sha256: digest('synthetic merged parser fixture') },
+        channels: ['stdout', 'stderr'].map(channel => ({ channel, bytes: 24, chunks: 1, sha256: digest('synthetic parser fixture') })) })) },
     nextBuild: 'PASS', buildExitCode: 0, nextRuntimeReady: 'PASS', initialHttpProbe: { path: '/api/version', status: 200 },
     serverRuntimeSmoke: 'PASS', buildDiskWatchdog: { status: 'BUILD_EXITED', cancellationReason: null as string | null,
       minimumObservedAvailableBytes: 2 * 1024 ** 3 },
@@ -356,6 +364,74 @@ describe('isolated actual Next acceptance boundary', () => {
     expect(sanitizer.countPersistedSecrets(safe)).toBe(0)
   })
 
+  it('finds pre-redaction credentials and confidential values split across writes without persisting them', () => {
+    const credential = 'synthetic-private-credential-for-stream-test'
+    const content = 'synthetic-confidential-case-for-stream-test'
+    const document = 'synthetic-confidential-document-for-stream-test'
+    const inspector = nextRawOutputInspector([credential], [content, document])
+    const first = Buffer.from(`safe prefix ${credential.slice(0, 13)}`)
+    const second = Buffer.from(`${credential.slice(13)} safe middle ${content.slice(0, 8)}`)
+    const third = Buffer.from(`${content.slice(8)} safe suffix`)
+    inspector.observe('stdout', first)
+    inspector.observe('stdout', second)
+    inspector.observe('stdout', third)
+    inspector.observe('stderr', Buffer.from(document))
+    const proof = inspector.evidence()
+    expect(inspector.hasMatches()).toBe(true)
+    expect(proof.matches).toEqual({ credentials: 1, confidentialPayloads: 2 })
+    expect(proof.channels[0]).toMatchObject({ channel: 'stdout', bytes: first.length + second.length + third.length,
+      chunks: 3, sha256: createHash('sha256').update(Buffer.concat([first, second, third])).digest('hex') })
+    for (const value of [credential, content, document]) expect(JSON.stringify(proof)).not.toContain(value)
+    const sanitizer = nextOutputSanitizer(ownedDatabaseUrls('postgresql://127.0.0.1:54321/local_fixture'), [credential], [content, document])
+    const sanitized = sanitizer.redact(`${credential} ${content} ${document}`)
+    expect(sanitizer.countPersistedSecrets(sanitized)).toBe(0)
+    // A safe persisted copy does not clear the already-observed raw leak.
+    expect(inspector.evidence().matches).toEqual({ credentials: 1, confidentialPayloads: 2 })
+  })
+
+  it('scans actual child stdout and stderr before redaction', async () => {
+    const values = ['child-secret-one-for-owned-test', 'child-private-case-for-owned-test', 'child-private-document-for-owned-test']
+    const inspector = nextRawOutputInspector([values[0]], values.slice(1))
+    const child = spawn(process.execPath, ['-e', 'process.stdout.write(process.argv[1]);process.stderr.write(process.argv[2])', values[0], values[1]], { stdio: ['ignore', 'pipe', 'pipe'] })
+    child.stdout.on('data', (bytes: Buffer) => inspector.observe('stdout', bytes))
+    child.stderr.on('data', (bytes: Buffer) => inspector.observe('stderr', bytes))
+    await new Promise<void>((resolve, reject) => { child.once('error', reject); child.once('close', code => code === 0 ? resolve() : reject(new Error('Owned log fixture child failed'))) })
+    expect(inspector.evidence().matches).toEqual({ credentials: 1, confidentialPayloads: 1 })
+    for (const value of values) expect(JSON.stringify(inspector.evidence())).not.toContain(value)
+  })
+
+  it('detects a complete secret assembled by the merged arrival order of different pipes', () => {
+    const credential = 'synthetic-cross-channel-secret-for-owned-test'
+    const inspector = nextRawOutputInspector([credential], ['private-case-marker-for-owned-test', 'private-document-marker-for-owned-test'])
+    inspector.observe('stdout', Buffer.from(credential.slice(0, 17)))
+    inspector.observe('stderr', Buffer.from(credential.slice(17)))
+    expect(inspector.evidence().matches.credentials).toBe(1)
+    expect(inspector.evidence().mergedArrivalOrder).toMatchObject({ bytes: Buffer.byteLength(credential), chunks: 2, sha256: digest(credential) })
+    expect(JSON.stringify(inspector.evidence())).not.toContain(credential)
+  })
+
+  it('requires actual nonempty pre-redaction inspection even when persisted evidence was sanitized', () => {
+    const mutations = [
+      (f: ReturnType<typeof engineeringFixture>) => { f.rawOutputInspection.phases[1].matches.credentials = 1 },
+      (f: ReturnType<typeof engineeringFixture>) => { f.rawOutputInspection.phases[1].matches.confidentialPayloads = 1 },
+      (f: ReturnType<typeof engineeringFixture>) => { f.rawOutputInspection.transformedBeforeInspection = true },
+      (f: ReturnType<typeof engineeringFixture>) => { f.rawOutputInspection.allObservedBytesScanned = false },
+      (f: ReturnType<typeof engineeringFixture>) => { f.rawOutputInspection.phases[1].closed = false },
+      (f: ReturnType<typeof engineeringFixture>) => { f.rawOutputInspection.phases[1].pid = 9876 },
+      (f: ReturnType<typeof engineeringFixture>) => { f.rawOutputInspection.phases[1].configuredValues.confidentialPayloads = 0 },
+      (f: ReturnType<typeof engineeringFixture>) => { f.rawOutputInspection.phases[1].channels.forEach(channel => { channel.bytes = 0 }) },
+      (f: ReturnType<typeof engineeringFixture>) => { f.rawOutputInspection.phases[1].mergedArrivalOrder.bytes = 0 },
+    ]
+    for (const mutate of mutations) {
+      const fixture = engineeringFixture(); mutate(fixture)
+      expect(fixture.rawSyntheticSecretsPersisted).toBe(0)
+      expect(() => verifyNextEngineeringComponents(fixture, rawExit(), expectation)).toThrow()
+    }
+    const missing = engineeringFixture() as Record<string, unknown>
+    delete missing.rawOutputInspection
+    expect(() => verifyNextEngineeringComponents(missing, rawExit(), expectation)).toThrow()
+  })
+
   it('checks actual retained file bytes and refuses known fixture credentials before preserving a build', () => {
     const directory = mkdtempSync(path.join(tmpdir(), 'ue-retained-secret-unit-'))
     try {
@@ -495,4 +571,18 @@ describe('isolated actual Next acceptance boundary', () => {
       await new Promise<void>((resolve) => server.close(() => resolve()))
     }
   }, 15000)
+})
+
+
+it('registers an issued credential after earlier split raw writes and redacts every final persistence view', () => {
+ const sanitizer=nextOutputSanitizer({runtimeUrl:'postgresql://user:fixture-password@127.0.0.1/test',systemUrl:'postgresql://user:fixture-password@127.0.0.1/test'},['initial-fixture-secret'],['private-case-description','private-case-note'])
+ const raw=sanitizer.rawInspector(),issued='actual-issued-challenge-opaque-canary'
+ raw.observe('stdout',Buffer.from(issued.slice(0,13)));raw.observe('stderr',Buffer.from(issued.slice(13)))
+ const before=raw.evidence().mergedArrivalOrder
+ expect(raw.hasMatches()).toBe(false)
+ sanitizer.registerCredential(issued)
+ expect(raw.hasMatches()).toBe(true);expect(raw.evidence().matches.credentials).toBe(1)
+ expect(raw.evidence().dynamicCredentialValues).toBe(1);expect(raw.evidence().mergedArrivalOrder).toEqual(before)
+ expect(sanitizer.redact(issued)).toBe('[REDACTED]');expect(sanitizer.countPersistedSecrets(issued)).toBe(1)
+ expect(JSON.stringify(raw.evidence())).not.toContain(issued)
 })

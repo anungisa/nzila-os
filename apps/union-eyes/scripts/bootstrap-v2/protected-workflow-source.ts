@@ -46,6 +46,7 @@ const directories = [
  * programmes are selected by CLI strings, not by literal import traversal.
  * Keep this exact owner separate from unrelated ue-* facts and test files. */
 export const NATIVE_QUALIFICATION_SOURCE_FILES = Object.freeze([
+  '.gitignore',
   '.github/workflows/ue-native-postgres.yml',
   'tooling/scripts/run-ue-owned-restore.mjs',
   'tooling/scripts/run-ue-retained-proof-qualification.mjs',
@@ -53,6 +54,15 @@ export const NATIVE_QUALIFICATION_SOURCE_FILES = Object.freeze([
   'tooling/scripts/prepare-ue-hosted-capacity.mjs',
   'tooling/scripts/derive-ue-current-native-source-assets.mts',
   'tooling/scripts/derive-ue-managed-source-profile.mts',
+  'tooling/scripts/derive-ue-complete-predecessor-source.mts',
+  'tooling/scripts/run-ue-enterprise-load-qualification.mjs',
+  'apps/union-eyes/scripts/bootstrap-v2/enterprise-load-qualification.ts',
+  'apps/union-eyes/scripts/bootstrap-v2/next-raw-output-inspector.ts',
+  'apps/union-eyes/scripts/qualify-message-classes.mts',
+  'apps/union-eyes/playwright.message-class-c01.config.ts',
+  'apps/union-eyes/e2e/message-class-c01/private-state.ts',
+  'tooling/scripts/qualify-ue-c01-private.mjs',
+  'apps/union-eyes/e2e/helpers/qualified-private-reporter.mjs',
   'tooling/scripts/capture-ue-native-admission.mts',
   'tooling/scripts/lib/ue-native-results-contract.mjs',
   'apps/union-eyes/scripts/runtime/native-historical-case-dispatch.ts',

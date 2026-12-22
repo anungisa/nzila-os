@@ -1,9 +1,11 @@
 /** Executes a fixed, candidate-owned phase against an already admitted owned
  * canonical runtime. --list collects source only and emits no execution receipt. */
 import {createHash} from 'node:crypto'
-import {execFileSync,spawnSync} from 'node:child_process'
-import {existsSync,readFileSync,writeFileSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
+import {existsSync,readFileSync,writeFileSync,mkdtempSync,realpathSync,rmSync} from 'node:fs'
 import path from 'node:path'
+import {tmpdir} from 'node:os'
+import {runPrivateQualifiedPhase,requirePrivateC01Environment} from '../../../../tooling/scripts/lib/ue-c01-private-run.mjs'
 import {fileURLToPath} from 'node:url'
 import {ownedRuntimeOperatorUrl,readRuntimeFixtureAuth} from '../../scripts/runtime/fixture-auth'
 import {evaluateServedPhaseAdmission,servedPhaseSelection,type ServedPhase} from './served-phase-admission.mjs'
@@ -14,12 +16,15 @@ const manifest=JSON.parse(manifestText) as {schema:string;phases:Record<string,S
 const sha=(text:string|Buffer)=>createHash('sha256').update(text).digest('hex')
 const git=(...args:string[])=>execFileSync('git',['--no-optional-locks','-c','core.checkStat=minimal','-c','core.trustctime=false','-c','core.fsmonitor=false',...args],{cwd:repo,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim()
 async function main(){
+ requirePrivateC01Environment(process.env)
  const[mode,phaseId,...extra]=process.argv.slice(2),phase=manifest.phases[phaseId]
  if(extra.length||!['--list','--run-owned'].includes(mode)||!phase)throw Error('Use --list|--run-owned <source-owned phaseId>')
  const selection:string[]=servedPhaseSelection(phase),environment={...phase.env}
  if(mode==='--list'){
-  const result=spawnSync(process.execPath,[path.join(repo,'node_modules/@playwright/test/cli.js'),...selection,'--list'],{cwd:app,env:{...process.env,...environment},encoding:'utf8'})
-  process.stdout.write(result.stdout??'');process.stderr.write(result.stderr??'');process.exitCode=result.status??1;return
+  const state=realpathSync(mkdtempSync(path.join(tmpdir(),'ue-qualified-source-collection-')))
+  try{const result=await runPrivateQualifiedPhase({state,candidate:git('rev-parse','HEAD'),phaseId,mode:'COLLECT',environment:{...process.env,...environment}})
+   process.stdout.write(JSON.stringify({phaseId,mode:'SOURCE_COLLECTION_ONLY',status:result.valid?'COLLECTED':'FAILED',report:result.report})+'\n');process.exitCode=result.valid?0:1
+  }finally{rmSync(state,{recursive:true,force:true})}return
  }
  if(process.env.QA_TEST_ENV!=='true'||process.env.UE_ENVIRONMENT!=='local'||process.env.UE_CANONICAL_BOOTSTRAP_V2!=='1')throw Error('Admitted owned canonical local runtime required')
  const state=process.env.UE_RUNTIME_STATE_DIR;if(!state||!path.isAbsolute(state))throw Error('Explicit private owned runtime state directory required')
@@ -38,7 +43,8 @@ async function main(){
  const reportPath=path.join(state,`served-phase-${phaseId}.json`),receiptPath=path.join(state,`served-phase-${phaseId}.receipt.json`)
  if(existsSync(reportPath)||existsSync(receiptPath))throw Error('Preserve prior evidence; select a fresh phase/runtime namespace')
  const startedAt=new Date().toISOString()
- const result=spawnSync(process.execPath,[path.join(repo,'node_modules/@playwright/test/cli.js'),...selection],{cwd:app,stdio:'inherit',env:{...process.env,...environment,UE_RUNTIME_REPORT:reportPath,UE_PROOF_RECOVERY_SERVED_REPORT:reportPath,UE_RUNTIME_ARTIFACTS:path.join(state,`served-phase-${phaseId}-artifacts`)}})
+ const result=await runPrivateQualifiedPhase({state,candidate:sourceSha,phaseId,environment:{...process.env,...environment},timeoutMs:45*60_000})
+ if(result.report)writeFileSync(reportPath,JSON.stringify(result.report)+'\n',{flag:'wx',mode:0o600})
  const resultsText=existsSync(reportPath)?readFileSync(reportPath,'utf8'):null
  let runtimeBindingRevalidated=false
  let restartProofRevalidated=!phase.requiresRestart
@@ -47,7 +53,7 @@ async function main(){
   runtimeBindingRevalidated=JSON.stringify(after.runtimeArtifact)===JSON.stringify(runtime.runtimeArtifact)&&after.bindingFile.sha256===runtime.bindingFile.sha256
   if(restart){const observed=await readOwnedServedRestart({stateDirectory:state,sourceSha,origin:origin.origin,operatorUrl});restartProofRevalidated=observed.restartProofFile.sha256===restart.restartProofFile.sha256}
  }catch{/* Keep the actual execution report and a fixed refusal; no credentials from child errors are persisted. */}
- const receipt={kind:'UE-SERVED-PHASE-EXECUTION-V1',phaseId,sourceSha,manifestSha256:sha(manifestText),selection,environment,startedAt,finishedAt:new Date().toISOString(),exitCode:result.status,execution:'EXECUTED',qualification:'SERVED_SOURCE_COHORT_ONLY',servedBuild,databaseFingerprint:fixture.databaseFingerprint,resultsSha256:resultsText?sha(resultsText):null,runtimeArtifact:runtime.runtimeArtifact,runtimeBinding:runtime.runtimeBinding,runtimeBindingFile:runtime.bindingFile,runtimeBindingRevalidated,...(restart?{...restart,restartProofRevalidated}:{}),buildArtifactAttestation:'CHECKED_SAME_OWNED_RUNTIME_FULL_ENGINEERING_ARTIFACTS'}
+ const receipt={kind:'UE-SERVED-PHASE-EXECUTION-V1',phaseId,sourceSha,manifestSha256:sha(manifestText),selection,environment,startedAt,finishedAt:new Date().toISOString(),exitCode:result.valid?0:1,diagnosticCustody:{schema:'UE_QUALIFIED_PRIVATE_EXECUTION/1',runId:result.runId,reportSha256:result.reportSha256,reaped:result.result.reaped,rawDiagnosticsPrivate:true},execution:'EXECUTED',qualification:'SERVED_SOURCE_COHORT_ONLY',servedBuild,databaseFingerprint:fixture.databaseFingerprint,resultsSha256:resultsText?sha(resultsText):null,runtimeArtifact:runtime.runtimeArtifact,runtimeBinding:runtime.runtimeBinding,runtimeBindingFile:runtime.bindingFile,runtimeBindingRevalidated,...(restart?{...restart,restartProofRevalidated}:{}),buildArtifactAttestation:'CHECKED_SAME_OWNED_RUNTIME_FULL_ENGINEERING_ARTIFACTS'}
  writeFileSync(receiptPath,JSON.stringify(receipt,null,2)+'\n',{mode:0o600})
  if(!resultsText)throw Error('Actual Playwright report missing; failed execution receipt preserved')
  if(!runtimeBindingRevalidated)throw Error('Measured owned runtime changed or could not be revalidated after execution; report preserved')
@@ -57,4 +63,4 @@ async function main(){
  if(git('rev-parse','HEAD')!==sourceSha||git('status','--porcelain','--untracked-files=all'))throw Error('Candidate changed during execution')
  process.stdout.write(JSON.stringify({phaseId,sourceSha,reportPath,receiptPath,receiptSha256:sha(readFileSync(receiptPath)),qualification:'SERVED_SOURCE_COHORT_ONLY',acceptance:'NOT_ASSERTED'})+'\n')
 }
-void main().catch(error=>{process.stderr.write(String(error)+'\n');process.exitCode=1})
+void main().catch(()=>{process.stderr.write('QUALIFIED_SERVED_PHASE_REFUSED_OR_FAILED_PRIVATE_DIAGNOSTICS_RETAINED\n');process.exitCode=1})

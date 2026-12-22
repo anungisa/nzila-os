@@ -71,6 +71,11 @@ describe('lib/auth-emails', () => {
       expect(call.html).toContain('3 days');
     });
 
+    it('binds an organization invitation to its actual ID and disables blind provider retry', async () => {
+      await sendInviteEmail({to:'synthetic@example.invalid',token:'synthetic-bearer',invitationId:'00000000-0000-4000-8000-000000000001',expiresAt:future(60000),role:'member'});
+      expect(mocks.sendEmail.mock.calls[0][1]).toMatchObject({feature:'organization-invitation',correlationId:'00000000-0000-4000-8000-000000000001',sensitiveContent:true,disableRetry:true});
+    });
+
     it('uses fallbacks and singular day wording', async () => {
       await sendInviteEmail({
         to: 'invitee@example.com',

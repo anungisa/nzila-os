@@ -7,12 +7,15 @@ import { appendFileSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtemp
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assertPrivateRestoreParent } from './lib/ue-private-restore-paths.mjs'
+import { requirePrivateQualificationEnvironment } from './lib/ue-private-qualification-environment.cjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 export const restorePublicArtifacts = Object.freeze(['executed-restore.signed.json', 'operator-public.pem',
   'admission-before.json', 'admission-after.json', 'restore-process-receipt.json', 'failure.json'])
 
 export async function runOwnedRestoreCI(argv, env = process.env) {
+  requirePrivateQualificationEnvironment(process.env)
+  requirePrivateQualificationEnvironment(env)
   assert.ok(argv.length === 2 && argv[0] === '--artifact-dir', 'Use --artifact-dir <owned metadata directory>')
   const artifactDir = path.resolve(argv[1])
   assert.ok(['artifacts/ue-native-pg/restore', 'artifacts/ue-v2-next-ci/restore'].some(relative => path.join(root, relative) === artifactDir))

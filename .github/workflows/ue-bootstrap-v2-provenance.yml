@@ -52,7 +52,7 @@ jobs:
       - name: Verify frozen Step 2 planning and evidence-view source contracts
         run: |
           node tooling/scripts/ue-step2-plan-validate.mjs
-          node --test tooling/scripts/lib/ue-step2-plan-model.test.mjs tooling/scripts/lib/ue-step2-claim-map.test.mjs tooling/scripts/lib/ue-source-artifact-contract.test.mjs
+          node --test tooling/scripts/lib/ue-step2-plan-model.test.mjs tooling/scripts/lib/ue-step2-claim-map.test.mjs tooling/scripts/lib/ue-source-artifact-contract.test.mjs tooling/scripts/lib/ue-private-qualification-environment.test.mjs tooling/scripts/prepare-ue-hosted-capacity.test.mjs
 
       - name: Typecheck canonical bootstrap and current security upgrade producers
         env:
@@ -82,8 +82,8 @@ jobs:
         env:
           DOCKER_DEFAULT_PLATFORM: linux/amd64
         run: |
-          pnpm exec tsx scripts/bootstrap-v2/plan.ts --self-test --check
-          pnpm exec tsx ../../tooling/scripts/write-union-eyes-current-catalog.ts
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx scripts/bootstrap-v2/plan.ts --self-test --check
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx ../../tooling/scripts/write-union-eyes-current-catalog.ts
 
       - name: Source-bound SYSTEM mutation contracts and plan compiler boundaries
         env:
@@ -127,8 +127,8 @@ jobs:
           DOCKER_DEFAULT_PLATFORM: linux/amd64
         run: |
           set -euo pipefail
-          pnpm exec tsx ../../tooling/scripts/export-ue-v2-staging-schema.cts --out "$RUNNER_TEMP/ue-managed-reference"
-          pnpm exec tsx ../../tooling/scripts/qualify-ue-managed-pg16-restore.cts --export "$RUNNER_TEMP/ue-managed-reference" --receipt "$RUNNER_TEMP/ue-managed-pg16-proof.json"
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx ../../tooling/scripts/export-ue-v2-staging-schema.cts --out "$RUNNER_TEMP/ue-managed-reference"
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx ../../tooling/scripts/qualify-ue-managed-pg16-restore.cts --export "$RUNNER_TEMP/ue-managed-reference" --receipt "$RUNNER_TEMP/ue-managed-pg16-proof.json"
 
       - name: Preserve the measured managed-role qualification receipt
         uses: actions/upload-artifact@v4
@@ -360,7 +360,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          image="$(node --import tsx -e "process.stdout.write(require('./apps/union-eyes/scripts/bootstrap-v2/native-postgres-image.ts').nativePostgres16Image())")"
+          image="$(node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx -e "process.stdout.write(require('./apps/union-eyes/scripts/bootstrap-v2/native-postgres-image.ts').nativePostgres16Image())")"
           docker pull "$image"
 
       - name: Materialize the existing reviewed managed predecessor source
@@ -368,7 +368,7 @@ jobs:
           TSX_TSCONFIG_PATH: ${{ github.workspace }}/apps/union-eyes/tsconfig.json
           UE_V2_REVIEWED_BASELINE_CI_INPUT: ${{ secrets.UE_V2_REVIEWED_BASELINE_CI_INPUT }}
         run: |
-          node --import tsx tooling/scripts/prepare-ue-v2-reviewed-forward-baseline.cts \
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx tooling/scripts/prepare-ue-v2-reviewed-forward-baseline.cts \
             --archive "$GITHUB_WORKSPACE/tooling/fixtures/union-eyes/v2-source-baseline-6a60c95c9d/source-inputs.zip" \
             --out "$RUNNER_TEMP/ue-source-reviewed-baseline"
 
@@ -390,6 +390,12 @@ jobs:
             ${{ runner.temp }}/ue-current-source-artifacts/files/
             ${{ runner.temp }}/ue-current-source-artifacts/source-artifact-receipt.json
             ${{ runner.temp }}/ue-current-source-artifacts/source-generation-steps.json
+            ${{ runner.temp }}/ue-current-source-artifacts/predecessor-source-first/complete-predecessor-source-authoring-receipt.json
+            ${{ runner.temp }}/ue-current-source-artifacts/predecessor-source-first/complete-predecessor-source-authoring-failure.json
+            ${{ runner.temp }}/ue-current-source-artifacts/predecessor-source-first/complete-predecessor-owned-cleanup.json
+            ${{ runner.temp }}/ue-current-source-artifacts/predecessor-source-second/complete-predecessor-source-authoring-receipt.json
+            ${{ runner.temp }}/ue-current-source-artifacts/predecessor-source-second/complete-predecessor-source-authoring-failure.json
+            ${{ runner.temp }}/ue-current-source-artifacts/predecessor-source-second/complete-predecessor-owned-cleanup.json
             ${{ runner.temp }}/ue-current-source-artifacts/native-source-first/source-authoring-receipt.json
             ${{ runner.temp }}/ue-current-source-artifacts/native-source-first/source-authoring-failure.json
             ${{ runner.temp }}/ue-current-source-artifacts/native-source-first/owned-cleanup.json

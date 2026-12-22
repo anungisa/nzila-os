@@ -79,7 +79,7 @@ jobs:
           node tooling/scripts/generate-ue-v2-staging-candidate.mjs --check
           node --test tooling/scripts/lib/union-eyes-v2-staging-release.test.mjs
           node --test tooling/scripts/lib/ue-v2-forward-operator-package-contract.test.mjs
-          pnpm exec tsx --test tooling/scripts/lib/ue-v2-initial-metadata-lease.test.ts tooling/scripts/lib/ue-v2-forward-upgrade.test.ts tooling/scripts/lib/ue-v2-retained-audit-acl.test.ts tooling/scripts/lib/ue-v2-navigation-source.test.ts tooling/scripts/lib/ue-observed-forward-baseline.test.ts tooling/scripts/lib/ue-reviewed-baseline-ci-input.test.ts
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx --test tooling/scripts/lib/ue-v2-initial-metadata-lease.test.ts tooling/scripts/lib/ue-v2-forward-upgrade.test.ts tooling/scripts/lib/ue-v2-retained-audit-acl.test.ts tooling/scripts/lib/ue-v2-navigation-source.test.ts tooling/scripts/lib/ue-observed-forward-baseline.test.ts tooling/scripts/lib/ue-reviewed-baseline-ci-input.test.ts
           python3 -m unittest discover -s tooling/scripts -p test_run_ue_v2_forward_upgrade_job.py -v
           pnpm exec tsc --project tooling/scripts/ue-v2-forward-upgrade.tsconfig.json
       - name: Hash-locked interpreter wheelhouse
@@ -107,6 +107,10 @@ jobs:
           UE_V2_WHEELHOUSE: ${{ runner.temp }}/ue-old-wheels
         run: |
           set -euo pipefail
+          # The frozen checkout below owns its archived TSX config; validate
+          # diagnostic/loader-executable settings before its first package tool.
+          test "$TSX_TSCONFIG_PATH" = "$GITHUB_WORKSPACE/.ue-previous-source/apps/union-eyes/tsconfig.json"
+          env -u TSX_TSCONFIG_PATH node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" -e ''
           mkdir -p "$UE_V2_WHEELHOUSE"
           docker run --rm --platform linux/amd64 \
             -v "$GITHUB_WORKSPACE/.ue-previous-source/apps/union-eyes/backend/requirements.lock:/req/requirements.lock:ro" \
@@ -127,6 +131,10 @@ jobs:
           UE_V2_WHEELHOUSE: ${{ runner.temp }}/ue-historical-wheels
         run: |
           set -euo pipefail
+          # The frozen checkout below owns its archived TSX config; validate
+          # diagnostic/loader-executable settings before its first package tool.
+          test "$TSX_TSCONFIG_PATH" = "$RUNNER_TEMP/ue-historical-engine/apps/union-eyes/tsconfig.json"
+          env -u TSX_TSCONFIG_PATH node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" -e ''
           git clone --shared --no-checkout "$GITHUB_WORKSPACE" "$RUNNER_TEMP/ue-historical-engine"
           git -C "$RUNNER_TEMP/ue-historical-engine" checkout --detach 8b2583405b5265f78d5b627fafa79fe508f33b02
           test "$(git -C "$RUNNER_TEMP/ue-historical-engine" rev-parse HEAD)" = 8b2583405b5265f78d5b627fafa79fe508f33b02
@@ -147,7 +155,7 @@ jobs:
       - name: Qualify the current schema export
         env:
           TSX_TSCONFIG_PATH: ${{ github.workspace }}/apps/union-eyes/tsconfig.json
-        run: pnpm exec tsx tooling/scripts/export-ue-v2-staging-schema.cts --out "$RUNNER_TEMP/ue-current-export"
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx tooling/scripts/export-ue-v2-staging-schema.cts --out "$RUNNER_TEMP/ue-current-export"
 
       - name: Verify the checked-in immutable source fixture
         run: |
@@ -158,7 +166,7 @@ jobs:
           TSX_TSCONFIG_PATH: ${{ github.workspace }}/apps/union-eyes/tsconfig.json
           UE_V2_REVIEWED_BASELINE_CI_INPUT: ${{ secrets.UE_V2_REVIEWED_BASELINE_CI_INPUT }}
         run: |
-          node --import tsx tooling/scripts/prepare-ue-v2-reviewed-forward-baseline.cts \
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx tooling/scripts/prepare-ue-v2-reviewed-forward-baseline.cts \
             --archive "$GITHUB_WORKSPACE/tooling/fixtures/union-eyes/v2-source-baseline-6a60c95c9d/source-inputs.zip" --out "$RUNNER_TEMP/ue-reviewed-baseline"
 
       - name: Qualify the current source-authorized managed upgrade and preservation
@@ -171,7 +179,7 @@ jobs:
           LAYOUT_SHA="$(sha256sum "$RUNNER_TEMP/ue-reviewed-baseline/layout.json" | cut -d' ' -f1)"
           PLAN_SHA="$(sha256sum docs/union-eyes/bootstrap-v2/UE_CANONICAL_SCHEMA_V2_SOURCE_PLAN.json | cut -d' ' -f1)"
           set +e
-          pnpm exec tsx tooling/scripts/prove-ue-v2-forward-upgrade.cts \
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx tooling/scripts/prove-ue-v2-forward-upgrade.cts \
             --observed-baseline "$RUNNER_TEMP/ue-reviewed-baseline/manifest.json" --observed-baseline-sha256 "$BASELINE_SHA" \
             --observed-baseline-layout "$RUNNER_TEMP/ue-reviewed-baseline/layout.json" --observed-baseline-layout-sha256 "$LAYOUT_SHA" \
             --after "$RUNNER_TEMP/ue-current-export" \
@@ -200,7 +208,7 @@ jobs:
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = github-hosted
           test "$(df -Pk "$RUNNER_TEMP" | awk 'NR==2 {print $4}')" -ge 3145728
-          pnpm exec tsx tooling/scripts/prepare-ue-v2-forward-upgrade.cts \
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx tooling/scripts/prepare-ue-v2-forward-upgrade.cts \
             --qualification-only --export "$RUNNER_TEMP/ue-current-export" \
             --baseline-binding "$RUNNER_TEMP/ue-reviewed-baseline/binding.json" \
             --out "$RUNNER_TEMP/ue-unadmitted-context/forward-operator/assets"
@@ -296,7 +304,7 @@ jobs:
           TSX_TSCONFIG_PATH: ${{ github.workspace }}/apps/union-eyes/tsconfig.json
           GH_TOKEN: ${{ github.token }}
         run: |
-          pnpm exec tsx tooling/scripts/prepare-ue-v2-forward-upgrade.cts \
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx tooling/scripts/prepare-ue-v2-forward-upgrade.cts \
             --export "$RUNNER_TEMP/ue-current-export" --out "$RUNNER_TEMP/forward-operator/assets" \
             --baseline-binding "$RUNNER_TEMP/ue-reviewed-baseline/binding.json" \
             --source-admission "$GITHUB_WORKSPACE/ops/change-records/CHG-2026-0114.staging-source-admission.json"
@@ -474,7 +482,7 @@ jobs:
           REHEARSAL_RUN_ID: ${{ inputs.rehearsal_run_id }}
         run: |
           set -euo pipefail
-          node --import tsx tooling/scripts/union-eyes-v2-staging-gate-cli.mjs --gate change-record \
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx tooling/scripts/union-eyes-v2-staging-gate-cli.mjs --gate change-record \
             --change-id CHG-2026-0114 --source-sha "$APPLICATION_SOURCE" --change-dir ops/change-records \
             --source-admission "$GITHUB_WORKSPACE/ops/change-records/CHG-2026-0114.staging-source-admission.json" --repo-root "$GITHUB_WORKSPACE"
           node - <<'NODE'

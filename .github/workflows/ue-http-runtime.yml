@@ -16,9 +16,14 @@ on:
       - 'tooling/ci/test_configure_ubuntu_archives.py'
       - 'tooling/scripts/ue-runtime-up.mjs'
       - 'tooling/scripts/lib/ue-served-runtime-admission*'
+      - 'tooling/scripts/lib/ue-c01-private-run*'
+      - 'tooling/scripts/lib/ue-private-qualification-*'
+      - 'tooling/scripts/qualify-ue-c01-private.mjs'
       - 'tooling/scripts/lib/ue-native-results-contract.mjs'
       - 'tooling/scripts/run-ue-owned-restore.mjs'
       - 'tooling/scripts/run-ue-retained-proof-qualification*.mjs'
+      - 'tooling/scripts/run-ue-enterprise-load-qualification*.mjs'
+      - 'tooling/scripts/lib/ue-enterprise-load-contract*'
       - 'tooling/scripts/prepare-ue-hosted-capacity*.mjs'
       - 'tooling/scripts/development-storage-health*.mjs'
       - 'tooling/scripts/lib/ue-private-restore-paths*'
@@ -37,6 +42,133 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  enterprise-load-qualification:
+    name: Actual national 100, 500 and 1000 user qualification
+    runs-on: ubuntu-24.04 # pinned: ubuntu-latest moved to 26.04, where Playwright Chromium and setup-python 3.11.14 are unavailable
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      id-token: write # official hosted identity for bounded unused SDK capacity preparation
+    env:
+      UE_V2_PYTHON_IMAGE: python:3.11-slim@sha256:e88e9763f943ec1834f992a4b51e0f24500486803e8bc534e5767af9ea65f6ce
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Prepare measured capacity on the authenticated disposable runner
+        run: |
+          mkdir -p artifacts/ue-enterprise-storage
+          node --test tooling/scripts/prepare-ue-hosted-capacity.test.mjs tooling/scripts/development-storage-health.test.mjs
+          node tooling/scripts/prepare-ue-hosted-capacity.mjs --apply > artifacts/ue-enterprise-storage/hosted-capacity.json
+
+      - uses: ./.github/actions/setup-monorepo
+        with:
+          node-version: '24'
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.11'
+
+      - name: Build and verify the pinned Linux cp311 wheelhouse
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          wheelhouse="$RUNNER_TEMP/ue-v2-http-wheelhouse"
+          mkdir -p "$wheelhouse"
+          docker run --rm --platform linux/amd64 --memory 1536m --cpus 2 \
+            -v "$GITHUB_WORKSPACE/apps/union-eyes/backend/requirements.lock:/req/requirements.lock:ro" \
+            -v "$wheelhouse:/wheels" \
+            "$UE_V2_PYTHON_IMAGE" \
+            python -m pip download --quiet --disable-pip-version-check --no-cache-dir \
+              --require-hashes --no-deps --only-binary=:all: \
+              -r /req/requirements.lock -d /wheels
+          diff <(grep -o 'sha256:[0-9a-f]*' apps/union-eyes/backend/requirements.lock | cut -d: -f2 | sort) \
+               <(sha256sum "$wheelhouse"/*.whl | awk '{print $1}' | sort)
+          echo "UE_V2_WHEELHOUSE=$wheelhouse" >> "$GITHUB_ENV"
+
+      - name: Verify the committed V2 source plan twice without source drift
+        working-directory: apps/union-eyes
+        env:
+          DOCKER_DEFAULT_PLATFORM: linux/amd64
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx scripts/bootstrap-v2/plan.ts --self-test --check
+
+      - name: Install the locked cryptography runtime for the owned local vault
+        run: python -m pip install --no-index --find-links="$UE_V2_WHEELHOUSE" --require-hashes -r apps/union-eyes/backend/requirements.lock
+
+      - name: Verify official Ubuntu archive bootstrap and install Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tooling/ci -p test_configure_ubuntu_archives.py -v
+          sudo env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_OS="$RUNNER_OS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" python3 tooling/ci/configure-ubuntu-archives.py
+          pnpm --filter @nzila/union-eyes exec playwright install --with-deps chromium webkit
+
+      - name: Pull the exact PostgreSQL 16 fixture image
+        run: docker pull pgvector/pgvector:0.8.1-pg16@sha256:33198da2828a14c30348d2ccb4750833d5ed9a44c88d840a0e523d7417120337
+      - name: Pull the exact Redis fixture image for production rate limiting
+        run: docker pull redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+
+      - name: Verify the component evidence parser fails closed
+        env:
+          NODE_OPTIONS: --max-old-space-size=2048
+        run: >-
+          pnpm exec vitest run --project union-eyes-heavy --maxWorkers=1
+          apps/union-eyes/scripts/bootstrap-v2/next-acceptance.test.ts
+          apps/union-eyes/scripts/bootstrap-v2/native-runtime-fixture.test.ts
+          apps/union-eyes/scripts/bootstrap-v2/browser-acceptance.test.ts
+          apps/union-eyes/scripts/bootstrap-v2/authenticated-casework-load.test.ts
+
+      - name: Verify unchanged enterprise profiles, authentication privacy and closed programme contracts
+        run: |
+          node --test tooling/scripts/lib/ue-enterprise-load-contract.test.mjs
+          pnpm exec vitest run --project union-eyes-heavy --maxWorkers=1 apps/union-eyes/scripts/bootstrap-v2/enterprise-load-profiles.test.ts apps/union-eyes/scripts/bootstrap-v2/enterprise-load-cli.test.ts apps/union-eyes/scripts/bootstrap-v2/enterprise-authenticated-load.test.ts apps/union-eyes/scripts/bootstrap-v2/load-authentication-budget.test.ts
+
+      - name: Verify measured retained-build producer and runtime refusal contracts
+        run: node --test tooling/scripts/lib/ue-served-runtime-admission.test.mjs tooling/scripts/lib/ue-native-admission-contract.test.mjs tooling/scripts/lib/ue-native-results-contract.test.mjs tooling/scripts/run-ue-owned-restore.test.mjs tooling/scripts/lib/ue-private-restore-paths.test.mjs tooling/scripts/lib/ue-c01-private-run.test.mjs tooling/scripts/lib/ue-private-qualification-environment.test.mjs
+
+      # The default CLI must retain its real exit 1 and global acceptance-unproven status.
+      # This wrapper preserves that raw result and only accepts every explicit engineering
+      # component, exact candidate provenance, safe observations and completed cleanup.
+      - name: Execute and verify actual V2 build, HTTP, browser and unchanged full load components
+        # Measure canonical20GiB admission outside the fresh proof directory.
+        working-directory: apps/union-eyes
+        timeout-minutes: 75
+        env:
+          DOCKER_DEFAULT_PLATFORM: linux/amd64
+          UE_V2_EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          UE_V2_BROWSER_ACCEPTANCE: '1'
+          UE_V2_AUTHENTICATED_CASEWORK_LOAD: '1'
+          UE_V2_NEXT_MAX_HEAP_MB: '6144' # the production build exceeds 4 GB; the HTTP QA job builds at 6 GB on the same runner
+          NODE_OPTIONS: --max-old-space-size=2048
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/artifacts/ue-enterprise-storage"
+          node "$GITHUB_WORKSPACE/tooling/scripts/prepare-ue-hosted-capacity.mjs" --apply > "$GITHUB_WORKSPACE/artifacts/ue-enterprise-storage/before-engineering-hosted-capacity.json"
+          node "$GITHUB_WORKSPACE/tooling/scripts/development-storage-health.mjs" --workload full-qualification "$GITHUB_WORKSPACE" "$RUNNER_TEMP" > "$GITHUB_WORKSPACE/artifacts/ue-enterprise-storage/before-engineering.json"
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx scripts/bootstrap-v2/next-acceptance.ts --ci-engineering-components --retain-qualified-build
+
+      - name: Execute every unchanged enterprise profile against separate real native clones
+        timeout-minutes: 275
+        env:
+          UE_ENTERPRISE_LOAD_EXECUTION: actual-national-clones-100-500-1000-v1
+          UE_ENTERPRISE_EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          NODE_OPTIONS: --max-old-space-size=2048
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/run-ue-enterprise-load-qualification.mjs --execute
+
+      - name: Preserve actual measurements and closed receipts without private logs or handoffs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ue-enterprise-load-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            artifacts/ue-enterprise-load/*.json
+            artifacts/ue-enterprise-load/*.authentication.jsonl
+            artifacts/ue-enterprise-storage/*.json
+          if-no-files-found: warn
+          retention-days: 7
+
   v2-engineering-runtime:
     name: V2 production build, real login, four browser profiles and full casework load
     runs-on: ubuntu-24.04 # pinned: ubuntu-latest moved to 26.04, where Playwright Chromium and setup-python 3.11.14 are unavailable
@@ -88,7 +220,7 @@ jobs:
         working-directory: apps/union-eyes
         env:
           DOCKER_DEFAULT_PLATFORM: linux/amd64
-        run: pnpm exec tsx scripts/bootstrap-v2/plan.ts --self-test --check
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx scripts/bootstrap-v2/plan.ts --self-test --check
 
       - name: Install the locked cryptography runtime for the owned local vault
         run: python -m pip install --no-index --find-links="$UE_V2_WHEELHOUSE" --require-hashes -r apps/union-eyes/backend/requirements.lock
@@ -117,7 +249,7 @@ jobs:
           apps/union-eyes/scripts/bootstrap-v2/authenticated-casework-load.test.ts
 
       - name: Verify measured retained-build producer and runtime refusal contracts
-        run: node --test tooling/scripts/lib/ue-served-runtime-admission.test.mjs tooling/scripts/lib/ue-native-admission-contract.test.mjs tooling/scripts/lib/ue-native-results-contract.test.mjs tooling/scripts/run-ue-owned-restore.test.mjs tooling/scripts/lib/ue-private-restore-paths.test.mjs
+        run: node --test tooling/scripts/lib/ue-served-runtime-admission.test.mjs tooling/scripts/lib/ue-native-admission-contract.test.mjs tooling/scripts/lib/ue-native-results-contract.test.mjs tooling/scripts/run-ue-owned-restore.test.mjs tooling/scripts/lib/ue-private-restore-paths.test.mjs tooling/scripts/lib/ue-c01-private-run.test.mjs tooling/scripts/lib/ue-private-qualification-environment.test.mjs
 
       # The default CLI must retain its real exit 1 and global acceptance-unproven status.
       # This wrapper preserves that raw result and only accepts every explicit engineering
@@ -137,7 +269,7 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/artifacts/ue-http-storage"
           node "$GITHUB_WORKSPACE/tooling/scripts/prepare-ue-hosted-capacity.mjs" --apply > "$GITHUB_WORKSPACE/artifacts/ue-http-storage/before-engineering-hosted-capacity.json"
           node "$GITHUB_WORKSPACE/tooling/scripts/development-storage-health.mjs" --workload full-qualification "$GITHUB_WORKSPACE" "$RUNNER_TEMP" > "$GITHUB_WORKSPACE/artifacts/ue-http-storage/before-engineering.json"
-          pnpm exec tsx scripts/bootstrap-v2/next-acceptance.ts --ci-engineering-components --retain-qualified-build
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx scripts/bootstrap-v2/next-acceptance.ts --ci-engineering-components --retain-qualified-build
 
       - name: Start fresh canonical runtime from the exact fully qualified retained build
         id: qualified_runtime
@@ -148,7 +280,7 @@ jobs:
         run: |
           node tooling/scripts/prepare-ue-hosted-capacity.mjs --apply > artifacts/ue-http-storage/before-served-runtime-hosted-capacity.json
           node tooling/scripts/development-storage-health.mjs --workload full-qualification "$GITHUB_WORKSPACE" "$RUNNER_TEMP" > artifacts/ue-http-storage/before-served-runtime.json
-          node --import tsx tooling/scripts/ue-runtime-up.mjs up --canonical-current --fresh --postgres-version 16 \
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx tooling/scripts/ue-runtime-up.mjs up --canonical-current --fresh --postgres-version 16 \
             --prod --redis --azurite --served-profile default-off --qualified-build "$GITHUB_WORKSPACE/artifacts/ue-v2-next-ci"
 
       - name: Select real PostgreSQL 16 archive clients
@@ -170,7 +302,7 @@ jobs:
         run: |
           node tooling/scripts/prepare-ue-hosted-capacity.mjs --apply > artifacts/ue-http-storage/before-restore-hosted-capacity.json
           node tooling/scripts/development-storage-health.mjs --workload full-qualification "$GITHUB_WORKSPACE" "$RUNNER_TEMP" > artifacts/ue-http-storage/before-restore.json
-          node tooling/scripts/run-ue-owned-restore.mjs --artifact-dir "$GITHUB_WORKSPACE/artifacts/ue-v2-next-ci/restore"
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/run-ue-owned-restore.mjs --artifact-dir "$GITHUB_WORKSPACE/artifacts/ue-v2-next-ci/restore"
 
       - name: Execute all general source-owned phases on the same measured runtime
         if: always() && steps.qualified_runtime.outcome == 'success'
@@ -183,7 +315,7 @@ jobs:
           UE_RESTORE_DRILL_KEY_ID: ${{ steps.owned_restore.outputs.key_id }}
           UE_RESTORE_DRILL_OPERATOR: ${{ steps.owned_restore.outputs.operator }}
         run: >-
-          node --import tsx tooling/scripts/ue-runtime-up.mjs phases --canonical-current --fresh --postgres-version 16
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx tooling/scripts/ue-runtime-up.mjs phases --canonical-current --fresh --postgres-version 16
           --prod --redis --azurite --served-profile default-off --qualified-build "$GITHUB_WORKSPACE/artifacts/ue-v2-next-ci"
 
       - name: Preserve source-bound sanitized raw component evidence
@@ -224,7 +356,7 @@ jobs:
 
       - name: Remove owned general phase services
         if: always()
-        run: node tooling/scripts/ue-runtime-up.mjs down
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/ue-runtime-up.mjs down
 
       - name: Preserve this runner's measured storage admission
         if: always()
@@ -298,7 +430,7 @@ jobs:
         timeout-minutes: 80  # all QA journeys, authority cohorts and the restart check; measured >65 min on hosted runners
         env:
           NODE_OPTIONS: --max-old-space-size=6144
-        run: TSX_TSCONFIG_PATH=apps/union-eyes/tsconfig.json node --import tsx tooling/scripts/ue-runtime-up.mjs all --canonical-current --postgres-version 16 --prod --fresh --rebuild --redis
+        run: TSX_TSCONFIG_PATH=apps/union-eyes/tsconfig.json node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx tooling/scripts/ue-runtime-up.mjs all --canonical-current --postgres-version 16 --prod --fresh --rebuild --redis
 
       - name: Validate distinct Playwright phase reports (synthetic QA, NOT real login)
         shell: bash
@@ -363,12 +495,10 @@ jobs:
             .ue-runtime/playwright-authority-session.json
             artifacts/ue-http-runtime/receipt.json
             artifacts/ue-http-storage/*.json
-            apps/union-eyes/test-results/runtime/**/error-context.md
-            apps/union-eyes/test-results/runtime/**/test-failed-*.png
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 7
 
       - name: Remove owned disposable containers
         if: always()
-        run: node tooling/scripts/ue-runtime-up.mjs down
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/ue-runtime-up.mjs down

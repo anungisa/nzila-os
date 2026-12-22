@@ -3,7 +3,7 @@
  * The runtime issuer additionally requires an opaque in-process prepared build,
  * a real owned Next child, and a fresh canonical PostgreSQL observation. */
 import assert from 'node:assert/strict'
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash, createPublicKey, randomUUID } from 'node:crypto'
 import { execFileSync, spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { cpSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
@@ -138,6 +138,50 @@ export async function prepareQualifiedServedBuild({ stateDirectory, sourceSha, e
   return handle
 }
 
+const PRIVATE_MAIL_KEYS = Object.freeze(['UE_MESSAGE_CLASS_QUALIFICATION_PLAN', 'UE_EMAIL_CANARY_CONFIGURATION',
+  'UE_EMAIL_CANARY_INBOX_TOKEN', 'RESEND_API_KEY', 'RESEND_FROM_EMAIL'])
+/** A private, expiring exact-three-class plan is the only route by which an
+ * adopted synthetic mail credential enters this isolated child. This check
+ * performs no provider I/O; the actual sender independently enforces the plan. */
+export function qualifiedMessageClassEnvironment({ enabled, environment, sourceSha, now = Date.now() }) {
+  if (!enabled || !environment.UE_MESSAGE_CLASS_QUALIFICATION_PLAN) return {}
+  assert.ok(PRIVATE_MAIL_KEYS.every(key => typeof environment[key] === 'string' && environment[key].length > 0), 'Complete private owned-mail qualification inputs required')
+  const filename = environment.UE_MESSAGE_CLASS_QUALIFICATION_PLAN
+  assert.ok(path.isAbsolute(filename) && realpathSync(filename) === path.resolve(filename), 'Private real owned-mail plan required')
+  const bytes = privateFile(filename)
+  assert.ok(bytes.length > 0 && bytes.length <= 1024 * 1024, 'Bounded private owned-mail plan required')
+  const plan = JSON.parse(bytes)
+  assert.deepEqual(Object.keys(plan).sort(), ['schema', 'candidate', 'sourcePlanSha256', 'authorizationReference', 'syntheticRecipient', 'expiresAt', 'messages'].sort())
+  assert.ok(plan.schema === 'ue.message-class-qualification-plan.v1' && plan.syntheticRecipient === true
+    && /^[a-f0-9]{40}$/.test(sourceSha) && plan.candidate === sourceSha
+    && typeof plan.authorizationReference === 'string' && plan.authorizationReference.length >= 3 && plan.authorizationReference.length <= 256
+    && Number.isFinite(Date.parse(plan.expiresAt)) && Date.parse(plan.expiresAt) > now && Date.parse(plan.expiresAt) <= now + 24 * 3600_000,
+  'Current authorized synthetic owned-mail plan required')
+  assert.equal(plan.sourcePlanSha256, sha(readFileSync(path.join(repo(), 'docs/union-eyes/bootstrap-v2/UE_CANONICAL_SCHEMA_V2_SOURCE_PLAN.json'))), 'Current source-plan commitment required')
+  assert.ok(Array.isArray(plan.messages) && plan.messages.length === 3)
+  assert.deepEqual(plan.messages.map(value => value.messageClass).sort(), ['correspondence', 'invitation', 'reminder'])
+  for (const entry of plan.messages) {
+    assert.deepEqual(Object.keys(entry).sort(), ['messageClass', 'objectId'])
+    assert.ok(uuid(entry.objectId) || entry.messageClass === 'invitation' && entry.objectId === null)
+  }
+  const config = JSON.parse(environment.UE_EMAIL_CANARY_CONFIGURATION)
+  assert.deepEqual(Object.keys(config).sort(), ['schema', 'provider', 'syntheticRecipient', 'recipient', 'from', 'inboxProviderId', 'inboxOrigin', 'inboxPublicKey'].sort())
+  const address = value => typeof value === 'string' && value.length <= 320 && /^[^\s<>@,]+@[^\s<>@,]+\.[^\s<>@,]+$/.test(value)
+  assert.ok(config.schema === 'ue.email-canary.configuration.v1' && config.provider === 'resend' && config.syntheticRecipient === true
+    && address(config.recipient) && /^ue-canary(?:[+._-][a-z0-9-]+)?@/.test(config.recipient)
+    && address(config.from) && environment.RESEND_FROM_EMAIL === config.from
+    && /^[a-z][a-z0-9_.-]{2,99}$/.test(config.inboxProviderId), 'Exact adopted synthetic recipient and sender required')
+  const inbox = new URL(config.inboxOrigin)
+  assert.ok(inbox.protocol === 'https:' && inbox.origin === config.inboxOrigin && !inbox.username && !inbox.password)
+  assert.equal(createPublicKey(config.inboxPublicKey).asymmetricKeyType, 'ed25519', 'Independent adopted inbox identity required')
+  assert.ok(environment.UE_EMAIL_CANARY_INBOX_TOKEN.length >= 32 && environment.UE_EMAIL_CANARY_INBOX_TOKEN.length <= 8192
+    && !/[\r\n]/.test(environment.UE_EMAIL_CANARY_INBOX_TOKEN)
+    && environment.RESEND_API_KEY.length >= 16 && environment.RESEND_API_KEY.length <= 8192 && !/[\r\n]/.test(environment.RESEND_API_KEY)
+    && typeof environment.EVIDENCE_SEAL_KEY === 'string' && environment.EVIDENCE_SEAL_KEY.length >= 32,
+  'Private adopted mail credentials required')
+  return Object.fromEntries(PRIVATE_MAIL_KEYS.map(key => [key, environment[key]]))
+}
+
 /** Closed source-owned local configuration, not a qualification verdict. */
 export function assertQualifiedServedEnvironment({ environment, stateDirectory, origin, operatorUrl }) {
   const required = { NODE_ENV: 'production', QA_TEST_ENV: 'true', UE_ENVIRONMENT: 'local', UE_CANONICAL_BOOTSTRAP_V2: '1',
@@ -151,10 +195,14 @@ export function assertQualifiedServedEnvironment({ environment, stateDirectory, 
     'PLATFORM_DATABASE_URL', 'AUTH_MFA_ENCRYPTION_KEY', 'AUTH_SECRET', 'VOTING_SECRET', 'REDIS_URL', 'UE_RUNTIME_REDIS_CONTAINER',
     'NAR_SIGNING_SECRET', 'EVIDENCE_SEAL_KEY', 'NAR_LOCAL_SANDBOX_DIR', 'UE_DECISION_PROOF_RECOVERY_ENABLED',
     'AZURE_KEY_VAULT_URL', 'IDENTITY_ENDPOINT', 'IDENTITY_HEADER', 'UE_V2_LOCAL_PORTS',
-    'UE_MESSAGE_CLASS_QUALIFICATION_PLAN', 'UE_EMAIL_CANARY_CONFIGURATION', 'UE_EMAIL_CANARY_INBOX_TOKEN',
+    ...PRIVATE_MAIL_KEYS,
     'AZURE_STORAGE_ACCOUNT_NAME', 'AZURE_STORAGE_ACCOUNT_KEY', 'AZURE_STORAGE_BLOB_ENDPOINT', 'AZURE_BLOB_CONTAINER', 'CLAMAV_URL',
     'GITHUB_SHA', 'VERCEL_GIT_COMMIT_SHA', 'ARTIFACT_ID', 'RELEASE_ID'])
   for (const key of Object.keys(environment)) assert.ok(allowed.has(key), 'Unreviewed qualified child environment key: ' + key)
+  if (PRIVATE_MAIL_KEYS.some(key => environment[key] !== undefined)) {
+    assert.ok(environment.UE_MESSAGE_CLASS_QUALIFICATION_PLAN, 'Private owned-mail plan required before mail credentials')
+    qualifiedMessageClassEnvironment({ enabled: true, environment, sourceSha: environment.GITHUB_SHA })
+  }
   const target = new URL(operatorUrl)
   for (const [key, role] of Object.entries({ DATABASE_URL: 'ue_runtime_web', SYSTEM_DATABASE_URL: 'ue_runtime_system',
     AUTH_DATABASE_URL: 'ue_runtime_auth', AUTH_SYSTEM_DATABASE_URL: 'ue_runtime_auth_system' })) {
@@ -187,6 +235,7 @@ export function startPreparedServedNext({ prepared, origin, environment, logFile
   const { root, app, stateDirectory, operatorUrl } = context, url = new URL(origin), target = new URL(operatorUrl)
   assert.ok(url.protocol === 'http:' && url.hostname === '127.0.0.1' && Number(url.port) > 1024)
   assert.ok(target.protocol === 'postgresql:' && target.hostname === '127.0.0.1' && target.pathname === '/ue_v2_clean_runtime' && target.username === 'uev2admin')
+  assert.ok(!environment.UE_MESSAGE_CLASS_QUALIFICATION_PLAN || environment.GITHUB_SHA === prepared.sourceSha, 'Mail plan must name the actual prepared source')
   assertQualifiedServedEnvironment({ environment, stateDirectory, origin, operatorUrl })
   const vault = JSON.parse(privateFile(path.join(stateDirectory, 'runtime-vault.json')))
   for (const key of ['AZURE_KEY_VAULT_URL', 'IDENTITY_ENDPOINT', 'IDENTITY_HEADER', 'NODE_EXTRA_CA_CERTS', 'UE_V2_LOCAL_VAULT_ALIAS'])

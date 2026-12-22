@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { readFileSync } from 'node:fs'
-import { retainedQualificationAdmission, validateRetainedProfileResults } from './run-ue-retained-proof-qualification.mjs'
+import { retainedNextCleanupDecision, retainedQualificationAdmission, validateRetainedProfileResults } from './run-ue-retained-proof-qualification.mjs'
 
 const phases = JSON.parse(readFileSync(new URL('../../apps/union-eyes/e2e/helpers/served-phase-manifest.json', import.meta.url))).phases
 const report = profile => ({ config: { configFile: '/owned/playwright.proof-recovery-enabled.config.ts', retries: 0 }, stats: { expected: 4, unexpected: 0, flaky: 0, skipped: 0 }, suites: [{ title: 'authorized-recovery.spec.ts', suites: [], specs: phases['proof-recovery-enabled-' + profile].assertions.map(assertion => ({ file: assertion.file, title: assertion.titlePath[0], tests: [{
@@ -24,5 +24,28 @@ describe('retained original programme evidence boundaries (no native execution)'
       const malformed = report('desktop'); mutation(malformed)
       assert.throws(() => validateRetainedProfileResults(malformed, 'desktop'))
     }
+  })
+})
+
+describe('retained Next ownership and descendant cleanup source contracts',()=>{
+  const expected={candidate:'a'.repeat(40),port:3013,executable:'/owned/node',node:'/owned/node',next:'/owned/next',app:'/owned/app'}
+  const record={candidate:expected.candidate,pid:1234,origin:'http://127.0.0.1:3013',startedTicks:'123456',executable:expected.executable}
+  const actual={pid:1234,startedTicks:'123456',group:1234,executable:'/owned/node',cwd:'/owned/app',command:['/owned/node','/owned/next','start','--hostname','127.0.0.1','--port','3013']}
+  it('permits only an exact current leader or positively empty group',()=>{
+    assert.equal(retainedNextCleanupDecision(record,expected,actual,[1234]),'SIGNAL_OWNED_LEADER')
+    assert.equal(retainedNextCleanupDecision(record,expected,{...actual,command:['next-server (v16.2.1)']},[1234,1235]),'SIGNAL_OWNED_LEADER')
+    assert.equal(retainedNextCleanupDecision(record,expected,null,[]),'EMPTY')
+  })
+  it('refuses vanished leaders with surviving descendants and incomplete group observations',()=>{
+    assert.throws(()=>retainedNextCleanupDecision(record,expected,null,[1235]),/DESCENDANTS_REMAIN_DATABASE_PRESERVED/)
+    assert.throws(()=>retainedNextCleanupDecision(record,expected,actual,[]),/GROUP_OBSERVATION_REQUIRED/)
+  })
+  it('refuses reused PIDs, foreign executable/cwd/group and altered launch arguments before any signal',()=>{
+    for(const change of [{startedTicks:'999999'},{pid:1235},{executable:'/foreign/node'},{cwd:'/foreign/app'},{group:7777},{command:['/owned/node','/owned/next','start','--port','9999']}])
+      assert.throws(()=>retainedNextCleanupDecision(record,expected,{...actual,...change},[1234]))
+  })
+  it('refuses foreign candidate, origin, malformed PID and unbound executable records',()=>{
+    for(const change of [{candidate:'b'.repeat(40)},{origin:'http://127.0.0.1:3014'},{pid:1},{startedTicks:'NaN'},{executable:'/foreign/node'}])
+      assert.throws(()=>retainedNextCleanupDecision({...record,...change},expected,actual,[1234]))
   })
 })

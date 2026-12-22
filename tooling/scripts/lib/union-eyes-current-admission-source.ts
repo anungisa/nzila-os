@@ -12,7 +12,8 @@ import {applyV2,catalogDigest,inspectCatalog,type CatalogObject} from '../../../
 import {admissionQueries,physicalTriggerViolations} from '../../../apps/union-eyes/lib/operations/catalog-admission-core.mjs'
 import {CANONICAL_AUTH_QUERIES} from '../../../apps/union-eyes/lib/operations/canonical-auth-catalog-queries'
 import {SECURITY_COMPANION_POLICY_CATALOG_QUERY} from './union-eyes-security-companion-contract'
-import {tableGeometryCatalogQuery, PREDECESSOR_GEOMETRY_SOURCE_PATH, type IndependentPredecessorGeometry, MANAGED_INSTALLED_PROFILE_SOURCE_PATH, type ManagedInstalledProfileRecipe} from './union-eyes-table-geometry'
+import {tableGeometryCatalogQuery, PREDECESSOR_GEOMETRY_SOURCE_PATH,  MANAGED_INSTALLED_PROFILE_SOURCE_PATH, type ManagedInstalledProfileRecipe} from './union-eyes-table-geometry'
+import {COMPLETE_PREDECESSOR_GEOMETRY_SOURCE_PATH,selectCompletePredecessorSource} from './union-eyes-complete-predecessor-geometry'
 import {INSTALLER_OWNER_CONTEXT_QUERY} from '../../../apps/union-eyes/db/auth/installer-owner-context'
 import {completeCompanionContextInputs, createManagedCompanionSourceContext, assertCompleteCompanionGeometrySource, attachInstalledCompanionSourceProof, type InstalledCompanionSourceProof, type CompleteCompanionSourceContext} from './union-eyes-companion-source-context'
 import {sourceObservationValueSql} from './union-eyes-source-observation-spellings'
@@ -402,6 +403,17 @@ type PreparedManagedSource={
 const managedSources=new WeakMap<object,PreparedManagedSource>()
 const managedExecutions=new WeakMap<object,{source:ManagedForwardSourceContext;sourceBundle:ManagedBundle;clients:ManagedClients;operatorTransaction?:true;metadataVerified?:true}>()
 
+function committedPredecessorSource(plan:V2Plan,scope:readonly string[]){
+ const read=(name:string)=>{
+  const bytes=readFileSync(new URL('../../../'+name,import.meta.url),'utf8')
+  if(!/^[a-f0-9]{64}$/.test(plan.sourceCommitments[name]??'')||sha(bytes)!==plan.sourceCommitments[name])throw Error('UE_MANAGED_PREDECESSOR_GEOMETRY_SOURCE_COMMITMENT_REQUIRED:'+name)
+  return bytes
+ }
+ const originalPublicArtifactBytes=read(PREDECESSOR_GEOMETRY_SOURCE_PATH)
+ const selected=selectCompletePredecessorSource(originalPublicArtifactBytes,scope.some(name=>name.startsWith('user_management.'))?read(COMPLETE_PREDECESSOR_GEOMETRY_SOURCE_PATH):undefined,scope)
+ return {...selected,originalPublicArtifactBytes,originalPublicArtifactSha256:sha(originalPublicArtifactBytes)}
+}
+
 /** Source authorization only: reviewed old source + independently constructed current source + exact current planner.
  * No target is queried here and this object is neither an installed witness nor an applied migration prefix. */
 async function prepareManagedForwardSourceData(plan:V2Plan,inputs:ManagedCurrentInputs):Promise<{saved:PreparedManagedSource;fresh:CompleteCompanionSourceContext}>{
@@ -439,21 +451,18 @@ async function prepareManagedForwardSourceData(plan:V2Plan,inputs:ManagedCurrent
  const profile=await retainedForwardProfile(bundle.before,currentObjects,reviewedBytes(inputs.currentDump),{sourceCatalogue:baseline.catalog})
  const statements=[...profile.prefix,...await planCanonicalForwardUpgrade({before:bundle.before,after:profile.target,dump:profile.dump}),...profile.suffix]
  if(forwardDigest(bundle.target)!==forwardDigest(profile.target)||forwardDigest(bundle.statements)!==forwardDigest(statements))throw Error('UE_MANAGED_CURRENT_BUNDLE_NOT_SOURCE_PRODUCED')
- const predecessorBytes=readFileSync(new URL('../../../'+PREDECESSOR_GEOMETRY_SOURCE_PATH,import.meta.url),'utf8')
- if(!/^[a-f0-9]{64}$/.test(plan.sourceCommitments[PREDECESSOR_GEOMETRY_SOURCE_PATH]??'')||sha(predecessorBytes)!==plan.sourceCommitments[PREDECESSOR_GEOMETRY_SOURCE_PATH])
-  throw Error('UE_MANAGED_PREDECESSOR_GEOMETRY_SOURCE_COMMITMENT_REQUIRED')
  const {currentSecurityProjection,currentSecurityInspectionSource}=await import('./union-eyes-current-security-programs')
  const freshSecurity=currentSecurityInspectionSource(plan,await currentSecurityProjection(plan))
  const fresh=freshSecurity.completeCompanionSource
  if(!fresh)throw Error('UE_MANAGED_COMPLETE_CURRENT_SOURCE_REQUIRED')
- const predecessor=JSON.parse(predecessorBytes) as IndependentPredecessorGeometry
+ const selectedPredecessor=committedPredecessorSource(plan,asset.scope.tables),predecessorBytes=selectedPredecessor.bytes,predecessor=selectedPredecessor.artifact
  const metadataPrefix=managedCatalogMetadataReadStatement(bundle.before,bundle.target)
  if(!metadataPrefix||!predecessor.managedMetadataSource||predecessor.managedMetadataSource.prefixSqlSha256!==sha(metadataPrefix.sql)||
   predecessor.managedMetadataSource.querySha256!==sha(CATALOG_INSTALLED_PROFILE_CATALOG_QUERY)||
   catalogInstalledProfileViolations(predecessor.managedMetadataSource.privileges).length)
   throw Error('UE_MANAGED_METADATA_INDEPENDENT_SOURCE_PROOF_REQUIRED')
  const completeCompanionSource=await createManagedCompanionSourceContext(fresh,{
-  predecessor,predecessorSha256:sha(predecessorBytes),
+  predecessor,predecessorSha256:sha(predecessorBytes),originalPublicArtifactBytes:selectedPredecessor.originalPublicArtifactBytes,originalPublicArtifactSha256:selectedPredecessor.originalPublicArtifactSha256,
   baseline:{manifestSha256:baseline.manifestSha256,sourcePlanDigest:baseline.sourcePlanDigest,
    schemaSqlSha256:baseline.manifest.files['schema.sql'].sha256,restoreSqlSha256:baseline.manifest.files['schema-restore.sql'].sha256},
   before:bundle.before,statements:bundle.statements,
@@ -620,8 +629,7 @@ export async function issueCanonicalManagedCurrentWitness(plan:V2Plan,clients:Ma
 export async function createManagedInstalledProfileSourceRecipe(plan:V2Plan,inputs:ManagedCurrentInputs):Promise<ManagedInstalledProfileRecipe>{
  const {saved}=await prepareManagedForwardSourceData(plan,inputs)
  const complete=saved.currentSecurity.completeCompanionSource!
- const predecessorBytes=readFileSync(new URL('../../../'+PREDECESSOR_GEOMETRY_SOURCE_PATH,import.meta.url),'utf8')
- const predecessor=JSON.parse(predecessorBytes) as IndependentPredecessorGeometry
+ const selectedPredecessor=committedPredecessorSource(plan,saved.asset.scope.tables),predecessorBytes=selectedPredecessor.bytes,predecessor=selectedPredecessor.artifact
  return {version:'UE_SOURCE_MANAGED_INSTALLED_PROFILE_PG16/1',postgresMajor:16,currentInputs:saved.asset.inputs,
   freshGeometryArtifactSha256:saved.freshGeometryArtifactSha256,predecessorGeometryArtifactSha256:sha(predecessorBytes),
   geometryInputs:{baseline:{manifestSha256:saved.baseline.manifestSha256,sourcePlanDigest:saved.baseline.sourcePlanDigest,
@@ -647,10 +655,11 @@ export async function buildInstalledCompanionSourceProof(plan:V2Plan):Promise<In
  }
  if(!plan.sourceCommitments[MANAGED_INSTALLED_PROFILE_SOURCE_PATH]||!plan.sourceCommitments[PREDECESSOR_GEOMETRY_SOURCE_PATH])throw Error('UE_PACKAGED_COMPLETE_FRESH_AND_MANAGED_SOURCE_PROFILES_REQUIRED')
  {
-  const recipeArtifactBytes=read(MANAGED_INSTALLED_PROFILE_SOURCE_PATH),predecessorArtifactBytes=read(PREDECESSOR_GEOMETRY_SOURCE_PATH)
+  const recipeArtifactBytes=read(MANAGED_INSTALLED_PROFILE_SOURCE_PATH),selectedPredecessor=committedPredecessorSource(plan,asset.scope.tables),predecessorArtifactBytes=selectedPredecessor.bytes
   const approved=JSON.parse(read(MANAGED_PROVENANCE_SOURCE_PATH))
   if(approved.version!=='UE_REVIEWED_MANAGED_CURRENT_PROVENANCE/1'||approved.ledgerRows!==40)throw Error('UE_INSTALLED_MANAGED_APPROVED_ORIGINAL_SOURCE_REQUIRED')
   proof.managed={recipeArtifactBytes,recipeArtifactSha256:sha(recipeArtifactBytes),predecessorArtifactBytes,predecessorArtifactSha256:sha(predecessorArtifactBytes),
+   originalPublicArtifactBytes:selectedPredecessor.originalPublicArtifactBytes,originalPublicArtifactSha256:selectedPredecessor.originalPublicArtifactSha256,
    approvedOriginalSource:{sourcePlanDigest:approved.sourcePlanDigest,schemaSqlSha256:approved.files['schema.sql'],restoreSqlSha256:approved.files['schema-restore.sql'],
     receiptDigest:installedReceiptSourceDigest(approved.bootstrap),metadataSourceSha256:approved.metadataFileSha256,ledgerRows:40}}
 

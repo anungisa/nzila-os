@@ -1,3 +1,4 @@
+import { beginMessageClassSubmission } from '@/lib/operations/message-class-qualification';
 /**
  * Email Service — Canonical Resend Integration
  *
@@ -68,6 +69,8 @@ export interface ResendSendContext {
   correlationId?: string;
   organizationId?: string;
   templateId?: string;
+  /** Exact source-produced invite binding for isolated delivery qualification; never a bearer. */
+  qualificationSource?: { kind: 'organization-invitation'; invitationId: string; tokenSha256: string };
   maxRetries?: number;
   disableRetry?: boolean;
   /** Stable provider key for a durable outbox item; never generated per attempt. */
@@ -238,6 +241,7 @@ export async function sendResendEmail(
 
   const maxRetries = normalizeRetryCount(context.maxRetries);
   const finalPayload = attachObservability(screened.payload, context);
+  let observeQualification: ReturnType<typeof beginMessageClassSubmission> | undefined;
 
   for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
     // Suppression/connection waits must not allow a stale task to start a new
@@ -247,13 +251,20 @@ export async function sendResendEmail(
     if (context.signal?.aborted) return { success:false,error:'Email request aborted',code:'REQUEST_ABORTED' };
     // The installed SDK forwards its request options into fetch. A variable preserves structural compatibility with
     // its narrower published option type while carrying the actual AbortSignal supported by that transport.
+    observeQualification ??= beginMessageClassSubmission(finalPayload, context);
     const providerOptions = { ...(context.idempotencyKey ? { idempotencyKey: context.idempotencyKey } : {}), ...(context.signal ? { signal: context.signal } : {}) };
     const { data, error } = await client.emails.send(finalPayload, providerOptions);
 
     if (!error) {
+      const messageId = typeof data?.id === 'string' && data.id.trim().length > 0 ? data.id : undefined;
+      if (!messageId) {
+        observeQualification?.({ success: false });
+        return { success: false, code: 'OUTCOME_UNKNOWN', error: 'Provider acceptance could not be verified' };
+      }
+      observeQualification?.({ success: true, messageId });
       return {
         success: true,
-        messageId: data?.id,
+        messageId,
       };
     }
 
@@ -265,6 +276,7 @@ export async function sendResendEmail(
       && TRANSIENT_RETRY_STATUS_CODES.has(parsed.statusCode);
 
     if (!shouldRetry) {
+      observeQualification?.({ success: false });
       logger.error('Error sending email', {
         feature: context.feature,
         statusCode: parsed.statusCode,
@@ -297,7 +309,7 @@ export async function sendEmail({
   text,
   replyTo = REPLY_TO_EMAIL,
   attachments,
-}: SendEmailOptions): Promise<SendEmailResult> {
+}: SendEmailOptions, context: ResendSendContext = { feature: 'legacy_send_email' }): Promise<SendEmailResult> {
   try {
     return await sendResendEmail({
       from: getFromEmail(),
@@ -307,10 +319,12 @@ export async function sendEmail({
       text: text || stripHtml(html), // Fallback to plain text version
       replyTo,
       attachments,
-    }, {
-      feature: 'legacy_send_email',
-    });
+    }, context);
   } catch (error) {
+    if (context.sensitiveContent) {
+      logger.error('Exception sending email', new Error('Provider submission outcome is unconfirmed'));
+      return { success: false, error: 'Provider submission outcome is unconfirmed', code: 'OUTCOME_UNKNOWN' };
+    }
     logger.error('Exception sending email', error instanceof Error ? error : new Error(String(error)));
     const parsed = parseResendError(error);
     return {
