@@ -5,6 +5,9 @@ export type Row = Record<string, unknown>
 export type Execute = (sql: string) => Promise<Row[]>
 export interface PhysicalGuardContract {
   source: string
+  /** This registered companion is the sole CREATE owner. Retain this contract
+   * for mandatory physical inspection; never synthesize its missing objects. */
+  securityCompanionId?: string
   references: readonly { path: string; sha256: string }[]
   tables: readonly string[]
   /** Refuse any unowned trigger path on an exclusively protected table. */
@@ -112,6 +115,24 @@ export async function inspectPhysicalGuards(contract: PhysicalGuardContract, exe
   }
 }
 export type PhysicalSnapshot = Awaited<ReturnType<typeof inspectPhysicalGuards>>
+export function assertPhysicalGuardCompanionOwners(
+  contracts: readonly PhysicalGuardContract[],
+  companions: readonly { id: string; source: string; kind: string }[],
+) {
+  for (const contract of contracts) {
+    if (contract.securityCompanionId === undefined) continue
+    const owners = companions.filter(companion => companion.id === contract.securityCompanionId)
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(contract.securityCompanionId) || owners.length !== 1 ||
+        owners[0].kind !== 'FUNCTIONS' || owners[0].source !== contract.source)
+      throw new Error('UE_PHYSICAL_GUARD_COMPANION_OWNER_REQUIRED:' + contract.source)
+  }
+}
+export function assertCompanionPhysicalGuardInstalled(contract: PhysicalGuardContract, snapshot: PhysicalSnapshot) {
+  if (contract.securityCompanionId === undefined)
+    throw new Error('UE_PHYSICAL_GUARD_COMPANION_OWNER_REQUIRED:' + contract.source)
+  if (planPhysicalGuards(contract, snapshot).statements.length)
+    throw new Error('UE_COMPANION_PHYSICAL_GUARD_NOT_INSTALLED:' + contract.securityCompanionId)
+}
 export function planPhysicalGuards(contract: PhysicalGuardContract, snapshot: PhysicalSnapshot) {
   const missing = contract.tables.filter(
     (name) => !snapshot.tables.some((row) => row.table_name === name && row.oid),

@@ -13,6 +13,7 @@ export const SSO_PROVIDER_CURRENT_BODY = `BEGIN
  IF TG_OP='DELETE' THEN RETURN OLD;END IF;RETURN NEW;
 END`
 export const SSO_PROVIDER_CURRENT_GUARD: PhysicalGuardContract = {
+  securityCompanionId: 'sso-provider-current',
   source: 'apps/union-eyes/db/auth/sso-provider-current-authority.ts', references: [], tables: ['sso_providers'], constraints: [],
   functions: [{ name: SSO_PROVIDER_CURRENT_FUNCTION, body: SSO_PROVIDER_CURRENT_BODY, returns: 'trigger', args: '',
     volatility: 'v', language: 'plpgsql', path: 'pg_catalog', callable: false }],

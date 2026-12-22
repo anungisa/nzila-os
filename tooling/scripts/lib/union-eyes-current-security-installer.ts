@@ -31,7 +31,7 @@ import baseContract from '../../../apps/union-eyes/lib/operations/catalog-author
 import { inspectFrameworkPrivileges } from '../../../apps/union-eyes/scripts/bootstrap-v2/framework-privileges'
 import { AUTHORITY_PHYSICAL_GUARDS } from '../../../apps/union-eyes/db/auth/authority-physical-guards'
 import { currentEnterpriseWorkflowGuards } from '../../../apps/union-eyes/db/auth/enterprise-workflow-guards'
-import { inspectPhysicalGuards, planPhysicalGuards, physicalGuardViolations } from '../../../apps/union-eyes/db/auth/physical-guard-catalog'
+import { inspectPhysicalGuards, planPhysicalGuards, physicalGuardViolations, assertCompanionPhysicalGuardInstalled } from '../../../apps/union-eyes/db/auth/physical-guard-catalog'
 import {
   MESSAGING_GUARD_FUNCTIONS, inspectMessagingPhysicalCatalog,
   planMessagingPhysicalGuards, messagingPhysicalGuardViolations,
@@ -985,6 +985,10 @@ export async function installUnionEyesCurrentSecurity(client: pg.Client, options
   await executeCurrentSourceProgram('external auth bridge', (await compilerTexts(projection.programs.externalRead.authBridge)).map(entry => entry.sql), executeSource)
   for (const sql of activationTransition.statements) await execute(sql)
   for (const contract of [...CURRENT_CASE_GUARDS, ...enterpriseGuards]) {
+    if (contract.securityCompanionId !== undefined) {
+      assertCompanionPhysicalGuardInstalled(contract, await inspectPhysicalGuards(contract, execute))
+      continue
+    }
     const guards = planPhysicalGuards(contract, await inspectPhysicalGuards(contract, execute))
     for (const sql of guards.statements) await executeSource(sql)
   }

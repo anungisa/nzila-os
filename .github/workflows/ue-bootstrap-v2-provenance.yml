@@ -23,6 +23,11 @@ on:
         required: false
         type: boolean
         default: false
+      author_ocr_dependencies:
+        description: Generate the exact two bundled OCR model dependencies and lock for source review only.
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -36,8 +41,15 @@ env:
   UE_V2_PYTHON_IMAGE: python:3.11-slim@sha256:e88e9763f943ec1834f992a4b51e0f24500486803e8bc534e5767af9ea65f6ce
 
 jobs:
+  invalid-source-mode:
+    name: Refuse conflicting source-authoring modes
+    if: github.event_name == 'workflow_dispatch' && inputs.regenerate_source_artifacts && inputs.author_ocr_dependencies
+    runs-on: ubuntu-24.04
+    steps:
+      - run: exit 1
+
   provenance:
-    if: github.event_name != 'workflow_dispatch' || !inputs.regenerate_source_artifacts
+    if: github.event_name != 'workflow_dispatch' || (!inputs.regenerate_source_artifacts && !inputs.author_ocr_dependencies)
     name: V2 source plan and SYSTEM mutation provenance
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -190,7 +202,7 @@ jobs:
         run: git diff --exit-code
 
   invitation-concurrency:
-    if: github.event_name != 'workflow_dispatch' || !inputs.regenerate_source_artifacts
+    if: github.event_name != 'workflow_dispatch' || (!inputs.regenerate_source_artifacts && !inputs.author_ocr_dependencies)
     name: Native invitation redemption and revocation races
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -242,7 +254,7 @@ jobs:
   # Run the complete matrix alongside the component proofs on every relevant PR.
   # Check out the candidate head explicitly so the result qualifies those source bytes.
   runtime-security-native:
-    if: github.event_name != 'workflow_dispatch' || !inputs.regenerate_source_artifacts
+    if: github.event_name != 'workflow_dispatch' || (!inputs.regenerate_source_artifacts && !inputs.author_ocr_dependencies)
     name: Native runtime security matrix
     runs-on: ubuntu-24.04 # same image as the other native PostgreSQL jobs
     timeout-minutes: 120
@@ -314,7 +326,7 @@ jobs:
 
   source-artifacts:
     name: Reviewable current source artifacts only
-    if: github.event_name == 'workflow_dispatch' && inputs.regenerate_source_artifacts
+    if: github.event_name == 'workflow_dispatch' && inputs.regenerate_source_artifacts && !inputs.author_ocr_dependencies
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -336,6 +348,32 @@ jobs:
         run: |
           node tooling/scripts/ue-step2-plan-validate.mjs
           node --test tooling/scripts/lib/ue-step2-plan-model.test.mjs tooling/scripts/lib/ue-step2-claim-map.test.mjs tooling/scripts/lib/ue-source-artifact-contract.test.mjs
+
+      - name: Verify SSO single-producer source and component regressions
+        working-directory: apps/union-eyes
+        env:
+          UE_AUTHORITY_KERNEL_NATIVE: '0'
+        run: |
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" ../../node_modules/vitest/vitest.mjs run db/auth/sso-provider-current.pglite.test.ts --config vitest.config.ts --root . --maxWorkers=1 --reporter=json --outputFile="$RUNNER_TEMP/ue-sso-source-component.json"
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" ../../node_modules/vitest/vitest.mjs run scripts/bootstrap-v2/sso-provider-constructor-source.test.ts --config vitest.heavy.config.ts --root . --maxWorkers=1 --reporter=json --outputFile="$RUNNER_TEMP/ue-sso-source-constructor.json"
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          for (const [name, expected] of [['component', 6], ['constructor', 2]]) {
+            const result = JSON.parse(readFileSync(`${process.env.RUNNER_TEMP}/ue-sso-source-${name}.json`, 'utf8'));
+            if (!result.success || result.numFailedTests || result.numPendingTests || result.numTodoTests || result.numPassedTests !== expected || result.numTotalTests !== expected) throw new Error('SSO_SOURCE_REGRESSION_INCOMPLETE');
+          }
+          NODE
+
+      - name: Preserve scoped SSO source regression reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ue-sso-source-regressions-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/ue-sso-source-component.json
+            ${{ runner.temp }}/ue-sso-source-constructor.json
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Build the same hash-locked pinned Linux collector wheelhouse
         shell: bash
@@ -404,5 +442,35 @@ jobs:
             ${{ runner.temp }}/ue-current-source-artifacts/native-source-second/source-authoring-receipt.json
             ${{ runner.temp }}/ue-current-source-artifacts/native-source-second/source-authoring-failure.json
             ${{ runner.temp }}/ue-current-source-artifacts/native-source-second/owned-cleanup.json
+          retention-days: 30
+          if-no-files-found: error
+  ocr-dependency-source:
+    name: Reviewable bundled OCR dependency source only
+    if: github.event_name == 'workflow_dispatch' && inputs.author_ocr_dependencies && !inputs.regenerate_source_artifacts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Refuse diagnostic and package-loader environment overrides before package-manager setup
+        run: node --require ./tooling/scripts/lib/ue-private-qualification-preload.cjs -e "void 0"
+      - uses: ./.github/actions/setup-monorepo
+        with:
+          install: 'false'
+      - name: Generate and validate the closed dependency source increment
+        run: |
+          node --test tooling/scripts/lib/ue-ocr-dependency-source.test.mjs
+          node tooling/scripts/prepare-ue-ocr-dependency-source.mjs --out "$RUNNER_TEMP/ue-ocr-dependency-source"
+      - name: Preserve only reviewable dependency source and receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: ue-ocr-dependency-source-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/ue-ocr-dependency-source/files/apps/union-eyes/package.json
+            ${{ runner.temp }}/ue-ocr-dependency-source/files/pnpm-lock.yaml
+            ${{ runner.temp }}/ue-ocr-dependency-source/dependency-source.diff
+            ${{ runner.temp }}/ue-ocr-dependency-source/dependency-source-receipt.json
           retention-days: 30
           if-no-files-found: error

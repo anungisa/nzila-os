@@ -8,7 +8,8 @@ import { PgDialect } from 'drizzle-orm/pg-core'
 import type { SQL } from 'drizzle-orm'
 import type { CaseDomainDb } from '../__tests__/case-primary-domain-testkit'
 import { compileSsoProviderCurrentAuthoritySql, compileSsoProviderCurrentAuthorityRollbackSql,
-  SSO_PROVIDER_CURRENT_CATALOG_QUERY, ssoProviderCurrentAuthorityViolations } from './sso-provider-current-authority'
+  SSO_PROVIDER_CURRENT_CATALOG_QUERY, ssoProviderCurrentAuthorityViolations, SSO_PROVIDER_CURRENT_GUARD } from './sso-provider-current-authority'
+import { assertCompanionPhysicalGuardInstalled, assertPhysicalGuardCompanionOwners, inspectPhysicalGuards } from './physical-guard-catalog'
 import { fenceSsoProvider } from '../../lib/sso/provider-current'
 import type { RLSTx } from '../../lib/db/with-rls-context'
 let db: PGlite, k: ReturnType<typeof kit>
@@ -75,6 +76,34 @@ it('rolls back only exact owned source, preserves provider rows and reinstalls t
     expect((await db.query('SELECT * FROM public.sso_providers ORDER BY id')).rows).toEqual(before)
     await db.exec(compileSsoProviderCurrentAuthoritySql())
     expect(await inspect()).toEqual([])
+  })
+})
+it('requires one exact registered creation owner while retaining the independent physical descriptor', () => {
+  const owner={id:'sso-provider-current',source:SSO_PROVIDER_CURRENT_GUARD.source,kind:'FUNCTIONS'}
+  expect(()=>assertPhysicalGuardCompanionOwners([SSO_PROVIDER_CURRENT_GUARD],[owner])).not.toThrow()
+  for(const owners of [[],[owner,owner],[{...owner,id:'unknown'}],[{...owner,source:'unowned.ts'}],[{...owner,kind:'POLICY_ONLY'}]])
+    expect(()=>assertPhysicalGuardCompanionOwners([SSO_PROVIDER_CURRENT_GUARD],owners)).toThrow('COMPANION_OWNER_REQUIRED')
+  expect(()=>assertPhysicalGuardCompanionOwners([{...SSO_PROVIDER_CURRENT_GUARD,securityCompanionId:''}],[owner])).toThrow('COMPANION_OWNER_REQUIRED')
+  expect(SSO_PROVIDER_CURRENT_GUARD.functions).toHaveLength(1)
+  expect(SSO_PROVIDER_CURRENT_GUARD.triggers).toHaveLength(1)
+})
+it('lets only the strict companion create its fence and refuses missing or drifted post-install source without repair', async () => {
+  await k.asAdmin(async()=>{
+    await db.exec('BEGIN')
+    const snapshot=()=>inspectPhysicalGuards(SSO_PROVIDER_CURRENT_GUARD,async sql=>(await db.query<Record<string,unknown>>(sql)).rows)
+    try{
+      await db.exec(compileSsoProviderCurrentAuthorityRollbackSql())
+      const missing=await snapshot()
+      expect(()=>assertCompanionPhysicalGuardInstalled(SSO_PROVIDER_CURRENT_GUARD,missing)).toThrow('COMPANION_PHYSICAL_GUARD_NOT_INSTALLED')
+      expect((await db.query("SELECT to_regprocedure('public.ue_sso_provider_current_fence()') IS NULL AS absent")).rows).toEqual([{absent:true}])
+      await db.exec(compileSsoProviderCurrentAuthoritySql())
+      const installed=await snapshot()
+      expect(()=>assertCompanionPhysicalGuardInstalled(SSO_PROVIDER_CURRENT_GUARD,installed)).not.toThrow()
+      await db.exec('ALTER TABLE public.sso_providers DISABLE TRIGGER ue_sso_provider_current_change')
+      const drift=await snapshot()
+      expect(()=>assertCompanionPhysicalGuardInstalled(SSO_PROVIDER_CURRENT_GUARD,drift)).toThrow()
+      expect((await db.query("SELECT tgenabled FROM pg_trigger WHERE tgrelid='public.sso_providers'::regclass AND tgname='ue_sso_provider_current_change'")).rows).toEqual([{tgenabled:'D'}])
+    }finally{await db.exec('ROLLBACK')}
   })
 })
 if (process.env.UE_AUTHORITY_KERNEL_NATIVE === '1') {

@@ -7,7 +7,7 @@ import { CASE_SCOPE_PHYSICAL_GUARDS } from '../../db/auth/case-scope-physical-gu
 import { AUTHORITY_ISSUER_GUARDS } from '../../db/auth/authority-issuer-guards'
 import { REWARD_NOMINATION_GUARDS } from '../../db/auth/reward-nomination-guards'
 import { AUDIT_AUTHOR_GUARDS } from '../../db/auth/audit-author-guards'
-import { inspectPhysicalGuards, planPhysicalGuards } from '../../db/auth/physical-guard-catalog'
+import { inspectPhysicalGuards, planPhysicalGuards, assertPhysicalGuardCompanionOwners, assertCompanionPhysicalGuardInstalled } from '../../db/auth/physical-guard-catalog'
 import assert from 'node:assert/strict'
 import pg from 'pg'
 import { hash, quote, type V2Plan } from './source'
@@ -249,7 +249,11 @@ export async function createCurrentState(
       source: 'apps/union-eyes/db/auth/messaging-physical-guards.ts',
       sourceDigest: producerBytes('apps/union-eyes/db/auth/messaging-physical-guards.ts'),
     })
-  for (const contract of currentEnterpriseWorkflowGuards(plan.tables)) {
+  const enterpriseGuards = currentEnterpriseWorkflowGuards(plan.tables)
+  const securityCompanions = plan.authExecution ? registeredSecurityCompanions(plan.tables) : []
+  assertPhysicalGuardCompanionOwners(enterpriseGuards, securityCompanions)
+  for (const contract of enterpriseGuards) {
+    if (contract.securityCompanionId !== undefined) continue
     const guards = planPhysicalGuards(
       contract,
       await inspectPhysicalGuards(contract, async (sql) => (await client.query(sql)).rows),
@@ -284,7 +288,7 @@ export async function createCurrentState(
   if (plan.authExecution) {
     if (options.profile !== 'PREPROVISIONED_NON_SUPERUSER') await client.query('RESET ROLE')
     const programmes:string[]=[]
-    for(const companion of registeredSecurityCompanions(plan.tables)){
+    for(const companion of securityCompanions){
       if(companion.id!=='external-packet'){programmes.push(companion.compile());continue}
       const restricted=options.profile==='PREPROVISIONED_NON_SUPERUSER'
       const database=(await client.query<{database:string}>('SELECT current_database() AS database')).rows[0].database
@@ -306,6 +310,10 @@ export async function createCurrentState(
     await execute(installerProducer('CANONICAL_AUTH_COMPANIONS',programmes.join('\n')))
     await client.query('SET LOCAL ROLE ue_v2_owner')
   }
+  // The companion's strict source compiler owns creation. This second,
+  // independent physical contract may verify only; missing/drift never repairs.
+  for (const contract of enterpriseGuards.filter(contract => contract.securityCompanionId !== undefined))
+    assertCompanionPhysicalGuardInstalled(contract, await inspectPhysicalGuards(contract, async sql => (await client.query(sql)).rows))
   if (plan.authExecution && plan.tables.some(table => table.name === 'claim_status_transitions')) {
     const contract = CASE_PRIMARY_DOMAIN_GUARDS
     const guards = planPhysicalGuards(contract, await inspectPhysicalGuards(contract, async sql => (await client.query(sql)).rows))

@@ -14,7 +14,7 @@ import { CASE_PRIMARY_DOMAIN_GUARDS } from '../../../apps/union-eyes/db/auth/cas
 import { AUTHORITY_PHYSICAL_GUARDS } from '../../../apps/union-eyes/db/auth/authority-physical-guards'
 import { CASE_SCOPE_PHYSICAL_GUARDS } from '../../../apps/union-eyes/db/auth/case-scope-physical-guards'
 import { AUTHORITY_ISSUER_GUARDS } from '../../../apps/union-eyes/db/auth/authority-issuer-guards'
-import { compileGuardFunction } from '../../../apps/union-eyes/db/auth/physical-guard-catalog'
+import { compileGuardFunction, assertPhysicalGuardCompanionOwners } from '../../../apps/union-eyes/db/auth/physical-guard-catalog'
 import { BUSINESS_SESSION_POLICY, BUSINESS_SESSION_CATALOG_PREDICATE } from '../../../apps/union-eyes/db/auth/business-session-policy'
 import { parseSql } from '../../../apps/union-eyes/scripts/lib/sql-census/parse'
 import { projectCurrentCompilerSecurity } from './union-eyes-current-security-contract'
@@ -41,12 +41,16 @@ export function loadCurrentSecurityPlan(root: string): V2Plan {
 
 /** Same source producers as canonical V2; no historical SQL is replayed here. */
 export function currentSecurityPrograms(plan: V2Plan, options: { postgresMajor?: CanonicalPostgresMajor } = {}) {
+  const companions = registeredSecurityCompanions(plan.tables)
+  const enterpriseGuards = currentEnterpriseWorkflowGuards(plan.tables)
+  assertPhysicalGuardCompanionOwners(enterpriseGuards, companions)
+  const physicalCreationGuards = enterpriseGuards.filter(contract => contract.securityCompanionId === undefined)
   return {
     auth: [compileAuthBootstrapSql({ rolesPreprovisioned: true, ...options }), compileAuthorityMembershipReaderSql(), compileExternalReadPrerequisiteGrantsSql('auth')],
     framework: compileFrameworkSql(plan, { rolesPreprovisioned: true, ...options }),
-    companions: registeredSecurityCompanions(plan.tables).map(companion => companion.compile()),
-    guardFunctions: [...CURRENT_CASE_GUARDS, ...currentEnterpriseWorkflowGuards(plan.tables)].flatMap(contract => contract.functions.flatMap(compileGuardFunction)),
-    preCompanionGuards: [AUTHORITY_PHYSICAL_GUARDS, CASE_SCOPE_PHYSICAL_GUARDS, AUTHORITY_ISSUER_GUARDS, ...currentEnterpriseWorkflowGuards(plan.tables)].flatMap(contract => contract.functions.flatMap(compileGuardFunction)),
+    companions: companions.map(companion => companion.compile()),
+    guardFunctions: [...CURRENT_CASE_GUARDS, ...physicalCreationGuards].flatMap(contract => contract.functions.flatMap(compileGuardFunction)),
+    preCompanionGuards: [AUTHORITY_PHYSICAL_GUARDS, CASE_SCOPE_PHYSICAL_GUARDS, AUTHORITY_ISSUER_GUARDS, ...physicalCreationGuards].flatMap(contract => contract.functions.flatMap(compileGuardFunction)),
     postCompanionGuards: [CASE_PRIMARY_DOMAIN_GUARDS, REWARD_NOMINATION_GUARDS, AUDIT_AUTHOR_GUARDS].flatMap(contract => contract.functions.flatMap(compileGuardFunction)),
     messaging: compileMessagingPhysicalGuards(plan.tables),
     externalRead: {
