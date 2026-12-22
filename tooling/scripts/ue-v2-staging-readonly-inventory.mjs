@@ -2,7 +2,7 @@
  * Read-only Union Eyes V2 staging control-plane inventory.
  *
  * The command list is closed. Live execution is refused unless the GitHub
- * Actions environment is the manual dispatch of anungis437/nzila-os on main.
+ * Actions environment is the manual dispatch of anungisa/nzila-os on main.
  * This module never opens SQL and never calls a mutating Azure command.
  */
 import { execFileSync } from 'node:child_process'
@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
-export const REPOSITORY = 'anungis437/nzila-os'
+export const REPOSITORY = 'anungisa/nzila-os'
 export const DEFAULT_REF = 'refs/heads/main'
 export const SUBSCRIPTION_ID = 'd562ba7f-d891-4504-a489-10917c0ebaaf'
 export const TENANT_ID = 'cc15259a-d2bf-421f-8e44-dccf8dc6232a'
