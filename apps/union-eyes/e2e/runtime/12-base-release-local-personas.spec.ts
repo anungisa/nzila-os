@@ -9,6 +9,7 @@ import { canAccessDashboardPath, getDashboardExperience } from '../../lib/dashbo
 import { caseSurfaceForRoles } from '../../lib/cases/case-role-access'
 import { ownedRuntimeOperatorUrl } from '../../scripts/runtime/fixture-auth'
 import { inspectCanonicalFiling } from '../../scripts/runtime/db-inspect'
+import { requireCommittedFilingProof } from '../../scripts/runtime/filing-proof-evidence'
 import { registerOptionalCookieRejection } from '../helpers/auth'
 import { loginRuntimePage, runtimeRequestAs } from '../helpers/runtime-auth'
 
@@ -38,7 +39,7 @@ test.describe('base-release local roles: real self-filing and boundaries', () =>
           form.locator('button[type="submit"]').click(),
         ])
         expect(submitted.status()).toBe(201)
-        const receipt = await submitted.json() as { claimId: string; claimNumber: string }
+        const receipt = await submitted.json()
         expect(receipt.claimId).toMatch(/^[0-9a-f-]{36}$/i)
         expect(receipt.claimNumber).toBeTruthy()
         const memberView = caseSurfaceForRoles([person.role]) === 'member'
@@ -49,7 +50,8 @@ test.describe('base-release local roles: real self-filing and boundaries', () =>
 
         const persisted = await inspectCanonicalFiling(receipt.claimId, person.orgId)
         expect(persisted.claim).toMatchObject({ member_id: person.userId, organization_id: person.orgId, status: 'submitted' })
-        expect(persisted.canonicalProofs.some(p => p.proof_storage && p.seal_hash && p.signature)).toBe(true)
+        requireCommittedFilingProof(receipt, persisted.canonicalIntakeProof,
+          { claimId: receipt.claimId, organizationId: person.orgId, actorId: person.userId })
 
         if (memberView) {
           const ownCases = page.locator(`nav a[href="/${locale}/dashboard/claims"]:visible`).first()

@@ -13,7 +13,7 @@ import type { V2Plan } from '../../apps/union-eyes/scripts/bootstrap-v2/source'
 import type { TableGeometry } from './lib/union-eyes-table-geometry'
 const require = createRequire(import.meta.url)
 const { assertCurrentSourceCommitments } = require('../../apps/union-eyes/scripts/bootstrap-v2/source') as typeof import('../../apps/union-eyes/scripts/bootstrap-v2/source')
-const { catalogDigest, connectLocalV2, createCurrentState, inspectCatalog } = require('../../apps/union-eyes/scripts/bootstrap-v2/installer') as typeof import('../../apps/union-eyes/scripts/bootstrap-v2/installer')
+const { assertLocalTarget, catalogDigest, connectLocalV2, createCurrentState, inspectCatalog } = require('../../apps/union-eyes/scripts/bootstrap-v2/installer') as typeof import('../../apps/union-eyes/scripts/bootstrap-v2/installer')
 const { compileMinimumRoleProvisioningSql } = require('../../apps/union-eyes/scripts/bootstrap-v2/minimum-installer') as typeof import('../../apps/union-eyes/scripts/bootstrap-v2/minimum-installer')
 const { nativePostgres16Image } = require('../../apps/union-eyes/scripts/bootstrap-v2/native-postgres-image') as typeof import('../../apps/union-eyes/scripts/bootstrap-v2/native-postgres-image')
 const { INSTALLER_OWNER_CONTEXT_QUERY } = require('../../apps/union-eyes/db/auth/installer-owner-context') as typeof import('../../apps/union-eyes/db/auth/installer-owner-context')
@@ -54,7 +54,7 @@ async function main() {
   const prior = new Map(four.map(relative => [relative, readFileSync(path.join(root, relative))]))
   mkdirSync(output, { mode: 0o700 }); json(path.join(output, 'capacity-before.json'), capacity)
   const token = randomBytes(24).toString('hex'), owner = randomUUID(), name = 'ue-source-authoring-' + randomUUID()
-  const image = nativePostgres16Image(), mission = 'UE_STEP2_SOURCE_AUTHORING', database = 'ue_v2_source_authoring'
+  const image = nativePostgres16Image(), mission = 'UE_STEP2_SOURCE_AUTHORING', database = 'ue_v2_clean_source_authoring'
   let containerId: string | undefined, client: pg.Client | undefined, admin: pg.Client | undefined
   const started = Date.now()
   let sourceProducerId: string | undefined, stage = 'fresh-container'
@@ -72,6 +72,7 @@ async function main() {
     assert.ok(ports?.length === 1 && ports[0].HostIp === '127.0.0.1')
     const port = Number(ports[0].HostPort); assert.ok(Number.isSafeInteger(port) && port > 1024)
     const connection = { host: '127.0.0.1', port, user: 'postgres', password: token, connectionTimeoutMillis: 10000, query_timeout: 180000 }
+    assertLocalTarget({ ...connection, database })
     const deadline = Date.now() + 120000
     for (;;) {
       const attempt = new pg.Client({ ...connection, database: 'postgres' })
@@ -82,7 +83,7 @@ async function main() {
     assert.equal((await admin.query("SELECT default_version FROM pg_available_extensions WHERE name='vector'")).rows[0]?.default_version, '0.8.1')
     stage = 'minimum-source-roles'
     await admin.query(compileMinimumRoleProvisioningSql({ postgresMajor: 16 }))
-    await admin.query('CREATE DATABASE ue_v2_source_authoring OWNER ue_v2_owner TEMPLATE template0')
+    await admin.query('CREATE DATABASE ue_v2_clean_source_authoring OWNER ue_v2_owner TEMPLATE template0')
     client = await connectLocalV2({ ...connection, database })
     await client.query('BEGIN')
     stage = 'actual-source-constructor'

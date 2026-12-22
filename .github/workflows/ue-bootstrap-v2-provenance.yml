@@ -393,9 +393,11 @@ jobs:
             ${{ runner.temp }}/ue-current-source-artifacts/predecessor-source-first/complete-predecessor-source-authoring-receipt.json
             ${{ runner.temp }}/ue-current-source-artifacts/predecessor-source-first/complete-predecessor-source-authoring-failure.json
             ${{ runner.temp }}/ue-current-source-artifacts/predecessor-source-first/complete-predecessor-owned-cleanup.json
+            ${{ runner.temp }}/ue-current-source-artifacts/predecessor-source-first/managed-complete-predecessor-table-geometry-contract.json
             ${{ runner.temp }}/ue-current-source-artifacts/predecessor-source-second/complete-predecessor-source-authoring-receipt.json
             ${{ runner.temp }}/ue-current-source-artifacts/predecessor-source-second/complete-predecessor-source-authoring-failure.json
             ${{ runner.temp }}/ue-current-source-artifacts/predecessor-source-second/complete-predecessor-owned-cleanup.json
+            ${{ runner.temp }}/ue-current-source-artifacts/predecessor-source-second/managed-complete-predecessor-table-geometry-contract.json
             ${{ runner.temp }}/ue-current-source-artifacts/native-source-first/source-authoring-receipt.json
             ${{ runner.temp }}/ue-current-source-artifacts/native-source-first/source-authoring-failure.json
             ${{ runner.temp }}/ue-current-source-artifacts/native-source-first/owned-cleanup.json

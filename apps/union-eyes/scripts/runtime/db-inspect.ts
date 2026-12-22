@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { ownedRuntimeOperatorUrl, runtimeFixtureAuthPath } from './fixture-auth'
 import pg from 'pg'
+import { CANONICAL_FILING_PROOF_QUERY, verifiedCanonicalFilingIdentity, type CanonicalFilingProofIdentity, type CanonicalFilingProofRow } from './filing-proof-evidence'
 
 /**
  * Persistence inspection for runtime acceptance: reads the application and platform databases directly, outside the
@@ -22,12 +23,14 @@ export interface FilingEvidence {
     seal_hash: string | null
     signature: string | null
   }>
+  canonicalIntakeProof: CanonicalFilingProofIdentity | null
 }
 
 export async function inspectFiling(
   claimId: string,
   organizationId: string,
 ): Promise<FilingEvidence> {
+  if (process.env.UE_CANONICAL_BOOTSTRAP_V2 === '1') return { ...await inspectCanonicalFiling(claimId, organizationId), audit: [] }
   const appUrl = ownedRuntimeOperatorUrl()
   const platformUrl = process.env.PLATFORM_DATABASE_URL
   if (!appUrl || !platformUrl)
@@ -52,11 +55,11 @@ export async function inspectFiling(
       await app.query(
         `SELECT details->>'proofStorage' AS proof_storage, details->'narRecord'->'seal'->>'hash' AS seal_hash,
                 details->'narRecord'->'seal'->>'signature' AS signature
-           FROM public.audit_logs WHERE organization_id = $1 AND action = 'nar.decision.proof' AND details::text LIKE $2`,
-        [organizationId, `%${claimId}%`],
+           FROM public.audit_logs WHERE organization_id = $1 AND resource_id=$2 AND action = 'nar.decision.proof'`,
+        [organizationId, claimId],
       )
     ).rows
-    return { claim, audit, canonicalProofs }
+    return { claim, audit, canonicalProofs, canonicalIntakeProof: null }
   } finally {
     await app.end()
     await platform.end()
@@ -77,19 +80,16 @@ async function withApp<T>(work: (client: pg.Client) => Promise<T>): Promise<T> {
 /** Current canonical stack only: inspect committed case ownership and sealed
  * decision proof through the guarded owned-fixture operator, not a legacy
  * platform database or an application credential without request context. */
-export async function inspectCanonicalFiling(claimId: string, organizationId: string): Promise<Pick<FilingEvidence, 'claim' | 'canonicalProofs'>> {
+export async function inspectCanonicalFiling(claimId: string, organizationId: string): Promise<Pick<FilingEvidence, 'claim' | 'canonicalProofs' | 'canonicalIntakeProof'>> {
   return withApp(async db => {
     const claim = (await db.query(
       'SELECT status,member_id,organization_id FROM public.claims WHERE claim_id=$1 AND organization_id=$2',
       [claimId, organizationId],
     )).rows[0]
-    const canonicalProofs = (await db.query(
-      `SELECT details->>'proofStorage' AS proof_storage,details->'narRecord'->'seal'->>'hash' AS seal_hash,
-              details->'narRecord'->'seal'->>'signature' AS signature
-         FROM public.audit_logs WHERE organization_id=$1 AND action='nar.decision.proof' AND details::text LIKE $2`,
-      [organizationId, `%${claimId}%`],
-    )).rows
-    return { claim, canonicalProofs }
+    const rows = (await db.query<CanonicalFilingProofRow>(CANONICAL_FILING_PROOF_QUERY, [organizationId, claimId])).rows
+    const canonicalIntakeProof = await verifiedCanonicalFilingIdentity(rows, { organizationId, claimId })
+    const canonicalProofs = rows.map(row => ({ proof_storage: row.proofStorage, seal_hash: row.record?.seal?.hash ?? null, signature: row.record?.seal?.signature ?? null }))
+    return { claim, canonicalProofs, canonicalIntakeProof }
   })
 }
 

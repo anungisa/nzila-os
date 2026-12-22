@@ -63,8 +63,8 @@ test('zero collection and global setup errors cannot turn into a passing closed 
 
 test('an exited runner with inherited descendant pipes reaches a bounded unverified failure without stale group signaling',async()=>{
  const directory=temporary(),started=Date.now()
- try{const result=await capturePrivateC01Child({command:process.execPath,args:['-e',`require('node:child_process').spawn(process.execPath,['-e','setTimeout(()=>{},1500)'],{stdio:'inherit'});process.exit(0)`],cwd:C01_ROOT,env:environment,directory,timeoutMs:100})
-  assert.ok(Date.now()-started<1000);assert.equal(result.timedOut,true);assert.equal(result.cleanupUnverified,true);assert.equal(result.reaped,false)
+ try{const result=await capturePrivateC01Child({command:process.execPath,args:['-e',`require('node:child_process').spawn(process.execPath,['-e','setTimeout(()=>{},1500)'],{stdio:'inherit'});process.exit(0)`],cwd:C01_ROOT,env:environment,directory,timeoutMs:500})
+  assert.ok(Date.now()-started<1400);assert.equal(result.timedOut,true);assert.equal(result.cleanupUnverified,true);assert.equal(result.reaped,false)
  }finally{rmSync(directory,{recursive:true,force:true})}
 })
 

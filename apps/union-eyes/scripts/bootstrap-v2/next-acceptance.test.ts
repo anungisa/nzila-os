@@ -586,3 +586,14 @@ it('registers an issued credential after earlier split raw writes and redacts ev
  expect(sanitizer.redact(issued)).toBe('[REDACTED]');expect(sanitizer.countPersistedSecrets(issued)).toBe(1)
  expect(JSON.stringify(raw.evidence())).not.toContain(issued)
 })
+
+
+it('withholds malformed or token-bearing audit-marker errors and drops arbitrary extra marker fields',()=>{
+ const canary='undiscovered-issued-bearer-must-never-reach-public-errors'
+ for(const raw of ['{"target":"'+canary+'" invalid',JSON.stringify({pid:2,transport:'TCP',targetDigest:canary,targetClass:'LOOPBACK',port:3002,allowed:true})]){
+  try{observedNetworkEvents('UE_V2_NETWORK_AUDIT:'+raw+'\n');throw Error('EXPECTED_REFUSAL')}
+  catch(error){expect((error as Error).message).toBe('NETWORK_OBSERVATION_DECODE_OR_VALIDATION_FAILED');expect(String(error)).not.toContain(canary)}
+ }
+ const rows=observedNetworkEvents('UE_V2_NETWORK_AUDIT:'+JSON.stringify({pid:2,transport:'TCP',targetDigest:'b'.repeat(64),targetClass:'LOOPBACK',port:3002,allowed:true,rawCredential:canary})+'\n')
+ expect(JSON.stringify(rows)).not.toContain(canary);expect(rows).toHaveLength(1)
+})

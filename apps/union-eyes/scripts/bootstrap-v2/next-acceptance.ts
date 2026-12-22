@@ -185,7 +185,7 @@ export function syntheticNextEnvironment(
 }
 
 export function observedNetworkEvents(output: string) {
-  return [...output.matchAll(/^UE_V2_NETWORK_AUDIT:(\{[^\r\n]*\})$/gm)].map((match) => {
+  try { return [...output.matchAll(/^UE_V2_NETWORK_AUDIT:([^\r\n]*)$/gm)].map((match) => {
     const event: unknown = JSON.parse(match[1])
     assert.ok(event && typeof event === 'object')
     const entry = event as Record<string, unknown>
@@ -198,6 +198,7 @@ export function observedNetworkEvents(output: string) {
     assert.ok(entry.port===null||Number.isInteger(entry.port))
     return {pid:entry.pid,transport:entry.transport,targetDigest:entry.targetDigest,targetClass:entry.targetClass,port:entry.port,allowed:entry.allowed}
   })
+  } catch { throw Error('NETWORK_OBSERVATION_DECODE_OR_VALIDATION_FAILED') }
 }
 
 export function environmentClassifications(env: NodeJS.ProcessEnv) {
@@ -493,7 +494,13 @@ export async function runNextAcceptance() {
     }
     const verifyBoundary = () => {
       const loaded = [...output.matchAll(/^UE_V2_BOUNDARY_LOADED:(\{[^\r\n]*\})$/gm)].map(
-        (match) => JSON.parse(match[1]) as { pid: number; sourceDigest: string },
+        (match) => {
+          const entry = JSON.parse(match[1]) as {pid:number;sourceDigest:string;ownedPorts:number[]}
+          assert.ok(Number.isInteger(entry.pid) && entry.pid > 1, 'BOUNDARY_PID_REQUIRED')
+          assert.match(entry.sourceDigest, /^[a-f0-9]{64}$/)
+          assert.ok(Array.isArray(entry.ownedPorts) && entry.ownedPorts.every(port => Number.isInteger(port) && port > 1024 && port <= 65535), 'BOUNDARY_PORTS_REQUIRED')
+          return {pid:entry.pid,sourceDigest:entry.sourceDigest,ownedPorts:entry.ownedPorts}
+        },
       )
       assert.ok(
         loaded.some(
@@ -624,8 +631,8 @@ export async function runNextAcceptance() {
     let authClientsClosed = false
     try {
       await stop(child)
-    } catch (error) {
-      failures.push(String(error))
+    } catch {
+      failures.push('OWNED_NEXT_STOP_FAILED')
     }
     const inspected = rawOutputPhases.map(({ inspector, ...identity }) => ({ ...identity, ...inspector.evidence() }))
     const rawLogsPassed = JSON.stringify(inspected.map(row => row.phase)) === JSON.stringify(['BUILD', 'SERVER'])
@@ -634,7 +641,7 @@ export async function runNextAcceptance() {
         && (row.phase !== 'SERVER' || row.dynamicCredentialValues > 0))
     result.serverOutputPublication='WITHHELD_RAW_TEXT_COUNTS_AND_DIGESTS_ONLY'
     result.rawOutputInspection = { version: 'UE_RAW_OUTPUT_INSPECTION/1', scope: 'OWNED_NEXT_CHILD_STDOUT_STDERR_BEFORE_REDACTION',
-      status: rawLogsPassed ? 'PASS' : 'FAIL_OR_INCOMPLETE', transformedBeforeInspection: false, allObservedBytesScanned: true,
+      status: rawLogsPassed ? 'PASS' : 'FAIL_OR_INCOMPLETE', transformedBeforeInspection: false, allObservedBytesScanned: inspected.every(row => row.allHistoricalBytesRetained && !row.overflow),
       phases: inspected, limitations: ['Known actual synthetic fixture credentials and two confidential request values only.',
         'Does not attest absence of every partial private prefix from transient progress files.',
         'Observed dynamically issued challenge/session values are included; unknown secrets, other served processes, third-party logs and deployed residency are not asserted.'] }
@@ -659,9 +666,9 @@ export async function runNextAcceptance() {
           .filter(({ event }) => event.allowed === true && event.targetClass !== 'LOOPBACK')
           .map(({ event }) => event.targetDigest),
       ).size
-    } catch (error) {
+    } catch {
       result.externalConnectionTargets = 'NOT_OBSERVED'
-      failures.push(`Network observation decoding failed: ${String(error)}`)
+      failures.push('NETWORK_OBSERVATION_DECODE_OR_VALIDATION_FAILED')
     }
     result.networkProofLimitations = [
       'Node transport observations do not qualify native binaries or arbitrary child executables.',
@@ -670,27 +677,27 @@ export async function runNextAcceptance() {
     try {
       result.vaultObservations = vault?.observations
       result.vaultCleanup = await vault?.dispose()
-    } catch (error) {
-      failures.push(String(error))
+    } catch {
+      failures.push('OWNED_VAULT_FINALIZATION_FAILED')
     }
     try {
       result.redisCleanup = await redis?.dispose()
-    } catch (error) {
-      failures.push(String(error))
+    } catch {
+      failures.push('OWNED_REDIS_FINALIZATION_FAILED')
     }
     try {
       await closeAuthClients()
       authClientsClosed = true
-    } catch (error) {
-      failures.push(String(error))
+    } catch {
+      failures.push('OWNED_AUTH_CLIENT_CLOSE_FAILED')
     }
     try {
       if (fixture) {
         await fixture.dispose()
         databaseRemoved = true
       }
-    } catch (error) {
-      failures.push(String(error))
+    } catch {
+      failures.push('OWNED_DATABASE_REMOVAL_FAILED')
     }
     try {
       if (output) {
@@ -700,18 +707,18 @@ export async function runNextAcceptance() {
         writeFileSync(progress, sanitized)
         result.processProgressLog = { path: path.relative(root, progress), sha256: hash(sanitized), phase }
       }
-    } catch (error) {
-      failures.push(String(error))
+    } catch {
+      failures.push('SAFE_PROGRESS_PERSISTENCE_FAILED')
     }
     try {
       rmSync(snapshot, { recursive: true, force: true })
-    } catch (error) {
-      failures.push(String(error))
+    } catch {
+      failures.push('OWNED_SNAPSHOT_REMOVAL_FAILED')
     }
     try {
       rmSync(statePath, { recursive: true, force: true })
-    } catch (error) {
-      failures.push(String(error))
+    } catch {
+      failures.push('OWNED_STATE_REMOVAL_FAILED')
     }
     result.cleanup = {
       ownedServerExited: !child || child.exitCode !== null || child.signalCode !== null,

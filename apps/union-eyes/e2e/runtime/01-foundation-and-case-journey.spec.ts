@@ -13,6 +13,7 @@ import { test, expect, request as pwRequest, type APIRequestContext } from '@pla
 import { mkdir, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
+import { requireCommittedFilingProof, requireUnchangedFilingProof, type CanonicalFilingProofIdentity } from '../../scripts/runtime/filing-proof-evidence'
 import {
   ageQaCase,
   countGrievances,
@@ -244,6 +245,7 @@ test.describe('journey A: member files, authority decides who can see it', () =>
   const title = `Runtime acceptance ${Date.now()}`
   let caseId = ''
   let claimNumber = ''
+  let canonicalProof: CanonicalFilingProofIdentity | null = null
 
   test('the member files an intake through the real route and it persists with a sealed audit proof', async ({}, testInfo) => {
     test.skip(apiOnly(testInfo), 'API journey: runs once, at desktop')
@@ -267,14 +269,18 @@ test.describe('journey A: member files, authority decides who can see it', () =>
     // This ignored local QA state contains identifiers only; it is not a release qualification artifact.
     expect(caseId).toMatch(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i)
     expect(claimNumber).toMatch(/\S/)
+    expect(body.status).toBe('submitted')
+    if (process.env.UE_CANONICAL_BOOTSTRAP_V2 === '1') {
+      const persisted = await inspectFiling(caseId, PRIMARY)
+      canonicalProof = requireCommittedFilingProof(body, persisted.canonicalIntakeProof,
+        { claimId: caseId, organizationId: PRIMARY, actorId: UE_TEST_USERS.memberPrimary.userId })
+    }
     await mkdir(STATE_DIR, { recursive: true })
     await writeFile(
       join(STATE_DIR, 'journey-a-state.json'),
-      JSON.stringify({ caseId, claimNumber, title }),
+      JSON.stringify({ caseId, claimNumber, title, canonicalProof }),
       { mode: 0o600 },
     )
-    expect(body.status).toBe('submitted')
-    expect(body.decision.proof, 'the intake decision carries a sealed proof').toBeTruthy()
   })
 
   test('the filing is in the database and in the platform audit chain (the sandbox store is honest about not being immutable)', async ({}, testInfo) => {
@@ -283,20 +289,16 @@ test.describe('journey A: member files, authority decides who can see it', () =>
       !process.env.DATABASE_URL || !process.env.PLATFORM_DATABASE_URL,
       'needs DATABASE_URL and PLATFORM_DATABASE_URL to inspect persistence',
     )
-    const { claim, audit, canonicalProofs } = await inspectFiling(caseId, PRIMARY)
+    const { claim, audit, canonicalIntakeProof } = await inspectFiling(caseId, PRIMARY)
     expect(claim).toMatchObject({
       status: 'submitted',
       member_id: UE_TEST_USERS.memberPrimary.userId,
       organization_id: PRIMARY,
     })
     if (process.env.UE_CANONICAL_BOOTSTRAP_V2 === '1') {
-      // V2 seals the decision proof in the canonical tenant audit chain, in the filing's own transaction; no WORM claim is made.
-      expect(canonicalProofs.length).toBeGreaterThan(0)
-      for (const proof of canonicalProofs) {
-        expect(proof.proof_storage).toBe('canonical_append_only_audit_log')
-        expect(proof.seal_hash).toMatch(/^[a-f0-9]{64}$/)
-        expect(proof.signature).toBeTruthy()
-      }
+      // Re-read the exact canonical record and verify its seal, actor and all
+      // content against the first committed response; no WORM claim is made.
+      requireUnchangedFilingProof(canonicalIntakeProof, canonicalProof)
     } else {
       expect(audit.length).toBeGreaterThan(0)
       for (const record of audit)
@@ -366,9 +368,12 @@ test.describe('journey A: member files, authority decides who can see it', () =>
 
     const member = await as(UE_TEST_USERS.memberPrimary.userId, PRIMARY)
     const memberView = await member.get(`/api/cases/${seeded}/notes`)
-    expect(memberView.status()).toBeLessThan(500)
-    expect(await memberView.text()).not.toContain(secret)
+    expect(memberView.status()).toBe(200)
+    const memberNotes = await memberView.json()
+    expect(memberNotes.caseId).toBe(seeded);expect(Array.isArray(memberNotes.notes)).toBe(true)
+    expect(JSON.stringify(memberNotes)).not.toContain(secret)
     const stewardView = await steward.get(`/api/cases/${seeded}/notes`)
+    expect(stewardView.status()).toBe(200)
     expect(await stewardView.text()).toContain(secret)
   })
 
@@ -509,7 +514,11 @@ test.describe('journey A: member files, authority decides who can see it', () =>
 
     const timeline = await (await steward.get(`/api/cases/${seeded}/timeline`)).text()
     expect(timeline).toContain('under_review')
-    expect((await member.get(`/api/cases/${seeded}/timeline`)).status()).toBeLessThan(500)
+    const memberTimeline = await member.get(`/api/cases/${seeded}/timeline`)
+    expect(memberTimeline.status()).toBe(200)
+    const memberTimelineBody = await memberTimeline.json()
+    expect(memberTimelineBody.success).toBe(true)
+    expect(Array.isArray(memberTimelineBody.data?.data)).toBe(true)
   })
 
   test('a primary handler resolves and closes a matured claim atomically; early closure, nonprimary callers and failed audit write nothing', async ({}, testInfo) => {
