@@ -66,6 +66,7 @@ export function compileProofRecoveryStorageSql(): string {
       organization_id::text=nullif(current_setting('app.current_org_id',true),'')
       AND public.ue_decision_proof_recovery_actor(organization_id,decision_id,claim_id,nullif(current_setting('app.current_user_id',true),'')));`,
     `CREATE VIEW public.ue_decision_proof_recovery_inventory WITH (security_invoker=true,security_barrier=true) AS ${PROOF_RECOVERY_INVENTORY_SELECT};`,
+    `ALTER VIEW public.ue_decision_proof_recovery_inventory OWNER TO ue_v2_owner;`,
     `REVOKE ALL ON public.ue_decision_proof_recovery_inventory FROM PUBLIC,union_eyes_runtime,union_eyes_system;`,
     `GRANT SELECT ON public.ue_decision_proof_recovery_inventory TO union_eyes_runtime,union_eyes_system;`)
   return statements.join('\n')
