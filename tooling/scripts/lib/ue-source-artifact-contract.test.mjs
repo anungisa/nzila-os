@@ -168,6 +168,12 @@ test('managed planner diagnostics expose only fixed stages and actual tracked re
     }
     const many = { stack: 'Error\n' + Array.from({ length: 20 }, (_, i) => `    at source (${tracked}:${i + 1}:1)`).join('\n') }
     assert.equal(projectManagedSourceFailure('forward-bundle', many, { root, trackedFiles: ['source.ts'] }).sourceFrames.length, 3)
+    const refused = projectManagedSourceFailure('forward-bundle', { message: 'UE_UPGRADE_DDL_KIND_REFUSED:CommentStmt' }, { root, trackedFiles: [] })
+    assert.deepEqual(refused.refusal, { code: 'UNSUPPORTED_DDL_KIND', kind: 'CommentStmt' })
+    for (const message of [secret, 'UE_UPGRADE_DDL_KIND_REFUSED:' + secret, 'UE_UPGRADE_DDL_KIND_REFUSED:CommentStmt:' + secret]) {
+      const invalid = projectManagedSourceFailure('forward-bundle', { message }, { root, trackedFiles: [] })
+      assert.equal(invalid.refusal, undefined); assert.equal(JSON.stringify(invalid).includes(secret), false)
+    }
     const unsafe = { get stack() { throw Error(secret) } }
     assert.deepEqual(projectManagedSourceFailure('forward-bundle', unsafe, { root, trackedFiles: ['source.ts'] }).sourceFrames, [])
   } finally { rmSync(root, { recursive: true, force: true }) }
