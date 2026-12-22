@@ -7,6 +7,7 @@ import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync
 import path from 'node:path'
 import { COMPLETE_PREDECESSOR_SOURCE_PATH, CURRENT_SOURCE_ASSET_PATHS, SOURCE_ARTIFACT_PATHS, SOURCE_PLAN_PATH, assertSourceArtifactChanges, sourceArtifactReceipt } from './lib/ue-source-artifact-contract.mjs'
 import { requirePrivateQualificationEnvironment } from './lib/ue-private-qualification-environment.cjs'
+import { VIEW_CATALOG_QUERY } from './lib/union-eyes-view-catalog.mjs'
 
 requirePrivateQualificationEnvironment(process.env)
 const args = process.argv.slice(2)
@@ -51,6 +52,7 @@ const authorOriginalPredecessor = (id, directory) => {
   assert.equal(receipt.candidate, candidate); assert.equal(receipt.classification, 'ORIGINAL_SOURCE_CONSTRUCTION_ONLY_NOT_QUALIFICATION')
   for (const key of ['nativeQualificationClaimed', 'servedQualificationClaimed', 'providerQualificationClaimed']) assert.equal(receipt[key], false)
   assert.equal(receipt.acceptance, 'NOT_ASSERTED'); assert.equal(receipt.generatedSourcePath, COMPLETE_PREDECESSOR_SOURCE_PATH)
+  assert.deepEqual(receipt.originalViewAbsence, { querySha256: createHash('sha256').update(VIEW_CATALOG_QUERY).digest('hex'), count: 0, rows: [] })
   const cleanup = JSON.parse(readPrivate('complete-predecessor-owned-cleanup.json'))
   assert.equal(cleanup.exactContainerId, receipt.containerId); assert.equal(cleanup.ownedLabelsVerified, true); assert.equal(cleanup.removed, true)
   const bytes = readPrivate(path.basename(COMPLETE_PREDECESSOR_SOURCE_PATH))
@@ -69,12 +71,12 @@ run('collect-current-source-twice', app, ['scripts/bootstrap-v2/plan.ts', '--sel
 run('derive-current-prospective-sql', app, ['scripts/generate-followon-authority-source.ts', `--source-plan=${path.join(root, SOURCE_PLAN_PATH)}`])
 run('author-current-native-source-assets', root, ['tooling/scripts/derive-ue-current-native-source-assets.mts', '--out', path.join(out, 'native-source-first')])
 run('collect-current-native-source-commitments', app, ['scripts/bootstrap-v2/plan.ts', '--self-test'])
-run('author-current-managed-source-profile', root, ['tooling/scripts/derive-ue-managed-source-profile.mts', '--native-source', path.join(out, 'native-source-first'), '--baseline-binding', process.env.UE_V2_SOURCE_BASELINE_BINDING])
+run('author-current-managed-source-profile', root, ['tooling/scripts/derive-ue-managed-source-profile.mts', '--native-source', path.join(out, 'native-source-first'), '--baseline-binding', process.env.UE_V2_SOURCE_BASELINE_BINDING, '--predecessor-source', path.join(out, 'predecessor-source-first')])
 run('collect-all-current-source-commitments', app, ['scripts/bootstrap-v2/plan.ts', '--self-test'])
 const firstSourceAssets = CURRENT_SOURCE_ASSET_PATHS.map(relative => ({ path: relative, sha256: createHash('sha256').update(readFileSync(path.join(root, relative))).digest('hex') }))
 authorOriginalPredecessor('independently-reauthor-complete-original-predecessor-source', path.join(out, 'predecessor-source-second'))
 run('independently-reauthor-current-native-source-assets', root, ['tooling/scripts/derive-ue-current-native-source-assets.mts', '--out', path.join(out, 'native-source-second')])
-run('independently-reauthor-current-managed-source-profile', root, ['tooling/scripts/derive-ue-managed-source-profile.mts', '--native-source', path.join(out, 'native-source-second'), '--baseline-binding', process.env.UE_V2_SOURCE_BASELINE_BINDING])
+run('independently-reauthor-current-managed-source-profile', root, ['tooling/scripts/derive-ue-managed-source-profile.mts', '--native-source', path.join(out, 'native-source-second'), '--baseline-binding', process.env.UE_V2_SOURCE_BASELINE_BINDING, '--predecessor-source', path.join(out, 'predecessor-source-second')])
 for (const file of firstSourceAssets) if (createHash('sha256').update(readFileSync(path.join(root, file.path))).digest('hex') !== file.sha256)
   throw Error('Independent current native/managed source authoring is not deterministic: ' + file.path)
 run('verify-current-source-determinism-and-commitments', app, ['scripts/bootstrap-v2/plan.ts', '--self-test', '--check'])

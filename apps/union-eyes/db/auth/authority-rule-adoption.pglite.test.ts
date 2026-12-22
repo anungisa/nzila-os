@@ -18,6 +18,7 @@ import { applyPhysicalGuards, inspectPhysicalGuards, planPhysicalGuards, type Ph
 import { compileBusinessSessionPolicy } from './business-session-policy'
 import { auditAuthorityMutation } from '../../lib/authority/store/audit'
 import { compileAuthorityMembershipReaderSql } from '../../lib/authority/store/platform-identity'
+import { RETENTION_PRIMARY_EXECUTOR } from './retention-primary-roles'
 import { activeMembershipSource } from '../../lib/authority/store/active-membership-source'
 import { draftIssuanceRule, requestRuleAdoption, activateIssuanceRule, issueMandate, requestIssuanceApproval, acceptInstrument, changeMandate } from '../../lib/authority/store/lifecycle'
 import { recordApprovalDecision } from '../../lib/authority/store/mutations'
@@ -47,6 +48,9 @@ async function fixture(physicalContract: PhysicalGuardContract = AUTHORITY_PHYSI
     GRANT CREATE ON SCHEMA public TO ue_v2_owner;`)
   await pg.exec(compileSyntheticAuthFixtureSql())
   await pg.exec(compileAuthBootstrapSql())
+  // The current membership reader has this dedicated consumer; the component
+  // fixture provisions its role without adding a login or application membership.
+  await pg.exec(`CREATE ROLE ${RETENTION_PRIMARY_EXECUTOR} NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;`)
   await pg.exec(compileAuthorityMembershipReaderSql())
   await pg.exec(nativeCloneLoginSql({ ...configuration, database: 'postgres' }, 16))
   await pg.exec('SET ROLE ue_v2_owner')

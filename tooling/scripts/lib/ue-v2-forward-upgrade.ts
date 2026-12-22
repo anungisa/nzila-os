@@ -26,6 +26,7 @@ import { retainedAuditTarget, retainedAuditRetirement } from './ue-v2-retained-a
 import {preservingShapeSource,sourcePreservesChangedFacet,sourceAddedColumnStatement,sourceExistingColumnStatements,type PreservingShapeSource} from './ue-preserving-forward-shapes'
 import { INSTALLER_FUNCTION_OWNER_ROLES } from '../../../apps/union-eyes/scripts/bootstrap-v2/execution-roles'
 import { DECISION_COLUMNS_WITHOUT_DEFAULTS } from '../../../apps/union-eyes/scripts/bootstrap-v2/source'
+import { planProofRecoveryViewSections } from './ue-proof-recovery-view-source'
 
 export interface UpgradeObject {
   kind: string
@@ -794,6 +795,7 @@ export async function planCanonicalForwardUpgrade(input: {
     }
   }
   const sections = splitUpgradeDump(dump)
+  const sourceViewSections = await planProofRecoveryViewSections(before, after, sections)
   const separatelyDumpedChecks = new Set(
     sections
       .filter((s) => s.type === 'CONSTRAINT')
@@ -804,7 +806,14 @@ export async function planCanonicalForwardUpgrade(input: {
   )
   const acl: UpgradeStatement[] = []
   const deferredOwners: UpgradeStatement[] = []
-  for (const section of sections) {
+  for (const [sectionIndex, section] of sections.entries()) {
+    if (sourceViewSections.has(sectionIndex)) {
+      for (const statement of sourceViewSections.get(sectionIndex)!) {
+        if (statement.phase === 'target-acl') acl.push(statement)
+        else result.push(statement)
+      }
+      continue
+    }
     const parsed = await parseSql(section.sql)
     assert(parsed.ok, `UE_UPGRADE_SECTION_PARSE:${section.type}:${section.name}`)
     const { type, name, schema } = section

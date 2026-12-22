@@ -30086,5 +30086,39 @@
     }
   },
   "lastRegistryReconciledAt": "2026-11-30T18:29:51.573479+00:00",
-  "registryReconciliationBoundary": "Registry identity join only: original141baseline and frozen enterprise135denominator unchanged; source foundation is LIMITED, final candidate runtime unverified."
+  "registryReconciliationBoundary": "Registry identity join only: original141baseline and frozen enterprise135denominator unchanged; source foundation is LIMITED, final candidate runtime unverified.",
+  "prospectiveRegistrySourceObservations": [
+    {
+      "id": "UE-HISTORICAL-PROOF-CENSUS",
+      "title": "Durable historical proof discovery and retained reconciliation observations",
+      "classification": "PROSPECTIVE_SOURCE_ONLY_PENDING_SCOPE_RECONCILIATION",
+      "sourceState": "LIMITED",
+      "needsScopeResolution": true,
+      "currentSource": "apps/union-eyes/lib/reality/capability-registry.ts",
+      "sourceBoundary": "Historical discovery and retained observations confer no signing, enrollment, revocation or recovery authority; frozen Step2 proof obligations remain required and unqualified.",
+      "baseActionIds": [],
+      "frozenStep1ScopeNodes": 654,
+      "frozenStep2Requirements": 176,
+      "frozenScopeAmendmentApproved": false,
+      "frozenStep2ObligationExcluded": false,
+      "runtimeQualified": false,
+      "canonicalAcceptanceClaimed": false
+    },
+    {
+      "id": "UE-PROOF-OBLIGATION-RECOVERY",
+      "title": "Governed terminal proof recovery and operational reconciliation",
+      "classification": "PROSPECTIVE_SOURCE_ONLY_PENDING_SCOPE_RECONCILIATION",
+      "sourceState": "LIMITED",
+      "needsScopeResolution": true,
+      "currentSource": "apps/union-eyes/lib/reality/capability-registry.ts",
+      "sourceBoundary": "Governed recovery source does not amend frozen Step1 scope, authorize live recovery, or exclude any frozen Step2 proof or provider qualification obligation.",
+      "baseActionIds": [],
+      "frozenStep1ScopeNodes": 654,
+      "frozenStep2Requirements": 176,
+      "frozenScopeAmendmentApproved": false,
+      "frozenStep2ObligationExcluded": false,
+      "runtimeQualified": false,
+      "canonicalAcceptanceClaimed": false
+    }
+  ]
 }

@@ -1,3 +1,4 @@
+import { VIEW_CATALOG_QUERY } from '../../../../tooling/scripts/lib/union-eyes-view-catalog.mjs'
 import { registeredSecurityCompanions } from '../../db/auth/security-companions'
 import { currentEnterpriseWorkflowGuards } from '../../db/auth/enterprise-workflow-guards'
 import { canonicalPostgresMajor, membershipCatalogProjectionSql, type CanonicalPostgresMajor } from '../../../../packages/db/src/auth-storage-authority/membership-semantics'
@@ -65,6 +66,7 @@ export async function inspectCatalog(client: pg.Client, options: { postgresMajor
   if (options.postgresMajor !== undefined && options.postgresMajor !== major) throw new Error('UE_V2_POSTGRES_VERSION_MISMATCH')
   const membershipProjection = membershipCatalogProjectionSql(major)
   const queries = [
+    VIEW_CATALOG_QUERY,
     `SELECT 'schema' kind, nspname id, jsonb_build_object('owner',pg_get_userbyid(nspowner),'acl',nspacl::text) definition FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname <> 'information_schema'`,
     `SELECT 'extension' kind, extname id, jsonb_build_object('version',extversion,'schema',extnamespace::regnamespace::text) definition FROM pg_extension`,
     `SELECT 'relation' kind, n.nspname||'.'||c.relname id, jsonb_build_object('kind',relkind,'owner',pg_get_userbyid(relowner),'rls',relrowsecurity,'force',relforcerowsecurity,'acl',relacl::text) definition FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','S')`,

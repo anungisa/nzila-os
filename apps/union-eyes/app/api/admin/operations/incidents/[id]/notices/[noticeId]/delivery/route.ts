@@ -22,7 +22,7 @@ export const GET=withApi({auth:{required:true,minRole:'president'},openapi:{tags
 export const POST=withApi({auth:{required:true,minRole:'president'},body,openapi:{tags:['Operations','Privacy'],summary:'Queue, recover or revoke an independently approved privacy notice'}},async({request,userId,organizationId,params,body})=>{
  assertOperationalRequestOrganization(request,organizationId);const id=ids(params),actor={userId:userId!,organizationId:organizationId!}
  if(body.action==='dispatch'||body.action==='reconcile'){
-  const provider=configuredPrivacyNoticeProvider();if(!provider)throw ApiError.notImplemented('Privacy delivery transport has not been activated')
+  const provider=configuredPrivacyNoticeProvider();if(!provider)throw ApiError.capabilityUnavailable('Privacy delivery transport has not been activated')
   if(body.action==='reconcile')return reconcilePrivacyNoticeDelivery(job=>withRLSContext({organizationId:organizationId!},tx=>job(drizzleExecutor(tx))),actor,id.incidentId,id.noticeId,provider).catch(deliveryApiError)
   return processPrivacyNoticeDelivery(job=>withRLSContext({organizationId:organizationId!},tx=>job(drizzleExecutor(tx))),actor,id.incidentId,id.noticeId,provider,cipher).catch(deliveryApiError)
  }

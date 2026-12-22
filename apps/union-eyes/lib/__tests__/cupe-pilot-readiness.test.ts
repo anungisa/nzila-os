@@ -10,7 +10,8 @@ describe('CUPE pilot readiness source audit', () => {
   it('routes the member new-claim page through the hardened case intake API', () => {
     const source = readWorkspaceFile('components', 'claims', 'new-claim-form.tsx');
 
-    expect(source).toContain('fetch("/api/cases/intake"');
+    expect(source).toContain('const workspace = useWorkspaceFetch()');
+    expect(source).toContain('workspace.request("/api/cases/intake"');
     expect(source).not.toContain('fetch("/api/claims"');
     expect(source).toContain('memberId:');
   });

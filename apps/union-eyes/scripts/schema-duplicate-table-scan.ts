@@ -76,6 +76,7 @@
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
+import ts from 'typescript'
 import { CANONICAL_SCHEMA_DECLARATIONS } from './canonical-schema-map'
 
 const APP_ROOT = join(__dirname, '..')
@@ -138,9 +139,33 @@ export function getDeclarationStatus(key: string, modulePath: string): Declarati
   return canonical === modulePath ? 'CANONICAL_DECLARATION' : 'STALE_DUPLICATE'
 }
 
-const pgSchemaVarRe = /export const ([a-zA-Z0-9_]+) = pgSchema\(\s*["'`]([a-z0-9_]+)["'`]\s*\)/g
-const tableRe = /export const ([a-zA-Z0-9_]+) = pgTable\(\s*["'`]([a-z0-9_]+)["'`]\s*,\s*\{/g
+const pgSchemaVarRe = /export\s+const\s+([a-zA-Z0-9_]+)\s*=\s*pgSchema\(\s*["'`]([a-z0-9_]+)["'`]\s*\)/g
+const tableRe = /export\s+const\s+([a-zA-Z0-9_]+)\s*=\s*pgTable\(\s*["'`]([a-z0-9_]+)["'`]\s*,\s*\{/g
 const colRe = /^\s*([a-zA-Z0-9_]+):\s*([a-zA-Z_][a-zA-Z0-9_]*)\(\s*["'`]([a-z0-9_]+)["'`]/gm
+
+/** Mask non-code spans without changing offsets. Only declaration prefixes use
+ * this mask; table names, blocks and columns retain the existing extraction. */
+function declarationCodeMask(src: string, file: string): string {
+  const masked = src.split('')
+  const syntax = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true)
+  const blank = (start: number, end: number) => {
+    for (let i = start; i < end; i++) if (src[i] !== '\n' && src[i] !== '\r') masked[i] = ' '
+  }
+  const visit = (node: ts.Node) => {
+    ts.forEachLeadingCommentRange(src, node.pos, (start, end) => blank(start, end))
+    ts.forEachTrailingCommentRange(src, node.end, (start, end) => blank(start, end))
+    if (ts.isStringLiteralLike(node) || ts.isTemplateExpression(node) || ts.isRegularExpressionLiteral(node)) {
+      blank(node.getStart(syntax), node.end)
+    } else node.getChildren(syntax).forEach(visit)
+  }
+  visit(syntax)
+  return masked.join('')
+}
+
+function isCodeDeclaration(match: RegExpExecArray, code: string): boolean {
+  const prefix = match[0].slice(0, match[0].indexOf('(') + 1)
+  return code.slice(match.index, match.index + prefix.length) === prefix
+}
 
 function findBlock(src: string, openBraceIdx: number): string {
   let depth = 0
@@ -223,16 +248,18 @@ export function scanAdditionalDeclarationFiles(absoluteFilePaths: string[]): Map
 
 function scanFileIntoMap(file: string, modulePath: string, byTable: Map<string, Declaration[]>): void {
   const src = readFileSync(file, 'utf8')
+  const code = declarationCodeMask(src, file)
 
   const schemaVars = new Map<string, string>()
-  const schemaVarReLocal = new RegExp(pgSchemaVarRe.source, 'g')
+  const schemaVarReLocal = new RegExp(pgSchemaVarRe.source, 'gm')
   let sm: RegExpExecArray | null
-  while ((sm = schemaVarReLocal.exec(src))) schemaVars.set(sm[1], sm[2])
+  while ((sm = schemaVarReLocal.exec(src))) if (isCodeDeclaration(sm, code)) schemaVars.set(sm[1], sm[2])
 
   // Plain, default-schema `pgTable("name", {...})` declarations.
-  const tableReLocal = new RegExp(tableRe.source, 'g')
+  const tableReLocal = new RegExp(tableRe.source, 'gm')
   let m: RegExpExecArray | null
   while ((m = tableReLocal.exec(src))) {
+    if (!isCodeDeclaration(m, code)) continue
     const exportName = m[1]
     const tableName = m[2]
     const openBraceIdx = m.index + m[0].length - 1
@@ -246,11 +273,12 @@ function scanFileIntoMap(file: string, modulePath: string, byTable: Map<string, 
   // Schema-qualified `<pgSchema-var>.table("name", {...})` declarations.
   for (const [varName, schemaName] of schemaVars) {
     const qualifiedRe = new RegExp(
-      `export const ([a-zA-Z0-9_]+) = ${varName}\\.table\\(\\s*["'\`]([a-z0-9_]+)["'\`]\\s*,\\s*\\{`,
-      'g',
+      `export\\s+const\\s+([a-zA-Z0-9_]+)\\s*=\\s*${varName}\\.table\\(\\s*["'\`]([a-z0-9_]+)["'\`]\\s*,\\s*\\{`,
+      'gm',
     )
     let qm: RegExpExecArray | null
     while ((qm = qualifiedRe.exec(src))) {
+      if (!isCodeDeclaration(qm, code)) continue
       const exportName = qm[1]
       const tableName = qm[2]
       const openBraceIdx = qm.index + qm[0].length - 1

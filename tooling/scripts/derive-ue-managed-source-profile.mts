@@ -9,6 +9,8 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { requirePrivateQualificationEnvironment } from './lib/ue-private-qualification-environment.cjs'
 import { projectManagedSourceFailure } from './lib/ue-managed-source-diagnostics.mjs'
+import { VIEW_CATALOG_QUERY } from './lib/union-eyes-view-catalog.mjs'
+import { COMPLETE_PREDECESSOR_SOURCE_PATH } from './lib/ue-source-artifact-contract.mjs'
 import type { V2Plan } from '../../apps/union-eyes/scripts/bootstrap-v2/source'
 const require = createRequire(import.meta.url)
 const { assertCurrentSourceCommitments, hash } = require('../../apps/union-eyes/scripts/bootstrap-v2/source') as typeof import('../../apps/union-eyes/scripts/bootstrap-v2/source')
@@ -28,8 +30,8 @@ let stage: 'input-admission' | 'source-receipt' | 'source-plan' | 'source-assets
 async function main() {
   requirePrivateQualificationEnvironment(process.env)
   const args = process.argv.slice(2)
-  assert.ok(args.length === 4 && args[0] === '--native-source' && args[2] === '--baseline-binding', 'Use --native-source <private-directory> --baseline-binding <reviewed-binding>')
-  const source = args[1], bindingFile = args[3]
+  assert.ok(args.length === 6 && args[0] === '--native-source' && args[2] === '--baseline-binding' && args[4] === '--predecessor-source', 'Use --native-source <private-directory> --baseline-binding <reviewed-binding> --predecessor-source <private-original-source-directory>')
+  const source = args[1], bindingFile = args[3], predecessor = args[5]
   assert.ok(path.isAbsolute(source) && realpathSync(source) === source && !source.startsWith(root + path.sep), 'UE_MANAGED_SOURCE_OUTSIDE_CHECKOUT_REQUIRED')
   const directoryStat = lstatSync(source)
   assert.ok(directoryStat.isDirectory() && !directoryStat.isSymbolicLink() && !(directoryStat.mode & 0o077))
@@ -61,6 +63,25 @@ async function main() {
   const binding = JSON.parse(privateFile(bindingFile).toString())
   assert.equal(binding.classification, 'PREPARED_REVIEWED_SOURCE_INPUT_ONLY_NOT_EXECUTION_WITNESS')
   const baseline = loadObservedForwardBaseline(binding.manifest.path, binding.manifest.sha256, binding.layout)
+  assert.ok(path.isAbsolute(predecessor) && realpathSync(predecessor) === predecessor && !predecessor.startsWith(root + path.sep), 'UE_MANAGED_ORIGINAL_SOURCE_OUTSIDE_CHECKOUT_REQUIRED')
+  const predecessorStat = lstatSync(predecessor)
+  assert.ok(predecessorStat.isDirectory() && !predecessorStat.isSymbolicLink() && !(predecessorStat.mode & 0o077))
+  const predecessorReceiptBytes = privateFile(path.join(predecessor, 'complete-predecessor-source-authoring-receipt.json'))
+  const predecessorReceipt = JSON.parse(predecessorReceiptBytes.toString())
+  assert.equal(predecessorReceipt.schema, 'UE_ACTUAL_ORIGINAL_PREDECESSOR_SOURCE_AUTHORING/1')
+  assert.equal(predecessorReceipt.candidate, candidate)
+  assert.equal(predecessorReceipt.classification, 'ORIGINAL_SOURCE_CONSTRUCTION_ONLY_NOT_QUALIFICATION')
+  assert.equal(predecessorReceipt.sourceBaselineManifestSha256, baseline.manifestSha256)
+  assert.deepEqual(predecessorReceipt.originalViewAbsence, { querySha256: sha(VIEW_CATALOG_QUERY), count: 0, rows: [] })
+  assert.equal(predecessorReceipt.toolSources['tooling/scripts/lib/union-eyes-view-catalog.mjs'], sha(readFileSync(path.join(root, 'tooling/scripts/lib/union-eyes-view-catalog.mjs'))))
+  assert.equal(predecessorReceipt.generatedSourcePath, COMPLETE_PREDECESSOR_SOURCE_PATH)
+  assert.equal(predecessorReceipt.generatedSourceSha256, sha(readFileSync(path.join(root, COMPLETE_PREDECESSOR_SOURCE_PATH))))
+  for (const claim of ['nativeQualificationClaimed', 'servedQualificationClaimed', 'providerQualificationClaimed']) assert.equal(predecessorReceipt[claim], false)
+  assert.equal(predecessorReceipt.acceptance, 'NOT_ASSERTED')
+  const predecessorCleanup = JSON.parse(privateFile(path.join(predecessor, 'complete-predecessor-owned-cleanup.json')).toString())
+  assert.equal(predecessorCleanup.exactContainerId, predecessorReceipt.containerId)
+  assert.equal(predecessorCleanup.ownedLabelsVerified, true); assert.equal(predecessorCleanup.removed, true)
+
   // These source planners import the current canonical catalogue scope. Load
   // them only after admission has verified the freshly recollected source plan.
   const { createManagedForwardCallerBundle } = require('./lib/union-eyes-managed-forward-caller') as typeof import('./lib/union-eyes-managed-forward-caller')
@@ -83,6 +104,7 @@ async function main() {
   assert.ok(!existsSync(temporary)); writeFileSync(temporary, bytes, { flag: 'wx', mode: 0o600 }); renameSync(temporary, target)
   write(path.join(source, 'managed-source-authoring-receipt.json'), { schema: 'UE_MANAGED_INSTALLED_SOURCE_AUTHORING/1', candidate,
     path: MANAGED_INSTALLED_PROFILE_SOURCE_PATH, beforeSha256: sha(before), afterSha256: sha(bytes),
+    originalSourceViewAbsenceReceiptSha256: sha(predecessorReceiptBytes),
     reviewedPredecessorManifestSha256: baseline.manifestSha256, independentSourceReceiptSha256: sha(privateFile(path.join(source, 'source-authoring-receipt.json'))),
     nativeQualificationClaimed: false, servedQualificationClaimed: false, providerQualificationClaimed: false, acceptance: 'NOT_ASSERTED' })
   stage = 'complete'

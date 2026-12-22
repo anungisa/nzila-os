@@ -1,6 +1,6 @@
 /** Source-only cycle regression: synthetic file/producer/baseline ports; real public
  * recipe/prepare/bind and whole geometry/proof validators. No installed/native qualification. */
-import {mkdtempSync,writeFileSync,rmSync} from 'node:fs'
+import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {createHash} from 'node:crypto'
@@ -14,7 +14,7 @@ vi.mock('node:fs',async original=>{const actual=await original<typeof import('no
 vi.mock('../../scripts/bootstrap-v2/source',async()=>{const {createHash}=await import('node:crypto'),hash=(s:string)=>createHash('sha256').update(s).digest('hex');return{hash,assertCurrentSourceCommitments:(plan:{sourceCommitments:Record<string,string>})=>{for(const [name,sha] of Object.entries(plan.sourceCommitments))if(state.files.has(name)&&hash(state.files.get(name)!)!==sha)throw Error('SYNTHETIC_SOURCE_COMMITMENT_DRIFT')}}})
 vi.mock('../../scripts/bootstrap-v2/installer',()=>({catalogDigest:()=> '0'.repeat(64),inspectCatalog:async(c:{query:(sql:string)=>Promise<unknown>})=>{await c.query('SOURCE_FIXED_CATALOGUE_QUERY');return []},applyV2:()=>{throw Error('No target installer in source-only fixture')}}))
 vi.mock('../../../../tooling/scripts/lib/ue-observed-forward-baseline',()=>({loadObservedForwardBaseline:()=>state.baseline,observedLedgerNamespaceCatalog:()=>state.before.slice(-1)}))
-vi.mock('../../../../tooling/scripts/lib/ue-v2-forward-upgrade',()=>({retainedForwardProfile:()=>({prefix:[],suffix:[],target:state.target,dump:'source-only-dump'}),planCanonicalForwardUpgrade:async()=>state.statements,managedCatalogMetadataReadStatement:()=>({role:'uev2admin',sql:'SOURCE_FIXED_METADATA_PREFIX'})}))
+vi.mock('../../../../tooling/scripts/lib/ue-v2-forward-upgrade',()=>({retainedForwardProfile:()=>({prefix:[],suffix:[],target:state.target,dump:'source-only-dump'}),planCanonicalForwardUpgrade:async()=>state.statements,managedCatalogMetadataReadStatement:()=>({role:'uev2admin',sql:'GRANT USAGE ON SCHEMA "drizzle" TO "ue_v2_owner";\nGRANT SELECT ("id","hash","created_at") ON TABLE "drizzle"."__drizzle_migrations" TO "ue_v2_owner";'})}))
 vi.mock('../../../../tooling/scripts/lib/ue-v2-forward-upgrade-runtime',async()=>{const {createHash}=await import('node:crypto');return{forwardDigest:(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex'),normalizeForwardCatalog:(v:unknown)=>v,FORWARD_EVENT_CATALOG_QUERY:'SOURCE_FIXED_EVENT_QUERY'}})
 vi.mock('../../../../tooling/scripts/lib/ue-v2-retained-audit-acl',()=>({RETAINED_AUDIT_CATALOG_QUERY:'SOURCE_FIXED_AUDIT_QUERY'}))
 vi.mock('../../../../tooling/scripts/lib/ue-managed-pg16-catalog.mjs',()=>({projectManagedPg16SourceCatalog:()=>state.before.slice(0,-1)}))
@@ -22,8 +22,8 @@ vi.mock('../../../../tooling/scripts/lib/union-eyes-current-security-programs',(
 import {createManagedInstalledProfileSourceRecipe,prepareCanonicalManagedForwardSource,bindCanonicalManagedForwardSource,currentAdmissionObservationQueries,CURRENT_ADMISSION_SOURCE_VERSION,CURRENT_ADMISSION_SOURCE_PATH,MANAGED_PROVENANCE_SOURCE_PATH,type ManagedForwardSourceContext} from '../../../../tooling/scripts/lib/union-eyes-current-admission-source'
 import {COMPANION_SOURCE_CONTEXT_VERSION,completeCompanionContextInputs,attachInstalledCompanionSourceProof,type CompleteCompanionSourceContext,type InstalledCompanionSourceProof} from '../../../../tooling/scripts/lib/union-eyes-companion-source-context'
 import {policySourceInputs,CURRENT_POLICY_SOURCE_VERSION} from '../../../../tooling/scripts/lib/union-eyes-policy-source-contract'
-import {TABLE_GEOMETRY_VERSION,tableGeometrySourceIdentity,tableGeometryCatalogQuery,projectManagedTableGeometry,PREDECESSOR_GEOMETRY_SOURCE_PATH,MANAGED_INSTALLED_PROFILE_SOURCE_PATH,type TableGeometry,type TableGeometrySourceArtifact,type IndependentPredecessorGeometry,type ManagedGeometrySourceInputs,type ManagedInstalledProfileRecipe} from '../../../../tooling/scripts/lib/union-eyes-table-geometry'
-import {CATALOG_INSTALLED_PROFILE_CATALOG_QUERY} from '../auth/catalog-installed-profile-source'
+import {TABLE_GEOMETRY_VERSION,tableGeometrySourceIdentity,projectManagedTableGeometry,PREDECESSOR_GEOMETRY_SOURCE_PATH,MANAGED_INSTALLED_PROFILE_SOURCE_PATH,type TableGeometry,type TableGeometrySourceArtifact,type IndependentPredecessorGeometry,type ManagedGeometrySourceInputs,type ManagedInstalledProfileRecipe} from '../../../../tooling/scripts/lib/union-eyes-table-geometry'
+import {originalPublicPredecessor,ORIGINAL_METADATA_READ_PREFIX_SQL,ORIGINAL_PUBLIC_PREDECESSOR_SHA256} from '../../../../tooling/scripts/lib/union-eyes-complete-predecessor-geometry'
 const sha = (value: string) => createHash('sha256').update(value).digest('hex')
 const bytes = (value: unknown) => JSON.stringify(value, null, 2) + '\n'
 const scope = ['public.profile_a', 'public.profile_b']
@@ -45,30 +45,16 @@ function row(table: string, fresh: boolean): TableGeometry {
       ...(!fresh ? [{ name: `public.${table}_legacy_lookup`, method: 'btree', primary: false, unique: false, keys: [{ column: 'legacy_value', include: false }], predicate: 'legacy_value IS NOT NULL', options: [] }] : [])],
   }
 }
-function metadataPrivileges(): Record<string, unknown>[] {
-  return [{ ledger_namespace_present: true, ledger_present: true, application_receipt_read: false, application_ledger_read: false,
-    ledger_shape: { owner: 'uev2admin', kind: 'r', rls: false, force: false, acl: null, columns: ['id:integer', 'hash:text', 'created_at:bigint'] },
-    namespace_acl: [
-      { grantee: 'uev2admin', grantor: 'uev2admin', privilege: 'CREATE', grantable: false },
-      { grantee: 'uev2admin', grantor: 'uev2admin', privilege: 'USAGE', grantable: false },
-      { grantee: 'ue_v2_owner', grantor: 'uev2admin', privilege: 'USAGE', grantable: false },
-    ],
-    ledger_column_acl: ['id', 'hash', 'created_at'].map(column => ({ column, grantee: 'ue_v2_owner', grantor: 'uev2admin', privilege: 'SELECT', grantable: false })),
-  }]
-}
+const publicPredecessorBytes = readFileSync(new URL('../../../../'+PREDECESSOR_GEOMETRY_SOURCE_PATH, import.meta.url), 'utf8')
+const publicPredecessor = originalPublicPredecessor(publicPredecessorBytes)
 async function geometryFixture() {
   const fresh: TableGeometrySourceArtifact = { version: TABLE_GEOMETRY_VERSION, postgresMajor: 16,
     ...await tableGeometrySourceIdentity(programmes, scope), tables: [row('profile_a', true), row('profile_b', true)] }
-  const baseline = { manifestSha256: 'b'.repeat(64), sourcePlanDigest: 'c'.repeat(64), schemaSqlSha256: 'd'.repeat(64), restoreSqlSha256: 'e'.repeat(64) }
-  const predecessor: IndependentPredecessorGeometry = { version: 'UE_INDEPENDENT_PREDECESSOR_TABLE_GEOMETRY_PG16/1', postgresMajor: 16,
-    sourceBaselineManifestSha256: baseline.manifestSha256, sourcePlanDigest: baseline.sourcePlanDigest, schemaSqlSha256: baseline.schemaSqlSha256,
-    restoreSqlSha256: baseline.restoreSqlSha256, querySha256: sha(tableGeometryCatalogQuery(scope)), scope,
-    tables: [row('profile_a', false), row('profile_b', false)],
-    managedMetadataSource: { prefixSqlSha256: 'f'.repeat(64), querySha256: sha(CATALOG_INSTALLED_PROFILE_CATALOG_QUERY), privileges: metadataPrivileges() },
-  }
-  const inputs: ManagedGeometrySourceInputs = { predecessor, predecessorSha256: sha(bytes(predecessor)), baseline,
-    before: scope.flatMap(id => [{ kind: 'relation', id }, { kind: 'index', id: `${id}_legacy_lookup` }]),
-    statements: scope.map(id => ({ phase: 'nullable-column', object: `${id}.new_value`, sql: `ALTER TABLE ${id} ADD COLUMN new_value text` })),
+  const predecessor: IndependentPredecessorGeometry = structuredClone(publicPredecessor)
+  const baseline = { manifestSha256: predecessor.sourceBaselineManifestSha256, sourcePlanDigest: predecessor.sourcePlanDigest,
+    schemaSqlSha256: predecessor.schemaSqlSha256, restoreSqlSha256: predecessor.restoreSqlSha256 }
+  const inputs: ManagedGeometrySourceInputs = { predecessor, predecessorSha256: sha(publicPredecessorBytes), baseline,
+    before: [], statements: scope.map((id, index) => ({ phase: 'create-table', object: id, sql: programmes[index] })),
   }
   const profile = projectManagedTableGeometry(fresh, inputs)
   const tables = scope.map(name => ({ name, columns: [{ name: 'id', type: 'uuid', notNull: true }, { name: 'new_value', type: 'text', notNull: false }, { name: 'legacy_value', type: 'text', notNull: false }] }))
@@ -83,10 +69,10 @@ async function geometryFixture() {
     freshGeometryArtifactSha256: context.geometryArtifactSha256, predecessorGeometryArtifactSha256: inputs.predecessorSha256,
     geometryInputs: { baseline, before: inputs.before, statements: inputs.statements.map(({ phase, object, sql }) => ({ phase, object, sqlSha256: sha(sql!) })) },
     managedGeometryArtifactSha256: sha(bytes(profile)), originalMetadata: { receiptDigest: '1'.repeat(64), metadataDigest: '2'.repeat(64), metadataSourceSha256: '3'.repeat(64), ledgerRows: 40 },
-    metadataPrivileges: metadataPrivileges(),
+    metadataPrivileges: predecessor.managedMetadataSource!.privileges,
   }
   const proof: InstalledCompanionSourceProof = { sourcePlanDigest: context.sourcePlanDigest, freshReceiptDigest: '4'.repeat(64), managed: {
-    recipeArtifactBytes: bytes(recipe), recipeArtifactSha256: sha(bytes(recipe)), predecessorArtifactBytes: bytes(predecessor), predecessorArtifactSha256: inputs.predecessorSha256,
+    recipeArtifactBytes: bytes(recipe), recipeArtifactSha256: sha(bytes(recipe)), predecessorArtifactBytes: publicPredecessorBytes, predecessorArtifactSha256: inputs.predecessorSha256,
     approvedOriginalSource: { ...baseline, receiptDigest: recipe.originalMetadata.receiptDigest, metadataSourceSha256: recipe.originalMetadata.metadataSourceSha256, ledgerRows: 40 },
   } }
   const packaged = await attachInstalledCompanionSourceProof(context, proof)
@@ -99,11 +85,11 @@ async function sourceFixture(stale:string|null){
  const original=g.inputs.baseline,oldFiles={'schema.sql':{sha256:original.schemaSqlSha256},'schema-restore.sql':{sha256:original.restoreSqlSha256}},receipt={contract_version:'2.0',source_digest:'c'.repeat(64),catalog_digest:'b'.repeat(64)}
  state.before=[...g.inputs.before,{kind:'schema',id:'drizzle',definition:{owner:'uev2admin',acl:null}}];state.target=[{kind:'relation',id:'public.profile_a',definition:{owner:'ue_v2_owner'}}];state.statements=[...g.inputs.statements]
  state.baseline={manifestSha256:original.manifestSha256,sourcePlanDigest:original.sourcePlanDigest,metadataFileSha256:'3'.repeat(64),bootstrap:receipt,ledger:Array.from({length:40},(_,i)=>({id:i+1,hash:'a'.repeat(64),created_at:String(i+1)})),catalog:state.before.slice(0,-1),manifest:{applicationSourceSha:'a'.repeat(40),artifactManifest:{sha256:'b'.repeat(64)},sourcePlan:{sha256:'c'.repeat(64)},files:oldFiles}}
- g.predecessor.managedMetadataSource!.prefixSqlSha256=sha('SOURCE_FIXED_METADATA_PREFIX')
+ if(g.predecessor.managedMetadataSource!.prefixSqlSha256!==sha(ORIGINAL_METADATA_READ_PREFIX_SQL))throw Error('PUBLISHED_METADATA_PREFIX_REQUIRED')
  state.fresh=g.context;state.producer={sourcePrograms:programmes,physicalProgrammes:programmes,policyTables:scope,functions:[],requiredPhysicalTriggers:[]}
  const plan={tables:g.context.tables,sourceCommitments:{}} as unknown as V2Plan
  const asset={version:CURRENT_ADMISSION_SOURCE_VERSION,postgresMajor:16,inputs:await completeCompanionContextInputs(plan,programmes,programmes,scope),scope:{tables:scope,functions:[],triggers:[]},catalogue:state.target,observations:currentAdmissionObservationQueries(scope).map(q=>({...q,rows:[]}))}
- state.files.set(CURRENT_ADMISSION_SOURCE_PATH,bytes(asset));state.files.set(PREDECESSOR_GEOMETRY_SOURCE_PATH,bytes(g.predecessor));state.files.set(MANAGED_PROVENANCE_SOURCE_PATH,bytes({version:'UE_REVIEWED_MANAGED_CURRENT_PROVENANCE/1',ledgerRows:40,applicationSourceSha:'a'.repeat(40),artifactManifestSha256:'b'.repeat(64),sourcePlanFileSha256:'c'.repeat(64),sourcePlanDigest:original.sourcePlanDigest,metadataFileSha256:'3'.repeat(64),files:Object.fromEntries(Object.entries(oldFiles).map(([name,file])=>[name,file.sha256])),bootstrap:receipt}))
+ state.files.set(CURRENT_ADMISSION_SOURCE_PATH,bytes(asset));state.files.set(PREDECESSOR_GEOMETRY_SOURCE_PATH,publicPredecessorBytes);state.files.set(MANAGED_PROVENANCE_SOURCE_PATH,bytes({version:'UE_REVIEWED_MANAGED_CURRENT_PROVENANCE/1',ledgerRows:40,applicationSourceSha:'a'.repeat(40),artifactManifestSha256:'b'.repeat(64),sourcePlanFileSha256:'c'.repeat(64),sourcePlanDigest:original.sourcePlanDigest,metadataFileSha256:'3'.repeat(64),files:Object.fromEntries(Object.entries(oldFiles).map(([name,file])=>[name,file.sha256])),bootstrap:receipt}))
  if(stale!==null)state.files.set(MANAGED_INSTALLED_PROFILE_SOURCE_PATH,stale)
  for(const [name,data] of state.files)plan.sourceCommitments[name]=sha(data)
  state.fresh={...g.context,sourcePlanDigest:sha(JSON.stringify(plan))}
@@ -130,4 +116,22 @@ it('does not turn authoring output or absent publication into an executable sour
 })
 it('retains reviewed input hash checks in the private authoring path',async()=>{
  const f=await sourceFixture('{"version":"STALE"}');try{writeFileSync(f.inputs.baselineManifest.path,'changed baseline');await expect(createManagedInstalledProfileSourceRecipe(f.plan,f.inputs)).rejects.toThrow('REVIEWED_SOURCE_FILE_CHANGED')}finally{f.close()}
+})
+
+it('keeps the immutable published predecessor guard active in the source-only authoring fixture',async()=>{
+ expect(sha(publicPredecessorBytes)).toBe(ORIGINAL_PUBLIC_PREDECESSOR_SHA256)
+ const f=await sourceFixture(null)
+ try{
+  const changed=bytes({...publicPredecessor,sourcePlanDigest:'0'.repeat(64)})
+  state.files.set(PREDECESSOR_GEOMETRY_SOURCE_PATH,changed)
+  f.plan.sourceCommitments[PREDECESSOR_GEOMETRY_SOURCE_PATH]=sha(changed)
+  // Rebind the synthetic current bundle so refusal comes from the independent
+  // immutable predecessor, rather than a different stale commitment.
+  const digest=sha(JSON.stringify(f.plan))
+  const bundle={...f.bundle,sourcePlanDigest:digest}
+  writeFileSync(f.inputs.forwardBundle.path,bytes(bundle))
+  f.inputs.forwardBundle.sha256=sha(bytes(bundle))
+  state.fresh={...(state.fresh as CompleteCompanionSourceContext),sourcePlanDigest:digest}
+  await expect(createManagedInstalledProfileSourceRecipe(f.plan,f.inputs)).rejects.toThrow('IMMUTABLE_PUBLISHED_PUBLIC_PREDECESSOR_REQUIRED')
+ }finally{f.close()}
 })

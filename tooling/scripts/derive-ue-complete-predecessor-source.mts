@@ -21,6 +21,7 @@ import {MANAGED_PG16_LOGIN_TARGETS,qualifyManagedPg16Catalog} from './lib/ue-man
 import {sqlFromGuardedDump} from './lib/ue-guarded-postgres-dump.mjs'
 import {assertPrivateRestoreParent} from './lib/ue-private-restore-paths.mjs'
 import {storageHealth} from './development-storage-health.mjs'
+import {VIEW_CATALOG_QUERY} from './lib/union-eyes-view-catalog.mjs'
 import {requirePrivateQualificationEnvironment} from './lib/ue-private-qualification-environment.cjs'
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),sha=(bytes:string|Buffer)=>createHash('sha256').update(bytes).digest('hex')
 const json=(file:string,value:unknown)=>writeFileSync(file,JSON.stringify(value,null,2)+'\n',{flag:'wx',mode:0o600})
@@ -37,7 +38,7 @@ async function main(){
  // expectations come solely from the immutable original source, never that
  // stale/missing current plan or a current installation.
  const codeInputs=['tooling/scripts/derive-ue-complete-predecessor-source.mts','tooling/scripts/lib/union-eyes-complete-predecessor-geometry.ts',
-  'tooling/scripts/lib/union-eyes-table-geometry.ts','tooling/scripts/lib/ue-observed-forward-baseline.ts','tooling/scripts/lib/ue-managed-pg16-catalog.mjs',
+  'tooling/scripts/lib/union-eyes-view-catalog.mjs','tooling/scripts/lib/union-eyes-table-geometry.ts','tooling/scripts/lib/ue-observed-forward-baseline.ts','tooling/scripts/lib/ue-managed-pg16-catalog.mjs',
   'tooling/scripts/lib/ue-guarded-postgres-dump.mjs','tooling/scripts/lib/ue-private-restore-paths.mjs','tooling/scripts/development-storage-health.mjs',
   'apps/union-eyes/scripts/bootstrap-v2/native-postgres-image.ts','apps/union-eyes/scripts/bootstrap-v2/catalog-normalization.ts',
   'apps/union-eyes/scripts/bootstrap-v2/source-schema-shape.ts','apps/union-eyes/scripts/lib/source-projection-memo.ts',
@@ -112,7 +113,10 @@ async function main(){
   const metadata=(await provider.query(CATALOG_INSTALLED_PROFILE_CATALOG_QUERY)).rows
   assert.deepEqual(metadata,original.managedMetadataSource.privileges);assert.equal(catalogInstalledProfileViolations(metadata).length,0)
   stage='reobserve-public-geometry'
-  const publicRows=(await provider.query(tableGeometryCatalogQuery(original.scope))).rows
+  // Observe actual original views independently of the table-only geometry.
+   const originalViews=(await provider.query(VIEW_CATALOG_QUERY)).rows
+   assert.deepEqual(originalViews,[],'ORIGINAL_SOURCE_VIEW_FREE_PREDECESSOR_REQUIRED')
+   const publicRows=(await provider.query(tableGeometryCatalogQuery(original.scope))).rows
   assert.deepEqual(publicRows,original.tables,'PUBLISHED_PUBLIC_PREDECESSOR_REOBSERVATION_REQUIRED')
   stage='construct-complete-geometry'
   const scope=[...original.scope,...ORIGINAL_AUTH_PREDECESSOR_SCOPE].sort(),combined=(await provider.query(tableGeometryCatalogQuery(scope))).rows
@@ -133,7 +137,8 @@ async function main(){
   const bytes=Buffer.from(JSON.stringify(complete,null,2)+'\n');writeFileSync(path.join(out,path.basename(COMPLETE_PREDECESSOR_GEOMETRY_SOURCE_PATH)),bytes,{flag:'wx',mode:0o600})
   json(path.join(out,'complete-predecessor-source-authoring-receipt.json'),{schema:'UE_ACTUAL_ORIGINAL_PREDECESSOR_SOURCE_AUTHORING/1',candidate,image,containerId,sourceBaselineManifestSha256:baseline.manifestSha256,toolSources,inputGitStatusSha256,inputGitDiffSha256,currentPlanRead:false,requiresCurrentSourcePlan:false,
    originalPublicArtifactSha256:ORIGINAL_PUBLIC_PREDECESSOR_SHA256,combinedQuerySha256:complete.querySha256,originalPublicTables:96,originalAuthTables:11,totalTables:107,restoredLedgerRows:40,
-   generatedSourcePath:COMPLETE_PREDECESSOR_GEOMETRY_SOURCE_PATH,generatedSourceSha256:sha(bytes),classification:'ORIGINAL_SOURCE_CONSTRUCTION_ONLY_NOT_QUALIFICATION',
+   originalViewAbsence:{querySha256:sha(VIEW_CATALOG_QUERY),count:originalViews.length,rows:originalViews},
+    generatedSourcePath:COMPLETE_PREDECESSOR_GEOMETRY_SOURCE_PATH,generatedSourceSha256:sha(bytes),classification:'ORIGINAL_SOURCE_CONSTRUCTION_ONLY_NOT_QUALIFICATION',
    nativeQualificationClaimed:false,servedQualificationClaimed:false,providerQualificationClaimed:false,acceptance:'NOT_ASSERTED',requiresSourcePlanRecollection:true})
  }catch(error){
   privateFailure(error)

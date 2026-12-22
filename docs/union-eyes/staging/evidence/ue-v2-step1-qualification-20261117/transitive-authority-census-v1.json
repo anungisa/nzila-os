@@ -4,18 +4,18 @@
   "scope": "app/api mutation exports (POST/PUT/PATCH/DELETE)",
   "proxyAuthenticatesApi": false,
   "summary": {
-    "mutationExports": 1039,
+    "mutationExports": 1050,
     "byClass": {
       "CAPABILITY_TOKEN": 22,
-      "GUARDED_SESSION": 726,
+      "GUARDED_SESSION": 737,
       "PUBLIC_INTAKE_GUARDED": 4,
       "PUBLIC_REGISTRY": 3,
       "REFUSAL_STUB": 281,
       "SIGNED_OR_SECRET": 1,
       "UNCLASSIFIED": 2
     },
-    "guardedWithRouteTest": 622,
-    "guardedWithoutRouteTest": 104,
+    "guardedWithRouteTest": 634,
+    "guardedWithoutRouteTest": 103,
     "unclassified": [],
     "reviewedUnclassified": [
       "POST /api/icra/telemetry",
@@ -476,6 +476,12 @@
       "testFiles": 1
     },
     {
+      "route": "/api/admin/operations/incidents/[id]/notices/[noticeId]/delivery",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
+      "testFiles": 1
+    },
+    {
       "route": "/api/admin/operations/incidents/[id]/notices/[noticeId]",
       "method": "POST",
       "class": "GUARDED_SESSION",
@@ -495,6 +501,18 @@
     },
     {
       "route": "/api/admin/operations/incidents",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
+      "testFiles": 1
+    },
+    {
+      "route": "/api/admin/operations/proof-obligations/[decisionId]/recovery/[requestId]/admit",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
+      "testFiles": 1
+    },
+    {
+      "route": "/api/admin/operations/proof-obligations/[decisionId]/recovery",
       "method": "POST",
       "class": "GUARDED_SESSION",
       "testFiles": 1
@@ -602,6 +620,12 @@
       "testFiles": 1
     },
     {
+      "route": "/api/admin/retention/obligations/[id]",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
+      "testFiles": 1
+    },
+    {
       "route": "/api/admin/retention",
       "method": "POST",
       "class": "GUARDED_SESSION",
@@ -683,6 +707,24 @@
       "route": "/api/admin/system/settings",
       "method": "POST",
       "class": "REFUSAL_STUB",
+      "testFiles": 1
+    },
+    {
+      "route": "/api/admin/tenant-exit/programmes/[id]/custody",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
+      "testFiles": 1
+    },
+    {
+      "route": "/api/admin/tenant-exit/programmes/[id]/lifecycle",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
+      "testFiles": 1
+    },
+    {
+      "route": "/api/admin/tenant-exit/programmes/[id]/workbench",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
       "testFiles": 1
     },
     {
@@ -2645,7 +2687,7 @@
       "route": "/api/documents/[id]/ocr",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 2
+      "testFiles": 3
     },
     {
       "route": "/api/documents/[id]/transcript/publish",
@@ -3674,6 +3716,12 @@
       "testFiles": 1
     },
     {
+      "route": "/api/governance/branch-reporting",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
+      "testFiles": 1
+    },
+    {
       "route": "/api/governance/council-elections",
       "method": "POST",
       "class": "GUARDED_SESSION",
@@ -3705,6 +3753,12 @@
     },
     {
       "route": "/api/governance/golden-share",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
+      "testFiles": 1
+    },
+    {
+      "route": "/api/governance/institutional-interventions",
       "method": "POST",
       "class": "GUARDED_SESSION",
       "testFiles": 1
@@ -3789,6 +3843,12 @@
     },
     {
       "route": "/api/governance/policy-templates",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
+      "testFiles": 1
+    },
+    {
+      "route": "/api/governance/private-author-transitions",
       "method": "POST",
       "class": "GUARDED_SESSION",
       "testFiles": 1
@@ -5936,6 +5996,12 @@
       "testFiles": 0
     },
     {
+      "route": "/api/tenant-exit/requests/[id]/artifact/parts",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
+      "testFiles": 1
+    },
+    {
       "route": "/api/tenant-exit/requests/[id]/cancel",
       "method": "POST",
       "class": "GUARDED_SESSION",
@@ -6179,7 +6245,7 @@
       "route": "/api/workaid/shares",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 0
+      "testFiles": 1
     },
     {
       "route": "/api/workbench/assign",

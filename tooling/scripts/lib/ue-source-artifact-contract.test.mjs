@@ -9,6 +9,8 @@ import vm from 'node:vm'
 import ts from 'typescript'
 import { catalogContractDigest } from '../../../apps/union-eyes/lib/operations/catalog-admission-core.mjs'
 import { projectManagedSourceFailure } from './ue-managed-source-diagnostics.mjs'
+import './ue-view-catalog.test.mjs'
+import './ue-proof-recovery-view-source.test.mjs'
 import { parse as parseYaml } from 'yaml'
 import { SOURCE_ARTIFACT_PATHS, assertSourceArtifactChanges, sourceArtifactReceipt } from './ue-source-artifact-contract.mjs'
 const files = SOURCE_ARTIFACT_PATHS.map(path => ({ path, bytes: 1, sha256: 'a'.repeat(64) }))

@@ -113,14 +113,29 @@ describe('current base scope and canonical action coverage', () => {
   it('accounts for every current registry id and required corpus atom in the existing action ledger', () => {
     const registryIds = new Set(CAPABILITY_REGISTRY.map((row) => row.id))
     const censusIds = new Set(census.registryCapabilities.map((row: Row) => row.id))
+    const sourceOnly = census.prospectiveRegistrySourceObservations as Row[]
+    expect(sourceOnly.map(row => row.id)).toEqual(['UE-HISTORICAL-PROOF-CENSUS', 'UE-PROOF-OBLIGATION-RECOVERY'])
+    const sourceOnlyIds = new Set(sourceOnly.map(row => row.id))
+    for (const row of sourceOnly) {
+      expect(censusIds.has(row.id) || AWAITING_SCOPE_RECONCILIATION.has(row.id)).toBe(false)
+      expect(CAPABILITY_REGISTRY.find(capability => capability.id === row.id)?.state).toBe('LIMITED')
+      expect(row).toMatchObject({
+        classification: 'PROSPECTIVE_SOURCE_ONLY_PENDING_SCOPE_RECONCILIATION',
+        sourceState: 'LIMITED', needsScopeResolution: true, baseActionIds: [],
+        frozenStep1ScopeNodes: 654, frozenStep2Requirements: 176,
+        frozenScopeAmendmentApproved: false, frozenStep2ObligationExcluded: false,
+        runtimeQualified: false, canonicalAcceptanceClaimed: false,
+      })
+      expect(row.scope).toBeUndefined()
+    }
     // Each awaiting id still exists, is not yet in the census (once the census records its scope, remove it from the list) and claims no REAL state.
     expect([...AWAITING_SCOPE_RECONCILIATION].filter((id) => !registryIds.has(id) || censusIds.has(id))).toEqual([])
     expect(CAPABILITY_REGISTRY.filter((row) => AWAITING_SCOPE_RECONCILIATION.has(row.id) && row.state === 'REAL')).toEqual([])
-    expect(censusIds).toEqual(
+    expect(new Set([...censusIds, ...sourceOnlyIds])).toEqual(
       new Set([...registryIds].filter((id) => !AWAITING_SCOPE_RECONCILIATION.has(id))),
     )
     expect(census.registryCapabilities).toHaveLength(
-      CAPABILITY_REGISTRY.length - AWAITING_SCOPE_RECONCILIATION.size,
+      CAPABILITY_REGISTRY.length - AWAITING_SCOPE_RECONCILIATION.size - sourceOnlyIds.size,
     )
     expect(census.currentReleaseResolution.baselineRegistryCount).toBe(141)
     const actions = new Map(

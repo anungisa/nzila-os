@@ -127,6 +127,8 @@ it('binds native workflow CLI programmes and immutable inputs while retaining th
  const selected=protectedWorkflowSourcePaths(root)
  for(const name of NATIVE_QUALIFICATION_SOURCE_FILES)assert(selected.includes(name),'Unbound native acceptance source: '+name)
  assert(NATIVE_QUALIFICATION_SOURCE_FILES.includes('tooling/scripts/ue-local-vault-fixture-server.mjs'))
+ for(const name of ['tooling/scripts/lib/ue-private-qualification-preload.cjs','tooling/scripts/lib/ue-private-qualification-environment.cjs','tooling/scripts/lib/ue-private-qualification-environment.d.cts'] as const)assert(NATIVE_QUALIFICATION_SOURCE_FILES.includes(name),'Unbound private diagnostic guard owner: '+name)
+ for(const name of ['tooling/scripts/lib/union-eyes-view-catalog.mjs','tooling/scripts/lib/ue-proof-recovery-view-source.ts'])assert(selected.includes(name),'Unbound canonical view source: '+name)
  const workflow=parse(fs.readFileSync(path.join(root,'.github/workflows/ue-native-postgres.yml'),'utf8')) as {jobs:Record<string,{steps:Array<{run?:string}>}>}
  const commands=Object.values(workflow.jobs).flatMap(job=>job.steps.map(step=>step.run??''))
  const invoked=[...new Set(commands.flatMap(command=>[...command.matchAll(/tooling\/scripts\/[A-Za-z0-9_./-]+\.(?:json|[cm]?[jt]s)\b/g)].map(match=>match[0])))].filter(name=>!/\.(?:test|spec)\./.test(name))
@@ -140,12 +142,16 @@ it('native CLI ownership is explicit and its selected literal closure neither ex
  const entries=Object.fromEntries(NATIVE_QUALIFICATION_SOURCE_FILES.map(name=>[name,name.endsWith('.json')?'{}':name.endsWith('.yml')?'name: fixture\njobs: {}\n':code]))
  entries['tooling/scripts/provision-ue-native-historical-contexts.mjs']="import './lib/ue-native-literal-child.mjs';"+code
  entries['tooling/scripts/lib/ue-native-literal-child.mjs']=code
+ entries['tooling/scripts/lib/ue-private-qualification-preload.cjs']="require('./ue-private-qualification-environment.cjs');throw Error('SOURCE_CUSTODY_MUST_NOT_EXECUTE_GUARD');"
+ entries['tooling/scripts/lib/ue-private-qualification-environment.cjs']="module.exports={};throw Error('SOURCE_CUSTODY_MUST_NOT_EXECUTE_GUARD');"
+ entries['tooling/scripts/lib/ue-private-qualification-environment.d.cts']='export declare function requirePrivateQualificationEnvironment(env:NodeJS.ProcessEnv):void;'
  entries['tooling/scripts/lib/ue-unrelated-native-facts.mjs']='export {;'
  const f=fixture(entries)
  const explicit=protectedNativeQualificationSourcePaths(f.root)
  assert.deepEqual(explicit,[...NATIVE_QUALIFICATION_SOURCE_FILES])
  const actual=collect(f.root,explicit.filter(name=>name.startsWith('tooling/scripts/')))
  assert(actual.includes('tooling/scripts/lib/ue-native-literal-child.mjs'))
+ for(const name of ['tooling/scripts/lib/ue-private-qualification-preload.cjs','tooling/scripts/lib/ue-private-qualification-environment.cjs','tooling/scripts/lib/ue-private-qualification-environment.d.cts'])assert(actual.includes(name))
  assert(!actual.includes('tooling/scripts/lib/ue-unrelated-native-facts.mjs'))
  assert(actual.every(name=>!/\.(?:test|spec)\./.test(name)))
 })

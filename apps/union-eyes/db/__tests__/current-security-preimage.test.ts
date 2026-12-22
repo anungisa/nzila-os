@@ -13,8 +13,13 @@ import { AUTHORITY_PHYSICAL_GUARDS } from '../auth/authority-physical-guards'
 import { ENTERPRISE_WORKFLOW_GUARDS } from '../auth/enterprise-workflow-guards'
 import {createHash} from 'node:crypto'
 import { compileGuardFunction, type PhysicalGuardContract } from '../auth/physical-guard-catalog'
-import {compileAuthBootstrapSql} from '../../scripts/bootstrap-v2/auth-sql'
+import {AUTH_EXECUTION_ROLES,compileAuthBootstrapSql} from '../../scripts/bootstrap-v2/auth-sql'
 import {parseSql} from '../../scripts/lib/sql-census/parse'
+import { RETENTION_PRIMARY_EXECUTOR } from '../auth/retention-primary-roles'
+import { EXIT_CATALOGUE_READER, EXIT_CLOSURE_EXECUTOR } from '../auth/institution-exit-roles'
+import { DOCUMENT_COPY_CUSTODIAN } from '../auth/document-copy-roles'
+import { BRANCH_REPORTING_CUSTODIAN } from '../auth/branch-reporting-roles'
+import { projectLegacyPhysicalReferenceSecurity } from '../../../../tooling/scripts/lib/union-eyes-current-security-preimage'
 
 const root = path.resolve(import.meta.dirname, '../../../..')
 const reference = readLegacySecurityReferences(root)['apps/union-eyes/db/migrations-platform/0049_claim_status_transitions.sql']
@@ -161,7 +166,7 @@ describe('exact released legacy security preimages', () => {
     const adopted:string[] = []
     for (const contract of ENTERPRISE_WORKFLOW_GUARDS) {
       const sources = contract.references.map(ref => readFileSync(path.join(root, ref.path), 'utf8'))
-      const projected = await projectCurrentCompilerSecurity(sources, owner, { immutableReferenceOnly: true })
+      const projected = await projectLegacyPhysicalReferenceSecurity(sources, owner)
       const bodies = new Map<string, string>()
       for (const sql of sources) {
         const parsed = await parseSql(sql)
@@ -207,6 +212,107 @@ describe('exact released legacy security preimages', () => {
   })
 })
 
+describe('closed current-source prerequisites for immutable physical references', () => {
+  const signature = 'user_management.auth_business_org_authorized(uuid,text[])'
+  const currentGrant = `GRANT EXECUTE ON FUNCTION ${signature} TO ${RETENTION_PRIMARY_EXECUTOR};`
+  it('accepts only the existing approved grant and returns reference-owned functions without adopting prerequisites', async () => {
+    const references = [`CREATE FUNCTION public.ue_synthetic_immutable_reference() RETURNS boolean LANGUAGE sql SET search_path=pg_catalog,public AS $$SELECT true$$;
+      REVOKE ALL ON FUNCTION public.ue_synthetic_immutable_reference() FROM PUBLIC;
+      ${currentGrant}`]
+    const projected = await projectLegacyPhysicalReferenceSecurity(references, owner)
+    expect(projected.functions.map(fn => fn.signature)).toEqual(['public.ue_synthetic_immutable_reference()'])
+    expect(projected.functions[0]).toMatchObject({ owner, executeAcl: [{ role: owner, grantable: false }] })
+    expect((await projectLegacyPhysicalReferenceSecurity([currentGrant], owner)).functions).toEqual([])
+  })
+  it.each([
+    'user_management.unregistered_source_prerequisite(uuid,text[])',
+    'user_management.auth_business_org_authorized(uuid,text[],text)',
+  ])('refuses a missing producer or unknown overload (%s)', async missing => {
+    await expect(projectLegacyPhysicalReferenceSecurity([
+      `GRANT EXECUTE ON FUNCTION ${missing} TO ${RETENTION_PRIMARY_EXECUTOR};`,
+    ], owner)).rejects.toThrow('Function grant has no current producer')
+  })
+  it('refuses a reference that forges a prerequisite body rather than declaring its own function', async () => {
+    await expect(projectLegacyPhysicalReferenceSecurity([
+      `CREATE OR REPLACE FUNCTION ${signature} RETURNS boolean LANGUAGE sql SET search_path=pg_catalog,public AS $$SELECT true$$;`,
+    ], owner)).rejects.toThrow('IMMUTABLE_REFERENCE_PREREQUISITE_REDEFINITION_REFUSED')
+  })
+  it.each([
+    `ALTER FUNCTION ${signature} SECURITY INVOKER;`,
+    `DROP FUNCTION ${signature};`,
+    `ALTER FUNCTION ${signature} RENAME TO different_name;`,
+    `ALTER FUNCTION ${signature} SET SCHEMA public;`,
+    `ALTER ROUTINE ${signature} IMMUTABLE;`,
+    `ALTER ROUTINE ${signature} OWNER TO union_eyes_system;`,
+    `ALTER ROUTINE ${signature} RENAME TO different_name;`,
+    `ALTER ROUTINE ${signature} SET SCHEMA public;`,
+    `DROP ROUTINE ${signature};`,
+    `ALTER PROCEDURE ${signature} SECURITY DEFINER;`,
+    `GRANT EXECUTE ON ROUTINE ${signature} TO PUBLIC;`,
+    `REVOKE EXECUTE ON ROUTINE ${signature} FROM union_eyes_runtime;`,
+    'GRANT EXECUTE ON ALL ROUTINES IN SCHEMA user_management TO PUBLIC;',
+    `ALTER ROUTINE ${signature} DEPENDS ON EXTENSION plpgsql;`,
+  ])('refuses unmodelled prerequisite metadata changes and removal (%#)', async reference => {
+    await expect(projectLegacyPhysicalReferenceSecurity([reference], owner))
+      .rejects.toThrow('IMMUTABLE_REFERENCE_PREREQUISITE_MUTATION_REFUSED')
+  })
+  it.each([
+    `GRANT EXECUTE ON FUNCTION ${signature} TO PUBLIC;`,
+    `GRANT EXECUTE ON FUNCTION ${signature} TO union_eyes_system;`,
+    `REVOKE EXECUTE ON FUNCTION ${signature} FROM ${RETENTION_PRIMARY_EXECUTOR};`,
+    `ALTER FUNCTION ${signature} OWNER TO union_eyes_system;`,
+  ])('refuses changed prerequisite execution authority or ownership (%#)', async reference => {
+    await expect(projectLegacyPhysicalReferenceSecurity([reference], owner))
+      .rejects.toThrow('IMMUTABLE_REFERENCE_PREREQUISITE_SOURCE_DRIFT')
+  })
+  it('retains the generic refusal of delegated grant options', async () => {
+    await expect(projectLegacyPhysicalReferenceSecurity([
+      `GRANT EXECUTE ON FUNCTION ${signature} TO union_eyes_runtime WITH GRANT OPTION;`,
+    ], owner)).rejects.toThrow('Current application security must not delegate grant options')
+  })
+  it('retains the original refusal of an execution principal as the trusted owner', async () => {
+    await expect(projectLegacyPhysicalReferenceSecurity([currentGrant], 'union_eyes_runtime'))
+      .rejects.toThrow('Trusted original physical guard owner required')
+  })
+  it('derives the approved pure JSON recovery reader grant without attributing a prerequisite declaration', async () => {
+    expect((await projectLegacyPhysicalReferenceSecurity([
+      `GRANT EXECUTE ON FUNCTION public.ue_case_decision_compact_json_v1(jsonb),public.ue_case_decision_json_key_v1(text) TO ${AUTH_EXECUTION_ROLES.orgAuthorityReader};`,
+    ], owner)).functions).toEqual([])
+  })
+  it('preserves the sole exact registered0120 JSON declaration cohort and its original owner', async () => {
+    const source = readFileSync(path.join(root, 'apps/union-eyes/db/migrations-platform/0120_case_disposition_adjudicability.sql'), 'utf8')
+    const projected = await projectLegacyPhysicalReferenceSecurity([source], owner)
+    expect(projected.functions.filter(fn => /^ue_case_decision_(?:compact_json|json_key)_v1$/.test(fn.name)))
+      .toHaveLength(2)
+    expect(projected.functions.every(fn => fn.owner === owner)).toBe(true)
+  })
+  it('refuses an extra metadata directive even beside the exact registered JSON source', async () => {
+    const source = readFileSync(path.join(root, 'apps/union-eyes/db/migrations-platform/0120_case_disposition_adjudicability.sql'), 'utf8')
+    await expect(projectLegacyPhysicalReferenceSecurity([source,
+      'ALTER FUNCTION public.ue_case_decision_compact_json_v1(jsonb) SECURITY DEFINER;',
+    ], owner)).rejects.toThrow('IMMUTABLE_REFERENCE_PREREQUISITE_MUTATION_REFUSED')
+  })
+  it('refuses a forged JSON prerequisite declaration outside the exact registered source', async () => {
+    await expect(projectLegacyPhysicalReferenceSecurity([
+      'CREATE FUNCTION public.ue_case_decision_compact_json_v1(value jsonb) RETURNS text LANGUAGE sql SET search_path=pg_catalog AS $$SELECT value::text$$;',
+    ], owner)).rejects.toThrow('EXACT_REGISTERED_LEGACY_JSON_SOURCE_REQUIRED')
+  })
+  it.each(['another_operator', 'ue_v2_owner'])('refuses an arbitrary owner normalization of registered0120 (%s)', async otherOwner => {
+    const source = readFileSync(path.join(root, 'apps/union-eyes/db/migrations-platform/0120_case_disposition_adjudicability.sql'), 'utf8')
+    await expect(projectLegacyPhysicalReferenceSecurity([source], otherOwner))
+      .rejects.toThrow('EXACT_REGISTERED_LEGACY_JSON_SOURCE_REQUIRED')
+  })
+  it.each([
+    'GRANT EXECUTE ON FUNCTION public.ue_case_decision_compact_json_v1(jsonb) TO PUBLIC;',
+    'GRANT EXECUTE ON FUNCTION public.ue_case_decision_compact_json_v1(jsonb) TO nzila_auth_org_authority_reader WITH GRANT OPTION;',
+    'GRANT EXECUTE ON FUNCTION public.ue_case_decision_compact_json_v1(text) TO nzila_auth_org_authority_reader;',
+  ])('refuses a JSON prerequisite PUBLIC edge, delegation or unknown overload (%#)', async reference => {
+    await expect(projectLegacyPhysicalReferenceSecurity([reference], owner)).rejects.toThrow(
+      /IMMUTABLE_REFERENCE_PREREQUISITE_SOURCE_DRIFT|Current application security must not delegate grant options|Function grant has no current producer/,
+    )
+  })
+})
+
 
 async function releasedIntakeFixture() {
   const file='apps/union-eyes/db/migrations-platform/0022_document_intake_and_transcription.sql'
@@ -229,7 +335,10 @@ describe('source-derived retained physical function quarantine',()=>{
   it('adopts only exact quarantined legacy metadata behind the full source canonical anchor',async()=>{
     const f=await releasedIntakeFixture()
     expect(sourceQuarantinedPhysicalDescriptor(f.original).executeAcl).toEqual([{role:owner,grantable:false}])
-    expect(f.anchor.executeAcl).toEqual([{role:'nzila_auth_org_authority_reader',grantable:false},{role:'ue_external_read_reader',grantable:false},{role:'union_eyes_runtime',grantable:false}])
+    expect(f.anchor.executeAcl).toEqual([
+      'nzila_auth_org_authority_reader', 'ue_external_read_reader', 'union_eyes_runtime',
+      RETENTION_PRIMARY_EXECUTOR, EXIT_CLOSURE_EXECUTOR, EXIT_CATALOGUE_READER, DOCUMENT_COPY_CUSTODIAN, BRANCH_REPORTING_CUSTODIAN,
+    ].sort().map(role => ({ role, grantable: false })))
     const plan=await planLegacyPhysicalFunctionAdoption(root,f.contract,[f.quarantined,f.anchor],owner)
     expect(plan.adoptedNames).toEqual(['public.ue_document_intakes_guard'])
     expect(plan.statements.every(statement=>/^(ALTER FUNCTION|REVOKE ALL ON FUNCTION)/.test(statement))).toBe(true)
