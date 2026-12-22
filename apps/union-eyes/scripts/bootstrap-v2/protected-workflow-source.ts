@@ -138,6 +138,27 @@ export function protectedNativeQualificationSourcePaths(root: string): string[] 
   return files
 }
 
+/** Source preparation runs this exact oracle and its private gate after the
+ * generated forty exist. These two test inputs do not expand native cohorts. */
+export const SOURCE_PREPARATION_GATE_SOURCE_FILES = Object.freeze([
+  'apps/union-eyes/scripts/__tests__/runtime-schema-authority-oracle.test.ts',
+  'tooling/scripts/lib/ue-canonical-oracle-source-regression.mjs',
+  'tooling/scripts/lib/ue-canonical-oracle-source-regression.test.mjs',
+] as const)
+
+export function protectedSourcePreparationGateSourcePaths(root: string): string[] {
+  for (const relative of SOURCE_PREPARATION_GATE_SOURCE_FILES) {
+    let current = root
+    for (const part of relative.split('/')) {
+      current = path.join(current, part)
+      if (!existsSync(current)) throw Error('UE_PROTECTED_SOURCE_PREPARATION_GATE_FILE_REQUIRED:' + relative)
+      if (lstatSync(current).isSymbolicLink()) throw Error('UE_PROTECTED_SOURCE_PREPARATION_GATE_SYMLINK_REFUSED:' + relative)
+    }
+    if (!lstatSync(current).isFile()) throw Error('UE_PROTECTED_SOURCE_PREPARATION_GATE_FILE_REQUIRED:' + relative)
+  }
+  return [...SOURCE_PREPARATION_GATE_SOURCE_FILES]
+}
+
 /** Follow only literal dependencies of the already selected tooling producers.
  * Other source owners retain their existing registries; this never loads a
  * producer, scans every ue-* module, or observes a database/target. */
@@ -254,6 +275,10 @@ export function protectedWorkflowSourcePaths(root: string): string[] {
   files.add('apps/union-eyes/lib/operations/catalog-authority-contract.json')
   for (const file of protectedNativeQualificationSourcePaths(root)) files.add(file)
   for (const file of protectedStagingForwardOperatorSourcePaths(root)) files.add(file)
-  for (const file of protectedToolingSourceDependencies(root, [...files].filter(file => file.startsWith('tooling/scripts/') && /\.(?:[cm]?[jt]sx?|json)$/.test(file)))) files.add(file)
+  for (const file of protectedSourcePreparationGateSourcePaths(root)) files.add(file)
+  // Hash the exact owned test inputs, but retain the production traversal's
+  // refusal of test imports and every unrelated test seed.
+  const sourcePreparationTests = new Set<string>(SOURCE_PREPARATION_GATE_SOURCE_FILES.filter(file => /\.(?:test|spec)\./.test(file)))
+  for (const file of protectedToolingSourceDependencies(root, [...files].filter(file => file.startsWith('tooling/scripts/') && /\.(?:[cm]?[jt]sx?|json)$/.test(file) && !sourcePreparationTests.has(file)))) files.add(file)
   return [...files].sort()
 }

@@ -1,7 +1,7 @@
 /** Actual current producer closure; source capture is not institutional or runtime qualification. */
 import { afterEach, expect, it } from 'vitest'
 import path from 'node:path'
-import { protectedWorkflowSourcePaths, protectedNativeQualificationSourcePaths, NATIVE_QUALIFICATION_SOURCE_FILES, STAGING_FORWARD_OPERATOR_SOURCE_FILES,protectedStagingForwardOperatorSourcePaths, protectedToolingSourceDependencies as collect } from './protected-workflow-source'
+import { protectedWorkflowSourcePaths, protectedNativeQualificationSourcePaths, NATIVE_QUALIFICATION_SOURCE_FILES, SOURCE_PREPARATION_GATE_SOURCE_FILES, STAGING_FORWARD_OPERATOR_SOURCE_FILES,protectedStagingForwardOperatorSourcePaths, protectedToolingSourceDependencies as collect } from './protected-workflow-source'
 const root=path.resolve(__dirname,'../../../..')
 it('keeps the generated whole-plan catalog out of its own inputs while binding its authority and writers',()=>{
  const files=protectedWorkflowSourcePaths(root)
@@ -31,7 +31,10 @@ it('binds actual documentary/adjudication policy, command, native programme and 
   'components/governed-matters/matter-console.tsx','lib/governed-matters/definitions.ts','lib/governed-matters/rules.ts',
  ])expect(files,relative).toContain('apps/union-eyes/'+relative)
  expect(files).toEqual([...new Set(files)].sort())
- expect(files.some(file=>file.includes('/__tests__/')||/\.(?:test|spec)\./.test(file))).toBe(false)
+ expect(files.filter(file=>file.includes('/__tests__/')||/\.(?:test|spec)\./.test(file))).toEqual([
+  'apps/union-eyes/scripts/__tests__/runtime-schema-authority-oracle.test.ts',
+  'tooling/scripts/lib/ue-canonical-oracle-source-regression.test.mjs',
+ ])
 })
 
 import assert from 'node:assert/strict'
@@ -154,7 +157,7 @@ it('native CLI ownership is explicit and its selected literal closure neither ex
  const actual=collect(f.root,explicit.filter(name=>name.startsWith('tooling/scripts/')&&/\.(?:[cm]?[jt]sx?|json)$/.test(name)))
  assert(actual.includes('tooling/scripts/lib/ue-native-literal-child.mjs'))
  for(const name of ['tooling/scripts/lib/ue-private-qualification-preload.cjs','tooling/scripts/lib/ue-private-qualification-environment.cjs','tooling/scripts/lib/ue-private-qualification-environment.d.cts'])assert(actual.includes(name))
- for(const name of ['tooling/scripts/qualify-ue-frozen-demo-private.py','tooling/scripts/qualify-ue-frozen-demo-private.mjs','tooling/scripts/lib/ue-frozen-demo-private.mjs','tooling/scripts/lib/ue-frozen-demo-private.d.mts'])assert(explicit.includes(name))
+ for(const name of ['tooling/scripts/qualify-ue-frozen-demo-private.py','tooling/scripts/qualify-ue-frozen-demo-private.mjs','tooling/scripts/lib/ue-frozen-demo-private.mjs','tooling/scripts/lib/ue-frozen-demo-private.d.mts'] as const)assert(explicit.includes(name))
  assert(!actual.includes('tooling/scripts/lib/ue-unrelated-native-facts.mjs'))
  assert(actual.every(name=>!/\.(?:test|spec)\./.test(name)))
 })
@@ -184,4 +187,36 @@ it('refuses missing or symlinked staging owner files before constructing a sourc
  assert.deepEqual(protectedStagingForwardOperatorSourcePaths(f.root),[...STAGING_FORWARD_OPERATOR_SOURCE_FILES])
  for(const name of STAGING_FORWARD_OPERATOR_SOURCE_FILES){const file=path.join(f.root,name);const bytes=fs.readFileSync(file);fs.unlinkSync(file);assert.throws(()=>protectedStagingForwardOperatorSourcePaths(f.root),/STAGING_OPERATOR_SOURCE_REQUIRED/);fs.writeFileSync(file,bytes)}
  const target=path.join(f.root,STAGING_FORWARD_OPERATOR_SOURCE_FILES[0]);fs.unlinkSync(target);fs.writeFileSync(path.join(f.root,'outside'),code);fs.symlinkSync(path.join(f.root,'outside'),target);assert.throws(()=>protectedStagingForwardOperatorSourcePaths(f.root),/STAGING_OPERATOR_SOURCE_REQUIRED/)
+})
+
+function sourcePreparationFixture(){
+ const selected=protectedWorkflowSourcePaths(root)
+ const f=fixture(Object.fromEntries(selected.map(name=>[name,fs.readFileSync(path.join(root,name),'utf8')])))
+ return{...f,selected}
+}
+it('the actual source collector binds exactly three source-preparation inputs without admitting unrelated tests or widening native ownership',()=>{
+ const f=sourcePreparationFixture()
+ for(const name of ['apps/union-eyes/scripts/__tests__/unowned-source-gate.test.ts','tooling/scripts/lib/ue-canonical-oracle-unowned.test.mjs','tooling/scripts/lib/ue-canonical-oracle-unowned.mjs']){
+  const file=path.join(f.root,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,'export {;')
+ }
+ const actual=protectedWorkflowSourcePaths(f.root)
+ assert.deepEqual(actual,f.selected)
+ assert(Object.isFrozen(SOURCE_PREPARATION_GATE_SOURCE_FILES))
+ assert.equal(SOURCE_PREPARATION_GATE_SOURCE_FILES.length,3)
+ for(const name of SOURCE_PREPARATION_GATE_SOURCE_FILES){assert(actual.includes(name));expect(NATIVE_QUALIFICATION_SOURCE_FILES).not.toContain(name)}
+ assert.deepEqual(actual.filter(name=>name.includes('/__tests__/')||/\.(?:test|spec)\./.test(name)),[
+  'apps/union-eyes/scripts/__tests__/runtime-schema-authority-oracle.test.ts',
+  'tooling/scripts/lib/ue-canonical-oracle-source-regression.test.mjs',
+ ])
+})
+it('the actual source collector refuses every missing or symlinked source-preparation input before returning commitments',()=>{
+ const f=sourcePreparationFixture()
+ for(const name of SOURCE_PREPARATION_GATE_SOURCE_FILES){
+  const file=path.join(f.root,name),bytes=fs.readFileSync(file);fs.unlinkSync(file)
+  assert.throws(()=>protectedWorkflowSourcePaths(f.root),/SOURCE_PREPARATION_GATE_FILE_REQUIRED/)
+  fs.writeFileSync(file,bytes)
+  const outside=path.join(f.root,'unowned-source');fs.writeFileSync(outside,code);fs.unlinkSync(file);fs.symlinkSync(outside,file)
+  assert.throws(()=>protectedWorkflowSourcePaths(f.root),/SOURCE_PREPARATION_GATE_SYMLINK_REFUSED/)
+  fs.unlinkSync(file);fs.writeFileSync(file,bytes)
+ }
 })

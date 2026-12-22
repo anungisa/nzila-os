@@ -419,6 +419,22 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+      - name: Require full constructor-lineage closure against the actual generated source
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --test tooling/scripts/lib/ue-canonical-oracle-source-regression.test.mjs
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/lib/ue-canonical-oracle-source-regression.mjs
+
+      - name: Preserve only the bounded source-only constructor-lineage receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ue-canonical-oracle-source-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ue-canonical-oracle-source-safe/receipt.json
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Preserve source artifacts and diagnostic steps
         if: always()
         uses: actions/upload-artifact@v4
