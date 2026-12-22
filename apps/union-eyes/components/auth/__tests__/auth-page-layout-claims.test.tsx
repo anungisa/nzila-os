@@ -16,7 +16,7 @@ const identity = vi.hoisted(() => ({ userId: null as string | null, isSignedIn: 
 vi.mock('@nzila/platform-auth/entra/client', () => ({ useAuth: () => identity, signInWithEntra: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => '/en-CA/sign-in' }));
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+vi.mock('next-intl', () => ({ useLocale: () => 'en-CA', useTranslations: () => (key: string) => key }));
 vi.mock('next/link', () => ({ default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a> }));
 vi.mock('next/image', () => ({ default: ({ alt }: { alt: string }) => <span role="img" aria-label={alt} /> }));
 vi.mock('framer-motion', async () => {

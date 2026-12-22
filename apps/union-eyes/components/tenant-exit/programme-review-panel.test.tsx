@@ -72,9 +72,9 @@ function closurePlan() {
 }
 
 it.each([
-  ['en', 'Load exit programmes', 'Verify programme', 'Current organization-specific plan adopted', 'Accountable custodian: institutional-custodian', 'Retain and review'],
-  ['fr', 'Charger les programmes de sortie', 'Vérifier le programme', 'Plan actuel propre à l’organisation adopté', 'Responsable de la conservation: institutional-custodian', 'Conserver et réviser'],
-] as const)('shows adopted institutional handling and assigned residuals without access-changing controls in %s', async (locale, load, verify, adopted, owner, handling) => {
+  ['en', 'Load exit programmes', 'Verify programme', 'Current organization-specific plan adopted', 'Accountable custodian: institutional-custodian', 'Retain and review', 'Read catalogue and current approvals'],
+  ['fr', 'Charger les programmes de sortie', 'Vérifier le programme', 'Plan actuel propre à l’organisation adopté', 'Responsable de la conservation: institutional-custodian', 'Conserver et réviser', 'Lire le catalogue et les approbations actuelles'],
+] as const)('shows adopted institutional handling and assigned residuals without access-changing controls in %s', async (locale, load, verify, adopted, owner, handling, readWorkbench) => {
   const fetch = vi.fn().mockResolvedValueOnce(ok({ programmes: [row] }))
     .mockResolvedValueOnce(ok({ programme: row, verification: { ...verification, closurePlan: closurePlan() } }))
   vi.stubGlobal('fetch', fetch)
@@ -84,7 +84,9 @@ it.each([
   expect(await screen.findByText(adopted)).toBeInTheDocument()
   expect(screen.getByText(owner)).toBeInTheDocument()
   expect(screen.getByText(new RegExp(handling))).toBeInTheDocument()
-  expect(screen.getAllByRole('button')).toHaveLength(2)
+  expect(screen.getAllByRole('button').map(button => button.getAttribute('aria-label') ?? button.textContent)).toEqual([
+    load, `${verify}: ${row.reason}`, readWorkbench,
+  ])
   expect(fetch.mock.calls.every(([, init]) => !init.method || init.method === 'GET')).toBe(true)
 })
 

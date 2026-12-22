@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process'
 import vm from 'node:vm'
 import ts from 'typescript'
 import { catalogContractDigest } from '../../../apps/union-eyes/lib/operations/catalog-admission-core.mjs'
+import { projectManagedSourceFailure } from './ue-managed-source-diagnostics.mjs'
 import { parse as parseYaml } from 'yaml'
 import { SOURCE_ARTIFACT_PATHS, assertSourceArtifactChanges, sourceArtifactReceipt } from './ue-source-artifact-contract.mjs'
 const files = SOURCE_ARTIFACT_PATHS.map(path => ({ path, bytes: 1, sha256: 'a'.repeat(64) }))
@@ -148,4 +149,26 @@ test('source planning avoids runtime admission while each actual executor initia
   const admission = read('apps/union-eyes/lib/operations/canonical-catalog-admission.ts')
   assert.match(admission, /const physicalContracts = .*currentEnterpriseWorkflowGuards\(currentOverlay\.entries/)
   assert.match(admission, /export const canonicalAdmissionQueries = canonicalAdmissionQueriesForMajor\(\)/)
+})
+
+test('managed planner diagnostics expose only fixed stages and actual tracked regular source locations', () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'ue-managed-source-diagnostic-')))
+  try {
+    const tracked = join(root, 'source.ts'); writeFileSync(tracked, 'export const source = true\n')
+    const secret = 'PRIVATE_SQL_PURPOSE_CREDENTIAL_VALUE'
+    const error = { stack: `${secret}\n    at source (${tracked}:12:4)\n    at duplicate (${tracked}:12:4)\n    at secret (/private/${secret}.ts:2:3)\n    at ignored (${root}/untracked.ts:3:4)` }
+    const result = projectManagedSourceFailure('forward-bundle', error, { root, trackedFiles: ['source.ts', '../secret.ts'] })
+    assert.deepEqual(result, { code: 'UE_MANAGED_INSTALLED_SOURCE_AUTHORING_REFUSED_OR_FAILED', stage: 'forward-bundle', sourceFrames: [{ file: 'source.ts', line: 12, column: 4 }] })
+    assert.equal(JSON.stringify(result).includes(secret), false)
+    assert.equal(projectManagedSourceFailure(secret, error, { root, trackedFiles: [] }).stage, 'unknown')
+    symlinkSync(tracked, join(root, 'alias.ts'))
+    assert.deepEqual(projectManagedSourceFailure('source-recipe', { stack: `Error\n    at alias (${root}/alias.ts:2:3)` }, { root, trackedFiles: ['alias.ts'] }).sourceFrames, [])
+    for (const suffix of ['0:1', '-1:1', '10000001:1', '1:0', '1:10000001']) {
+      assert.deepEqual(projectManagedSourceFailure('source-recipe', { stack: `Error\n    at malformed (${tracked}:${suffix})` }, { root, trackedFiles: ['source.ts'] }).sourceFrames, [])
+    }
+    const many = { stack: 'Error\n' + Array.from({ length: 20 }, (_, i) => `    at source (${tracked}:${i + 1}:1)`).join('\n') }
+    assert.equal(projectManagedSourceFailure('forward-bundle', many, { root, trackedFiles: ['source.ts'] }).sourceFrames.length, 3)
+    const unsafe = { get stack() { throw Error(secret) } }
+    assert.deepEqual(projectManagedSourceFailure('forward-bundle', unsafe, { root, trackedFiles: ['source.ts'] }).sourceFrames, [])
+  } finally { rmSync(root, { recursive: true, force: true }) }
 })

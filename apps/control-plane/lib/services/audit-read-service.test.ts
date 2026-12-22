@@ -35,6 +35,8 @@ const row: typeof auditRecords.$inferSelect = {
   inputHash: 'input',
   outcomeHash: 'outcome',
   payload: {},
+  narV2Envelope: null,
+  narPreparedDecision: null,
   narHash: 'sealed',
   narSignature: 'signature',
   previousHash: null,

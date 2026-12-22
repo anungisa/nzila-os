@@ -35,6 +35,8 @@ export interface ProviderResidual {
 const r = (kind: ResidualClass, note: string, ...files: string[]): ProviderResidual[] => files.map((file) => ({ file, kind, note }))
 
 export const PROVIDER_RESIDUALS: readonly ProviderResidual[] = [
+  ...r('test_fixture', 'Frozen import-demo clerk persona exercises union office capacity; it is not an identity-provider input.',
+    'apps/union-eyes/e2e/runtime/19-frozen-import-demos.spec.ts'),
   ...r('webhook_alias', 'Route webhooks/clerk/ -> deprecated_clerk_webhook -> auth_webhook (logs a deprecation per call); 401 without AUTH_WEBHOOK_SECRET.',
     'apps/union-eyes/backend/auth_core/views.py', 'apps/union-eyes/backend/auth_core/urls.py', 'apps/union-eyes/backend/auth_core/middleware.py'),
   ...r('legacy_env_detection', 'The X-Clerk-Secret-Key header is logged as ignored and never read as a credential.',

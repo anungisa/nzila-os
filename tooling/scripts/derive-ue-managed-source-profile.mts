@@ -8,6 +8,7 @@ import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { requirePrivateQualificationEnvironment } from './lib/ue-private-qualification-environment.cjs'
+import { projectManagedSourceFailure } from './lib/ue-managed-source-diagnostics.mjs'
 import type { V2Plan } from '../../apps/union-eyes/scripts/bootstrap-v2/source'
 const require = createRequire(import.meta.url)
 const { assertCurrentSourceCommitments, hash } = require('../../apps/union-eyes/scripts/bootstrap-v2/source') as typeof import('../../apps/union-eyes/scripts/bootstrap-v2/source')
@@ -87,4 +88,9 @@ async function main() {
   stage = 'complete'
   process.stdout.write('Managed installed source recipe derived from reviewed predecessor and actual fresh native source; no target or qualification evidence claimed.\n')
 }
-void main().catch(() => { process.stderr.write(JSON.stringify({ code: 'UE_MANAGED_INSTALLED_SOURCE_AUTHORING_REFUSED_OR_FAILED', stage }) + '\n'); process.exitCode = 1 })
+void main().catch(error => {
+  let trackedFiles: string[] = []
+  try { trackedFiles = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8', timeout: 30000, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }).split('\0') } catch { /* Fixed failure remains without locations. */ }
+  process.stderr.write(JSON.stringify(projectManagedSourceFailure(stage, error, { root, trackedFiles })) + '\n')
+  process.exitCode = 1
+})

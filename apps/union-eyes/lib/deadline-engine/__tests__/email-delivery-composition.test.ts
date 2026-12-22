@@ -65,7 +65,8 @@ describe('canonical email service and deadline adapter composition', () => {
 
   it('does not claim delivery when the provider omits its message ID', async () => {
     mocks.send.mockResolvedValue({ data: {}, error: null });
-    expect(await deliverDeadlineReminderEmail(input)).toMatchObject({ kind: 'permanent_failure', code: 'resend_no_message_id' });
+    expect(await deliverDeadlineReminderEmail(input)).toMatchObject({ kind: 'permanent_failure', code: 'OUTCOME_UNKNOWN' });
+    expect(mocks.send).toHaveBeenCalledTimes(1);
   });
 
   it('keeps unconfigured delivery disabled without contacting the provider', async () => {
