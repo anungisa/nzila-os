@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {readFileSync,statSync,writeFileSync} from 'node:fs'
+import {readFileSync,writeFileSync} from 'node:fs'
 import path from 'node:path'
 import pg from 'pg'
 import {z} from 'zod'
@@ -12,6 +12,8 @@ import {ownedRuntimeOperatorUrl,readRuntimeFixtureAuth} from '../../scripts/runt
 import {assertCurrentSourceCommitments} from '../../scripts/bootstrap-v2/source'
 import {manifestShape,ORG,assertOwnedContainer,assertEnabledOrigin} from './contract'
 import {requireViewportProfile} from './viewport-profile'
+import {assertGenuineProducerLineage,readOriginalProducer} from './producer-lineage-contract'
+import {assertCurrentProducerHost,assertPrivateProducerDirectory,assertPrivateProducerFile,readPrivateProducerEvidence} from './producer-lineage-host'
 import {loadServedSettlementQualification,readPrivateSettlementWitness,assertServedPlatformTransport} from './settlement-witness'
 
 const input=z.strictObject({decisionId:z.guid(),producerAuditId:z.guid(),producerEvidencePath:z.string().min(1)})
@@ -21,12 +23,12 @@ async function main(){
  assert.equal(process.env.UE_PROOF_RECOVERY_SERVED_ACCEPTANCE,'owned-enabled-v1')
  const profile=requireViewportProfile(process.env.UE_PROOF_RECOVERY_VIEWPORT_PROFILE)
  const [inputPath,outputPath]=process.argv.slice(2);assert.ok(inputPath&&outputPath&&path.isAbsolute(inputPath)&&path.isAbsolute(outputPath))
- assert.equal(statSync(inputPath).mode&0o077,0,'PRIVATE_PRODUCER_INPUT_REQUIRED')
- const inputs=shape.parse(JSON.parse(readFileSync(inputPath,'utf8')))
+ assertPrivateProducerDirectory(path.dirname(outputPath))
+ const inputs=shape.parse(readPrivateProducerEvidence(inputPath).value)
  const operator=ownedRuntimeOperatorUrl(),auth=readRuntimeFixtureAuth(operator)
  assert.ok(auth)
  const containerId=process.env.UE_RUNTIME_POSTGRES_CONTAINER_ID??'';assert.match(containerId,/^[a-f0-9]{64}$/)
- const tokenPath=process.env.UE_RUNTIME_OWNER_TOKEN_FILE??'';assert.ok(path.isAbsolute(tokenPath));assert.equal(statSync(tokenPath).mode&0o077,0)
+ const tokenPath=process.env.UE_RUNTIME_OWNER_TOKEN_FILE??'';assert.ok(path.isAbsolute(tokenPath));assertPrivateProducerFile(tokenPath)
  const token=readFileSync(tokenPath,'utf8').trim(),[container]=JSON.parse(execFileSync('docker',['inspect',containerId],{encoding:'utf8'}))
  assertOwnedContainer(container,containerId,token,operator)
  const app=path.resolve(__dirname,'../..'),repo=path.resolve(app,'../..')
@@ -43,20 +45,28 @@ async function main(){
  try{
   await db.query('BEGIN READ ONLY')
   const number=Number((await db.query('SHOW server_version_num')).rows[0].server_version_num);assert.ok(number>=160000&&number<170000)
+  const origins:{databaseFingerprint:string;containerId:string}[]=[]
   const entries=await Promise.all(Object.entries(inputs).map(async([key,p])=>{
-   assert.ok(path.isAbsolute(p.producerEvidencePath));assert.equal(statSync(p.producerEvidencePath).mode&0o077,0)
-   const[row]=(await db.query('SELECT claim_id::text,envelope_sha256,status,failure_code FROM ue_decision_proof_obligations WHERE decision_id=$1 AND organization_id=$2',[p.decisionId,ORG])).rows
-   assert.ok(row,'QUALIFIED_HOST_MUST_SUPPLY_A_GENUINE_RETAINED_PRODUCER')
-   assert.equal(row.status,'quarantined');assert.equal(row.failure_code,'PROVIDER_OBJECT_UNAVAILABLE_RETRY_EXHAUSTED')
-   return[key,{...p,claimId:row.claim_id,envelopeDigest:row.envelope_sha256,producerEvidenceSha256:hash(readFileSync(p.producerEvidencePath))}]
+   const document=readPrivateProducerEvidence(p.producerEvidencePath)
+   const row=await readOriginalProducer(db,p.decisionId,p.producerAuditId)
+   assert.equal(row.organizationId,ORG)
+   const original=assertGenuineProducerLineage(document.value,{candidate:gitSha,viewportProfile:profile,
+    slot:key as 'en'|'fr'|'revoked'|'foreign',sourceHash:relative=>hash(readFileSync(path.join(repo,relative))),row})
+   origins.push({databaseFingerprint:original.databaseFingerprint,containerId:original.containerId})
+   return[key,{...p,claimId:row.claimId,envelopeDigest:row.digest,producerEvidenceSha256:document.sha256}]
   }))
+  for(const origin of origins)assert.deepEqual(origin,origins[0],'ONE_ORIGINAL_PRODUCER_HOST_REQUIRED')
+  const clonePath=process.env.UE_PROOF_RECOVERY_CLONE_CUSTODY_FILE
+  const cloneCustody=clonePath?{path:clonePath,sha256:readPrivateProducerEvidence(clonePath).sha256}:undefined
+  await assertCurrentProducerHost(db,origins[0],{candidate:gitSha,sourcePlanSha256:hash(plan),
+   databaseFingerprint:auth.databaseFingerprint,containerId,producerFileSha256:hash(readFileSync(path.join(app,'e2e/proof-recovery-enabled/materialize-producers.mts'))),cloneCustody})
   const settlementMode=process.env.UE_PROOF_RECOVERY_SERVED_SETTLEMENT
   assert.ok(settlementMode===undefined||settlementMode==='qualified-provider-v1','EXPLICIT_QUALIFIED_SETTLEMENT_SCOPE_REQUIRED')
   const ownerPlanPath=process.env.UE_PROOF_RECOVERY_SETTLEMENT_OWNER_PLAN
   assert.equal(Boolean(ownerPlanPath),settlementMode==='qualified-provider-v1','OWNER_PLAN_AND_SETTLEMENT_SCOPE_MUST_AGREE')
   const manifest=manifestShape.parse({schema:'ue.proof-recovery-served-fixture.v1',viewportProfile:profile,gitSha,
    buildId:readFileSync(path.join(app,'.next/BUILD_ID'),'utf8').trim(),artifactId:identity.artifactId,
-   sourcePlanSha256:hash(plan),databaseFingerprint:auth.databaseFingerprint,containerId,ownerTokenPath:tokenPath,
+   sourcePlanSha256:hash(plan),databaseFingerprint:auth.databaseFingerprint,containerId,ownerTokenPath:tokenPath,...(cloneCustody?{cloneCustody}:{}),
    producerFixtures:Object.fromEntries(entries),...(ownerPlanPath?{settlement:{ownerPlanPath,ownerPlanSha256:readPrivateSettlementWitness(ownerPlanPath).sha256}}:{})})
   if(manifest.settlement){const owner=loadServedSettlementQualification(manifest.settlement,manifest);assertServedPlatformTransport(process.env.PLATFORM_DATABASE_URL??'',owner,operator)}
   writeFileSync(outputPath,JSON.stringify(manifest,null,2)+'\n',{mode:0o600,flag:'wx'})

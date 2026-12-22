@@ -31,6 +31,7 @@ export interface OwnedServedRuntimeAdmission {
 }
 export const RETAINED_NEXT_BUILD_SCHEMA: string
 export const OWNED_SERVED_RUNTIME_SCHEMA: string
+export const RESTART_PREPARATION_FILES: readonly string[]
 export function measureNextBuild(directory: string): MeasuredNextBuild
 export function retainNextBuildArtifact(options: {
   buildDirectory: string; exportDirectory: string; sourceSha: string; executionId: string;
@@ -60,7 +61,7 @@ export function finishOwnedServedRestart(options: { lease: OwnedRestartLease; ad
 export function readOwnedServedRestart(options: { stateDirectory: string; sourceSha: string; origin: string; operatorUrl?: string }): Promise<OwnedRestartProof>
 export function evaluateOwnedServedRestart(options: {
   receipt: Record<string, unknown>; beforeBinding: Record<string, unknown>; afterBinding: Record<string, unknown>;
-  sourceSha: string; beforeSha256: string; afterSha256: string;
+  sourceSha: string; beforeSha256: string; afterSha256: string; preparationDigests: Record<string, string>;
 }): { problems: string[]; independentlyVerifiedHostedProvenance: false }
 export function evaluateOwnedServedRuntimeAdmission(options: {
   binding: Record<string, unknown>; engineeringReceipt: Record<string, unknown>; sourceSha: string;

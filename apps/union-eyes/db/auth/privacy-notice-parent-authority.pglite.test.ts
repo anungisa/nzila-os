@@ -13,6 +13,9 @@ import {compileAdoptedCriticalInstrumentSql} from './adopted-critical-instrument
 import {compileRetentionPrimarySql,RETENTION_PRIMARY_CATALOG_QUERY,retentionPrimaryAuthorityViolations} from './retention-primary-disposition'
 import {EXIT_DISPOSITION_DECLARE_SQL,EXIT_DISPOSITION_SETTLEMENT_SQL} from './institution-exit-disposition-settlement'
 import {readInstrumentHistory} from '@/lib/authority/store/governance-instruments'
+import {compileExitClosureFinalizationSql} from './institution-exit-closure-finalization'
+import {compileExitClosureExecutionSql} from './institution-exit-closure-execution'
+import {EXIT_ACCESS_SURFACES} from '@/lib/tenant-exit/closure-plan-contract'
 import {compileExitPortabilityPrivacySql} from './tenant-exit-portability-privacy'
 import {DOCUMENT_ADMISSION_GUARDS} from './document-admission-guards'
 import {PRIMARY_REDACTION_MARKER} from '@/lib/retention/primary-content-contract'
@@ -514,7 +517,8 @@ it('reconciles exact completed primary disposition through the closed exit fragm
  // classification-current port is controlled here; B's real prebound authority
  // and termination remain covered by the separate institutional journey.
  await f.db.exec(compileExitPortabilityPrivacySql())
- await f.db.exec(`CREATE TABLE ue_tenant_exit_source_freezes(organization_id uuid PRIMARY KEY,programme_id uuid,created_at timestamptz DEFAULT clock_timestamp(),relations text[] DEFAULT ARRAY['documents']::text[]);
+ await f.db.exec(`CREATE TABLE ue_tenant_exit_closure_capabilities(id uuid DEFAULT gen_random_uuid(),organization_id uuid,programme_id uuid,operation_id uuid,actor_user_id text,nonce_sha256 text,mint_xid text,expires_at timestamptz,closure_version_id uuid,closure_sha256 text,outcome jsonb,consumed_at timestamptz);
+ CREATE TABLE ue_tenant_exit_source_freezes(organization_id uuid PRIMARY KEY,programme_id uuid,created_at timestamptz DEFAULT clock_timestamp(),relations text[] DEFAULT ARRAY['documents']::text[]);
  ALTER TABLE ue_tenant_exit_source_freezes OWNER TO ue_v2_owner;ALTER TABLE ue_tenant_exit_source_freezes ENABLE ROW LEVEL SECURITY;ALTER TABLE ue_tenant_exit_source_freezes FORCE ROW LEVEL SECURITY;
  GRANT USAGE ON SCHEMA public,user_management TO nzila_auth_exit_closure_executor;GRANT SELECT ON ue_tenant_exit_source_freezes TO nzila_auth_exit_closure_executor;
  CREATE POLICY fixture_exit_disposition_freeze ON ue_tenant_exit_source_freezes TO nzila_auth_exit_closure_executor USING(organization_id::text=current_setting('ue.exit_closure_org',true));
@@ -522,12 +526,14 @@ it('reconciles exact completed primary disposition through the closed exit fragm
  GRANT EXECUTE ON FUNCTION public.ue_exit_classification_current(uuid,uuid,text) TO nzila_auth_exit_closure_executor;
  GRANT EXECUTE ON FUNCTION public.ue_case_domain_row_current(xid) TO nzila_auth_exit_closure_executor;
  CREATE FUNCTION public.fixture_exit_disposition_reader(row_org uuid,programme uuid,obligation jsonb) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $fixture$
- DECLARE receipt jsonb;${EXIT_DISPOSITION_DECLARE_SQL} BEGIN
+ DECLARE plan record;receipt jsonb;${EXIT_DISPOSITION_DECLARE_SQL} BEGIN
  PERFORM set_config('ue.exit_closure_org',row_org::text,true);PERFORM set_config('ue.exit_closure_programme',programme::text,true);
+ SELECT id,content,content_sha256,approved_at,authored_by,approved_by,approval_request_id INTO plan FROM public.ue_governance_instrument_versions WHERE organization_id=row_org AND id=(obligation->>'closureVersionId')::uuid;
  ${EXIT_DISPOSITION_SETTLEMENT_SQL}
  RETURN receipt;END;$fixture$;
  ALTER FUNCTION public.fixture_exit_disposition_reader(uuid,uuid,jsonb) OWNER TO nzila_auth_exit_closure_executor;REVOKE ALL ON FUNCTION public.fixture_exit_disposition_reader(uuid,uuid,jsonb) FROM PUBLIC;GRANT EXECUTE ON FUNCTION public.fixture_exit_disposition_reader(uuid,uuid,jsonb) TO union_eyes_runtime;
  GRANT SELECT(id,organization_id,instrument_kind,instrument_key,version,content,content_sha256,approved_at,authored_by,approved_by,approval_request_id) ON public.ue_governance_instrument_versions TO nzila_auth_exit_closure_executor;
+ GRANT SELECT(organization_id,approval_request_id,approver_user_id,authority_line_user_id) ON public.ue_authority_approval_decisions TO nzila_auth_exit_closure_executor;CREATE POLICY fixture_exit_disposition_votes ON public.ue_authority_approval_decisions TO nzila_auth_exit_closure_executor USING(organization_id::text=current_setting('ue.exit_closure_org',true) AND approval_request_id=ANY(coalesce(NULLIF(current_setting('ue.exit_closure_requests',true),''),'{}')::uuid[]));
  CREATE POLICY fixture_exit_disposition_plans ON public.ue_governance_instrument_versions TO nzila_auth_exit_closure_executor USING(organization_id::text=current_setting('ue.exit_closure_org',true));`)
  await f.seed(()=>f.db.query("INSERT INTO documents(id,organization_id,document_type,status,content_text,description,created_at,updated_at,uploaded_at) VALUES($1,$2,'ordinary','archived','Synthetic eligible primary text','Synthetic eligible description','2019-01-01','2019-01-01','2019-01-01')",[document,f.org]))
  const adopt=async(key:string,content:unknown,named=['delegator','primary-reviewer'])=>{
@@ -562,4 +568,89 @@ it('reconciles exact completed primary disposition through the closed exit fragm
  const hold=(await tenant('ops-admin',tx=>tx.query<{id:string}>("INSERT INTO ue_legal_holds(organization_id,data_classes,resource_ids,reason,legal_authority,placed_by) VALUES($1,ARRAY['document'],ARRAY[$2::uuid],'Synthetic newly applicable preservation','Synthetic independent preservation authority','ops-admin') RETURNING id",[f.org,document]))).rows[0]
  try{await expect(read()).rejects.toThrow('DISPOSITION_HELD_OR_SOURCE_CHANGED')}finally{await tenant('delegator',tx=>tx.query("UPDATE ue_legal_holds SET released_by='delegator',released_at=clock_timestamp(),release_reason='Synthetic independent release after source refusal proof' WHERE id=$1",[hold.id]))}
  expect((await read()).rows[0].receipt).toEqual(receipt)
+ // Real B invocation/residual functions over a controlled capability-mint
+ // fixture, joined to the real A receipt above. Full B mint/transfer/counts
+ // authority is separately exercised by institution-journey, not this fixture.
+ const closure=await adopt('exit-closure-plan.'+programme,{schema:'ue.exit-closure-plan.v1',state:'active',organizationId:f.org,programmeId:programme,initiatedBy:actor.userId,exportManifestSha256:'a'.repeat(64),informationInventory:{versionId:inventory.id,contentSha256:inventory.contentSha256},transfer:{operationId:randomUUID(),enrollmentVersionId:randomUUID(),recipientId:'synthetic-recipient',destinationId:'synthetic-destination',objectSetSha256:'b'.repeat(64)},effectiveAt:now-1000,expiresAt:now+3600000,organizationOnly:true,globalAccountTermination:false,retainedRecordsDeletionAuthorized:false,accessSurfaces:EXIT_ACCESS_SURFACES.map(surface=>({surface,organizationId:f.org,handling:'terminate',residualObligationId:null,sourceInstrument:'Synthetic organization-only closed source-reader fixture'})),residualObligations:[{obligationId:randomUUID(),kind:'disposition',recordId:id,authority:input.authority,responsiblePrincipalId:'ops-admin',handling:'settle_before_termination',reviewAt:now+3600000}],sourceInstrument:'Synthetic independently adopted source settlement; controlled B mint fixture, not served acceptance'})
+ const extract=(source:string,name:string)=>{const start=source.indexOf('CREATE FUNCTION public.'+name+'('),end=source.indexOf('ALTER FUNCTION public.'+name+'(',start);if(start<0||end<start)throw Error('Actual B source function missing');return source.slice(start,end)}
+ await f.db.exec(`
+ ALTER TABLE ue_tenant_exit_closure_capabilities OWNER TO ue_v2_owner;ALTER TABLE ue_tenant_exit_closure_capabilities ENABLE ROW LEVEL SECURITY;ALTER TABLE ue_tenant_exit_closure_capabilities FORCE ROW LEVEL SECURITY;
+ GRANT SELECT,UPDATE ON ue_tenant_exit_closure_capabilities TO nzila_auth_exit_closure_executor;CREATE POLICY fixture_exact_capability ON ue_tenant_exit_closure_capabilities TO nzila_auth_exit_closure_executor USING(organization_id::text=current_setting('app.current_org_id',true));
+ GRANT SELECT(id,organization_id,released_at,data_classes,resource_ids) ON ue_legal_holds TO nzila_auth_exit_closure_executor;CREATE POLICY fixture_cached_hold_scope ON ue_legal_holds TO nzila_auth_exit_closure_executor USING(organization_id::text=current_setting('ue.exit_closure_org',true));
+ ${extract(compileExitClosureExecutionSql(),'ue_exit_closure_invocation_valid')}
+ ALTER FUNCTION public.ue_exit_closure_invocation_valid(uuid,uuid,uuid,uuid,boolean) OWNER TO nzila_auth_exit_closure_executor;REVOKE ALL ON FUNCTION public.ue_exit_closure_invocation_valid(uuid,uuid,uuid,uuid,boolean) FROM PUBLIC;
+ ${extract(compileExitClosureFinalizationSql(),'ue_exit_residual_settlements')}
+ ALTER FUNCTION public.ue_exit_residual_settlements(uuid,uuid,uuid,uuid) OWNER TO nzila_auth_exit_closure_executor;REVOKE ALL ON FUNCTION public.ue_exit_residual_settlements(uuid,uuid,uuid,uuid) FROM PUBLIC;GRANT EXECUTE ON FUNCTION public.ue_exit_residual_settlements(uuid,uuid,uuid,uuid) TO union_eyes_runtime;`)
+ const cachedOperation=randomUUID(),nonce=randomUUID()
+ await tenant('ops-admin',async tx=>{
+  // Test-only owner mint; production runtime has no capability writer.
+  await tx.exec('SET LOCAL ROLE ue_v2_owner')
+  await tx.query("INSERT INTO ue_tenant_exit_closure_capabilities(organization_id,programme_id,operation_id,actor_user_id,nonce_sha256,mint_xid,expires_at,closure_version_id,closure_sha256) VALUES($1,$2,$3,'ops-admin',encode(sha256(convert_to($4::text,'UTF8')),'hex'),pg_current_xact_id()::text,clock_timestamp()+interval '5 minutes',$5,$6)",[f.org,programme,cachedOperation,nonce,closure.versionId,closure.contentSha256])
+  await tx.exec('SET LOCAL ROLE union_eyes_runtime')
+  const reread=()=>tx.query<{receipts:unknown[]}>('SELECT public.ue_exit_residual_settlements($1,$2,$3,$4) receipts',[f.org,programme,cachedOperation,nonce])
+  const first=(await reread()).rows[0].receipts
+  expect(first).toEqual([expect.objectContaining({kind:'disposition',sourceVerified:true,receipt})])
+  await tx.exec('SAVEPOINT forged_cache')
+  await expect(tx.query("UPDATE ue_tenant_exit_closure_capabilities SET outcome='{}'")).rejects.toThrow('permission denied')
+  await tx.exec('ROLLBACK TO SAVEPOINT forged_cache')
+  await tx.exec('SAVEPOINT same_transaction_hold')
+  await tx.query("INSERT INTO ue_legal_holds(organization_id,data_classes,resource_ids,reason,legal_authority,placed_by) VALUES($1,ARRAY['document'],ARRAY[$2::uuid],'Synthetic hold after source cache','Synthetic preservation authority','ops-admin')",[f.org,document])
+  await expect(reread()).rejects.toThrow('DISPOSITION_HELD_OR_SOURCE_CHANGED')
+  await tx.exec('ROLLBACK TO SAVEPOINT same_transaction_hold')
+  await tx.exec('SET LOCAL ROLE ue_v2_owner')
+  await tx.query("UPDATE ue_tenant_exit_closure_capabilities SET consumed_at=clock_timestamp(),outcome=outcome||jsonb_build_object('allAccessEnded',true) WHERE operation_id=$1",[cachedOperation])
+  await tx.exec('RESET ROLE')
+  await tx.query("UPDATE user_management.organization_users SET is_active=false WHERE organization_id=$1 AND user_id='ops-admin'",[f.org])
+  await tx.exec('SET LOCAL ROLE union_eyes_runtime')
+  expect((await reread()).rows[0].receipts).toEqual(first)
+  await tx.exec('RESET ROLE');await tx.query("UPDATE user_management.organization_users SET is_active=true WHERE organization_id=$1 AND user_id='ops-admin'",[f.org]);await tx.exec('SET LOCAL ROLE union_eyes_runtime')
+ })
+ await expect(tenant('ops-admin',tx=>tx.query('SELECT public.ue_exit_residual_settlements($1,$2,$3,$4)',[f.org,programme,cachedOperation,nonce]))).rejects.toThrow('PREBOUND_INVOCATION_REQUIRED')
+ // Documentary provider claims use real C custody/source material and real
+ // independent policy adoption. These synthetic declarations are NOT genuine
+ // provider evidence, and the receipt must explicitly preserve that boundary.
+ const bound=(await f.db.query<{document_id:string;version_id:string;custody_id:string;intake_id:string;source_sha:string;custody_sha:string;receipt:Record<string,unknown>}>(`SELECT b.document_id,b.version_id,b.custody_id,b.intake_id,encode(sha256(convert_to(to_jsonb(v)::text,'UTF8')),'hex') source_sha,encode(sha256(convert_to(to_jsonb(c)::text,'UTF8')),'hex') custody_sha,c.receipt FROM ue_document_copy_bindings b JOIN document_versions v ON v.id=b.version_id JOIN ue_document_copy_custody c ON c.id=b.custody_id WHERE b.organization_id=$1 LIMIT 1`,[f.org])).rows[0]
+ const providerCopy=(inventory.content as {classes:{dataClass:string;copies:{copyId:string;systemId:string}[]}[]}).classes.find(c=>c.dataClass==='document')!.copies.find(c=>c.systemId==='union-eyes-document-blob')!
+ // Historical age geometry for this owned disposable source only.
+ await f.seed(()=>f.db.query("UPDATE documents SET updated_at='2019-01-01',uploaded_at='2019-01-01',deleted_at=NULL WHERE id=$1",[bound.document_id]))
+ const providerObligation=randomUUID(),providerTarget={adapter:'azure_document_version_v1',copyId:providerCopy.copyId,systemId:providerCopy.systemId,kind:'provider',custody:'institution',dataClass:'document',relation:'document_versions',resourceId:bound.version_id,documentId:bound.document_id,custodyReceiptId:bound.custody_id,sourceSha256:bound.source_sha,custodySha256:bound.custody_sha,anchorBasis:'current_document_retention',effect:'delete_owned_version'}
+ const providerVersion=await adopt(retentionObligationKey(providerObligation),{...plan,obligationId:providerObligation,primaryTargets:[],copyTargets:[providerTarget],classes:plan.classes.map(c=>({...c,decision:c.dataClass==='document'?'dispose_owned_copies':c.decision}))})
+ const closeBase=(await tenant('ops-admin',tx=>readInstrumentHistory(tx,{organizationId:f.org,kind:'policy',key:'exit-closure-plan.'+programme}))).current!.content as Record<string,unknown>
+ const providerResidual={obligationId:randomUUID(),kind:'disposition',recordId:providerObligation,authority:{versionId:providerVersion.versionId,contentSha256:providerVersion.contentSha256},responsiblePrincipalId:'ops-admin',handling:'settle_before_termination',reviewAt:now+3600000}
+ const readProvider=(closureVersionId:string)=>read({...providerResidual,closureVersionId})
+ const without=await adopt('exit-closure-plan.'+programme,{...closeBase,residualObligations:[providerResidual],providerDispositionAttestations:[]})
+ await tenant('ops-admin',tx=>appendCanonicalAuditLog(asRlsTx(tx),{organizationId:f.org,userId:actor.userId,action:'retention.copy.completed',resourceType:'ue_governance_instrument_versions',resourceId:providerVersion.versionId,details:{operationId:randomUUID(),resourceId:bound.version_id,copyId:providerCopy.copyId,outcome:'absence_verified',providerVerification:'absence_verified',fixture:'Forged audit metadata must not confer provider truth'}}))
+ await expect(readProvider(without.versionId)).rejects.toThrow('INDEPENDENT_EXTERNAL_DISPOSITION_ATTESTATION_REQUIRED')
+ const attestedAt=new Date().toISOString(),evidenceSha='d'.repeat(64)
+ const external={retentionObligationId:providerObligation,retentionPlanVersionId:providerVersion.versionId,retentionPlanSha256:providerVersion.contentSha256,copyId:providerCopy.copyId,resourceId:bound.version_id,documentId:bound.document_id,custodyReceiptId:bound.custody_id,sourceSha256:bound.source_sha,custodySha256:bound.custody_sha,providerReceipt:bound.receipt,outcome:'exact_version_absent',attestorPrincipalId:'synthetic-external-witness',attestorAuthorityReference:'Synthetic external authority declaration; no genuine external attestation',evidence:{kind:'external_immutable_document',reference:'synthetic:external-documentary-receipt',versionId:'synthetic.receipt.v1',contentSha256:evidenceSha},providerEvidenceReference:'synthetic:external-provider-receipt',providerEvidenceSha256:evidenceSha,priorOperationId:randomUUID(),observedAt:attestedAt,expiresAt:new Date(now+1800000).toISOString(),verification:'external_attestation_for_independent_review'}
+ const declare=async(attestation:unknown)=>adopt('exit-closure-plan.'+programme,{...closeBase,residualObligations:[providerResidual],providerDispositionAttestations:[attestation]})
+ const declared=await declare(external),documentary=(await readProvider(declared.versionId)).rows[0].receipt
+ expect(documentary).toMatchObject({automatedProviderAbsenceVerified:false,disposalPerformedDuringClosure:false,effects:[expect.objectContaining({outcome:'externally_attested_version_absent',verification:'independently_adopted_external_attestation',automatedProviderAbsenceVerified:false,externalEvidenceIndependentlyFetched:false})]})
+ for(const changed of [{...external,providerReceipt:{...bound.receipt,versionId:'wrong.exact.version'}},{...external,attestorPrincipalId:actor.userId},{...external,attestorPrincipalId:'primary-reviewer'}]){
+  const invalid=await declare(changed);await expect(readProvider(invalid.versionId)).rejects.toThrow('INDEPENDENT_EXTERNAL_DISPOSITION_ATTESTATION_REQUIRED')
+ }
+ const valid=await declare(external)
+ const held=(await tenant('ops-admin',tx=>tx.query<{id:string}>("INSERT INTO ue_legal_holds(organization_id,data_classes,resource_ids,reason,legal_authority,placed_by) VALUES($1,ARRAY['document'],ARRAY[$2::uuid],'Synthetic held provider copy','Synthetic preservation authority','ops-admin') RETURNING id",[f.org,bound.document_id]))).rows[0]
+ try{await expect(readProvider(valid.versionId)).rejects.toThrow('DISPOSITION_HELD_OR_SOURCE_CHANGED')}finally{await tenant('delegator',tx=>tx.query("UPDATE ue_legal_holds SET released_by='delegator',released_at=clock_timestamp(),release_reason='Synthetic independent release after provider claim refusal' WHERE id=$1",[held.id]))}
+ expect((await readProvider(valid.versionId)).rows[0].receipt).toMatchObject({automatedProviderAbsenceVerified:false})
+ const expires=Date.now()+5000,short=await declare({...external,expiresAt:new Date(expires).toISOString()}),providerCachedOperation=randomUUID(),providerNonce=randomUUID()
+ await tenant('ops-admin',async tx=>{
+  await tx.exec('SET LOCAL ROLE ue_v2_owner')
+  await tx.query("INSERT INTO ue_tenant_exit_closure_capabilities(organization_id,programme_id,operation_id,actor_user_id,nonce_sha256,mint_xid,expires_at,closure_version_id,closure_sha256) VALUES($1,$2,$3,'ops-admin',encode(sha256(convert_to($4::text,'UTF8')),'hex'),pg_current_xact_id()::text,clock_timestamp()+interval '5 minutes',$5,$6)",[f.org,programme,providerCachedOperation,providerNonce,short.versionId,short.contentSha256])
+  await tx.exec('SET LOCAL ROLE union_eyes_runtime')
+  const reread=()=>tx.query<{receipts:unknown[]}>('SELECT public.ue_exit_residual_settlements($1,$2,$3,$4) receipts',[f.org,programme,providerCachedOperation,providerNonce])
+  const first=(await reread()).rows[0].receipts
+  expect(first).toEqual([expect.objectContaining({kind:'disposition',receipt:expect.objectContaining({automatedProviderAbsenceVerified:false})})])
+  await tx.exec('SAVEPOINT cached_intake_hold')
+  await tx.query("INSERT INTO ue_legal_holds(organization_id,data_classes,resource_ids,reason,legal_authority,placed_by) VALUES($1,ARRAY['document'],ARRAY[$2::uuid],'Synthetic hold on exact intake alias after cache','Synthetic preservation authority','ops-admin')",[f.org,bound.intake_id])
+  await expect(reread()).rejects.toThrow('DISPOSITION_HELD_OR_SOURCE_CHANGED');await tx.exec('ROLLBACK TO SAVEPOINT cached_intake_hold')
+  await tx.exec('SET LOCAL ROLE ue_v2_owner');await tx.query('UPDATE ue_tenant_exit_closure_capabilities SET consumed_at=clock_timestamp() WHERE operation_id=$1',[providerCachedOperation])
+  await tx.exec('RESET ROLE');await tx.query("UPDATE user_management.organization_users SET is_active=false WHERE organization_id=$1 AND user_id='ops-admin'",[f.org]);await tx.exec('SET LOCAL ROLE union_eyes_runtime')
+  expect((await reread()).rows[0].receipts).toEqual(first)
+  while(Date.now()<=expires+25)await new Promise(resolve=>setTimeout(resolve,50))
+  await tx.exec('SAVEPOINT expired_external_attestation');await expect(reread()).rejects.toThrow('ATTESTATION_EXPIRED');await tx.exec('ROLLBACK TO SAVEPOINT expired_external_attestation')
+  await tx.exec('RESET ROLE');await tx.query("UPDATE user_management.organization_users SET is_active=true WHERE organization_id=$1 AND user_id='ops-admin'",[f.org]);await tx.exec('SET LOCAL ROLE union_eyes_runtime')
+ })
+
+
 },60000)

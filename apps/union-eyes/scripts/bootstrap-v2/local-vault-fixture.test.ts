@@ -1,14 +1,20 @@
 import { spawn } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, X509Certificate } from 'node:crypto'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { openLocalVaultFixture } from './local-vault-fixture'
+import { openLocalVaultFixture, localVaultCertificateProfile } from './local-vault-fixture'
 import { observedNetworkEvents, syntheticNextEnvironment } from './next-acceptance'
 import { createKeyAuthorityTestEvidence } from './key-authority-test-evidence'
 
 describe('owned real-SDK production vault bootstrap', () => {
+  it('allows only bounded served and original-producer fixture certificate purposes', () => {
+    expect(localVaultCertificateProfile()).toEqual({ purpose: 'SERVED_RUNTIME_QUALIFICATION', validityMinutes: 300 })
+    expect(localVaultCertificateProfile({ purpose: 'RETAINED_PRODUCER_QUALIFICATION' })).toEqual({ purpose: 'RETAINED_PRODUCER_QUALIFICATION', validityMinutes: 390 })
+    expect(() => Reflect.apply(localVaultCertificateProfile, undefined, [{ purpose: 'arbitrary' }])).toThrow('Unknown owned certificate purpose')
+    expect(() => Reflect.apply(localVaultCertificateProfile, undefined, [{ validityMinutes: 9999 }])).toThrow('Closed owned certificate purpose')
+  })
   it.each(['accepted', 'revoked', 'untrusted-tls'] as const)(
     'executes production durable encryption with %s authority',
     async (mode) => {
@@ -18,6 +24,10 @@ describe('owned real-SDK production vault bootstrap', () => {
         rmSync(state, { recursive: true, force: true })
         throw error
       })
+      const certificate = new X509Certificate(readFileSync(fixture.environment.NODE_EXTRA_CA_CERTS))
+      const remaining = Date.parse(certificate.validTo) - Date.now()
+      expect(remaining).toBeGreaterThan(299 * 60_000)
+      expect(remaining).toBeLessThanOrEqual(300 * 60_000)
       const implementation = fileURLToPath(new URL('../../lib/encryption.ts', import.meta.url))
       const sourceDigest = createHash('sha256').update(readFileSync(implementation)).digest('hex')
       const boundary = fileURLToPath(new URL('./next-network-boundary.cjs', import.meta.url))

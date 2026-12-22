@@ -201,7 +201,18 @@ function runtimeEnvironment(database) {
       ARTIFACT_ID: 'ue-next-' + qualifiedPrepared.runtimeArtifact.buildArtifactDigest,
       RELEASE_ID: 'ue-owned-' + qualifiedPrepared.runtimeArtifact.executionId } : {}),
     ...ownedLocalVaultEnv(),
+    ...qualifiedMailEnvironment(),
   }
+}
+
+/** Explicit private owned-mail plan only on the fully qualified build path.
+ * The actual sender independently validates candidate, loopback host, exact
+ * recipients and admitted message classes before any transport operation. */
+function qualifiedMailEnvironment() {
+  if (!QUALIFIED_BUILD || !process.env.UE_MESSAGE_CLASS_QUALIFICATION_PLAN) return {}
+  const keys = ['UE_MESSAGE_CLASS_QUALIFICATION_PLAN', 'UE_EMAIL_CANARY_CONFIGURATION', 'UE_EMAIL_CANARY_INBOX_TOKEN']
+  if (keys.some(key => !process.env[key])) throw new Error('Complete private owned-mail qualification inputs required')
+  return Object.fromEntries(keys.map(key => [key, process.env[key]]))
 }
 
 function run(cmd, cmdArgs, options = {}) {
@@ -363,7 +374,7 @@ async function up() {
     if (!redisRunning||FRESH) {
       if(redisExists&&!FRESH)run('docker',['start',REDIS_CONTAINER])
       else run('docker', ['run', '-d', '--name', REDIS_CONTAINER, ...labels, '-p', `127.0.0.1:${PORT_REDIS}:6379`,
-        QUALIFIED_BUILD ? 'redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe' : 'redis:7-alpine'])
+        (QUALIFIED_BUILD || CANONICAL_CURRENT) ? 'redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe' : 'redis:7-alpine'])
     }
     checkLoopbackPort(REDIS_CONTAINER, PORT_REDIS, 6379)
   }
@@ -824,7 +835,7 @@ async function ensureDocumentFixture(labels) {
       else run('docker', ['run', '-d', '--name', name, ...labels, ...args])
     }
   }
-  startOwned(AZURITE_CONTAINER, ['-p', `127.0.0.1:${PORT_AZURITE}:10000`, 'mcr.microsoft.com/azure-storage/azurite'])
+  startOwned(AZURITE_CONTAINER, ['-p', `127.0.0.1:${PORT_AZURITE}:10000`, 'mcr.microsoft.com/azure-storage/azurite@sha256:c26024d62bf4a5b88a40968afd217234c00e1fc9a4790dc6105d1ca7979f6eec'])
   checkLoopbackPort(AZURITE_CONTAINER, PORT_AZURITE, 10000)
   await waitHttp(PORT_AZURITE, 60_000)
   startOwned(CLAMAV_CONTAINER, ['-p', `127.0.0.1:${PORT_CLAMAV}:3310`, CLAMAV_IMAGE])

@@ -1,3 +1,5 @@
+import { probeConfiguredRestoreDrill } from './operations/restore-drill-evidence'
+
 /**
  * Operational pilot-health probes (Wave 0 §7 expansion).
  *
@@ -256,15 +258,7 @@ export function unmeasuredProbes(): OperationalHealthCheck[] {
       remediationGuidance:
         'Query Azure REST for latest backup timestamp; expose delta in seconds.',
     }),
-    unknownProbe({
-      capabilityId: 'UE-RESTORE-PROOF',
-      name: 'Restore proof',
-      expectedValue: 'last successful restore drill < 30d old',
-      dependency: 'operational runbook',
-      evidenceReference: 'docs/union-eyes/reality-remediation/**',
-      remediationGuidance:
-        'Run monthly PITR restore drill; log outcome to `restore_drills(run_at, verdict, notes)`.',
-    }),
+    probeConfiguredRestoreDrill(),
     unknownProbe({
       capabilityId: 'UE-REGISTRY-CONSISTENCY',
       name: 'Capability registry consistency',

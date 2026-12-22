@@ -152,3 +152,19 @@ it('reserves exact programme policy keys and refuses an authority assertion adde
   expect(tenantExitClosurePolicyProblem(EXIT_CLOSURE_PLAN_PREFIX + f.programme.id, { ...f.plan, terminationAuthorized: true })).toBe('TENANT_EXIT_CLOSURE_PLAN_INVALID')
   expect(tenantExitClosurePolicyProblem('unrelated-policy', {})).toBeNull()
 })
+
+it('binds a documentary provider claim to the exact independently adopted disposition without manufacturing automated evidence',()=>{
+ const f=fixture(),obligationId=randomUUID(),authority={versionId:randomUUID(),contentSha256:'a'.repeat(64)},retentionObligationId=randomUUID(),now=Date.now(),sha='e'.repeat(64)
+ f.plan.residualObligations.push({obligationId,kind:'disposition',recordId:retentionObligationId,authority,responsiblePrincipalId:'accountable-custodian',handling:'settle_before_termination',reviewAt:now+3600000})
+ const attestation={retentionObligationId,retentionPlanVersionId:authority.versionId,retentionPlanSha256:authority.contentSha256,copyId:randomUUID(),resourceId:randomUUID(),documentId:randomUUID(),custodyReceiptId:randomUUID(),sourceSha256:sha,custodySha256:sha,providerReceipt:{provider:'azure_blob' as const,origin:'https://syntheticaccount.blob.core.windows.net',container:'union-eyes',objectName:'documents/synthetic/exact-version',versionId:'synthetic.exact.version',etag:'"synthetic-etag"',contentSha256:sha,sizeBytes:10,verifiedAt:new Date(now-10000).toISOString()},outcome:'exact_version_absent' as const,attestorPrincipalId:'synthetic-independent-external-witness',attestorAuthorityReference:'Synthetic external witness authority, not a genuine institution attestation',evidence:{kind:'external_immutable_document' as const,reference:'synthetic:external-receipt-document',versionId:'synthetic.exact.receipt.version',contentSha256:sha},providerEvidenceReference:'synthetic:exact-external-receipt',providerEvidenceSha256:sha,priorOperationId:randomUUID(),observedAt:new Date(now-5000).toISOString(),expiresAt:new Date(now+3600000).toISOString(),verification:'external_attestation_for_independent_review' as const}
+ const plan={...f.plan,providerDispositionAttestations:[attestation]}
+ expect(tenantExitClosurePlanSchema.parse(plan).providerDispositionAttestations[0].verification).toBe('external_attestation_for_independent_review')
+ for(const change of [
+  {retentionPlanVersionId:randomUUID()}, {retentionPlanSha256:'b'.repeat(64)}, {retentionObligationId:randomUUID()},
+  {evidence:{...attestation.evidence,contentSha256:'c'.repeat(64)}},
+  {expiresAt:new Date(now+2*86400000).toISOString()}, {observedAt:new Date(now-20000).toISOString()},
+  {automatedProviderAbsenceVerified:true},
+ ])expect(tenantExitClosurePlanSchema.safeParse({...plan,providerDispositionAttestations:[{...attestation,...change}]}).success).toBe(false)
+ expect(tenantExitClosurePlanSchema.safeParse({...plan,providerDispositionAttestations:[attestation,attestation]}).success).toBe(false)
+ expect(tenantExitClosurePlanSchema.safeParse({...plan,residualObligations:f.plan.residualObligations.filter(o=>o.kind!=='disposition')}).success).toBe(false)
+})

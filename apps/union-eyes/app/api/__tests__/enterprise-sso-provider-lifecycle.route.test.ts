@@ -7,6 +7,7 @@ const m = vi.hoisted(() => ({
   setValues: [] as Array<Record<string, unknown>>,
   inserted: [] as Array<Record<string, unknown>>,
   audit: vi.fn(),
+  fence: vi.fn(),
   encrypt: vi.fn(async (value: string) => `enc:${value}`),
 }));
 
@@ -28,6 +29,7 @@ vi.mock('@/db/schema/sso-scim-schema', () => ({
 vi.mock('drizzle-orm', () => ({ and: vi.fn(), eq: vi.fn() }));
 vi.mock('@/lib/encryption', () => ({ encryptSecret: m.encrypt }));
 vi.mock('@/lib/audit/atomic-audit', () => ({ persistAtomicAudit: m.audit }));
+vi.mock('@/lib/sso/provider-current', () => ({ fenceSsoProvider: m.fence }));
 vi.mock('@nzila/db/auth-storage-authority', () => ({ AUTH_TENANT_ASSIGNABLE_ROLES: ['member', 'steward', 'admin'] }));
 vi.mock('@/lib/db/unique-violation', () => ({ isUniqueViolation: () => false }));
 vi.mock('@/lib/db/with-rls-context', () => ({
@@ -55,6 +57,18 @@ describe('enterprise/sso/providers/[id]', () => {
     m.setValues.length = 0;
     m.inserted.length = 0;
     m.audit.mockResolvedValue(undefined);
+  });
+
+  it('uses the exact current-provider fence before each lifecycle mutation', async () => {
+    const { PATCH, DELETE } = await route();
+    m.fence.mockRejectedValueOnce(new Error('SSO_CURRENT_READ_COMMITTED_REQUIRED'));
+    await expect(PATCH(ctx({ enabled: false }) as never)).rejects.toThrow('READ_COMMITTED');
+    expect(m.setValues).toEqual([]);
+    expect(m.fence.mock.calls[0][1]).toBe(ID);
+    m.fence.mockRejectedValueOnce(new Error('SSO_CURRENT_PHYSICAL_FENCE_REQUIRED'));
+    await expect(DELETE(ctx(undefined) as never)).rejects.toThrow('PHYSICAL_FENCE');
+    expect(m.audit).not.toHaveBeenCalled();
+    expect(m.fence.mock.calls[1][1]).toBe(ID);
   });
 
   it('activates OIDC only with distinct approval and writes an immutable provider version', async () => {

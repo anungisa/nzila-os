@@ -29,6 +29,7 @@ import { UE_TEST_CASES } from '@/tests/fixtures/test-cases'
 import { runQaRuntimeActor, seedQaCaseAssignments } from './seed-test-env-kernel'
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
 import { PLATFORM_MODULES } from '@/services/platform-economics/entitlement-guard'
+import {seedNationalReportingFixture} from './runtime/seed-national-reporting'
 
 /** Synthetic grants for the QA organizations only; idempotent and marked so they can never be mistaken for a contract. */
 async function seedQaEntitlements(organizationIds: string[], keys: readonly string[] = Object.values(PLATFORM_MODULES)): Promise<number> {
@@ -146,6 +147,7 @@ async function seed(): Promise<void> {
     console.log(
       '[ue:seed:test-env] Existing owned core fixtures preserved; canonical case authority verified',
     )
+    await seedNationalReportingFixture(operatorUrl)
     return
   }
   const authFixture = createRuntimeFixtureAuth(operatorUrl, usersFixture)
@@ -442,6 +444,7 @@ async function seed(): Promise<void> {
   ])
   console.log(`[ue:seed:test-env] QA module entitlements granted: ${entitlementCount}`)
   await seedQaEntitlements([UE_TEST_ORGS.proceduralRefusal.id], ['grievance_case_suite'])
+  await seedNationalReportingFixture(operatorUrl)
 
   // Required containment artifacts for external UX tester access.
   console.log('[ue:seed:test-env] Seed complete')

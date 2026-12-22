@@ -622,11 +622,11 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
   {
     id: 'UE-RESTORE-PROOF',
     title: 'Restore drill probe',
-    state: 'NOT_IMPLEMENTED',
-    ownedBy: ['lib/pilot-admin-operational.ts'],
-    evidence: ['lib/pilot-admin-operational.ts — unmeasuredProbes() answers `unknown`; no restore drill is recorded'],
+    state: 'LIMITED',
+    ownedBy: ['lib/operations/restore-drill-evidence.ts', 'scripts/dr/owned-restore-drill.ts', 'lib/pilot-admin-operational.ts'],
+    evidence: ['lib/operations/__tests__/restore-drill-evidence.test.ts — signed current-candidate, source-plan, producer and operator binding; invalid, stale or missing evidence remains unknown. Contract tests are not an executed restore.'],
     targetWave: 3,
-    notes: 'Healthy would be: the last successful restore drill is under 30 days old.',
+    notes: 'Source preparation only. The isolated producer restores an actual snapshot into its own empty PostgreSQL16 target and signs measured reconciliation only after cleanup. Genuine native execution and served evidence are still missing. An owned-local receipt cannot attest managed staging or production recovery; absent trusted current evidence remains unknown.',
   },
   {
     id: 'UE-REGISTRY-CONSISTENCY',

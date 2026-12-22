@@ -9,8 +9,8 @@ import { parse as parseYaml } from 'yaml'
 import { SOURCE_ARTIFACT_PATHS, assertSourceArtifactChanges, sourceArtifactReceipt } from './ue-source-artifact-contract.mjs'
 const files = SOURCE_ARTIFACT_PATHS.map(path => ({ path, bytes: 1, sha256: 'a'.repeat(64) }))
 const receipt = changes => sourceArtifactReceipt({ candidate: 'b'.repeat(40), tree: 'c'.repeat(40), files, changed: [], context: {}, ...changes })
-test('limits source generation to the current plan, catalog and30 unregistered SQL artifacts', () => {
-  assert.equal(SOURCE_ARTIFACT_PATHS.length, 32)
+test('limits source generation to the current plan, catalog, five source contracts and32 unregistered SQL artifacts', () => {
+  assert.equal(SOURCE_ARTIFACT_PATHS.length, 39)
   assertSourceArtifactChanges([...SOURCE_ARTIFACT_PATHS])
   assert.throws(() => assertSourceArtifactChanges(['apps/union-eyes/.env.local']), /non-artifact/)
   assert.throws(() => assertSourceArtifactChanges(['apps/union-eyes/db/auth/security-companions.ts']), /non-artifact/)
@@ -22,7 +22,7 @@ test('never produces a qualification, production or acceptance receipt', () => {
   assert.equal(result.deploymentAuthorization, 'NONE')
   assert.throws(() => receipt({ files: files.slice(1) }))
 })
-test('workflow preparation is opt-in, unprivileged, and leaves normal check/native admission intact', () => {
+test('workflow preparation is opt-in, scoped to source authoring and leaves normal check/native admission intact', () => {
   const workflow = parseYaml(readFileSync(new URL('../../../.github/workflows/ue-bootstrap-v2-provenance.yml', import.meta.url), 'utf8'))
   assert.deepEqual(workflow.permissions, { contents: 'read' })
   assert.deepEqual(workflow.on.workflow_dispatch.inputs.regenerate_source_artifacts, {
@@ -31,7 +31,7 @@ test('workflow preparation is opt-in, unprivileged, and leaves normal check/nati
   })
   for (const [id, job] of Object.entries(workflow.jobs)) {
     assert.equal(job.environment, undefined)
-    assert.equal(job.permissions, undefined)
+    assert.deepEqual(job.permissions, id === 'source-artifacts' ? { contents: 'read', 'id-token': 'write' } : undefined)
     assert.equal(job.if, id === 'source-artifacts'
       ? "github.event_name == 'workflow_dispatch' && inputs.regenerate_source_artifacts"
       : "github.event_name != 'workflow_dispatch' || !inputs.regenerate_source_artifacts")

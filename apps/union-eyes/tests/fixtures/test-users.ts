@@ -23,6 +23,17 @@ export const UE_TEST_USERS = {
     role: 'steward',
     status: 'active',
   },
+  // The matching-profile table uses a UUID principal. This ordinary synthetic
+  // steward has no case grant until the served Demo02 independently assigns it.
+  groupDemoSteward: {
+    userId: 'b66e99d1-8e91-472e-8df2-d1d3c978f206',
+    email: 'ue.qa.group.demo.steward@nzila.test',
+    firstName: 'SyntheticQA',
+    lastName: 'GroupDemoSteward',
+    orgId: UE_TEST_ORGS.primary.id,
+    role: 'steward',
+    status: 'active',
+  },
   procedureIssuer: {
     userId: 'ue-qa-procedure-issuer', email: 'ue.qa.procedure.issuer@nzila.test',
     firstName: 'SyntheticQA', lastName: 'ProcedureIssuer',

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import {execFileSync,execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {createHash,randomUUID} from 'node:crypto'
-import {readFileSync,statSync} from 'node:fs'
+import {readFileSync} from 'node:fs'
 import path from 'node:path'
 import pg from 'pg'
 import {z} from 'zod'
@@ -18,6 +18,8 @@ import {UE_TEST_USERS as U} from '../../tests/fixtures/test-users'
 import {manifestShape,ORG,assertEnabledOrigin,assertOwnedContainer,assertCurrentBindings,assertRetainedProducerBinding,assertApplicationTransports,applicationTransportKeys,type Producer} from './contract'
 import {RUNTIME_LOGIN_BINDINGS} from '../../../../tooling/scripts/lib/ue-runtime-canonical-auth.mjs'
 import {requireViewportProfile,claimFreshProfileNamespace} from './viewport-profile'
+import {assertGenuineProducerLineage,readOriginalProducer} from './producer-lineage-contract'
+import {assertCurrentProducerHost,assertPrivateProducerFile,readPrivateProducerEvidence} from './producer-lineage-host'
 import {loadServedSettlementQualification,assertServedPlatformTransport,readPrivateSettlementWitness} from './settlement-witness'
 export {manifestShape,ORG}
 export type {Producer}
@@ -29,11 +31,7 @@ type Row=Record<string,unknown>
 const record=(value:unknown):Row=>{assert.ok(value&&typeof value==='object'&&!Array.isArray(value));return value as Row}
 const uuid=(value:unknown)=>z.guid().parse(value)
 const hash=(bytes:string|Buffer)=>createHash('sha256').update(bytes).digest('hex')
-const privateJson=(file:string)=>{
- assert.ok(path.isAbsolute(file));assert.equal(statSync(file).mode&0o077,0,'PRIVATE_FIXTURE_MANIFEST_REQUIRED')
- const bytes=readFileSync(file)
- return{value:JSON.parse(bytes.toString('utf8'))as unknown,sha256:hash(bytes)}
-}
+const privateJson=(file:string)=>readPrivateProducerEvidence(file)
 
 export async function openEnabledProofFixture(){
  assert.equal(process.env.UE_PROOF_RECOVERY_SERVED_ACCEPTANCE,'owned-enabled-v1')
@@ -55,7 +53,7 @@ export async function openEnabledProofFixture(){
  assert.equal(hash(planBytes),manifest.sourcePlanSha256)
  const {assertCurrentSourceCommitments}=await import('../../scripts/bootstrap-v2/source')
  assertCurrentSourceCommitments(JSON.parse(planBytes.toString()))
- const tokenFile=manifest.ownerTokenPath;assert.ok(path.isAbsolute(tokenFile));assert.equal(statSync(tokenFile).mode&0o077,0)
+ const tokenFile=manifest.ownerTokenPath;assert.ok(path.isAbsolute(tokenFile));assertPrivateProducerFile(tokenFile)
  const token=readFileSync(tokenFile,'utf8').trim()
  const [container]=JSON.parse(execFileSync('docker',['inspect',manifest.containerId],{encoding:'utf8'}))
  const operator=ownedRuntimeOperatorUrl(),auth=readRuntimeFixtureAuth(operator)
@@ -103,15 +101,22 @@ export async function openEnabledProofFixture(){
   // No write-capable inspection connection is retained. Source materialization is
   // an explicit host prerequisite; this browser harness refuses to invent it.
   const {boundEnvelope}=await import('../../lib/audit/decision-proof-registry')
-  for(const p of Object.values(manifest.producerFixtures)){
-   assert.ok(path.isAbsolute(p.producerEvidencePath));assert.equal(statSync(p.producerEvidencePath).mode&0o077,0)
-   assert.equal(hash(readFileSync(p.producerEvidencePath)),p.producerEvidenceSha256,'PRESERVED_PRODUCER_EVIDENCE_REQUIRED')
-   const [original]=await rows('SELECT decision_id AS "decisionId",organization_id AS "organizationId",claim_id AS "claimId",operation,actor_id AS "actorId",envelope,envelope_sha256 AS digest,status,attempts,failure_code FROM ue_decision_proof_obligations WHERE decision_id=$1 AND organization_id=$2',[p.decisionId,ORG])
-   assert.ok(original);assertRetainedProducerBinding(p,original)
+  const origins:{databaseFingerprint:string;containerId:string}[]=[]
+  for(const [slot,p] of Object.entries(manifest.producerFixtures)){
+   const evidence=readPrivateProducerEvidence(p.producerEvidencePath)
+   assert.equal(evidence.sha256,p.producerEvidenceSha256,'PRESERVED_PRODUCER_EVIDENCE_REQUIRED')
+   const original=await readOriginalProducer(db,p.decisionId,p.producerAuditId)
+   assertRetainedProducerBinding(p,original as unknown as Row)
    assert.ok(boundEnvelope(original.envelope,original as Parameters<typeof boundEnvelope>[1]),'ORIGINAL_IMMUTABLE_ENVELOPE_BINDING_REQUIRED')
-   assert.equal((await rows("SELECT id FROM audit_logs WHERE id=$1 AND organization_id=$2 AND resource_type='claims' AND resource_id=$3 AND content_hash ~ '^[a-f0-9]{64}$'",[p.producerAuditId,ORG,p.claimId])).length,1)
-   assert.equal((await rows('SELECT id FROM ue_decision_proof_recovery_attempts WHERE decision_id=$1',[p.decisionId])).length,0)
+   const receipt=assertGenuineProducerLineage(evidence.value,{candidate:manifest.gitSha,viewportProfile:profile,
+    slot:slot as 'en'|'fr'|'revoked'|'foreign',sourceHash:relative=>hash(readFileSync(path.join(repo,relative))),row:original})
+   origins.push({databaseFingerprint:receipt.databaseFingerprint,containerId:receipt.containerId})
   }
+  for(const origin of origins)assert.deepEqual(origin,origins[0],'ONE_ORIGINAL_PRODUCER_HOST_REQUIRED')
+  assert.equal(process.env.UE_PROOF_RECOVERY_CLONE_CUSTODY_FILE,manifest.cloneCustody?.path,'EXACT_FROZEN_CLONE_CUSTODY_REQUIRED')
+  await assertCurrentProducerHost(db,origins[0],{candidate:manifest.gitSha,sourcePlanSha256:manifest.sourcePlanSha256,
+   databaseFingerprint:manifest.databaseFingerprint,containerId:manifest.containerId,
+   producerFileSha256:hash(readFileSync(path.join(app,'e2e/proof-recovery-enabled/materialize-producers.mts'))),cloneCustody:manifest.cloneCustody})
   assert.deepEqual(await rows("SELECT id FROM ue_governance_instrument_versions WHERE organization_id=$1 AND instrument_key='proof-recovery' AND approved_at IS NOT NULL",[ORG]),[],'FRESH_OWNED_POLICY_NAMESPACE_REQUIRED')
   assert.deepEqual(await rows("SELECT id FROM ue_authority_issuance_rules WHERE organization_id=$1 AND domain='governance_review' AND operation IN('issue','revoke') AND status='active'",[ORG]),[],'DO_NOT_REPLACE_EXISTING_AUTHORITY_RULES')
   assert.equal(hash(readFileSync(manifestPath)),document.sha256,'FROZEN_MANIFEST_CHANGED_DURING_PREFLIGHT')

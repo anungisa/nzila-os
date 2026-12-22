@@ -14,7 +14,7 @@ const producer=z.strictObject({decisionId:z.guid(),claimId:z.guid(),envelopeDige
 export const manifestShape=z.strictObject({schema:z.literal('ue.proof-recovery-served-fixture.v1'),
  viewportProfile:z.enum(VIEWPORT_PROFILES),
  gitSha:sha,buildId:z.string().min(1).max(255),artifactId:z.string().min(1).max(255),sourcePlanSha256:digest,databaseFingerprint:digest,
- containerId:digest,ownerTokenPath:z.string().min(1),producerFixtures:z.strictObject({en:producer,fr:producer,revoked:producer,foreign:producer}),settlement:servedSettlementBindingSchema.optional()})
+ containerId:digest,ownerTokenPath:z.string().min(1),cloneCustody:z.strictObject({path:z.string().min(1),sha256:digest}).optional(),producerFixtures:z.strictObject({en:producer,fr:producer,revoked:producer,foreign:producer}),settlement:servedSettlementBindingSchema.optional()})
 export type Producer=z.infer<typeof producer>
 export const ORG=UE_TEST_ORGS.primary.id
 export function assertEnabledOrigin(value:string){
@@ -49,6 +49,6 @@ export function assertCurrentBindings(manifest:z.infer<typeof manifestShape>,act
 }
 export function assertRetainedProducerBinding(p:Producer,row:Record<string,unknown>){
  assert.equal(row.decisionId,p.decisionId);assert.equal(row.organizationId,ORG);assert.equal(row.claimId,p.claimId);assert.equal(row.digest,p.envelopeDigest)
- assert.equal(row.status,'quarantined');assert.ok(Number(row.attempts)>0)
+ assert.equal(row.status,'quarantined');assert.equal(row.attempts,12)
  assert.equal(row.failure_code,'PROVIDER_OBJECT_UNAVAILABLE_RETRY_EXHAUSTED')
 }

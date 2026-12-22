@@ -13,6 +13,9 @@ import { evaluateNativeObservation, nativeImageFromSource } from './ue-native-re
 
 export const RETAINED_NEXT_BUILD_SCHEMA = 'UE_RETAINED_NEXT_BUILD/1'
 export const OWNED_SERVED_RUNTIME_SCHEMA = 'UE_OWNED_SERVED_RUNTIME_ADMISSION/1'
+export const RESTART_PREPARATION_FILES = Object.freeze(['served-phase-restart-pre-case.json', 'served-phase-restart-pre-case.receipt.json',
+  'served-phase-restart-pre-mandates.json', 'served-phase-restart-pre-mandates.receipt.json',
+  'journey-a-state.json', 'triage-journey-state.json', 'finance-boundary-state.json'])
 const preparedBuilds = new WeakMap()
 const handles = new WeakMap()
 const restartLeases = new WeakMap()
@@ -148,6 +151,7 @@ export function assertQualifiedServedEnvironment({ environment, stateDirectory, 
     'PLATFORM_DATABASE_URL', 'AUTH_MFA_ENCRYPTION_KEY', 'AUTH_SECRET', 'VOTING_SECRET', 'REDIS_URL', 'UE_RUNTIME_REDIS_CONTAINER',
     'NAR_SIGNING_SECRET', 'EVIDENCE_SEAL_KEY', 'NAR_LOCAL_SANDBOX_DIR', 'UE_DECISION_PROOF_RECOVERY_ENABLED',
     'AZURE_KEY_VAULT_URL', 'IDENTITY_ENDPOINT', 'IDENTITY_HEADER', 'UE_V2_LOCAL_PORTS',
+    'UE_MESSAGE_CLASS_QUALIFICATION_PLAN', 'UE_EMAIL_CANARY_CONFIGURATION', 'UE_EMAIL_CANARY_INBOX_TOKEN',
     'AZURE_STORAGE_ACCOUNT_NAME', 'AZURE_STORAGE_ACCOUNT_KEY', 'AZURE_STORAGE_BLOB_ENDPOINT', 'AZURE_BLOB_CONTAINER', 'CLAMAV_URL',
     'GITHUB_SHA', 'VERCEL_GIT_COMMIT_SHA', 'ARTIFACT_ID', 'RELEASE_ID'])
   for (const key of Object.keys(environment)) assert.ok(allowed.has(key), 'Unreviewed qualified child environment key: ' + key)
@@ -358,10 +362,37 @@ function processExited(pid) {
   try { process.kill(pid, 0); return false }
   catch (error) { if (error.code === 'ESRCH') return true; throw error }
 }
+async function restartPreparation({ stateDirectory, sourceSha }, beforeRuntimeBindingFile) {
+  const root = repo(), manifestText = readFileSync(path.join(root, 'apps/union-eyes/e2e/helpers/served-phase-manifest.json'), 'utf8')
+  const manifest = JSON.parse(manifestText)
+  const { evaluateServedPhaseAdmission } = await import(pathToFileURL(path.join(root, 'apps/union-eyes/e2e/helpers/served-phase-admission.mjs')).href)
+  const artifacts = RESTART_PREPARATION_FILES.map(file => {
+    const full = path.join(stateDirectory, file), stat = lstatSync(full)
+    // The enclosing owned directory is private. The older triage/finance
+    // writers do not request a per-file mode, so preserve their actual files.
+    assert.ok(stat.isFile() && !stat.isSymbolicLink() && stat.size <= 32 * 1024 ** 2, 'Actual bounded restart preparation artifact required')
+    const bytes = readFileSync(full)
+    JSON.parse(bytes)
+    return { file, bytes: bytes.length, sha256: sha(bytes) }
+  })
+  for (const [phaseId, stage] of [['restart-pre-case', 'prepare-filing'], ['restart-pre-mandates', 'prepare-mandates']]) {
+    assert.equal(manifest.phases?.[phaseId]?.orchestration, 'restart')
+    assert.equal(manifest.phases?.[phaseId]?.restartStage, stage)
+    const resultBytes = readFileSync(path.join(stateDirectory, `served-phase-${phaseId}.json`))
+    const receipt = JSON.parse(privateFile(path.join(stateDirectory, `served-phase-${phaseId}.receipt.json`)))
+    assert.deepEqual(receipt.runtimeBindingFile, beforeRuntimeBindingFile, 'Preparation did not execute on the original measured child')
+    assert.deepEqual(evaluateServedPhaseAdmission({ receipt, sourceSha, manifestText, manifestSha256: sha(manifestText), phaseId,
+      resultsSha256: sha(resultBytes), report: JSON.parse(resultBytes) }).problems, [], 'Actual fresh filing/triage preparation did not qualify')
+  }
+  const { requireRestartCaseHandoff } = await import('./ue-runtime-restart-handoff.mjs')
+  requireRestartCaseHandoff(path.join(stateDirectory, 'journey-a-state.json'))
+  return freeze({ schema: 'UE_SERVED_RESTART_PREPARATION/1', manifestSha256: sha(manifestText), artifacts })
+}
 export async function stopOwnedServedRuntimeForRestart({ admission }) {
   assertOwnedServedRuntimeAdmission(admission)
   const context = handles.get(admission), current = await readOwnedServedRuntimeAdmission(context)
   assert.deepEqual(current.bindingFile, admission.bindingFile, 'Runtime changed before restart')
+  const preparation = await restartPreparation(context, current.bindingFile)
   const pid = current.runtimeBinding.process.pid
   // actualProcess verified this precise process, executable, source cwd and
   // detached process group immediately before this owned fixture operation.
@@ -374,12 +405,12 @@ export async function stopOwnedServedRuntimeForRestart({ admission }) {
     await new Promise(resolve => setTimeout(resolve, 100))
   }
   assert.ok(processExited(pid), 'Original owned Next child did not exit')
-  const lease = Object.freeze({ beforeRuntimeBindingFile: current.bindingFile,
+  const lease = Object.freeze({ beforeRuntimeBindingFile: current.bindingFile, preparation,
     oldProcessExit: freeze({ pid, processGroup: pid, signal, observedAt: new Date().toISOString(), observation: 'PROCESS_KILL_ZERO_ESRCH' }) })
   restartLeases.set(lease, { context, before: current })
   return lease
 }
-export function evaluateOwnedServedRestart({ receipt, beforeBinding, afterBinding, sourceSha, beforeSha256, afterSha256 }) {
+export function evaluateOwnedServedRestart({ receipt, beforeBinding, afterBinding, sourceSha, beforeSha256, afterSha256, preparationDigests }) {
   const problems = [], require = (value, message) => { if (!value) problems.push(message) }
   require(receipt?.schema === 'UE_OWNED_SERVED_RESTART/1' && receipt?.sourceSha === sourceSha
     && beforeBinding?.sourceSha === sourceSha && afterBinding?.sourceSha === sourceSha, 'Exact source-bound restart required')
@@ -401,6 +432,13 @@ export function evaluateOwnedServedRestart({ receipt, beforeBinding, afterBindin
   require(beforeBinding?.runtimeProfile === afterBinding?.runtimeProfile && hash(beforeBinding?.servingDigest)
     && beforeBinding.servingDigest === afterBinding?.servingDigest && beforeBinding?.buildId === afterBinding?.buildId,
   'Restart cannot change serving code or runtime profile')
+  const preparation = receipt?.preparation
+  require(preparation?.schema === 'UE_SERVED_RESTART_PREPARATION/1' && hash(preparation?.manifestSha256)
+    && same(preparation?.artifacts?.map(row => row.file), RESTART_PREPARATION_FILES)
+    && same(Object.keys(preparationDigests ?? {}).sort(), [...RESTART_PREPARATION_FILES].sort())
+    && RESTART_PREPARATION_FILES.every(file => hash(preparationDigests?.[file])
+      && preparation?.artifacts?.find(row => row.file === file)?.sha256 === preparationDigests[file]),
+  'Actual pre-restart filing, triage and finance raw preparation lineage required')
   return { problems, independentlyVerifiedHostedProvenance: false }
 }
 export async function finishOwnedServedRestart({ lease, admission }) {
@@ -412,9 +450,13 @@ export async function finishOwnedServedRestart({ lease, admission }) {
   assert.ok(processExited(before.runtimeBinding.process.pid), 'Original process resumed or PID was reused')
   const receipt = { schema: 'UE_OWNED_SERVED_RESTART/1', sourceSha: previous.context.sourceSha,
     runtimeArtifact: before.runtimeArtifact, beforeRuntimeBindingFile: before.bindingFile, afterRuntimeBindingFile: after.bindingFile,
-    beforeProcess: before.runtimeBinding.process, afterProcess: after.runtimeBinding.process, oldProcessExit: lease.oldProcessExit }
+    beforeProcess: before.runtimeBinding.process, afterProcess: after.runtimeBinding.process, oldProcessExit: lease.oldProcessExit,
+    preparation: lease.preparation }
+  const preparation = await restartPreparation(previous.context, before.bindingFile)
+  assert.deepEqual(preparation, lease.preparation, 'Actual restart preparation changed during restart')
   assert.deepEqual(evaluateOwnedServedRestart({ receipt, beforeBinding: before.runtimeBinding, afterBinding: after.runtimeBinding,
-    sourceSha: previous.context.sourceSha, beforeSha256: before.bindingFile.sha256, afterSha256: after.bindingFile.sha256 }).problems, [])
+    sourceSha: previous.context.sourceSha, beforeSha256: before.bindingFile.sha256, afterSha256: after.bindingFile.sha256,
+    preparationDigests: Object.fromEntries(preparation.artifacts.map(row => [row.file, row.sha256])) }).problems, [])
   const file = path.join(previous.context.stateDirectory, 'served-restart-' + randomUUID() + '.json')
   writePrivate(file, receipt)
   const pointer = path.join(previous.context.stateDirectory, 'served-restart-current.json'), pending = pointer + '.' + randomUUID()
@@ -434,9 +476,12 @@ export async function readOwnedServedRestart(options) {
     assert.equal(sha(privateFile(descriptor.path)), descriptor.sha256)
   }
   const before = JSON.parse(privateFile(receipt.beforeRuntimeBindingFile.path)), after = JSON.parse(privateFile(receipt.afterRuntimeBindingFile.path))
+  const preparation = await restartPreparation(options, receipt.beforeRuntimeBindingFile)
+  assert.deepEqual(preparation, receipt.preparation, 'Restart preparation files changed after the original child stopped')
   assert.deepEqual(receipt.afterRuntimeBindingFile, current.bindingFile)
   assert.deepEqual(evaluateOwnedServedRestart({ receipt, beforeBinding: before, afterBinding: after, sourceSha,
-    beforeSha256: sha(privateFile(receipt.beforeRuntimeBindingFile.path)), afterSha256: sha(privateFile(receipt.afterRuntimeBindingFile.path)) }).problems, [])
+    beforeSha256: sha(privateFile(receipt.beforeRuntimeBindingFile.path)), afterSha256: sha(privateFile(receipt.afterRuntimeBindingFile.path)),
+    preparationDigests: Object.fromEntries(preparation.artifacts.map(row => [row.file, row.sha256])) }).problems, [])
   assert.ok(processExited(before.process.pid), 'Original child is not confirmed exited')
   return freeze({ restartProof: receipt, restartProofFile: { path: file, sha256: sha(bytes) } })
 }

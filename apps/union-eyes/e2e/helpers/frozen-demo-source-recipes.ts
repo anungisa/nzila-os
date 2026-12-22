@@ -10,8 +10,11 @@ import {servedPhaseSelection} from './served-phase-admission.mjs'
 const app=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),repo=path.resolve(app,'../..')
 const manifest=JSON.parse(readFileSync(path.join(app,'e2e/helpers/served-phase-manifest.json'),'utf8'))
 type Step={kind:'served'|'component'|'native';files:string[];grep?:string;phaseId?:string}
-export const FROZEN_DEMO_SOURCE_RECIPES:Record<'Demo-03'|'Demo-04'|'Demo-05'|'Demo-06'|'Demo-07'|'Demo-08'|'Demo-09',{purpose:string;requires:string;steps:Step[]}>= {
- 'Demo-03':{purpose:'Authorized exact transmittal, independent receipt, branch refusal, existing transfer and scoped aggregate components',requires:'Fresh owned runtime state; no fixture manipulation or prior packet rows',steps:[
+export const FROZEN_DEMO_SOURCE_RECIPES:Record<'Demo-02'|'Demo-03'|'Demo-04'|'Demo-05'|'Demo-06'|'Demo-07'|'Demo-08'|'Demo-09'|'Demo-10',{purpose:string;requires:string;steps:Step[]}>= {
+ 'Demo-02':{purpose:'Actual metadata-only group triage, accepted independently approved exact-case routing mandate and primary steward assignment, two synthetic documentary consents, real ClamAV-scanned classified evidence and exact-byte readback, unrelated case/document refusal',requires:'Fresh owned canonical runtime with actual isolated Azurite and real pinned ClamAV. The ordinary synthetic UUID steward begins with no case authority. Synthetic documentary consent is not a real person’s consent, signature or institutional attestation; immutable external custody remains separate evidence',steps:[
+  {kind:'served',phaseId:'demo-02',files:['e2e/runtime/24-frozen-group-evidence-demo.spec.ts']},
+ ]},
+ 'Demo-03':{purpose:'Actual authorized exact transmittal, independent receipt, side-specific sourced documentary member transfer after real invitation/MFA onboarding, local authorized-case aggregate and other-branch refusal',requires:'Fresh owned runtime state; no fixture manipulation or prior packet rows. Invitation bearer custody stays private and attests no external delivery. Documentary allocation preserves originating cases and never changes account authority; genuine institutional transfer attestation remains separate',steps:[
   {kind:'served',phaseId:'packet',files:['e2e/runtime/17-packet-lifecycle-accessibility.spec.ts']},
   {kind:'native',files:['db/__tests__/member-lifecycle-facts.postgres.test.ts','db/__tests__/dashboard-reads.postgres.test.ts','db/__tests__/tenant-isolation-remediation.postgres.test.ts']},
  ]},
@@ -27,8 +30,11 @@ export const FROZEN_DEMO_SOURCE_RECIPES:Record<'Demo-03'|'Demo-04'|'Demo-05'|'De
  'Demo-07':{purpose:'Actual tenant-bound declared batch, mapped read-only preview, invalid/foreign zero-write refusal, authorized persistence, sealed count/digest reconciliation and duplicate-free replay',requires:'Fresh owned canonical production-build server; synthetic zero-document batch makes no provider or migration acceptance claim',steps:[
   {kind:'served',phaseId:'demo-07',files:['e2e/runtime/19-frozen-import-demos.spec.ts']},
  ]},
- 'Demo-05':{purpose:'Genuine22-branch source publication under exact critical2 kernel policies; immutable safe snapshots and exact national count bands',requires:'Synthetic component source only; native and served22-branch product qualification remain NOT_REHEARSED. No live adoption or cross-org table grant',steps:[
-  {kind:'component',files:['db/auth/branch-reporting.pglite.test.ts']},
+ 'Demo-05':{purpose:'Actual22-branch source publication under exact critical2 kernel policies, two independent current actors, immutable source-computed snapshots and national count bands; bulk case access refused',requires:'Owned canonical fixture seeds only declared synthetic organizations, memberships and primary intakes. Policies, independent votes and publications use actual supported HTTP; separate read-only PostgreSQL readback checks all22. No institutional attestation or cross-org table grant is created; actual rehearsal remains evidence-gated',steps:[
+  {kind:'served',phaseId:'demo-05',files:['e2e/runtime/23-frozen-national-reporting-demo.spec.ts']},
+ ]},
+ 'Demo-10':{purpose:'Actual live database/auth/catalog probes, audited controlled inbox receipt, low-severity incident lifecycle, independent purpose-specific support consent and revocation, and current-source signed executed owned restore evidence',requires:'Already executed guarded owned restore drill with independently trusted operator/key and current candidate/plan/producer bindings. Controlled inbox receipt does not attest external delivery or live monitor health; owned-local auth/application-query recovery does not attest managed production or served HTTP recovery. Genuine managed forward-upgrade/rollback receipts remain separate required evidence',steps:[
+  {kind:'served',phaseId:'demo-10',files:['e2e/runtime/22-frozen-operations-demo.spec.ts']},
  ]},
  'Demo-09':{purpose:'One actual HTTP gate cohort plus current kernel revocation and unconfigured counsel verifier components',requires:'Successful Demo-03 served producer in the same fingerprint/candidate/state directory; authority closed by actual APIs',steps:[
   {kind:'served',phaseId:'negative-demo',files:['e2e/runtime/18-frozen-negative-demo.spec.ts']},

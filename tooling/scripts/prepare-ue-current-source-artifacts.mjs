@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { SOURCE_ARTIFACT_PATHS, SOURCE_PLAN_PATH, assertSourceArtifactChanges, sourceArtifactReceipt } from './lib/ue-source-artifact-contract.mjs'
+import { CURRENT_SOURCE_ASSET_PATHS, SOURCE_ARTIFACT_PATHS, SOURCE_PLAN_PATH, assertSourceArtifactChanges, sourceArtifactReceipt } from './lib/ue-source-artifact-contract.mjs'
 
 const args = process.argv.slice(2)
 if (args.length !== 2 || args[0] !== '--out' || !args[1]) throw Error('Use --out <private artifact directory outside the source checkout>')
@@ -13,6 +13,7 @@ if (existsSync(requestedOut)) throw Error('A fresh source artifact output direct
 const out = path.join(realpathSync(path.dirname(requestedOut)), path.basename(requestedOut))
 if (out === root || out.startsWith(root + path.sep)) throw Error('Source artifact output must be outside the source checkout')
 if (!process.env.UE_V2_WHEELHOUSE) throw Error('UE_V2_WHEELHOUSE_REQUIRED; use the existing hash-locked pinned collector')
+if (!process.env.UE_V2_SOURCE_BASELINE_BINDING) throw Error('UE_V2_SOURCE_BASELINE_BINDING_REQUIRED; use the existing reviewed predecessor materializer')
 const git = (...values) => execFileSync('git', ['--no-optional-locks', '-c', 'core.checkStat=minimal', '-c', 'core.trustctime=false', '-c', 'core.fsmonitor=false', ...values], { cwd: root, encoding: 'utf8', timeout: 30_000 })
 const candidate = git('rev-parse', 'HEAD').trim(), tree = git('rev-parse', 'HEAD^{tree}').trim()
 if (git('status', '--porcelain', '--untracked-files=all').trim()) throw Error('Clean committed source required before artifact generation')
@@ -33,11 +34,20 @@ const run = (id, cwd, values) => {
     throw error
   } finally { writeFileSync(path.join(out, 'source-generation-steps.json'), JSON.stringify({ candidate, authority: 'SOURCE_PREPARATION_ONLY', steps }, null, 2) + '\n') }
 }
-// These28 outputs are source-plan inputs. Derive them first;0142 alone needs
+// These30 outputs are source-plan inputs. Derive them first;0142 alone needs
 // the fresh source table geometry and is generated after source collection.
 run('derive-current-independent-prospective-sql', app, ['scripts/generate-followon-authority-source.ts'])
 run('collect-current-source-twice', app, ['scripts/bootstrap-v2/plan.ts', '--self-test'])
 run('derive-current-prospective-sql', app, ['scripts/generate-followon-authority-source.ts', `--source-plan=${path.join(root, SOURCE_PLAN_PATH)}`])
+run('author-current-native-source-assets', root, ['tooling/scripts/derive-ue-current-native-source-assets.mts', '--out', path.join(out, 'native-source-first')])
+run('collect-current-native-source-commitments', app, ['scripts/bootstrap-v2/plan.ts', '--self-test'])
+run('author-current-managed-source-profile', root, ['tooling/scripts/derive-ue-managed-source-profile.mts', '--native-source', path.join(out, 'native-source-first'), '--baseline-binding', process.env.UE_V2_SOURCE_BASELINE_BINDING])
+run('collect-all-current-source-commitments', app, ['scripts/bootstrap-v2/plan.ts', '--self-test'])
+const firstSourceAssets = CURRENT_SOURCE_ASSET_PATHS.map(relative => ({ path: relative, sha256: createHash('sha256').update(readFileSync(path.join(root, relative))).digest('hex') }))
+run('independently-reauthor-current-native-source-assets', root, ['tooling/scripts/derive-ue-current-native-source-assets.mts', '--out', path.join(out, 'native-source-second')])
+run('independently-reauthor-current-managed-source-profile', root, ['tooling/scripts/derive-ue-managed-source-profile.mts', '--native-source', path.join(out, 'native-source-second'), '--baseline-binding', process.env.UE_V2_SOURCE_BASELINE_BINDING])
+for (const file of firstSourceAssets) if (createHash('sha256').update(readFileSync(path.join(root, file.path))).digest('hex') !== file.sha256)
+  throw Error('Independent current native/managed source authoring is not deterministic: ' + file.path)
 run('verify-current-source-determinism-and-commitments', app, ['scripts/bootstrap-v2/plan.ts', '--self-test', '--check'])
 run('verify-current-prospective-sql', app, ['scripts/generate-followon-authority-source.ts', '--check', `--source-plan=${path.join(root, SOURCE_PLAN_PATH)}`])
 run('derive-current-catalog-overlay', root, ['tooling/scripts/write-union-eyes-current-catalog.ts', '--write'])

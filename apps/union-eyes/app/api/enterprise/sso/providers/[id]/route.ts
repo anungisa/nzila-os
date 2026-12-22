@@ -17,6 +17,7 @@ import { AUTH_TENANT_ASSIGNABLE_ROLES } from '@nzila/db/auth-storage-authority';
 import { validateSsoProviderInput } from '@/lib/sso/provider-input';
 import { isUniqueViolation } from '@/lib/db/unique-violation';
 import { SSO_SIGN_IN_EFFECT, withConfigurationEffect } from '@/lib/reality/configuration-effect';
+import { fenceSsoProvider } from '@/lib/sso/provider-current';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,6 +58,7 @@ export const PATCH = withApi(
     }
 
     return withRLSContext({ organizationId, userId }, async (tx) => {
+      await fenceSsoProvider(tx, params.id);
       const [existing] = await tx
         .select()
         .from(ssoProviders)
@@ -184,6 +186,7 @@ export const DELETE = withApi(
     if (!UUID.test(params.id)) throw ApiError.notFound('SSO provider');
 
     return withRLSContext({ organizationId, userId }, async (tx) => {
+      await fenceSsoProvider(tx, params.id);
       const [removed] = await tx
         .delete(ssoProviders)
         .where(and(eq(ssoProviders.id, params.id), eq(ssoProviders.organizationId, organizationId)))

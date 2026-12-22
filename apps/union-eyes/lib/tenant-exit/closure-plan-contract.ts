@@ -63,7 +63,7 @@ export const tenantExitClosurePlanSchema = z.strictObject({
     } else if (surface.residualObligationId !== null) problem('Unexpected residual obligation on access surface')
   }
 })
-export type TenantExitClosurePlan = z.infer<typeof tenantExitClosurePlanSchema>
+export type TenantExitClosurePlan = z.input<typeof tenantExitClosurePlanSchema>
 
 export function tenantExitClosurePolicyProblem(key: string, content: unknown): string | null {
   if (!key.startsWith(EXIT_CLOSURE_PLAN_PREFIX)) return null

@@ -1,4 +1,5 @@
 import { BRANCH_REPORTING_GUARD } from './branch-reporting-authority'
+import { SSO_PROVIDER_CURRENT_GUARD } from './sso-provider-current-authority'
 import { EXIT_CLOSURE_POLICY_GUARD } from './tenant-exit-closure-policy-guard'
 import { RETENTION_CURRENT_POLICY_GUARD } from './retention-current-policy-guard'
 import { PRIVACY_VERIFIED_NOTICE_CLOSURE_GUARD } from './privacy-notice-delivery'
@@ -27,6 +28,7 @@ import { RETENTION_DECISION_FENCE } from './retention-decision-fence'
 
 export const ENTERPRISE_WORKFLOW_GUARDS: readonly PhysicalGuardContract[] = [
   BRANCH_REPORTING_GUARD,
+  SSO_PROVIDER_CURRENT_GUARD,
   INSTRUMENT_ADOPTION_GUARD,
   RETENTION_CURRENT_POLICY_GUARD,
   PRIVACY_VERIFIED_NOTICE_CLOSURE_GUARD,

@@ -7,6 +7,7 @@ import { loginRuntimePage } from '../helpers/runtime-auth'
 import { registerOptionalCookieRejection } from '../helpers/auth'
 import { blockingViolations, describeViolations, findKeyboardTrap, runAxe, walkTabOrder } from '../helpers/accessibility'
 import { packetPayload, prepareRuntimePacketJourney, type RuntimePacketJourney, type PreparedRuntimePacket } from '../helpers/runtime-packet-journey'
+import {completeRuntimeMemberTransfer} from '../helpers/runtime-member-transfer'
 
 const locales=['en-CA','fr-CA'] as const
 const words={en:{panel:'Exact packet approval and receipt',profile:'Create a typed signature profile',name:'Name on your signature',save:'Save my signature profile',select:'Your active saved signature',confirm:'I approve this exact handoff packet and the digest shown above.',sign:'Sign this exact packet',download:'Download verified document archive',reload:'Reload packet approval status',ack:'I acknowledge this exact downloaded packet'},
@@ -100,7 +101,8 @@ test.describe('served exact packet: executive sign-off, scoped labour-relations 
    const readback=await journey.lifecycle('recipient',packet),receipt=readback.records.find(r=>r.kind==='packet_recipient_receipt')!
    expect(receipt).toBeTruthy();expect(receipt.value).toMatchObject({receivedBy:journey.people.recipient.userId,attestationRecordId:attestation.recordId,packetSha256:packet.packetSha256})
    await expect(recipient.panel.getByRole('status')).toBeVisible();await accessible(recipientPage,recipient.panel,locale)
-   const evidence={locale,viewport,project:info.project.name,candidateSha:journey.candidateSha,servedBuild:journey.servedBuild,buildEnvironment:'owned_local_canonical',runId:journey.runId,fingerprint:journey.fingerprint,packet,signedView,readback,archiveSha256:headers['x-handoff-sha256'],delivery:'not_asserted',qualification:'source_cohort_execution_only'}
+   const transfer=await completeRuntimeMemberTransfer({journey,packet,locale,browser,viewport})
+   const evidence={locale,viewport,project:info.project.name,candidateSha:journey.candidateSha,servedBuild:journey.servedBuild,buildEnvironment:'owned_local_canonical',runId:journey.runId,fingerprint:journey.fingerprint,packet,signedView,readback,archiveSha256:headers['x-handoff-sha256'],transfer,delivery:'not_asserted',qualification:'source_cohort_execution_only'}
    receipts.push(evidence);await info.attach('exact-packet-http-readback.json',{body:JSON.stringify(evidence,null,2),contentType:'application/json'})
    writeFileSync(file,JSON.stringify(state,null,2)+'\n',{mode:0o600})
   }finally{await context.close()}

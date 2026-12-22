@@ -9,6 +9,7 @@ import {
 } from '../../../../packages/db/src/auth-storage-authority/membership-semantics'
 import pg from 'pg'
 import { AUTH_EXECUTION_ROLES, AUTH_ROLE_MEMBERSHIP_EXPECTATIONS } from './auth-sql'
+import { SSO_SESSION_CUSTODIAN } from '../../db/auth/sso-session-roles'
 import { CANONICAL_BOOTSTRAP_ROLES, INSTALLER_FUNCTION_OWNER_ROLES } from './execution-roles'
 import { FRAMEWORK_MEMBERSHIPS, FRAMEWORK_ROLES } from './framework-contract'
 import { quote, type V2Plan } from './source'
@@ -39,6 +40,7 @@ export function compileMinimumRoleProvisioningSql(
   RETENTION_PRIMARY_EXECUTOR,
   DOCUMENT_COPY_CUSTODIAN,
   BRANCH_REPORTING_CUSTODIAN,
+  SSO_SESSION_CUSTODIAN,
   ]
   return [
     ...CANONICAL_BOOTSTRAP_ROLES.map(

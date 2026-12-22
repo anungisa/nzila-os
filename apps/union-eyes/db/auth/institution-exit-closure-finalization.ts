@@ -21,7 +21,7 @@ GRANT SELECT(organization_id,programme_id,created_at,relations) ON public.ue_ten
 CREATE POLICY ue_exit_closure_disposition_freeze ON public.ue_tenant_exit_source_freezes FOR SELECT TO ${role} USING(organization_id::text=NULLIF(current_setting('ue.exit_closure_org',true),'') AND programme_id::text=NULLIF(current_setting('ue.exit_closure_programme',true),''));
 GRANT CREATE ON SCHEMA public TO ${role};
 CREATE FUNCTION public.ue_exit_residual_settlements(row_org uuid,programme uuid,operation uuid,nonce uuid) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $settlements$
-DECLARE cap record;plan record;obligation jsonb;receipt jsonb;receipts jsonb:='[]'::jsonb;prior_org text:=current_setting('ue.exit_closure_org',true);prior_programme text:=current_setting('ue.exit_closure_programme',true);prior_disposition text:=current_setting('ue.exit_closure_disposition_version',true);${EXIT_DISPOSITION_DECLARE_SQL}
+DECLARE cap record;plan record;obligation jsonb;receipt jsonb;receipts jsonb:='[]'::jsonb;prior_org text:=current_setting('ue.exit_closure_org',true);prior_programme text:=current_setting('ue.exit_closure_programme',true);prior_disposition text:=current_setting('ue.exit_closure_disposition_version',true);prior_requests text:=current_setting('ue.exit_closure_requests',true);${EXIT_DISPOSITION_DECLARE_SQL}
 BEGIN
  IF public.ue_exit_closure_invocation_valid(row_org,programme,operation,nonce,true) IS NOT TRUE THEN RAISE EXCEPTION 'EXIT_RESIDUAL_PREBOUND_INVOCATION_REQUIRED';END IF;
  IF current_setting('transaction_isolation') IS DISTINCT FROM 'read committed' THEN RAISE EXCEPTION 'EXIT_DISPOSITION_READ_COMMITTED_REQUIRED' USING ERRCODE='40001';END IF;
@@ -42,7 +42,7 @@ ${EXIT_DISPOSITION_CURRENT_SQL}
     JOIN public.ue_legal_holds h ON h.organization_id=row_org AND h.released_at IS NULL
       AND EXISTS(SELECT FROM jsonb_array_elements_text(effect->'holdDataClasses') c WHERE c=ANY(h.data_classes))
       AND(h.resource_ids IS NULL OR EXISTS(SELECT FROM jsonb_array_elements_text(effect->'holdResourceIds') r WHERE r::uuid=ANY(h.resource_ids)))) THEN RAISE EXCEPTION 'EXIT_CLOSURE_DISPOSITION_HELD_OR_SOURCE_CHANGED';END IF;
-  PERFORM set_config('ue.exit_closure_org',coalesce(prior_org,''),true);PERFORM set_config('ue.exit_closure_programme',coalesce(prior_programme,''),true);PERFORM set_config('ue.exit_closure_disposition_version',coalesce(prior_disposition,''),true);
+  PERFORM set_config('ue.exit_closure_org',coalesce(prior_org,''),true);PERFORM set_config('ue.exit_closure_programme',coalesce(prior_programme,''),true);PERFORM set_config('ue.exit_closure_disposition_version',coalesce(prior_disposition,''),true);PERFORM set_config('ue.exit_closure_requests',coalesce(prior_requests,''),true);
   RETURN cap.outcome->'sourceVerifiedSettlements';
  END IF;
  FOR obligation IN SELECT value FROM jsonb_array_elements(plan.content->'residualObligations') value WHERE value->>'handling'='settle_before_termination' ORDER BY CASE value->>'kind' WHEN 'legal_hold' THEN 0 WHEN 'privacy_notice' THEN 1 WHEN 'decision_proof' THEN 2 ELSE 3 END,value->>'obligationId' LOOP
@@ -62,8 +62,8 @@ ${EXIT_DISPOSITION_SETTLEMENT_SQL}
   receipts:=receipts||jsonb_build_array(jsonb_build_object('obligationId',obligation->>'obligationId','kind',obligation->>'kind','recordId',obligation->>'recordId','sourceVerified',true,'receipt',receipt));
  END LOOP;
  UPDATE public.ue_tenant_exit_closure_capabilities SET outcome=coalesce(outcome,'{}'::jsonb)||jsonb_build_object('sourceVerifiedSettlements',receipts) WHERE organization_id=row_org AND programme_id=programme AND operation_id=operation;
- PERFORM set_config('ue.exit_closure_org',coalesce(prior_org,''),true);PERFORM set_config('ue.exit_closure_programme',coalesce(prior_programme,''),true);PERFORM set_config('ue.exit_closure_disposition_version',coalesce(prior_disposition,''),true);RETURN receipts;
-EXCEPTION WHEN OTHERS THEN PERFORM set_config('ue.exit_closure_org',coalesce(prior_org,''),true);PERFORM set_config('ue.exit_closure_programme',coalesce(prior_programme,''),true);PERFORM set_config('ue.exit_closure_disposition_version',coalesce(prior_disposition,''),true);RAISE;
+ PERFORM set_config('ue.exit_closure_org',coalesce(prior_org,''),true);PERFORM set_config('ue.exit_closure_programme',coalesce(prior_programme,''),true);PERFORM set_config('ue.exit_closure_disposition_version',coalesce(prior_disposition,''),true);PERFORM set_config('ue.exit_closure_requests',coalesce(prior_requests,''),true);RETURN receipts;
+EXCEPTION WHEN OTHERS THEN PERFORM set_config('ue.exit_closure_org',coalesce(prior_org,''),true);PERFORM set_config('ue.exit_closure_programme',coalesce(prior_programme,''),true);PERFORM set_config('ue.exit_closure_disposition_version',coalesce(prior_disposition,''),true);PERFORM set_config('ue.exit_closure_requests',coalesce(prior_requests,''),true);RAISE;
 END;$settlements$;
 ALTER FUNCTION public.ue_exit_residual_settlements(uuid,uuid,uuid,uuid) OWNER TO ${role};
 REVOKE ALL ON FUNCTION public.ue_exit_residual_settlements(uuid,uuid,uuid,uuid) FROM PUBLIC,union_eyes_runtime,union_eyes_system;

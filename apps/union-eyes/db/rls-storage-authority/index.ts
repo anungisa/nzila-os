@@ -1,4 +1,5 @@
 import { branchReportingSnapshotEntry } from './branch-reporting-snapshots'
+import { ssoSessionAuthorizationEntry } from './sso-session-authorizations'
 import { documentCopyCustodyEntries } from './document-copy-custody'
 import { retentionPrimaryDispositionEntries } from './retention-primary-disposition'
 import { institutionExitLifecycleEntries } from './institution-exit-lifecycle'
@@ -76,5 +77,6 @@ export const storageAuthorityManifest: StorageAuthorityEntry[] = [
   ...retentionPrimaryDispositionEntries,
   ...organizationsMembershipEntries,
   ...referenceLatentEntries,
+  ssoSessionAuthorizationEntry,
   ...tenantExitEntries,
 ]

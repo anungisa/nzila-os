@@ -101,6 +101,24 @@ export const ssoOidcAttempts = pgTable("sso_oidc_attempts", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+/** Durable completion authority, independent of cookie delivery and auth-DB
+ * commit acknowledgements. Identity columns and completed facts are immutable;
+ * a later failure can only revoke the exact session. No bearer is retained. */
+export const ssoSessionAuthorizations = pgTable('ue_sso_session_authorizations', {
+  sessionId: uuid('session_id').primaryKey(),
+  attemptId: uuid('attempt_id').notNull().unique(),
+  organizationId: uuid('organization_id').notNull(),
+  providerId: uuid('provider_id').notNull(),
+  providerVersion: integer('provider_version').notNull(),
+  userId: text('user_id').notNull(),
+  completedAt: timestamp('completed_at', { withTimezone: true }).default(sql`statement_timestamp()`).notNull(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+}, table => [
+  check('ue_sso_session_authorizations_version_positive', sql`${table.providerVersion}>0`),
+  check('ue_sso_session_authorizations_completed_finite', sql`isfinite(${table.completedAt})`),
+  check('ue_sso_session_authorizations_revoked_finite', sql`${table.revokedAt} IS NULL OR (isfinite(${table.revokedAt}) AND ${table.revokedAt}>=${table.completedAt})`),
+]);
+
 /**
  * SCIM Configuration Table
  * SCIM 2.0 provisioning settings per organization

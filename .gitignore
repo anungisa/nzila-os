@@ -304,3 +304,4 @@ hubspot.config.yml
 /artifacts/ue-v2-next-ci/
 /artifacts/ue-v2-next-progress-*.log
 /artifacts/ue-v2-next-receipt-*.json
+/artifacts/ue-http-storage/

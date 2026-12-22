@@ -30,7 +30,10 @@ if (typeof openLocalVaultFixture !== 'function') {
   throw new Error('Local vault fixture export is unavailable')
 }
 const manifestPath = join(statePath, 'runtime-vault.json')
-const fixture = await openLocalVaultFixture(statePath)
+const extra = process.argv.slice(3)
+if (extra.length > 1 || (extra.length === 1 && extra[0] !== '--retained-producer-qualification'))
+  throw new Error('Unknown owned vault fixture purpose')
+const fixture = await openLocalVaultFixture(statePath, extra.length ? { purpose: 'RETAINED_PRODUCER_QUALIFICATION' } : {})
 try {
   writeFileSync(
     manifestPath,

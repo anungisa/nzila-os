@@ -1,4 +1,5 @@
 import { BRANCH_REPORTING_CUSTODIAN } from '../../db/auth/branch-reporting-roles'
+import { SSO_SESSION_CUSTODIAN } from '../../db/auth/sso-session-roles'
 import { DOCUMENT_COPY_CUSTODIAN } from '../../db/auth/document-copy-roles'
 import { RETENTION_PRIMARY_EXECUTOR } from '../../db/auth/retention-primary-roles'
 import { EXIT_CATALOGUE_READER, EXIT_CLOSURE_EXECUTOR } from '../../db/auth/institution-exit-roles'
@@ -17,6 +18,7 @@ export const INSTALLER_FUNCTION_OWNER_ROLES = [
   RETENTION_PRIMARY_EXECUTOR,
   DOCUMENT_COPY_CUSTODIAN,
   BRANCH_REPORTING_CUSTODIAN,
+  SSO_SESSION_CUSTODIAN,
 ] as const
 
 export const CANONICAL_BOOTSTRAP_ROLES = [
@@ -32,6 +34,7 @@ export const CANONICAL_BOOTSTRAP_ROLES = [
   RETENTION_PRIMARY_EXECUTOR,
   DOCUMENT_COPY_CUSTODIAN,
   BRANCH_REPORTING_CUSTODIAN,
+  SSO_SESSION_CUSTODIAN,
 ]
 export const canonicalRoleSqlList = CANONICAL_BOOTSTRAP_ROLES.map(
   (role) => `'${role.replaceAll("'", "''")}'`,

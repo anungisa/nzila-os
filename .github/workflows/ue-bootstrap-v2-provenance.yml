@@ -317,11 +317,18 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.regenerate_source_artifacts
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+          fetch-depth: 0
+
+      - name: Measure and prepare authenticated disposable runner capacity
+        run: node tooling/scripts/prepare-ue-hosted-capacity.mjs --apply
 
       - uses: ./.github/actions/setup-monorepo
 
@@ -347,9 +354,31 @@ jobs:
                <(sha256sum "$wheelhouse"/*.whl | awk '{print $1}' | sort)
           echo "UE_V2_WHEELHOUSE=$wheelhouse" >> "$GITHUB_ENV"
 
+      - name: Pull the exact current native source constructor image
+        env:
+          TSX_TSCONFIG_PATH: ${{ github.workspace }}/apps/union-eyes/tsconfig.json
+        shell: bash
+        run: |
+          set -euo pipefail
+          image="$(node --import tsx -e "process.stdout.write(require('./apps/union-eyes/scripts/bootstrap-v2/native-postgres-image.ts').nativePostgres16Image())")"
+          docker pull "$image"
+
+      - name: Materialize the existing reviewed managed predecessor source
+        env:
+          TSX_TSCONFIG_PATH: ${{ github.workspace }}/apps/union-eyes/tsconfig.json
+          UE_V2_REVIEWED_BASELINE_CI_INPUT: ${{ secrets.UE_V2_REVIEWED_BASELINE_CI_INPUT }}
+        run: |
+          node --import tsx tooling/scripts/prepare-ue-v2-reviewed-forward-baseline.cts \
+            --archive "$GITHUB_WORKSPACE/tooling/fixtures/union-eyes/v2-source-baseline-6a60c95c9d/source-inputs.zip" \
+            --out "$RUNNER_TEMP/ue-source-reviewed-baseline"
+
+      - name: Recheck authenticated disposable runner capacity after dependencies and images
+        run: node tooling/scripts/prepare-ue-hosted-capacity.mjs --apply
+
       - name: Generate and independently recheck source artifacts
         env:
           NODE_OPTIONS: --max-old-space-size=6144
+          UE_V2_SOURCE_BASELINE_BINDING: ${{ runner.temp }}/ue-source-reviewed-baseline/binding.json
         run: node tooling/scripts/prepare-ue-current-source-artifacts.mjs --out "$RUNNER_TEMP/ue-current-source-artifacts"
 
       - name: Preserve source artifacts and diagnostic steps
@@ -357,6 +386,15 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ue-current-source-artifacts-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/ue-current-source-artifacts/
+          path: |
+            ${{ runner.temp }}/ue-current-source-artifacts/files/
+            ${{ runner.temp }}/ue-current-source-artifacts/source-artifact-receipt.json
+            ${{ runner.temp }}/ue-current-source-artifacts/source-generation-steps.json
+            ${{ runner.temp }}/ue-current-source-artifacts/native-source-first/source-authoring-receipt.json
+            ${{ runner.temp }}/ue-current-source-artifacts/native-source-first/source-authoring-failure.json
+            ${{ runner.temp }}/ue-current-source-artifacts/native-source-first/owned-cleanup.json
+            ${{ runner.temp }}/ue-current-source-artifacts/native-source-second/source-authoring-receipt.json
+            ${{ runner.temp }}/ue-current-source-artifacts/native-source-second/source-authoring-failure.json
+            ${{ runner.temp }}/ue-current-source-artifacts/native-source-second/owned-cleanup.json
           retention-days: 30
           if-no-files-found: error

@@ -137,6 +137,7 @@ describe('native results contract against the repository', () => {
     'privacy-notice-delivery-retention.native.test.ts',
     'private-author-transition.native.test.ts',
     'private-governance-authority.native.test.ts',
+    'sso-provider-current.native.test.ts',
   ]
   const { skippedTests } = JSON.parse(readFileSync(join(here, 'ue-native-expected-skips.json'), 'utf8'))
   const predecessorFiles = new Set(skippedTests.map(({ file }) => file))
@@ -197,7 +198,7 @@ describe('native results contract against the repository', () => {
     assert.equal(allNativeSteps[0].if, "matrix.pg == '16'", 'The native lane retains its existing PG16 admission')
   })
 
-  it('detects the omitted kernel opt-in that would silently skip all nine current wrappers', () => {
+  it('detects the omitted kernel opt-in that would silently skip all ten current wrappers', () => {
     const environment = allNativeEnvironment()
     delete environment.UE_AUTHORITY_KERNEL_NATIVE
     assert.deepEqual(missingNativeGates(environment), kernelWrappers.map(file => `${file} requires UE_AUTHORITY_KERNEL_NATIVE=1`))

@@ -17,6 +17,7 @@ import { cookies } from 'next/headers'
 import { authDb, getAuthContext, withAuthContext } from '../auth-db'
 import { organizationSessionDenialStatement } from './organization-denial'
 import { isLocalQaRuntime } from '../runtime-identity'
+import { requireExternalProviderSessionAuthority } from '../external-session-authority'
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -44,6 +45,7 @@ export interface CreateSessionOptions {
   organizationId?: string | null
   ipAddress?: string | null
   userAgent?: string | null
+  deviceInfo?: Record<string, unknown>
 }
 
 export interface SessionData {
@@ -60,6 +62,22 @@ export async function createSession(
   options: CreateSessionOptions,
   dbExecutor: typeof db = authDb,
 ): Promise<{ token: string; session: SessionData }> {
+  return createSessionWithState(options, true, dbExecutor)
+}
+
+/** Server-internal SSO staging. An unpublished credential never validates. */
+export async function createInactiveSession(
+  options: CreateSessionOptions,
+  dbExecutor: typeof db = authDb,
+): Promise<{ token: string; session: SessionData }> {
+  return createSessionWithState(options, false, dbExecutor)
+}
+
+async function createSessionWithState(
+  options: CreateSessionOptions,
+  isActive: boolean,
+  dbExecutor: typeof db,
+): Promise<{ token: string; session: SessionData }> {
   const token = generateSessionToken()
   const tokenHash = hashToken(token)
   const expiresAt = new Date(Date.now() + SESSION_DURATION_MS)
@@ -74,7 +92,8 @@ export async function createSession(
       ipAddress: options.ipAddress ?? null,
       userAgent: options.userAgent ?? null,
       expiresAt,
-      isActive: true,
+      isActive,
+      ...(options.deviceInfo ? { deviceInfo: options.deviceInfo } : {}),
     })
     .returning({
       sessionId: authUserSessions.sessionId,
@@ -149,6 +168,7 @@ async function validateSessionWithExecutor(
       organizationId: authUserSessions.organizationId,
       expiresAt: authUserSessions.expiresAt,
       isActive: authUserSessions.isActive,
+      deviceInfo: authUserSessions.deviceInfo,
     })
     .from(authUserSessions)
     .where(
@@ -161,6 +181,8 @@ async function validateSessionWithExecutor(
     .limit(1)
 
   if (!session) return null
+
+  await requireExternalProviderSessionAuthority(session, session.deviceInfo)
 
   await touchSessionLastUsed(dbExecutor, session.sessionId)
 
@@ -265,6 +287,11 @@ export async function rebindSessionOrganization(options: {
     .limit(1)
     .for('update')
   if (!previous) throw new SessionRebindDenied()
+  // A durable external authorization is bound to one exact session and org.
+  // Copying its tag to a rotated session would advertise unusable authority.
+  if (previous.deviceInfo && typeof previous.deviceInfo === 'object' &&
+      (('purpose' in previous.deviceInfo && previous.deviceInfo.purpose === 'external-provider-session-v1') || Object.hasOwn(previous.deviceInfo, 'externalAuthority')))
+    throw new SessionRebindDenied()
   const token = generateSessionToken()
   const tokenHash = hashToken(token)
   const [session] = await authDb
@@ -342,6 +369,15 @@ export async function clearSessionCookie(): Promise<void> {
     sameSite: 'lax',
     expires: new Date(0),
     path: '/',
+  })
+}
+
+/** Compensation must never erase a different, previously established session. */
+export async function clearSessionCookieIfMatches(token: string): Promise<void> {
+  const cookieStore = await cookies()
+  if (cookieStore.get(SESSION_COOKIE_NAME)?.value !== token) return
+  cookieStore.set(SESSION_COOKIE_NAME, '', {
+    ...sessionCookieAttributes(new Date(0)),
   })
 }
 

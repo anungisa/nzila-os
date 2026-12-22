@@ -86,7 +86,7 @@ it('refuses to claim a publicly readable state directory',()=>{
  expect(()=>claimFreshProfileNamespace({stateDirectory:folder,viewportProfile:'mobile',containerId:'a'.repeat(64),databaseFingerprint:'b'.repeat(64),manifestSha256:'c'.repeat(64)})).toThrow(/PRIVATE_EXISTING_RUNTIME_STATE_REQUIRED/)
 })
 it.each(['decisionId','organizationId','claimId','digest','status','attempts','failure_code']as const)('refuses retained source substitution in %s before any recovery ceremony',field=>{
- const p=producer(),row={decisionId:p.decisionId,organizationId:ORG,claimId:p.claimId,digest:p.envelopeDigest,status:'quarantined',attempts:1,failure_code:'PROVIDER_OBJECT_UNAVAILABLE_RETRY_EXHAUSTED'}
+ const p=producer(),row={decisionId:p.decisionId,organizationId:ORG,claimId:p.claimId,digest:p.envelopeDigest,status:'quarantined',attempts:12,failure_code:'PROVIDER_OBJECT_UNAVAILABLE_RETRY_EXHAUSTED'}
  expect(()=>assertRetainedProducerBinding(p,row)).not.toThrow()
  expect(()=>assertRetainedProducerBinding(p,{...row,[field]:field==='attempts'?0:'substituted'})).toThrow()
 })

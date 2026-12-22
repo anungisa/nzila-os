@@ -8,7 +8,7 @@ import path from 'node:path'
 import { describe, it } from 'node:test'
 import { measureNextBuild, retainNextBuildArtifact, startPreparedServedNext, writeOwnedServedRuntimeAdmission,
   assertOwnedServedRuntimeAdmission, evaluateOwnedServedRuntimeAdmission, assertQualifiedServedEnvironment,
-  stopOwnedServedRuntimeForRestart, finishOwnedServedRestart, evaluateOwnedServedRestart } from './ue-served-runtime-admission.mjs'
+  stopOwnedServedRuntimeForRestart, finishOwnedServedRestart, evaluateOwnedServedRestart, RESTART_PREPARATION_FILES } from './ue-served-runtime-admission.mjs'
 const sha = value => createHash('sha256').update(value).digest('hex')
 const source = 'a'.repeat(40), digest = 'b'.repeat(64), executionId = '11111111-1111-4111-8111-111111111111'
 function fixture(run) {
@@ -131,5 +131,26 @@ describe('served runtime issuer refusal (no live acceptance claim)', () => {
     assert.ok(verdict.problems.some(problem => problem.includes('Positively observed')))
     assert.ok(verdict.problems.some(problem => problem.includes('raw measured')))
     assert.equal(verdict.independentlyVerifiedHostedProvenance, false)
+  })
+  it('binds every raw preparation artifact and refuses crediting a later filing to an earlier restart (synthetic validator inputs)', () => {
+    const before = { sourceSha: source, runtimeArtifact: { executionId, buildArtifactDigest: digest, sourceSnapshotDigest: digest },
+      process: { pid: 100, startedAt: 'synthetic-start-one' }, databaseFingerprint: digest, nativeAdmission: {}, origin: 'http://127.0.0.1:3002',
+      ownerSha256: digest, runtimeProfile: 'default-off', servingDigest: digest, buildId: 'unit' }
+    const after = { ...before, process: { pid: 200, startedAt: 'synthetic-start-two' } }
+    const preparationDigests = Object.fromEntries(RESTART_PREPARATION_FILES.map((file, index) => [file, sha('synthetic-unit-' + index)]))
+    const receipt = { schema: 'UE_OWNED_SERVED_RESTART/1', sourceSha: source, runtimeArtifact: before.runtimeArtifact,
+      beforeRuntimeBindingFile: { sha256: '1'.repeat(64) }, afterRuntimeBindingFile: { sha256: '2'.repeat(64) },
+      beforeProcess: before.process, afterProcess: after.process,
+      oldProcessExit: { pid: 100, processGroup: 100, signal: 'SIGTERM', observedAt: 'synthetic-unit-observation', observation: 'PROCESS_KILL_ZERO_ESRCH' },
+      preparation: { schema: 'UE_SERVED_RESTART_PREPARATION/1', manifestSha256: digest,
+        artifacts: RESTART_PREPARATION_FILES.map(file => ({ file, sha256: preparationDigests[file] })) } }
+    const input = { receipt, beforeBinding: before, afterBinding: after, sourceSha: source,
+      beforeSha256: '1'.repeat(64), afterSha256: '2'.repeat(64), preparationDigests }
+    assert.deepEqual(evaluateOwnedServedRestart(input).problems, [])
+    assert.equal(evaluateOwnedServedRestart(input).independentlyVerifiedHostedProvenance, false)
+    for (const file of RESTART_PREPARATION_FILES) {
+      const changed = { ...input, preparationDigests: { ...preparationDigests, [file]: 'f'.repeat(64) } }
+      assert.ok(evaluateOwnedServedRestart(changed).problems.some(problem => problem.includes('preparation lineage')))
+    }
   })
 })

@@ -623,7 +623,7 @@
           "file": "e2e/runtime/07-dashboard-stats-scope.spec.ts",
           "titlePath": [
             "R-24: dashboard statistics never exceed what the caller can read",
-            "another tenant and a platform identity see none of the primary organization’s cases"
+            "another tenant and a platform identity see none of the primary organization\u2019s cases"
           ]
         },
         {
@@ -662,7 +662,7 @@
           "file": "e2e/runtime/09-external-counsel-read-path.spec.ts",
           "titlePath": [
             "external representative: default-deny, whitelist projection, per-permission enforcement, revocation",
-            "the grant is exact: another matter, another organization, a missing organization, another external user and the union’s own staff are refused"
+            "the grant is exact: another matter, another organization, a missing organization, another external user and the union\u2019s own staff are refused"
           ]
         },
         {
@@ -678,7 +678,7 @@
           "file": "e2e/runtime/09-external-counsel-read-path.spec.ts",
           "titlePath": [
             "external representative: default-deny, whitelist projection, per-permission enforcement, revocation",
-            "holding the external grant gives no access to the union’s internal records"
+            "holding the external grant gives no access to the union\u2019s internal records"
           ]
         },
         {
@@ -1937,7 +1937,7 @@
           "file": "e2e/runtime/17-packet-lifecycle-accessibility.spec.ts",
           "titlePath": [
             "served exact packet: executive sign-off, scoped labour-relations recipient and accessible controls",
-            "Demo03 exact transmittal · en-CA"
+            "Demo03 exact transmittal \u00b7 en-CA"
           ]
         },
         {
@@ -1945,7 +1945,7 @@
           "file": "e2e/runtime/17-packet-lifecycle-accessibility.spec.ts",
           "titlePath": [
             "served exact packet: executive sign-off, scoped labour-relations recipient and accessible controls",
-            "Demo03 exact transmittal · fr-CA"
+            "Demo03 exact transmittal \u00b7 fr-CA"
           ]
         },
         {
@@ -1953,7 +1953,7 @@
           "file": "e2e/runtime/17-packet-lifecycle-accessibility.spec.ts",
           "titlePath": [
             "served exact packet: executive sign-off, scoped labour-relations recipient and accessible controls",
-            "Demo03 exact transmittal · en-CA"
+            "Demo03 exact transmittal \u00b7 en-CA"
           ]
         },
         {
@@ -1961,7 +1961,7 @@
           "file": "e2e/runtime/17-packet-lifecycle-accessibility.spec.ts",
           "titlePath": [
             "served exact packet: executive sign-off, scoped labour-relations recipient and accessible controls",
-            "Demo03 exact transmittal · fr-CA"
+            "Demo03 exact transmittal \u00b7 fr-CA"
           ]
         },
         {
@@ -1969,7 +1969,7 @@
           "file": "e2e/runtime/17-packet-lifecycle-accessibility.spec.ts",
           "titlePath": [
             "served exact packet: executive sign-off, scoped labour-relations recipient and accessible controls",
-            "Demo03 exact transmittal · en-CA"
+            "Demo03 exact transmittal \u00b7 en-CA"
           ]
         },
         {
@@ -1977,7 +1977,7 @@
           "file": "e2e/runtime/17-packet-lifecycle-accessibility.spec.ts",
           "titlePath": [
             "served exact packet: executive sign-off, scoped labour-relations recipient and accessible controls",
-            "Demo03 exact transmittal · fr-CA"
+            "Demo03 exact transmittal \u00b7 fr-CA"
           ]
         }
       ],
@@ -2082,42 +2082,42 @@
           "project": "desktop-chromium",
           "file": "e2e/runtime-browser/16-invitation-forms.spec.ts",
           "titlePath": [
-            "invitation forms to first sealed case · en-CA"
+            "invitation forms to first sealed case \u00b7 en-CA"
           ]
         },
         {
           "project": "desktop-chromium",
           "file": "e2e/runtime-browser/16-invitation-forms.spec.ts",
           "titlePath": [
-            "invitation forms to first sealed case · fr-CA"
+            "invitation forms to first sealed case \u00b7 fr-CA"
           ]
         },
         {
           "project": "mobile-chromium",
           "file": "e2e/runtime-browser/16-invitation-forms.spec.ts",
           "titlePath": [
-            "invitation forms to first sealed case · en-CA"
+            "invitation forms to first sealed case \u00b7 en-CA"
           ]
         },
         {
           "project": "mobile-chromium",
           "file": "e2e/runtime-browser/16-invitation-forms.spec.ts",
           "titlePath": [
-            "invitation forms to first sealed case · fr-CA"
+            "invitation forms to first sealed case \u00b7 fr-CA"
           ]
         },
         {
           "project": "mobile-webkit",
           "file": "e2e/runtime-browser/16-invitation-forms.spec.ts",
           "titlePath": [
-            "invitation forms to first sealed case · en-CA"
+            "invitation forms to first sealed case \u00b7 en-CA"
           ]
         },
         {
           "project": "mobile-webkit",
           "file": "e2e/runtime-browser/16-invitation-forms.spec.ts",
           "titlePath": [
-            "invitation forms to first sealed case · fr-CA"
+            "invitation forms to first sealed case \u00b7 fr-CA"
           ]
         }
       ],
@@ -2140,7 +2140,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "sign-in · en-CA · desktop"
+            "sign-in \u00b7 en-CA \u00b7 desktop"
           ]
         },
         {
@@ -2148,7 +2148,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "sign-in · en-CA · mobile"
+            "sign-in \u00b7 en-CA \u00b7 mobile"
           ]
         },
         {
@@ -2156,7 +2156,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "sign-in · fr-CA · desktop"
+            "sign-in \u00b7 fr-CA \u00b7 desktop"
           ]
         },
         {
@@ -2164,7 +2164,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "sign-in · fr-CA · mobile"
+            "sign-in \u00b7 fr-CA \u00b7 mobile"
           ]
         },
         {
@@ -2172,7 +2172,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "accessibility statement · en-CA · desktop"
+            "accessibility statement \u00b7 en-CA \u00b7 desktop"
           ]
         },
         {
@@ -2180,7 +2180,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "accessibility statement · en-CA · mobile"
+            "accessibility statement \u00b7 en-CA \u00b7 mobile"
           ]
         },
         {
@@ -2188,7 +2188,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "accessibility statement · fr-CA · desktop"
+            "accessibility statement \u00b7 fr-CA \u00b7 desktop"
           ]
         },
         {
@@ -2196,7 +2196,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "accessibility statement · fr-CA · mobile"
+            "accessibility statement \u00b7 fr-CA \u00b7 mobile"
           ]
         },
         {
@@ -2204,7 +2204,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case intake · en-CA · desktop"
+            "member case intake \u00b7 en-CA \u00b7 desktop"
           ]
         },
         {
@@ -2212,7 +2212,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case intake · en-CA · mobile"
+            "member case intake \u00b7 en-CA \u00b7 mobile"
           ]
         },
         {
@@ -2220,7 +2220,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case intake · fr-CA · desktop"
+            "member case intake \u00b7 fr-CA \u00b7 desktop"
           ]
         },
         {
@@ -2228,7 +2228,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case intake · fr-CA · mobile"
+            "member case intake \u00b7 fr-CA \u00b7 mobile"
           ]
         },
         {
@@ -2236,7 +2236,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case list · en-CA · desktop"
+            "member case list \u00b7 en-CA \u00b7 desktop"
           ]
         },
         {
@@ -2244,7 +2244,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case list · en-CA · mobile"
+            "member case list \u00b7 en-CA \u00b7 mobile"
           ]
         },
         {
@@ -2252,7 +2252,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case list · fr-CA · desktop"
+            "member case list \u00b7 fr-CA \u00b7 desktop"
           ]
         },
         {
@@ -2260,7 +2260,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case list · fr-CA · mobile"
+            "member case list \u00b7 fr-CA \u00b7 mobile"
           ]
         },
         {
@@ -2268,7 +2268,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case detail · en-CA · desktop"
+            "member case detail \u00b7 en-CA \u00b7 desktop"
           ]
         },
         {
@@ -2276,7 +2276,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case detail · en-CA · mobile"
+            "member case detail \u00b7 en-CA \u00b7 mobile"
           ]
         },
         {
@@ -2284,7 +2284,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case detail · fr-CA · desktop"
+            "member case detail \u00b7 fr-CA \u00b7 desktop"
           ]
         },
         {
@@ -2292,7 +2292,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case detail · fr-CA · mobile"
+            "member case detail \u00b7 fr-CA \u00b7 mobile"
           ]
         },
         {
@@ -2300,7 +2300,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward case list · en-CA · desktop"
+            "steward case list \u00b7 en-CA \u00b7 desktop"
           ]
         },
         {
@@ -2308,7 +2308,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward case list · en-CA · mobile"
+            "steward case list \u00b7 en-CA \u00b7 mobile"
           ]
         },
         {
@@ -2316,7 +2316,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward case list · fr-CA · desktop"
+            "steward case list \u00b7 fr-CA \u00b7 desktop"
           ]
         },
         {
@@ -2324,7 +2324,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward case list · fr-CA · mobile"
+            "steward case list \u00b7 fr-CA \u00b7 mobile"
           ]
         },
         {
@@ -2332,7 +2332,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward workbench detail · en-CA · desktop"
+            "steward workbench detail \u00b7 en-CA \u00b7 desktop"
           ]
         },
         {
@@ -2340,7 +2340,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward workbench detail · en-CA · mobile"
+            "steward workbench detail \u00b7 en-CA \u00b7 mobile"
           ]
         },
         {
@@ -2348,7 +2348,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward workbench detail · fr-CA · desktop"
+            "steward workbench detail \u00b7 fr-CA \u00b7 desktop"
           ]
         },
         {
@@ -2356,7 +2356,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward workbench detail · fr-CA · mobile"
+            "steward workbench detail \u00b7 fr-CA \u00b7 mobile"
           ]
         },
         {
@@ -2364,7 +2364,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward assigned case link · en-CA · desktop"
+            "steward assigned case link \u00b7 en-CA \u00b7 desktop"
           ]
         },
         {
@@ -2372,7 +2372,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward assigned case link · en-CA · mobile"
+            "steward assigned case link \u00b7 en-CA \u00b7 mobile"
           ]
         },
         {
@@ -2380,7 +2380,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward assigned case link · fr-CA · desktop"
+            "steward assigned case link \u00b7 fr-CA \u00b7 desktop"
           ]
         },
         {
@@ -2388,7 +2388,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward assigned case link · fr-CA · mobile"
+            "steward assigned case link \u00b7 fr-CA \u00b7 mobile"
           ]
         },
         {
@@ -2396,7 +2396,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "admin console · en-CA · desktop"
+            "admin console \u00b7 en-CA \u00b7 desktop"
           ]
         },
         {
@@ -2404,7 +2404,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "admin console · en-CA · mobile"
+            "admin console \u00b7 en-CA \u00b7 mobile"
           ]
         },
         {
@@ -2412,7 +2412,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "admin console · fr-CA · desktop"
+            "admin console \u00b7 fr-CA \u00b7 desktop"
           ]
         },
         {
@@ -2420,7 +2420,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "admin console · fr-CA · mobile"
+            "admin console \u00b7 fr-CA \u00b7 mobile"
           ]
         },
         {
@@ -2428,7 +2428,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "branch officer authority and succession · en-CA · desktop"
+            "branch officer authority and succession \u00b7 en-CA \u00b7 desktop"
           ]
         },
         {
@@ -2436,7 +2436,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "branch officer authority and succession · en-CA · mobile"
+            "branch officer authority and succession \u00b7 en-CA \u00b7 mobile"
           ]
         },
         {
@@ -2444,7 +2444,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "branch officer authority and succession · fr-CA · desktop"
+            "branch officer authority and succession \u00b7 fr-CA \u00b7 desktop"
           ]
         },
         {
@@ -2452,7 +2452,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "branch officer authority and succession · fr-CA · mobile"
+            "branch officer authority and succession \u00b7 fr-CA \u00b7 mobile"
           ]
         },
         {
@@ -2460,7 +2460,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "senior representative with current supervision mandate · en-CA · desktop"
+            "senior representative with current supervision mandate \u00b7 en-CA \u00b7 desktop"
           ]
         },
         {
@@ -2468,7 +2468,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "senior representative with current supervision mandate · en-CA · mobile"
+            "senior representative with current supervision mandate \u00b7 en-CA \u00b7 mobile"
           ]
         },
         {
@@ -2476,7 +2476,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "senior representative with current supervision mandate · fr-CA · desktop"
+            "senior representative with current supervision mandate \u00b7 fr-CA \u00b7 desktop"
           ]
         },
         {
@@ -2484,7 +2484,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "senior representative with current supervision mandate · fr-CA · mobile"
+            "senior representative with current supervision mandate \u00b7 fr-CA \u00b7 mobile"
           ]
         },
         {
@@ -2492,7 +2492,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward procedure and source deadlines · en-CA · desktop"
+            "steward procedure and source deadlines \u00b7 en-CA \u00b7 desktop"
           ]
         },
         {
@@ -2500,7 +2500,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward procedure and source deadlines · en-CA · mobile"
+            "steward procedure and source deadlines \u00b7 en-CA \u00b7 mobile"
           ]
         },
         {
@@ -2508,7 +2508,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward procedure and source deadlines · fr-CA · desktop"
+            "steward procedure and source deadlines \u00b7 fr-CA \u00b7 desktop"
           ]
         },
         {
@@ -2516,7 +2516,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward procedure and source deadlines · fr-CA · mobile"
+            "steward procedure and source deadlines \u00b7 fr-CA \u00b7 mobile"
           ]
         },
         {
@@ -2524,7 +2524,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member health and safety report · en-CA · desktop"
+            "member health and safety report \u00b7 en-CA \u00b7 desktop"
           ]
         },
         {
@@ -2532,7 +2532,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member health and safety report · en-CA · mobile"
+            "member health and safety report \u00b7 en-CA \u00b7 mobile"
           ]
         },
         {
@@ -2540,7 +2540,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member health and safety report · fr-CA · desktop"
+            "member health and safety report \u00b7 fr-CA \u00b7 desktop"
           ]
         },
         {
@@ -2548,7 +2548,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member health and safety report · fr-CA · mobile"
+            "member health and safety report \u00b7 fr-CA \u00b7 mobile"
           ]
         },
         {
@@ -2556,7 +2556,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "admin operational controls · en-CA · desktop"
+            "admin operational controls \u00b7 en-CA \u00b7 desktop"
           ]
         },
         {
@@ -2564,7 +2564,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "admin operational controls · en-CA · mobile"
+            "admin operational controls \u00b7 en-CA \u00b7 mobile"
           ]
         },
         {
@@ -2572,7 +2572,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "admin operational controls · fr-CA · desktop"
+            "admin operational controls \u00b7 fr-CA \u00b7 desktop"
           ]
         },
         {
@@ -2580,7 +2580,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "admin operational controls · fr-CA · mobile"
+            "admin operational controls \u00b7 fr-CA \u00b7 mobile"
           ]
         }
       ],
@@ -2743,42 +2743,42 @@
           "project": "desktop",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history · en-CA"
+            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history \u00b7 en-CA"
           ]
         },
         {
           "project": "desktop",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history · fr-CA"
+            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history \u00b7 fr-CA"
           ]
         },
         {
           "project": "tablet",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history · en-CA"
+            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history \u00b7 en-CA"
           ]
         },
         {
           "project": "tablet",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history · fr-CA"
+            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history \u00b7 fr-CA"
           ]
         },
         {
           "project": "mobile",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history · en-CA"
+            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history \u00b7 en-CA"
           ]
         },
         {
           "project": "mobile",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history · fr-CA"
+            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history \u00b7 fr-CA"
           ]
         }
       ],
@@ -2803,42 +2803,42 @@
           "project": "desktop",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo07 authorized synthetic import, independent digests and duplicate-free replay · en-CA"
+            "Demo07 authorized synthetic import, independent digests and duplicate-free replay \u00b7 en-CA"
           ]
         },
         {
           "project": "desktop",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo07 authorized synthetic import, independent digests and duplicate-free replay · fr-CA"
+            "Demo07 authorized synthetic import, independent digests and duplicate-free replay \u00b7 fr-CA"
           ]
         },
         {
           "project": "tablet",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo07 authorized synthetic import, independent digests and duplicate-free replay · en-CA"
+            "Demo07 authorized synthetic import, independent digests and duplicate-free replay \u00b7 en-CA"
           ]
         },
         {
           "project": "tablet",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo07 authorized synthetic import, independent digests and duplicate-free replay · fr-CA"
+            "Demo07 authorized synthetic import, independent digests and duplicate-free replay \u00b7 fr-CA"
           ]
         },
         {
           "project": "mobile",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo07 authorized synthetic import, independent digests and duplicate-free replay · en-CA"
+            "Demo07 authorized synthetic import, independent digests and duplicate-free replay \u00b7 en-CA"
           ]
         },
         {
           "project": "mobile",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo07 authorized synthetic import, independent digests and duplicate-free replay · fr-CA"
+            "Demo07 authorized synthetic import, independent digests and duplicate-free replay \u00b7 fr-CA"
           ]
         }
       ],
@@ -2863,42 +2863,42 @@
           "project": "desktop",
           "file": "e2e/runtime/20-frozen-referral-demo.spec.ts",
           "titlePath": [
-            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export · en-CA"
+            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export \u00b7 en-CA"
           ]
         },
         {
           "project": "desktop",
           "file": "e2e/runtime/20-frozen-referral-demo.spec.ts",
           "titlePath": [
-            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export · fr-CA"
+            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export \u00b7 fr-CA"
           ]
         },
         {
           "project": "tablet",
           "file": "e2e/runtime/20-frozen-referral-demo.spec.ts",
           "titlePath": [
-            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export · en-CA"
+            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export \u00b7 en-CA"
           ]
         },
         {
           "project": "tablet",
           "file": "e2e/runtime/20-frozen-referral-demo.spec.ts",
           "titlePath": [
-            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export · fr-CA"
+            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export \u00b7 fr-CA"
           ]
         },
         {
           "project": "mobile",
           "file": "e2e/runtime/20-frozen-referral-demo.spec.ts",
           "titlePath": [
-            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export · en-CA"
+            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export \u00b7 en-CA"
           ]
         },
         {
           "project": "mobile",
           "file": "e2e/runtime/20-frozen-referral-demo.spec.ts",
           "titlePath": [
-            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export · fr-CA"
+            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export \u00b7 fr-CA"
           ]
         }
       ],
@@ -2923,42 +2923,42 @@
           "project": "desktop",
           "file": "e2e/runtime/21-frozen-governance-demo.spec.ts",
           "titlePath": [
-            "Demo08 committee appointment and uncertified draft cannot confer an office · en-CA"
+            "Demo08 committee appointment and uncertified draft cannot confer an office \u00b7 en-CA"
           ]
         },
         {
           "project": "desktop",
           "file": "e2e/runtime/21-frozen-governance-demo.spec.ts",
           "titlePath": [
-            "Demo08 committee appointment and uncertified draft cannot confer an office · fr-CA"
+            "Demo08 committee appointment and uncertified draft cannot confer an office \u00b7 fr-CA"
           ]
         },
         {
           "project": "tablet",
           "file": "e2e/runtime/21-frozen-governance-demo.spec.ts",
           "titlePath": [
-            "Demo08 committee appointment and uncertified draft cannot confer an office · en-CA"
+            "Demo08 committee appointment and uncertified draft cannot confer an office \u00b7 en-CA"
           ]
         },
         {
           "project": "tablet",
           "file": "e2e/runtime/21-frozen-governance-demo.spec.ts",
           "titlePath": [
-            "Demo08 committee appointment and uncertified draft cannot confer an office · fr-CA"
+            "Demo08 committee appointment and uncertified draft cannot confer an office \u00b7 fr-CA"
           ]
         },
         {
           "project": "mobile",
           "file": "e2e/runtime/21-frozen-governance-demo.spec.ts",
           "titlePath": [
-            "Demo08 committee appointment and uncertified draft cannot confer an office · en-CA"
+            "Demo08 committee appointment and uncertified draft cannot confer an office \u00b7 en-CA"
           ]
         },
         {
           "project": "mobile",
           "file": "e2e/runtime/21-frozen-governance-demo.spec.ts",
           "titlePath": [
-            "Demo08 committee appointment and uncertified draft cannot confer an office · fr-CA"
+            "Demo08 committee appointment and uncertified draft cannot confer an office \u00b7 fr-CA"
           ]
         }
       ],
@@ -3117,6 +3117,183 @@
           "titlePath": [
             "persistence after a restart",
             "the finance exclusion and stored rows survive an application restart"
+          ]
+        }
+      ]
+    },
+    "demo-05": {
+      "config": "playwright.runtime.config.ts",
+      "files": [
+        "e2e/runtime/23-frozen-national-reporting-demo.spec.ts"
+      ],
+      "projects": [
+        "desktop",
+        "tablet",
+        "mobile"
+      ],
+      "expectedInstances": 6,
+      "repeatEach": 1,
+      "zeroSkipped": true,
+      "runtimeProfile": "default-off",
+      "assertions": [
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/23-frozen-national-reporting-demo.spec.ts",
+          "titlePath": [
+            "Demo05 exact22-branch approved publication exposes national bands and refuses bulk case access \u00b7 en-CA"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/23-frozen-national-reporting-demo.spec.ts",
+          "titlePath": [
+            "Demo05 exact22-branch approved publication exposes national bands and refuses bulk case access \u00b7 fr-CA"
+          ]
+        },
+        {
+          "project": "tablet",
+          "file": "e2e/runtime/23-frozen-national-reporting-demo.spec.ts",
+          "titlePath": [
+            "Demo05 exact22-branch approved publication exposes national bands and refuses bulk case access \u00b7 en-CA"
+          ]
+        },
+        {
+          "project": "tablet",
+          "file": "e2e/runtime/23-frozen-national-reporting-demo.spec.ts",
+          "titlePath": [
+            "Demo05 exact22-branch approved publication exposes national bands and refuses bulk case access \u00b7 fr-CA"
+          ]
+        },
+        {
+          "project": "mobile",
+          "file": "e2e/runtime/23-frozen-national-reporting-demo.spec.ts",
+          "titlePath": [
+            "Demo05 exact22-branch approved publication exposes national bands and refuses bulk case access \u00b7 en-CA"
+          ]
+        },
+        {
+          "project": "mobile",
+          "file": "e2e/runtime/23-frozen-national-reporting-demo.spec.ts",
+          "titlePath": [
+            "Demo05 exact22-branch approved publication exposes national bands and refuses bulk case access \u00b7 fr-CA"
+          ]
+        }
+      ]
+    },
+    "demo-10": {
+      "config": "playwright.runtime.config.ts",
+      "files": [
+        "e2e/runtime/22-frozen-operations-demo.spec.ts"
+      ],
+      "projects": [
+        "desktop",
+        "tablet",
+        "mobile"
+      ],
+      "expectedInstances": 6,
+      "repeatEach": 1,
+      "zeroSkipped": true,
+      "runtimeProfile": "default-off",
+      "assertions": [
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/22-frozen-operations-demo.spec.ts",
+          "titlePath": [
+            "Demo10 actual operations, audited support consent and executed restore evidence (en-CA)"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/22-frozen-operations-demo.spec.ts",
+          "titlePath": [
+            "Demo10 actual operations, audited support consent and executed restore evidence (fr-CA)"
+          ]
+        },
+        {
+          "project": "tablet",
+          "file": "e2e/runtime/22-frozen-operations-demo.spec.ts",
+          "titlePath": [
+            "Demo10 actual operations, audited support consent and executed restore evidence (en-CA)"
+          ]
+        },
+        {
+          "project": "tablet",
+          "file": "e2e/runtime/22-frozen-operations-demo.spec.ts",
+          "titlePath": [
+            "Demo10 actual operations, audited support consent and executed restore evidence (fr-CA)"
+          ]
+        },
+        {
+          "project": "mobile",
+          "file": "e2e/runtime/22-frozen-operations-demo.spec.ts",
+          "titlePath": [
+            "Demo10 actual operations, audited support consent and executed restore evidence (en-CA)"
+          ]
+        },
+        {
+          "project": "mobile",
+          "file": "e2e/runtime/22-frozen-operations-demo.spec.ts",
+          "titlePath": [
+            "Demo10 actual operations, audited support consent and executed restore evidence (fr-CA)"
+          ]
+        }
+      ]
+    },
+    "demo-02": {
+      "config": "playwright.runtime.config.ts",
+      "files": [
+        "e2e/runtime/24-frozen-group-evidence-demo.spec.ts"
+      ],
+      "projects": [
+        "desktop",
+        "tablet",
+        "mobile"
+      ],
+      "expectedInstances": 6,
+      "repeatEach": 1,
+      "zeroSkipped": true,
+      "runtimeProfile": "default-off",
+      "assertions": [
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/24-frozen-group-evidence-demo.spec.ts",
+          "titlePath": [
+            "Demo02 actual triage, independently mandated assignment, group consent and classified synthetic evidence \u00b7 en-CA"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/24-frozen-group-evidence-demo.spec.ts",
+          "titlePath": [
+            "Demo02 actual triage, independently mandated assignment, group consent and classified synthetic evidence \u00b7 fr-CA"
+          ]
+        },
+        {
+          "project": "tablet",
+          "file": "e2e/runtime/24-frozen-group-evidence-demo.spec.ts",
+          "titlePath": [
+            "Demo02 actual triage, independently mandated assignment, group consent and classified synthetic evidence \u00b7 en-CA"
+          ]
+        },
+        {
+          "project": "tablet",
+          "file": "e2e/runtime/24-frozen-group-evidence-demo.spec.ts",
+          "titlePath": [
+            "Demo02 actual triage, independently mandated assignment, group consent and classified synthetic evidence \u00b7 fr-CA"
+          ]
+        },
+        {
+          "project": "mobile",
+          "file": "e2e/runtime/24-frozen-group-evidence-demo.spec.ts",
+          "titlePath": [
+            "Demo02 actual triage, independently mandated assignment, group consent and classified synthetic evidence \u00b7 en-CA"
+          ]
+        },
+        {
+          "project": "mobile",
+          "file": "e2e/runtime/24-frozen-group-evidence-demo.spec.ts",
+          "titlePath": [
+            "Demo02 actual triage, independently mandated assignment, group consent and classified synthetic evidence \u00b7 fr-CA"
           ]
         }
       ]

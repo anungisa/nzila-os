@@ -6,9 +6,11 @@ const { configuredPrivacyNoticeProvider } = require('../privacy-notice-provider'
 const { verifyPrivacyDeliveryReceipt } = require('../privacy-notice-delivery-contract') as typeof import('../privacy-notice-delivery-contract')
 const { createPinnedInstitutionProvider } = require('../../tenant-exit/institution-provider') as typeof import('../../tenant-exit/institution-provider')
 const { parseEmailCanaryConfiguration, configuredEmailCanaryInbox, runEmailCanary } = require('../email-canary') as typeof import('../email-canary')
+const { discoverOidcIssuer, exchangeOidcToken } = require('../../sso/oidc-transport') as typeof import('../../sso/oidc-transport')
+const { configuredMessageClassInbox, verifyMessageClassInbox, messageClassObservationShape } = require('../message-class-qualification') as typeof import('../message-class-qualification')
 
 interface Input {
-  action: 'privacy' | 'privacy-retry' | 'privacy-read' | 'institution' | 'institution-retry' | 'institution-read' | 'canary-read' | 'canary-verified'
+  action: 'privacy' | 'privacy-retry' | 'privacy-read' | 'institution' | 'institution-retry' | 'institution-read' | 'canary-read' | 'canary-verified' | 'oidc' | 'nar-outage' | 'message-class'
   origin: string
   publicKey: string
   bearer: string
@@ -25,6 +27,36 @@ process.on('message', () => {})
 const sha = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 const result = await (async () => {
   try {
+    if (input.action === 'message-class') {
+      const config = parseEmailCanaryConfiguration(JSON.stringify({ schema: 'ue.email-canary.configuration.v1', provider: 'resend', syntheticRecipient: true,
+        recipient: 'ue-canary+protocol@synthetic.example', from: 'sender@synthetic.example', inboxProviderId: 'synthetic.inbox', inboxOrigin: input.origin, inboxPublicKey: input.publicKeyPem }), input.bearer, 'synthetic-local-canary-challenge-with-no-external-authority')
+      const h = (value: string) => createHash('sha256').update(value).digest('hex')
+      const observation = messageClassObservationShape.parse({ schema: 'ue.actual-message-class-submission.v1', submissionId: input.target.programmeId,
+        messageClass: 'reminder', objectId: input.target.objectId, candidate: 'a'.repeat(40), planSha256: 'b'.repeat(64), configSha256: config.configSha256,
+        recipientSha256: h(config.recipient), subjectSha256: h('Actual synthetic reminder class'), textSha256: h('Synthetic reminder only.'), htmlSha256: h('<p>Synthetic reminder only.</p>'),
+        invitationTokenSha256: null, idempotencyKeySha256: h('exact-fixture-key'), startedAt: new Date(input.canaryNow - 1000).toISOString(),
+        phase: 'PROVIDER_ACCEPTED', providerMessageId: 'c4b7c15f-2adf-4ab3-b628-a17f26be5bc8', finishedAt: new Date(input.canaryNow).toISOString() })
+      const receipt = await configuredMessageClassInbox(config)('reminder', input.target.objectId)
+      if (receipt === null) return { accepted: false, missing: true, inboxVerified: false }
+      return { accepted: true, ...verifyMessageClassInbox(receipt, observation, config), actualExternalMailClaimed: false }
+    }
+    if (input.action === 'nar-outage') {
+      const { createNarRecord, uploadNarToAzureImmutableBlob } = require('@nzila/nar') as typeof import('@nzila/nar')
+      process.env.AZURE_STORAGE_CONNECTION_STRING = `DefaultEndpointsProtocol=https;AccountName=retainedsynthetic;AccountKey=${Buffer.from('owned-synthetic-storage-key-never-an-Azure-credential').toString('base64')};BlobEndpoint=${input.origin}/retainedsynthetic;`
+      process.env.NAR_AUDIT_CONTAINER_NAME = 'ue-retained-outage'
+      const record = await createNarRecord({ decision: { id: input.target.objectId, organizationId: input.notice.organizationId, domain: 'labour', resourceType: 'qualification', resourceId: input.target.programmeId,
+        createdAt: new Date().toISOString(), actor: { id: 'synthetic.fixture', type: 'user' }, input: { synthetic: true }, policy: { id: 'synthetic.qualification', version: '1', domain: 'labour' }, outcome: { status: 'approved' } },
+        decisionType: 'union.grievance.intake.submitted', actionType: 'claim:intake', isGenesis: true, keyId: 'synthetic-key', secret: 'synthetic-signing-key-no-provider-or-producer-authority' })
+      const started = Date.now()
+      try { await uploadNarToAzureImmutableBlob(record); return { accepted: true, providerQualified: false } }
+      catch (error) { const status = error && typeof error === 'object' && 'statusCode' in error ? error.statusCode : null; return { accepted: false, sdkHttpStatus: status, sdkElapsedMs: Date.now() - started, providerQualified: false } }
+    }
+    if (input.action === 'oidc') {
+      const discovery = await discoverOidcIssuer(input.origin)
+      const tokens = await exchangeOidcToken(input.origin, discovery, new URLSearchParams({ grant_type: 'authorization_code',
+        code: 'synthetic-owned-authorization-code', client_id: 'synthetic-owned-client', client_secret: 'synthetic-owned-client-secret' }))
+      return { accepted: true, tokenResponseRead: tokens.id_token === 'synthetic.id.token', jwtAuthenticationClaimed: false }
+    }
     if (input.action.startsWith('canary')) {
       const config = parseEmailCanaryConfiguration(JSON.stringify({ schema: 'ue.email-canary.configuration.v1', provider: 'resend', syntheticRecipient: true,
         recipient: 'ue-canary+protocol@synthetic.example', from: 'sender@synthetic.example', inboxProviderId: 'synthetic.inbox', inboxOrigin: input.origin, inboxPublicKey: input.publicKeyPem }), input.bearer, 'synthetic-local-canary-challenge-with-no-external-authority')

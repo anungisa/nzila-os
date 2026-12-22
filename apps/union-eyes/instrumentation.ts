@@ -93,6 +93,10 @@ export async function register() {
       const { bindGovernanceRuntime } = await import('./lib/governance/runtime');
       bindGovernanceRuntime();
     } catch { /* governance bootstrap is non-critical to request serving */ }
+    // Cold-start registration for persisted provider-tagged sessions. Missing
+    // authority remains fail-closed in both shared validation and database RLS.
+    const { registerUeSsoSessionAuthority } = await import('./lib/sso/provider-session-authority');
+    registerUeSsoSessionAuthority();
   }
 
   // Skip Sentry initialization during build to prevent "self is not defined" errors

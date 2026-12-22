@@ -68,6 +68,7 @@ export const DEMO_SCENARIOS: readonly DemoScenario[] = [
     negative: 'A steward without a relationship to the case reaches nothing of it.',
     evidence: [
       { file: 'e2e/runtime/03-intake-triage-assignment.spec.ts', kind: 'runtime', covers: 'intake, triage and assignment on the running application' },
+      { file: 'e2e/runtime/24-frozen-group-evidence-demo.spec.ts', kind: 'runtime', covers: 'actual metadata-only group triage, independently mandated primary steward assignment, individually referenced synthetic documentary consent, real scanned classified evidence and exact-byte download, EN/FR desktop/tablet/mobile source cohort; not executed or externally attested' },
       { file: 'db/__tests__/grievances-routes.postgres.test.ts', kind: 'native', covers: 'assignment, evidence upload with scan, refusal without authority' },
       { file: 'lib/representation-workflows/__tests__/service.pglite.test.ts', kind: 'pglite', covers: 'group filing remains unready until each participant records consent; withdrawal preserves the remaining participants and consent history' },
       { file: 'db/__tests__/case-procedure-sources.postgres.test.ts', kind: 'native', covers: 'staff evidence admitted under current case authority' },
@@ -83,7 +84,7 @@ export const DEMO_SCENARIOS: readonly DemoScenario[] = [
     expectedOutcome: 'An effective-dated transfer recorded with its audit; the branch aggregate counts only its own records.',
     negative: 'Another branch\'s members, cases and aggregates are refused.',
     evidence: [
-      { file: 'e2e/runtime/17-packet-lifecycle-accessibility.spec.ts', kind: 'runtime', covers: 'real governed exact transmittal, accepted case-signing delegation, immutable archive digest, independent acknowledgement and EN/FR keyboard/axe source cohort; not rehearsed' },
+      { file: 'e2e/runtime/17-packet-lifecycle-accessibility.spec.ts', kind: 'runtime', covers: 'real governed exact transmittal, accepted case-signing delegation, immutable archive digest, independent acknowledgement, actual separately onboarded documentary transfer, caller-authorized local aggregate and EN/FR keyboard/axe source cohort; not rehearsed or institutionally attested' },
       { file: 'e2e/helpers/frozen-demo-source-recipes.ts', kind: 'runtime', covers: 'clean-candidate bounded recipe joining served transmittal to explicit owned native transfer/aggregate/tenant refusals; execution pending' },
       { file: 'db/__tests__/member-lifecycle-facts.postgres.test.ts', kind: 'native', covers: 'effective-dated member transfer and lifecycle facts' },
       { file: 'db/__tests__/dashboard-reads.postgres.test.ts', kind: 'native', covers: 'organization-scoped aggregates' },
@@ -116,6 +117,7 @@ export const DEMO_SCENARIOS: readonly DemoScenario[] = [
     expectedOutcome: 'De-identified aggregates and workload across the branches; no case content.',
     negative: 'Bulk case access from the national executive context is refused.',
     evidence: [
+      { file: 'e2e/runtime/23-frozen-national-reporting-demo.spec.ts', kind: 'runtime', covers: 'joined actual supported HTTP critical-two adoption by independent current named principals on all22branches, source-computed immutable publication and exact national count bands, real EN/FR responsive browser readback and bulk case refusal; execution evidence required' },
       { file: 'db/__tests__/case-matter-rollup.postgres.test.ts', kind: 'native', covers: 'de-identified roll-up across organizations' },
       { file: 'scripts/provisioning/__tests__/synthetic-dataset.test.ts', kind: 'unit', covers: 'reusable deterministic 22-branch national and CI datasets, exact member/case/bargaining-group counts, bilingual synthetic identities and independent unrelated tenant' },
       { file: 'db/__tests__/platform-dashboards.postgres.test.ts', kind: 'native', covers: 'platform aggregates without case rows' },
@@ -197,12 +199,12 @@ export const DEMO_SCENARIOS: readonly DemoScenario[] = [
     expectedOutcome: 'Service status from live probes, audited evidence receipts, managed forward-upgrade and restore receipts, governed support access.',
     negative: 'No status is asserted from a mock or a stale report.',
     evidence: [
+      { file: 'e2e/runtime/22-frozen-operations-demo.spec.ts', kind: 'runtime', covers: 'joined actual live probes, controlled persisted inbox and audit readback, low-severity incident closure, independent purpose-specific support consent/revocation, and genuine signed current-candidate executed owned restore evidence; managed/production and served HTTP recovery are not inferred' },
       { file: 'db/__tests__/operational-controls.postgres.test.ts', kind: 'native', covers: 'incidents, support grants, paging and diagnostics' },
       { file: 'db/__tests__/support-access.postgres.test.ts', kind: 'native', covers: 'governed support access and emergency review' },
-      { file: 'e2e/runtime/08-assurance-ledger.spec.ts', kind: 'runtime', covers: 'assurance ledger on the running application' },
-      { file: 'e2e/runtime/02-persistence-after-restart.spec.ts', kind: 'runtime', covers: 'persistence after restart' },
+      { file: 'e2e/runtime/02-persistence-after-restart.spec.ts', kind: 'runtime', covers: 'actual filing/triage/finance persistence only when source-owned restart phase verifies original preparation, measured original child exit and same-artifact replacement child' },
     ],
-    residual: ['restore evidence is the private managed forward-upgrade receipt, not a served restore', BROWSER_REHEARSAL],
+    residual: ['genuine managed forward-upgrade and rollback receipts remain required; the owned-local signed recovery drill does not attest managed production or served HTTP recovery', BROWSER_REHEARSAL],
     rehearsal: 'NOT_REHEARSED',
   },
 ]

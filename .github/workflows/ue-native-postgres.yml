@@ -6,6 +6,14 @@ on:
       - 'apps/union-eyes/**'
       - 'tooling/scripts/ue-runtime-up.mjs'
       - 'tooling/scripts/capture-ue-native-admission.mts'
+      - 'tooling/scripts/run-ue-owned-restore.mjs'
+      - 'tooling/scripts/run-ue-retained-proof-qualification*.mjs'
+      - 'tooling/scripts/derive-ue-current-native-source-assets.*'
+      - 'tooling/scripts/prepare-ue-hosted-capacity*.mjs'
+      - 'tooling/scripts/development-storage-health*.mjs'
+      - 'tooling/scripts/lib/ue-private-restore-paths*'
+      - 'tooling/scripts/ue-local-vault-fixture-server.mjs'
+      - 'apps/union-eyes/scripts/dr/**'
       - 'tooling/scripts/lib/ue-disposable-container-ownership*.mjs'
       - 'tooling/scripts/lib/ue-native-*'
       - 'tooling/scripts/lib/ue-historical-*'
@@ -30,6 +38,9 @@ jobs:
     name: ${{ matrix.pg == '15' && 'Unsupported PostgreSQL 15 canonical-version denial' || 'Canonical current Django + Drizzle PostgreSQL 16' }}
     runs-on: ubuntu-24.04 # pinned: ubuntu-latest moved to 26.04, where Playwright Chromium and setup-python 3.11.14 are unavailable
     timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write # official hosted identity for bounded unused SDK capacity preparation
     strategy:
       fail-fast: false
       matrix:
@@ -40,6 +51,13 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
           fetch-depth: 0 # exact fbd697/6a60/3c57 source measurements and the historical source-to-schema ancestry check require full history
+
+      - name: Prepare measured capacity on the authenticated disposable runner
+        if: matrix.pg == '16'
+        run: |
+          mkdir -p artifacts/ue-native-pg
+          node --test tooling/scripts/prepare-ue-hosted-capacity.test.mjs tooling/scripts/development-storage-health.test.mjs
+          node tooling/scripts/prepare-ue-hosted-capacity.mjs --apply > artifacts/ue-native-pg/hosted-capacity.json
 
       - name: Verify JavaScript parser accepts runtime entrypoint before any dependencies or Docker
         run: |
@@ -102,7 +120,7 @@ jobs:
         run: node --test tooling/scripts/lib/ue-managed-read-admission.test.mjs
 
       - name: Prove native result completeness and measured admission bindings
-        run: node --test tooling/scripts/lib/ue-native-results-contract.test.mjs tooling/scripts/lib/ue-native-admission-contract.test.mjs
+        run: node --test tooling/scripts/lib/ue-native-results-contract.test.mjs tooling/scripts/lib/ue-native-admission-contract.test.mjs tooling/scripts/run-ue-owned-restore.test.mjs tooling/scripts/lib/ue-private-restore-paths.test.mjs tooling/scripts/run-ue-retained-proof-qualification.test.mjs tooling/scripts/derive-ue-current-native-source-assets.test.mjs
 
       - name: Prove runner is disposable and owns the selected Docker names
         if: matrix.pg == '16'
@@ -112,6 +130,13 @@ jobs:
           test "$RUNNER_ENVIRONMENT" = github-hosted
           test -z "$(docker ps -aq --filter name='^/ue-runtime-pg$')"
           test -z "$(docker ps -aq --filter name='^/ue-runtime-redis$')"
+
+      - name: Require actual runner storage admission for complete qualification
+        if: matrix.pg == '16'
+        run: |
+          mkdir -p artifacts/ue-native-pg
+          node tooling/scripts/prepare-ue-hosted-capacity.mjs --apply > artifacts/ue-native-pg/storage-before-native-hosted-capacity.json
+          node tooling/scripts/development-storage-health.mjs --workload full-qualification "$GITHUB_WORKSPACE" "$RUNNER_TEMP" > artifacts/ue-native-pg/storage-before-native.json
 
       - name: Build fresh combined Django and Drizzle schema (database only)
         if: matrix.pg == '16'
@@ -348,6 +373,29 @@ jobs:
             --admission-after artifacts/ue-native-pg/admission-after.json \
             --receipt artifacts/ue-native-pg/receipt.json
 
+      - name: Select real PostgreSQL 16 archive clients
+        if: matrix.pg == '16'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -x /usr/lib/postgresql/16/bin/pg_restore ]]; then
+            sudo env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_OS="$RUNNER_OS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" python3 tooling/ci/configure-ubuntu-archives.py
+            sudo apt-get update
+            sudo apt-get install --yes --no-install-recommends postgresql-client-16
+          fi
+          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+          /usr/lib/postgresql/16/bin/psql --version
+          /usr/lib/postgresql/16/bin/pg_dump --version
+          /usr/lib/postgresql/16/bin/pg_restore --version
+
+      - name: Execute actual owned backup, guarded restore and restricted authority readback
+        if: matrix.pg == '16'
+        timeout-minutes: 20
+        run: |
+          node tooling/scripts/prepare-ue-hosted-capacity.mjs --apply > artifacts/ue-native-pg/storage-before-restore-hosted-capacity.json
+          node tooling/scripts/development-storage-health.mjs --workload full-qualification "$GITHUB_WORKSPACE" "$RUNNER_TEMP" > artifacts/ue-native-pg/storage-before-restore.json
+          node tooling/scripts/run-ue-owned-restore.mjs --artifact-dir "$GITHUB_WORKSPACE/artifacts/ue-native-pg/restore"
+
       # Step 1 (S1-A01, S1-A04): the authority kernel storage suites and the primary-handler guard suites, which build their own
       # schema, run on an owned disposable PostgreSQL 16 container (the pinned pgvector image pulled above) instead of PGlite.
       # Same files and assertions as the PGlite run; zero failures and zero skips are required.
@@ -442,3 +490,92 @@ jobs:
             test "$owner" = "$SCANNER_OWNER"
             docker rm --force ue-native-clamav
           fi
+
+  retained-proof-recovery:
+    name: Actual original retries and three fresh restored recovery profiles
+    needs: combined-schema
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      UE_V2_PYTHON_IMAGE: python:3.11-slim@sha256:e88e9763f943ec1834f992a4b51e0f24500486803e8bc534e5767af9ea65f6ce
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Prepare measured capacity on the authenticated disposable runner
+        run: |
+          date -u +UE_RETAINED_JOB_STARTED_AT=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_ENV"
+          mkdir -p artifacts/ue-retained-storage
+          node --test tooling/scripts/prepare-ue-hosted-capacity.test.mjs tooling/scripts/development-storage-health.test.mjs
+          node tooling/scripts/prepare-ue-hosted-capacity.mjs --apply > artifacts/ue-retained-storage/hosted-capacity.json
+
+      - uses: ./.github/actions/setup-monorepo
+        with:
+          node-version: '24'
+
+      - name: Prove retained original programme refusal and exact source phase contracts
+        run: node --test tooling/scripts/run-ue-retained-proof-qualification.test.mjs tooling/scripts/lib/ue-served-runtime-admission.test.mjs
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.11'
+
+      - name: Build and verify the pinned Linux cp311 wheelhouse
+        shell: bash
+        run: |
+          set -euo pipefail
+          wheelhouse="$RUNNER_TEMP/ue-v2-retained-wheelhouse"
+          mkdir -p "$wheelhouse"
+          docker run --rm --platform linux/amd64 --memory 1536m --cpus 2 \
+            -v "$GITHUB_WORKSPACE/apps/union-eyes/backend/requirements.lock:/req/requirements.lock:ro" \
+            -v "$wheelhouse:/wheels" \
+            "$UE_V2_PYTHON_IMAGE" \
+            python -m pip download --quiet --disable-pip-version-check --no-cache-dir \
+              --require-hashes --no-deps --only-binary=:all: -r /req/requirements.lock -d /wheels
+          diff <(grep -o 'sha256:[0-9a-f]*' apps/union-eyes/backend/requirements.lock | cut -d: -f2 | sort) \
+               <(sha256sum "$wheelhouse"/*.whl | awk '{print $1}' | sort)
+          python -m pip install --no-index --find-links="$wheelhouse" --require-hashes -r apps/union-eyes/backend/requirements.lock
+          echo "UE_V2_WHEELHOUSE=$wheelhouse" >> "$GITHUB_ENV"
+
+      - name: Verify exact current source and install matching Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm --filter @nzila/union-eyes exec tsx scripts/bootstrap-v2/plan.ts --self-test --check
+          python3 -m unittest discover -s tooling/ci -p test_configure_ubuntu_archives.py -v
+          sudo env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_OS="$RUNNER_OS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" python3 tooling/ci/configure-ubuntu-archives.py
+          pnpm --filter @nzila/union-eyes exec playwright install --with-deps chromium webkit
+          docker pull pgvector/pgvector:0.8.1-pg16@sha256:33198da2828a14c30348d2ccb4750833d5ed9a44c88d840a0e523d7417120337
+          docker pull redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+
+      - name: Execute actual five-hour original worker and three isolated served profiles
+        timeout-minutes: 345
+        env:
+          TSX_TSCONFIG_PATH: apps/union-eyes/tsconfig.json
+          UE_RETAINED_EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          UE_RETAINED_PROOF_EXECUTION: actual-original-retries-and-three-fresh-physical-restores-v1
+        run: |
+          node tooling/scripts/prepare-ue-hosted-capacity.mjs --apply > artifacts/ue-retained-storage/before-programme-hosted-capacity.json
+          node tooling/scripts/development-storage-health.mjs --workload full-qualification "$GITHUB_WORKSPACE" "$RUNNER_TEMP" > artifacts/ue-retained-storage/before-programme.json
+          node --import tsx tooling/scripts/run-ue-retained-proof-qualification.mjs --execute
+
+      - name: Preserve only curated synthetic proof and public metadata
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ue-retained-proof-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_attempt }}
+          path: |
+            artifacts/ue-retained-proof/*.json
+            artifacts/ue-retained-proof/*.jsonl
+            artifacts/ue-retained-storage/*.json
+            artifacts/ue-v2-next-ci/*.json
+            artifacts/ue-v2-next-ci/*.log
+            artifacts/ue-v2-next-ci/retained-build/manifest.json
+          if-no-files-found: warn
+          retention-days: 14

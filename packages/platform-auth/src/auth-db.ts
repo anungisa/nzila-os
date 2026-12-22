@@ -6,6 +6,8 @@ import { authUsers } from '@nzila/db/schema'
 import { eq, getTableColumns, sql } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
 
+export { registerExternalProviderSessionAuthority, type ExternalProviderSessionReadback } from './external-session-authority'
+
 /**
  * Internal auth-bootstrap executor.
  *
@@ -31,6 +33,41 @@ export function hasAuthContext(): boolean {
 
 export function getAuthContext(): AuthExecutionContext | undefined {
   return execution.getStore()?.context
+}
+
+/**
+ * A provider may promote only its exact, freshly resolved principal on this
+ * connection. Reuse the already admitted identity role, never a system grant.
+ * The lifecycle fence precedes the live read and lasts through COMMIT.
+ */
+export async function withProviderIdentityAuthContext<T>(
+  expected: { userId: string; bindingId: string; verifiedAt: string },
+  callback: () => Promise<T>,
+): Promise<T> {
+  const scope = execution.getStore()
+  if (scope?.context.phase !== 'provider') throw new Error('Provider auth context required for identity promotion')
+  const [isolation] = await scope.executor.execute(sql`SELECT current_setting('transaction_isolation') AS isolation`)
+  if (isolation?.isolation !== 'read committed') throw new Error('Provider identity promotion requires READ COMMITTED')
+  await lockInviterAuthority(authDb, expected.userId)
+  const [row] = await authDb.execute(sql`SELECT user_management.auth_provider_binding() AS binding`)
+  const binding = row?.binding as { id?: string; platformUserId?: string; verifiedAt?: string } | null
+  if (binding?.id !== expected.bindingId || binding.platformUserId !== expected.userId ||
+      !binding.verifiedAt || binding.verifiedAt !== expected.verifiedAt)
+    throw new Error('Verified platform identity binding changed during sign-in')
+  const [principal] = await authDb.select({ active: authUsers.isActive, lifecycle: authUsers.lifecycleState })
+    .from(authUsers).where(eq(authUsers.userId, expected.userId)).limit(1)
+  if (!principal?.active || principal.lifecycle !== 'active') throw new Error('User account is not active')
+  const identity: AuthExecutionContext = { phase: 'identity', userId: expected.userId }
+  await scope.executor.execute(sql.raw(`SET LOCAL ROLE "${AUTH_EXECUTION_ROLES.identity}"`))
+  for (const [key, value] of Object.entries(authContextSettings(identity)))
+    await scope.executor.execute(sql`SELECT set_config(${key}, ${value}, true)`)
+  const result = await execution.run({ executor: scope.executor, context: identity }, callback)
+  // Successful callbacks may be followed by provider work on this same scope.
+  // Failed callbacks escape to the enclosing transaction's rollback.
+  await scope.executor.execute(sql.raw(`SET LOCAL ROLE "${AUTH_EXECUTION_ROLES.provider}"`))
+  for (const [key, value] of Object.entries(authContextSettings(scope.context)))
+    await scope.executor.execute(sql`SELECT set_config(${key}, ${value}, true)`)
+  return result
 }
 
 /** Route-established contexts are checked, never replaced by request user IDs. */

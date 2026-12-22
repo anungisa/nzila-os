@@ -25,6 +25,7 @@ export const EXIT_DISPOSITION_CURRENT_SQL=`
 export const EXIT_DISPOSITION_SETTLEMENT_SQL=`${EXIT_DISPOSITION_CURRENT_SQL}
  IF public.ue_adopted_critical_instrument_current(row_org,disposition.id,NULL) IS NOT TRUE OR public.ue_exit_classification_current(row_org,(disposition.content->'exitScope'->>'classificationVersionId')::uuid,NULL) IS NOT TRUE THEN RAISE EXCEPTION 'EXIT_CLOSURE_CURRENT_DISPOSITION_AUTHORITY_REQUIRED';END IF;
  PERFORM set_config('ue.exit_closure_disposition_version',disposition.id::text,true);
+ PERFORM set_config('ue.exit_closure_requests',ARRAY[plan.approval_request_id,disposition.approval_request_id]::text,true);
  effects:='[]'::jsonb;target_count:=0;
  FOR target IN SELECT value FROM jsonb_array_elements(coalesce(disposition.content->'primaryTargets','[]'::jsonb)||coalesce(disposition.content->'copyTargets','[]'::jsonb)) value LOOP
   target_count:=target_count+1;
@@ -58,6 +59,7 @@ export const EXIT_DISPOSITION_SETTLEMENT_SQL=`${EXIT_DISPOSITION_CURRENT_SQL}
     OR attestation->>'priorOperationId' !~ '^[a-f0-9-]{36}$') IS NOT FALSE
    THEN RAISE EXCEPTION 'EXIT_CLOSURE_INDEPENDENT_EXTERNAL_DISPOSITION_ATTESTATION_REQUIRED';END IF;
    IF(attestation->'evidence'->>'kind' IS DISTINCT FROM 'external_immutable_document' OR length(attestation->'evidence'->>'reference') NOT BETWEEN 10 AND 2000 OR length(attestation->'evidence'->>'versionId') NOT BETWEEN 1 AND 512) IS NOT FALSE THEN RAISE EXCEPTION 'EXIT_CLOSURE_EXACT_ATTESTATION_EVIDENCE_REQUIRED';END IF;
+   IF(jsonb_typeof(material->'holdResourceIds') IS DISTINCT FROM 'array' OR jsonb_array_length(material->'holdResourceIds')<1 OR NOT(material->'holdResourceIds' @> jsonb_build_array(target->>'resourceId'))) IS NOT FALSE THEN RAISE EXCEPTION 'EXIT_CLOSURE_EXACT_HOLD_SCOPE_REQUIRED';END IF;
    effects:=effects||jsonb_build_array(jsonb_build_object('relation',target->>'relation','resourceId',target->>'resourceId','copyId',target->>'copyId',
     'outcome','externally_attested_version_absent','verification','independently_adopted_external_attestation','automatedProviderAbsenceVerified',false,'externalEvidenceIndependentlyFetched',false,
     'attestorPrincipalId',attestation->>'attestorPrincipalId','observedAt',attestation->>'observedAt','evidence',attestation->'evidence',
@@ -70,6 +72,7 @@ export const EXIT_DISPOSITION_SETTLEMENT_SQL=`${EXIT_DISPOSITION_CURRENT_SQL}
    material:=public.ue_retention_primary_dispose(row_org,disposition.id,disposition.content_sha256,stored.operation_id,stored.relation_name,stored.resource_id);
    IF(material->>'id' IS DISTINCT FROM stored.id::text OR material->>'after_sha256' IS DISTINCT FROM stored.after_sha256 OR material->>'outcome' NOT IN('redacted','already_redacted')) IS NOT FALSE
    THEN RAISE EXCEPTION 'EXIT_CLOSURE_CURRENT_PRIMARY_DISPOSITION_REQUIRED';END IF;
+   IF(jsonb_typeof(material->'closureHoldResourceIds') IS DISTINCT FROM 'array' OR jsonb_array_length(material->'closureHoldResourceIds')<1 OR NOT(material->'closureHoldResourceIds' @> jsonb_build_array(stored.resource_id))) IS NOT FALSE THEN RAISE EXCEPTION 'EXIT_CLOSURE_EXACT_HOLD_SCOPE_REQUIRED';END IF;
    effects:=effects||jsonb_build_array(jsonb_build_object('relation',stored.relation_name,'resourceId',stored.resource_id,'receiptId',stored.id,'beforeSha256',stored.before_sha256,'afterSha256',stored.after_sha256,'outcome',stored.outcome,'holdDataClasses',jsonb_build_array(stored.data_class),'holdResourceIds',material->'closureHoldResourceIds'));
   END IF;
  END LOOP;
