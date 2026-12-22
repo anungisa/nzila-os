@@ -11,6 +11,9 @@ import {
   runtimeFixtureAuthorityContext,
 } from '../fixture-auth'
 
+import { UE_TEST_USERS } from '../../../tests/fixtures/test-users'
+import { UE_TEST_CASES } from '../../../tests/fixtures/test-cases'
+
 const database = 'postgresql://uev2admin@127.0.0.1:55516/ue_runtime'
 describe('private owned runtime auth fixtures', () => {
   it('keeps opaque bearers and MFA private and refuses another database namespace', () => {
@@ -108,4 +111,38 @@ it('binds the exact canonical namespace while refusing mixed and unapproved name
     vi.stubEnv('UE_RUNTIME_DATABASE_URL',database.replace('uev2admin','ue_runtime_web'))
     expect(()=>runtimeFixtureAuthorityContext()).toThrow(/Restricted fixture runtime credential/)
   }finally{vi.unstubAllEnvs();rmSync(state,{recursive:true,force:true})}
+})
+
+
+it('keeps each fresh Demo01 member separate through private fixture credential readback without seeding a case or office', () => {
+  const state = mkdtempSync(path.join(tmpdir(), 'ue-demo01-fixture-auth-'))
+  const people = [
+    UE_TEST_USERS.frozenDemo01EnDesktop,
+    UE_TEST_USERS.frozenDemo01EnMobile,
+    UE_TEST_USERS.frozenDemo01FrDesktop,
+    UE_TEST_USERS.frozenDemo01FrMobile,
+  ]
+  try {
+    const allPeople = Object.values(UE_TEST_USERS)
+    expect(new Set(allPeople.map(person => person.userId)).size).toBe(allPeople.length)
+    expect(new Set(allPeople.map(person => person.email)).size).toBe(allPeople.length)
+    for (const person of people) {
+      expect(person).toMatchObject({ orgId: UE_TEST_USERS.memberPrimary.orgId, role: 'member', status: 'active' })
+      expect(Object.values(UE_TEST_CASES).filter(claim => claim.memberId === String(person.userId))).toEqual([])
+    }
+    const doc = createRuntimeFixtureAuth(database, allPeople)
+    writeRuntimeFixtureAuth(doc, state)
+    const actual = readRuntimeFixtureAuth(database, state)
+    expect(actual).not.toBeNull()
+    expect(new Set(people.map(person => actual!.users[person.userId].sessionToken)).size).toBe(people.length)
+    for (const person of people) {
+      expect(actual!.users[person.userId]).toMatchObject({ email: person.email, organizationId: person.orgId })
+      expect(actual!.users[person.userId].sessionToken).toMatch(/^[A-Za-z0-9_-]{43}$/)
+      expect(actual!.users[person.userId].mfaSecret).toMatch(/^[A-Z2-7]{32}$/)
+    }
+    expect(statSync(runtimeFixtureAuthPath(state)).mode & 0o777).toBe(0o600)
+    expect(() => readRuntimeFixtureAuth(database.replace('55516', '55515'), state)).toThrow(/provenance/)
+  } finally {
+    rmSync(state, { recursive: true, force: true })
+  }
 })
