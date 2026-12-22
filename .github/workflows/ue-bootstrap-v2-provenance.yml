@@ -349,32 +349,6 @@ jobs:
           node tooling/scripts/ue-step2-plan-validate.mjs
           node --test tooling/scripts/lib/ue-step2-plan-model.test.mjs tooling/scripts/lib/ue-step2-claim-map.test.mjs tooling/scripts/lib/ue-source-artifact-contract.test.mjs
 
-      - name: Verify SSO single-producer source and component regressions
-        working-directory: apps/union-eyes
-        env:
-          UE_AUTHORITY_KERNEL_NATIVE: '0'
-        run: |
-          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" ../../node_modules/vitest/vitest.mjs run db/auth/sso-provider-current.pglite.test.ts --config vitest.config.ts --root . --maxWorkers=1 --reporter=json --outputFile="$RUNNER_TEMP/ue-sso-source-component.json"
-          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" ../../node_modules/vitest/vitest.mjs run scripts/bootstrap-v2/sso-provider-constructor-source.test.ts --config vitest.heavy.config.ts --root . --maxWorkers=1 --reporter=json --outputFile="$RUNNER_TEMP/ue-sso-source-constructor.json"
-          node --input-type=module <<'NODE'
-          import { readFileSync } from 'node:fs';
-          for (const [name, expected] of [['component', 6], ['constructor', 2]]) {
-            const result = JSON.parse(readFileSync(`${process.env.RUNNER_TEMP}/ue-sso-source-${name}.json`, 'utf8'));
-            if (!result.success || result.numFailedTests || result.numPendingTests || result.numTodoTests || result.numPassedTests !== expected || result.numTotalTests !== expected) throw new Error('SSO_SOURCE_REGRESSION_INCOMPLETE');
-          }
-          NODE
-
-      - name: Preserve scoped SSO source regression reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ue-sso-source-regressions-${{ github.sha }}-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/ue-sso-source-component.json
-            ${{ runner.temp }}/ue-sso-source-constructor.json
-          if-no-files-found: warn
-          retention-days: 30
-
       - name: Build the same hash-locked pinned Linux collector wheelhouse
         shell: bash
         run: |
@@ -418,6 +392,32 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=6144
           UE_V2_SOURCE_BASELINE_BINDING: ${{ runner.temp }}/ue-source-reviewed-baseline/binding.json
         run: node tooling/scripts/prepare-ue-current-source-artifacts.mjs --out "$RUNNER_TEMP/ue-current-source-artifacts"
+
+      - name: Verify SSO single-producer source and component regressions
+        working-directory: apps/union-eyes
+        env:
+          UE_AUTHORITY_KERNEL_NATIVE: '0'
+        run: |
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" ../../node_modules/vitest/vitest.mjs run db/auth/sso-provider-current.pglite.test.ts --config vitest.config.ts --root . --maxWorkers=1 --reporter=json --outputFile="$RUNNER_TEMP/ue-sso-source-component.json"
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" ../../node_modules/vitest/vitest.mjs run scripts/bootstrap-v2/sso-provider-constructor-source.test.ts --config vitest.heavy.config.ts --root . --maxWorkers=1 --reporter=json --outputFile="$RUNNER_TEMP/ue-sso-source-constructor.json"
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          for (const [name, expected] of [['component', 6], ['constructor', 2]]) {
+            const result = JSON.parse(readFileSync(`${process.env.RUNNER_TEMP}/ue-sso-source-${name}.json`, 'utf8'));
+            if (!result.success || result.numFailedTests || result.numPendingTests || result.numTodoTests || result.numPassedTests !== expected || result.numTotalTests !== expected) throw new Error('SSO_SOURCE_REGRESSION_INCOMPLETE');
+          }
+          NODE
+
+      - name: Preserve scoped SSO source regression reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ue-sso-source-regressions-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/ue-sso-source-component.json
+            ${{ runner.temp }}/ue-sso-source-constructor.json
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Preserve source artifacts and diagnostic steps
         if: always()

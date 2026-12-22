@@ -51,6 +51,10 @@ test('workflow preparation is opt-in, scoped to source authoring and leaves norm
   const commands = id => workflow.jobs[id].steps.map(step => step.run ?? '').join('\n')
   assert.match(commands('source-artifacts'), /prepare-ue-current-source-artifacts\.mjs/)
   assert.doesNotMatch(commands('source-artifacts'), /qualification:native|azure\/login|deploy/)
+  const sourceSteps = workflow.jobs['source-artifacts'].steps
+  const generationIndex = sourceSteps.findIndex(step => /prepare-ue-current-source-artifacts\.mjs/.test(step.run ?? ''))
+  const ssoIndex = sourceSteps.findIndex(step => /sso-provider-constructor-source\.test\.ts/.test(step.run ?? ''))
+  assert.ok(generationIndex >= 0 && generationIndex < ssoIndex, 'SSO source fixture must read the actual regenerated plan, never the stale committed predecessor plan')
   assert.match(commands('provenance'), /plan\.ts --self-test --check/)
   assert.match(commands('provenance'), /qualification:native-case-decisions/)
   assert.equal(commands('invalid-source-mode'), 'exit 1')

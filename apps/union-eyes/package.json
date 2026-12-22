@@ -184,6 +184,8 @@
     "@tanstack/react-query": "^5.90.12",
     "@tanstack/react-table": "^8.21.3",
     "@tensorflow/tfjs-node": "^4.22.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/fra": "1.0.0",
     "@types/geoip-lite": "^1.4.4",
     "@types/node-cron": "^3.0.11",
     "@types/node-geocoder": "^4.2.6",
