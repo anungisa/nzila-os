@@ -269,7 +269,7 @@ jobs:
           pnpm exec vitest run --project union-eyes-heavy --maxWorkers=1 apps/union-eyes/scripts/bootstrap-v2/enterprise-load-profiles.test.ts apps/union-eyes/scripts/bootstrap-v2/enterprise-load-cli.test.ts apps/union-eyes/scripts/bootstrap-v2/enterprise-authenticated-load.test.ts apps/union-eyes/scripts/bootstrap-v2/load-authentication-budget.test.ts
 
       - name: Verify measured retained-build producer and runtime refusal contracts
-        run: node --test tooling/scripts/lib/ue-served-runtime-admission.test.mjs tooling/scripts/lib/ue-native-admission-contract.test.mjs tooling/scripts/lib/ue-native-results-contract.test.mjs tooling/scripts/run-ue-owned-restore.test.mjs tooling/scripts/lib/ue-private-restore-paths.test.mjs tooling/scripts/lib/ue-c01-private-run.test.mjs tooling/scripts/lib/ue-private-qualification-environment.test.mjs
+        run: node --test tooling/scripts/lib/ue-served-runtime-admission.test.mjs tooling/scripts/lib/ue-native-admission-contract.test.mjs tooling/scripts/lib/ue-native-results-contract.test.mjs tooling/scripts/run-ue-owned-restore.test.mjs tooling/scripts/lib/ue-private-restore-paths.test.mjs tooling/scripts/lib/ue-c01-private-run.test.mjs tooling/scripts/lib/ue-private-qualification-environment.test.mjs tooling/scripts/lib/ue-private-evidence-envelope.test.mjs tooling/scripts/lib/ue-frozen-demo-evidence.test.mjs tooling/scripts/lib/ue-frozen-demo-evidence-reader.test.mjs
 
       # The default CLI must retain its real exit 1 and global acceptance-unproven status.
       # This wrapper preserves that raw result and only accepts every explicit engineering
@@ -394,7 +394,7 @@ jobs:
           apps/union-eyes/scripts/bootstrap-v2/authenticated-casework-load.test.ts
 
       - name: Verify measured retained-build producer and runtime refusal contracts
-        run: node --test tooling/scripts/lib/ue-served-runtime-admission.test.mjs tooling/scripts/lib/ue-native-admission-contract.test.mjs tooling/scripts/lib/ue-native-results-contract.test.mjs tooling/scripts/run-ue-owned-restore.test.mjs tooling/scripts/lib/ue-private-restore-paths.test.mjs tooling/scripts/lib/ue-c01-private-run.test.mjs tooling/scripts/lib/ue-private-qualification-environment.test.mjs
+        run: node --test tooling/scripts/lib/ue-served-runtime-admission.test.mjs tooling/scripts/lib/ue-native-admission-contract.test.mjs tooling/scripts/lib/ue-native-results-contract.test.mjs tooling/scripts/run-ue-owned-restore.test.mjs tooling/scripts/lib/ue-private-restore-paths.test.mjs tooling/scripts/lib/ue-c01-private-run.test.mjs tooling/scripts/lib/ue-private-qualification-environment.test.mjs tooling/scripts/lib/ue-private-evidence-envelope.test.mjs tooling/scripts/lib/ue-frozen-demo-evidence.test.mjs tooling/scripts/lib/ue-frozen-demo-evidence-reader.test.mjs
 
       # The default CLI must retain its real exit 1 and global acceptance-unproven status.
       # This wrapper preserves that raw result and only accepts every explicit engineering
@@ -415,6 +415,9 @@ jobs:
           node "$GITHUB_WORKSPACE/tooling/scripts/prepare-ue-hosted-capacity.mjs" --apply > "$GITHUB_WORKSPACE/artifacts/ue-http-storage/before-engineering-hosted-capacity.json"
           node "$GITHUB_WORKSPACE/tooling/scripts/development-storage-health.mjs" --workload full-qualification "$GITHUB_WORKSPACE" "$RUNNER_TEMP" > "$GITHUB_WORKSPACE/artifacts/ue-http-storage/before-engineering.json"
           node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx scripts/bootstrap-v2/next-acceptance.ts --ci-engineering-components --retain-qualified-build
+
+      - name: Admit the existing reviewed evidence recipient before any served demo effects
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/lib/ue-frozen-demo-evidence.mjs --admit-reviewed-recipient
 
       - name: Start fresh canonical runtime from the exact fully qualified retained build
         id: qualified_runtime
@@ -496,6 +499,9 @@ jobs:
             .ue-runtime/finance-boundary-state.json
             .ue-runtime/served-national-publication.json
             .ue-runtime/national-reporting-fixture.json
+            # Only established encrypted envelopes and closed indexes. Never
+            # raw qualified-private runs, packet states, bodies or diagnostics.
+            .ue-runtime/ux05-encrypted/*.json
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 14

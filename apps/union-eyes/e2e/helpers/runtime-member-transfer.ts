@@ -4,7 +4,7 @@ import {createHash,randomUUID} from 'node:crypto'
 import {readFileSync,statSync} from 'node:fs'
 import path from 'node:path'
 import pg from 'pg'
-import {expect,request,type Browser,type APIRequestContext} from '@playwright/test'
+import {expect,request,type Browser,type APIRequestContext,type TestInfo} from '@playwright/test'
 import {computeTotp} from '@nzila/platform-auth/mfa'
 import {ownedRuntimeOperatorUrl,readRuntimeFixtureAuth} from '../../scripts/runtime/fixture-auth'
 import {UE_TEST_USERS as U} from '../../tests/fixtures/test-users'
@@ -13,10 +13,10 @@ import {packetObject,packetPayload,type RuntimePacketJourney,type PreparedRuntim
 import {runtimeRequestAs} from './runtime-auth'
 import {runtimeRequestInOrganization,selectRuntimeOrganization,loginRuntimePageInOrganization} from './runtime-organization-auth'
 import {registerOptionalCookieRejection} from './auth'
-import {checkFrozenDemoPage} from './frozen-demo-runtime'
+import {checkFrozenDemoPage,bindFrozenDemoBrowserContext} from './frozen-demo-runtime'
 
-export async function completeRuntimeMemberTransfer(input:{journey:RuntimePacketJourney;packet:PreparedRuntimePacket;locale:'en-CA'|'fr-CA';browser:Browser;viewport:{width:number;height:number}}){
- const {journey,packet,locale,browser,viewport}=input,source=journey.organizationId,destination=UE_TEST_ORGS.proceduralRefusal.id
+export async function completeRuntimeMemberTransfer(input:{journey:RuntimePacketJourney;packet:PreparedRuntimePacket;locale:'en-CA'|'fr-CA';browser:Browser;viewport:{width:number;height:number};info:TestInfo}){
+ const {journey,packet,locale,browser,viewport,info}=input,source=journey.organizationId,destination=UE_TEST_ORGS.proceduralRefusal.id
  const operator=ownedRuntimeOperatorUrl(),fixture=readRuntimeFixtureAuth(operator),directory=process.env.UE_RUNTIME_STATE_DIR
  if(!fixture||!directory||!path.isAbsolute(directory))throw Error('Private current canonical fixture required')
  const db=new pg.Client({connectionString:operator}),clients:APIRequestContext[]=[],failures:unknown[]=[]
@@ -89,6 +89,7 @@ export async function completeRuntimeMemberTransfer(input:{journey:RuntimePacket
   try{
    const page=await context.newPage();await registerOptionalCookieRejection(page);await loginRuntimePageInOrganization(page,U.adminPrimary.userId,source)
    const response=await page.goto(`/${locale}/dashboard/members/${memberId}`,{waitUntil:'domcontentloaded'});expect(response?.status()).toBeLessThan(400)
+   bindFrozenDemoBrowserContext(page,info,locale)
    const region=page.getByRole('region',{name:locale==='fr-CA'?'Affectation et transferts de section':'Branch allocation and transfers',exact:true});await expect(region).toBeVisible()
    const current=region.locator('article').filter({hasText:reference+' completed'});await expect(current).toBeVisible();await current.locator('summary').press('Enter');await expect(current).toContainText(reference+' source_reviewed');await expect(current).toContainText(reference+' destination_confirmed')
    await expect(region).toContainText(locale==='fr-CA'?'Ce parcours ne modifie pas l’accès au portail.':'This workflow does not change portal access.');await checkFrozenDemoPage(page)

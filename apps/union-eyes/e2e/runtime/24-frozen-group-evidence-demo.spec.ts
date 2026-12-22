@@ -9,10 +9,12 @@ import {openFrozenDemoPage,checkFrozenDemoPage} from '../helpers/frozen-demo-run
 import {packetObject,packetPayload} from '../helpers/runtime-packet-journey'
 import {syntheticOcrDocument} from '../../tests/fixtures/ocr-documents'
 import {ocrCopy} from '../../lib/documents/ocr-intake'
+import {requirePrivateQualifiedTest} from '../../../../tooling/scripts/lib/ue-c01-private-run.mjs'
 
 test.describe.configure({mode:'serial',timeout:900000})
 const sha=(bytes:Buffer)=>createHash('sha256').update(bytes).digest('hex')
 for(const locale of ['en-CA','fr-CA'] as const)test(`Demo02 actual triage, independently mandated assignment, group consent and classified synthetic evidence · ${locale}`,async({page},info)=>{
+ requirePrivateQualifiedTest(info)
  const d=await prepareRuntimeGroupJourney(),words=(locale==='fr-CA'?fr:en).grievanceDetailConsole
  let journeyFailure:unknown
  try{

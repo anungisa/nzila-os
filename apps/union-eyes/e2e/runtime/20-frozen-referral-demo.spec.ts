@@ -6,6 +6,7 @@ import {prepareRuntimePacketJourney,packetObject,packetPayload,type PreparedRunt
 import {prepareRuntimeReferralPolicy} from '../helpers/runtime-referral-policy'
 import {openFrozenDemoPage,checkFrozenDemoPage,demoArray} from '../helpers/frozen-demo-runtime'
 import {UE_TEST_CASES} from '../../tests/fixtures/test-cases'
+import {requirePrivateQualifiedTest} from '../../../../tooling/scripts/lib/ue-c01-private-run.mjs'
 const labels={
  'en-CA':{panel:'Exact packet approval and receipt',profile:'Create a typed signature profile',name:'Name on your signature',save:'Save my signature profile',select:'Your active saved signature',approve:'I approve this exact handoff packet and the digest shown above.',sign:'Sign this exact packet',download:'Download verified document archive',reload:'Reload packet approval status',ack:'I acknowledge this exact downloaded packet'},
  'fr-CA':{panel:'Approbation et réception du dossier précis',profile:'Créer une signature typographique',name:'Nom de votre signature',save:'Enregistrer ma signature',select:'Votre signature enregistrée active',approve:'J’approuve ce dossier de transmission précis et l’empreinte affichée ci-dessus.',sign:'Signer ce dossier précis',download:'Télécharger l’archive documentaire vérifiée',reload:'Actualiser l’état de signature du dossier',ack:'J’accuse réception de ce dossier précis téléchargé'},
@@ -17,6 +18,7 @@ async function panel(page:Page,packet:PreparedRuntimePacket,locale:keyof typeof 
 }
 test.describe.configure({mode:'serial',timeout:360000})
 for(const locale of ['en-CA','fr-CA'] as const)test(`Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export · ${locale}`,async({page,browser},info)=>{
+ requirePrivateQualifiedTest(info)
  const j=await prepareRuntimePacketJourney(1);let policy:Awaited<ReturnType<typeof prepareRuntimeReferralPolicy>>|undefined
  try{
   policy=await prepareRuntimeReferralPolicy(j,j.packets[0]);const packet=policy.packet,w=labels[locale]

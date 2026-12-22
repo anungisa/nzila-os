@@ -14,6 +14,46 @@ export const UE_TEST_USERS = {
     role: 'member',
     status: 'active',
   },
+  // One fresh member per frozen Demo01 locale/viewport cell. The owned initial
+  // fixture supplies ordinary membership and private MFA only; no case, grant or
+  // institutional office is assigned. Each served cell proves its actual empty
+  // starting state before filing through the production intake journey.
+  frozenDemo01EnDesktop: {
+    userId: 'ue-qa-frozen01-en-desktop',
+    email: 'ue.qa.frozen01.en.desktop@nzila.test',
+    firstName: 'SyntheticQA',
+    lastName: 'Frozen01EnDesktop',
+    orgId: UE_TEST_ORGS.primary.id,
+    role: 'member',
+    status: 'active',
+  },
+  frozenDemo01EnMobile: {
+    userId: 'ue-qa-frozen01-en-mobile',
+    email: 'ue.qa.frozen01.en.mobile@nzila.test',
+    firstName: 'SyntheticQA',
+    lastName: 'Frozen01EnMobile',
+    orgId: UE_TEST_ORGS.primary.id,
+    role: 'member',
+    status: 'active',
+  },
+  frozenDemo01FrDesktop: {
+    userId: 'ue-qa-frozen01-fr-desktop',
+    email: 'ue.qa.frozen01.fr.desktop@nzila.test',
+    firstName: 'SyntheticQA',
+    lastName: 'Frozen01FrDesktop',
+    orgId: UE_TEST_ORGS.primary.id,
+    role: 'member',
+    status: 'active',
+  },
+  frozenDemo01FrMobile: {
+    userId: 'ue-qa-frozen01-fr-mobile',
+    email: 'ue.qa.frozen01.fr.mobile@nzila.test',
+    firstName: 'SyntheticQA',
+    lastName: 'Frozen01FrMobile',
+    orgId: UE_TEST_ORGS.primary.id,
+    role: 'member',
+    status: 'active',
+  },
   stewardPrimary: {
     userId: 'ue-qa-steward-primary',
     email: 'ue.qa.steward.primary@nzila.test',

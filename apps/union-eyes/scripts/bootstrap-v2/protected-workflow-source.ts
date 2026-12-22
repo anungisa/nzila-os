@@ -159,6 +159,56 @@ export function protectedSourcePreparationGateSourcePaths(root: string): string[
   return [...SOURCE_PREPARATION_GATE_SOURCE_FILES]
 }
 
+/** Closed rehearsal/custody inputs are source preparation, not additional
+ * native cohorts. CLI-selected tests and configuration are not import edges. */
+export const SOURCE_PREPARATION_DEMO_EVIDENCE_SOURCE_FILES = Object.freeze([
+  'apps/union-eyes/e2e/frozen-demo-rehearsal/qualified-joins.spec.ts',
+  'apps/union-eyes/e2e/helpers/frozen-demo-rehearsal-manifest.json',
+  'apps/union-eyes/e2e/helpers/frozen-demo-rehearsal.ts',
+  'apps/union-eyes/playwright.frozen-demo-rehearsal.config.ts',
+  'apps/union-eyes/playwright.config.ts',
+  'apps/union-eyes/scripts/runtime/__tests__/frozen-demo-rehearsal.test.ts',
+  'apps/union-eyes/scripts/runtime/__tests__/fixture-auth.test.ts',
+  'tooling/scripts/lib/ue-private-evidence-envelope.cjs',
+  'tooling/scripts/lib/ue-private-evidence-envelope.test.mjs',
+  'tooling/scripts/lib/ue-frozen-demo-evidence.mjs',
+  'tooling/scripts/lib/ue-frozen-demo-evidence.d.mts',
+  'tooling/scripts/lib/ue-frozen-demo-evidence.test.mjs',
+  'tooling/scripts/lib/ue-frozen-demo-evidence-reader.mjs',
+  'tooling/scripts/lib/ue-frozen-demo-evidence-reader.test.mjs',
+  'tooling/scripts/lib/ue-c01-private-run.test.mjs',
+] as const)
+export const SOURCE_PREPARATION_OPTIONAL_EVIDENCE_RECIPIENT_FILES = Object.freeze([
+  'tooling/fixtures/union-eyes/step2-evidence-recipient.json',
+  'tooling/fixtures/union-eyes/step2-evidence-recipient.provenance.json',
+] as const)
+
+export function protectedSourcePreparationDemoEvidenceSourcePaths(root: string): string[] {
+  const present = (relative: string): boolean => {
+    let current = root
+    for (const part of relative.split('/')) {
+      current = path.join(current, part)
+      let stat
+      try { stat = lstatSync(current) } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
+        throw Error('UE_PROTECTED_DEMO_EVIDENCE_SOURCE_FILE_REQUIRED:' + relative)
+      }
+      if (stat.isSymbolicLink()) throw Error('UE_PROTECTED_DEMO_EVIDENCE_SOURCE_SYMLINK_REFUSED:' + relative)
+    }
+    if (!lstatSync(current).isFile()) throw Error('UE_PROTECTED_DEMO_EVIDENCE_SOURCE_FILE_REQUIRED:' + relative)
+    return true
+  }
+  for (const relative of SOURCE_PREPARATION_DEMO_EVIDENCE_SOURCE_FILES)
+    if (!present(relative)) throw Error('UE_PROTECTED_DEMO_EVIDENCE_SOURCE_FILE_REQUIRED:' + relative)
+  // Cold source authoring may precede recipient adoption. A partial or linked
+  // adoption is never omitted, and runtime admission still requires both files.
+  const recipientPresence = SOURCE_PREPARATION_OPTIONAL_EVIDENCE_RECIPIENT_FILES.map(present)
+  if (recipientPresence.some(Boolean) && !recipientPresence.every(Boolean))
+    throw Error('UE_PROTECTED_DEMO_EVIDENCE_RECIPIENT_PAIR_REQUIRED')
+  return [...SOURCE_PREPARATION_DEMO_EVIDENCE_SOURCE_FILES,
+    ...(recipientPresence.every(Boolean) ? SOURCE_PREPARATION_OPTIONAL_EVIDENCE_RECIPIENT_FILES : [])]
+}
+
 /** Follow only literal dependencies of the already selected tooling producers.
  * Other source owners retain their existing registries; this never loads a
  * producer, scans every ue-* module, or observes a database/target. */
@@ -276,9 +326,11 @@ export function protectedWorkflowSourcePaths(root: string): string[] {
   for (const file of protectedNativeQualificationSourcePaths(root)) files.add(file)
   for (const file of protectedStagingForwardOperatorSourcePaths(root)) files.add(file)
   for (const file of protectedSourcePreparationGateSourcePaths(root)) files.add(file)
+  for (const file of protectedSourcePreparationDemoEvidenceSourcePaths(root)) files.add(file)
   // Hash the exact owned test inputs, but retain the production traversal's
   // refusal of test imports and every unrelated test seed.
-  const sourcePreparationTests = new Set<string>(SOURCE_PREPARATION_GATE_SOURCE_FILES.filter(file => /\.(?:test|spec)\./.test(file)))
+  const sourcePreparationTests = new Set<string>([...SOURCE_PREPARATION_GATE_SOURCE_FILES,
+    ...SOURCE_PREPARATION_DEMO_EVIDENCE_SOURCE_FILES].filter(file => /\.(?:test|spec)\./.test(file)))
   for (const file of protectedToolingSourceDependencies(root, [...files].filter(file => file.startsWith('tooling/scripts/') && /\.(?:[cm]?[jt]sx?|json)$/.test(file) && !sourcePreparationTests.has(file)))) files.add(file)
   return [...files].sort()
 }

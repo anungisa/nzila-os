@@ -1,0 +1,13 @@
+{
+  "schema": "UE_REVIEWED_EVIDENCE_RECIPIENT/1",
+  "purpose": "UNION_EYES_STEP2_SYNTHETIC_QUALIFICATION",
+  "state": "ACTIVE",
+  "keyId": "ue-staging-existing-evidence-20261207",
+  "existingConfigurationReference": "vars.UE_V2_STAGING_EVIDENCE_PUBLIC_KEY_B64",
+  "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAs7WuWFH1apyDd6O0oauG\nqCQgJ/d/Go0yzHTGtBC3Mi6crkwGU8UmcGPtr9Hqpg7q032UUbCptnvmYsNtTB18\nCgda3vo0pFv3vAYR2axKzim7xFUi3OqsAMTyIGoBKJ0JCz6Ak4mMd5+N9Xw+ePii\nGUcIWU3LkyY8372TbrBCCrM9RCoN+3cs66OydgrRa5xIV8wauBEmtseVcjUPhxrm\ndkbnqvebfssmBRnbyB8Y0opV8jkE1r/6d99mSD7/sVx/us7eovJc6fty8WdwoDoK\nPN0gkn3OqpNtL3qrenfT9j6saoPw4oFQ1iHCwKyeyo5ohezmv9wEqMGGWX8NafOk\ncdEDVYoXTYXI1Ompt9ctP0zhZJKr00xTJXkIL25W69ot+eVdY0tM3z73l+FcV2+r\nzPpf+rNmMNoALHyk2WVeOQQvca1I9UhoC9XARO4ye00H6x8ehP0B6WlFeu/iPsJW\nERx1LXMbawXksi5D8OqtXEIA337MyWy+VIF1TQAqVuQnkNPOA8D20F69Ri4GlNR5\nWur7BdujV6ApHScMYvx9zmutKbyIi1DuRygGE2Rqx74mSkXBV/9cdT0Csy8vpy2V\nAj45j1nyMVIGr9cOCC//SGSMXknjbhI3o7yRtxqfO9zu+hc1JE+ic5NSb+Hbrh3l\nc+6hXRYtE3NMipvYSb49CNsCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+  "spkiSha256": "7965afbbce6041bea0bf3eb270513db21c2cf70da9af0fcee9816da9d62cee23",
+  "provenance": {
+    "path": "tooling/fixtures/union-eyes/step2-evidence-recipient.provenance.json",
+    "sha256": "d2da34ae9e1b61d9e08b8014ff3de7a97fe1803b508c5d1f9c31909c56229072"
+  }
+}

@@ -1,12 +1,12 @@
 /** Real local child custody and synthetic reporter refusal cases; never runtime qualification. */
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {mkdtempSync,readFileSync,realpathSync,statSync,rmSync} from 'node:fs'
+import {mkdtempSync,readFileSync,realpathSync,statSync,rmSync,existsSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {createRequire} from 'node:module'
 import Reporter from '../../../apps/union-eyes/e2e/helpers/qualified-private-reporter.mjs'
-import {C01_REPORTER,C01_ROOT,assertPrivateQualifiedCleanup,capturePrivateC01Child,createPrivateQualifiedRun,qualifiedPhase,requirePrivateC01Environment,writePrivateRunFile} from './ue-c01-private-run.mjs'
+import {C01_REPORTER,C01_ROOT,hash,assertPrivateQualifiedCleanup,capturePrivateC01Child,createPrivateQualifiedRun,qualifiedPhase,requirePrivateC01Environment,requirePrivateQualifiedHook,writePrivateRunFile} from './ue-c01-private-run.mjs'
 const require=createRequire(import.meta.url),candidate='a'.repeat(40),canary='opaque-live-bearer-ICM01-never-public'
 const temporary=()=>realpathSync(mkdtempSync(path.join(tmpdir(),'ue-qualified-private-contract-')))
 const environment={PATH:process.env.PATH}
@@ -79,3 +79,32 @@ test('an unfinished private execution preserves its namespace and refuses databa
  try{assert.throws(()=>assertPrivateQualifiedCleanup(state));assert.ok(statSync(owned.file).isFile())}
  finally{rmSync(state,{recursive:true,force:true})}
 })
+test('matrix execution refuses stale/unadopted recipient before creating a run or starting effects; collection remains source-only',()=>{
+ const state=temporary()
+ try{assert.throws(()=>createPrivateQualifiedRun(state,'0'.repeat(40),'demo-07','EXECUTE'),/PRIVATE_EVIDENCE_REVIEWED_RECIPIENT_NOT_ADMITTED/);assert.equal(existsSync(path.join(state,'evidence')),false)
+  const collected=createPrivateQualifiedRun(state,candidate,'demo-07','COLLECT');assert.equal(collected.record.mode,'COLLECT');assert.equal(qualifiedPhase('demo-07').expectedInstances,6)
+ }finally{rmSync(state,{recursive:true,force:true})}
+})
+test('setup-hook guard refuses unsupported/default context before a caller can authenticate or write',()=>{
+ let effect=false
+ assert.throws(()=>{requirePrivateQualifiedHook({file:path.join(C01_ROOT,'apps/union-eyes/e2e/runtime/17-packet-lifecycle-accessibility.spec.ts'),project:{name:'desktop'},config:{configFile:'playwright.config.ts'}},{});effect=true})
+ assert.equal(effect,false)
+})
+function matrixReporterFixture(tamper=false){
+ const state=temporary(),owned=createPrivateQualifiedRun(state,candidate,'demo-07','COLLECT'),previous={...process.env}
+ Object.assign(process.env,{UE_RUNTIME_STATE_DIR:state,UE_RUNTIME_CANDIDATE_SHA:candidate,UE_QUALIFIED_PHASE_RUN_FILE:owned.file,UE_QUALIFIED_PHASE_RUN_NONCE:owned.nonce})
+ try{
+  const tests=qualifiedPhase('demo-07').assertions.map((identity,index)=>{const project={name:identity.project},fileParent={type:'file',parent:null,project:()=>project};let parent=fileParent;for(const title of identity.titlePath.slice(0,-1))parent={type:'describe',title,parent,project:()=>project};return{id:String(index),title:identity.titlePath.at(-1),location:{file:path.join(C01_ROOT,'apps/union-eyes',identity.file)},parent,expectedStatus:'passed',repeatEachIndex:0,outcome:()=> 'expected'}})
+  const reporter=new Reporter(),config={reporter:[[C01_REPORTER]],projects:[{use:{trace:'off',screenshot:'off',video:'off'}}]}
+  reporter.onBegin(config,{allTests:()=>tests})
+  for(const t of tests)reporter.onTestEnd(t,{status:'passed',duration:1,retry:0,workerIndex:0,parallelIndex:0,errors:[],attachments:[{name:'Demo07-actual-http-postgresql-receipts.json',contentType:'application/json',body:Buffer.from(JSON.stringify({syntheticSourceUnit:canary}))}]})
+  if(tamper)writeFileSync(path.join(owned.record.directory,'runner-events.jsonl'),'substituted-source-unit-event')
+  reporter.onEnd({status:'passed'})
+  const text=readFileSync(path.join(owned.record.directory,'report.json'),'utf8'),report=JSON.parse(text);assert.ok(!text.includes(canary));assert.equal(report.mode,'COLLECT')
+  assert.equal(report.proofAttachments.length,6);assert.equal(readFileSync(path.join(owned.record.directory,report.proofAttachments[0].privateReference),'utf8'),JSON.stringify({syntheticSourceUnit:canary}))
+  if(!tamper)assert.equal(report.privateEvents.sha256,hash(readFileSync(path.join(owned.record.directory,'runner-events.jsonl'))))
+  return report
+ }finally{for(const key of Object.keys(process.env))if(!(key in previous))delete process.env[key];Object.assign(process.env,previous);rmSync(state,{recursive:true,force:true})}
+}
+test('reporter retains exact matrix bodies only in private files and commits its actual event byte stream',()=>{const report=matrixReporterFixture();assert.equal(report.status,'passed');assert.equal(report.proofAttachments[0].category,'UX05_PRIVATE_MATRIX');assert.ok(report.privateEvents.bytes>0)})
+test('reporter rejects an altered actual diagnostic stream even alongside passed source collection',()=>{const report=matrixReporterFixture(true);assert.equal(report.status,'failed');assert.ok(report.errors.length>0)})

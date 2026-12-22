@@ -6,6 +6,8 @@ const {spawn}=require('node:child_process')
 const {createHash,randomBytes,randomUUID}=require('node:crypto')
 const {closeSync,constants,fstatSync,fsyncSync,lstatSync,mkdirSync,openSync,readFileSync,readdirSync,realpathSync,writeFileSync}=require('node:fs')
 const path=require('node:path')
+const {SUPPLEMENT_PHASE,SUPPLEMENT_MANIFEST,validateSupplementManifest,phaseRequiresDemoEvidence}=require('./ue-frozen-demo-contract.cjs')
+const {readReviewedEvidenceRecipient}=require('./ue-private-evidence-envelope.cjs')
 const servedPhaseSelection=phase=>['test','--config='+phase.config,...phase.files,...phase.projects.map(p=>'--project='+p),'--repeat-each='+phase.repeatEach,'--retries=0',...(phase.grep?['--grep',phase.grep]:[])]
 const C01_ROOT=path.resolve(__dirname,'../../..')
 const C01_REPORTER=path.join(C01_ROOT,'apps/union-eyes/e2e/helpers/qualified-private-reporter.mjs')
@@ -13,7 +15,8 @@ const C01_TITLE='configured invitation: independent exact inbox, current private
 const app=path.join(C01_ROOT,'apps/union-eyes')
 const manifestPath='apps/union-eyes/e2e/helpers/served-phase-manifest.json'
 const commonPaths=['tooling/scripts/qualify-ue-c01-private.mjs','tooling/scripts/lib/ue-c01-private-run.mjs','tooling/scripts/lib/ue-c01-private-run.cjs','tooling/scripts/lib/ue-c01-private-run.d.mts','tooling/scripts/lib/ue-c01-private-run.d.cts','tooling/scripts/lib/ue-private-qualification-environment.cjs','tooling/scripts/lib/ue-private-qualification-environment.d.cts','tooling/scripts/lib/ue-private-qualification-preload.cjs',
- 'apps/union-eyes/e2e/helpers/qualified-private-reporter.mjs','apps/union-eyes/e2e/helpers/run-served-phase.ts','apps/union-eyes/e2e/helpers/served-phase-admission.mjs',manifestPath]
+ 'apps/union-eyes/e2e/helpers/qualified-private-reporter.mjs','apps/union-eyes/e2e/helpers/run-served-phase.ts','apps/union-eyes/e2e/helpers/served-phase-admission.mjs',
+ 'tooling/scripts/lib/ue-private-evidence-envelope.cjs','tooling/scripts/lib/ue-frozen-demo-contract.cjs','tooling/scripts/lib/ue-frozen-demo-evidence.mjs',manifestPath]
 const C01_SOURCE_PATHS=[...commonPaths,'apps/union-eyes/e2e/message-class-c01/private-reporter.mjs','apps/union-eyes/playwright.message-class-c01.config.ts',
  'apps/union-eyes/e2e/message-class-c01/qualified-invitation.spec.ts','apps/union-eyes/e2e/message-class-c01/private-state.ts']
 const hash=value=>createHash('sha256').update(value).digest('hex')
@@ -30,6 +33,7 @@ function privateDirectory(directory){
 const {requirePrivateQualificationEnvironment:requirePrivateC01Environment}=require('./ue-private-qualification-environment.cjs')
 function qualifiedPhase(phaseId){
  if(phaseId==='message-class-c01')return{config:'playwright.message-class-c01.config.ts',files:['e2e/message-class-c01/qualified-invitation.spec.ts'],projects:['qualified-invitation-chromium'],expectedInstances:1,repeatEach:1,assertions:[{project:'qualified-invitation-chromium',file:'e2e/message-class-c01/qualified-invitation.spec.ts',titlePath:[C01_TITLE]}]}
+ if(phaseId===SUPPLEMENT_PHASE)return validateSupplementManifest(JSON.parse(readFileSync(path.join(C01_ROOT,SUPPLEMENT_MANIFEST))))
  const manifest=JSON.parse(readFileSync(path.join(C01_ROOT,manifestPath)))
  assert.equal(manifest.schema,'ue.served-phase-manifest.v1')
  if(phaseId==='legacy-runtime-main'){
@@ -42,11 +46,14 @@ function qualifiedPhase(phaseId){
  }
  const phase=manifest.phases[phaseId];assert.ok(phase,'FROZEN_QUALIFIED_PHASE_REQUIRED');return phase
 }
-function sourcePins(phaseId){const phase=qualifiedPhase(phaseId),files=phaseId==='message-class-c01'?C01_SOURCE_PATHS:[...commonPaths,'apps/union-eyes/'+phase.config,...phase.files.map(file=>'apps/union-eyes/'+file)]
+function sourcePins(phaseId){const phase=qualifiedPhase(phaseId),files=phaseId==='message-class-c01'?C01_SOURCE_PATHS:[...commonPaths,...(phaseId===SUPPLEMENT_PHASE?[SUPPLEMENT_MANIFEST,'apps/union-eyes/e2e/helpers/frozen-demo-rehearsal.ts']:[]),'apps/union-eyes/'+phase.config,...phase.files.map(file=>'apps/union-eyes/'+file)]
  return Object.fromEntries([...new Set(files)].sort().map(source=>[source,hash(readFileSync(path.join(C01_ROOT,source)))]))}
 function lstatMaybe(file){try{return lstatSync(file)}catch(error){if(error.code==='ENOENT')return null;throw error}}
 function createPrivateQualifiedRun(state,candidate,phaseId,mode='EXECUTE'){
  privateDirectory(state);assert.match(candidate,/^[a-f0-9]{40}$/);assert.ok(['EXECUTE','COLLECT'].includes(mode));const phase=qualifiedPhase(phaseId)
+ // Collection remains source-only. Real matrix producers cannot authenticate,
+ // write or start a browser before genuine reviewed-recipient admission.
+ if(mode==='EXECUTE'&&phaseRequiresDemoEvidence(phaseId))readReviewedEvidenceRecipient(C01_ROOT,candidate)
  const evidence=path.join(state,'evidence');if(!lstatMaybe(evidence))mkdirSync(evidence,{mode:0o700});privateDirectory(evidence)
  const directory=path.join(evidence,'qualified-private-'+randomUUID());mkdirSync(directory,{mode:0o700})
  const nonce=randomBytes(32).toString('base64url'),file=path.join(directory,'run.json'),args=[...servedPhaseSelection(phase),...(mode==='COLLECT'?['--list']:[])]
@@ -97,6 +104,17 @@ function requirePrivateQualifiedTest(info,env=process.env){
  assert.ok(phase.assertions.some(item=>item.file===file&&item.project===info.project.name&&JSON.stringify(info.titlePath.slice(-item.titlePath.length))===JSON.stringify(item.titlePath)),'PRIVATE_PHASE_ACTUAL_TEST_REQUIRED')
  return run
 }
+/** Setup hooks have exact file/project/config coordinates, not a test title.
+ * The reporter independently requires the complete source-owned collection. */
+function requirePrivateQualifiedHook(info,env=process.env){
+ const run=readPrivateQualifiedRun(env),phase=qualifiedPhase(run.phaseId)
+ assert.equal(run.mode,'EXECUTE','PRIVATE_PHASE_EXECUTION_REQUIRED')
+ requireQualifiedPhaseConfig(phase.config,env);requirePrivateC01Reporter(info.config,env)
+ assert.equal(path.resolve(info.config.configFile),path.join(app,phase.config),'PRIVATE_PHASE_ACTUAL_CONFIG_REQUIRED')
+ const file=path.relative(app,info.file).replaceAll('\\','/')
+ assert.ok(phase.assertions.some(item=>item.file===file&&item.project===info.project.name),'PRIVATE_PHASE_ACTUAL_SETUP_REQUIRED')
+ return run
+}
 /** Raw diagnostics are justified only in a bounded owner-only file. Never tee.
  * Child.close is the final lifecycle boundary; no remembered PGID is signaled later. */
 async function capturePrivateC01Child({command,args,cwd,env,directory,timeoutMs=360000,maxBytes=32*1024*1024,onSpawn}){
@@ -130,7 +148,7 @@ async function runPrivateQualifiedPhase({state,candidate,phaseId,mode='EXECUTE',
   onSpawn:pid=>writePrivateRunFile(path.join(owned.record.directory,'runner-process.json'),JSON.stringify({runId:owned.record.runId,launcherPid:process.pid,pid})+'\n')})
  let report=null,reportSha256=null
  try{const bytes=privateRunBytes(path.join(owned.record.directory,'report.json'));report=JSON.parse(bytes.toString());reportSha256=hash(bytes)}catch{}
- const sourceStable=JSON.stringify(owned.record.sourcePins)===JSON.stringify(sourcePins(phaseId))
+ let sourceStable=false;try{sourceStable=JSON.stringify(owned.record.sourcePins)===JSON.stringify(sourcePins(phaseId))}catch{/* Preserve actual failed execution and private diagnostics after source removal. */}
  const valid=sourceStable&&result.code===0&&!result.signal&&!result.bounded&&!result.timedOut&&!result.ioFailed&&!result.spawnFailed&&result.reaped&&report?.runId===owned.record.runId&&report?.status==='passed'
  writePrivateRunFile(path.join(owned.record.directory,'execution.json'),JSON.stringify({schema:'UE_QUALIFIED_PRIVATE_EXECUTION/1',runId:owned.record.runId,candidate,phaseId,mode,
   sourcePins:owned.record.sourcePins,sourceStable,result,reportSha256,status:valid?'passed':'failed',rawDiagnosticsPrivate:true})+'\n')
@@ -150,4 +168,4 @@ function assertPrivateQualifiedCleanup(state){
  }
 }
 
-module.exports={assertPrivateQualifiedCleanup,requirePrivateQualifiedTest,C01_ROOT,C01_REPORTER,C01_TITLE,C01_SOURCE_PATHS,hash,privateRunBytes,writePrivateRunFile,requirePrivateC01Environment,qualifiedPhase,createPrivateQualifiedRun,createPrivateC01Run,readPrivateQualifiedRun,readPrivateC01Run,requireQualifiedPhaseConfig,requirePrivateC01Reporter,capturePrivateC01Child,runPrivateQualifiedPhase}
+module.exports={assertPrivateQualifiedCleanup,requirePrivateQualifiedTest,requirePrivateQualifiedHook,C01_ROOT,C01_REPORTER,C01_TITLE,C01_SOURCE_PATHS,hash,privateRunBytes,writePrivateRunFile,requirePrivateC01Environment,qualifiedPhase,createPrivateQualifiedRun,createPrivateC01Run,readPrivateQualifiedRun,readPrivateC01Run,requireQualifiedPhaseConfig,requirePrivateC01Reporter,capturePrivateC01Child,runPrivateQualifiedPhase}

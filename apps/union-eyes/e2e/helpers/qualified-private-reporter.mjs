@@ -2,12 +2,14 @@
  * Arbitrary errors, call logs, URLs, steps, stdio and attachment bodies stay private. */
 import assert from 'node:assert/strict'
 import path from 'node:path'
+import {createHash} from 'node:crypto'
 import {readFileSync,openSync,closeSync,constants,fstatSync,writeFileSync} from 'node:fs'
 import {C01_ROOT,hash,qualifiedPhase,readPrivateQualifiedRun,requirePrivateC01Reporter,writePrivateRunFile} from '../../../../tooling/scripts/lib/ue-c01-private-run.mjs'
+import {frozenDemoAttachmentContract,frozenDemoBrowserObservationContract} from '../../../../tooling/scripts/lib/ue-frozen-demo-evidence.mjs'
 const statuses=new Set(['passed','failed','timedOut','skipped','interrupted']),number=value=>Number.isFinite(value)&&value>=0?value:0
 const withheld={message:'PRIVATE_QUALIFIED_DIAGNOSTICS_WITHHELD'}
 export default class QualifiedPrivateReporter{
- constructor(){this.entries=new Map();this.proofs=[];this.globalErrors=0;this.globalError=false;this.beginValidated=false;this.privateDiagnosticBytes=0}
+ constructor(){this.entries=new Map();this.proofs=[];this.globalErrors=0;this.globalError=false;this.beginValidated=false;this.privateDiagnosticBytes=0;this.privateDiagnosticHash=createHash('sha256');this.privateDiagnosticIdentity=null}
  printsToStdio(){return true}
  onBegin(config,suite){
   try{
@@ -30,7 +32,9 @@ export default class QualifiedPrivateReporter{
    const bytes=Buffer.from(JSON.stringify({kind,value})+'\n')
    if(this.privateDiagnosticBytes+bytes.length>16*1024*1024)throw Error('PRIVATE_DIAGNOSTICS_BOUND_EXCEEDED')
    const fd=openSync(path.join(this.run.directory,'runner-events.jsonl'),constants.O_WRONLY|constants.O_CREAT|constants.O_APPEND|constants.O_NOFOLLOW,0o600)
-   try{const stat=fstatSync(fd);assert.ok(stat.isFile()&&!(stat.mode&0o077)&&stat.uid===process.getuid?.());writeFileSync(fd,bytes);this.privateDiagnosticBytes+=bytes.length}finally{closeSync(fd)}
+   try{const stat=fstatSync(fd);assert.ok(stat.isFile()&&stat.nlink===1&&!(stat.mode&0o077)&&stat.uid===process.getuid?.()&&stat.size===this.privateDiagnosticBytes)
+    if(this.privateDiagnosticIdentity)assert.ok(stat.dev===this.privateDiagnosticIdentity.dev&&stat.ino===this.privateDiagnosticIdentity.ino);else this.privateDiagnosticIdentity={dev:stat.dev,ino:stat.ino}
+    writeFileSync(fd,bytes);this.privateDiagnosticHash.update(bytes);this.privateDiagnosticBytes+=bytes.length}finally{closeSync(fd)}
   }catch{this.globalError=true;this.globalErrors++}
  }
  onStdOut(chunk){this.recordDiagnostic('STDOUT',Buffer.isBuffer(chunk)?chunk.toString():String(chunk))}
@@ -51,9 +55,23 @@ export default class QualifiedPrivateReporter{
     const file='proof-'+this.proofs.length+'.json';writePrivateRunFile(path.join(this.run.directory,file),bytes)
     this.proofs.push({name:'qualified-invitation-redacted.json',privateReference:file,sha256:hash(bytes),bytes:bytes.length})
    }catch{this.globalError=true}}
+  if(this.run.phaseId!=='message-class-c01')for(const attachment of result.attachments??[]){
+   const contract=frozenDemoAttachmentContract(entry.identity,attachment.name),browser=frozenDemoBrowserObservationContract(entry.identity,attachment.name)
+   if(!contract&&!browser)continue
+   try{assert.equal(attachment.contentType,'application/json');assert.ok(Buffer.isBuffer(attachment.body)&&attachment.body.length>0&&attachment.body.length<=1024*1024,'UX05_BOUNDED_BODY_ATTACHMENT_REQUIRED')
+    const bytes=attachment.body,file='proof-'+this.proofs.length+'.json'
+    writePrivateRunFile(path.join(this.run.directory,file),bytes)
+    this.proofs.push({category:browser?'UX05_PRIVATE_BROWSER_OBSERVATION':'UX05_PRIVATE_MATRIX',name:browser?'ux05-browser-observation.json':contract.name,identity:entry.identity,privateReference:file,sha256:hash(bytes),bytes:bytes.length})
+   }catch{this.globalError=true;this.globalErrors++}
+  }
  }
  onEnd(result){
   const run=this.run??readPrivateQualifiedRun(),phase=this.phase??qualifiedPhase(run.phaseId),entries=[...this.entries.values()],collection=run.mode==='COLLECT'
+  const privateEvents={schema:'UE_QUALIFIED_PRIVATE_EVENTS/1',bytes:this.privateDiagnosticBytes,sha256:this.privateDiagnosticBytes?this.privateDiagnosticHash.digest('hex'):null}
+  if(!collection||this.privateDiagnosticBytes>0){try{
+   const fd=openSync(path.join(run.directory,'runner-events.jsonl'),constants.O_RDONLY|constants.O_NOFOLLOW)
+   try{const stat=fstatSync(fd);assert.ok(stat.isFile()&&stat.nlink===1&&!(stat.mode&0o077)&&stat.uid===process.getuid?.()&&stat.size===privateEvents.bytes&&stat.dev===this.privateDiagnosticIdentity?.dev&&stat.ino===this.privateDiagnosticIdentity?.ino&&privateEvents.bytes>0&&hash(readFileSync(fd))===privateEvents.sha256)}finally{closeSync(fd)}
+  }catch{this.globalError=true;this.globalErrors++}}
   const expected=entries.filter(e=>e.outcome==='expected').length,unexpected=entries.filter(e=>e.outcome==='unexpected').length,flaky=entries.filter(e=>e.outcome==='flaky').length,skipped=entries.filter(e=>e.outcome==='skipped').length
   const actualPassed=entries.length===phase.expectedInstances&&entries.some(e=>e.outcome==='expected')&&entries.every(e=>e.results.length===1&&e.results[0].retry===0&&e.repeatEachIndex===0&&(e.expectedStatus==='passed'&&e.outcome==='expected'&&e.results[0].status==='passed'||phase.allowDeclaredSkips===true&&e.expectedStatus==='skipped'&&e.outcome==='skipped'&&e.results[0].status==='skipped'))
   const passed=this.beginValidated&&!this.globalError&&result.status==='passed'&&(collection||actualPassed)&&(run.phaseId!=='message-class-c01'||collection||this.proofs.length===1)
@@ -68,7 +86,7 @@ export default class QualifiedPrivateReporter{
   })
   const report={schema:'UE_QUALIFIED_PRIVATE_PLAYWRIGHT/1',runId:run.runId,candidate:run.candidate,phaseId:run.phaseId,mode:run.mode,status:passed?'passed':'failed',sourcePins:run.sourcePins,
    config:{configFile:path.join(C01_ROOT,'apps/union-eyes',phase.config),retries:0},suites,
-   errors:!passed&&(this.globalError||result.status!=='passed'||entries.length!==phase.expectedInstances)?[{...withheld,count:this.globalErrors||1}]:[],stats:{expected,unexpected,flaky,skipped},proofAttachments:this.proofs,rawDiagnosticsPrivate:true}
+   errors:!passed&&(this.globalError||result.status!=='passed'||entries.length!==phase.expectedInstances)?[{...withheld,count:this.globalErrors||1}]:[],stats:{expected,unexpected,flaky,skipped},proofAttachments:this.proofs,privateEvents,rawDiagnosticsPrivate:true}
   writePrivateRunFile(path.join(run.directory,'report.json'),JSON.stringify(report)+'\n')
   return{status:passed?'passed':'failed'}
  }

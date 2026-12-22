@@ -2,7 +2,9 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { expect, test, type Page, type Locator } from '@playwright/test'
+import { expect, test, type Page, type Locator, type TestInfo } from '@playwright/test'
+import {attachFrozenDemoBrowserObservation} from '../helpers/frozen-demo-runtime'
+import {requirePrivateQualifiedTest,requirePrivateQualifiedHook} from '../../../../tooling/scripts/lib/ue-c01-private-run.mjs'
 import { loginRuntimePage } from '../helpers/runtime-auth'
 import { registerOptionalCookieRejection } from '../helpers/auth'
 import { blockingViolations, describeViolations, findKeyboardTrap, runAxe, walkTabOrder } from '../helpers/accessibility'
@@ -26,7 +28,7 @@ async function openPacket(page:Page,packet:PreparedRuntimePacket,locale:typeof l
  await expect.poll(()=>page.evaluate(()=>Array.from(document.querySelectorAll<HTMLElement>('main [style*="opacity"]')).filter(el=>el.getClientRects().length>0&&(el.textContent??'').trim()).every(el=>Number(getComputedStyle(el).opacity)>=0.999))).toBe(true)
  return{details,panel}
 }
-async function accessible(page:Page,panel:Locator,locale:string){
+async function accessible(page:Page,panel:Locator,locale:'en-CA'|'fr-CA',info:TestInfo){
  await expect(page.getByRole('main')).toHaveCount(1);expect((await page.locator('html').getAttribute('lang'))?.slice(0,2)).toBe(locale.slice(0,2))
  await expect(panel.getByRole('heading').first()).toBeVisible()
  const scan=await runAxe(page),blocking=blockingViolations(scan.violations);expect(blocking,describeViolations(blocking)).toEqual([])
@@ -34,12 +36,14 @@ async function accessible(page:Page,panel:Locator,locale:string){
  const stops=await walkTabOrder(page);expect(stops.length).toBeGreaterThan(0);expect(findKeyboardTrap(stops)).toBeNull()
  expect(stops.filter(s=>!s.visibleIndicator).map(s=>({tag:s.tag,name:s.name})),'every actual keyboard stop shows a visible focus indicator').toEqual([])
  expect(stops.filter((s,i)=>i>0&&s.order<0&&!s.inDialog).map(s=>s.name),'forward document order').toEqual([])
+ await attachFrozenDemoBrowserObservation(page,info,locale,{axeBlockingViolations:blocking.length,keyboardStops:stops.length,keyboardTrap:findKeyboardTrap(stops)!==null,missingVisibleFocus:stops.filter(stop=>!stop.visibleIndicator).length})
 }
 test.describe('served exact packet: executive sign-off, scoped labour-relations recipient and accessible controls',()=>{
  test.describe.configure({mode:'serial',timeout:360000})
  let journey:RuntimePacketJourney,state:Record<string,unknown>,file:string
  const receipts:unknown[]=[]
  test.beforeAll(async({},info)=>{
+  requirePrivateQualifiedHook(info)
   file=stateFile(info.project.name);expect(existsSync(file),'fresh cohort namespace; never overwrite prior evidence').toBe(false)
   journey=await prepareRuntimePacketJourney(2)
   state={schema:'ue.runtime-packet-accessibility.v1',runId:journey.runId,candidateSha:journey.candidateSha,servedBuild:journey.servedBuild,buildEnvironment:'owned_local_canonical',supervisionId:journey.supervisionId,fingerprint:journey.fingerprint,organizationId:journey.organizationId,packets:journey.packets,receipts,complete:false}
@@ -52,10 +56,11 @@ test.describe('served exact packet: executive sign-off, scoped labour-relations 
   writeFileSync(file,JSON.stringify(state,null,2)+'\n',{mode:0o600})
  })
  for(const[index,locale]of locales.entries())test(`Demo03 exact transmittal · ${locale}`,async({page,browser},info)=>{
+  requirePrivateQualifiedTest(info)
   const packet=journey.packets[index],w=words[locale.startsWith('fr')?'fr':'en']
   const viewport=info.project.name==='desktop'?{width:1440,height:900}:info.project.name==='mobile'?{width:390,height:844}:{width:768,height:1024}
   await page.setViewportSize(viewport);await registerOptionalCookieRejection(page);await loginRuntimePage(page,journey.people.issuer.userId,journey.organizationId)
-  const issuer=await openPacket(page,packet,locale);await expect(issuer.panel.getByRole('combobox',{name:w.select,exact:true})).toBeVisible();await accessible(page,issuer.panel,locale)
+  const issuer=await openPacket(page,packet,locale);await expect(issuer.panel.getByRole('combobox',{name:w.select,exact:true})).toBeVisible();await accessible(page,issuer.panel,locale,info)
   const before=await journey.lifecycle('issuer',packet)
   const foreign=await(await journey.api('foreign')).get(`/api/grievances/${packet.caseId}/handoff-packets/${packet.packetId}/lifecycle`)
   expect([403,404]).toContain(foreign.status());expect(await journey.lifecycle('issuer',packet)).toEqual(before)
@@ -85,7 +90,7 @@ test.describe('served exact packet: executive sign-off, scoped labour-relations 
   try{
    expect(journey.people.recipient.role, 'supported representative capacity still requires an exact case grant').toBe('steward')
    await registerOptionalCookieRejection(recipientPage);await loginRuntimePage(recipientPage,journey.people.recipient.userId,journey.organizationId)
-   const recipient=await openPacket(recipientPage,packet,locale);await accessible(recipientPage,recipient.panel,locale)
+   const recipient=await openPacket(recipientPage,packet,locale);await accessible(recipientPage,recipient.panel,locale,info)
    const delivered=recipientPage.waitForResponse(r=>new URL(r.url()).pathname===base+'/download'&&r.request().method()==='GET')
    const download=recipientPage.waitForEvent('download')
    await recipient.details.getByRole('button',{name:w.download,exact:true}).press('Enter')
@@ -100,8 +105,8 @@ test.describe('served exact packet: executive sign-off, scoped labour-relations 
    await ack.press('Enter');await packetPayload(await acknowledged)
    const readback=await journey.lifecycle('recipient',packet),receipt=readback.records.find(r=>r.kind==='packet_recipient_receipt')!
    expect(receipt).toBeTruthy();expect(receipt.value).toMatchObject({receivedBy:journey.people.recipient.userId,attestationRecordId:attestation.recordId,packetSha256:packet.packetSha256})
-   await expect(recipient.panel.getByRole('status')).toBeVisible();await accessible(recipientPage,recipient.panel,locale)
-   const transfer=await completeRuntimeMemberTransfer({journey,packet,locale,browser,viewport})
+   await expect(recipient.panel.getByRole('status')).toBeVisible();await accessible(recipientPage,recipient.panel,locale,info)
+   const transfer=await completeRuntimeMemberTransfer({journey,packet,locale,browser,viewport,info})
    const evidence={locale,viewport,project:info.project.name,candidateSha:journey.candidateSha,servedBuild:journey.servedBuild,buildEnvironment:'owned_local_canonical',runId:journey.runId,fingerprint:journey.fingerprint,packet,signedView,readback,archiveSha256:headers['x-handoff-sha256'],transfer,delivery:'not_asserted',qualification:'source_cohort_execution_only'}
    receipts.push(evidence);await info.attach('exact-packet-http-readback.json',{body:JSON.stringify(evidence,null,2),contentType:'application/json'})
    writeFileSync(file,JSON.stringify(state,null,2)+'\n',{mode:0o600})

@@ -4,13 +4,15 @@ import {prepareRuntimeNationalReporting} from '../helpers/runtime-national-repor
 import {loginRuntimePageInOrganization} from '../helpers/runtime-organization-auth'
 import {NATIONAL_REPORTING_ACTORS as A} from '../../tests/fixtures/national-reporting'
 import {registerOptionalCookieRejection} from '../helpers/auth'
-import {checkFrozenDemoPage} from '../helpers/frozen-demo-runtime'
+import {checkFrozenDemoPage,bindFrozenDemoBrowserContext} from '../helpers/frozen-demo-runtime'
+import {requirePrivateQualifiedTest,requirePrivateQualifiedHook} from '../../../../tooling/scripts/lib/ue-c01-private-run.mjs'
 import {packetObject,packetPayload} from '../helpers/runtime-packet-journey'
 test.describe.configure({mode:'serial',timeout:900000})
 let prepared:Awaited<ReturnType<typeof prepareRuntimeNationalReporting>>
-test.beforeAll(async()=>{prepared=await prepareRuntimeNationalReporting()})
+test.beforeAll(async({},info)=>{requirePrivateQualifiedHook(info);prepared=await prepareRuntimeNationalReporting()})
 test.afterAll(async()=>{await prepared?.close()})
 for(const locale of ['en-CA','fr-CA'] as const)test(`Demo05 exact22-branch approved publication exposes national bands and refuses bulk case access · ${locale}`,async({page},info)=>{
+ requirePrivateQualifiedTest(info)
  const d=prepared
  const cases=await packetPayload(await d.recipient.get('/api/cases'))
  if(!Array.isArray(cases))throw Error('Actual national case-list array required')
@@ -21,6 +23,7 @@ for(const locale of ['en-CA','fr-CA'] as const)test(`Demo05 exact22-branch appro
  await loginRuntimePageInOrganization(page,A.recipient.userId,d.plan.nationalOrganizationId)
  const route=`/${locale}/dashboard/governance/authority`,response=await page.goto(route,{waitUntil:'domcontentloaded'})
  expect(response?.status()).toBeLessThan(400);expect(new URL(page.url()).pathname).toBe(route)
+ bindFrozenDemoBrowserContext(page,info,locale)
  expect((await page.locator('html').getAttribute('lang'))?.slice(0,2)).toBe(locale.slice(0,2))
  const region=page.getByRole('region',{name:locale==='fr-CA'?'Agrégat national gouverné':'Governed national aggregate',exact:true})
  await expect(region).toBeVisible()

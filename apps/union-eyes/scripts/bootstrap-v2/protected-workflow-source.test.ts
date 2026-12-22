@@ -1,8 +1,19 @@
 /** Actual current producer closure; source capture is not institutional or runtime qualification. */
 import { afterEach, expect, it } from 'vitest'
 import path from 'node:path'
-import { protectedWorkflowSourcePaths, protectedNativeQualificationSourcePaths, NATIVE_QUALIFICATION_SOURCE_FILES, SOURCE_PREPARATION_GATE_SOURCE_FILES, STAGING_FORWARD_OPERATOR_SOURCE_FILES,protectedStagingForwardOperatorSourcePaths, protectedToolingSourceDependencies as collect } from './protected-workflow-source'
+import { protectedWorkflowSourcePaths, protectedNativeQualificationSourcePaths, NATIVE_QUALIFICATION_SOURCE_FILES, SOURCE_PREPARATION_GATE_SOURCE_FILES, SOURCE_PREPARATION_DEMO_EVIDENCE_SOURCE_FILES, SOURCE_PREPARATION_OPTIONAL_EVIDENCE_RECIPIENT_FILES, protectedSourcePreparationDemoEvidenceSourcePaths, STAGING_FORWARD_OPERATOR_SOURCE_FILES,protectedStagingForwardOperatorSourcePaths, protectedToolingSourceDependencies as collect } from './protected-workflow-source'
 const root=path.resolve(__dirname,'../../../..')
+const capturedSourceTests = [
+ 'apps/union-eyes/e2e/frozen-demo-rehearsal/qualified-joins.spec.ts',
+ 'apps/union-eyes/scripts/__tests__/runtime-schema-authority-oracle.test.ts',
+ 'apps/union-eyes/scripts/runtime/__tests__/fixture-auth.test.ts',
+ 'apps/union-eyes/scripts/runtime/__tests__/frozen-demo-rehearsal.test.ts',
+ 'tooling/scripts/lib/ue-c01-private-run.test.mjs',
+ 'tooling/scripts/lib/ue-canonical-oracle-source-regression.test.mjs',
+ 'tooling/scripts/lib/ue-frozen-demo-evidence-reader.test.mjs',
+ 'tooling/scripts/lib/ue-frozen-demo-evidence.test.mjs',
+ 'tooling/scripts/lib/ue-private-evidence-envelope.test.mjs',
+]
 it('keeps the generated whole-plan catalog out of its own inputs while binding its authority and writers',()=>{
  const files=protectedWorkflowSourcePaths(root)
  expect(files).not.toContain('apps/union-eyes/lib/operations/catalog-v2-decisions.json')
@@ -31,10 +42,7 @@ it('binds actual documentary/adjudication policy, command, native programme and 
   'components/governed-matters/matter-console.tsx','lib/governed-matters/definitions.ts','lib/governed-matters/rules.ts',
  ])expect(files,relative).toContain('apps/union-eyes/'+relative)
  expect(files).toEqual([...new Set(files)].sort())
- expect(files.filter(file=>file.includes('/__tests__/')||/\.(?:test|spec)\./.test(file))).toEqual([
-  'apps/union-eyes/scripts/__tests__/runtime-schema-authority-oracle.test.ts',
-  'tooling/scripts/lib/ue-canonical-oracle-source-regression.test.mjs',
- ])
+ expect(files.filter(file=>file.includes('/__tests__/')||/\.(?:test|spec)\./.test(file))).toEqual(capturedSourceTests)
 })
 
 import assert from 'node:assert/strict'
@@ -204,10 +212,7 @@ it('the actual source collector binds exactly three source-preparation inputs wi
  assert(Object.isFrozen(SOURCE_PREPARATION_GATE_SOURCE_FILES))
  assert.equal(SOURCE_PREPARATION_GATE_SOURCE_FILES.length,3)
  for(const name of SOURCE_PREPARATION_GATE_SOURCE_FILES){assert(actual.includes(name));expect(NATIVE_QUALIFICATION_SOURCE_FILES).not.toContain(name)}
- assert.deepEqual(actual.filter(name=>name.includes('/__tests__/')||/\.(?:test|spec)\./.test(name)),[
-  'apps/union-eyes/scripts/__tests__/runtime-schema-authority-oracle.test.ts',
-  'tooling/scripts/lib/ue-canonical-oracle-source-regression.test.mjs',
- ])
+ assert.deepEqual(actual.filter(name=>name.includes('/__tests__/')||/\.(?:test|spec)\./.test(name)),capturedSourceTests)
 })
 it('the actual source collector refuses every missing or symlinked source-preparation input before returning commitments',()=>{
  const f=sourcePreparationFixture()
@@ -218,5 +223,65 @@ it('the actual source collector refuses every missing or symlinked source-prepar
   const outside=path.join(f.root,'unowned-source');fs.writeFileSync(outside,code);fs.unlinkSync(file);fs.symlinkSync(outside,file)
   assert.throws(()=>protectedWorkflowSourcePaths(f.root),/SOURCE_PREPARATION_GATE_SYMLINK_REFUSED/)
   fs.unlinkSync(file);fs.writeFileSync(file,bytes)
+ }
+})
+
+it('the actual source collector binds the exact rehearsal and custody source owner without admitting unrelated tests or native cohorts',()=>{
+ const f=sourcePreparationFixture()
+ for(const name of ['apps/union-eyes/e2e/frozen-demo-rehearsal/unowned.spec.ts','apps/union-eyes/scripts/runtime/__tests__/unowned-evidence.test.ts','tooling/scripts/lib/ue-unowned-evidence.test.mjs','tooling/scripts/lib/ue-unowned-evidence.mjs']){
+  const file=path.join(f.root,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,'export {;')
+ }
+ const actual=protectedWorkflowSourcePaths(f.root)
+ assert.deepEqual(actual,f.selected)
+ assert(Object.isFrozen(SOURCE_PREPARATION_DEMO_EVIDENCE_SOURCE_FILES))
+ assert.equal(SOURCE_PREPARATION_DEMO_EVIDENCE_SOURCE_FILES.length,15)
+ for(const name of SOURCE_PREPARATION_DEMO_EVIDENCE_SOURCE_FILES){assert(actual.includes(name));expect(NATIVE_QUALIFICATION_SOURCE_FILES).not.toContain(name)}
+ assert.deepEqual(actual.filter(name=>name.includes('/__tests__/')||/\.(?:test|spec)\./.test(name)),capturedSourceTests)
+})
+it('the actual source collector refuses each missing or symlinked rehearsal and custody input',()=>{
+ const f=sourcePreparationFixture()
+ for(const name of SOURCE_PREPARATION_DEMO_EVIDENCE_SOURCE_FILES){
+  const file=path.join(f.root,name),bytes=fs.readFileSync(file);fs.unlinkSync(file)
+  assert.throws(()=>protectedWorkflowSourcePaths(f.root),/DEMO_EVIDENCE_SOURCE_FILE_REQUIRED/)
+  fs.writeFileSync(file,bytes)
+  const outside=path.join(f.root,'unowned-evidence-source');fs.writeFileSync(outside,code);fs.unlinkSync(file);fs.symlinkSync(outside,file)
+  assert.throws(()=>protectedWorkflowSourcePaths(f.root),/DEMO_EVIDENCE_SOURCE_SYMLINK_REFUSED/)
+  fs.unlinkSync(file);fs.writeFileSync(file,bytes)
+ }
+})
+it('cold source capture permits only the absent recipient pair and captures both exact files after adoption',()=>{
+ const f=sourcePreparationFixture()
+ for(const name of SOURCE_PREPARATION_OPTIONAL_EVIDENCE_RECIPIENT_FILES)fs.rmSync(path.join(f.root,name),{force:true})
+ const cold=protectedWorkflowSourcePaths(f.root)
+ for(const name of SOURCE_PREPARATION_OPTIONAL_EVIDENCE_RECIPIENT_FILES)assert(!cold.includes(name))
+ assert(Object.isFrozen(SOURCE_PREPARATION_OPTIONAL_EVIDENCE_RECIPIENT_FILES));assert.equal(SOURCE_PREPARATION_OPTIONAL_EVIDENCE_RECIPIENT_FILES.length,2)
+ for(const [index,name]of SOURCE_PREPARATION_OPTIONAL_EVIDENCE_RECIPIENT_FILES.entries()){
+  const file=path.join(f.root,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,'{"syntheticSourceFixture":true}')
+  if(index===0)assert.throws(()=>protectedWorkflowSourcePaths(f.root),/DEMO_EVIDENCE_RECIPIENT_PAIR_REQUIRED/)
+ }
+ const adopted=protectedWorkflowSourcePaths(f.root)
+ assert.deepEqual(adopted,[...cold,...SOURCE_PREPARATION_OPTIONAL_EVIDENCE_RECIPIENT_FILES].sort())
+ // Unrelated recipient-like files and malformed JSON never become an owner.
+ fs.writeFileSync(path.join(f.root,'tooling/fixtures/union-eyes/step2-evidence-recipient.unowned.json'),'not json')
+ assert.deepEqual(protectedWorkflowSourcePaths(f.root),adopted)
+})
+it('recipient source capture refuses either missing adopted counterpart and dangling or ancestor symlinks',()=>{
+ const entries=Object.fromEntries([...SOURCE_PREPARATION_DEMO_EVIDENCE_SOURCE_FILES,...SOURCE_PREPARATION_OPTIONAL_EVIDENCE_RECIPIENT_FILES].map(name=>[name,code]))
+ const f=fixture(entries)
+ for(const name of SOURCE_PREPARATION_OPTIONAL_EVIDENCE_RECIPIENT_FILES){
+  const file=path.join(f.root,name);fs.unlinkSync(file)
+  assert.throws(()=>protectedSourcePreparationDemoEvidenceSourcePaths(f.root),/DEMO_EVIDENCE_RECIPIENT_PAIR_REQUIRED/)
+  fs.symlinkSync(path.join(f.root,'absent-unowned-recipient'),file)
+  assert.throws(()=>protectedSourcePreparationDemoEvidenceSourcePaths(f.root),/DEMO_EVIDENCE_SOURCE_SYMLINK_REFUSED/)
+  fs.unlinkSync(file);fs.writeFileSync(file,code)
+ }
+ const folder=path.join(f.root,'tooling/fixtures/union-eyes'),moved=folder+'-owned-preimage';fs.renameSync(folder,moved);fs.symlinkSync(moved,folder)
+ assert.throws(()=>protectedSourcePreparationDemoEvidenceSourcePaths(f.root),/DEMO_EVIDENCE_SOURCE_SYMLINK_REFUSED/)
+})
+it('owned custody control seeds never permit a production dependency to import any test',()=>{
+ const f=sourcePreparationFixture(),file=path.join(f.root,'tooling/scripts/lib/union-eyes-unowned-test-edge.ts')
+ for(const name of ['ue-private-evidence-envelope.test.mjs','ue-frozen-demo-evidence.test.mjs','ue-frozen-demo-evidence-reader.test.mjs','ue-c01-private-run.test.mjs']){
+  fs.writeFileSync(file,`import './${name}';${code}`)
+  assert.throws(()=>protectedWorkflowSourcePaths(f.root),/DEPENDENCY_SCOPE_OR_TEST_REFUSED/)
  }
 })

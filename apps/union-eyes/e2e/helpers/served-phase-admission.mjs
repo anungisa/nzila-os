@@ -1,6 +1,7 @@
 /** Source-owned served phase obligations. Pure and dependency-free so the closure
  * evaluator can load the selected candidate's validator without importing app code. */
 import {createHash} from 'node:crypto'
+import {SUPPLEMENT_PHASE,validateSupplementManifest,phaseRequiresDemoEvidence} from '../../../../tooling/scripts/lib/ue-frozen-demo-evidence.mjs'
 const digest=text=>createHash('sha256').update(text).digest('hex')
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
 export function servedPhaseSelection(phase){
@@ -9,7 +10,8 @@ export function servedPhaseSelection(phase){
 export function evaluateServedPhaseAdmission({receipt,sourceSha,manifestText,manifestSha256,phaseId,resultsSha256,report}){
  const problems=[]
  let manifest;try{manifest=JSON.parse(manifestText)}catch{problems.push('invalid source manifest');return{problems,phase:null}}
- const phase=manifest?.schema==='ue.served-phase-manifest.v1'?manifest.phases?.[phaseId]:null
+ let phase=null
+ try{phase=manifest?.schema==='ue.served-phase-manifest.v1'?manifest.phases?.[phaseId]:phaseId===SUPPLEMENT_PHASE?validateSupplementManifest(manifest):null}catch{problems.push('invalid supplemental source manifest')}
  if(!phase){problems.push('unknown source-owned phase');return{problems,phase:null}}
  if(digest(manifestText)!==manifestSha256)problems.push('manifest bytes digest mismatch')
  if(!/^[0-9a-f]{40}$/.test(sourceSha??''))problems.push('invalid candidate')
@@ -22,6 +24,10 @@ export function evaluateServedPhaseAdmission({receipt,sourceSha,manifestText,man
  if(receipt?.execution!=='EXECUTED'||receipt?.qualification!=='SERVED_SOURCE_COHORT_ONLY')problems.push('not an executed served source cohort')
  if(!['default-off','proof-recovery-enabled'].includes(phase.runtimeProfile)||receipt?.runtimeBinding?.runtimeProfile!==phase.runtimeProfile||receipt?.runtimeBindingRevalidated!==true)problems.push('measured server profile differs or was not revalidated')
  if(receipt?.runtimeBinding?.databaseFingerprint!==receipt?.databaseFingerprint)problems.push('phase authentication fixture differs from measured runtime database')
+ if(phaseRequiresDemoEvidence(phaseId)){
+  const custody=receipt?.demoEvidenceCustody,context=custody?.context
+  if(custody?.schema!=='UE_UX05_ENCRYPTED_PHASE/1'||custody.status!=='CAPTURED_EXECUTED_SOURCE_RECEIPTS'||context?.candidateSha!==sourceSha||context?.phaseId!==phaseId||context?.phaseExecutionRunId!==report?.runId||context?.databaseFingerprint!==receipt.databaseFingerprint||context?.runtimeBindingSha256!==receipt.runtimeBindingFile?.sha256||context?.artifactIdentitySha256!==digest(JSON.stringify(receipt.servedBuild?.artifactId))||! /^[a-f0-9]{64}$/.test(custody.privateJoinSha256??'')||custody.failureCodes?.length||!Array.isArray(custody.files)||custody.files.length===0)problems.push('lossless encrypted demo evidence custody required')
+ }
  if(typeof receipt?.servedBuild?.artifactId!=='string'||!receipt.servedBuild.artifactId||receipt.servedBuild.artifactId!==receipt?.runtimeBinding?.servedBuild?.artifactId)problems.push('phase served identity differs from measured build artifact')
  if(phase.requiresRestart){
   const restart=receipt?.restartProof

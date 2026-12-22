@@ -14,5 +14,6 @@ export function privateRunBytes(file:string,maximum?:number):Buffer
 export function writePrivateRunFile(file:string,bytes:string|Buffer):void
 
 export function requirePrivateQualifiedTest(info:import('@playwright/test').TestInfo,env?:NodeJS.ProcessEnv):PrivateC01Run
+export function requirePrivateQualifiedHook(info:import('@playwright/test').TestInfo,env?:NodeJS.ProcessEnv):PrivateC01Run
 
 export function assertPrivateQualifiedCleanup(state:string):void

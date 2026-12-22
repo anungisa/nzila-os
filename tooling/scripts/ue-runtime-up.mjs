@@ -21,11 +21,12 @@
  * sandbox platform database refuses the relaxation unless its name ends in _sandbox.
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { randomBytes,createHash } from 'node:crypto'
 import { once } from 'node:events'
 import { existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync, statfsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import {runPrivateQualifiedPhase,requirePrivateC01Environment,assertPrivateQualifiedCleanup} from './lib/ue-c01-private-run.mjs'
+import {SUPPLEMENT_PHASE,readReviewedEvidenceRecipient,finalizeFrozenDemoProgramme} from './lib/ue-frozen-demo-evidence.mjs'
 import { hasOwnedContainerLabels, UE_DISPOSABLE_MISSION } from './lib/ue-disposable-container-ownership.mjs'
 import { resetRestartCaseHandoff, requireRestartCaseHandoff } from './lib/ue-runtime-restart-handoff.mjs'
 import { fileURLToPath } from 'node:url'
@@ -502,6 +503,9 @@ async function runServedPhases() {
   const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'))
   if (manifest.schema !== 'ue.served-phase-manifest.v1') throw new Error('Source-owned phase manifest required')
   const sourceSha = out('git', ['rev-parse', 'HEAD'], { cwd: ROOT })
+  // Fail before any general/demo authentication or write if the existing
+  // recipient has not been genuinely source-adopted for this exact candidate.
+  readReviewedEvidenceRecipient(ROOT,sourceSha)
   const phases = Object.entries(manifest.phases), results = []
   const executePhase = phaseId => {
     const result = spawnSync(process.execPath, ['--import', 'tsx', join(APP, 'e2e/helpers/run-served-phase.ts'), '--run-owned', phaseId], {
@@ -520,6 +524,15 @@ async function runServedPhases() {
     if (phase.runtimeProfile !== 'default-off') throw new Error('Unknown source phase runtime profile')
     executePhase(phaseId)
   }
+  // This separate twelve-cell programme does not alter the frozen24 manifest,
+  // titles, counts or denominator. It joins the actual same-runtime packet.
+  executePhase(SUPPLEMENT_PHASE)
+  let ux05Evidence
+  try{
+    const admission=await readOwnedServedRuntimeAdmission({stateDirectory:STATE,sourceSha,origin:`http://127.0.0.1:${PORT_APP}`,operatorUrl:operatorDatabaseUrl()})
+    ux05Evidence=await finalizeFrozenDemoProgramme({root:ROOT,state:STATE,candidateSha:sourceSha,databaseFingerprint:admission.runtimeBinding.databaseFingerprint,runtimeBindingSha256:admission.bindingFile.sha256,artifactIdentitySha256:createHash('sha256').update(JSON.stringify(admission.runtimeBinding.servedBuild.artifactId)).digest('hex')})
+    if(ux05Evidence.status!=='FORTY_EXECUTED_SOURCE_CELLS_CAPTURED_REVIEW_REQUIRED')results.push({phaseId:'ux05-evidence-custody',status:'FAILED',reason:'Actual40cell source/measurement/custody join incomplete; encrypted partial evidence retained.'})
+  }catch{ux05Evidence={status:'FAILED_ENCRYPTED_PARTIAL_EVIDENCE_PRESERVED',acceptance:'NOT_ASSERTED'};results.push({phaseId:'ux05-evidence-custody',status:'FAILED',reason:'Exact same-runtime matrix could not be validated/sealed; private originals preserved.'})}
   try {
     const restart = phases.filter(([, phase]) => phase.orchestration === 'restart')
     const stage = name => {
@@ -544,7 +557,7 @@ async function runServedPhases() {
     results.push({ phaseId: 'owned-qualified-restart', status: 'FAILED', reason: 'Required original-child exit, same-build/database restart or persistence phase did not qualify; private artifacts retained.' })
   }
   writeFileSync(programmeFile, JSON.stringify({ sourceSha, runtimeProfile: SERVED_PROFILE,
-    results, acceptance: 'NOT_ASSERTED', enabledProfiles: 'SEPARATE_REQUIRED_QUALIFICATION_NOT_EXCLUDED' }, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
+    results, ux05Evidence, acceptance: 'NOT_ASSERTED', enabledProfiles: 'SEPARATE_REQUIRED_QUALIFICATION_NOT_EXCLUDED' }, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
   if (results.some(result => result.status === 'FAILED')) throw new Error('General served phase qualification failed; actual independent results preserved')
 }
 
