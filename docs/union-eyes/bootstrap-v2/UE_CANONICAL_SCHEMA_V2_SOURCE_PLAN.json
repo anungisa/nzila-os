@@ -139041,1513 +139041,1513 @@
       "canonicalId": "CURRENT_ENUM:public.movement_trend_category",
       "sql": "CREATE TYPE \"public\".\"movement_trend_category\" AS ENUM ('grievance-type', 'resolution-pattern', 'systemic-issue', 'sector-trend', 'jurisdiction-pattern');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.notification_channel",
       "sql": "CREATE TYPE \"public\".\"notification_channel\" AS ENUM ('email', 'sms', 'push', 'in-app', 'multi');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_account_category_10abbc06dd84",
       "sql": "CREATE TYPE \"public\".\"ue_v2_account_category_10abbc06dd84\" AS ENUM ('dues_revenue', 'per_capita_revenue', 'other_revenue', 'salaries_wages', 'administrative', 'legal_professional', 'strike_fund', 'education_training', 'organizing', 'political_action', 'assets', 'liabilities', 'equity');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_account_type_b3e1835be393",
       "sql": "CREATE TYPE \"public\".\"ue_v2_account_type_b3e1835be393\" AS ENUM ('revenue', 'expense', 'asset', 'liability', 'equity');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_ai_complexity_8db5824a5013",
       "sql": "CREATE TYPE \"public\".\"ue_v2_ai_complexity_8db5824a5013\" AS ENUM ('routine', 'moderate', 'complex', 'unprecedented');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_ai_provider_80d182ea3b8a",
       "sql": "CREATE TYPE \"public\".\"ue_v2_ai_provider_80d182ea3b8a\" AS ENUM ('openai', 'anthropic', 'google', 'internal');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_ai_triage_status_3fef5e4b86c6",
       "sql": "CREATE TYPE \"public\".\"ue_v2_ai_triage_status_3fef5e4b86c6\" AS ENUM ('pending', 'accepted', 'rejected', 'superseded');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_alert_execution_status_e5bc4e17518c",
       "sql": "CREATE TYPE \"public\".\"ue_v2_alert_execution_status_e5bc4e17518c\" AS ENUM ('pending', 'running', 'success', 'failed', 'skipped', 'rate_limited');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_alert_frequency_d8752e2809e9",
       "sql": "CREATE TYPE \"public\".\"ue_v2_alert_frequency_d8752e2809e9\" AS ENUM ('once', 'every_occurrence', 'daily_digest', 'hourly_digest', 'rate_limited');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_alert_severity_7e4f13b01ee9",
       "sql": "CREATE TYPE \"public\".\"ue_v2_alert_severity_7e4f13b01ee9\" AS ENUM ('critical', 'high', 'medium', 'low', 'info');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_alert_trigger_type_6b534e64543f",
       "sql": "CREATE TYPE \"public\".\"ue_v2_alert_trigger_type_6b534e64543f\" AS ENUM ('schedule', 'event', 'threshold', 'manual');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_allocation_method_082ba44f02c5",
       "sql": "CREATE TYPE \"public\".\"ue_v2_allocation_method_082ba44f02c5\" AS ENUM ('per_member_count', 'per_active_user', 'per_case_volume', 'per_local_flat', 'weighted_hybrid', 'manual_override', 'subsidized');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_allocation_run_status_fd1ccd114187",
       "sql": "CREATE TYPE \"public\".\"ue_v2_allocation_run_status_fd1ccd114187\" AS ENUM ('draft', 'simulated', 'pending_approval', 'approved', 'posted', 'reversed', 'failed');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_allocation_status_7698762f95da",
       "sql": "CREATE TYPE \"public\".\"ue_v2_allocation_status_7698762f95da\" AS ENUM ('unallocated', 'pending', 'allocated', 'partially_allocated', 'reversed');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_anti_scab_violation_type_989b096f4ea7",
       "sql": "CREATE TYPE \"public\".\"ue_v2_anti_scab_violation_type_989b096f4ea7\" AS ENUM ('replacement_workers', 'other_establishment', 'subcontractors', 'post_notice_hires');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_arbitration_status_f5dc35f72a6d",
       "sql": "CREATE TYPE \"public\".\"ue_v2_arbitration_status_f5dc35f72a6d\" AS ENUM ('pending', 'scheduled', 'in_progress', 'adjourned', 'reserved', 'award_rendered', 'settled', 'withdrawn');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_authentication_method_371288b6b6ed",
       "sql": "CREATE TYPE \"public\".\"ue_v2_authentication_method_371288b6b6ed\" AS ENUM ('email', 'sms', 'phone_call', 'knowledge_based', 'id_verification', 'multi_factor', 'none');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_award_kind_12b4655822cf",
       "sql": "CREATE TYPE \"public\".\"ue_v2_award_kind_12b4655822cf\" AS ENUM ('milestone', 'peer', 'admin', 'automated');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_award_status_8fcd6a03ad63",
       "sql": "CREATE TYPE \"public\".\"ue_v2_award_status_8fcd6a03ad63\" AS ENUM ('pending', 'approved', 'issued', 'rejected', 'revoked');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_billing_account_status_fcc421660787",
       "sql": "CREATE TYPE \"public\".\"ue_v2_billing_account_status_fcc421660787\" AS ENUM ('active', 'suspended', 'closed', 'pending');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_body_part_521e958a6e7e",
       "sql": "CREATE TYPE \"public\".\"ue_v2_body_part_521e958a6e7e\" AS ENUM ('head', 'eyes', 'face', 'neck', 'shoulder', 'arm', 'elbow', 'wrist', 'hand', 'fingers', 'chest', 'back', 'abdomen', 'hip', 'leg', 'knee', 'ankle', 'foot', 'toes', 'multiple', 'internal', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_break_compensation_f1e6adb40421",
       "sql": "CREATE TYPE \"public\".\"ue_v2_break_compensation_f1e6adb40421\" AS ENUM ('paid', 'unpaid');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_break_status_8901a274a071",
       "sql": "CREATE TYPE \"public\".\"ue_v2_break_status_8901a274a071\" AS ENUM ('scheduled', 'taken', 'shortened', 'missed', 'denied', 'deferred');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_break_type_7348ca854fef",
       "sql": "CREATE TYPE \"public\".\"ue_v2_break_type_7348ca854fef\" AS ENUM ('meal', 'rest', 'union', 'nursing', 'prayer', 'health', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_budget_period_ed61472caae9",
       "sql": "CREATE TYPE \"public\".\"ue_v2_budget_period_ed61472caae9\" AS ENUM ('monthly', 'quarterly', 'annual');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_budget_scope_type_bc5653c447bf",
       "sql": "CREATE TYPE \"public\".\"ue_v2_budget_scope_type_bc5653c447bf\" AS ENUM ('org', 'local', 'department', 'manager');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_campaign_channel_39fa9c9a57f7",
       "sql": "CREATE TYPE \"public\".\"ue_v2_campaign_channel_39fa9c9a57f7\" AS ENUM ('email', 'sms', 'push', 'multi_channel');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_campaign_status_0a717f5c80af",
       "sql": "CREATE TYPE \"public\".\"ue_v2_campaign_status_0a717f5c80af\" AS ENUM ('draft', 'scheduled', 'sending', 'sent', 'paused', 'cancelled', 'failed');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_campaign_status_cc74fa12f9e2",
       "sql": "CREATE TYPE \"public\".\"ue_v2_campaign_status_cc74fa12f9e2\" AS ENUM ('planning', 'active', 'paused', 'completed', 'cancelled');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_campaign_type_f6b372e82830",
       "sql": "CREATE TYPE \"public\".\"ue_v2_campaign_type_f6b372e82830\" AS ENUM ('broadcast', 'sequence', 'triggered', 'transactional');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_case_access_role_ac2e6865cebd",
       "sql": "CREATE TYPE \"public\".\"ue_v2_case_access_role_ac2e6865cebd\" AS ENUM ('secondary_lro', 'reviewer', 'read_only');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_case_access_status_5fa55ab136cf",
       "sql": "CREATE TYPE \"public\".\"ue_v2_case_access_status_5fa55ab136cf\" AS ENUM ('active', 'revoked', 'expired');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_case_study_category_da623f528929",
       "sql": "CREATE TYPE \"public\".\"ue_v2_case_study_category_da623f528929\" AS ENUM ('pilot', 'success-story', 'before-after', 'transformation');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_cba_intel_clause_family_779de639dc10",
       "sql": "CREATE TYPE \"public\".\"ue_v2_cba_intel_clause_family_779de639dc10\" AS ENUM ('wages', 'premiums', 'hours_of_work', 'overtime', 'scheduling', 'leave_general', 'vacation', 'sick_leave', 'health_benefits', 'pension', 'mileage_travel', 'remote_hybrid', 'grievance', 'arbitration', 'seniority', 'job_posting_bidding', 'health_safety', 'training', 'discipline_discharge', 'contracting_out', 'union_rights', 'management_rights', 'layoffs_recall', 'technological_change', 'equity_harassment', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_cba_intel_collection_method_e22475105978",
       "sql": "CREATE TYPE \"public\".\"ue_v2_cba_intel_collection_method_e22475105978\" AS ENUM ('manual_upload', 'scheduled_fetch', 'api_sync', 'rss_feed', 'email_ingest');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_cba_intel_doc_processing_status_6b44af108afd",
       "sql": "CREATE TYPE \"public\".\"ue_v2_cba_intel_doc_processing_status_6b44af108afd\" AS ENUM ('fetched', 'normalized', 'parsed', 'extracted', 'reviewed', 'failed');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_cba_intel_doc_type_cc63ee2fa8d8",
       "sql": "CREATE TYPE \"public\".\"ue_v2_cba_intel_doc_type_cc63ee2fa8d8\" AS ENUM ('full_agreement', 'settlement_summary', 'wage_reopener', 'memorandum_of_agreement', 'arbitration_decision', 'bulletin', 'news_article', 'statistical_report', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_cba_intel_extraction_method_56a54a179391",
       "sql": "CREATE TYPE \"public\".\"ue_v2_cba_intel_extraction_method_56a54a179391\" AS ENUM ('deterministic', 'llm_gpt4', 'llm_gpt4_vision', 'hybrid', 'manual');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_cba_intel_extraction_status_a14e73c7250b",
       "sql": "CREATE TYPE \"public\".\"ue_v2_cba_intel_extraction_status_a14e73c7250b\" AS ENUM ('pending', 'running', 'completed', 'completed_with_errors', 'failed');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_cba_intel_failure_class_b3cc31fa75dd",
       "sql": "CREATE TYPE \"public\".\"ue_v2_cba_intel_failure_class_b3cc31fa75dd\" AS ENUM ('network', 'auth', 'parse', 'rate_limit', 'schema_mismatch', 'timeout', 'unknown');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_cba_intel_ingestion_status_4062dd384f86",
       "sql": "CREATE TYPE \"public\".\"ue_v2_cba_intel_ingestion_status_4062dd384f86\" AS ENUM ('queued', 'running', 'completed', 'completed_with_errors', 'failed', 'cancelled');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_cba_intel_review_status_d0f27c34b9a1",
       "sql": "CREATE TYPE \"public\".\"ue_v2_cba_intel_review_status_d0f27c34b9a1\" AS ENUM ('pending_review', 'approved', 'rejected', 'superseded', 'needs_followup');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_cba_intel_review_target_type_e6f17f4f4a6c",
       "sql": "CREATE TYPE \"public\".\"ue_v2_cba_intel_review_target_type_e6f17f4f4a6c\" AS ENUM ('finding', 'agreement', 'wage_adjustment', 'clause');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_cba_intel_source_health_07387a36a13c",
       "sql": "CREATE TYPE \"public\".\"ue_v2_cba_intel_source_health_07387a36a13c\" AS ENUM ('healthy', 'degraded', 'unreachable', 'unknown');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_cba_intel_source_type_5778a4a1300d",
       "sql": "CREATE TYPE \"public\".\"ue_v2_cba_intel_source_type_5778a4a1300d\" AS ENUM ('federal_labour', 'provincial_labour_board', 'provincial_ministry', 'quebec_labour', 'legal_arbitration', 'union_bulletin', 'stats_benchmark', 'academic', 'news');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_cba_intel_trust_tier_fc8be5515eb3",
       "sql": "CREATE TYPE \"public\".\"ue_v2_cba_intel_trust_tier_fc8be5515eb3\" AS ENUM ('official', 'authoritative', 'curated', 'unverified');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_cba_jurisdiction_72e57544ae7d",
       "sql": "CREATE TYPE \"public\".\"ue_v2_cba_jurisdiction_72e57544ae7d\" AS ENUM ('federal', 'ontario', 'bc', 'alberta', 'quebec', 'manitoba', 'saskatchewan', 'nova_scotia', 'new_brunswick', 'pei', 'newfoundland', 'northwest_territories', 'yukon', 'nunavut');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_cba_language_91041f955495",
       "sql": "CREATE TYPE \"public\".\"ue_v2_cba_language_91041f955495\" AS ENUM ('en', 'fr', 'bilingual');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_cba_rule_set_item_type_a1d7e30122a2",
       "sql": "CREATE TYPE \"public\".\"ue_v2_cba_rule_set_item_type_a1d7e30122a2\" AS ENUM ('base_rate', 'overtime', 'doubletime', 'premium', 'travel', 'dues', 'benefit', 'pension', 'compliance');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_cba_rule_version_status_6d6e95b3a264",
       "sql": "CREATE TYPE \"public\".\"ue_v2_cba_rule_version_status_6d6e95b3a264\" AS ENUM ('draft', 'active', 'retired', 'superseded');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_cba_status_1312975aea0e",
       "sql": "CREATE TYPE \"public\".\"ue_v2_cba_status_1312975aea0e\" AS ENUM ('active', 'expired', 'under_negotiation', 'ratified_pending', 'archived');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_chargeback_status_1aa432b0a3c4",
       "sql": "CREATE TYPE \"public\".\"ue_v2_chargeback_status_1aa432b0a3c4\" AS ENUM ('draft', 'issued', 'acknowledged', 'disputed', 'resolved');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_chat_session_status_ca6426ab16c5",
       "sql": "CREATE TYPE \"public\".\"ue_v2_chat_session_status_ca6426ab16c5\" AS ENUM ('active', 'archived', 'deleted');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_claim_priority_f9093edb8079",
       "sql": "CREATE TYPE \"public\".\"ue_v2_claim_priority_f9093edb8079\" AS ENUM ('low', 'medium', 'high', 'critical');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_claim_status_506af2f25928",
       "sql": "CREATE TYPE \"public\".\"ue_v2_claim_status_506af2f25928\" AS ENUM ('submitted', 'under_review', 'assigned', 'investigation', 'pending_documentation', 'resolved', 'rejected', 'closed');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_claim_type_702304fd5269",
       "sql": "CREATE TYPE \"public\".\"ue_v2_claim_type_702304fd5269\" AS ENUM ('grievance_discipline', 'grievance_schedule', 'grievance_pay', 'grievance_benefits', 'grievance_leave', 'workplace_safety', 'discrimination_age', 'discrimination_gender', 'discrimination_race', 'discrimination_disability', 'discrimination_other', 'harassment_sexual', 'harassment_workplace', 'wage_dispute', 'contract_dispute', 'retaliation', 'wrongful_termination', 'other', 'harassment_verbal', 'harassment_physical');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_clause_reasoning_status_149d055ef4a8",
       "sql": "CREATE TYPE \"public\".\"ue_v2_clause_reasoning_status_149d055ef4a8\" AS ENUM ('suggested', 'accepted', 'rejected', 'superseded');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_clause_type_7a7e83d31914",
       "sql": "CREATE TYPE \"public\".\"ue_v2_clause_type_7a7e83d31914\" AS ENUM ('wages_compensation', 'benefits_insurance', 'working_conditions', 'grievance_arbitration', 'seniority_promotion', 'health_safety', 'union_rights', 'management_rights', 'duration_renewal', 'vacation_leave', 'hours_scheduling', 'disciplinary_procedures', 'training_development', 'pension_retirement', 'overtime', 'job_security', 'technological_change', 'workplace_rights', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_clc_sync_status_8b8ec26e76a7",
       "sql": "CREATE TYPE \"public\".\"ue_v2_clc_sync_status_8b8ec26e76a7\" AS ENUM ('pending', 'in_progress', 'completed', 'failed', 'partial', 'manual_review_required');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_clc_sync_type_f7a4c303f223",
       "sql": "CREATE TYPE \"public\".\"ue_v2_clc_sync_type_f7a4c303f223\" AS ENUM ('full_sync', 'incremental_sync', 'remittance_sync', 'member_update', 'wage_update', 'dispute_update');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_cnesst_filing_status_b8c24e135e35",
       "sql": "CREATE TYPE \"public\".\"ue_v2_cnesst_filing_status_b8c24e135e35\" AS ENUM ('draft', 'submitted', 'acknowledged', 'under_investigation', 'mediation', 'awaiting_decision', 'accepted', 'denied', 'appealed_tat', 'settled', 'closed');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_cnesst_filing_type_9b4420354dac",
       "sql": "CREATE TYPE \"public\".\"ue_v2_cnesst_filing_type_9b4420354dac\" AS ENUM ('workplace_accident', 'occupational_disease', 'preventive_withdrawal', 'right_of_refusal', 'harassment_complaint', 'standards_complaint', 'pay_equity', 'dangerous_conditions');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_commercial_contract_status_64413a8f6b9d",
       "sql": "CREATE TYPE \"public\".\"ue_v2_commercial_contract_status_64413a8f6b9d\" AS ENUM ('draft', 'pending_approval', 'active', 'expired', 'terminated', 'superseded');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_committee_action_item_priority_138cbe6f34c3",
       "sql": "CREATE TYPE \"public\".\"ue_v2_committee_action_item_priority_138cbe6f34c3\" AS ENUM ('low', 'medium', 'high', 'urgent');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_committee_action_item_status_9b769923ed95",
       "sql": "CREATE TYPE \"public\".\"ue_v2_committee_action_item_status_9b769923ed95\" AS ENUM ('pending', 'in_progress', 'completed', 'deferred', 'cancelled');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_committee_meeting_status_6b3acfb86e95",
       "sql": "CREATE TYPE \"public\".\"ue_v2_committee_meeting_status_6b3acfb86e95\" AS ENUM ('scheduled', 'in_progress', 'completed', 'cancelled', 'postponed');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_committee_member_role_7b444911baa7",
       "sql": "CREATE TYPE \"public\".\"ue_v2_committee_member_role_7b444911baa7\" AS ENUM ('chair', 'vice_chair', 'secretary', 'treasurer', 'member', 'alternate', 'advisor', 'ex_officio');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_committee_type_16edba474391",
       "sql": "CREATE TYPE \"public\".\"ue_v2_committee_type_16edba474391\" AS ENUM ('bargaining', 'grievance', 'health_safety', 'political_action', 'equity', 'education', 'organizing', 'steward', 'executive', 'finance', 'communications', 'social', 'pension_benefits', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_compliance_alert_severity_f9093edb8079",
       "sql": "CREATE TYPE \"public\".\"ue_v2_compliance_alert_severity_f9093edb8079\" AS ENUM ('low', 'medium', 'high', 'critical');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_compliance_alert_type_719ad5777f64",
       "sql": "CREATE TYPE \"public\".\"ue_v2_compliance_alert_type_719ad5777f64\" AS ENUM ('contract_violation', 'safety_violation', 'dispatch_non_compliance', 'reporting_overdue', 'grievance_spike', 'dues_non_remittance');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_compliance_report_type_c886edc3ad2c",
       "sql": "CREATE TYPE \"public\".\"ue_v2_compliance_report_type_c886edc3ad2c\" AS ENUM ('quarterly_review', 'annual_audit', 'incident_report', 'dispatch_fulfillment', 'grievance_summary', 'safety_inspection');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_congress_membership_status_bb77ef6fab57",
       "sql": "CREATE TYPE \"public\".\"ue_v2_congress_membership_status_bb77ef6fab57\" AS ENUM ('active', 'suspended', 'expired', 'pending');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_consent_channel_342e8041f7cc",
       "sql": "CREATE TYPE \"public\".\"ue_v2_consent_channel_342e8041f7cc\" AS ENUM ('email', 'sms', 'push', 'phone', 'mail');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_consent_status_6b8078fc4f2a",
       "sql": "CREATE TYPE \"public\".\"ue_v2_consent_status_6b8078fc4f2a\" AS ENUM ('granted', 'denied', 'withdrawn', 'expired');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_consent_status_f412b4f38976",
       "sql": "CREATE TYPE \"public\".\"ue_v2_consent_status_f412b4f38976\" AS ENUM ('granted', 'denied', 'pending', 'revoked', 'expired');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_consent_type_70aaa7d5b9b6",
       "sql": "CREATE TYPE \"public\".\"ue_v2_consent_type_70aaa7d5b9b6\" AS ENUM ('essential', 'functional', 'analytics', 'marketing', 'personalization', 'third_party');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_contract_line_type_689516895b09",
       "sql": "CREATE TYPE \"public\".\"ue_v2_contract_line_type_689516895b09\" AS ENUM ('module_license', 'feature_access', 'usage_quota', 'seat_allocation', 'support_level', 'sla_commitment', 'custom');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_copilot_action_type_6308f8837abd",
       "sql": "CREATE TYPE \"public\".\"ue_v2_copilot_action_type_6308f8837abd\" AS ENUM ('timeline_summary', 'suggest_action', 'draft_response', 'explain_clause', 'risk_brief', 'custom_query');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_copilot_outcome_896be88d57c7",
       "sql": "CREATE TYPE \"public\".\"ue_v2_copilot_outcome_896be88d57c7\" AS ENUM ('accepted', 'edited', 'rejected', 'pending');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_correspondence_audit_event_6cba3cb2d002",
       "sql": "CREATE TYPE \"public\".\"ue_v2_correspondence_audit_event_6cba3cb2d002\" AS ENUM ('created', 'edited', 'submitted_for_review', 'review_requested', 'approved', 'revision_requested', 'signed', 'signature_affixed', 'dispatched', 'delivered', 'returned', 'cancelled', 'recipient_added', 'recipient_removed', 'attachment_added', 'attachment_removed', 'template_applied', 'reassigned', 'viewed');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_correspondence_priority_809451d43ca4",
       "sql": "CREATE TYPE \"public\".\"ue_v2_correspondence_priority_809451d43ca4\" AS ENUM ('low', 'normal', 'high', 'urgent');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_correspondence_status_0cbda4135726",
       "sql": "CREATE TYPE \"public\".\"ue_v2_correspondence_status_0cbda4135726\" AS ENUM ('draft', 'pending_review', 'approved', 'signed', 'dispatched', 'delivered', 'returned', 'cancelled');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_correspondence_type_299096570069",
       "sql": "CREATE TYPE \"public\".\"ue_v2_correspondence_type_299096570069\" AS ENUM ('letter', 'notice', 'memo', 'demand', 'response', 'proposal', 'agreement', 'report', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_cost_center_type_40378e409df2",
       "sql": "CREATE TYPE \"public\".\"ue_v2_cost_center_type_40378e409df2\" AS ENUM ('department', 'project', 'location', 'program', 'fund', 'grant', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_covered_org_role_751ca97bd538",
       "sql": "CREATE TYPE \"public\".\"ue_v2_covered_org_role_751ca97bd538\" AS ENUM ('local', 'division', 'region', 'employer');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_deadline_priority_f9093edb8079",
       "sql": "CREATE TYPE \"public\".\"ue_v2_deadline_priority_f9093edb8079\" AS ENUM ('low', 'medium', 'high', 'critical');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_deadline_status_6506f1252be3",
       "sql": "CREATE TYPE \"public\".\"ue_v2_deadline_status_6506f1252be3\" AS ENUM ('pending', 'completed', 'missed', 'extended', 'waived');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_decision_type_4146ee6f0e34",
       "sql": "CREATE TYPE \"public\".\"ue_v2_decision_type_4146ee6f0e34\" AS ENUM ('grievance', 'unfair_practice', 'certification', 'judicial_review', 'interpretation', 'scope_bargaining', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_digest_frequency_84c5cbe24b86",
       "sql": "CREATE TYPE \"public\".\"ue_v2_digest_frequency_84c5cbe24b86\" AS ENUM ('immediate', 'daily', 'weekly', 'never');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_dispatch_assignment_status_ee52a1dc846a",
       "sql": "CREATE TYPE \"public\".\"ue_v2_dispatch_assignment_status_ee52a1dc846a\" AS ENUM ('offered', 'accepted', 'declined', 'confirmed', 'completed', 'no_show');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_dispatch_request_status_fe72cb9ae174",
       "sql": "CREATE TYPE \"public\".\"ue_v2_dispatch_request_status_fe72cb9ae174\" AS ENUM ('open', 'partially_filled', 'filled', 'cancelled', 'expired');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_dispatch_rule_type_d0a8be4d9216",
       "sql": "CREATE TYPE \"public\".\"ue_v2_dispatch_rule_type_d0a8be4d9216\" AS ENUM ('seniority', 'availability', 'skills_match', 'rotation', 'geographic_proximity');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_document_grant_status_5fa55ab136cf",
       "sql": "CREATE TYPE \"public\".\"ue_v2_document_grant_status_5fa55ab136cf\" AS ENUM ('active', 'revoked', 'expired');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_document_linked_entity_type_66e4af9265dd",
       "sql": "CREATE TYPE \"public\".\"ue_v2_document_linked_entity_type_66e4af9265dd\" AS ENUM ('case', 'grievance', 'member', 'policy_library', 'template_library', 'collective_agreement', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_document_privacy_label_4576fed27fe8",
       "sql": "CREATE TYPE \"public\".\"ue_v2_document_privacy_label_4576fed27fe8\" AS ENUM ('public_internal', 'team_confidential', 'lro_confidential', 'privileged', 'case_restricted', 'highly_sensitive');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_document_record_status_ca6426ab16c5",
       "sql": "CREATE TYPE \"public\".\"ue_v2_document_record_status_ca6426ab16c5\" AS ENUM ('active', 'archived', 'deleted');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_document_version_status_322ea8e3270a",
       "sql": "CREATE TYPE \"public\".\"ue_v2_document_version_status_322ea8e3270a\" AS ENUM ('draft', 'pending_review', 'approved', 'rejected', 'superseded');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_employer_communication_status_52af62da404f",
       "sql": "CREATE TYPE \"public\".\"ue_v2_employer_communication_status_52af62da404f\" AS ENUM ('draft', 'sent', 'received', 'acknowledged');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_employer_communication_type_4583a7650bb5",
       "sql": "CREATE TYPE \"public\".\"ue_v2_employer_communication_type_4583a7650bb5\" AS ENUM ('email', 'phone', 'meeting', 'letter', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_employer_contact_role_30431899a8b6",
       "sql": "CREATE TYPE \"public\".\"ue_v2_employer_contact_role_30431899a8b6\" AS ENUM ('main', 'hr', 'labour_relations', 'legal', 'supervisor', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_employer_execution_artifact_type_b3bb04d8967f",
       "sql": "CREATE TYPE \"public\".\"ue_v2_employer_execution_artifact_type_b3bb04d8967f\" AS ENUM ('payroll_snapshot', 'payroll_trace', 'remittance_csv', 'remittance_json', 'summary', 'evidence_manifest', 'evidence_seal', 'replay_diff');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_employer_execution_compliance_blocking_5e31c5409a71",
       "sql": "CREATE TYPE \"public\".\"ue_v2_employer_execution_compliance_blocking_5e31c5409a71\" AS ENUM ('yes', 'no');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_employer_execution_compliance_severity_5200e1183003",
       "sql": "CREATE TYPE \"public\".\"ue_v2_employer_execution_compliance_severity_5200e1183003\" AS ENUM ('info', 'warning', 'error', 'critical');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_employer_execution_compliance_status_f04bc0efbb33",
       "sql": "CREATE TYPE \"public\".\"ue_v2_employer_execution_compliance_status_f04bc0efbb33\" AS ENUM ('open', 'acknowledged', 'resolved', 'waived');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_employer_execution_evidence_entity_typ_64b9b4905936",
       "sql": "CREATE TYPE \"public\".\"ue_v2_employer_execution_evidence_entity_typ_64b9b4905936\" AS ENUM ('payroll_run', 'remittance_run', 'replay', 'approval', 'adjustment_run');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_employer_execution_profile_status_d1ea69199b47",
       "sql": "CREATE TYPE \"public\".\"ue_v2_employer_execution_profile_status_d1ea69199b47\" AS ENUM ('draft', 'active', 'suspended', 'archived');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_employer_execution_replay_mode_18c5ac01c25c",
       "sql": "CREATE TYPE \"public\".\"ue_v2_employer_execution_replay_mode_18c5ac01c25c\" AS ENUM ('exact', 'simulated', 'new_engine');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_employer_payroll_run_status_edaec222594d",
       "sql": "CREATE TYPE \"public\".\"ue_v2_employer_payroll_run_status_edaec222594d\" AS ENUM ('draft', 'calculated', 'approved', 'posted', 'replayed', 'failed');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_employer_payroll_run_type_1e4b74dda277",
       "sql": "CREATE TYPE \"public\".\"ue_v2_employer_payroll_run_type_1e4b74dda277\" AS ENUM ('preview', 'official');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_employer_remittance_run_status_ab301f4cc9c5",
       "sql": "CREATE TYPE \"public\".\"ue_v2_employer_remittance_run_status_ab301f4cc9c5\" AS ENUM ('draft', 'generated', 'sealed', 'submitted', 'failed');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_employer_risk_band_27a3c5279304",
       "sql": "CREATE TYPE \"public\".\"ue_v2_employer_risk_band_27a3c5279304\" AS ENUM ('low', 'moderate', 'elevated', 'high', 'critical');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_employer_status_e0bc58538a24",
       "sql": "CREATE TYPE \"public\".\"ue_v2_employer_status_e0bc58538a24\" AS ENUM ('active', 'inactive', 'contract_expired', 'in_bargaining', 'dispute', 'archived');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_employer_timesheet_batch_status_b6e708037aa4",
       "sql": "CREATE TYPE \"public\".\"ue_v2_employer_timesheet_batch_status_b6e708037aa4\" AS ENUM ('uploaded', 'normalizing', 'validated', 'rejected', 'processed');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_employer_timesheet_entry_status_f161be08f8b9",
       "sql": "CREATE TYPE \"public\".\"ue_v2_employer_timesheet_entry_status_f161be08f8b9\" AS ENUM ('pending', 'valid', 'invalid', 'duplicate');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_employer_type_97bd2b1ba15b",
       "sql": "CREATE TYPE \"public\".\"ue_v2_employer_type_97bd2b1ba15b\" AS ENUM ('private', 'public', 'non_profit', 'crown_corporation', 'municipal', 'provincial', 'federal', 'educational', 'healthcare');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_employment_status_1bf563582133",
       "sql": "CREATE TYPE \"public\".\"ue_v2_employment_status_1bf563582133\" AS ENUM ('active', 'on_leave', 'layoff', 'suspended', 'terminated', 'retired', 'deceased');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_employment_status_6532f7f9c34d",
       "sql": "CREATE TYPE \"public\".\"ue_v2_employment_status_6532f7f9c34d\" AS ENUM ('active', 'inactive', 'on_leave', 'terminated', 'suspended');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_employment_type_0b9c35be6eec",
       "sql": "CREATE TYPE \"public\".\"ue_v2_employment_type_0b9c35be6eec\" AS ENUM ('full_time', 'part_time', 'casual', 'seasonal', 'temporary', 'contract', 'probationary');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_event_status_c259908811ef",
       "sql": "CREATE TYPE \"public\".\"ue_v2_event_status_c259908811ef\" AS ENUM ('scheduled', 'confirmed', 'cancelled', 'completed', 'no_show', 'rescheduled');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_event_type_c46aa7b157c9",
       "sql": "CREATE TYPE \"public\".\"ue_v2_event_type_c46aa7b157c9\" AS ENUM ('meeting', 'appointment', 'deadline', 'reminder', 'task', 'hearing', 'mediation', 'negotiation', 'training', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_exit_interview_complexity_tier_d51ac2494e0b",
       "sql": "CREATE TYPE \"public\".\"ue_v2_exit_interview_complexity_tier_d51ac2494e0b\" AS ENUM ('high', 'medium', 'low');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_exit_interview_event_type_eeb18e651b47",
       "sql": "CREATE TYPE \"public\".\"ue_v2_exit_interview_event_type_eeb18e651b47\" AS ENUM ('created', 'updated', 'submitted', 'reviewed', 'published', 'archived', 'viewed', 'searched', 'indexed', 'summarized', 'governance_updated', 'session_scheduled', 'session_completed', 'successor_assigned', 'successor_accepted', 'followup_scheduled', 'followup_completed', 'followup_overdue', 'manager_signed_off', 'rotation_triggered');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_exit_interview_indexing_status_7970023dfd5d",
       "sql": "CREATE TYPE \"public\".\"ue_v2_exit_interview_indexing_status_7970023dfd5d\" AS ENUM ('pending', 'indexing', 'indexed', 'failed', 'skipped');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_exit_interview_retirement_reason_06c6ed888ae7",
       "sql": "CREATE TYPE \"public\".\"ue_v2_exit_interview_retirement_reason_06c6ed888ae7\" AS ENUM ('retirement', 'career_change', 'health', 'relocation', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_exit_interview_role_467035ff83ae",
       "sql": "CREATE TYPE \"public\".\"ue_v2_exit_interview_role_467035ff83ae\" AS ENUM ('member', 'steward', 'chief_steward', 'officer', 'admin');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_exit_interview_sensitivity_0522f7b5ac56",
       "sql": "CREATE TYPE \"public\".\"ue_v2_exit_interview_sensitivity_0522f7b5ac56\" AS ENUM ('public_internal', 'restricted', 'privileged', 'legal_sensitive', 'executive_confidential');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_exit_interview_status_c1df80cba193",
       "sql": "CREATE TYPE \"public\".\"ue_v2_exit_interview_status_c1df80cba193\" AS ENUM ('draft', 'submitted', 'reviewed', 'published', 'handover_complete', 'archived');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_external_document_grant_status_5fa55ab136cf",
       "sql": "CREATE TYPE \"public\".\"ue_v2_external_document_grant_status_5fa55ab136cf\" AS ENUM ('active', 'revoked', 'expired');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_external_hris_provider_15ebf3035545",
       "sql": "CREATE TYPE \"public\".\"ue_v2_external_hris_provider_15ebf3035545\" AS ENUM ('WORKDAY', 'BAMBOOHR', 'ADP', 'CERIDIAN', 'UKG');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_external_matter_grant_status_5fa55ab136cf",
       "sql": "CREATE TYPE \"public\".\"ue_v2_external_matter_grant_status_5fa55ab136cf\" AS ENUM ('active', 'revoked', 'expired');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_federation_type_a10ff57c0351",
       "sql": "CREATE TYPE \"public\".\"ue_v2_federation_type_a10ff57c0351\" AS ENUM ('provincial', 'regional', 'sectoral', 'international');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_fee_adjustment_type_2b3928e21636",
       "sql": "CREATE TYPE \"public\".\"ue_v2_fee_adjustment_type_2b3928e21636\" AS ENUM ('reversal', 'partial_reversal', 'waiver', 'correction', 'dispute_credit');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_fee_event_status_1019564f6920",
       "sql": "CREATE TYPE \"public\".\"ue_v2_fee_event_status_1019564f6920\" AS ENUM ('captured', 'reversed', 'settled', 'disputed', 'waived');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_fee_model_b4232edac3e4",
       "sql": "CREATE TYPE \"public\".\"ue_v2_fee_model_b4232edac3e4\" AS ENUM ('percentage', 'flat', 'hybrid', 'waived', 'subsidized');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_fee_rule_status_bc55bcc1e989",
       "sql": "CREATE TYPE \"public\".\"ue_v2_fee_rule_status_bc55bcc1e989\" AS ENUM ('active', 'inactive', 'expired');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_gdpr_request_status_febccf522cde",
       "sql": "CREATE TYPE \"public\".\"ue_v2_gdpr_request_status_febccf522cde\" AS ENUM ('pending', 'in_progress', 'completed', 'rejected', 'cancelled');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_gdpr_request_type_3a7367f01d35",
       "sql": "CREATE TYPE \"public\".\"ue_v2_gdpr_request_type_3a7367f01d35\" AS ENUM ('access', 'rectification', 'erasure', 'restriction', 'portability', 'objection');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_grievance_event_type_9c0132be3387",
       "sql": "CREATE TYPE \"public\".\"ue_v2_grievance_event_type_9c0132be3387\" AS ENUM ('created', 'status_changed', 'assigned', 'reassigned', 'note_added', 'document_uploaded', 'escalated', 'deadline_set', 'deadline_extended', 'meeting_scheduled', 'response_received', 'closed', 'converted_to_case', 'priority_overridden', 'intake_submitted');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_grievance_priority_138cbe6f34c3",
       "sql": "CREATE TYPE \"public\".\"ue_v2_grievance_priority_138cbe6f34c3\" AS ENUM ('low', 'medium', 'high', 'urgent');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_grievance_status_7543242f567f",
       "sql": "CREATE TYPE \"public\".\"ue_v2_grievance_status_7543242f567f\" AS ENUM ('draft', 'new', 'filed', 'acknowledged', 'investigating', 'response_due', 'response_received', 'escalated', 'mediation', 'arbitration', 'settled', 'withdrawn', 'denied', 'closed', 'converted', 'closed_no_case');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_grievance_step_39bd5c2d9f57",
       "sql": "CREATE TYPE \"public\".\"ue_v2_grievance_step_39bd5c2d9f57\" AS ENUM ('step_1', 'step_2', 'step_3', 'final', 'arbitration');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_grievance_type_c1f9848dd3c1",
       "sql": "CREATE TYPE \"public\".\"ue_v2_grievance_type_c1f9848dd3c1\" AS ENUM ('individual', 'group', 'policy', 'contract', 'harassment', 'discrimination', 'safety', 'seniority', 'discipline', 'termination', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_hazard_category_19ac84a14590",
       "sql": "CREATE TYPE \"public\".\"ue_v2_hazard_category_19ac84a14590\" AS ENUM ('biological', 'chemical', 'ergonomic', 'physical', 'psychosocial', 'safety', 'environmental', 'electrical', 'fire', 'confined_space', 'working_at_heights', 'machinery', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_hazard_level_033157f99111",
       "sql": "CREATE TYPE \"public\".\"ue_v2_hazard_level_033157f99111\" AS ENUM ('low', 'moderate', 'high', 'critical', 'extreme');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_incident_severity_f914f94e8626",
       "sql": "CREATE TYPE \"public\".\"ue_v2_incident_severity_f914f94e8626\" AS ENUM ('near_miss', 'minor', 'moderate', 'serious', 'critical', 'fatal');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_incident_type_8bd843236ae2",
       "sql": "CREATE TYPE \"public\".\"ue_v2_incident_type_8bd843236ae2\" AS ENUM ('injury', 'near_miss', 'property_damage', 'environmental', 'vehicle', 'ergonomic', 'exposure', 'occupational_illness', 'fire', 'electrical', 'fall', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_injury_nature_96e3c724d826",
       "sql": "CREATE TYPE \"public\".\"ue_v2_injury_nature_96e3c724d826\" AS ENUM ('cut', 'laceration', 'puncture', 'bruise', 'contusion', 'fracture', 'sprain', 'strain', 'dislocation', 'amputation', 'burn', 'chemical_burn', 'concussion', 'crushing', 'electric_shock', 'exposure', 'hearing_loss', 'infection', 'inflammation', 'poisoning', 'respiratory', 'multiple', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_insight_report_type_019cbc9e1abf",
       "sql": "CREATE TYPE \"public\".\"ue_v2_insight_report_type_019cbc9e1abf\" AS ENUM ('trend_forecast', 'employer_hotspots', 'steward_capacity', 'arbitration_escalation', 'executive_summary');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_insight_timeframe_7eee714b3dda",
       "sql": "CREATE TYPE \"public\".\"ue_v2_insight_timeframe_7eee714b3dda\" AS ENUM ('30d', '60d', '90d', '6m', '12m');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_inspection_status_bb7b02553845",
       "sql": "CREATE TYPE \"public\".\"ue_v2_inspection_status_bb7b02553845\" AS ENUM ('scheduled', 'in_progress', 'completed', 'requires_followup', 'followup_complete', 'cancelled', 'overdue');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_inspection_type_d24753054bae",
       "sql": "CREATE TYPE \"public\".\"ue_v2_inspection_type_d24753054bae\" AS ENUM ('routine', 'comprehensive', 'targeted', 'post_incident', 'regulatory', 'pre_operational', 'contractor', 'joint_committee', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_integration_provider_897a0106735a",
       "sql": "CREATE TYPE \"public\".\"ue_v2_integration_provider_897a0106735a\" AS ENUM ('workday', 'bamboohr', 'adp', 'ceridian_dayforce', 'ukg_pro', 'quickbooks', 'xero', 'sage_intacct', 'freshbooks', 'wave', 'sunlife', 'manulife', 'blue_cross', 'green_shield', 'canada_life', 'otpp', 'cpp_qpp', 'provincial_pension', 'linkedin_learning', 'udemy', 'coursera', 'slack', 'microsoft_teams', 'sharepoint', 'google_drive', 'dropbox', 'custom');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_integration_type_2edff81af3c2",
       "sql": "CREATE TYPE \"public\".\"ue_v2_integration_type_2edff81af3c2\" AS ENUM ('hris', 'accounting', 'insurance', 'pension', 'lms', 'communication', 'document_management', 'calendar', 'social_media', 'payment');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_knowledge_document_type_359ea09eb0fe",
       "sql": "CREATE TYPE \"public\".\"ue_v2_knowledge_document_type_359ea09eb0fe\" AS ENUM ('collective_agreement', 'union_policy', 'labor_law', 'precedent', 'faq', 'guide', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_labour_sector_25a51f478752",
       "sql": "CREATE TYPE \"public\".\"ue_v2_labour_sector_25a51f478752\" AS ENUM ('healthcare', 'education', 'public_service', 'trades', 'manufacturing', 'transportation', 'retail', 'hospitality', 'technology', 'construction', 'utilities', 'telecommunications', 'financial_services', 'agriculture', 'arts_culture', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_ledger_event_type_d46f352c3593",
       "sql": "CREATE TYPE \"public\".\"ue_v2_ledger_event_type_d46f352c3593\" AS ENUM ('invoice_generated', 'payment_received', 'allocation_run', 'adjustment_posted', 'credit_applied', 'subsidy_applied', 'writeoff_posted', 'period_closed', 'reversal', 'fee_captured', 'settlement_closed');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_ledger_source_type_c704a5e44bc3",
       "sql": "CREATE TYPE \"public\".\"ue_v2_ledger_source_type_c704a5e44bc3\" AS ENUM ('subscription', 'invoice', 'payment', 'adjustment', 'allocation', 'manual', 'system', 'transaction_fee', 'settlement_batch');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_membership_7dc0125f479f",
       "sql": "CREATE TYPE \"public\".\"ue_v2_membership_7dc0125f479f\" AS ENUM ('free', 'pro');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_message_delivery_status_45a4a7b2385b",
       "sql": "CREATE TYPE \"public\".\"ue_v2_message_delivery_status_45a4a7b2385b\" AS ENUM ('queued', 'sent', 'delivered', 'bounced', 'failed', 'opened', 'clicked', 'unsubscribed', 'complained');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_message_role_689b0e1e049a",
       "sql": "CREATE TYPE \"public\".\"ue_v2_message_role_689b0e1e049a\" AS ENUM ('user', 'assistant', 'system', 'function');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_message_status_4eb4f8e85339",
       "sql": "CREATE TYPE \"public\".\"ue_v2_message_status_4eb4f8e85339\" AS ENUM ('sent', 'delivered', 'read');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_message_type_6d2983d1bad5",
       "sql": "CREATE TYPE \"public\".\"ue_v2_message_type_6d2983d1bad5\" AS ENUM ('text', 'file', 'system');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_movement_trend_category_6141a9b229c5",
       "sql": "CREATE TYPE \"public\".\"ue_v2_movement_trend_category_6141a9b229c5\" AS ENUM ('grievance-type', 'resolution-pattern', 'systemic-issue', 'sector-trend', 'jurisdiction-pattern');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_negotiation_status_0dc5c41df14c",
       "sql": "CREATE TYPE \"public\".\"ue_v2_negotiation_status_0dc5c41df14c\" AS ENUM ('scheduled', 'active', 'impasse', 'conciliation', 'tentative', 'ratified', 'rejected', 'strike_lockout', 'completed', 'abandoned');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_notification_channel_08ad10609930",
       "sql": "CREATE TYPE \"public\".\"ue_v2_notification_channel_08ad10609930\" AS ENUM ('email', 'sms', 'push', 'in-app', 'multi');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_notification_priority_809451d43ca4",
       "sql": "CREATE TYPE \"public\".\"ue_v2_notification_priority_809451d43ca4\" AS ENUM ('low', 'normal', 'high', 'urgent');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_notification_queue_status_1e82395d057e",
       "sql": "CREATE TYPE \"public\".\"ue_v2_notification_queue_status_1e82395d057e\" AS ENUM ('pending', 'processing', 'completed', 'failed', 'retrying');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_notification_schedule_status_77a89f61ef31",
       "sql": "CREATE TYPE \"public\".\"ue_v2_notification_schedule_status_77a89f61ef31\" AS ENUM ('scheduled', 'sent', 'cancelled', 'failed');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_notification_status_8e912ec1fd5b",
       "sql": "CREATE TYPE \"public\".\"ue_v2_notification_status_8e912ec1fd5b\" AS ENUM ('sent', 'failed', 'partial', 'pending');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_notification_template_status_b3924e20b4fa",
       "sql": "CREATE TYPE \"public\".\"ue_v2_notification_template_status_b3924e20b4fa\" AS ENUM ('active', 'inactive', 'draft', 'archived');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_notification_template_type_d0df483282ac",
       "sql": "CREATE TYPE \"public\".\"ue_v2_notification_template_type_d0df483282ac\" AS ENUM ('payment', 'dues', 'strike', 'voting', 'certification', 'general', 'system');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_notification_type_3a0adf3d7ffe",
       "sql": "CREATE TYPE \"public\".\"ue_v2_notification_type_3a0adf3d7ffe\" AS ENUM ('payment_confirmation', 'payment_failed', 'payment_reminder', 'donation_received', 'stipend_approved', 'stipend_disbursed', 'low_balance_alert', 'arrears_warning', 'strike_announcement', 'picket_reminder', 'claim_update', 'document_update', 'deadline_alert', 'system_announcement', 'security_alert', 'general');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_org_entitlement_status_500c7df412e8",
       "sql": "CREATE TYPE \"public\".\"ue_v2_org_entitlement_status_500c7df412e8\" AS ENUM ('active', 'suspended', 'expired', 'revoked');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_organization_relationship_type_3fdb4bea1aeb",
       "sql": "CREATE TYPE \"public\".\"ue_v2_organization_relationship_type_3fdb4bea1aeb\" AS ENUM ('affiliate', 'federation', 'local', 'chapter', 'region', 'district', 'joint_council', 'merged_from', 'split_from');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_organization_type_d525ceac41fc",
       "sql": "CREATE TYPE \"public\".\"ue_v2_organization_type_d525ceac41fc\" AS ENUM ('platform', 'congress', 'federation', 'union', 'local', 'region', 'district');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_outcome_c250a5260b4b",
       "sql": "CREATE TYPE \"public\".\"ue_v2_outcome_c250a5260b4b\" AS ENUM ('grievance_upheld', 'grievance_denied', 'partial_success', 'dismissed', 'withdrawn', 'settled');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_pay_equity_status_7c83c0dd4e4b",
       "sql": "CREATE TYPE \"public\".\"ue_v2_pay_equity_status_7c83c0dd4e4b\" AS ENUM ('not_started', 'committee_formed', 'evaluation_in_progress', 'adjustments_calculated', 'results_posted', 'adjustments_paid', 'maintenance_due', 'maintenance_completed', 'contested');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_pay_frequency_5b5b218cbdf2",
       "sql": "CREATE TYPE \"public\".\"ue_v2_pay_frequency_5b5b218cbdf2\" AS ENUM ('hourly', 'weekly', 'bi_weekly', 'semi_monthly', 'monthly', 'annual', 'per_diem');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_payment_method_b6c08aa4216c",
       "sql": "CREATE TYPE \"public\".\"ue_v2_payment_method_b6c08aa4216c\" AS ENUM ('stripe', 'bank_transfer', 'check', 'cash', 'direct_debit', 'payroll_deduction', 'ewallet');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_payment_processor_1f16a2b916c6",
       "sql": "CREATE TYPE \"public\".\"ue_v2_payment_processor_1f16a2b916c6\" AS ENUM ('stripe', 'whop', 'paypal', 'square', 'manual');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_payment_provider_5a9d086f37c3",
       "sql": "CREATE TYPE \"public\".\"ue_v2_payment_provider_5a9d086f37c3\" AS ENUM ('stripe', 'whop');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_payment_status_4c4f3a1674a3",
       "sql": "CREATE TYPE \"public\".\"ue_v2_payment_status_4c4f3a1674a3\" AS ENUM ('pending', 'processing', 'completed', 'failed', 'refunded', 'disputed', 'unmatched', 'cancelled');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_payment_type_4a260b0f3401",
       "sql": "CREATE TYPE \"public\".\"ue_v2_payment_type_4a260b0f3401\" AS ENUM ('dues', 'strike_fund', 'subscription', 'stipend', 'honorarium', 'rebate', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_pilot_status_8064b3be372b",
       "sql": "CREATE TYPE \"public\".\"ue_v2_pilot_status_8064b3be372b\" AS ENUM ('submitted', 'review', 'approved', 'active', 'completed', 'declined');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_platform_cost_type_c60e561bf055",
       "sql": "CREATE TYPE \"public\".\"ue_v2_platform_cost_type_c60e561bf055\" AS ENUM ('base_subscription', 'local_fee', 'seat_fee', 'module_fee', 'usage_fee', 'onboarding_fee', 'support_fee', 'transaction_fee', 'settlement', 'adjustment', 'credit', 'subsidy', 'writeoff');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_platform_invoice_status_0ce4d40e5c1f",
       "sql": "CREATE TYPE \"public\".\"ue_v2_platform_invoice_status_0ce4d40e5c1f\" AS ENUM ('draft', 'issued', 'paid', 'partially_paid', 'overdue', 'void', 'written_off');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_platform_payment_status_2aa2c951e19b",
       "sql": "CREATE TYPE \"public\".\"ue_v2_platform_payment_status_2aa2c951e19b\" AS ENUM ('pending', 'processing', 'completed', 'failed', 'refunded');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_ppe_status_c248de498ae3",
       "sql": "CREATE TYPE \"public\".\"ue_v2_ppe_status_c248de498ae3\" AS ENUM ('in_stock', 'issued', 'in_use', 'returned', 'damaged', 'expired', 'disposed', 'under_inspection');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_ppe_type_22a90e2cd86b",
       "sql": "CREATE TYPE \"public\".\"ue_v2_ppe_type_22a90e2cd86b\" AS ENUM ('hard_hat', 'safety_glasses', 'face_shield', 'hearing_protection', 'respirator', 'dust_mask', 'safety_gloves', 'chemical_gloves', 'safety_boots', 'high_vis_vest', 'fall_protection', 'welding_helmet', 'protective_clothing', 'coveralls', 'apron', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_precedent_value_d51ac2494e0b",
       "sql": "CREATE TYPE \"public\".\"ue_v2_precedent_value_d51ac2494e0b\" AS ENUM ('high', 'medium', 'low');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_preventive_withdrawal_reason_83afedd7b2c2",
       "sql": "CREATE TYPE \"public\".\"ue_v2_preventive_withdrawal_reason_83afedd7b2c2\" AS ENUM ('pregnancy', 'breastfeeding', 'hazardous_exposure');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_pricing_model_f851fedcccd7",
       "sql": "CREATE TYPE \"public\".\"ue_v2_pricing_model_f851fedcccd7\" AS ENUM ('flat', 'per_local', 'per_seat', 'per_module', 'tiered', 'hybrid');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_processing_purpose_fa2d46d047f3",
       "sql": "CREATE TYPE \"public\".\"ue_v2_processing_purpose_fa2d46d047f3\" AS ENUM ('service_delivery', 'legal_compliance', 'contract_performance', 'legitimate_interest', 'consent', 'vital_interest');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_program_status_256f173b02ea",
       "sql": "CREATE TYPE \"public\".\"ue_v2_program_status_256f173b02ea\" AS ENUM ('draft', 'active', 'archived');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_proposal_status_e5d557412372",
       "sql": "CREATE TYPE \"public\".\"ue_v2_proposal_status_e5d557412372\" AS ENUM ('draft', 'submitted', 'under_review', 'accepted', 'rejected', 'counter_offered', 'withdrawn', 'superseded');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_proposal_type_db574f013a9f",
       "sql": "CREATE TYPE \"public\".\"ue_v2_proposal_type_db574f013a9f\" AS ENUM ('union_demand', 'management_offer', 'joint_proposal', 'mediator_proposal');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_push_notification_status_d5ab9b3d5230",
       "sql": "CREATE TYPE \"public\".\"ue_v2_push_notification_status_d5ab9b3d5230\" AS ENUM ('draft', 'scheduled', 'sending', 'sent', 'failed', 'cancelled');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_push_platform_404fc7341420",
       "sql": "CREATE TYPE \"public\".\"ue_v2_push_platform_404fc7341420\" AS ENUM ('ios', 'android', 'web');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_push_priority_809451d43ca4",
       "sql": "CREATE TYPE \"public\".\"ue_v2_push_priority_809451d43ca4\" AS ENUM ('low', 'normal', 'high', 'urgent');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_reconciliation_exception_status_394951fa91d7",
       "sql": "CREATE TYPE \"public\".\"ue_v2_reconciliation_exception_status_394951fa91d7\" AS ENUM ('open', 'under_review', 'resolved', 'written_off');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_reconciliation_exception_type_1b83ebac9de4",
       "sql": "CREATE TYPE \"public\".\"ue_v2_reconciliation_exception_type_1b83ebac9de4\" AS ENUM ('unmatched_payment', 'unmatched_invoice', 'amount_discrepancy', 'duplicate_payment', 'missing_fee_event', 'orphaned_refund');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_reconciliation_match_type_e77a5388bb32",
       "sql": "CREATE TYPE \"public\".\"ue_v2_reconciliation_match_type_e77a5388bb32\" AS ENUM ('invoice_payment', 'fee_settlement', 'refund_reversal', 'adjustment_credit');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_reconciliation_run_status_7205d73f455c",
       "sql": "CREATE TYPE \"public\".\"ue_v2_reconciliation_run_status_7205d73f455c\" AS ENUM ('running', 'completed', 'failed');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_reconciliation_status_ba49b56ac40f",
       "sql": "CREATE TYPE \"public\".\"ue_v2_reconciliation_status_ba49b56ac40f\" AS ENUM ('unreconciled', 'pending_review', 'reconciled', 'orphaned', 'disputed');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_redemption_provider_fb8769fe2792",
       "sql": "CREATE TYPE \"public\".\"ue_v2_redemption_provider_fb8769fe2792\" AS ENUM ('shopify');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_redemption_status_2e1fa0206416",
       "sql": "CREATE TYPE \"public\".\"ue_v2_redemption_status_2e1fa0206416\" AS ENUM ('initiated', 'pending_payment', 'ordered', 'fulfilled', 'cancelled', 'refunded');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_report_category_d92716af1be3",
       "sql": "CREATE TYPE \"public\".\"ue_v2_report_category_d92716af1be3\" AS ENUM ('claims', 'members', 'financial', 'compliance', 'performance', 'custom');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_report_type_34d0f3dacbee",
       "sql": "CREATE TYPE \"public\".\"ue_v2_report_type_34d0f3dacbee\" AS ENUM ('custom', 'template', 'system', 'scheduled');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_representation_authority_scope_0a9385c57d5e",
       "sql": "CREATE TYPE \"public\".\"ue_v2_representation_authority_scope_0a9385c57d5e\" AS ENUM ('grievance', 'wcb_claim');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_representation_authority_status_85fb00acbd0c",
       "sql": "CREATE TYPE \"public\".\"ue_v2_representation_authority_status_85fb00acbd0c\" AS ENUM ('pending', 'active', 'revoked', 'expired', 'superseded');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_right_of_refusal_outcome_276f5ea7bb4f",
       "sql": "CREATE TYPE \"public\".\"ue_v2_right_of_refusal_outcome_276f5ea7bb4f\" AS ENUM ('danger_confirmed', 'danger_not_confirmed', 'partial_correction', 'referred_to_cnesst', 'pending');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_room_status_307855c1027d",
       "sql": "CREATE TYPE \"public\".\"ue_v2_room_status_307855c1027d\" AS ENUM ('available', 'booked', 'maintenance', 'unavailable');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_settlement_batch_status_34597c753aaf",
       "sql": "CREATE TYPE \"public\".\"ue_v2_settlement_batch_status_34597c753aaf\" AS ENUM ('open', 'closed', 'reconciled');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_settlement_status_cb587a4c2400",
       "sql": "CREATE TYPE \"public\".\"ue_v2_settlement_status_cb587a4c2400\" AS ENUM ('proposed', 'under_review', 'accepted', 'rejected', 'finalized');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_settlement_type_5625c95c1599",
       "sql": "CREATE TYPE \"public\".\"ue_v2_settlement_type_5625c95c1599\" AS ENUM ('monetary', 'non_monetary', 'policy_change', ' reinstatement', 'apology', 'training', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_shift_type_4b76bfd332ee",
       "sql": "CREATE TYPE \"public\".\"ue_v2_shift_type_4b76bfd332ee\" AS ENUM ('day', 'evening', 'night', 'rotating', 'split', 'on_call');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_signature_document_status_5bd936826ed3",
       "sql": "CREATE TYPE \"public\".\"ue_v2_signature_document_status_5bd936826ed3\" AS ENUM ('draft', 'sent', 'delivered', 'viewed', 'signed', 'completed', 'declined', 'voided', 'expired');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_signature_provider_a870c1dbbfb9",
       "sql": "CREATE TYPE \"public\".\"ue_v2_signature_provider_a870c1dbbfb9\" AS ENUM ('docusign', 'hellosign', 'adobe_sign', 'pandadoc', 'internal');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_signature_source_da3528f627c9",
       "sql": "CREATE TYPE \"public\".\"ue_v2_signature_source_da3528f627c9\" AS ENUM ('drawn', 'uploaded', 'typed');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_signature_type_5a9d45985417",
       "sql": "CREATE TYPE \"public\".\"ue_v2_signature_type_5a9d45985417\" AS ENUM ('electronic', 'digital', 'wet', 'clickwrap');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_signer_status_52af48997015",
       "sql": "CREATE TYPE \"public\".\"ue_v2_signer_status_52af48997015\" AS ENUM ('pending', 'sent', 'delivered', 'viewed', 'signed', 'declined', 'authentication_failed', 'expired');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_social_account_status_e7568b7effcb",
       "sql": "CREATE TYPE \"public\".\"ue_v2_social_account_status_e7568b7effcb\" AS ENUM ('active', 'expired', 'disconnected', 'rate_limited', 'suspended');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_social_platform_d7c4c11cc182",
       "sql": "CREATE TYPE \"public\".\"ue_v2_social_platform_d7c4c11cc182\" AS ENUM ('facebook', 'twitter', 'instagram', 'linkedin', 'youtube', 'tiktok');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_social_post_status_a114048b0045",
       "sql": "CREATE TYPE \"public\".\"ue_v2_social_post_status_a114048b0045\" AS ENUM ('draft', 'scheduled', 'published', 'failed', 'deleted');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_social_post_type_8679e6f10396",
       "sql": "CREATE TYPE \"public\".\"ue_v2_social_post_type_8679e6f10396\" AS ENUM ('text', 'image', 'video', 'link', 'carousel', 'story', 'reel');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_steward_type_00be12ffa910",
       "sql": "CREATE TYPE \"public\".\"ue_v2_steward_type_00be12ffa910\" AS ENUM ('chief_steward', 'steward', 'alternate_steward', 'health_safety_rep');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_strategic_goal_category_baa188972b13",
       "sql": "CREATE TYPE \"public\".\"ue_v2_strategic_goal_category_baa188972b13\" AS ENUM ('membership', 'financial', 'advocacy', 'operations', 'education', 'organizing');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_strategic_goal_status_e31ad2cbe6de",
       "sql": "CREATE TYPE \"public\".\"ue_v2_strategic_goal_status_e31ad2cbe6de\" AS ENUM ('on-track', 'at-risk', 'delayed', 'completed', 'cancelled');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_subscription_lifecycle_event_f304dcb57c4a",
       "sql": "CREATE TYPE \"public\".\"ue_v2_subscription_lifecycle_event_f304dcb57c4a\" AS ENUM ('created', 'activated', 'trial_started', 'trial_ending_soon', 'trial_expired', 'trial_converted', 'upgraded', 'downgraded', 'paused', 'resumed', 'payment_failed', 'payment_retried', 'payment_recovered', 'dunning_started', 'dunning_escalated', 'dunning_resolved', 'cancelled', 'expired', 'reactivated', 'renewed');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_subscription_status_848ffca23c13",
       "sql": "CREATE TYPE \"public\".\"ue_v2_subscription_status_848ffca23c13\" AS ENUM ('active', 'trialing', 'past_due', 'cancelled', 'paused');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_sync_status_4296504652a0",
       "sql": "CREATE TYPE \"public\".\"ue_v2_sync_status_4296504652a0\" AS ENUM ('idle', 'pending', 'running', 'success', 'failed', 'partial', 'cancelled');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_sync_status_5d53d9c5196c",
       "sql": "CREATE TYPE \"public\".\"ue_v2_sync_status_5d53d9c5196c\" AS ENUM ('synced', 'pending', 'failed', 'disconnected');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_sync_type_3ce4ec8d7983",
       "sql": "CREATE TYPE \"public\".\"ue_v2_sync_type_3ce4ec8d7983\" AS ENUM ('full', 'incremental', 'real_time');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_task_priority_138cbe6f34c3",
       "sql": "CREATE TYPE \"public\".\"ue_v2_task_priority_138cbe6f34c3\" AS ENUM ('low', 'medium', 'high', 'urgent');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_task_status_c7d3b3058a04",
       "sql": "CREATE TYPE \"public\".\"ue_v2_task_status_c7d3b3058a04\" AS ENUM ('pending', 'in_progress', 'completed', 'cancelled', 'blocked');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_testimonial_type_456f2c68695c",
       "sql": "CREATE TYPE \"public\".\"ue_v2_testimonial_type_456f2c68695c\" AS ENUM ('organizer', 'member', 'executive', 'partner');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_ticket_category_3eb432a37d48",
       "sql": "CREATE TYPE \"public\".\"ue_v2_ticket_category_3eb432a37d48\" AS ENUM ('bug_report', 'feature_request', 'technical_support', 'account_issue', 'billing_question', 'data_issue', 'performance', 'security_concern', 'training_request', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_ticket_priority_0a0ddc5980f6",
       "sql": "CREATE TYPE \"public\".\"ue_v2_ticket_priority_0a0ddc5980f6\" AS ENUM ('low', 'medium', 'high', 'urgent', 'critical');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_ticket_source_1b2ad7a93510",
       "sql": "CREATE TYPE \"public\".\"ue_v2_ticket_source_1b2ad7a93510\" AS ENUM ('email', 'web_form', 'phone', 'chat', 'internal', 'api');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_ticket_status_114e1ff20b6c",
       "sql": "CREATE TYPE \"public\".\"ue_v2_ticket_status_114e1ff20b6c\" AS ENUM ('open', 'in_progress', 'waiting_customer', 'waiting_internal', 'resolved', 'closed', 'cancelled');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_training_status_99ca853ce050",
       "sql": "CREATE TYPE \"public\".\"ue_v2_training_status_99ca853ce050\" AS ENUM ('scheduled', 'in_progress', 'completed', 'failed', 'expired', 'renewed', 'cancelled');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_transition_trigger_type_762b7b25c1b1",
       "sql": "CREATE TYPE \"public\".\"ue_v2_transition_trigger_type_762b7b25c1b1\" AS ENUM ('manual', 'automatic', 'deadline', 'approval', 'rejection');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_tribunal_type_2806b91a01a4",
       "sql": "CREATE TYPE \"public\".\"ue_v2_tribunal_type_2806b91a01a4\" AS ENUM ('fpslreb', 'provincial_labour_board', 'private_arbitrator', 'court_federal', 'court_provincial', 'other');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_unit_status_587bb8eefa14",
       "sql": "CREATE TYPE \"public\".\"ue_v2_unit_status_587bb8eefa14\" AS ENUM ('active', 'under_certification', 'decertified', 'merged', 'inactive', 'archived');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_unit_type_6f50b85c0e9a",
       "sql": "CREATE TYPE \"public\".\"ue_v2_unit_type_6f50b85c0e9a\" AS ENUM ('full_time', 'part_time', 'casual', 'mixed', 'craft', 'industrial', 'professional');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_visibility_scope_433e9030198c",
       "sql": "CREATE TYPE \"public\".\"ue_v2_visibility_scope_433e9030198c\" AS ENUM ('member', 'staff', 'admin', 'system');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_wcb_claim_status_acfaac412bea",
       "sql": "CREATE TYPE \"public\".\"ue_v2_wcb_claim_status_acfaac412bea\" AS ENUM ('draft', 'submitted', 'accepted', 'denied', 'under_review', 'appealed', 'closed');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_wcb_claim_type_2ca6fca1ee38",
       "sql": "CREATE TYPE \"public\".\"ue_v2_wcb_claim_type_2ca6fca1ee38\" AS ENUM ('workplace_injury', 'occupational_disease', 'mental_health', 'repetitive_strain', 'fatality');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_wcb_jurisdiction_832a7aa77ba9",
       "sql": "CREATE TYPE \"public\".\"ue_v2_wcb_jurisdiction_832a7aa77ba9\" AS ENUM ('federal', 'ON', 'BC', 'AB', 'SK', 'MB', 'NB', 'NS', 'PE', 'NL', 'QC', 'YT', 'NT', 'NU');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_wcb_return_to_work_status_cca383e9f4c6",
       "sql": "CREATE TYPE \"public\".\"ue_v2_wcb_return_to_work_status_cca383e9f4c6\" AS ENUM ('not_applicable', 'modified_duties', 'gradual_return', 'full_return', 'permanent_disability');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_webhook_provider_a28c2615a916",
       "sql": "CREATE TYPE \"public\".\"ue_v2_webhook_provider_a28c2615a916\" AS ENUM ('shopify', 'paypal');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "CURRENT_ENUM:public.ue_v2_worksite_status_0d0d424d2ff5",
       "sql": "CREATE TYPE \"public\".\"ue_v2_worksite_status_0d0d424d2ff5\" AS ENUM ('active', 'temporarily_closed', 'permanently_closed', 'seasonal', 'archived');",
       "source": "current-application-schema",
-      "sourceDigest": "88a969a030efa483bdadf8c676ee0ee81105548f57b20bb61675587f699703c5"
+      "sourceDigest": "4389fd46dc9444f2d669ee5445fa9410bddc22976af2c508a60dfe51f9066608"
     },
     {
       "canonicalId": "DJANGO_CURRENT:ab_test_assignments:0",
@@ -186405,235 +186405,235 @@
       "canonicalId": "CURRENT_DECLARATION:public.voter_eligibility:0",
       "sql": "ALTER TABLE \"voter_eligibility\" ALTER COLUMN \"id\" SET DEFAULT gen_random_uuid();",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voter_eligibility:1",
       "sql": "ALTER TABLE \"voter_eligibility\" ALTER COLUMN \"voting_weight\" SET DEFAULT '1.0';",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voter_eligibility:2",
       "sql": "ALTER TABLE \"voter_eligibility\" ALTER COLUMN \"can_delegate\" SET DEFAULT false;",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voter_eligibility:3",
       "sql": "ALTER TABLE \"voter_eligibility\" ALTER COLUMN \"verification_status\" SET DEFAULT 'pending';",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voter_eligibility:4",
       "sql": "ALTER TABLE \"voter_eligibility\" ALTER COLUMN \"voter_metadata\" SET DEFAULT '{}'::jsonb;",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voter_eligibility:5",
       "sql": "ALTER TABLE \"voter_eligibility\" ALTER COLUMN \"created_at\" SET DEFAULT now();",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voter_eligibility:6",
       "sql": "ALTER TABLE \"voter_eligibility\" ALTER COLUMN \"updated_at\" SET DEFAULT now();",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voter_eligibility:7",
       "sql": "ALTER TABLE \"voter_eligibility\" ADD CONSTRAINT \"voter_eligibility_member_id_organization_members_id_fk\" FOREIGN KEY (\"member_id\") REFERENCES \"public\".\"organization_members\"(\"id\") ON DELETE cascade ON UPDATE no action;",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voter_eligibility:8",
       "sql": "ALTER TABLE \"voter_eligibility\" ADD CONSTRAINT \"valid_verification_status\" CHECK (\"voter_eligibility\".\"verification_status\" IN ('pending', 'verified', 'rejected'));",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.votes:0",
       "sql": "ALTER TABLE \"votes\" ALTER COLUMN \"id\" SET DEFAULT gen_random_uuid();",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.votes:1",
       "sql": "ALTER TABLE \"votes\" ALTER COLUMN \"cast_at\" SET DEFAULT now();",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.votes:2",
       "sql": "ALTER TABLE \"votes\" ALTER COLUMN \"is_anonymous\" SET DEFAULT true;",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.votes:3",
       "sql": "ALTER TABLE \"votes\" ALTER COLUMN \"voter_type\" SET DEFAULT 'member';",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.votes:4",
       "sql": "ALTER TABLE \"votes\" ALTER COLUMN \"voter_metadata\" SET DEFAULT '{}'::jsonb;",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.votes:5",
       "sql": "ALTER TABLE \"votes\" ADD CONSTRAINT \"votes_option_id_voting_options_id_fk\" FOREIGN KEY (\"option_id\") REFERENCES \"public\".\"voting_options\"(\"id\") ON DELETE cascade ON UPDATE no action;",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.votes:6",
       "sql": "CREATE UNIQUE INDEX \"ue_v2_votes_votes_session_v_60cce6dbc2c9\" ON \"votes\" USING btree (\"session_id\",\"voter_id\");",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.votes:7",
       "sql": "ALTER TABLE \"votes\" ADD CONSTRAINT \"valid_voter_type\" CHECK (\"votes\".\"voter_type\" IN ('member', 'delegate', 'officer', 'guest'));",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voting_options:0",
       "sql": "ALTER TABLE \"voting_options\" ALTER COLUMN \"id\" SET DEFAULT gen_random_uuid();",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voting_options:1",
       "sql": "ALTER TABLE \"voting_options\" ALTER COLUMN \"order_index\" SET DEFAULT 0;",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voting_options:2",
       "sql": "ALTER TABLE \"voting_options\" ALTER COLUMN \"is_default\" SET DEFAULT false;",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voting_options:3",
       "sql": "ALTER TABLE \"voting_options\" ALTER COLUMN \"metadata\" SET DEFAULT '{}'::jsonb;",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voting_options:4",
       "sql": "ALTER TABLE \"voting_options\" ALTER COLUMN \"created_at\" SET DEFAULT now();",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voting_sessions:0",
       "sql": "ALTER TABLE \"voting_sessions\" ALTER COLUMN \"id\" SET DEFAULT gen_random_uuid();",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voting_sessions:1",
       "sql": "ALTER TABLE \"voting_sessions\" ALTER COLUMN \"status\" SET DEFAULT 'draft';",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voting_sessions:2",
       "sql": "ALTER TABLE \"voting_sessions\" ALTER COLUMN \"created_at\" SET DEFAULT now();",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voting_sessions:3",
       "sql": "ALTER TABLE \"voting_sessions\" ALTER COLUMN \"updated_at\" SET DEFAULT now();",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voting_sessions:4",
       "sql": "ALTER TABLE \"voting_sessions\" ALTER COLUMN \"allow_anonymous\" SET DEFAULT true;",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voting_sessions:5",
       "sql": "ALTER TABLE \"voting_sessions\" ALTER COLUMN \"requires_quorum\" SET DEFAULT true;",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voting_sessions:6",
       "sql": "ALTER TABLE \"voting_sessions\" ALTER COLUMN \"quorum_threshold\" SET DEFAULT 50;",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voting_sessions:7",
       "sql": "ALTER TABLE \"voting_sessions\" ALTER COLUMN \"total_eligible_voters\" SET DEFAULT 0;",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voting_sessions:8",
       "sql": "ALTER TABLE \"voting_sessions\" ALTER COLUMN \"settings\" SET DEFAULT '{}'::jsonb;",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voting_sessions:9",
       "sql": "ALTER TABLE \"voting_sessions\" ALTER COLUMN \"metadata\" SET DEFAULT '{}'::jsonb;",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voting_sessions:10",
       "sql": "ALTER TABLE \"voting_sessions\" ADD CONSTRAINT \"voting_sessions_organization_id_organizations_id_fk\" FOREIGN KEY (\"organization_id\") REFERENCES \"public\".\"organizations\"(\"id\") ON DELETE cascade ON UPDATE no action;",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voting_sessions:11",
-      "sql": "ALTER TABLE \"voting_sessions\" ADD CONSTRAINT \"valid_type\" CHECK (\"voting_sessions\".\"type\" IN ('convention', 'ratification', 'special_vote'));",
+      "sql": "ALTER TABLE \"voting_sessions\" ADD CONSTRAINT \"valid_type\" CHECK (\"voting_sessions\".\"type\" IN ('convention', 'ratification', 'special_vote', 'election', 'strike_authorization', 'bylaw_amendment', 'policy', 'pulse_check'));",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voting_sessions:12",
       "sql": "ALTER TABLE \"voting_sessions\" ADD CONSTRAINT \"valid_status\" CHECK (\"voting_sessions\".\"status\" IN ('draft', 'active', 'paused', 'closed', 'cancelled'));",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voting_sessions:13",
-      "sql": "ALTER TABLE \"voting_sessions\" ADD CONSTRAINT \"valid_meeting_type\" CHECK (\"voting_sessions\".\"meeting_type\" IN ('convention', 'ratification', 'emergency', 'special'));",
+      "sql": "ALTER TABLE \"voting_sessions\" ADD CONSTRAINT \"valid_meeting_type\" CHECK (\"voting_sessions\".\"meeting_type\" IN ('convention', 'ratification', 'emergency', 'special', 'general_membership', 'annual_general_meeting', 'special_meeting', 'executive_board'));",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voting_sessions:14",
       "sql": "ALTER TABLE \"voting_sessions\" ADD CONSTRAINT \"valid_time_range\" CHECK (\"voting_sessions\".\"end_time\" IS NULL OR \"voting_sessions\".\"start_time\" IS NULL OR \"voting_sessions\".\"end_time\" > \"voting_sessions\".\"start_time\");",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voting_sessions:15",
       "sql": "ALTER TABLE \"voting_sessions\" ADD CONSTRAINT \"valid_scheduled_end\" CHECK (\"voting_sessions\".\"scheduled_end_time\" IS NULL OR \"voting_sessions\".\"scheduled_end_time\" > \"voting_sessions\".\"created_at\");",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.voting_sessions:16",
       "sql": "ALTER TABLE \"voting_sessions\" ADD CONSTRAINT \"valid_quorum\" CHECK (\"voting_sessions\".\"quorum_threshold\" >= 0 AND \"voting_sessions\".\"quorum_threshold\" <= 100);",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f"
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0"
     },
     {
       "canonicalId": "CURRENT_DECLARATION:public.wage_benchmarks:0",
@@ -244876,7 +244876,7 @@
         },
         {
           "source": "apps/union-eyes/app/api/admin/ingest/reconciliation/[id]/route.ts",
-          "digest": "e109612ea566a26786d19e3db928adbad424e1682dbf6a920babbbd38351a341"
+          "digest": "f6a0ae3e1ce5dbaf9e0922e1ebeec5f567846a74ebf03781f56cce7273bdc937"
         },
         {
           "source": "apps/union-eyes/app/api/admin/ingest/reconciliation/route.ts",
@@ -245000,7 +245000,7 @@
         },
         {
           "source": "apps/union-eyes/app/api/admin/operations/incidents/[id]/notices/[noticeId]/delivery/route.ts",
-          "digest": "d8ba41a9f9715ae60d259fdc9dec74f56966250e7ef465e08b52f9daab67c66e"
+          "digest": "15db2c43536d72e24b55ba62254739f192fee7bade8730a9451b16d1994656fd"
         },
         {
           "source": "apps/union-eyes/app/api/admin/operations/incidents/[id]/notices/[noticeId]/route.ts",
@@ -245104,7 +245104,7 @@
         },
         {
           "source": "apps/union-eyes/app/api/admin/retention/obligations/[id]/route.ts",
-          "digest": "e6fc8002fe48a5d5ac622b2bd3f80565c10ffb1c7f841d33e655825c00b6f2a5"
+          "digest": "efcd97df1561a95382e6773c2aafee1a1396694685a46bdb05f636e22c8b4b91"
         },
         {
           "source": "apps/union-eyes/app/api/admin/retention/obligations/route.ts",
@@ -245176,7 +245176,7 @@
         },
         {
           "source": "apps/union-eyes/app/api/admin/tenant-exit/programmes/[id]/lifecycle/route.ts",
-          "digest": "1340368eb803466c76278f4080963153022cfaae6b300615db75adb907883988"
+          "digest": "d84aefd91feff1dcfdc61a5f827545ddc48d144c8b4646d05c6b6193376c0f2c"
         },
         {
           "source": "apps/union-eyes/app/api/admin/tenant-exit/programmes/[id]/parts/[sequence]/route.ts",
@@ -245184,11 +245184,11 @@
         },
         {
           "source": "apps/union-eyes/app/api/admin/tenant-exit/programmes/[id]/route.ts",
-          "digest": "e861c04eee216c4857f7e689e28083e9ee858d1b3d471204e62df260714f4adb"
+          "digest": "007bf000cd8a6a43775d0cd3bf8d45ba1b5016bcac2aa4d956342305fc527ba6"
         },
         {
           "source": "apps/union-eyes/app/api/admin/tenant-exit/programmes/[id]/workbench/route.ts",
-          "digest": "62401cf9d381ed2da72750aa8b1ec6f3930f1b12a6c280e35515926a9df25a7d"
+          "digest": "f84e98fa9e4bc123c9687f84a6273ca90eb8fd3e5bb5354bf4079c2992d4e3a3"
         },
         {
           "source": "apps/union-eyes/app/api/admin/tenant-exit/programmes/route.ts",
@@ -249388,7 +249388,7 @@
         },
         {
           "source": "apps/union-eyes/app/api/voting/sessions/route.ts",
-          "digest": "f227dedc74701514f063b47abf4cfe5c7c2b3ac9d5ce937f771687e435dc8a38"
+          "digest": "977756dd69053762d91881a8f73e71ee9623128ff1c1c932cccf1ee5baf255d3"
         },
         {
           "source": "apps/union-eyes/app/api/voting/verify/route.ts",
@@ -251536,7 +251536,7 @@
         },
         {
           "source": "apps/union-eyes/components/procedure/packet-lifecycle-console.tsx",
-          "digest": "1139e014cd893391506b38b6f8f62b85a17697392b8c4ad2ac9bee64ba585be3"
+          "digest": "d873a06e31cb8f16156933fbb0b074ba769590f1c2ff1d424802b58481a5c1ba"
         },
         {
           "source": "apps/union-eyes/components/procedure/received-handoff-archives.tsx",
@@ -252096,7 +252096,7 @@
         },
         {
           "source": "apps/union-eyes/lib/api/db-client-errors.ts",
-          "digest": "25013dd0876acef6092cffcc26c87dc03bc0d568c6391fc050ff472ba8348092"
+          "digest": "e5c35b2a2093b7e138e017ffea58d8fcc1bcce8bad9a749b787a9c546f5b8589"
         },
         {
           "source": "apps/union-eyes/lib/api/deprecation.ts",
@@ -258300,7 +258300,7 @@
         },
         {
           "source": "apps/union-eyes/lib/voting/session-input.ts",
-          "digest": "02626e6cc23b5253f29e7c36379c06ceee15018c0330066b5e9d2774624abaf3"
+          "digest": "5b9f5930810a59928de214287653e457e4e6de22ba29f509ed4fcd65c05964f3"
         },
         {
           "source": "apps/union-eyes/lib/voting/session-lifecycle.ts",
@@ -276969,7 +276969,7 @@
       "relation": "voter_eligibility",
       "disposition": "PROSPECTIVE_CANONICAL",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f",
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0",
       "rationale": "Current Django identity/FK fields retain precedence; approved current operational fields have source-bound prospective producers. Explicit rejected/stale/security-sensitive field dispositions remain excluded. This is not historical replay or physical-drift reverse generation.",
       "addedColumns": [],
       "materializedCallerDefaults": [
@@ -276988,7 +276988,7 @@
       "relation": "votes",
       "disposition": "PROSPECTIVE_CANONICAL",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f",
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0",
       "rationale": "Current Django identity/FK fields retain precedence; approved current operational fields have source-bound prospective producers. Explicit rejected/stale/security-sensitive field dispositions remain excluded. This is not historical replay or physical-drift reverse generation.",
       "addedColumns": [],
       "materializedCallerDefaults": [
@@ -277005,7 +277005,7 @@
       "relation": "voting_options",
       "disposition": "PROSPECTIVE_CANONICAL",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f",
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0",
       "rationale": "Current Django identity/FK fields retain precedence; approved current operational fields have source-bound prospective producers. Explicit rejected/stale/security-sensitive field dispositions remain excluded. This is not historical replay or physical-drift reverse generation.",
       "addedColumns": [],
       "materializedCallerDefaults": [
@@ -277022,7 +277022,7 @@
       "relation": "voting_sessions",
       "disposition": "PROSPECTIVE_CANONICAL",
       "source": "apps/union-eyes/db/schema/domains/governance/voting.ts",
-      "sourceDigest": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f",
+      "sourceDigest": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0",
       "rationale": "Current Django identity/FK fields retain precedence; approved current operational fields have source-bound prospective producers. Explicit rejected/stale/security-sensitive field dispositions remain excluded. This is not historical replay or physical-drift reverse generation.",
       "addedColumns": [],
       "materializedCallerDefaults": [
@@ -277645,7 +277645,7 @@
     "apps/union-eyes/db/schema/domains/governance/index.ts": "ddee5b5a4016eed26c1988940a3f23bdb7bf5fa3d69ef45aa9a6d9ea7696e47f",
     "apps/union-eyes/db/schema/domains/governance/signatories.ts": "7ea0fdaf6917e8f1ece21b6f96e558eb9aa7b282147de3a3a248c1f73e2de33d",
     "apps/union-eyes/db/schema/domains/governance/strategic-goals.ts": "9daec31139bf7864462f700bb0cb56d7fcc03181c951e5ef232cc9c5a17bf0be",
-    "apps/union-eyes/db/schema/domains/governance/voting.ts": "5b3429f91d691ec6e5273e20b8445e48f41d329f035424776f8de9af5b4b502f",
+    "apps/union-eyes/db/schema/domains/governance/voting.ts": "7ed3bea0d5319d196b8f25529bc49329fe1d19fb47deb23cc5aae56db7fe94a0",
     "apps/union-eyes/db/schema/domains/health-safety/cnesst-schema.ts": "5346ae1883562a0d1947415adaa72e823ac04cd287506ae1ed29a0a24aef4ace",
     "apps/union-eyes/db/schema/domains/health-safety/health-safety-schema.ts": "49a3a9aa9b28d6fe88715d5d2fe7dd24b00614b66dd81d30dadcee84426d5b92",
     "apps/union-eyes/db/schema/domains/health-safety/index.ts": "f29c2d13a9419c61c8c8f9edf22afd4f6b4a68305532de2399008157ca9057a4",
@@ -277875,7 +277875,7 @@
     "apps/union-eyes/db/migrations-platform/0131_privacy_notification_inventory.rollback.sql": "9090b89c292ffac714a2cee670f18cbaf8e7e9f6d37ee18a6cca8d0902f2b3e2",
     "apps/union-eyes/db/migrations-platform/0132_historical_proof_census.sql": "39fd1991131a742f9c4d9c59f4467151852c000fa4dd0ce1cd460ca8e1c1b6b2",
     "apps/union-eyes/db/migrations-platform/0132_historical_proof_census.rollback.sql": "f923d58313e0f5ec8b6218a65ca661ba488cf58e64c64c71a06c519dd0735e2c",
-    "apps/union-eyes/db/auth/decision-proof-recovery-authority.ts": "7d8be34d3b0abafe03e83aff831ef02a1e85d35e0a2fc03a0c200b7b06445ed8",
+    "apps/union-eyes/db/auth/decision-proof-recovery-authority.ts": "d36a466b3d69caf578b85ff567d85c7ffcdaa11725c6ea8f6b651e2c17662e60",
     "apps/union-eyes/db/auth/decision-proof-recovery-storage.ts": "4b713c4f10c64f9e16e89d692aa2b2e7541ac7dbf2f61f4d9e943a3cda11957f",
     "apps/union-eyes/db/auth/decision-proof-recovery-guards.ts": "4b98b295d2aeadd5511ed67ba69912020a74e329f3ce6f63f8273df94f4b558a",
     "apps/union-eyes/db/migrations-platform/0133_decision_proof_recovery.sql": "fe46c0be3a63a0e6cd9c07578fce4446be6191cbebdc0ea3d42551b327eb4f98",
@@ -277918,7 +277918,7 @@
     "apps/union-eyes/db/migrations-platform/0135_trusteeship_current_approval.rollback.sql": "4c2fbc6f921fc10ac1d2275dfed2247673fc99e38b6aaa0a9a875180ab0ca511",
     "apps/union-eyes/db/migrations-platform/0136_privacy_notice_parent_authority.sql": "caf667da9d605a8f199b26879326f1ec607e2d9d81576aaf0902f06410c21c69",
     "apps/union-eyes/db/migrations-platform/0136_privacy_notice_parent_authority.rollback.sql": "88eefc7e447b3eaa5491f165701eb1483de8e3420f20a34fae4cc0e2f5741196",
-    "apps/union-eyes/db/auth/private-governance-authority.ts": "aca2156968568954818124868338927f6d78b5c1c46fe3f8d726625adfec7311",
+    "apps/union-eyes/db/auth/private-governance-authority.ts": "c2b5208859e0ec59fe07960a0721c56038a7611bc99382a7e92525cb92ab1ddc",
     "apps/union-eyes/db/auth/private-governance-policy-deparse.json": "17a3b19d7bba6a4305d26a07efa2615c528679c2af855bfcb953117d630cf7d0",
     "apps/union-eyes/db/auth/privacy-assessment-current-authority.ts": "385da2f2f446182758a054411ef9f01a3287e0461e49483399f10ad4ecc1b14a",
     "apps/union-eyes/db/migrations-platform/0137_private_governance_authority.sql": "118ff3f3bbca628d1123559f07a78ae74d1ceda17288306e20555de08d2ede3e",
@@ -277926,8 +277926,8 @@
     "apps/union-eyes/db/migrations-platform/0138_privacy_assessment_current_authority.sql": "db45d75831ba6850f9edf9126c7d1226125ecbc632ee923d7abc4ebc9b2605a9",
     "apps/union-eyes/db/migrations-platform/0138_privacy_assessment_current_authority.rollback.sql": "de788a43f2d56b693f7e79db633531475788ed2e16d6095c824cd910a6f516ac",
     "apps/union-eyes/db/rls-storage-authority/privacy-notice-delivery.ts": "b2c5195fc5916d58a41f3c2ff21a81f277352f6a97e2347911000cbcf31bde24",
-    "apps/union-eyes/db/auth/nar-signing-current-authority.ts": "57461210d6c5778564fb12817fbae857cdc355fd7e25cd823a38db1e454dd633",
-    "apps/union-eyes/db/auth/tenant-exit-runtime-authority.ts": "757bc74024aa460fc30468a12fa96924681a26ae8873d4494fa89e70e3749c19",
+    "apps/union-eyes/db/auth/nar-signing-current-authority.ts": "a18a080a8e1b51a0b0dd908ba4805e24da917d609a19a857b0755b6e4e5d6ac2",
+    "apps/union-eyes/db/auth/tenant-exit-runtime-authority.ts": "0dde72c85857965c194211bf7109dc3eddd9963505d0df537f5e9ed9e590a5b6",
     "apps/union-eyes/db/auth/private-author-transition.ts": "fa11825af2204f06ee6ebb5fee9c7e9cde2565b197a83f835a3444d8d0ab0cb1",
     "apps/union-eyes/db/auth/retention-current-policy-guard.ts": "1288c929a375f98d4b04b7e8b9b40d73803dcd87128b7253d7b09f1800f674d9",
     "apps/union-eyes/db/auth/privacy-notice-delivery.ts": "dd81084d7a5a8145c4eddee4ba3271ffb5bf1abc6d3da7ea515fb78d8e16ce77",
@@ -277985,7 +277985,7 @@
     "apps/union-eyes/e2e/runtime/18-frozen-negative-demo.spec.ts": "405d9ec60a6edf572803f2fa7ee3898f6216081bc47a5ec0bc8f1cf971c243cc",
     "apps/union-eyes/playwright.accessibility.config.ts": "d74a711d2f9114ffbcc9c8f40a4f4d5da3c1dbce3de10fc299851dc45da4f7fe",
     "apps/union-eyes/e2e/accessibility/accessibility-journeys.spec.ts": "2bdf1140202e72b44827b0858ded091895d2d22a3c036d4609ceebd75af6e89d",
-    "apps/union-eyes/e2e/runtime-browser/16-invitation-forms.spec.ts": "917e3635f732988369361674626c5e20296e99c0d505938726ca8662547ae41c",
+    "apps/union-eyes/e2e/runtime-browser/16-invitation-forms.spec.ts": "97b5ca6e2d91b7ae43aca96e2979f7abd4da2a0e27f16bf5191bc90cbe48ea42",
     "apps/union-eyes/e2e/proof-recovery-enabled/authorized-recovery.spec.ts": "79ad89b94ec441e163af3f5d7586c05ff5387bcb0c35777f1d1b58cb1c981c2d",
     "apps/union-eyes/e2e/proof-recovery-enabled/contract.ts": "05d9c29507090ce3418f8688c80046a4246c635da9f2bf374a00678b0a27d111",
     "apps/union-eyes/e2e/proof-recovery-enabled/fixture.ts": "3046fdf04022aa33b05fff6b69c05c09c6777500165862dbe9d873b381cf64ad",
@@ -278051,7 +278051,7 @@
     "tooling/scripts/lib/ue-source-artifact-contract.mjs": "8d8b4f9ec79fb5366c7b02dbfaa49e8602fe9fcd98c8a99d23a11386816577ea",
     "tooling/scripts/lib/ue-served-runtime-admission.mjs": "f72f9f1a3bb13766510bc3ecef8816d30fcae83d85ddce8e19bdcb1ca1fd6919",
     "tooling/scripts/lib/ue-served-runtime-admission.d.mts": "542a7e42727eb12ce75c3ec365a44b444e4bab70b7f2268f946221eca7c34b48",
-    "apps/union-eyes/db/auth/instrument-approval-authority.ts": "c253b83755117ecb7c72be21df892c5711da95e407a119fa022deed72edbd3f0",
+    "apps/union-eyes/db/auth/instrument-approval-authority.ts": "485ead985b547dc48aeb98ac67eba29ffb9d01c9fa4fb2eea2f7ee5513d1ebeb",
     "apps/union-eyes/db/migrations-platform/0140_instrument_current_approval.sql": "6c22aa13b640bfcf832f73d755b9741044c7ccc906eb1c5ffa0aaecc0dc9bbc2",
     "apps/union-eyes/db/migrations-platform/0140_instrument_current_approval.rollback.sql": "feb0484adc31c37e56029f153ffd876d8ea81699b2eafad9047776b5a0a6dd59",
     "apps/union-eyes/db/auth/privacy-notice-audit-authority.ts": "035df122bbe278c7cd3948ff7df9eaf61c3b74d74f49dfee444f19d394f67039",
@@ -278366,7 +278366,7 @@
     ".github/workflows/ue-v2-staging-forward-upgrade.yml": "2f45b6d953945e581995434539575db281f5625c6aa66fafb256ad857f26ce0f",
     "Dockerfile": "5e191fcd0d396e5df75a82b4c209ebffe85a41ba2160989a06f8225c5d4c33fd",
     "apps/union-eyes/app/api/admin/member-identity-reviews/route.ts": "0a940db8d04465933de31de129a4b06c803a4f6747512bc495247a9c67a4d386",
-    "apps/union-eyes/app/api/admin/operations/incidents/[id]/notices/[noticeId]/delivery/route.ts": "d8ba41a9f9715ae60d259fdc9dec74f56966250e7ef465e08b52f9daab67c66e",
+    "apps/union-eyes/app/api/admin/operations/incidents/[id]/notices/[noticeId]/delivery/route.ts": "15db2c43536d72e24b55ba62254739f192fee7bade8730a9451b16d1994656fd",
     "apps/union-eyes/app/api/admin/operations/incidents/[id]/notices/[noticeId]/route.ts": "cc0a9955c9360f6d1910abcca4f99c520b544307215a064dd9cde0225994ce27",
     "apps/union-eyes/app/api/admin/operations/incidents/[id]/notices/route.ts": "4272ace08556e586b2c86ae37140aca1fc63194960f042464b8f65691ef27b10",
     "apps/union-eyes/app/api/admin/operations/incidents/[id]/route.ts": "a80125b04f6d47c9d778472377a795d58be2b91059c44abdcb4fcba4931f70cf",
@@ -278379,7 +278379,7 @@
     "apps/union-eyes/app/api/admin/retention/inventory/route.ts": "9a01fc7da664df238c4cd09a3da9021facf00f509a2b137b2657feb41f7a2840",
     "apps/union-eyes/app/api/admin/retention/legal-holds/[id]/release/route.ts": "94d0bff9700189d471ea3ab0aae9b611f6bf8c2eb74353d9f7f691bac3714c33",
     "apps/union-eyes/app/api/admin/retention/legal-holds/route.ts": "09d94c516b6de58b22f068ec771696e8618ebe3693ca796f0597216f3dcbf858",
-    "apps/union-eyes/app/api/admin/retention/obligations/[id]/route.ts": "e6fc8002fe48a5d5ac622b2bd3f80565c10ffb1c7f841d33e655825c00b6f2a5",
+    "apps/union-eyes/app/api/admin/retention/obligations/[id]/route.ts": "efcd97df1561a95382e6773c2aafee1a1396694685a46bdb05f636e22c8b4b91",
     "apps/union-eyes/app/api/admin/retention/obligations/route.ts": "f2ad6fcbafec6f870334762b122ae852c05cf88f358e52e113b9ae546e17d6a0",
     "apps/union-eyes/app/api/admin/retention/primary-sources/route.ts": "4542968c87305a66984063c0d7e8a672ee8fadd519ea9fb452480bfbed1efea5",
     "apps/union-eyes/app/api/admin/retention/route.ts": "40c38c737f186a10bbbfd40a6e7ee37c2ca5b200bf26ecef904c4f595baa31f3",
@@ -278387,10 +278387,10 @@
     "apps/union-eyes/app/api/admin/support-access/[id]/route.ts": "bbdc86d90457dd5206d2d4345a835d283fe5c92e415b5edc6b617653271741aa",
     "apps/union-eyes/app/api/admin/support-access/route.ts": "f0f084de874bfdb175817dac1c6e5390fecee96d34bcea829f62bd1227d6a0b2",
     "apps/union-eyes/app/api/admin/tenant-exit/programmes/[id]/custody/route.ts": "8b4c7c1fe2f4dc912fd184f9756445c9d6706bd93c5fb65ec6b7c93bc9c2b6ef",
-    "apps/union-eyes/app/api/admin/tenant-exit/programmes/[id]/lifecycle/route.ts": "1340368eb803466c76278f4080963153022cfaae6b300615db75adb907883988",
+    "apps/union-eyes/app/api/admin/tenant-exit/programmes/[id]/lifecycle/route.ts": "d84aefd91feff1dcfdc61a5f827545ddc48d144c8b4646d05c6b6193376c0f2c",
     "apps/union-eyes/app/api/admin/tenant-exit/programmes/[id]/parts/[sequence]/route.ts": "632cd155fac6d9700194878395bf59d363d0196a123c6db851b0866caa878722",
-    "apps/union-eyes/app/api/admin/tenant-exit/programmes/[id]/route.ts": "e861c04eee216c4857f7e689e28083e9ee858d1b3d471204e62df260714f4adb",
-    "apps/union-eyes/app/api/admin/tenant-exit/programmes/[id]/workbench/route.ts": "62401cf9d381ed2da72750aa8b1ec6f3930f1b12a6c280e35515926a9df25a7d",
+    "apps/union-eyes/app/api/admin/tenant-exit/programmes/[id]/route.ts": "007bf000cd8a6a43775d0cd3bf8d45ba1b5016bcac2aa4d956342305fc527ba6",
+    "apps/union-eyes/app/api/admin/tenant-exit/programmes/[id]/workbench/route.ts": "f84e98fa9e4bc123c9687f84a6273ca90eb8fd3e5bb5354bf4079c2992d4e3a3",
     "apps/union-eyes/app/api/admin/tenant-exit/programmes/route.ts": "0803752f9cee87c53a2ef31c6b8f6c29e1ce570c46df632bebb63c2ef8c87077",
     "apps/union-eyes/app/api/arbitrations/[id]/route.ts": "1f0ee7963ce1ad4e41391ddd2d93c1b54f12d29d1ae03a4a8b9344da9e38b7e5",
     "apps/union-eyes/app/api/arbitrations/route.ts": "81e191d8ec5a9a2dbdcb588bf1a5740edcc7ed132cf169ba096b193b436ae180",
@@ -278492,7 +278492,7 @@
     "apps/union-eyes/components/procedure/external-recipient-console.tsx": "be17afdbae679866cba060a31b499ea35f365a4137b0181e2427f36edc68179c",
     "apps/union-eyes/components/procedure/handoff-archive-download.tsx": "57c36f4671bc4bc7d30656b66826ffc58283cdc678f71e9da84fafa10fe485dd",
     "apps/union-eyes/components/procedure/member-account.tsx": "24c5714c96e3d1d7587d9d864126bc00526b8737181fba63454eb2e579c57778",
-    "apps/union-eyes/components/procedure/packet-lifecycle-console.tsx": "1139e014cd893391506b38b6f8f62b85a17697392b8c4ad2ac9bee64ba585be3",
+    "apps/union-eyes/components/procedure/packet-lifecycle-console.tsx": "d873a06e31cb8f16156933fbb0b074ba769590f1c2ff1d424802b58481a5c1ba",
     "apps/union-eyes/components/procedure/received-handoff-archives.tsx": "89c4f12233775b858fa80b01581bea5bfdb8002ba1ea2b31961a6bb66e5dd3f9",
     "apps/union-eyes/components/procedure/representation-console.tsx": "3a4cff400e79e9a2dfe1f4ca2cc9277fb7ea06c3df067661506f7b201e997bc5",
     "apps/union-eyes/components/procedure/rule-administration-console.tsx": "a7663b51c1af09e903f5f1f40d43c9e52d7ef632b38d90d9611869be35ad2c72",
@@ -278519,13 +278519,14 @@
     "apps/union-eyes/db/auth/case-person-identity-upgrade.ts": "de7afe0c71ded250cf91ac34089083d0d10b5c910faa431bee1c1f56e9648d6f",
     "apps/union-eyes/db/auth/case-person-review-authority.ts": "027b71f6fdfbf15cacd048419e909278df87626fcab4b8a1cd47b5eb623c385e",
     "apps/union-eyes/db/auth/case-person-review-guards.ts": "deade32ed32b6617f8923fe443b416cd5c9b4b432aa7a9f495a80416e81e1cd3",
+    "apps/union-eyes/db/auth/closed-role-membership.ts": "94c376bd14ec22acd5d92397a7aa1e1e554c72298b7620df926c1600b381f785",
     "apps/union-eyes/db/auth/current-admission-source-contract.json": "184b8d5a2c31f9bf9991e7cb6b18dc0ad50ce838b3f668908ffa064767b97bf5",
     "apps/union-eyes/db/auth/current-function-profile.ts": "e3295008efdf1c268810a908f326be2fa65a8d8fb335b98ca395fe87adf31379",
     "apps/union-eyes/db/auth/current-policy-source-contract.json": "6cd01148a0df9d6be45736325f2c470dec26302255d6b2255b3aec795c0db278",
     "apps/union-eyes/db/auth/current-security-source-context.json": "dadd336cc4c649914f20642951e08423a515aa1e73ebff97b58239bf5e95f66e",
     "apps/union-eyes/db/auth/current-table-geometry-contract.json": "2f519979840a69c5b1e7feca10e75d693d67087eda929c070b1daeb695ae5732",
     "apps/union-eyes/db/auth/document-copy-custody.ts": "b7c19928c6570c3d1c8f5c04d9d20615ae95fafe3dc4131e91d4d3c5b9a84c69",
-    "apps/union-eyes/db/auth/document-copy-inspector.ts": "dd65aa20c8c08e0edcca921dfc9c261244f696769642456b812f28ab340e9c99",
+    "apps/union-eyes/db/auth/document-copy-inspector.ts": "7ee1421fe60ff1c92df2a47263865bc473983f511d15ea18c607bb4ea6c37cd3",
     "apps/union-eyes/db/auth/document-copy-policy-deparse.json": "ce71b4afbfb65b7de0675bc2c0bde89260899dd574d0c392e50ad92cd2726756",
     "apps/union-eyes/db/auth/document-copy-roles.ts": "10da1506cc34cbbc05fd11d216c5d2849f50c55e64086b6874e8c3e445d02e83",
     "apps/union-eyes/db/auth/external-recipient-actor.ts": "b4bbdf2fb25715d3c09788515b673072b58bbffda0eb14308124c41dac2c1dd7",
@@ -278563,7 +278564,7 @@
     "apps/union-eyes/db/auth/institution-exit-guards.ts": "99442c5dcbfda8ac58e73b4ef407b16176691f7a89e479e4da2bf4cb6dbb2262",
     "apps/union-eyes/db/auth/institution-exit-lifecycle.ts": "6576fae3bba0685159e5380f84d190301337e2053f0c29324588754c3d9aaae5",
     "apps/union-eyes/db/auth/institution-exit-roles.ts": "b6a9df5ff3988510724b956f6e3dc9bc89ac70686bd9b90c826d91d7b6c74772",
-    "apps/union-eyes/db/auth/institution-exit-source-contract.ts": "b3034428d1314a419298696d7d57ef70197f945a5b6a223e81f10f24d09a2bed",
+    "apps/union-eyes/db/auth/institution-exit-source-contract.ts": "ddaf9f33d0dbf2d269455560d36cfad63460d1fa4294aefde270dbd7fff6f536",
     "apps/union-eyes/db/auth/institution-exit-source-freeze.ts": "28227f1464a4f20e5c16d70eced982fa770ad900e2b1badba076584a58762fdf",
     "apps/union-eyes/db/auth/institution-exit-source-relations.ts": "3cb30c703f1cda1ce4042927b78792f021c2256acf161ae81375e3d5ff602c51",
     "apps/union-eyes/db/auth/institution-exit-storage-contract.ts": "7da6e924acae4c8cf507815b347c0c0a77d4c85b144db981a9e1107a4b33bd79",
@@ -278576,16 +278577,16 @@
     "apps/union-eyes/db/auth/packet-lifecycle-guards.ts": "c72f1b54da4bfffa5af59e0afebec71f8c3f2389e9e2def4cdff285b57e577df",
     "apps/union-eyes/db/auth/privacy-notice-parent-authority.ts": "ad1df8489239b1847b29c2256baab1076ad6e7a734574a1168fbee79f5894bde",
     "apps/union-eyes/db/auth/queued-case-mail-testkit.ts": "befdaa3cd9577b080bcc1dc05f196436d9fe3df7da1f58858367e503515c866a",
-    "apps/union-eyes/db/auth/retention-primary-disposition.ts": "e5b602435933ff7bffd571b7ff9cab6b962e98cb098819abe13ed59fdf11068e",
+    "apps/union-eyes/db/auth/retention-primary-disposition.ts": "c045a8fe2798b4f3673995a18ec4ca14d53eb9f4ae52f39dbe4e8e33ba810314",
     "apps/union-eyes/db/auth/retention-primary-helper-profiles.ts": "aead0b0d03ed1b6ee5bfec8598b7f00ae3435218710d9f69f03c1a65cc8fe3bc",
     "apps/union-eyes/db/auth/retention-primary-policy-deparse.json": "8053b892901ea4d30e50b3cb8f7bd3036049431e93dc2e459bf5cec99e41072f",
     "apps/union-eyes/db/auth/retention-primary-roles.ts": "1b7392c9ce03e964a2352495d58dae767b945841d9a7cd6b88b0bd57e34d48a4",
     "apps/union-eyes/db/auth/review-visibility-current.ts": "4c36666fdf6236fbdddd0c7ac144441e7ff85885e7f717058650ec66c02106f5",
-    "apps/union-eyes/db/auth/scheduled-inbound-expiry-provisioning.ts": "5eaabe6db20517c5bc9b3168eaa2f7141a50edf31ac055dcfbb20d95156967d5",
+    "apps/union-eyes/db/auth/scheduled-inbound-expiry-provisioning.ts": "427e2f499293b7f44dcedea3b05200fdb61f401641c021395a06a1d32f5b4cf0",
     "apps/union-eyes/db/auth/scheduled-inbound-expiry-routine.ts": "bd39bf8320efbb2eb6a3aa752b96d0b36f938e35e21d0a561adf4b107c5125bc",
     "apps/union-eyes/db/auth/source-function-dependencies.ts": "27ab43501028ca8d080c239ab8585c099c17d4d7d65884e60c5de8cb9433479a",
     "apps/union-eyes/db/auth/sso-provider-current-authority.ts": "d9f04d10451287207674e7dfe42cdb251b763c27f3d86e812d2b848411ab4c62",
-    "apps/union-eyes/db/auth/sso-session-authority.ts": "08f96b31b83f778652621d385906d0da6bd208b8b527b23e941f416bcc1725fb",
+    "apps/union-eyes/db/auth/sso-session-authority.ts": "10091761a741f83f230f010eb07e864620150389fd7bc26fb0eea2dd6241c701",
     "apps/union-eyes/db/auth/sso-session-roles.ts": "81f710a8e3c9f31cf205692d7d12d82000e1272880e7b3695e89cdd744c1aede",
     "apps/union-eyes/db/auth/support-grant-authority.ts": "3cda7ab9bf084dc47b07eef31d5b9c575f0208bdf32fbbd9c575c8a41180f079",
     "apps/union-eyes/db/auth/support-grant-current-programme.ts": "2e174f5681a47de108b067b461a84ffdf79eabd9d8d75944ba8d12b8a4605a9e",
@@ -278593,8 +278594,8 @@
     "apps/union-eyes/db/auth/support-grant-storage.ts": "70e63b70c7317b5adfe9988762ea93ec64e3d7fdac1f6edb3a2d9fbe00a16524",
     "apps/union-eyes/db/auth/survey-anonymity-authority.ts": "16d41f9a2968cc8261aee6f95957d198fad2199d437d0ffbda0f8712d8c212d1",
     "apps/union-eyes/db/auth/tenant-exit-closure-policy-guard.ts": "6ca187b15ee461c8c4060b5647835e4339076c5de07720ca3fa8b1a8d2143460",
-    "apps/union-eyes/db/auth/tenant-exit-portability-privacy.ts": "67da17b8aa88df58b9af78e46d222e18cae28e052da1c0cf11bdfd8900b2ef1d",
-    "apps/union-eyes/db/auth/trusteeship-approval-authority.ts": "6e8b2376093768192f360464dc1997fa21115a4fc495e7582d6d842927cbc521",
+    "apps/union-eyes/db/auth/tenant-exit-portability-privacy.ts": "3aa0f3fd38945f1beef1bb366045867a5fa4f63ce99382e1045c85e6b7f33307",
+    "apps/union-eyes/db/auth/trusteeship-approval-authority.ts": "4f59824c3db74844d17340301fa6a9c19335d6dc380db05398a87b557a838735",
     "apps/union-eyes/db/migrations-platform/0114_external_packet_purpose.sql": "5e224d5eec8c5793d1e340bce0ba110396a905798f8812db4dcbc61b413a91ab",
     "apps/union-eyes/db/migrations-platform/0120_case_disposition_adjudicability.sql": "c76ca55d3d02470b3f88ff804815c1ee0f0365dfeb0d856ae12f45251368cdd0",
     "apps/union-eyes/e2e/frozen-demo-rehearsal/qualified-joins.spec.ts": "15e69753b60dd541a844fad9f6857c97467c672afe5408c662aa51fa22987491",
@@ -278885,7 +278886,7 @@
     "tooling/scripts/lib/ue-historical-protocol-preimage-v1.mjs": "76ebe9e523164af5ba6521c7b3f5fe1435bb92a9dac2c0aeeae445138d75d217",
     "tooling/scripts/lib/ue-historical-protocol-source-v1.mjs": "3e5a3cdc7ad4b1715de1efae8f4694dfee26c3d4922c5dc2d2496ba7c442477b",
     "tooling/scripts/lib/ue-historical-qualification.mjs": "9b15324dc8dc1d90c78a1b076ac7c4a5477fd5559a09fa473e46e8ed0a48fe3b",
-    "tooling/scripts/lib/ue-managed-pg16-catalog.mjs": "f7a4913ed4a5aaae5090c1b5bce13ea1cbb6506c5d921b966d76abadcd485ed0",
+    "tooling/scripts/lib/ue-managed-pg16-catalog.mjs": "eb07fdfe8912488fe385fee91c13250b7ef1c21ef2b36ee3883063f186792cab",
     "tooling/scripts/lib/ue-managed-source-diagnostics.mjs": "f03a5369b6932bf3519772f3d8bbd0ae7e75cea4433329cf87e1d7f87efa5924",
     "tooling/scripts/lib/ue-migration-lineage-certification.mjs": "7df002d545c7cfadbf50898b1a059bdc5938ad833c8997cb136032e372f4222a",
     "tooling/scripts/lib/ue-native-expected-skips.json": "3ecf890b8ed1f876738c6c968ab9c46a6a45834fa05805ddbb559c537725141c",
@@ -279587,7 +279588,7 @@
     "apps/union-eyes/app/api/admin/ingest/documents/[documentId]/verify/route.ts": "1c6b4abc6744dd709e8cd04a58527d401919eb6ff51b0b3937ab067d09f24cea",
     "apps/union-eyes/app/api/admin/ingest/manifests/route.ts": "06c24879a2bce192938e67f9b39f6077888ff9602277794da692917eee295899",
     "apps/union-eyes/app/api/admin/ingest/person-crosswalk/route.ts": "7771a88ae3d210f4ee01686a4b421fd84aa38826921728f91c5dbfa013a94930",
-    "apps/union-eyes/app/api/admin/ingest/reconciliation/[id]/route.ts": "e109612ea566a26786d19e3db928adbad424e1682dbf6a920babbbd38351a341",
+    "apps/union-eyes/app/api/admin/ingest/reconciliation/[id]/route.ts": "f6a0ae3e1ce5dbaf9e0922e1ebeec5f567846a74ebf03781f56cce7273bdc937",
     "apps/union-eyes/app/api/admin/ingest/reconciliation/route.ts": "bb06141af12146e3203fad0ae81e15b4fabd5e5337ac108eaecffc29c6df91ed",
     "apps/union-eyes/app/api/admin/ingest/retry/route.ts": "2dd38b492ee02ac9478ca5cbdf8c6fd99beb0a8c7cc0ef7c38eacc631a2721af",
     "apps/union-eyes/app/api/admin/ingest/route.ts": "e1743789621ba5c9d4396425a5a9158e6bda0ec4662856908d4d01519c72f7c6",
@@ -280560,7 +280561,7 @@
     "apps/union-eyes/app/api/voting/sessions/[id]/results/route.ts": "811b396bcc2a641dbbbadddbacb791d7a7198221bb108e7c459749862f641f2d",
     "apps/union-eyes/app/api/voting/sessions/[id]/route.ts": "f39393a903a59bec787bd5767caf208dee5ad7e66d1acc2e36b2fb815708e098",
     "apps/union-eyes/app/api/voting/sessions/[id]/vote/route.ts": "63313a4cb2af317265bc6b64c42d9a5b1e0f60c491c3076c2501c9c9b4c86658",
-    "apps/union-eyes/app/api/voting/sessions/route.ts": "f227dedc74701514f063b47abf4cfe5c7c2b3ac9d5ce937f771687e435dc8a38",
+    "apps/union-eyes/app/api/voting/sessions/route.ts": "977756dd69053762d91881a8f73e71ee9623128ff1c1c932cccf1ee5baf255d3",
     "apps/union-eyes/app/api/voting/verify/route.ts": "9c4cd662434008d8d79039d29b499921c11ba71c933ac924c6a9882b7b27d12e",
     "apps/union-eyes/app/api/wcb/assessments/[id]/route.ts": "99cb2a21f8a6e8a1ea0192419dd461cf19730cbf7c3cb13a0b67bce19ef0bc2e",
     "apps/union-eyes/app/api/wcb/assessments/route.ts": "7474f37c0afeac4719b4a5f7fb3d0a785bfd020df2712d91b9979a9137286500",
@@ -281169,7 +281170,7 @@
     "apps/union-eyes/lib/api/crud-governance.ts": "03cc3bcda9278086a08b160f660cc46d19c4c354e7a0d5c03b64ad474a135940",
     "apps/union-eyes/lib/api/crud-low-role-guard.ts": "88a17fa813e078686f93c3d139eb80d7885807d57833bf5bfd1fc536b66eff71",
     "apps/union-eyes/lib/api/crud-write-values.ts": "82afaa4b1942c8b513b712f85733e91e135ce8491e8bab7d8480758fd9ae529b",
-    "apps/union-eyes/lib/api/db-client-errors.ts": "25013dd0876acef6092cffcc26c87dc03bc0d568c6391fc050ff472ba8348092",
+    "apps/union-eyes/lib/api/db-client-errors.ts": "e5c35b2a2093b7e138e017ffea58d8fcc1bcce8bad9a749b787a9c546f5b8589",
     "apps/union-eyes/lib/api/deprecation.ts": "f475fd4af2d96c3868cb3254ef8ed487d244f95ca2fcd73ebc712b067ab60d5e",
     "apps/union-eyes/lib/api/errors.ts": "18951a8f76d2b31445e1c55feb6f41d552d1307f8672903d980df6d01dcc0e02",
     "apps/union-eyes/lib/api/framework.ts": "1cd27d5320eacea1c83190f603d0f9bf34db87657228336f03370e8afa339dae",
@@ -282289,7 +282290,7 @@
     "apps/union-eyes/lib/voting/election-succession.ts": "4aa74c3b47a92560f3f00b0b00960c615ffd9c3ddbededef87c300b8b9ea5942",
     "apps/union-eyes/lib/voting/eligibility-snapshot.ts": "ef500acb5dda00a68d5de5a49b5bbbdf4f0bf7c5a666262e9aad617e0c58bdd8",
     "apps/union-eyes/lib/voting/external-vote-record.ts": "dc0a0c781a5440370c4a85c27c40149256dbd193cc4e7f57773f39b6e149dbe7",
-    "apps/union-eyes/lib/voting/session-input.ts": "02626e6cc23b5253f29e7c36379c06ceee15018c0330066b5e9d2774624abaf3",
+    "apps/union-eyes/lib/voting/session-input.ts": "5b9f5930810a59928de214287653e457e4e6de22ba29f509ed4fcd65c05964f3",
     "apps/union-eyes/lib/voting/session-lifecycle.ts": "7d48861478871b8320e2587835bc445657a15340add4f5b317cba9660d68beb4",
     "apps/union-eyes/lib/webhook-security.ts": "d742f93f58b3c21b913edcc79cac16bc97d2e67c211fcd4335e2dbcfe6e88700",
     "apps/union-eyes/lib/websocket.ts": "a8fc540fe2c02c5cbd0a21930ef5feed3c6654a19add333d3f5c89dac7755c83",

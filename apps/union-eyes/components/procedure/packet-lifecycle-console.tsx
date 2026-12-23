@@ -91,8 +91,10 @@ function Panel({ organizationId, grievanceId: caseId, packetId, packetSha256, ac
         }
       }
       try {
-        await fetch('/api/correspondence/signatures', { method: 'POST', signal: controller.signal,
+        // Read the answer to its end so the request finishes; only the readback below decides what was saved.
+        const answered = await fetch('/api/correspondence/signatures', { method: 'POST', signal: controller.signal,
           headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(issued) })
+        await answered.arrayBuffer()
       } catch { if (controller.signal.aborted) return }
       // Only own independent profile readback settles the staged image; it never approves the packet.
       const read = await fetch('/api/correspondence/signatures', { cache: 'no-store', signal: controller.signal })

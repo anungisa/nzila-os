@@ -585,7 +585,7 @@ for (const sourceTable of ['claim_deadlines', 'grievance_deadlines'] as const) {
       expect(before.every(row => row.first_dispatch_at && row.delivery_intent)).toBe(true);
       const retained = before.find(row => row.status === 'failed')!;
       const sourceBefore = (await operator.query(`SELECT * FROM ${sourceTable} WHERE id=$1`, [id])).rows[0];
-      const auditBefore = (await operator.query('SELECT id FROM deadline_audit_events WHERE source_table=$1 AND source_deadline_id=$2', [sourceTable, id])).rows;
+      const auditBefore = (await operator.query('SELECT id FROM deadline_audit_events WHERE source_table=$1 AND source_deadline_id=$2 ORDER BY id', [sourceTable, id])).rows;
       const list = await as('handler', () => primary ? primaryDeadlines(new Request('https://app.example.test'), primaryContext) : formalDeadlines(new Request('https://app.example.test'), formalContext));
       const version = (await list.json()).deadlines.find((row: { id: string }) => row.id === id).version;
       const change = () => as('handler', () => primary ? changePrimaryDeadline(req({ id, version, action }, 'PATCH'), primaryContext) : changeFormalDeadline(req({ id, version, action }, 'PATCH'), formalContext));
@@ -593,7 +593,7 @@ for (const sourceTable of ['claim_deadlines', 'grievance_deadlines'] as const) {
       try { expect((await change()).status).toBe(500); } finally { state.failCancellationAudit = false; }
       expect((await operator.query(`SELECT * FROM ${sourceTable} WHERE id=$1`, [id])).rows[0]).toEqual(sourceBefore);
       expect((await operator.query('SELECT * FROM deadline_reminders WHERE source_table=$1 AND source_deadline_id=$2 ORDER BY id', [sourceTable, id])).rows).toEqual(before);
-      expect((await operator.query('SELECT id FROM deadline_audit_events WHERE source_table=$1 AND source_deadline_id=$2', [sourceTable, id])).rows).toEqual(auditBefore);
+      expect((await operator.query('SELECT id FROM deadline_audit_events WHERE source_table=$1 AND source_deadline_id=$2 ORDER BY id', [sourceTable, id])).rows).toEqual(auditBefore);
       expect((await change()).status).toBe(200);
       const after = (await operator.query('SELECT * FROM deadline_reminders WHERE source_table=$1 AND source_deadline_id=$2 ORDER BY id', [sourceTable, id])).rows;
       expect(after.find(row => row.id === retained.id)).toEqual(retained);

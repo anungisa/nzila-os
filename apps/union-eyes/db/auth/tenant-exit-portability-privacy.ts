@@ -1,3 +1,4 @@
+import { creatorAdminEdgeSql } from './closed-role-membership'
 import type { SqlExecutor } from '@/lib/authority/store/executor'
 
 export const EXIT_PORTABILITY_PRIVATE_PREFIX = 'exit-portability.'
@@ -197,7 +198,7 @@ export const EXIT_PORTABILITY_PRIVACY_CATALOG_QUERY = `SELECT pg_get_userbyid(c.
   EXISTS(SELECT FROM pg_roles r WHERE r.rolname='${EXIT_PORTABILITY_READER}'
     AND NOT(r.rolsuper OR r.rolbypassrls OR r.rolcanlogin OR r.rolinherit OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication)
     AND NOT EXISTS(SELECT FROM pg_auth_members edge JOIN pg_roles member ON member.oid=edge.member
-      WHERE (edge.roleid=r.oid AND member.rolname<>'ue_v2_owner') OR edge.member=r.oid)) AS reader_closed,
+      WHERE (edge.roleid=r.oid AND member.rolname<>'ue_v2_owner' AND NOT ${creatorAdminEdgeSql('edge')}) OR edge.member=r.oid)) AS reader_closed,
   has_schema_privilege('${EXIT_PORTABILITY_READER}','public','CREATE') AS reader_create,
   has_schema_privilege('${EXIT_PORTABILITY_READER}','public','USAGE') AS reader_usage,
   has_schema_privilege('${EXIT_PORTABILITY_READER}','public','USAGE WITH GRANT OPTION') AS reader_usage_grant_option,

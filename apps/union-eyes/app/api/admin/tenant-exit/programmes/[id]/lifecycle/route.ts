@@ -1,3 +1,4 @@
+import { refusalCodeOf } from '@/lib/api/db-client-errors'
 import { z } from 'zod'
 import {institutionKeyConfirmationSchema} from '@/lib/tenant-exit/institution-key-capsule'
 import { withApi,ApiError,zUUID } from '@/lib/api/framework'
@@ -27,5 +28,5 @@ export const POST=withApi({auth:{required:true,minRole:'admin'},rlsOrgContext:fa
  if(body.action==='upload_transfer')return await uploadInstitutionTransfer(ports,actor,id,body.operationId,{maxObjects:body.maxObjects})
  if(body.action==='verify_transfer')return await verifyAndSettleInstitutionTransfer(ports,actor,id,body.operationId,body)
  return await terminateInstitutionAccess(ports,actor,id,body.operationId)
- }catch(error){if(error instanceof Error&&/^EXIT_[A-Z_]{1,110}$/.test(error.message))throw ApiError.conflict(error.message);throw error}
+ }catch(error){const refused=refusalCodeOf(error,/^EXIT_[A-Z_]{1,110}$/);if(refused)throw ApiError.conflict(refused);throw error}
 })

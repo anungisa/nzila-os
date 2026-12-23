@@ -1,3 +1,4 @@
+import { refusalCodeOf } from '@/lib/api/db-client-errors'
 import {withApi,z,ApiError} from '@/lib/api/framework'
 import {withRLSContext} from '@/lib/db/with-rls-context'
 import {assertOperationalRequestOrganization,operationalApiError} from '@/lib/operations/control-api'
@@ -5,9 +6,10 @@ import {executeRetentionObligation,retentionObligationReadback} from '@/lib/rete
 import {executeProviderCopyDisposition} from '@/lib/retention/document-provider-disposition'
 export const dynamic='force-dynamic'
 function failure(error:unknown):never{
- if(error instanceof Error&&error.message==='UE_DOCUMENT_COPY_DISPOSITION_NOT_ENABLED')throw ApiError.notImplemented('Exact document copy disposition has not been activated')
- if(error instanceof Error&&error.message.startsWith('UE_DOCUMENT_COPY_'))throw ApiError.conflict('The exact document copy, committed operation or current retention authority could not be confirmed. Read the operation before retrying.')
- if(error instanceof Error&&error.message.startsWith('UE_RETENTION_'))throw ApiError.conflict('The current retention obligation, exact catalogue, source readback or operation identity could not be confirmed. Refresh before retrying.')
+ const refused=refusalCodeOf(error,/^UE_(DOCUMENT_COPY|RETENTION)_/)
+ if(refused==='UE_DOCUMENT_COPY_DISPOSITION_NOT_ENABLED')throw ApiError.notImplemented('Exact document copy disposition has not been activated')
+ if(refused?.startsWith('UE_DOCUMENT_COPY_'))throw ApiError.conflict('The exact document copy, committed operation or current retention authority could not be confirmed. Read the operation before retrying.')
+ if(refused)throw ApiError.conflict('The current retention obligation, exact catalogue, source readback or operation identity could not be confirmed. Refresh before retrying.')
  return operationalApiError(error)
 }
 export const GET=withApi({auth:{required:true,minRole:'president'},query:z.object({relationOffset:z.coerce.number().int().min(0).max(2000).default(0)}),openapi:{tags:['Retention'],summary:'Read current governed retention and source/copy residuals'}},async({request,params,query,userId,organizationId})=>{

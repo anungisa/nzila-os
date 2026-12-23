@@ -1,3 +1,4 @@
+import { creatorAdminEdgeSql } from './closed-role-membership'
 import { withoutExitSourceFreeze } from './institution-exit-composition'
 import {RETENTION_PRIMARY_EXECUTOR} from './retention-primary-roles'
 import {RETENTION_POLICY_VALIDATION_SQL} from './retention-current-policy-guard'
@@ -224,7 +225,7 @@ export const RETENTION_PRIMARY_CATALOG_QUERY=`SELECT 'function' AS facet,to_json
  FROM pg_policy p JOIN pg_class c ON c.oid=p.polrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND p.polname LIKE 'ue_primary_retention_%'
  ) x UNION ALL SELECT 'role',to_jsonb(x) FROM(
  SELECT NOT(rolsuper OR rolbypassrls OR rolcanlogin OR rolinherit OR rolcreatedb OR rolcreaterole OR rolreplication) AS closed,
- NOT EXISTS(SELECT FROM pg_auth_members e JOIN pg_roles r ON r.oid=e.roleid JOIN pg_roles m ON m.oid=e.member WHERE(r.rolname='${role}' AND m.rolname<>'ue_v2_owner') OR m.rolname='${role}') AS membership_exact,
+ NOT EXISTS(SELECT FROM pg_auth_members e JOIN pg_roles r ON r.oid=e.roleid JOIN pg_roles m ON m.oid=e.member WHERE(r.rolname='${role}' AND m.rolname<>'ue_v2_owner' AND NOT ${creatorAdminEdgeSql('e')}) OR m.rolname='${role}') AS membership_exact,
  has_schema_privilege('${role}','public','USAGE') AND has_schema_privilege('${role}','user_management','USAGE')
   AND NOT has_schema_privilege('${role}','public','CREATE') AND NOT has_schema_privilege('${role}','user_management','CREATE')
   AND NOT has_schema_privilege('${role}','public','USAGE WITH GRANT OPTION') AND NOT has_schema_privilege('${role}','user_management','USAGE WITH GRANT OPTION') AS schemas_exact,

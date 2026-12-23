@@ -1,3 +1,4 @@
+import { refusalCodeOf } from '@/lib/api/db-client-errors';
 import { PortabilityAdmissionError } from '@/lib/tenant-exit/portability-admission';
 import { captureInstitutionBatch } from '@/lib/tenant-exit/institution-capture';
 import { captureTenantExitBatch, ClassifiedCaptureError } from '@/lib/tenant-exit/classified-capture';
@@ -28,7 +29,8 @@ const id = (params: Record<string, string | undefined>) => {
 
 function refusal(error: unknown): never {
   if (error instanceof PortabilityAdmissionError) throw ApiError.conflict(error.code);
-  if (error instanceof Error && /^EXIT_[A-Z_]{1,110}$/.test(error.message)) throw ApiError.conflict(error.message);
+  const refused = refusalCodeOf(error, /^EXIT_[A-Z_]{1,110}$/);
+  if (refused) throw ApiError.conflict(refused);
   if (error instanceof ClassifiedCaptureError) throw ApiError.conflict(error.code);
   if (error instanceof TenantExitError) {
     if (error.code === 'not_found') throw ApiError.notFound('Tenant exit not found');

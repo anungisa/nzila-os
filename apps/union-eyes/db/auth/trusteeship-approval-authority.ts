@@ -1,4 +1,5 @@
 /** Closed, live-session trusteeship approval consumption. Returns no identities or recusal details. */
+import { creatorAdminEdgeSql } from './closed-role-membership'
 import { ACTIVE_RECUSAL_SQL } from '../../lib/authority/common'
 import { MANDATE_SCOPE_VALID_BODY } from './authority-physical-guards'
 import { ROLE_CAPACITIES } from '../../lib/authority/capacity'
@@ -166,7 +167,7 @@ export const TRUSTEESHIP_APPROVAL_AUTHORITY_CATALOG_QUERY = `SELECT p.proname AS
  pg_get_expr(p.proargdefaults,0) AS defaults,p.proargnames,p.proargmodes,l.lanname AS language,p.proconfig,
  EXISTS(SELECT FROM pg_roles r WHERE r.oid=p.proowner AND NOT(r.rolsuper OR r.rolbypassrls OR r.rolcanlogin OR r.rolinherit OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication)
    AND NOT EXISTS(SELECT FROM pg_auth_members edge JOIN pg_roles member ON member.oid=edge.member
-     WHERE (edge.roleid=r.oid AND member.rolname<>'ue_v2_owner') OR edge.member=r.oid)) AS owner_closed,
+     WHERE (edge.roleid=r.oid AND member.rolname<>'ue_v2_owner' AND NOT ${creatorAdminEdgeSql('edge')}) OR edge.member=r.oid)) AS owner_closed,
  has_schema_privilege(p.proowner,'public','USAGE') AS reader_public_usage,
  has_schema_privilege(p.proowner,'public','CREATE') AS reader_public_create,
  has_schema_privilege(p.proowner,'public','USAGE WITH GRANT OPTION') AS reader_public_grant_option,

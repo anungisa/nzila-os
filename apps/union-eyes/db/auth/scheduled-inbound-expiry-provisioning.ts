@@ -1,3 +1,4 @@
+import { creatorAdminEdgeSql } from './closed-role-membership'
 import { createHash } from 'node:crypto'
 import {
   SCHEDULED_INBOUND_ACTION, SCHEDULED_INBOUND_ACTOR, SCHEDULED_INBOUND_AUDIT_SQL, SCHEDULED_INBOUND_ID_SQL,
@@ -10,9 +11,13 @@ const owner = SCHEDULED_INBOUND_OWNER
 const org = `organization_id=nullif(current_setting('ue.inbound_expiry_org',true),'')::uuid`
 const source = `source_id=nullif(current_setting('ue.inbound_expiry_source',true),'')::uuid`
 const receipt = `id=nullif(current_setting('ue.inbound_expiry_receipt',true),'')::uuid`
-const roleClosed = `NOT (r.rolsuper OR r.rolinherit OR r.rolcreaterole OR r.rolcreatedb OR r.rolcanlogin OR r.rolreplication OR r.rolbypassrls)
-  AND NOT EXISTS(SELECT FROM pg_auth_members m WHERE m.member=r.oid
-    OR (m.roleid=r.oid AND m.member<>(SELECT o.oid FROM pg_roles o WHERE o.rolname='ue_v2_owner')))`
+const roleAttributes = `NOT (r.rolsuper OR r.rolinherit OR r.rolcreaterole OR r.rolcreatedb OR r.rolcanlogin OR r.rolreplication OR r.rolbypassrls)`
+const ownerEdgeOnly = (tolerated = '') => `NOT EXISTS(SELECT FROM pg_auth_members m WHERE m.member=r.oid
+    OR (m.roleid=r.oid AND m.member<>(SELECT o.oid FROM pg_roles o WHERE o.rolname='ue_v2_owner')${tolerated}))`
+const roleClosed = `${roleAttributes}
+  AND ${ownerEdgeOnly()}`
+const installedRoleClosed = `${roleAttributes}
+  AND ${ownerEdgeOnly(` AND NOT ${creatorAdminEdgeSql('m')}`)}`
 const rules = [
   ['ue_governance_instrument_versions', 'SELECT',
     'id,organization_id,instrument_kind,instrument_key,version,content,content_sha256,authored_by,approved_by,approved_at,approval_request_id'],
@@ -155,7 +160,7 @@ column_privileges AS (
   WHERE n.nspname='public' AND NOT a.attisdropped
 )
 SELECT
-  EXISTS(SELECT FROM owner_role r WHERE ${roleClosed}
+  EXISTS(SELECT FROM owner_role r WHERE ${installedRoleClosed}
     AND has_schema_privilege(r.oid,'public','USAGE') AND NOT has_schema_privilege(r.oid,'public','CREATE,USAGE WITH GRANT OPTION')) AS closed_owner,
   NOT EXISTS(SELECT FROM expected_functions e LEFT JOIN pg_proc p ON p.oid=to_regprocedure(e.signature)
     LEFT JOIN owner_role r ON r.oid=p.proowner WHERE r.oid IS NULL OR encode(sha256(convert_to(p.prosrc,'UTF8')),'hex')<>e.body OR p.prosecdef<>e.definer

@@ -1,6 +1,7 @@
 /** An OIDC cookie confers no authority until the independent UE completion
  * transaction committed. The same current predicate protects cookie lookup,
  * raw business RLS and bridge-parent reads; a server-memory hook alone cannot. */
+import { creatorAdminEdgeSql } from './closed-role-membership'
 import { SSO_SESSION_CUSTODIAN } from './sso-session-roles'
 export { compileSsoSessionAuthorizationStorageSql } from '../rls-storage-authority/sso-session-authorizations'
 
@@ -181,7 +182,7 @@ export const SSO_SESSION_AUTHORITY_CATALOG_QUERY = `
  FROM pg_namespace n CROSS JOIN LATERAL aclexplode(coalesce(n.nspacl,acldefault('n',n.nspowner))) a
  WHERE a.grantee=(SELECT oid FROM pg_roles WHERE rolname='${SSO_SESSION_CUSTODIAN}')
  UNION ALL SELECT 'role',jsonb_build_object('name',rolname,'safe',NOT(rolsuper OR rolbypassrls OR rolcanlogin OR rolinherit OR rolcreatedb OR rolcreaterole OR rolreplication),
- 'outbound',EXISTS(SELECT FROM pg_auth_members WHERE member=r.oid),'unexpectedInbound',EXISTS(SELECT FROM pg_auth_members m JOIN pg_roles p ON p.oid=m.member WHERE m.roleid=r.oid AND p.rolname<>'ue_v2_owner'))
+ 'outbound',EXISTS(SELECT FROM pg_auth_members WHERE member=r.oid),'unexpectedInbound',EXISTS(SELECT FROM pg_auth_members m JOIN pg_roles p ON p.oid=m.member WHERE m.roleid=r.oid AND p.rolname<>'ue_v2_owner' AND NOT ${creatorAdminEdgeSql('m')}))
  FROM pg_roles r WHERE rolname IN('${SSO_SESSION_CUSTODIAN}','nzila_auth_lookup','nzila_auth_org_authority_reader')`
 const bodyNormal = (value: unknown) => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : value
 const normal = (value: unknown) => typeof value === 'string' ? value.replace(/\s+/g, ' ').replaceAll('(', '').replaceAll(')', '').trim() : value

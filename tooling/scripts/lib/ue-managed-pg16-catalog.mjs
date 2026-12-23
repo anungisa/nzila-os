@@ -194,7 +194,8 @@ export function assertManagedPg16PrivilegeProbe(probe, catalogProof) {
   assert(
     probe.mismatches.length <= 1 &&
       probe.mismatches.every((m) => m === 'INSTALLER_FUNCTION_OWNER_DELEGATION_DRIFT'),
-    'MANAGED_NATIVE_EFFECTIVE_PRIVILEGE_DRIFT',
+    // Object names and rule codes only; the probe reports no row, credential or address.
+    `MANAGED_NATIVE_EFFECTIVE_PRIVILEGE_DRIFT:${probe.mismatches.length}:${[...new Set(probe.mismatches.map(String))].slice(0, 24).join(' | ')}`,
   )
   assert.equal(
     probe.status,

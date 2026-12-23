@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, ErrorCode } from '../errors';
-import { mapClientDatabaseError, postgresFaultOf } from '../db-client-errors';
+import { mapClientDatabaseError, postgresFaultOf, refusalCodeOf } from '../db-client-errors';
 
 // node-postgres reports `column`; postgres-js reports `column_name`; Drizzle wraps either as the `cause` of the error it throws.
 const nodePostgres = (code: string, extra: Record<string, unknown> = {}) =>
@@ -23,6 +23,24 @@ describe('postgresFaultOf', () => {
     const loop: { cause?: unknown } = {};
     loop.cause = loop;
     expect(postgresFaultOf(loop)).toBeNull();
+  });
+});
+
+describe('refusalCodeOf', () => {
+  const raised = (message: string) => Object.assign(new Error('Failed query: update "t" ... params: secret-value'), { cause: Object.assign(new Error(message), { code: '42501' }) });
+
+  it('finds a guard\'s code whether this code threw it or the database raised it behind the ORM\'s error', () => {
+    expect(refusalCodeOf(new Error('EXIT_CURRENT_AUTHORITY_REQUIRED'), /^EXIT_/)).toBe('EXIT_CURRENT_AUTHORITY_REQUIRED');
+    expect(refusalCodeOf(raised('EXIT_CURRENT_AUTHORITY_REQUIRED'), /^EXIT_/)).toBe('EXIT_CURRENT_AUTHORITY_REQUIRED');
+  });
+
+  it('answers nothing for another family, free text that mentions a code, or an error that is not one', () => {
+    expect(refusalCodeOf(raised('UE_RETENTION_HELD'), /^EXIT_/)).toBeNull();
+    expect(refusalCodeOf(raised('relation EXIT_THING does not exist'), /EXIT_/)).toBeNull();
+    expect(refusalCodeOf(null, /./)).toBeNull();
+    const loop: { message: string; cause?: unknown } = { message: 'x' };
+    loop.cause = loop;
+    expect(refusalCodeOf(loop, /./)).toBeNull();
   });
 });
 

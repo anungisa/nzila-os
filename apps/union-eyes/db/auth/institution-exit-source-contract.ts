@@ -1,3 +1,4 @@
+import { creatorAdminEdgeSql } from './closed-role-membership'
 import authPolicyDeparse from './institution-exit-auth-policy-deparse.json'
 import type { ExitSourceRelation } from './institution-exit-source-relations'
 import { compileExitCatalogueReaderSql,compileExitCatalogueCensusSql } from './institution-exit-catalogue-reader'
@@ -70,7 +71,7 @@ export function institutionExitPolicyTablesForTables(tables:readonly ExitSourceT
 
 export const INSTITUTION_EXIT_CLOSED_ROLES_CATALOG_QUERY=`SELECT r.rolname,r.rolsuper,r.rolbypassrls,r.rolcanlogin,r.rolinherit,r.rolcreatedb,r.rolcreaterole,r.rolreplication,
  ARRAY(SELECT parent.rolname::text FROM pg_auth_members e JOIN pg_roles parent ON parent.oid=e.roleid WHERE e.member=r.oid ORDER BY 1) AS memberships,
- ARRAY(SELECT member.rolname::text FROM pg_auth_members e JOIN pg_roles member ON member.oid=e.member WHERE e.roleid=r.oid ORDER BY 1) AS members,
+ ARRAY(SELECT member.rolname::text FROM pg_auth_members e JOIN pg_roles member ON member.oid=e.member WHERE e.roleid=r.oid AND NOT ${creatorAdminEdgeSql('e')} ORDER BY 1) AS members,
  has_schema_privilege(r.oid,'public','USAGE') AS public_usage,has_schema_privilege(r.oid,'user_management','USAGE') AS auth_usage,has_schema_privilege(r.oid,'public','CREATE') AS public_create,has_schema_privilege(r.oid,'public','USAGE WITH GRANT OPTION') AS public_usage_grant_option,
  has_schema_privilege(r.oid,'user_management','CREATE') AS auth_create,has_schema_privilege(r.oid,'user_management','USAGE WITH GRANT OPTION') AS auth_usage_grant_option
  FROM pg_roles r WHERE r.rolname IN('nzila_auth_exit_catalogue_reader','nzila_auth_exit_closure_executor') ORDER BY r.rolname`

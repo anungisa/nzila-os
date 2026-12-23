@@ -7,6 +7,7 @@
  * A decision is a reviewer's: the administrator who ran the import cannot decide its items (storage guard, platform 0124).
  * The same operation id returns the recorded receipt; any other decision of a decided item is refused.
  */
+import { refusalCodeOf } from '@/lib/api/db-client-errors';
 import { withApi, z, ApiError, zUUID } from '@/lib/api/framework';
 import { decideReconciliationItem, openReconciliationItemForReview, ReconciliationError } from '@/lib/ingestion/reconciliation';
 import { IMPORT_PRIVACY_LABELS } from '@/lib/ingestion/validation-pipeline';
@@ -33,7 +34,7 @@ function refuse(error: unknown): never {
     if (error.code === 'RECONCILIATION_ITEM_NOT_FOUND') throw ApiError.notFound('Reconciliation item not found');
     throw ApiError.conflict(error.code);
   }
-  if (error instanceof Error && error.message.includes('UE_INGESTION_RECONCILIATION_REVIEWER_REQUIRED')) {
+  if (refusalCodeOf(error, /^UE_INGESTION_RECONCILIATION_REVIEWER_REQUIRED$/)) {
     throw ApiError.forbidden('An import\'s items are decided by an administrator who did not run it');
   }
   throw error;

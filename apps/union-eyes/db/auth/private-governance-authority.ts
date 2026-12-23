@@ -1,3 +1,4 @@
+import { creatorAdminEdgeSql } from './closed-role-membership'
 import { RETENTION_PRIMARY_EXECUTOR } from './retention-primary-roles'
 /** Private governance projections. These booleans grant no vote, content export, signing or institutional authority. */
 import { PLATFORM_ORGANIZATION_ID } from '../../lib/authority/platform-organization'
@@ -294,7 +295,7 @@ export const PRIVATE_GOVERNANCE_CATALOG_QUERY = `SELECT 'function' AS facet,to_j
  FROM pg_class c WHERE c.oid=ANY(ARRAY[${PRIVATE_GOVERNANCE_SCOPE.map(name=>`${literal(name)}::regclass`).join(',')}])
  ) row UNION ALL SELECT 'reader',to_jsonb(row) FROM (
  SELECT r.rolname AS name,NOT(r.rolsuper OR r.rolbypassrls OR r.rolcanlogin OR r.rolinherit OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication) AS closed,
-  NOT EXISTS(SELECT FROM pg_auth_members edge JOIN pg_roles m ON m.oid=edge.member WHERE(edge.roleid=r.oid AND m.rolname<>'ue_v2_owner') OR edge.member=r.oid) AS closed_edges,
+  NOT EXISTS(SELECT FROM pg_auth_members edge JOIN pg_roles m ON m.oid=edge.member WHERE(edge.roleid=r.oid AND m.rolname<>'ue_v2_owner' AND NOT ${creatorAdminEdgeSql('edge')}) OR edge.member=r.oid) AS closed_edges,
   has_schema_privilege(r.rolname,'public','USAGE') AS usage,has_schema_privilege(r.rolname,'public','CREATE') AS create,
   has_schema_privilege(r.rolname,'public','USAGE WITH GRANT OPTION') AS grant_option
  FROM pg_roles r WHERE r.rolname='${PRIVATE_GOVERNANCE_READER}'
