@@ -17,7 +17,7 @@ vi.mock('@/lib/authority/store/route-adapter', async original => ({
 }))
 vi.mock('@/lib/authority/store/enforce', () => ({ enforceDocumentRead: async () => ({ effect: state.denied ? 'deny' : 'allow' }) }))
 vi.mock('@/lib/documents/intake-storage', () => ({ blobIntakeStorage: {} }))
-vi.mock('@/lib/security/clamav', () => ({ scanBufferWithClamAV: vi.fn() }))
+vi.mock('@/lib/security/clamav', () => ({ isMalwareScanError: () => false, scanBufferWithClamAV: vi.fn() }))
 vi.mock('@/lib/audit/atomic-audit', () => ({ persistAtomicAudit: async (tx: RLSTx, entry: CanonicalAuditEntry) => {
   await tx.execute(sql`INSERT INTO component_audits(action,details) VALUES(${entry.action},${JSON.stringify(entry.details)}::jsonb)`)
   if (state.failAudit && entry.action === 'document.case_submission.accept') throw new Error('controlled mandatory submission audit failure')

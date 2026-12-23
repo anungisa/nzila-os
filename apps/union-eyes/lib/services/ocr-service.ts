@@ -14,7 +14,7 @@
  * @module lib/services/ocr-service
  */
 
-import { createWorker } from "tesseract.js";
+import { createWorker, PSM } from "tesseract.js";
 import { logger } from "@/lib/logger";
 
 interface ProgressMessage {
@@ -204,6 +204,9 @@ async function processTesseractOCR(
   });
 
   try {
+    // The library assumes one uniform block of text, which silently drops a large heading above smaller body text.
+    // A document page needs its layout analysed.
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO });
     const { data } = await worker.recognize(imageBuffer);
     const dataRecord: Record<string, unknown> = isRecord(data) ? data : {};
     const rawWords = Array.isArray(dataRecord.words) ? dataRecord.words : [];

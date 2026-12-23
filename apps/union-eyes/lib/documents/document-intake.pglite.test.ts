@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { sql } from 'drizzle-orm';
+import { logger } from '@/lib/logger';
 
 const ORG_A = '11111111-1111-4111-8111-111111111111';
 const ORG_B = '22222222-2222-4222-8222-222222222222';
@@ -55,7 +56,7 @@ state.storage = {
 };
 
 vi.mock('@/lib/api/framework', async () => (await import('@/app/api/__tests__/support/with-api-stub')).frameworkModule);
-vi.mock('@/lib/security/clamav', () => ({ scanBufferWithClamAV: async () => ({ status: 'clean', engine: 'clamav', scannedAt: new Date().toISOString() }) }));
+vi.mock('@/lib/security/clamav', () => ({ isMalwareScanError: () => false, scanBufferWithClamAV: async () => ({ status: 'clean', engine: 'clamav', scannedAt: new Date().toISOString() }) }));
 // The canonical authority kernel is qualified by its own PGlite suites; here its decision boundary is driven from test state so
 // each acceptance step's recheck (after storage waits, inside replays) is observable. Denials keep the kernel's 404/403 shape.
 const kernelCase = (caseId: string) => {
@@ -248,8 +249,15 @@ describe('intake open', () => {
 
   it('closes the row when the object cannot be stored, so nothing can ever accept it', async () => {
     state.putFails = true;
+    const report = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
     const result = await open('bytes');
     expect(result).toMatchObject({ ok: false, kind: 'upload_failed' });
+    // An operator learns that storage failed, and nothing about the file or where it would have gone.
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(report).toHaveBeenCalledWith('Document intake storage failed', {
+      stage: 'store', intakeId: expect.any(String), dependency: 'object_storage', errorType: 'Error', statusCode: null,
+    });
+    report.mockRestore();
     const [row] = (await q(`SELECT status, object_state FROM document_intakes`)).rows as Array<{ status: string; object_state: string }>;
     expect(row).toEqual({ status: 'cancelled', object_state: 'deleted' });
     expect(state.blobs.size).toBe(0);

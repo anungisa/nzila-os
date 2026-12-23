@@ -22,6 +22,8 @@ import { and, eq, inArray, lte, sql } from 'drizzle-orm';
 import { withRLSContext, withSystemContext, type RLSTx } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
 import { documentIntakes, documentVersions, type DocumentIntake } from '@/db/schema/documents-schema';
+import { logger } from '@/lib/logger';
+import { isMalwareScanError } from '@/lib/security/clamav';
 import {documentCopyCustodyEnabled,type DocumentProviderReceipt} from './provider-copy-contract';
 import {recordNewDocumentProviderCustodyIn} from './provider-copy-custody';
 
@@ -89,6 +91,21 @@ const sameMatter = (row: Pick<DocumentIntake, 'matterType' | 'matterId'>, matter
 export type OpenIntakeResult =
   | { ok: true; intake: IntakeView }
   | { ok: false; kind: 'invalid' | 'upload_failed'; error?: unknown };
+
+/**
+ * The person is told only that the file was not stored; without this the operator is told nothing. It names the intake
+ * and the kind of failure, never the file name, the storage key or the provider's message. An infected file is an
+ * expected refusal, not a fault.
+ */
+function reportIntakeFailure(stage: 'store' | 'clean_up', intakeId: string, error: unknown): void {
+  const scan = isMalwareScanError(error) ? error.result.status : null;
+  if (scan === 'infected') return;
+  const { name, statusCode } = (error ?? {}) as { name?: unknown; statusCode?: unknown };
+  logger.error('Document intake storage failed', {
+    stage, intakeId, dependency: scan ? 'malware_scanner' : 'object_storage',
+    errorType: typeof name === 'string' ? name : 'unknown', statusCode: typeof statusCode === 'number' ? statusCode : null,
+  });
+}
 
 export async function openIntake(
   input: {
@@ -161,6 +178,7 @@ export async function openIntake(
       await withRLSContext({organizationId},tx=>recordNewDocumentProviderCustodyIn(tx,{organizationId,userId,intakeId:id,storageKey:key,contentHash:hash,sizeBytes:bytes.length},receipt));
     }
   } catch (error) {
+    reportIntakeFailure('store', id, error);
     // Nothing was stored (or the scan refused it): close the row so it can never be accepted.
     await withRLSContext({ organizationId }, async (tx) => {
       const updated = await tx
@@ -180,9 +198,9 @@ export async function openIntake(
       }
     });
     // Best effort: a partial write may have left bytes; the reaper's exact-key step is not needed for a row that is
-    // already 'deleted', so remove here and let a failure be visible in logs only.
+    // already 'deleted', so remove here and report a failure to the operator log.
     // Unconfirmed new provider generations remain an explicit recoverable orphan; never strip a version to clean them up.
-    if(!documentCopyCustodyEnabled())await storage.remove(key).catch(() => undefined);
+    if(!documentCopyCustodyEnabled())await storage.remove(key).catch((cleanup) => reportIntakeFailure('clean_up', id, cleanup));
     return { ok: false, kind: 'upload_failed', error };
   }
   return { ok: true, intake: toIntakeView(row) };

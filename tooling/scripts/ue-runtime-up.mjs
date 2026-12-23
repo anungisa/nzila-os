@@ -815,6 +815,10 @@ async function ensureDocumentFixture(labels) {
   startOwned(AZURITE_CONTAINER, ['-p', `127.0.0.1:${PORT_AZURITE}:10000`, 'mcr.microsoft.com/azure-storage/azurite@sha256:c26024d62bf4a5b88a40968afd217234c00e1fc9a4790dc6105d1ca7979f6eec'])
   checkLoopbackPort(AZURITE_CONTAINER, PORT_AZURITE, 10000)
   await waitHttp(PORT_AZURITE, 60_000)
+  // The application never creates its own container, here or in a deployment; an absent one refuses every upload.
+  const { BlobServiceClient, StorageSharedKeyCredential } = createRequire(join(ROOT, 'apps/union-eyes/package.json'))('@azure/storage-blob')
+  await new BlobServiceClient(`http://127.0.0.1:${PORT_AZURITE}/${AZURITE_FIXTURE_ACCOUNT}`, new StorageSharedKeyCredential(AZURITE_FIXTURE_ACCOUNT, AZURITE_FIXTURE_KEY))
+    .getContainerClient('union-eyes').createIfNotExists()
   startOwned(CLAMAV_CONTAINER, ['-p', `127.0.0.1:${PORT_CLAMAV}:3310`, CLAMAV_IMAGE])
   checkLoopbackPort(CLAMAV_CONTAINER, PORT_CLAMAV, 3310)
   const log = openSync(join(STATE, 'clamav-adapter.log'), 'a')
