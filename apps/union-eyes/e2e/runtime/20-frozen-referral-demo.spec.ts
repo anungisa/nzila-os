@@ -25,7 +25,7 @@ for(const locale of ['en-CA','fr-CA'] as const)test(`Demo04 scoped referral, ind
   const timeline=demoArray(await j.get('recipient',`/api/cases/${packet.caseId}/timeline`));expect(timeline.length).toBeGreaterThan(0)
   expect(timeline.every(row=>typeof row.timestamp==='string'&&typeof row.type==='string')).toBe(true)
   const unrelated=UE_TEST_CASES.primaryAssigned.claimId
-  const foreignRead=await(await j.api('recipient')).get(`/api/cases/${unrelated}`),foreignExport=await(await j.api('recipient')).get(`/api/cases/${unrelated}/export?format=json&envelope=true`)
+  const foreignRead=await(await j.api('recipient')).get(`/api/cases/${unrelated}`),foreignExport=await(await j.api('recipient')).get(`/api/cases/${unrelated}/export?format=json&envelope=true&purpose=representation`)
   expect([403,404]).toContain(foreignRead.status());expect([403,404]).toContain(foreignExport.status())
   await openFrozenDemoPage(page,info,locale,`/dashboard/grievances/${packet.caseId}`,j.people.issuer)
   const issuer=await panel(page,packet,locale)

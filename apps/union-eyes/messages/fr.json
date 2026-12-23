@@ -7551,7 +7551,7 @@
       "problemDescription": "Réclamations suivies dans des carnets. Finances conciliées dans des tableurs. Dossiers des membres éparpillés sur des disques. Les employeurs ont des systèmes RH à plusieurs millions de dollars — les syndicats ont des processus manuels qui perdent des dossiers, retardent les rapports et érodent la confiance.",
       "solutionBadge": "La Solution",
       "solutionHeading": "Une gouvernance organisationnelle conçue pour le fonctionnement réel des syndicats",
-      "solutionDescription": "UnionEyes est un système d'exploitation gouverné — pas un autre outil SaaS. Chaque déploiement est défini par contrat, chaque module est activé par droit, et chaque action est enregistrée pour audit. La facturation découle de l'organisation parente. Les données restent sous juridiction canadienne.",
+      "solutionDescription": "UnionEyes est un système d'exploitation gouverné — pas un autre outil SaaS. Chaque déploiement est défini par contrat, chaque module est activé par droit, et chaque action est enregistrée pour audit. La facturation découle de l'organisation parente. Les données sont stockées au Canada. Les fonctions d’IA facultatives peuvent traiter des données aux États-Unis.",
       "pillar1": "Déploiement Gouverné par Contrat",
       "pillar2": "Responsabilité Financière",
       "pillar3": "Transparence Opérationnelle",
@@ -7576,7 +7576,7 @@
       "gov2Title": "Accès basé sur les rôles",
       "gov2Desc": "Plus de 35 rôles spécifiques aux syndicats avec des autorisations granulaires. Les membres voient ce qu'ils doivent. Les officiers voient ce qu'ils doivent.",
       "gov3Title": "Résidence des données canadiennes",
-      "gov3Desc": "Toutes les données sont stockées dans les centres de données Azure au Canada. Conforme à la PIPEDA. Pas de transferts transfrontaliers.",
+      "gov3Desc": "Toutes les données sont stockées dans les centres de données Azure au Canada. Conçu en fonction de la LPRPDE. Les fonctions d’IA facultatives peuvent traiter des données aux États-Unis.",
       "gov4Title": "Rapprochement financier",
       "gov4Desc": "Cotisations, per capita, fonds de grève — consolidés à travers les sections locales avec une supervision au niveau parent et des rapports prêts à l'exportation.",
       "modulesBadge": "Modules organisationnels",
@@ -7608,7 +7608,7 @@
       "value4": "Données des travailleurs",
       "unionRoles": "Rôles syndicaux",
       "languages": "Langues",
-      "certLabel": "Conforme LPRPDE"
+      "certLabel": "Conçu en fonction de la LPRPDE"
     },
     "story": {
       "badge": "Construit avec les syndicats, pas pour eux",
@@ -8001,7 +8001,7 @@
         "accessControlTitle": "Contrôle d'accès",
         "accessControlDesc": "UnionEyes utilise le contrôle d'accès basé sur les rôles (RBAC) pour garantir que les membres ne voient que ce qu'ils sont autorisés à voir. L'authentification est gérée par le fournisseur d'identité configuré, avec authentification multifacteur lorsqu'elle est activée. Les requêtes de base de données sont limitées par organisation pour assurer une isolation stricte des données entre les syndicats.",
         "infrastructureTitle": "Infrastructure",
-        "infrastructureDesc": "UnionEyes est hébergé sur Microsoft Azure dans des centres de données canadiens, garantissant que vos données restent sous juridiction canadienne. Nous utilisons l'isolation par conteneurs, l'analyse automatisée de sécurité des dépendances et des images Docker, et appliquons des en-têtes stricts de politique de sécurité du contenu dans toutes les applications.",
+        "infrastructureDesc": "UnionEyes est hébergé sur Microsoft Azure dans des centres de données canadiens, où vos données sont stockées. Les fonctions d’IA facultatives peuvent traiter des données aux États-Unis. Nous utilisons l'isolation par conteneurs, l'analyse automatisée de sécurité des dépendances et des images Docker, et appliquons des en-têtes stricts de politique de sécurité du contenu dans toutes les applications.",
         "monitoringTitle": "Surveillance et audit",
         "monitoringDesc": "Tout accès aux données sensibles est journalisé avec une piste d'audit complète. Nous exécutons des analyses automatisées de vulnérabilités à chaque modification de code, incluant l'analyse statique (CodeQL), les audits de dépendances, l'analyse de secrets et l'analyse d'images de conteneurs (Trivy). La limitation de débit protège les points d'accès API contre les abus.",
         "vulnTitle": "Signalement de vulnérabilités",
@@ -8023,7 +8023,7 @@
         "useTitle": "Comment nous utilisons vos renseignements",
         "useDesc": "Nous utilisons vos renseignements pour fournir et améliorer nos services, communiquer avec vous concernant votre compte, traiter les griefs et les votes, et respecter nos obligations légales. Nous ne vendons pas vos renseignements personnels à des tiers.",
         "storageTitle": "Stockage et sécurité des données",
-        "storageDesc": "Toutes les données sont stockées dans des centres de données canadiens en conformité avec la LPRPDE (Loi sur la protection des renseignements personnels et les documents électroniques). Nous utilisons un chiffrement aux normes de l'industrie pour les données en transit et au repos, et mettons en œuvre des contrôles d'accès stricts.",
+        "storageDesc": "Toutes les données sont stockées dans des centres de données canadiens. Nos pratiques sont conçues en fonction de la LPRPDE (Loi sur la protection des renseignements personnels et les documents électroniques). Les fonctions d’IA facultatives peuvent traiter des données aux États-Unis. Nous utilisons un chiffrement aux normes de l'industrie pour les données en transit et au repos, et mettons en œuvre des contrôles d'accès stricts.",
         "rightsTitle": "Vos droits",
         "rightsDesc": "En vertu du droit canadien de la vie privée, vous avez le droit d'accéder à vos renseignements personnels, de les corriger et de les supprimer. Vous pouvez exercer ces droits via les paramètres de votre compte ou en nous contactant à",
         "retentionTitle": "Conservation des données",
@@ -8088,7 +8088,7 @@
         "governanceOversight": "Gouvernance et Supervision"
       },
       "includedHeading": "Inclus dans Chaque Contrat",
-      "included1": "Gestion des données conforme à la PIPEDA",
+      "included1": "Gestion des données conçue en fonction de la LPRPDE",
       "included2": "Interface bilingue (EN/FR)",
       "included3": "Infrastructure hébergée au Canada (Azure)",
       "included4": "Contrôle d'accès basé sur les rôles (RBAC)",
@@ -8100,7 +8100,7 @@
       "ctaDescription": "Chaque engagement commence par un pilote contrôlé. Nous travaillons avec votre équipe pour définir la portée, sélectionner les modules et valider la plateforme par rapport à vos flux de travail réels.",
       "ctaPrimary": "Commencer un Pilote Contrôlé",
       "ctaSecondary": "Voir la Présentation de la Plateforme",
-      "trustLine1": "Tous les forfaits incluent un traitement des données conforme à la LPRPDE et le support bilingue (EN/FR).",
+      "trustLine1": "Tous les forfaits incluent un traitement des données conçu en fonction de la LPRPDE et le support bilingue (EN/FR).",
       "trustLine2": "Les crédits se renouvellent tous les 28 jours. Annulez à tout moment — aucun contrat d'engagement."
     },
     "trust": {
@@ -8113,7 +8113,7 @@
       "rbacTitle": "Contrôle d'Accès Basé sur les Rôles",
       "rbacDesc": "Les membres, délégués, officiers, trésoriers et administrateurs voient exactement ce dont ils ont besoin. L'accès est défini par organisation, rôle et droit — jamais par présomption.",
       "dataTitle": "Souveraineté des Données Canadiennes",
-      "dataDesc": "Toutes les données sont stockées dans des centres de données Azure au Canada. Pas de transferts transfrontaliers. Conformité totale avec la PIPEDA et la législation provinciale sur la vie privée applicable.",
+      "dataDesc": "Toutes les données sont stockées dans des centres de données Azure au Canada. Les fonctions d’IA facultatives peuvent traiter des données aux États-Unis. Conçu en fonction de la LPRPDE et des lois provinciales applicables en matière de vie privée.",
       "reconTitle": "Rapprochement Financier",
       "reconDesc": "La facturation de la plateforme est rapprochée avec vos livres comptables internes. L'allocation est transparente. Chaque dollar est comptabilisé depuis la facture parent jusqu'au centre de coût local.",
       "entitlementTitle": "Contrôle des Fonctionnalités Basé sur les Droits",
@@ -11422,7 +11422,7 @@
         {
           "metric": "Hébergé au Canada",
           "label": "Résidence respectueuse de la souveraineté",
-          "sub": "Bilingue d’abord, aucune sortie de données transfrontalière"
+          "sub": "Bilingue d’abord, hébergé et stocké au Canada"
         },
         {
           "metric": "Non perturbateur",
@@ -11506,7 +11506,7 @@
       "pillars": [
         {
           "title": "Infrastructure hébergée au Canada",
-          "desc": "Résidence respectueuse de la souveraineté, sans sortie de données transfrontalière."
+          "desc": "Les données sont hébergées et stockées au Canada. Les fonctions d’IA facultatives peuvent traiter des données aux États-Unis."
         },
         {
           "title": "Bilingue d’abord par conception",

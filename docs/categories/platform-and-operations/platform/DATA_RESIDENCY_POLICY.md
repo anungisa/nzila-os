@@ -12,7 +12,7 @@ This document defines the data residency requirements, sovereignty controls, and
 
 | Environment | Region | Provider | Primary DB | Storage | Notes |
 |---|---|---|---|---|---|
-| Staging | Canada Central | Azure | PostgreSQL Flexible (Canada Central) | Azure Blob (Canada) | All data stays in Canada |
+| Staging | Canada Central | Azure | PostgreSQL Flexible (Canada Central) | Azure Blob (Canada) | Data stored in Canada; Azure OpenAI inference is processed in US regions (exception below) |
 | Production (target) | Canada Central | Azure | PostgreSQL Flexible (Canada Central) | Azure Blob (Canada) | |
 
 ### Regulated Data Categories

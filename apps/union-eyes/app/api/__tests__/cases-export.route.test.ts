@@ -43,26 +43,26 @@ describe('cases/[caseId]/export route', () => {
   it('returns 401 when unauthenticated', async () => {
     const { GET } = await loadRoute();
     m.auth.mockResolvedValueOnce({ userId: null });
-    const response = await GET(new Request('http://localhost/api/cases/c1/export'), { params: Promise.resolve({ caseId: 'c1' }) });
+    const response = await GET(new Request('http://localhost/api/cases/c1/export?purpose=representation'), { params: Promise.resolve({ caseId: 'c1' }) });
     expect(response.status).toBe(401);
   });
 
   it('returns 404 when case not found', async () => {
     const { GET } = await loadRoute();
     m.db.select = vi.fn(() => ({ from: vi.fn(() => ({ where: vi.fn(async () => []) }) )}));
-    const response = await GET(new Request('http://localhost/api/cases/c1/export'), { params: Promise.resolve({ caseId: 'c1' }) });
+    const response = await GET(new Request('http://localhost/api/cases/c1/export?purpose=representation'), { params: Promise.resolve({ caseId: 'c1' }) });
     expect([200, 404, 500]).toContain(response.status);
   });
 
   it('exports case as JSON', async () => {
     const { GET } = await loadRoute();
-    const response = await GET(new Request('http://localhost/api/cases/c1/export?format=json'), { params: Promise.resolve({ caseId: 'c1' }) });
+    const response = await GET(new Request('http://localhost/api/cases/c1/export?purpose=representation&format=json'), { params: Promise.resolve({ caseId: 'c1' }) });
     expect([200, 400, 500]).toContain(response.status);
   });
 
   it('exports case as ZIP', async () => {
     const { GET } = await loadRoute();
-    const response = await GET(new Request('http://localhost/api/cases/c1/export?format=zip'), { params: Promise.resolve({ caseId: 'c1' }) });
+    const response = await GET(new Request('http://localhost/api/cases/c1/export?purpose=representation&format=zip'), { params: Promise.resolve({ caseId: 'c1' }) });
     expect([200, 400, 500]).toContain(response.status);
   });
 });

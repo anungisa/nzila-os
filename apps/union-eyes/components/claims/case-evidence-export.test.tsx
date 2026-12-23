@@ -39,7 +39,22 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs() })
 
+const statePurpose = () => userEvent.selectOptions(screen.getByLabelText(language.locale === 'fr-CA' ? 'Motif de l’exportation' : 'Purpose of this export'), 'representation')
+
 describe('primary-handler case pack download', () => {
+  it.each([['en-CA', 'Purpose of this export', 'Download sealed case pack (PDF)'], ['fr-CA', 'Motif de l’exportation', 'Télécharger le dossier de preuves scellé (PDF)']])('requests nothing until the exporter states a purpose in %s', async (locale, label, button) => {
+    language.locale = locale
+    const fetcher = vi.fn(async () => response()); vi.stubGlobal('fetch', fetcher)
+    render(<CaseEvidenceExport {...props} />)
+    const purpose = screen.getByLabelText(label, { exact: true })
+    expect(purpose).toHaveValue(''); expect(purpose).toHaveAccessibleDescription(/audit/)
+    expect(screen.getByRole('button', { name: button })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: button }))
+    expect(fetcher).not.toHaveBeenCalled()
+    await userEvent.selectOptions(purpose, 'legal_advice')
+    await userEvent.click(screen.getByRole('button', { name: button })); await screen.findByRole('status')
+    expect(fetcher).toHaveBeenCalledWith(expect.stringMatching(/&purpose=legal_advice$/), expect.anything())
+  })
   it.each(['en-CA', 'fr-CA'])('keeps the native export label independent of format options in %s', async locale => {
     language.locale = locale
     const fetcher = vi.fn(); vi.stubGlobal('fetch', fetcher)
@@ -66,17 +81,19 @@ describe('primary-handler case pack download', () => {
   it('uses French keyboard activation, verifies the actual server envelope and issues a bounded private download', async () => {
     language.locale = 'fr-CA'; const fetcher = vi.fn(async () => response()); vi.stubGlobal('fetch', fetcher)
     render(<CaseEvidenceExport {...props} />)
+    await statePurpose()
     screen.getByRole('button', { name: 'Télécharger le dossier de preuves scellé (PDF)' }).focus()
     await userEvent.keyboard('{Enter}')
     await screen.findByRole('status')
     expect(downloads).toEqual([{ filename: `union-eyes-case-${CASE}.pdf`, url: 'blob:controlled-case-export' }])
-    expect(fetcher).toHaveBeenCalledWith(`/api/cases/${CASE}/export?format=pdf&envelope=true&verify=true&locale=fr-CA`, expect.objectContaining({ cache: 'no-store', credentials: 'same-origin', redirect: 'error', headers: { 'x-ue-expected-organization': ORG } }))
+    expect(fetcher).toHaveBeenCalledWith(`/api/cases/${CASE}/export?format=pdf&envelope=true&verify=true&locale=fr-CA&purpose=representation`, expect.objectContaining({ cache: 'no-store', credentials: 'same-origin', redirect: 'error', headers: { 'x-ue-expected-organization': ORG } }))
     expect(created).toHaveBeenCalledOnce(); expect(created.mock.calls[0][0]).toMatchObject({ type: 'application/pdf' })
     expect(document.querySelector('a[download]')).toBeNull()
   })
   it('requires a fresh server decision for a second download and removes the previous object URL on denial', async () => {
     const fetcher = vi.fn(async () => response()); vi.stubGlobal('fetch', fetcher)
     render(<CaseEvidenceExport {...props} />)
+    await statePurpose()
     await userEvent.click(screen.getByRole('button', { name: 'Download sealed case pack (PDF)' })); await screen.findByRole('status')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Download sealed case pack (PDF)' })).toBeEnabled())
     fetcher.mockResolvedValueOnce(new Response('{}', { status: 404 }))
@@ -87,6 +104,7 @@ describe('primary-handler case pack download', () => {
   it('never downloads tampered or failed responses and does not automatically replay a request', async () => {
     const fetcher = vi.fn(async () => { const valid = await response(); const bytes = new Uint8Array(await valid.arrayBuffer()); bytes[15] ^= 1; return new Response(bytes, { headers: valid.headers }) }); vi.stubGlobal('fetch', fetcher)
     render(<CaseEvidenceExport {...props} />)
+    await statePurpose()
     await userEvent.click(screen.getByRole('button', { name: 'Download sealed case pack (PDF)' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be verified')
     expect(downloads).toHaveLength(0); expect(created).not.toHaveBeenCalled(); expect(fetcher).toHaveBeenCalledOnce()
@@ -95,22 +113,26 @@ describe('primary-handler case pack download', () => {
     let resolve!: (value: Response) => void
     const fetcher = vi.fn(() => new Promise<Response>(r => { resolve = r })); vi.stubGlobal('fetch', fetcher)
     const view = render(<CaseEvidenceExport {...props} />)
+    await statePurpose()
     await userEvent.click(screen.getByRole('button', { name: 'Download sealed case pack (PDF)' }))
     view.rerender(<CaseEvidenceExport {...props} caseId={OTHER} organizationId={OTHER} actorId={OTHER} />)
     resolve(await response())
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Download sealed case pack (PDF)' })).toBeEnabled())
+    // A purpose stated for one case never carries over to the next.
+    await waitFor(() => expect(screen.getByLabelText('Purpose of this export')).toHaveValue(''))
     expect(downloads).toHaveLength(0); expect(created).not.toHaveBeenCalled(); expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
   it('does not issue two exports from repeated activation while the first request is pending', async () => {
     let resolve!: (value: Response) => void
     const fetcher = vi.fn(() => new Promise<Response>(r => { resolve = r })); vi.stubGlobal('fetch', fetcher)
     render(<CaseEvidenceExport {...props} />)
+    await statePurpose()
     await userEvent.dblClick(screen.getByRole('button', { name: 'Download sealed case pack (PDF)' }))
     expect(fetcher).toHaveBeenCalledOnce(); resolve(await response()); await screen.findByRole('status'); expect(downloads).toHaveLength(1)
   })
   it('also verifies the structured JSON option through the same explicit user action', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(envelope()), { headers: { 'content-type': 'application/json' } })))
     render(<CaseEvidenceExport {...props} />)
+    await statePurpose()
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Export format' }), 'json')
     await userEvent.click(screen.getByRole('button', { name: 'Download sealed case pack (JSON)' })); await screen.findByRole('status')
     expect(downloads[0].filename).toBe(`union-eyes-case-${CASE}.json`)
@@ -118,12 +140,14 @@ describe('primary-handler case pack download', () => {
   it.each([401, 403, 404, 500])('withholds files on HTTP%s and never automatically retries', async status => {
     const fetcher = vi.fn(async () => new Response('{}', { status })); vi.stubGlobal('fetch', fetcher)
     render(<CaseEvidenceExport {...props} />)
+    await statePurpose()
     await userEvent.click(screen.getByRole('button', { name: 'Download sealed case pack (PDF)' })); await screen.findByRole('alert')
     expect(downloads).toHaveLength(0); expect(created).not.toHaveBeenCalled(); expect(fetcher).toHaveBeenCalledOnce()
   })
   it('reports browser download uncertainty separately from integrity verification', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => response())); created.mockImplementationOnce(() => { throw new Error('Synthetic browser failure') })
     render(<CaseEvidenceExport {...props} />)
+    await statePurpose()
     await userEvent.click(screen.getByRole('button', { name: 'Download sealed case pack (PDF)' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('browser download could not be confirmed')
     expect(downloads).toHaveLength(0)

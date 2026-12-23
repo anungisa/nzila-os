@@ -285,7 +285,12 @@ jobs:
 
       - name: Prove independent historical context composition and refusal controls
         if: matrix.pg == '16'
-        run: node --test tooling/scripts/lib/ue-historical-native-bindings.test.mjs tooling/scripts/lib/ue-published-toolchain-config.test.mjs tooling/scripts/lib/ue-historical-source-schema-contract.test.mjs
+        env:
+          TSX_TSCONFIG_PATH: ${{ github.workspace }}/apps/union-eyes/tsconfig.json
+          UE_HISTORICAL_SOURCE_REPO: ${{ github.workspace }}
+        run: |
+          node --test tooling/scripts/lib/ue-historical-native-bindings.test.mjs tooling/scripts/lib/ue-published-toolchain-config.test.mjs tooling/scripts/lib/ue-historical-source-schema-contract.test.mjs
+          node --import tsx --test tooling/scripts/lib/ue-historical-protocol-preimage-v1.test.mjs tooling/scripts/lib/ue-historical-protocol-source-v1.test.mjs
 
       - name: Materialize the existing reviewed managed predecessor input
         if: matrix.pg == '16'

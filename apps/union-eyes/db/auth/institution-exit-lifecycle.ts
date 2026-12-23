@@ -19,7 +19,7 @@ GRANT SELECT,INSERT ON public.ue_tenant_exit_lifecycle_events TO union_eyes_runt
 CREATE POLICY ue_exit_lifecycle_boundary ON public.ue_tenant_exit_lifecycle_events AS RESTRICTIVE FOR ALL TO union_eyes_runtime
  USING(organization_id=NULLIF(current_setting('app.current_org_id',true),'')::uuid AND user_management.auth_business_org_authorized(organization_id,NULL::text[]))
  WITH CHECK(organization_id=NULLIF(current_setting('app.current_org_id',true),'')::uuid AND actor_user_id=NULLIF(current_setting('app.current_user_id',true),'') AND user_management.auth_business_org_authorized(organization_id,NULL::text[]));
-CREATE POLICY ue_exit_lifecycle_allow ON public.ue_tenant_exit_lifecycle_events FOR ALL TO union_eyes_runtime USING(true) WITH CHECK(true);
+CREATE POLICY ue_exit_lifecycle_allow ON public.ue_tenant_exit_lifecycle_events FOR ALL TO union_eyes_runtime USING(organization_id=NULLIF(current_setting('app.current_org_id',true),'')::uuid) WITH CHECK(organization_id=NULLIF(current_setting('app.current_org_id',true),'')::uuid);
 ${compileBusinessSessionPolicy(EXIT_LIFECYCLE_TABLE)}
 CREATE FUNCTION public.ue_exit_lifecycle_guard() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $guard$
 BEGIN

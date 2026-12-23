@@ -42,7 +42,7 @@ const PAGE_COPY = {
     secondaryCta: 'View Trust Center',
     principlesHeading: 'Core technical principles',
     principles: [
-      { label: 'Canadian data residency', sub: 'All data stays in Canada' },
+      { label: 'Canadian data residency', sub: 'Hosted and stored in Canada; optional AI may use U.S. processing' },
       { label: 'No worker surveillance', sub: 'Built into the architecture' },
       { label: 'Human oversight required', sub: 'Built in by design' },
       { label: 'Full audit trails', sub: 'Every action is logged' },
@@ -70,7 +70,7 @@ const PAGE_COPY = {
     secondaryCta: 'Voir le centre de confiance',
     principlesHeading: 'Principes techniques de base',
     principles: [
-      { label: 'Résidence des données au Canada', sub: 'Toutes les données restent au Canada' },
+      { label: 'Résidence des données au Canada', sub: 'Hébergement et stockage au Canada ; l’IA facultative peut faire appel à un traitement aux États-Unis' },
       { label: 'Aucune surveillance des travailleurs', sub: 'Intégrée à l architecture' },
       { label: 'Surveillance humaine requise', sub: 'Intégrée par conception' },
       { label: 'Pistes d’audit complètes', sub: 'Chaque action est consignée' },

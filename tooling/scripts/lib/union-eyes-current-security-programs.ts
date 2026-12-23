@@ -126,6 +126,20 @@ export async function currentSecurityProjection(plan: V2Plan, options: { postgre
 }
 
 
+/** Views whose complete definition, options, owner and ACL have a registered companion inspector.
+ * Adding a name here without that inspector would admit an unverified projection. */
+const INSPECTED_READABLE_VIEWS = ['ue_decision_proof_recovery_inventory'] as const
+
+function approvedReadableViews(tableGrants: Awaited<ReturnType<typeof currentSecuritySourceInputs>>['tableGrants']) {
+  return INSPECTED_READABLE_VIEWS.map(table => {
+    const privileges = (role: string) => tableGrants.find(grant => grant.schema === 'public' && grant.table === table && grant.role === role)?.privileges ?? []
+    const view = { schema: 'public', table, runtime: privileges('union_eyes_runtime'), system: privileges('union_eyes_system') }
+    if ([...view.runtime, ...view.system].some(privilege => privilege !== 'SELECT'))
+      throw new Error('UE_READABLE_VIEW_SELECT_ONLY_REQUIRED: ' + table)
+    return view
+  }).filter(view => view.runtime.length || view.system.length)
+}
+
 /** One source-only mapping for operator constructors and packaged overlay publication.
  * It never selects an installed profile or depends on a whole-plan hash inside emitted SQL. */
 export function currentSecurityInspectionSource(plan: V2Plan, projection: Awaited<ReturnType<typeof currentSecurityProjection>>) {
@@ -145,7 +159,7 @@ export function currentSecurityInspectionSource(plan: V2Plan, projection: Awaite
         ...plan.tables.filter(table => table.name.startsWith('user_management.')).map(table => ({ schema: 'user_management', table: table.name.split('.')[1], runtime: [], system: [] })),
         { schema: 'audit_security', table: 'audit_logs', runtime: [], system: [] },
       ],
+      approvedViews: approvedReadableViews(projection.tableGrants),
       runtimeSchemaUsage: ['public', 'user_management'], systemSchemaUsage: ['public'],
-
   }
 }
