@@ -1,13 +1,13 @@
 {
-  "timestamp": "2026-11-09T01:41:29.726Z",
-  "status": "ok",
+  "timestamp": "2026-12-23T16:11:32.427Z",
+  "status": "unverified",
   "allowed_regions": [
     "canadacentral",
     "canadaeast"
   ],
   "resource_group_scope": null,
-  "total_resources_seen": 6,
+  "total_resources_seen": 0,
   "violations_count": 0,
   "violations": [],
-  "error": null
+  "error": "Command failed: az resource list --output json\n/bin/sh: az: command not found\n"
 }

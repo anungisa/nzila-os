@@ -15,6 +15,7 @@ import {
   catalogContractDigest,
   privilegesInOrder,
 } from '../../../apps/union-eyes/lib/operations/catalog-admission-core.mjs'
+import { assessCurrentCatalogAdmission } from '../../../apps/union-eyes/lib/operations/current-catalog-assessment.mjs'
 
 const PRIVILEGE_ORDER = ['SELECT', 'INSERT', 'UPDATE', 'DELETE']
 export const RLS_REQUIRED_CLASSIFICATIONS = [
@@ -288,7 +289,7 @@ export function assertCurrentCatalogContract(repoRoot, candidate) {
  * auth/framework/physical verification in its own atomic transaction. */
 export async function verifyCurrentCatalogAuthority(client, { repoRoot, currentContract, environment } = {}) {
   const contract = assertCurrentCatalogContract(repoRoot, currentContract)
-  const report = assessCatalogAdmission(contract, await loadAdmissionSnapshots(client), environment)
+  const report = assessCurrentCatalogAdmission(contract, await loadAdmissionSnapshots(client), environment)
   if (!report.ok) throw new Error(`Current catalog privilege preflight failed:\n${report.violations.join('\n')}`)
   return { applied: false, schemaMigrationComplete: true, securityPolicyVerified: true,
     runtimePrivilegesVerified: true, applicationReady: false, manifestEntries: contract.payload.entries.length,

@@ -8,10 +8,8 @@ import { retainedAuditRetirement } from './ue-v2-retained-audit-acl'
 import { prepareClosedPendingReminderRetirements } from './ue-deadline-pending-index-retirement'
 import { canonicalCatalogObject } from '../../../apps/union-eyes/scripts/bootstrap-v2/catalog-normalization'
 import { qualifyManagedPg16Catalog } from './ue-managed-pg16-catalog.mjs'
-import {
-  admissionQueries,
-  assessCatalogAdmission,
-} from '../../../apps/union-eyes/lib/operations/catalog-admission-core.mjs'
+import { admissionQueries } from '../../../apps/union-eyes/lib/operations/catalog-admission-core.mjs'
+import { assessCurrentCatalogAdmission } from '../../../apps/union-eyes/lib/operations/current-catalog-assessment.mjs'
 import { canonicalCatalogContract } from '../../../apps/union-eyes/lib/operations/canonical-catalog-contract'
 import {
   canonicalFunctionOwnerHandoff,
@@ -479,7 +477,7 @@ export async function verifyForwardTarget(
   const snapshots: Record<string, Record<string, unknown>[]> = {}
   const execute = async (sql: string) => (await client.query(sql)).rows
   for (const query of admissionQueries) snapshots[query.name] = await execute(query.sql)
-  const admission = assessCatalogAdmission(
+  const admission = assessCurrentCatalogAdmission(
     canonicalCatalogContract(),
     snapshots,
     'staging-forward-upgrade',

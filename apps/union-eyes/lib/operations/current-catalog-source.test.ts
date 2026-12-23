@@ -3,6 +3,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import base from './catalog-authority-contract.json'
 import { assessCatalogAdmission, catalogContractDigest, currentFunctionViolations, type CatalogRow } from './catalog-admission-core.mjs'
+import { assessCurrentCatalogAdmission } from './current-catalog-assessment.mjs'
 import { projectCurrentCompilerSecurity } from '../../../../tooling/scripts/lib/union-eyes-current-security-contract'
 import { compileExternalPacketCurrentInstallationSql } from '../../db/auth/external-packet-companion'
 import { EXTERNAL_PACKET_OWNER } from '../representation-workflows/external-packet-owner'
@@ -112,12 +113,15 @@ describe('source-declared catalog functions and privileges', () => {
     expect(approvedViews).toEqual([{schema:'public',table:'ue_decision_proof_recovery_inventory',runtime:['SELECT'],system:['SELECT']}])
     const payload={...contract().payload,approvedViews},source={payload,digest:catalogContractDigest(payload)}
     const view={schema_name:'public',table_name:'ue_decision_proof_recovery_inventory',relkind:'v',runtime:['SELECT'],system:['SELECT']}
-    const assess=(relation:CatalogRow,declared=source)=>assessCatalogAdmission(declared,{...snapshot(),relations:[relation]})
+    const assess=(relation:CatalogRow,declared=source)=>assessCurrentCatalogAdmission(declared,{...snapshot(),relations:[relation]})
     expect(assess(view).violations).toEqual([])
     for(const changed of [{runtime:['SELECT','INSERT']},{system:[]},{relkind:'m'},{table_name:'ue_decision_proof_recovery_inventory_copy'},{schema_name:'audit_security'}])
       expect(assess({...view,...changed}).ok).toBe(false)
-    // The unchanged historical contract never learned this permission.
+    // The unchanged historical contract, and the pinned shared assessor, never learned this permission.
     expect(assess(view,contract()).ok).toBe(false)
+    expect(assessCatalogAdmission(source,{...snapshot(),relations:[view]}).ok).toBe(false)
+    // Editing the declaration without its digest is still refused.
+    expect(assess(view,{payload,digest:contract().digest}).ok).toBe(false)
   })
 })
 

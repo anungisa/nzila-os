@@ -13,7 +13,7 @@ const refuse = code => { throw new Error('UE_SOURCE_REGRESSIONS_' + code) }
 const check = (value, code) => { if (!value) refuse(code) }
 export const SOURCE_REGRESSION_COHORTS = Object.freeze({
   A: { project: 'union-eyes', files: [
-    ['apps/union-eyes/lib/services/__tests__/ocr-engine-real.test.ts', 4],
+    ['apps/union-eyes/lib/services/__tests__/ocr-engine-real.test.ts', 6],
     ['apps/union-eyes/lib/services/__tests__/ocr-pdf-real.test.ts', 3],
     ['apps/union-eyes/lib/services/__tests__/ocr-service.test.ts', 33],
   ] },
@@ -30,7 +30,7 @@ export const SOURCE_REGRESSION_COHORTS = Object.freeze({
     ['apps/union-eyes/lib/documents/transcripts.pglite.test.ts', 20],
     ['apps/union-eyes/app/api/__tests__/documents-transcript-authority.route.test.ts', 7],
   ] },
-  E: { project: 'union-eyes', appCwd: true, files: [['apps/union-eyes/db/auth/retention-primary-helper-profiles.test.ts', 2]] },
+  E: { project: 'union-eyes', appCwd: true, files: [['apps/union-eyes/db/auth/retention-primary-helper-profiles.test.ts', 3]] },
 })
 export const SOURCE_REGRESSION_IDS = Object.freeze(['typecheck', 'lint', 'A', 'B', 'C', 'D', 'E'])
 export const SOURCE_REGRESSION_OUTCOME_KEYS = Object.freeze(Object.fromEntries(SOURCE_REGRESSION_IDS.map(id => [id, 'UE_SOURCE_REGRESSION_OUTCOME_' + id.toUpperCase()])))
@@ -275,7 +275,7 @@ export function sourceRegressionReceipt({ rows, context: ctx, pins, outcomes, tr
     deploymentAuthorization: 'NONE', sourceArtifactAdmission: 'REQUIRES_SOURCE_ARTIFACTS_AND_SOURCE_REGRESSIONS_PASS',
     requiredSourceAdmissionJobs: ['source-artifacts', 'source-regressions'],
     failureProjectionLimits: { inputCharacters: 2097152, inputLines: 20000, entriesPerKind: 128, sourceFramesPerAssertion: 3 },
-    limitation: 'Full UE source typecheck/lint and158 declared source/component cases, including PGlite; no native, served, provider or final acceptance qualification.' }
+    limitation: 'Full UE source typecheck/lint and161 declared source/component cases, including PGlite; no native, served, provider or final acceptance qualification.' }
 }
 
 async function main(args) {

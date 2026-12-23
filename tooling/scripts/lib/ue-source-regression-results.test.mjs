@@ -24,9 +24,9 @@ const rows = () => ids.map(id => ({ id, binding: { ...ctx }, status: 'PASS', chi
 const outcomes = () => Object.fromEntries(ids.map(id => [id, 'success']))
 const receipt = changes => sourceRegressionReceipt({ rows: rows(), context: ctx, pins, outcomes: outcomes(), ...changes })
 
-test('closed five cohorts contain exact40/26/6/84/2 (158) source/component cases', () => {
-  assert.deepEqual(Object.values(cohorts).map(c => c.files.reduce((s, [, n]) => s + n, 0)), [40, 26, 6, 84, 2])
-  assert.deepEqual(cohorts.A.files.map(([, n]) => n), [4, 3, 33])
+test('closed five cohorts contain exact42/26/6/84/3 (161) source/component cases', () => {
+  assert.deepEqual(Object.values(cohorts).map(c => c.files.reduce((s, [, n]) => s + n, 0)), [42, 26, 6, 84, 3])
+  assert.deepEqual(cohorts.A.files.map(([, n]) => n), [6, 3, 33])
   assert.deepEqual(cohorts.B.files.map(([, n]) => n), [6, 11, 7, 2])
   assert.deepEqual(cohorts.D.files.map(([, n]) => n), [28, 29, 20, 7])
 })
