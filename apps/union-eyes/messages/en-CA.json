@@ -1626,7 +1626,16 @@
     "uploadReceiptPending": "An upload receipt is retained. Retrying uses the same file and metadata.",
     "retryUpload": "Retry the saved upload receipt",
     "downloadDocument": "Download {name}",
-    "documentDownloadFailed": "An authorized download link could not be issued. No file was opened."
+    "documentDownloadFailed": "An authorized download link could not be issued. No file was opened.",
+    "accessPurpose": "Reason for sharing",
+    "accessPurposePrompt": "Choose why this case is being shared",
+    "accessPurposes": {
+      "joint_representation": "Joint representation",
+      "case_review": "Case review",
+      "hearing_or_arbitration": "Hearing or arbitration",
+      "temporary_coverage": "Temporary coverage",
+      "supervision": "Supervision"
+    }
   },
   "clcAnalyticsDashboard": {
     "retry": "Retry",

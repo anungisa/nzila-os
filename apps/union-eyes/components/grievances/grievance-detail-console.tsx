@@ -58,6 +58,7 @@ import {
   type GrievanceDetail,
 } from '@/components/grievances/grievance-detail-model'
 import { requestAuthorizedDownload } from '@/lib/documents/document-repository-client'
+import { CASE_ACCESS_PURPOSES, type CaseAccessPurpose } from '@/lib/cases/case-access-purpose'
 import { journeyCopy } from '@/lib/documents/canonical-journey'
 import { DocumentOcrReview } from '@/components/documents/document-ocr-review'
 import { failureLanguage, readApiFailure, readUserFailure, userFailureText } from '@/lib/client/api-envelope'
@@ -129,6 +130,7 @@ function GrievanceDetailWorkspace({
   const [updating, setUpdating] = useState(false)
   const [statusError, setStatusError] = useState<string | null>(null)
   const [collabUserId, setCollabUserId] = useState('')
+  const [collabPurpose, setCollabPurpose] = useState<CaseAccessPurpose | ''>('')
   const [collabRole, setCollabRole] = useState<(typeof ACCESS_ROLES)[number]>('reviewer')
   const [collabCanViewPrivate, setCollabCanViewPrivate] = useState(false)
   const [accessSaving, setAccessSaving] = useState(false)
@@ -229,7 +231,7 @@ function GrievanceDetailWorkspace({
   }
 
   async function grantCollaborator() {
-    if (!collabUserId) return
+    if (!collabUserId || !collabPurpose) return
     setAccessSaving(true)
     setAccessError(null)
     try {
@@ -240,6 +242,7 @@ function GrievanceDetailWorkspace({
         body: JSON.stringify({
           userId: collabUserId,
           accessRole: collabRole,
+          purpose: collabPurpose,
           expiresAt: needsExpiry ? new Date(Date.now() + 30 * 86_400_000).toISOString() : null,
           canComment: true,
           canUploadDocuments: collabRole === 'secondary_lro',
@@ -253,6 +256,7 @@ function GrievanceDetailWorkspace({
         return
       }
       setCollabUserId('')
+      setCollabPurpose('')
       setCollabRole('reviewer')
       setCollabCanViewPrivate(false)
       await refresh()
@@ -845,6 +849,20 @@ function GrievanceDetailWorkspace({
                       </option>
                     ))}
                   </select>
+                  <select
+                    value={collabPurpose}
+                    onChange={(e) => setCollabPurpose(e.target.value as CaseAccessPurpose | '')}
+                    aria-label={t('accessPurpose')}
+                    required
+                    className="rounded border px-3 py-2 text-sm"
+                  >
+                    <option value="">{t('accessPurposePrompt')}</option>
+                    {CASE_ACCESS_PURPOSES.map((purpose) => (
+                      <option key={purpose} value={purpose}>
+                        {t(`accessPurposes.${purpose}`)}
+                      </option>
+                    ))}
+                  </select>
                   <label className="flex items-center gap-2 rounded border px-3 py-2 text-sm">
                     <input
                       type="checkbox"
@@ -856,7 +874,7 @@ function GrievanceDetailWorkspace({
                   <p className="text-xs text-gray-600 md:col-span-3">{t('grantExpiryHint')}</p>
                   <button
                     type="button"
-                    disabled={accessSaving || !collabUserId}
+                    disabled={accessSaving || !collabUserId || !collabPurpose}
                     onClick={grantCollaborator}
                     className="rounded bg-emerald-600 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50 md:col-span-3"
                   >

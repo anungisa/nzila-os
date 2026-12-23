@@ -229,7 +229,7 @@ for(const locale of locales){
    })
    const before={finance:await financeBoundarySnapshot(),packet:await records(),elections:await elections(),authority:await authorityState()};expect(before.finance.fixtureFinancialMandates).toBe(0);expect(before.packet.length).toBeGreaterThan(0)
    const coordinator=await d.api(U.officerPrimary),issuer=await d.api(U.executivePrimary),member=await d.api(U.memberPrimary),counsel=await d.api(U.externalCounsel)
-   const revoked=await refused(await coordinator.post(`/api/grievances/${packet.caseId}/access`,{data:{userId:U.stewardPrimary.userId,accessRole:'read_only',expiresAt:new Date(Date.now()+3600000).toISOString()}}),403,'FORBIDDEN')
+   const revoked=await refused(await coordinator.post(`/api/grievances/${packet.caseId}/access`,{data:{userId:U.stewardPrimary.userId,accessRole:'read_only',purpose:'case_review',expiresAt:new Date(Date.now()+3600000).toISOString()}}),403,'FORBIDDEN')
    expect(revoked.body.message).toBe('The kernel did not authorize this change: case:assign authority under an adopted issuance rule is required.')
    const swapped=await runtimeRequestAs(U.memberPrimary.userId,UE_TEST_ORGS.secondary.id)
    const foreignCase=Object.values(UE_TEST_CASES).find(c=>c.organizationId===UE_TEST_ORGS.secondary.id);expect(foreignCase).toBeTruthy()

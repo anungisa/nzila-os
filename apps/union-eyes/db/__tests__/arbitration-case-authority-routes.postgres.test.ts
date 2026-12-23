@@ -141,7 +141,7 @@ describe.skipIf(!URL)('arbitration case authority on the combined schema, as the
     const { grantCaseAccessGuarded } = await import('@/lib/services/case-access-service')
     const granted = await harness.withinRequest(partyA.party.officer, () => grantCaseAccessGuarded({
       organizationId: ORG_A, grievanceId: caseOwned, userId: readOnlyCollaborator.userId, grantedBy: partyA.party.officer.userId,
-      accessRole: 'read_only', expiresAt: new Date(Date.now() + 86_400_000),
+      accessRole: 'read_only', purpose: 'hearing_or_arbitration', expiresAt: new Date(Date.now() + 86_400_000),
     }))
     expect(granted).toMatchObject({ ok: true, access: { relation: 'collaborator', canEditCaseNotes: false } })
   }, 900_000)

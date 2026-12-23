@@ -42,7 +42,7 @@ const grantRequest = (extra: Record<string, unknown> = {}) =>
   new Request('http://localhost/api/grievances/g1/access', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ userId: 'ue-v2-http-admin-7c1f', accessRole: 'reviewer', ...extra }),
+    body: JSON.stringify({ userId: 'ue-v2-http-admin-7c1f', accessRole: 'reviewer', purpose: 'case_review', ...extra }),
   });
 
 const revokeRequest = (status = 'revoked') =>
@@ -113,6 +113,13 @@ describe('grievances/[id]/access route', () => {
     );
     // The grant and its audit record are written by the service inside one transaction.
     expect(m.auditCaseMutation).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, '', 'because', 'case_review '])('POST refuses to share a case without a listed purpose (%s), and grants nothing', async (purpose) => {
+    const { POST } = await loadRoute();
+    const response = await POST(grantRequest({ purpose }));
+    expect(response.status).toBe(400);
+    expect(m.grantCaseAccessGuarded).not.toHaveBeenCalled();
   });
 
   it('POST by a steward+ who does not own the case is forbidden and audited as denied', async () => {
