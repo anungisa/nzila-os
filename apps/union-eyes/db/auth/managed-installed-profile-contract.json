@@ -630,12 +630,12 @@
       "user_management.user_sessions",
       "user_management.users"
     ],
-    "programmesSha256": "88bea2bd6053b98f9c82bc6ca657fb289815a3adfa2bcdacab6c86f291a79e1c",
+    "programmesSha256": "167877a74f54a90b702785145cae90c7f5b4bef59f5b1fa9455d9879338b4e77",
     "sourceSha256": "42a6291ec9d1217f0d162e2c06670885b7d474f69c559596cdb59463c7a24ffd",
     "schemaTypesSha256": "0740bb768056f786a09802a0bddcc29a5aff91cd88f8083f42b720cdc31fab4c",
-    "physicalSourceSha256": "ef6ef86d37b814addd3d6a48b271b75b7ac468fadb42c1552250ed28bccb4dc4"
+    "physicalSourceSha256": "2de08605330a3bfcee9fab3b7116eac7113ca99817b4e14a7931a77aa2ad9e0a"
   },
-  "freshGeometryArtifactSha256": "5362ca357e2e3522f6f43cef987bdee5e23e8450b62be465a4b8c5e794dc0809",
+  "freshGeometryArtifactSha256": "573f9c49a7725d11337818a632d5f41e1ccc3fa426b915feee612c17a7419d90",
   "predecessorGeometryArtifactSha256": "cdfa2164a7f183adb2706a9e4ac0583aa8eaeb24953393260f034ed486c20535",
   "geometryInputs": {
     "baseline": {
@@ -105104,7 +105104,7 @@
       {
         "phase": "function",
         "object": "ue_due_scheduled_inbound_expiry()",
-        "sqlSha256": "13f708d10a3be96bef35554a12b7cb20cbf3c55c65b6b59f13b578bde7a882f3"
+        "sqlSha256": "b74b7123774273882e8ea58c2212d7ba5a2648a7f1c32874de90f32a09713f53"
       },
       {
         "phase": "function",
@@ -106802,7 +106802,7 @@
       {
         "phase": "function",
         "object": "ue_run_scheduled_inbound_expiry(uuid,uuid,uuid,uuid)",
-        "sqlSha256": "51d5a63f94feb7a4c95ac6359db356186a7dfecc06ad5345b627571832792270"
+        "sqlSha256": "b4f0eb24a7a420d6694f087b4228791e77cbb871ddf64f8d73438fb40bb07839"
       },
       {
         "phase": "function",
@@ -219186,7 +219186,7 @@
       }
     ]
   },
-  "managedGeometryArtifactSha256": "90dce01e949fbac81227edf374a94100c485063dd5be883dbff5418ce770aa9e",
+  "managedGeometryArtifactSha256": "cbee7ab633c209e21962b8f26d8e7b8c048f8621e7b318686b677021c1cffaf6",
   "originalMetadata": {
     "receiptDigest": "d52fb15ed7b7312cf90c093b7d6bf585b4e8e11cfab1208544d72cf9327b6903",
     "metadataDigest": "dc87163c33687fe9083721978b7edb98dccc3920e2e9e29dc6e8c2d277e0a8d3",

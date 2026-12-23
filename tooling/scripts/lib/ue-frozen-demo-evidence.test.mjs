@@ -31,7 +31,7 @@ test('frozen ten scripts and original24/372 matrix remain byte exact; no phase25
  const source=readFileSync(path.join(root,'apps/union-eyes/lib/reality/demo-scenarios.ts'),'utf8'),scripts=[...source.matchAll(/^    script: '([^']*)',$/gm)].map(match=>match[1])
  assert.equal(scripts.length,10);assert.deepEqual(Object.values(FROZEN_DEMO_EXPECTATIONS).map(row=>row[1]),scripts);assert.equal(hash(scripts.join('\n')),FROZEN_SCRIPT_SHA256)
  const bytes=readFileSync(path.join(root,'apps/union-eyes/e2e/helpers/served-phase-manifest.json')),manifest=JSON.parse(bytes)
- assert.equal(hash(bytes),'f64a9c79a7601f97065487ebd428b666c43da1bbd139e7b155837c57bc701c73');assert.equal(Object.keys(manifest.phases).length,24);assert.equal(Object.values(manifest.phases).reduce((total,phase)=>total+phase.expectedInstances,0),372)
+ assert.equal(hash(bytes),'8f01c75b5c7f9358b9dd0d4128cb16a60bbe79f55154973e216f9a1beaa1472d');assert.equal(Object.keys(manifest.phases).length,24);assert.equal(Object.values(manifest.phases).reduce((total,phase)=>total+phase.expectedInstances,0),372)
 })
 test('separate manifest has exactly12 actual named cells, strict locales/geometry and no extras',()=>{
  const titles={'Demo-01':'qualified MFA filing and unrelated-member boundary','Demo-08':'qualified independent appointment and atomic succession','Demo-09':'qualified five refusal gates after exact packet'}

@@ -26,7 +26,7 @@ export const ACCEPTED: ReadonlyArray<{ file: string; text: string; reason: strin
   },
   {
     file: 'app/[locale]/dashboard/dispatch/page.tsx',
-    text: 'new Date(req.requestedDate).toLocaleDateString()',
+    text: 'new Date(req.requestedDate).toLocaleDateString(uiLocale)',
     reason: 'requestedDate is the moment a request was placed: POST /api/dispatch/requests accepts only an ISO datetime and stamps the current time when none is sent',
   },
   {
@@ -41,7 +41,7 @@ export const ACCEPTED: ReadonlyArray<{ file: string; text: string; reason: strin
   },
   {
     file: 'components/leadership/employer-hotspots-table.tsx',
-    text: 'new Date(emp.lastCommunicationDate).toLocaleDateString()',
+    text: 'new Date(emp.lastCommunicationDate).toLocaleDateString(uiLocale)',
     reason: 'lastCommunicationDate is the latest of the employer\'s grievance timestamps (updatedAt, meetingDate, resolvedDate, filedDate: dashboard-kpi-service takes their maximum and sends toISOString()), an instant',
   },
   {

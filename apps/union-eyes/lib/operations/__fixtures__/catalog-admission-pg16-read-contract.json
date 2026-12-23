@@ -319,7 +319,7 @@
     },
     {
       "identity": "companion:scheduled-inbound-expiry",
-      "sha256": "cb4107118b471d3394c3c4efadf076dda6c89fc77e6320b59467146b6e8e7fe5"
+      "sha256": "f55bfca0fa3d0a6be730bb6abe60bc8cf46e5ee7196a6bd56e3fcccf545161a0"
     },
     {
       "identity": "messaging:tables",

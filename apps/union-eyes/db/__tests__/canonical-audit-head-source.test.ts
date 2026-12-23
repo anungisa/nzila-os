@@ -122,7 +122,8 @@ it('requires canonical table ownership and FORCE RLS, verified authorization and
 it('registers the exact hash and predecessor-guard family once after all existing companions', () => {
   const selected = SECURITY_COMPANIONS.filter(companion => companion.id === 'canonical-audit-hash-head')
   expect(selected).toHaveLength(1)
-  expect(SECURITY_COMPANIONS.at(-1)).toBe(selected[0])
+  // Scheduled retention writes audited receipts, so it alone is installed after the audit chain it relies on.
+  expect(SECURITY_COMPANIONS.slice(-2).map(companion => companion.id)).toEqual(['canonical-audit-hash-head', 'scheduled-inbound-expiry'])
   expect(selected[0].source).toBe('apps/union-eyes/db/auth/canonical-audit-head-authority.ts')
   expect(selected[0].requiredTables).toEqual(['audit_logs'])
   expect(selected[0].policyTables).toEqual(['public.audit_logs'])
