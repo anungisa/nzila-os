@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * SEC-06: reads the log a served Union Eyes runtime really wrote and refuses it if personal data, credentials or
- * statement values reached it. It reports the rule and line number only: a finding must not repeat what it found.
+ * SEC-06: reads the log a served Union Eyes runtime really wrote and refuses it if any pattern below reached it. It
+ * cannot recognize a person's name or free text, so a pass is not proof that no personal data was written; the loggers'
+ * own redaction carries that. It reports the rule and line number only: a finding must not repeat what it found.
  *
  *   node tooling/scripts/ue-emitted-log-scan.mjs <app.log> [...]
  */

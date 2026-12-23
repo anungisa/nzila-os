@@ -21,6 +21,8 @@ it('requires bounded finite execution windows, fixed distinct identities and exa
   const p = plan(); expect(retentionExecutionPlanSchema.safeParse(p).success).toBe(true)
   expect(retentionExecutionPlanSchema.safeParse({ ...p, expiresAt: '2026-12-18T10:00:00.000Z' }).success).toBe(false)
   expect(retentionExecutionPlanSchema.safeParse({ ...p, expiresAt: p.notBefore }).success).toBe(false)
+  const after = (minutes: number) => ({ ...p, expiresAt: new Date(Date.parse(p.notBefore) + minutes * 60_000).toISOString() })
+  expect([119, 120].map(minutes => retentionExecutionPlanSchema.safeParse(after(minutes)).success)).toEqual([false, true])
   expect(retentionExecutionPlanSchema.safeParse({ ...p, entries: [...p.entries, p.entries[0]] }).success).toBe(false)
   expect(retentionExecutionPlanSchema.safeParse({ ...p, entries: Array.from({ length: 21 }, entry) }).success).toBe(false)
   expect(retentionExecutionPlanSchema.safeParse({ ...p, entries: [{ ...entry(), organizationId: randomUUID() }] }).success).toBe(false)

@@ -6,8 +6,9 @@ vi.mock('../scheduled-disposition-runtime', () => ({ runScheduledDispositionPlan
 const { dispatchAdoptedRetentionPlans } = await import('../scheduled-retention-dispatch')
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
-const row = (org: number, run = 300 + org) => ({ organization_id: id(org), source_id: id(100 + org), policy_version_id: id(200 + org), run_id: id(run) })
-const settled = (replayed: boolean, disposed = 4, held = 0) => ({ status: 'recorded', result: { replayed, receipt: { disposed, held } } })
+const row = (org: number, run = 300 + org) => ({ organization_id: id(org), source_id: id(100 + org), policy_version_id: id(200 + org), run_id: id(run), lapsed: false })
+const settled = (replayed: boolean, disposed = 4, held = 0, dueRemaining = false, runAt = '2026-12-23T10:00:00.000Z') =>
+  ({ status: 'recorded', result: { replayed, dueRemaining, receipt: { disposed, held, runAt } } })
 beforeEach(() => { m.rows = []; m.run.mockReset() })
 
 describe('scheduled dispatch of adopted retention plans', () => {
@@ -36,7 +37,7 @@ describe('scheduled dispatch of adopted retention plans', () => {
   })
 
   it('reports an adopted plan the database could not read instead of skipping it', async () => {
-    m.rows = [{ organization_id: id(1), source_id: null, policy_version_id: null, run_id: null }]
+    m.rows = [{ organization_id: id(1), source_id: null, policy_version_id: null, run_id: null, lapsed: false }]
     expect((await dispatchAdoptedRetentionPlans()).failures.map(failure => failure.scope)).toEqual([`organization:${id(1)}`])
     expect(m.run).not.toHaveBeenCalled()
   })
@@ -54,16 +55,37 @@ describe('scheduled dispatch of adopted retention plans', () => {
     expect(await dispatchAdoptedRetentionPlans()).toMatchObject({ attempted: 2, recorded: 1, failures: [{ reason: 'plan_refused' }] })
   })
 
-  it.each([false, true])('reports records that may remain when every run for a source filled its page (replayed: %s)', async replayed => {
-    m.rows = [row(1), row(1, 900)]
-    m.run.mockResolvedValue({ maximumPrimaryRowsPerEntry: 100, results: [{ runId: id(301), ...settled(replayed, 90, 10) }] })
-    expect((await dispatchAdoptedRetentionPlans()).failures).toEqual([{ scope: `organization:${id(1)}/source:${id(101)}`, reason: expect.stringContaining('due records may remain') }])
+  const answer = (...results: ReturnType<typeof settled>[]) => results.forEach(result => m.run.mockResolvedValueOnce({ results: [result] }))
+  const source = `organization:${id(1)}/source:${id(101)}`
+
+  it('reports an approved run whose window closed before it ran, and does not run it', async () => {
+    m.rows = [{ ...row(1), lapsed: true }]
+    expect(await dispatchAdoptedRetentionPlans()).toMatchObject({ plans: 0, attempted: 0,
+      failures: [{ scope: `organization:${id(1)}/run:${id(301)}`, reason: expect.stringContaining('window closed before it ran') }] })
+    expect(m.run).not.toHaveBeenCalled()
   })
 
-  it('is satisfied once a later run for the same source finds less than a full page', async () => {
+  it.each([[false, 100], [true, 100], [false, 40]])('reports due records left behind (replayed: %s, disposed: %s)', async (replayed, disposed) => {
+    m.rows = [row(1)]
+    answer(settled(replayed, disposed, 0, true))
+    expect((await dispatchAdoptedRetentionPlans()).failures).toEqual([{ scope: source, reason: 'the approved runs left due records behind' }])
+  })
+
+  it('lists records a legal hold keeps, and does not call that a failure', async () => {
+    m.rows = [row(1)]
+    answer(settled(false, 0, 100, true))
+    expect(await dispatchAdoptedRetentionPlans()).toMatchObject({ held: 100, onHold: [source], failures: [] })
+  })
+
+  it('is satisfied once a later run for the same source leaves nothing behind', async () => {
     m.rows = [row(1), row(1, 900)]
-    m.run.mockResolvedValueOnce({ maximumPrimaryRowsPerEntry: 100, results: [{ runId: id(301), ...settled(false, 100) }] })
-      .mockResolvedValueOnce({ maximumPrimaryRowsPerEntry: 100, results: [{ runId: id(900), ...settled(false, 3) }] })
+    answer(settled(false, 100, 0, true), settled(false, 3, 0, false, '2026-12-23T10:00:01.000Z'))
     expect(await dispatchAdoptedRetentionPlans()).toMatchObject({ disposed: 103, failures: [] })
+  })
+
+  it('does not let an older replayed receipt hide what the newest run left behind', async () => {
+    m.rows = [row(1), row(1, 900)]
+    answer(settled(false, 100, 0, true, '2026-12-23T11:00:00.000Z'), settled(true, 3, 0, false))
+    expect((await dispatchAdoptedRetentionPlans()).failures.map(failure => failure.scope)).toEqual([source])
   })
 })

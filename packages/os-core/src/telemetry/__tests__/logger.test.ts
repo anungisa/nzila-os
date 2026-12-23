@@ -51,6 +51,18 @@ describe('logger', () => {
       expect(parsed.level).toBe('error')
     })
 
+    it('never writes the values a failed statement was given', () => {
+      const failure = new Error('Failed query: SELECT 1\nparams: member-7,medical leave')
+      const log = createLogger('dues')
+      log.error('history failed', failure)
+      log.error('history failed', { error: failure, detail: String(failure) })
+      log.warn(`history failed: ${failure.message}`)
+      const written = stderrSpy.mock.calls.map((call: unknown[]) => String(call[0])).join('\n')
+      expect(written).not.toMatch(/member-7|medical/)
+      expect(written.match(/SELECT 1/g)!.length).toBeGreaterThanOrEqual(3)
+      expect(JSON.parse(stderrSpy.mock.calls[0]![0] as string).errorStack).toMatch(/\n\s+at /)
+    })
+
     it('debug is suppressed unless LOG_LEVEL=debug', () => {
       const log = createLogger()
       log.debug('detail')

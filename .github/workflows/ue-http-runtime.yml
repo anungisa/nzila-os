@@ -585,7 +585,7 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=6144
         run: TSX_TSCONFIG_PATH=apps/union-eyes/tsconfig.json node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx tooling/scripts/ue-runtime-up.mjs all --canonical-current --postgres-version 16 --prod --fresh --rebuild --redis
 
-      - name: Refuse personal data, credentials or statement values in the log the runtime wrote
+      - name: Refuse statement values, credentials and recognizable contact or identity numbers in the runtime log
         run: |
           node --test tooling/scripts/ue-emitted-log-scan.test.mjs
           node tooling/scripts/ue-emitted-log-scan.mjs .ue-runtime/app.log

@@ -473,8 +473,16 @@ async function startApp() {
   // Use the application's canonical build command. Calling `next build`
   // directly defaults to Turbopack in Next 16 and bypasses the webpack
   // extension aliases required by NodeNext-style workspace source imports.
-  if (PROD && (REBUILD || !existsSync(join(APP, '.next', 'BUILD_ID'))))
-    run('pnpm', [...filter, 'build'], { env: runtimeEnv() })
+  if (PROD) {
+    // A reused build must come from the source it is served as; otherwise results are credited to a commit that never ran.
+    const marker = join(APP, '.next', 'ue-build-source'), source = currentBuildSource()
+    const built = existsSync(join(APP, '.next', 'BUILD_ID')), recorded = existsSync(marker) ? readFileSync(marker, 'utf8') : null
+    if (REBUILD || !built || (recorded !== null && recorded !== source)) {
+      rmSync(marker, { force: true })
+      run('pnpm', [...filter, 'build'], { env: runtimeEnv() })
+      if (currentBuildSource() === source) writeFileSync(marker, source)
+    } else if (recorded === null) console.warn('Reusing a build whose source was not recorded; pass --rebuild for evidence of the current commit')
+  }
   const serve = PROD ? ['exec', 'next', 'start', '--hostname', '127.0.0.1', '--port', String(PORT_APP)] : ['exec', 'next', 'dev', '--webpack', '--port', String(PORT_APP)]
   const log = openSync(join(STATE, 'app.log'), 'a')
   const child = spawn('pnpm', [...filter, ...serve], {
@@ -490,6 +498,14 @@ async function writeQualifiedRuntimeBinding() {
   console.log(JSON.stringify({ qualification: 'MEASURED_SAME_BUILD_RUNTIME_ONLY', runtimeArtifact: admission.runtimeArtifact,
     bindingFile: admission.bindingFile, acceptance: 'NOT_ASSERTED' }))
   return admission
+}
+
+/** The commit plus everything not yet committed that Git would track. */
+function currentBuildSource() {
+  const git = (...params) => spawnSync('git', params, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 })
+  const parts = [git('rev-parse', 'HEAD'), git('diff', 'HEAD', '--binary'), git('status', '--porcelain')]
+  if (parts.some(part => part.status !== 0)) throw new Error('The build source could not be identified')
+  return createHash('sha256').update(parts.map(part => part.stdout).join('\0')).digest('hex')
 }
 
 /** General phases share the approved authority/packet state transitions. Enabled

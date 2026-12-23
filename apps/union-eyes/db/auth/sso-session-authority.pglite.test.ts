@@ -217,11 +217,18 @@ if (process.env.UE_AUTHORITY_KERNEL_NATIVE === '1') {
     const native = db as unknown as CaseDomainDb
     expect(native.connect).toBeTypeOf('function')
     const businessClient = await native.connect!(), writer = await native.connect!()
+    const secondClient = await native.connect!()
     try {
       await businessClient.exec('BEGIN;SET LOCAL ROLE union_eyes_runtime;SET LOCAL statement_timeout=5000')
       for (const [key, value] of Object.entries({ 'app.current_user_id': user, 'app.current_org_id': organization, 'app.current_session_token': token }))
         await businessClient.query('SELECT set_config($1,$2,true)', [key, value])
       expect((await businessClient.query<{ allowed: boolean }>('SELECT user_management.auth_business_org_authorized($1,NULL) AS allowed', [organization])).rows[0].allowed).toBe(true)
+      // Two overlapping requests under one provider, such as one person's parallel dashboard calls, do not refuse each other.
+      await secondClient.exec('BEGIN;SET LOCAL ROLE union_eyes_runtime;SET LOCAL statement_timeout=5000')
+      for (const [key, value] of Object.entries({ 'app.current_user_id': user, 'app.current_org_id': organization, 'app.current_session_token': token }))
+        await secondClient.query('SELECT set_config($1,$2,true)', [key, value])
+      expect((await secondClient.query<{ allowed: boolean }>('SELECT user_management.auth_business_org_authorized($1,NULL) AS allowed', [organization])).rows[0].allowed).toBe(true)
+      await secondClient.exec('COMMIT')
       await writer.exec('BEGIN;SET LOCAL statement_timeout=5000')
       const pid = (await writer.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0].pid
       const mutation = writer.exec('UPDATE public.sso_providers SET enabled=false')
@@ -239,8 +246,8 @@ if (process.env.UE_AUTHORITY_KERNEL_NATIVE === '1') {
       await writer.query("SELECT pg_advisory_xact_lock(hashtextextended('ue:sso-provider:'||$1::uuid::text,0))", [provider])
       await expect(business()).rejects.toThrow('SSO_CURRENT_PROVIDER_BUSY')
     } finally {
-      await Promise.allSettled([businessClient.exec('ROLLBACK'), writer.exec('ROLLBACK')])
-      await businessClient.close(); await writer.close()
+      await Promise.allSettled([businessClient.exec('ROLLBACK'), secondClient.exec('ROLLBACK'), writer.exec('ROLLBACK')])
+      await secondClient.close(); await businessClient.close(); await writer.close()
     }
   }, 30000)
 }

@@ -5,7 +5,9 @@
  * database's own reason are what an operator needs; the values belong to the people in the record. This module has no
  * imports so the server, edge and browser reporters can all apply it.
  */
-const BOUND_VALUES = /(?:\n|\\n)params:[\s\S]*?((?:\n\s+at [^\n]*)*)$/
+// Only a line that names a source position is a stack frame: a narrative can also hold an indented line starting "at".
+const FRAME = String.raw`\n\s+at (?:async )?(?:[^\n]* \()?[^\s()]*[/\\.:][^\s()]*:\d+:\d+\)?|\n\s+at [^\s()]+ \(<anonymous>\)`
+const BOUND_VALUES = new RegExp(String.raw`(?:\n|\\n)params:[\s\S]*?((?:${FRAME})*)$`)
 const MAX_DEPTH = 8
 
 /** Removes the bound values and keeps any stack frames that follow them. */

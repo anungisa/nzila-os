@@ -11,7 +11,7 @@ export const SSO_SESSION_AUTHORITY_SCOPE = [
 const purpose = 'external-provider-session-v1'
 export const SSO_SESSION_TUPLE_BODY = `BEGIN
  IF current_setting('transaction_isolation')<>'read committed' THEN RETURN false;END IF;
- IF NOT pg_try_advisory_xact_lock(hashtextextended('ue:sso-provider:'||target_provider::text,0)) THEN RAISE EXCEPTION 'SSO_CURRENT_PROVIDER_BUSY' USING ERRCODE='40001';END IF;
+ IF NOT pg_try_advisory_xact_lock_shared(hashtextextended('ue:sso-provider:'||target_provider::text,0)) THEN RAISE EXCEPTION 'SSO_CURRENT_PROVIDER_BUSY' USING ERRCODE='40001';END IF;
  RETURN EXISTS(
  SELECT FROM user_management.user_sessions s
  JOIN public.sso_oidc_attempts a ON a.id=target_attempt AND a.provider_id=target_provider
