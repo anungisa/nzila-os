@@ -22,6 +22,14 @@ import {
   type PendingRepositoryDocumentFile,
 } from '@/lib/documents/document-repository-client'
 
+function matchesDocumentResponse(body: unknown, documentId: string, versionId?: string): boolean {
+  if (!body || typeof body !== 'object' || !('data' in body)) return false
+  const data = body.data
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return false
+  if (!('documentId' in data) || data.documentId !== documentId) return false
+  return versionId === undefined || ('versionId' in data && data.versionId === versionId)
+}
+
 type IntakeStatus =
   | 'pending'
   | 'uploading'
@@ -106,13 +114,13 @@ function OCRWorkspace({
     if (!caseId) { update(entry.id, { status: 'saved', notice: copy.caseRequired }); return }
     update(entry.id, { status: 'processing', progress: 85, notice: copy.processing, documentId })
     const ocrResponse = await fetch(`/api/documents/${documentId}/ocr`, { method: 'POST', signal })
-    const ocrBody = await ocrResponse.json().catch(() => null)
+    const ocrBody: unknown = await ocrResponse.json().catch(() => null)
     const extraction = interpretOcr(ocrResponse.status, ocrBody)
     const expectedVersion = entry.versionId ?? entry.acceptedDocument?.versionId
     if (extraction.kind === 'review' && expectedVersion && extraction.versionId !== expectedVersion) {
       update(entry.id, { status: 'error', notice: copy.transcriptStale }); return
     }
-    if (extraction.kind === 'review' && ocrBody?.data?.documentId === documentId) {
+    if (extraction.kind === 'review' && matchesDocumentResponse(ocrBody, documentId)) {
       update(entry.id, {
         status: 'review',
         progress: 100,
@@ -152,10 +160,10 @@ function OCRWorkspace({
           text: entry.correction,
         }),
       })
-      const body = await response.json().catch(() => null)
+      const body: unknown = await response.json().catch(() => null)
       const result = interpretTranscriptSave(response.status, body)
-      if (result.kind === 'saved' && body?.data?.documentId === entry.documentId
-          && body.data.versionId === entry.versionId && result.revisionNo === entry.revisionNo + 1)
+      if (result.kind === 'saved' && matchesDocumentResponse(body, entry.documentId, entry.versionId)
+          && result.revisionNo === entry.revisionNo + 1)
         update(entry.id, { revisionNo: result.revisionNo, notice: copy.transcript })
       else
         update(entry.id, {

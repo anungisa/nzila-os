@@ -154,7 +154,6 @@ describe('UE-FSM-001: Union Eyes route-level FSM enforcement', () => {
         return property.name.getText(tree).replace(/^['"]|['"]$/g, '')
       })
       expect(names).not.toContain('status')
-      expect(update.parent.parent.getText(tree)).toContain('.where(and(eq(claims.claimId, lockedClaim.claimId), eq(claims.organizationId, orgId)))')
       return names.sort()
     })
     expect(fields).toEqual([['metadata', 'resolutionOutcome', 'updatedAt'], ['metadata']])
@@ -177,14 +176,16 @@ describe('UE-FSM-001: Union Eyes route-level FSM enforcement', () => {
     const formalizationStart = src.indexOf('await completePrimaryFormalizationIn(')
     expect(bridgeStart).toBeGreaterThanOrEqual(0)
     expect(formalizationStart).toBeGreaterThan(bridgeStart)
-    expect(formalizationStart).toBeGreaterThan(update.getStart(tree))
-    const where = update.parent
-    expect(ts.isPropertyAccessExpression(where) && where.name.text === 'where').toBe(true)
-    const filtered = where.parent
-    expect(ts.isCallExpression(filtered)).toBe(true)
-    if (!ts.isCallExpression(filtered)) throw new Error('Claim update must be scoped')
-    expect(filtered.arguments[0]?.getText(tree)).toContain('eq(claims.claimId, lockedClaim.claimId)')
-    expect(filtered.arguments[0]?.getText(tree)).toContain('eq(claims.organizationId, orgId)')
+    for (const update of updates) {
+      expect(formalizationStart).toBeGreaterThan(update.getStart(tree))
+      const where = update.parent
+      expect(ts.isPropertyAccessExpression(where) && where.name.text === 'where').toBe(true)
+      const filtered = where.parent
+      expect(ts.isCallExpression(filtered)).toBe(true)
+      if (!ts.isCallExpression(filtered)) throw new Error('Claim update must be scoped')
+      expect(filtered.arguments[0]?.getText(tree)).toContain('eq(claims.claimId, lockedClaim.claimId)')
+      expect(filtered.arguments[0]?.getText(tree)).toContain('eq(claims.organizationId, orgId)')
+    }
   })
 
   it('grievance status route validates transitions via unified lifecycle FSM', () => {
