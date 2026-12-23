@@ -114,7 +114,7 @@ test('configured invitation: independent exact inbox, current private bearer, si
   await expect(panel).toBeVisible();await panel.getByRole('textbox',{name:fr?'Courriel':'Email',exact:true}).fill(owned.config.recipient)
   await panel.getByRole('combobox',{name:fr?'Rôle':'Role',exact:true}).selectOption('member')
   const responsePromise=page.waitForResponse(value=>new URL(value.url()).pathname==='/api/auth/invite/create'&&value.request().method()==='POST')
-  await panel.getByRole('button',{name:fr?'Créer une invitation':'Create invitation',exact:true}).press('Enter')
+  const create=panel.getByRole('button',{name:fr?'Créer une invitation':'Create invitation',exact:true});await expect(create).toBeEnabled();await create.press('Enter')
   const created=await responsePromise;assert.equal(created.status(),201,'GENUINE_INVITATION_CREATION_REQUIRED')
   const offered=await created.json();assert.ok(!('token'in offered),'PUBLIC_BEARER_DISCLOSURE_REFUSED');assert.equal(offered.delivery,'sent','UNCONFIRMED_PROVIDER_EFFECT_REQUIRES_RECOVERY_NOT_RESEND')
   reservation=z.strictObject({objectId:z.uuid(),planSha256:z.string().regex(/^[a-f0-9]{64}$/)}).parse(readPrivateMessageQualification(reservationFile).value)
@@ -170,7 +170,7 @@ test('configured invitation: independent exact inbox, current private bearer, si
   await form.locator('button[type=submit]').press('Enter');const filed=await filing;assert.equal(filed.status(),201)
   const firstCase=await filed.json();assert.match(firstCase.claimId,/^[a-f0-9-]{36}$/i);assert.ok(firstCase.decision.proof)
   assert.equal(firstCase.filing.state,'committed');assert.equal(firstCase.evidence.state,'verified');assert.equal(firstCase.evidence.resubmissionRequired,false)
-  assert.deepEqual(await queryOwnedRuntime('SELECT member_id,organization_id::text,title FROM public.claims WHERE claim_id=$1',[firstCase.claimId]),[{member_id:recipient.userId,organization_id:org,title}])
+  assert.deepEqual(await queryOwnedRuntime(`SELECT member_id,organization_id::text,metadata->>'title' AS title FROM public.claims WHERE claim_id=$1`,[firstCase.claimId]),[{member_id:recipient.userId,organization_id:org,title}])
   const proofRows=await queryOwnedRuntime<{stage:'intake';auditRecordId:string;actorId:string;resourceType:string;record:NarRecord|null}>(
    `SELECT 'intake' AS stage,id::text AS "auditRecordId",user_id AS "actorId",resource_type AS "resourceType",details->'narRecord' AS record
     FROM public.audit_logs WHERE organization_id=$1 AND resource_id=$2 AND action='nar.decision.proof'`,[org,firstCase.claimId])

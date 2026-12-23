@@ -21,6 +21,15 @@ describe('actual bundled bilingual document OCR', () => {
       expect(createHash('sha256').update(fixture.bytes).digest('hex')).toBe(before)
     }
   }, 120_000)
+  it.each(['en-CA', 'fr-CA'] as const)('keeps the %s heading of a page whose body text is much smaller', async locale => {
+    const fixture = await syntheticOcrDocument(locale, false, [
+      'SYNTHETIC QA ONLY. No actual person, dispute, signature or institutional attestation. Run: bb2ded71-d506-43d7-80e0-ec6fc1ff250b',
+      'Declared synthetic participants: synthetic-member-one, synthetic-member-two',
+      'Each synthetic participant consents in this declared alternate-form fixture to the same synthetic employer portion.',
+    ])
+    const result = await extractTextFromBytes(fixture.bytes, fixture.mimeType, fixture.extension)
+    for (const text of [...fixture.expected, 'the same synthetic employer portion']) expect(result.text.normalize('NFC')).toContain(text)
+  }, 120_000)
   it('refuses invalid raster bytes through the actual worker without returning invented text', async () => {
     await expect(extractTextFromBytes(Buffer.from([137,80,78,71,13,10,26,10,0]), 'image/png', 'png')).rejects.toThrow()
   }, 60_000)

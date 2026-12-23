@@ -46,7 +46,7 @@
 | Property | Value |
 |---|---|
 | Provider | Upstash Redis (serverless) | Planned |
-| Region | US-East-1 closest to Canada Central | Planned |
+| Region | Canadian region required; live instance region not verified | Planned |
 | Purpose | Rate limiting, session metadata, metrics cache | Planned |
 | Fallback | All cache reads are optional — direct DB fallback implemented | ✅ Implemented |
 

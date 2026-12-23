@@ -1,6 +1,8 @@
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {describe,it,expect} from 'vitest'
+import {STAKEHOLDER_ORDER} from '../../../e2e/helpers/role-fixtures'
+import {stakeholderNavigationCase} from '../../../e2e/helpers/selected-runtime-contract'
 import {evaluateServedPhaseAdmission,servedPhaseSelection} from '../../../e2e/helpers/served-phase-admission.mjs'
 const manifestText=readFileSync(new URL('../../../e2e/helpers/served-phase-manifest.json',import.meta.url),'utf8')
 const manifest=JSON.parse(manifestText),sourceSha='a'.repeat(40),resultsSha256='b'.repeat(64)
@@ -39,3 +41,8 @@ describe('source-owned served phase admission',()=>{
 })
 
 it('refuses an otherwise passing raw reporter artifact without private custody',()=>{const f=fixture();f.report.schema='raw-playwright';expect(evaluateServedPhaseAdmission(f).problems).toContain('closed private diagnostic custody required')})
+it('declares the stakeholder journeys the canonical runtime actually runs, including both refusals',()=>{
+ const declared=(manifest.phases['step1-runtime-general'].assertions as {titlePath:string[]}[]).filter(a=>a.titlePath[0].startsWith('landing and navigation by stakeholder')).map(a=>a.titlePath[1])
+ const canonical=STAKEHOLDER_ORDER.map(role=>stakeholderNavigationCase(role,true))
+ expect(declared).toEqual(canonical.map(journey=>journey.title));expect(canonical.filter(journey=>journey.refusal)).toHaveLength(2)
+})

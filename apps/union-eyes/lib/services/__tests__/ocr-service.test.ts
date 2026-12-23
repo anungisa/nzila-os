@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('tesseract.js', () => ({
-  createWorker: mocks.mockCreateWorker,
+  createWorker: mocks.mockCreateWorker, PSM: { AUTO: '3' },
 }));
 
 vi.mock('@google-cloud/vision', () => ({
@@ -105,6 +105,7 @@ describe('processImageOCR', () => {
     mocks.mockTerminate.mockResolvedValue(undefined);
 
     mocks.mockCreateWorker.mockResolvedValue({
+      setParameters: vi.fn(),
       recognize: mocks.mockRecognize,
       terminate: mocks.mockTerminate,
     });

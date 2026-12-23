@@ -24,7 +24,8 @@ export async function runOwnedServedPhase(mode:string,phaseId:string){
  const selection:string[]=servedPhaseSelection(phase),environment={...phase.env}
  if(mode==='--list'){
   const state=realpathSync(mkdtempSync(path.join(tmpdir(),'ue-qualified-source-collection-')))
-  const collectionEnvironment:NodeJS.ProcessEnv={...process.env,...environment}
+  // Execution admits only the canonical runtime, and some titles depend on it, so collection declares the same one.
+  const collectionEnvironment:NodeJS.ProcessEnv={...process.env,...environment,UE_CANONICAL_BOOTSTRAP_V2:'1'}
   for(const name of Object.keys(collectionEnvironment))if(name.startsWith('PG')||name.startsWith('UE_NATIVE_')||['DATABASE_URL','SYSTEM_DATABASE_URL','AUTH_DATABASE_URL','AUTH_SYSTEM_DATABASE_URL','UE_AUTHORITY_COMBINED_URL','UE_CENSUS_URL','UE_AUTHORITY_PG_URL'].includes(name))delete collectionEnvironment[name]
   try{const result=await runPrivateQualifiedPhase({state,candidate:git('rev-parse','HEAD'),phaseId,mode:'COLLECT',environment:collectionEnvironment})
    return {phaseId,mode:'SOURCE_COLLECTION_ONLY',status:result.valid?'COLLECTED':'FAILED',report:result.report}
