@@ -50,6 +50,7 @@ export async function generateMetadata({ params }: PageProps) {
 }
 
 export default async function CognitionPage({ params }: PageProps) {
+  const tx = await getTranslations('screens.cognitionPage');
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'cognitionPage' });
   const getRiskTierLabel = (tier: RiskTier) => {
@@ -124,11 +125,7 @@ export default async function CognitionPage({ params }: PageProps) {
         <p className="mt-1 text-sm text-muted-foreground">
           {t('header.description')}
         </p>
-        <p className="mt-2 text-xs text-amber-700">
-          Assistive reasoning · Human-reviewed · Review-required — governance
-          support tooling. Outputs on this surface inform human decision-making
-          and never act autonomously.
-        </p>
+        <p className="mt-2 text-xs text-amber-700">{tx('assistiveReasoningHumanReviewedReviewRequired')}</p>
       </header>
 
       {/* KPI Tiles */}

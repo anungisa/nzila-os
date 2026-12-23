@@ -91,6 +91,7 @@ function parseDays(value: string, fallback: number): number {
 }
 
 export function FreshnessDashboard() {
+  const tx = useTranslations('screens.freshnessDashboard');
   const t = useTranslations("freshnessDashboard");
   const locale = useLocale();
   const [draftAgingDays, setDraftAgingDays] = useState("14");
@@ -168,8 +169,7 @@ export function FreshnessDashboard() {
           variant={sourceFreshnessHealth.level === "critical" ? "destructive" : "default"}
         >
           <AlertDescription>
-            {sourceFreshnessHealth.detail}. Trigger focused refreshes for stale and expired sources before benchmark comparisons.
-          </AlertDescription>
+            {tx('detailTriggerFocusedRefreshesForStale', { detail: sourceFreshnessHealth.detail })}</AlertDescription>
         </Alert>
       )}
 

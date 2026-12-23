@@ -52,6 +52,7 @@ export function StewardCapacityChart({
   stewards,
   className,
 }: StewardCapacityChartProps) {
+  const tx = useTranslations('screens.stewardCapacityChart');
   const t = useTranslations("leadershipDashboard.stewardCapacity");
   const sorted = [...stewards].sort((a, b) => {
     const ua = utilization(a.activeCases, a.capacityLimit);
@@ -112,7 +113,7 @@ export function StewardCapacityChart({
           {t("noData")}
         </p>
       ) : (
-        <div className="space-y-3" role="list" aria-label="Steward workload">
+        <div className="space-y-3" role="list" aria-label={tx('stewardWorkload')}>
           {sorted.map((steward) => {
             const util = utilization(steward.activeCases, steward.capacityLimit);
             return (

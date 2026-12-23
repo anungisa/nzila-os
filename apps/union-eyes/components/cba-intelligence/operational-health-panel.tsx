@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from 'next-intl';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AlertTriangle, CheckCircle2, Siren, ShieldCheck } from "lucide-react";
@@ -12,10 +13,11 @@ function toPct(value: number | null): string {
   return `${(value * 100).toFixed(1)}%`;
 }
 
-function levelBadge(level: HealthLevel) {
-  if (level === "healthy") return <Badge className="bg-green-600">Healthy</Badge>;
-  if (level === "warning") return <Badge variant="secondary">Warning</Badge>;
-  return <Badge variant="destructive">Critical</Badge>;
+function LevelBadge({ level }: { level: HealthLevel }) {
+  const t = useTranslations('screens.recordStatus');
+  if (level === "healthy") return <Badge className="bg-green-600">{t('healthy')}</Badge>;
+  if (level === "warning") return <Badge variant="secondary">{t('warning')}</Badge>;
+  return <Badge variant="destructive">{t('critical')}</Badge>;
 }
 
 function levelIcon(level: HealthLevel) {
@@ -25,41 +27,40 @@ function levelIcon(level: HealthLevel) {
 }
 
 export function OperationalHealthPanel() {
+  const tx = useTranslations('screens.operationalHealthPanel');
   const { data: health, isLoading, error } = useOperationalHealth();
 
   return (
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
-          <ShieldCheck className="h-5 w-5" />
-          Operational Health
-          {health && levelBadge(health.level)}
+          <ShieldCheck className="h-5 w-5" />{tx('operationalHealth')}{health && <LevelBadge level={health.level} />}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {isLoading ? (
-          <div className="text-sm text-muted-foreground">Loading health snapshot...</div>
+          <div className="text-sm text-muted-foreground">{tx('loadingHealthSnapshot')}</div>
         ) : error ? (
           <div role="alert" className="text-sm text-red-600">{failureText(error, "Failed to load health snapshot.")}</div>
         ) : !health ? (
-          <div className="text-sm text-muted-foreground">No health snapshot available.</div>
+          <div className="text-sm text-muted-foreground">{tx('noHealthSnapshotAvailable')}</div>
         ) : (
           <>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div className="rounded border p-3">
-                <div className="text-xs text-muted-foreground">Ingestion Success</div>
+                <div className="text-xs text-muted-foreground">{tx('ingestionSuccess')}</div>
                 <div className="text-lg font-semibold">{toPct(health.throughput.ingestionSuccessRate)}</div>
               </div>
               <div className="rounded border p-3">
-                <div className="text-xs text-muted-foreground">Extraction Success</div>
+                <div className="text-xs text-muted-foreground">{tx('extractionSuccess')}</div>
                 <div className="text-lg font-semibold">{toPct(health.throughput.extractionSuccessRate)}</div>
               </div>
               <div className="rounded border p-3">
-                <div className="text-xs text-muted-foreground">Review Backlog</div>
+                <div className="text-xs text-muted-foreground">{tx('reviewBacklog')}</div>
                 <div className="text-lg font-semibold">{health.quality.reviewBacklog}</div>
               </div>
               <div className="rounded border p-3">
-                <div className="text-xs text-muted-foreground">Stale/Expired Sources</div>
+                <div className="text-xs text-muted-foreground">{tx('staleExpiredSources')}</div>
                 <div className="text-lg font-semibold">
                   {health.quality.staleSources}/{health.quality.expiredSources}
                 </div>

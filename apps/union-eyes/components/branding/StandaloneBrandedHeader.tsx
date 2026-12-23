@@ -12,6 +12,7 @@
  *  - "solid": sits inline above the page content, light chip styling intended
  *    for pages with a plain background (e.g. the assessment flow).
  */
+import { useTranslations } from 'next-intl';
 import Image from 'next/image';
 import Link from 'next/link';
 import LanguageSwitcher from '@/components/language-switcher';
@@ -22,6 +23,7 @@ interface Props {
 }
 
 export default function StandaloneBrandedHeader({ locale, variant = 'overlay' }: Props) {
+  const tx = useTranslations('screens.standaloneBrandedHeader');
   const isOverlay = variant === 'overlay';
   return (
     <header
@@ -34,7 +36,7 @@ export default function StandaloneBrandedHeader({ locale, variant = 'overlay' }:
       <div className="flex items-center justify-between px-4 py-5 sm:px-8 lg:px-12">
         <Link
           href={`/${locale}`}
-          aria-label="UnionEyes home"
+          aria-label={tx('unioneyesHome')}
           className={
             isOverlay
               ? 'flex items-center rounded-md bg-white/10 p-1.5 backdrop-blur-md ring-1 ring-white/20 transition hover:bg-white/15'
@@ -43,7 +45,7 @@ export default function StandaloneBrandedHeader({ locale, variant = 'overlay' }:
         >
           <Image
             src="/images/brand/icon.png"
-            alt="UnionEyes"
+            alt={tx('unioneyes')}
             width={64}
             height={64}
             className="h-14 w-14 object-contain"

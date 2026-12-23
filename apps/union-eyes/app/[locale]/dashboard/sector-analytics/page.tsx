@@ -201,6 +201,7 @@ function formatNumber(value: number, locale: string) {
 export default async function SectorAnalyticsPage(props: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const tx = await getTranslations('screens.sectorAnalyticsPage');
   const locale = await getLocale();
   const t = await getTranslations('sectorAnalyticsPage');
   await requireUser();
@@ -412,7 +413,7 @@ export default async function SectorAnalyticsPage(props: {
                             <th className="pb-2 font-medium">{t('table.organization')}</th>
                             <th className="pb-2 font-medium">{t('table.type')}</th>
                             <th className="pb-2 font-medium">{t('table.members')}</th>
-                            <th className="pb-2 font-medium">CLC</th>
+                            <th className="pb-2 font-medium">{tx('clc')}</th>
                             <th className="pb-2 font-medium">{t('table.tickets')}</th>
                           </tr>
                         </thead>
@@ -464,7 +465,7 @@ export default async function SectorAnalyticsPage(props: {
                     <th className="pb-2 font-medium">{t('table.status')}</th>
                     <th className="pb-2 font-medium">{t('table.members')}</th>
                     <th className="pb-2 font-medium">{t('table.active')}</th>
-                    <th className="pb-2 font-medium">CLC</th>
+                    <th className="pb-2 font-medium">{tx('clc')}</th>
                     <th className="pb-2 font-medium">{t('table.tickets')}</th>
                   </tr>
                 </thead>

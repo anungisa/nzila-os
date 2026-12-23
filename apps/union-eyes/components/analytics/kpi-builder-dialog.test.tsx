@@ -17,6 +17,8 @@ vi.mock('@/components/ui/select', () => ({
 
 import { KPIBuilderDialog } from './kpi-builder-dialog'
 
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
+
 const stamp = '2026-05-31T12:00:00.000Z'
 const reply = (body: unknown, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => body })
 

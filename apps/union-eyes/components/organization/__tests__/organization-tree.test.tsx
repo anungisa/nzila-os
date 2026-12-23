@@ -9,6 +9,8 @@ vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: 
 
 import { OrganizationTree } from '../organization-tree';
 
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
+
 /** A row as GET /api/organizations/tree maps it when canonical organization selection is off (app/api/organizations/tree/route.ts). */
 const row = (values: Record<string, unknown>) => ({
   id: 'org-1',

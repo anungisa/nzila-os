@@ -10,7 +10,7 @@ import { committeeRow, item } from '@/lib/__tests__/support/union-structure-rout
 import { installFetch, type Answer, type Call } from '@/components/union-structure/__tests__/fetch-harness';
 
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
-vi.mock('next-intl', () => ({ useLocale: () => 'en-CA' }));
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
 
 import { CommitteeWorkspace } from '../committee-workspace';
 

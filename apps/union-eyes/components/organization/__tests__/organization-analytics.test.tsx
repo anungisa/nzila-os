@@ -9,6 +9,8 @@ vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: 
 
 import { OrganizationAnalytics } from '../organization-analytics';
 
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
+
 /** What GET /api/organizations/{id}/analytics answers (app/api/organizations/[id]/analytics/route.ts): plain { data }, with null for a figure it withholds or cannot define. */
 const analytics = (values: Record<string, unknown> = {}) => ({
   suppression: { minimumGroupSize: 5, members: false, claims: false },

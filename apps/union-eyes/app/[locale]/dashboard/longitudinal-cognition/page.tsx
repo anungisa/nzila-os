@@ -9,6 +9,7 @@
  * nodes for downstream graph navigation surfaces.
  */
 
+import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { requireUser } from '@/lib/api-auth-guard';
@@ -40,6 +41,7 @@ function ConfidenceChip({ confidence }: { confidence: string }) {
 }
 
 export default async function LongitudinalCognitionPage() {
+  const tx = await getTranslations('screens.longitudinalCognitionPage');
   const user = await requireUser();
   await headers();
   const organizationId = user.organizationId;
@@ -55,31 +57,16 @@ export default async function LongitudinalCognitionPage() {
     <div className="min-h-screen bg-slate-50 px-6 py-10">
       <div className="mx-auto max-w-6xl space-y-10">
         <header className="space-y-2">
-          <p className="text-xs uppercase tracking-[0.2em] text-slate-500">
-            Institutional Context Support · Longitudinal Surface · Human-reviewed
-          </p>
-          <h1 className="text-3xl font-semibold text-slate-900">
-            Institutional Chronology Storybook
-          </h1>
-          <p className="max-w-3xl text-sm leading-relaxed text-slate-600">
-            A calm, organizationally scoped projection of how the institution&apos;s governance,
-            continuity, resilience, and memory have evolved. Each chapter is anchored to the
-            canonical institutional taxonomy and derived from a fully attributed reasoning
-            envelope. Assistive only — governance authority remains with humans; all signals
-            below are review-required. No individual is profiled. No workforce inference is
-            produced.
-          </p>
-          <p className="text-xs text-slate-500">
-            Composed at {new Date(storybook.composedAt).toLocaleString()} ·{' '}
-            {storybook.stories.length} domain stor{storybook.stories.length === 1 ? 'y' : 'ies'}
+          <p className="text-xs uppercase tracking-[0.2em] text-slate-500">{tx('institutionalContextSupportLongitudinalSurfaceHuman')}</p>
+          <h1 className="text-3xl font-semibold text-slate-900">{tx('institutionalChronologyStorybook')}</h1>
+          <p className="max-w-3xl text-sm leading-relaxed text-slate-600">{tx('aCalmOrganizationallyScopedProjectionOf')}</p>
+          <p className="text-xs text-slate-500">{tx('composedAtValueCountDomainStor', { value: new Date(storybook.composedAt).toLocaleString(), count: storybook.stories.length })}
           </p>
         </header>
 
         {storybook.briefing.reviewSignals.length > 0 ? (
           <section className="rounded-lg border border-amber-200 bg-amber-50 p-5">
-            <h2 className="text-sm font-semibold text-amber-900">
-              Governance Review Signals ({storybook.briefing.reviewSignals.length})
-            </h2>
+            <h2 className="text-sm font-semibold text-amber-900">{tx('governanceReviewSignalsCount', { count: storybook.briefing.reviewSignals.length })}</h2>
             <ul className="mt-2 space-y-1 text-sm text-amber-900/90">
               {storybook.briefing.reviewSignals.slice(0, 6).map((signal) => (
                 <li key={signal} className="leading-relaxed">
@@ -106,9 +93,7 @@ export default async function LongitudinalCognitionPage() {
               </header>
 
               {story.chapters.length === 0 ? (
-                <p className="mt-4 text-sm italic text-slate-500">
-                  No cognition chapters available for this domain in the current period.
-                </p>
+                <p className="mt-4 text-sm italic text-slate-500">{tx('noCognitionChaptersAvailableForThis')}</p>
               ) : (
                 <ol className="mt-5 space-y-4">
                   {story.chapters.map((chapter, idx) => (
@@ -118,8 +103,7 @@ export default async function LongitudinalCognitionPage() {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="text-[11px] uppercase tracking-wide text-slate-500">
-                            Chapter {idx + 1}
+                          <p className="text-[11px] uppercase tracking-wide text-slate-500">{tx('chapterIdx', { idx: idx + 1 })}
                           </p>
                           <h3 className="text-base font-semibold text-slate-900">
                             {chapter.heading}
@@ -141,8 +125,7 @@ export default async function LongitudinalCognitionPage() {
                           ))}
                         </div>
                       ) : null}
-                      <p className="mt-2 text-[11px] text-slate-400">
-                        Anchored at {new Date(chapter.anchoredAt).toLocaleString()}
+                      <p className="mt-2 text-[11px] text-slate-400">{tx('anchoredAtValue', { value: new Date(chapter.anchoredAt).toLocaleString() })}
                       </p>
                     </li>
                   ))}
@@ -152,9 +135,7 @@ export default async function LongitudinalCognitionPage() {
               {story.reviewSignals.length > 0 ? (
                 <details className="mt-4">
                   <summary className="cursor-pointer text-xs font-medium text-slate-600">
-                    {story.reviewSignals.length} review signal
-                    {story.reviewSignals.length === 1 ? '' : 's'} for this domain
-                  </summary>
+                    {tx('countReviewSignalCountForThis', { count: story.reviewSignals.length })}</summary>
                   <ul className="mt-2 space-y-1 text-xs text-slate-600">
                     {story.reviewSignals.map((signal) => (
                       <li key={signal}>· {signal}</li>
@@ -166,11 +147,7 @@ export default async function LongitudinalCognitionPage() {
           ))}
         </section>
 
-        <footer className="border-t border-slate-200 pt-4 text-xs text-slate-500">
-          Storybook version {storybook.storyVersion} · {cognition.envelopes.length} cognition
-          envelopes composed · {cognition.failures.length} engine failure
-          {cognition.failures.length === 1 ? '' : 's'} isolated
-        </footer>
+        <footer className="border-t border-slate-200 pt-4 text-xs text-slate-500">{tx('storybookVersionStoryversionCountCognitionEnvelopes', { storyVersion: storybook.storyVersion, count: cognition.envelopes.length, count2: cognition.failures.length })}</footer>
         <RuntimeHydrationFooter
           surface="Longitudinal Institutional Context"
           provenance={{

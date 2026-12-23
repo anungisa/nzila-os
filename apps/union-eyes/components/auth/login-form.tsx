@@ -85,6 +85,7 @@ function offeredOrganizations(data: Record<string, unknown>): OrganizationChoice
 }
 
 export function LoginForm({ postLoginPath: configuredPostLoginPath }: LoginFormProps) {
+  const tx = useTranslations('screens.loginForm');
   const locale = useLocale();
   const t = useTranslations('loginForm');
   const auth = useTranslations('auth');
@@ -280,7 +281,7 @@ export function LoginForm({ postLoginPath: configuredPostLoginPath }: LoginFormP
       <div className="space-y-4">
         <Image
           src="/UnionEyes-LO-FF.png"
-          alt="UnionEyes logo"
+          alt={tx('unioneyesLogo')}
           width={200}
           height={62}
           className="h-10 w-auto object-contain"
@@ -407,7 +408,7 @@ export function LoginForm({ postLoginPath: configuredPostLoginPath }: LoginFormP
               value={mfaCode}
               onChange={(e) => setMfaCode(e.target.value)}
               className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-electric focus:ring-2 focus:ring-electric/20 outline-none transition-colors tracking-widest"
-              placeholder={mfaUseRecovery ? 'XXXX-XXXX-XX' : '123456'}
+              placeholder={mfaUseRecovery ? tx('xxxxXxxxXx') : '123456'}
               maxLength={mfaUseRecovery ? 12 : 6}
             />
           </div>

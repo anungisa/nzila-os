@@ -14,6 +14,7 @@
 
 "use client";
 
+import { useTranslations } from 'next-intl';
 import * as React from "react";
 import {
   Search,
@@ -88,6 +89,7 @@ export function DocumentSearchAdvanced({
   owners = [],
   tags = [],
 }: DocumentSearchAdvancedProps) {
+  const tx = useTranslations('screens.documentSearchAdvanced');
   const [filters, setFilters] = React.useState<SearchFilters>({ query: "" });
   const [showSuggestions, setShowSuggestions] = React.useState(false);
   const [_saveDialogOpen, setSaveDialogOpen] = React.useState(false);
@@ -126,7 +128,7 @@ export function DocumentSearchAdvanced({
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
             <Input
-              placeholder="Search documents..."
+              placeholder={tx('searchDocuments')}
               value={filters.query}
               onChange={(e) => {
                 setFilters({ ...filters, query: e.target.value });
@@ -148,9 +150,7 @@ export function DocumentSearchAdvanced({
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="outline">
-                <Filter className="h-4 w-4 mr-2" />
-                Filters
-                {activeFilterCount > 0 && (
+                <Filter className="h-4 w-4 mr-2" />{tx('filters')}{activeFilterCount > 0 && (
                   <Badge variant="secondary" className="ml-2">
                     {activeFilterCount}
                   </Badge>
@@ -159,11 +159,11 @@ export function DocumentSearchAdvanced({
             </PopoverTrigger>
             <PopoverContent className="w-80" align="end">
               <div className="space-y-4">
-                <h4 className="font-semibold">Advanced Filters</h4>
+                <h4 className="font-semibold">{tx('advancedFilters')}</h4>
 
                 {/* File Types */}
                 <div>
-                  <Label className="mb-2 block">File Types</Label>
+                  <Label className="mb-2 block">{tx('fileTypes')}</Label>
                   <div className="flex flex-wrap gap-2">
                     {fileTypes.map((type) => (
                       <label
@@ -198,7 +198,7 @@ export function DocumentSearchAdvanced({
                 {/* Date Range */}
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <Label htmlFor="document-search-advanced-from-date">From Date</Label>
+                    <Label htmlFor="document-search-advanced-from-date">{tx('fromDate')}</Label>
                     <Input id="document-search-advanced-from-date"
                       type="date"
                       onChange={(e) =>
@@ -210,7 +210,7 @@ export function DocumentSearchAdvanced({
                     />
                   </div>
                   <div>
-                    <Label htmlFor="document-search-advanced-to-date">To Date</Label>
+                    <Label htmlFor="document-search-advanced-to-date">{tx('toDate')}</Label>
                     <Input id="document-search-advanced-to-date"
                       type="date"
                       onChange={(e) =>
@@ -226,7 +226,7 @@ export function DocumentSearchAdvanced({
                 {/* Owners */}
                 {owners.length > 0 && (
                   <div>
-                    <Label htmlFor="document-search-advanced-owner">Owner</Label>
+                    <Label htmlFor="document-search-advanced-owner">{tx('owner')}</Label>
                     <Select
                       onValueChange={(value) =>
                         setFilters({
@@ -236,10 +236,10 @@ export function DocumentSearchAdvanced({
                       }
                     >
                       <SelectTrigger id="document-search-advanced-owner">
-                        <SelectValue placeholder="Any owner..." />
+                        <SelectValue placeholder={tx('anyOwner')} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value={ANY_OWNER}>Any Owner</SelectItem>
+                        <SelectItem value={ANY_OWNER}>{tx('anyOwner2')}</SelectItem>
                         {owners.map((owner) => (
                           <SelectItem key={owner.id} value={owner.id}>
                             {owner.name}
@@ -253,7 +253,7 @@ export function DocumentSearchAdvanced({
                 {/* Tags */}
                 {tags.length > 0 && (
                   <div>
-                    <Label className="mb-2 block">Tags</Label>
+                    <Label className="mb-2 block">{tx('tags')}</Label>
                     <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
                       {tags.map((tag) => (
                         <Badge
@@ -278,25 +278,19 @@ export function DocumentSearchAdvanced({
                 )}
 
                 <div className="flex gap-2 pt-2">
-                  <Button size="sm" onClick={handleSearch} className="flex-1">
-                    Apply Filters
-                  </Button>
+                  <Button size="sm" onClick={handleSearch} className="flex-1">{tx('applyFilters')}</Button>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => setFilters({ query: filters.query })}
-                  >
-                    Clear
-                  </Button>
+                  >{tx('clear')}</Button>
                 </div>
               </div>
             </PopoverContent>
           </Popover>
 
           <Button onClick={handleSearch}>
-            <Search className="h-4 w-4 mr-2" />
-            Search
-          </Button>
+            <Search className="h-4 w-4 mr-2" />{tx('search')}</Button>
         </div>
 
         {/* Suggestions Dropdown */}
@@ -364,18 +358,14 @@ export function DocumentSearchAdvanced({
             variant="ghost"
             size="sm"
             onClick={() => setFilters({ query: filters.query })}
-          >
-            Clear all
-          </Button>
+          >{tx('clearAll')}</Button>
           {onSaveSearch && (
             <Button
               variant="outline"
               size="sm"
               onClick={() => setSaveDialogOpen(true)}
             >
-              <Bookmark className="h-3 w-3 mr-1" />
-              Save Search
-            </Button>
+              <Bookmark className="h-3 w-3 mr-1" />{tx('saveSearch')}</Button>
           )}
         </div>
       )}
@@ -383,7 +373,7 @@ export function DocumentSearchAdvanced({
       {/* Saved Searches */}
       {savedSearches.length > 0 && (
         <div>
-          <Label className="mb-2 block">Saved Searches</Label>
+          <Label className="mb-2 block">{tx('savedSearches')}</Label>
           <div className="flex flex-wrap gap-2">
             {savedSearches.map((saved) => (
               <Button

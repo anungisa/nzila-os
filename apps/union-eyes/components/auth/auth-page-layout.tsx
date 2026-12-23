@@ -55,6 +55,7 @@ export default function AuthPageLayout({
   heroAlt = 'Illustration of a team working together — representing organized labor collaboration',
   isSignUp: _isSignUp = false,
 }: AuthPageLayoutProps) {
+  const tx = useTranslations('screens.authPageLayout');
   const auth = useTranslations('auth');
   const common = useTranslations('common');
   // This is the keyed parent's readiness, not a second independently resolving auth hook.
@@ -94,9 +95,7 @@ export default function AuthPageLayout({
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.1 }}
             >
-              <span className="inline-block px-4 py-1.5 text-xs font-semibold tracking-widest uppercase rounded-full bg-electric/20 text-electric-light mb-6">
-                Powered by Nzila
-              </span>
+              <span className="inline-block px-4 py-1.5 text-xs font-semibold tracking-widest uppercase rounded-full bg-electric/20 text-electric-light mb-6">{tx('poweredByNzila')}</span>
             </motion.div>
 
             <motion.h1
@@ -192,9 +191,7 @@ export default function AuthPageLayout({
               target="_blank"
               rel="noopener noreferrer"
               className="font-semibold text-gray-600 hover:text-electric transition-colors"
-            >
-              Nzila Ventures
-            </Link>
+            >{tx('nzilaVentures')}</Link>
             <span className="text-gray-500" aria-hidden="true">|</span>
             <Link href="/legal/privacy" className="hover:text-gray-900 transition-colors">
               {auth('footerPrivacy')}

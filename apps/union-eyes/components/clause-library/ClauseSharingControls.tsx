@@ -5,6 +5,7 @@
  * Dialog for managing clause sharing settings
  */
 
+import { useTranslations } from 'next-intl';
 import { useState, useEffect } from "react";
 import { Shield, Building2, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -104,6 +105,7 @@ export function ClauseSharingControls({
   availableOrganizations = [],
   onSave,
 }: ClauseSharingControlsProps) {
+  const tx = useTranslations('screens.clauseSharingControls');
   const [sharingLevel, setSharingLevel] = useState<
     "private" | "federation" | "congress" | "public"
   >(currentSettings.sharingLevel);
@@ -140,7 +142,7 @@ export function ClauseSharingControls({
       });
       onOpenChange(false);
     } catch (error) {
-      setSaveError(error instanceof Error && error.message ? error.message : "The sharing settings could not be saved.");
+      setSaveError(error instanceof Error && error.message ? error.message : tx('theSharingSettingsCouldNotBe'));
     } finally {
       setIsSaving(false);
     }
@@ -157,24 +159,17 @@ export function ClauseSharingControls({
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Shield className="h-5 w-5" />
-            Sharing Settings
-          </DialogTitle>
-          <DialogDescription>
-            Control who can access this clause and manage privacy settings.
-          </DialogDescription>
+            <Shield className="h-5 w-5" />{tx('sharingSettings')}</DialogTitle>
+          <DialogDescription>{tx('controlWhoCanAccessThisClause')}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-6 py-4">
           {/* Sharing Level */}
           <div className="space-y-3">
-            <Label className="text-base font-semibold">Sharing Level</Label>
+            <Label className="text-base font-semibold">{tx('sharingLevel')}</Label>
             {!isOffered(currentSettings.sharingLevel) && (
               <Alert data-testid="withdrawn-level-notice">
-                <AlertDescription>
-                  This clause is stored at the {currentSettings.sharingLevel} level, which no other organization
-                  can read, so only your organization sees it. Choose Private or Public to change who can read it.
-                </AlertDescription>
+                <AlertDescription>{tx('thisClauseIsStoredAtThe', { sharingLevel: currentSettings.sharingLevel })}</AlertDescription>
               </Alert>
             )}
             <RadioGroup
@@ -216,10 +211,8 @@ export function ClauseSharingControls({
           {/* Explicit Grants (only for private sharing) */}
           {sharingLevel === "private" && availableOrganizations.length > 0 && (
             <div className="space-y-3">
-              <Label className="text-base font-semibold">Grant Access To</Label>
-              <p className="text-sm text-muted-foreground">
-                Select specific organizations that can access this private clause.
-              </p>
+              <Label className="text-base font-semibold">{tx('grantAccessTo')}</Label>
+              <p className="text-sm text-muted-foreground">{tx('selectSpecificOrganizationsThatCanAccess')}</p>
               <div className="border rounded-md p-4 max-h-[200px] overflow-y-auto space-y-2">
                 {availableOrganizations.map((org) => (
                   <div key={org.id} className="flex items-center space-x-2">
@@ -247,10 +240,8 @@ export function ClauseSharingControls({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <Label className="text-base font-semibold">Anonymization</Label>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Protect sensitive employer information
-                </p>
+                <Label className="text-base font-semibold">{tx('anonymization')}</Label>
+                <p className="text-sm text-muted-foreground mt-1">{tx('protectSensitiveEmployerInformation')}</p>
               </div>
               <Checkbox
                 checked={isAnonymized}
@@ -260,16 +251,15 @@ export function ClauseSharingControls({
 
             {isAnonymized && (
               <div className="space-y-2">
-                <Label htmlFor="employer-name">Display Name</Label>
+                <Label htmlFor="employer-name">{tx('displayName')}</Label>
                 <Input
                   id="employer-name"
                   value={anonymizedEmployerName}
                   onChange={(e) => setAnonymizedEmployerName(e.target.value)}
-                  placeholder="Anonymous Employer"
+                  placeholder={tx('anonymousEmployer')}
                 />
                 {currentSettings.originalEmployerName && (
-                  <p className="text-xs text-muted-foreground">
-                    Original: {currentSettings.originalEmployerName}
+                  <p className="text-xs text-muted-foreground">{tx('originalOriginalemployername', { originalEmployerName: currentSettings.originalEmployerName })}
                   </p>
                 )}
               </div>
@@ -280,10 +270,7 @@ export function ClauseSharingControls({
           {sharingLevel === "public" && (
             <Alert>
               <AlertDescription>
-                <strong>Privacy Notice:</strong> This clause will be accessible to all users, including
-                those outside the CLC. Member names are always redacted, but ensure no other sensitive
-                information is included.
-              </AlertDescription>
+                <strong>{tx('privacyNotice')}</strong>{' '}{tx('thisClauseWillBeAccessibleTo')}</AlertDescription>
             </Alert>
           )}
         </div>
@@ -295,11 +282,9 @@ export function ClauseSharingControls({
         )}
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>
-            Cancel
-          </Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>{tx('cancel')}</Button>
           <Button onClick={handleSave} disabled={isSaving}>
-            {isSaving ? "Saving..." : "Save Settings"}
+            {isSaving ? tx('saving') : tx('saveSettings')}
           </Button>
         </DialogFooter>
       </DialogContent>

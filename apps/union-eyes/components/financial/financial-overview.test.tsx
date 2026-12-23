@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 // The screen formats money and days in the reader's language (useLocale); a test may switch it to French.
 const intl = vi.hoisted(() => ({ locale: 'en-CA' }))
-vi.mock('next-intl', () => ({ useLocale: () => intl.locale }))
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl(() => intl.locale));
 
 import FinancialOverview from './FinancialOverview'
 import FinancialAiInsights from './FinancialAiInsights'

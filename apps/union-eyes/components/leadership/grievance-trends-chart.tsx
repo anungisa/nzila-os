@@ -68,6 +68,7 @@ export function GrievanceTrendsChart({
   onTimeframeChange,
   className,
 }: GrievanceTrendsChartProps) {
+  const tx = useTranslations('screens.grievanceTrendsChart');
   const t = useTranslations("grievanceTrends");
   const maxVal = getMaxValue(data);
 
@@ -119,7 +120,7 @@ export function GrievanceTrendsChart({
           <div
             className="flex items-end gap-1 h-[200px] overflow-x-auto pb-2"
             role="img"
-            aria-label="Grievance trends bar chart"
+            aria-label={tx('grievanceTrendsBarChart')}
           >
             {data.map((point) => (
               <div

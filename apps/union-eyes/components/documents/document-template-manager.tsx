@@ -14,6 +14,7 @@
 
 "use client";
 
+import { useTranslations } from 'next-intl';
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -114,6 +115,7 @@ export function DocumentTemplateManager({
   onUseTemplate,
   onPreviewTemplate,
 }: DocumentTemplateManagerProps) {
+  const tx = useTranslations('screens.documentTemplateManager');
   const [searchTerm, setSearchTerm] = React.useState("");
   const [selectedCategory, setSelectedCategory] = React.useState<string>("all");
   const [createDialogOpen, setCreateDialogOpen] = React.useState(false);
@@ -149,16 +151,14 @@ export function DocumentTemplateManager({
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold">Document Templates</h2>
-          <p className="text-gray-600 mt-1">Manage and organize document templates</p>
+          <h2 className="text-2xl font-bold">{tx('documentTemplates')}</h2>
+          <p className="text-gray-600 mt-1">{tx('manageAndOrganizeDocumentTemplates')}</p>
         </div>
         {onCreateTemplate && (
           <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
             <DialogTrigger asChild>
               <Button>
-                <Plus className="h-4 w-4 mr-2" />
-                New Template
-              </Button>
+                <Plus className="h-4 w-4 mr-2" />{tx('newTemplate')}</Button>
             </DialogTrigger>
             <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
               <TemplateEditor
@@ -184,7 +184,7 @@ export function DocumentTemplateManager({
               </div>
               <div>
                 <div className="text-2xl font-bold">{stats.totalTemplates}</div>
-                <div className="text-sm text-gray-600">Total Templates</div>
+                <div className="text-sm text-gray-600">{tx('totalTemplates')}</div>
               </div>
             </div>
           </CardContent>
@@ -199,7 +199,7 @@ export function DocumentTemplateManager({
                 </div>
                 <div>
                   <div className="text-2xl font-bold">{stats.totalUsage}</div>
-                  <div className="text-sm text-gray-600">Total Usage</div>
+                  <div className="text-sm text-gray-600">{tx('totalUsage')}</div>
                 </div>
               </div>
             </CardContent>
@@ -211,9 +211,7 @@ export function DocumentTemplateManager({
             <CardContent className="p-6">
               <div>
                 <div className="font-semibold truncate">{stats.mostUsed.name}</div>
-                <div className="text-sm text-gray-600">
-                  Most Used ({stats.mostUsed.usageCount ?? 0} times)
-                </div>
+                <div className="text-sm text-gray-600">{tx('mostUsedUsagecountTimes', { usageCount: stats.mostUsed.usageCount ?? 0 })}</div>
               </div>
             </CardContent>
           </Card>
@@ -227,7 +225,7 @@ export function DocumentTemplateManager({
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
               <Input
-                placeholder="Search templates..."
+                placeholder={tx('searchTemplates')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-10"
@@ -235,11 +233,11 @@ export function DocumentTemplateManager({
             </div>
 
             <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-              <SelectTrigger aria-label="Category" className="w-[200px]">
+              <SelectTrigger aria-label={tx('category')} className="w-[200px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
+                <SelectItem value="all">{tx('allCategories')}</SelectItem>
                 {categories.map((category) => (
                   <SelectItem key={category.id} value={category.id}>
                     {category.name} ({category.count})
@@ -269,19 +267,17 @@ export function DocumentTemplateManager({
         <Card>
           <CardContent className="p-12 text-center">
             <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-            <h3 className="text-lg font-medium mb-2">No templates found</h3>
+            <h3 className="text-lg font-medium mb-2">{tx('noTemplatesFound')}</h3>
             <p className="text-gray-600 mb-4">
               {searchTerm
-                ? "Try adjusting your search terms"
+                ? tx('tryAdjustingYourSearchTerms')
                 : onCreateTemplate
-                  ? "Create your first template to get started"
-                  : "Documents filed as templates in the repository appear here"}
+                  ? tx('createYourFirstTemplateToGet')
+                  : tx('documentsFiledAsTemplatesInThe')}
             </p>
             {onCreateTemplate && (
               <Button onClick={() => setCreateDialogOpen(true)}>
-                <Plus className="h-4 w-4 mr-2" />
-                Create Template
-              </Button>
+                <Plus className="h-4 w-4 mr-2" />{tx('createTemplate')}</Button>
             )}
           </CardContent>
         </Card>
@@ -320,6 +316,7 @@ function TemplateCard({
   onDelete?: () => void;
   onPreview: () => void;
 }) {
+  const tx = useTranslations('screens.documentTemplateManager');
   const variables = template.variables ?? [];
   return (
     <Card className="hover:shadow-md transition-shadow">
@@ -344,25 +341,25 @@ function TemplateCard({
         <div className="space-y-2 text-sm">
           {variables.length > 0 && (
             <div className="flex items-center justify-between">
-              <span className="text-gray-600">Variables:</span>
+              <span className="text-gray-600">{tx('variables')}</span>
               <span className="font-medium">{variables.length}</span>
             </div>
           )}
           {typeof template.usageCount === "number" && (
             <div className="flex items-center justify-between">
-              <span className="text-gray-600">Used:</span>
-              <span className="font-medium">{template.usageCount} times</span>
+              <span className="text-gray-600">{tx('used')}</span>
+              <span className="font-medium">{tx('usagecountTimes', { usageCount: template.usageCount })}</span>
             </div>
           )}
           <div className="flex items-center justify-between">
-            <span className="text-gray-600">Updated:</span>
+            <span className="text-gray-600">{tx('updated')}</span>
             <span className="font-medium">{format(template.updatedAt, "MMM d, yyyy")}</span>
           </div>
         </div>
 
         {variables.length > 0 && (
           <div>
-            <div className="text-xs text-gray-600 mb-1">Variables:</div>
+            <div className="text-xs text-gray-600 mb-1">{tx('variables')}</div>
             <div className="flex flex-wrap gap-1">
               {variables.slice(0, 3).map((variable) => (
                 <Badge key={variable} variant="outline" className="text-xs">
@@ -370,9 +367,7 @@ function TemplateCard({
                 </Badge>
               ))}
               {variables.length > 3 && (
-                <Badge variant="outline" className="text-xs">
-                  +{variables.length - 3} more
-                </Badge>
+                <Badge variant="outline" className="text-xs">{tx('countMore', { count: variables.length - 3 })}</Badge>
               )}
             </div>
           </div>
@@ -380,9 +375,7 @@ function TemplateCard({
 
         <div className="flex gap-2 pt-2">
           <Button size="sm" onClick={onUse} className="flex-1">
-            <Copy className="h-3 w-3 mr-1" />
-            Use
-          </Button>
+            <Copy className="h-3 w-3 mr-1" />{tx('use')}</Button>
           <Button size="sm" variant="outline" onClick={onPreview}>
             <Eye className="h-3 w-3" />
           </Button>
@@ -413,6 +406,7 @@ function TemplateEditor({
   onSave: (data: TemplateFormData) => Promise<void>;
   onCancel: () => void;
 }) {
+  const tx = useTranslations('screens.documentTemplateManager');
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const form = useForm<TemplateFormData>({
@@ -456,15 +450,15 @@ function TemplateEditor({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{template ? "Edit Template" : "Create New Template"}</DialogTitle>
+        <DialogTitle>{template ? tx('editTemplate') : tx('createNewTemplate')}</DialogTitle>
       </DialogHeader>
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
           <Tabs defaultValue="details" className="w-full">
             <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="details">Details</TabsTrigger>
-              <TabsTrigger value="content">Content</TabsTrigger>
+              <TabsTrigger value="details">{tx('details')}</TabsTrigger>
+              <TabsTrigger value="content">{tx('content')}</TabsTrigger>
             </TabsList>
 
             <TabsContent value="details" className="space-y-4">
@@ -473,9 +467,9 @@ function TemplateEditor({
                 name="name"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Template Name *</FormLabel>
+                    <FormLabel>{tx('templateName')}</FormLabel>
                     <FormControl>
-                      <Input {...field} placeholder="e.g., Grievance Report Template" />
+                      <Input {...field} placeholder={tx('eGGrievanceReportTemplate')} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -487,11 +481,11 @@ function TemplateEditor({
                 name="category"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Category *</FormLabel>
+                    <FormLabel>{tx('category2')}</FormLabel>
                     <Select onValueChange={field.onChange} defaultValue={field.value}>
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder="Select a category..." />
+                          <SelectValue placeholder={tx('selectACategory')} />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
@@ -512,11 +506,11 @@ function TemplateEditor({
                 name="description"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Description</FormLabel>
+                    <FormLabel>{tx('description')}</FormLabel>
                     <FormControl>
                       <Textarea
                         {...field}
-                        placeholder="Describe what this template is for..."
+                        placeholder={tx('describeWhatThisTemplateIsFor')}
                         rows={3}
                       />
                     </FormControl>
@@ -532,15 +526,12 @@ function TemplateEditor({
                 name="content"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Template Content *</FormLabel>
-                    <FormDescription>
-                      Use {`{{variable_name}}`} for placeholders that will be filled in when
-                      using the template
-                    </FormDescription>
+                    <FormLabel>{tx('templateContent')}</FormLabel>
+                    <FormDescription>{tx('useVariableNameForPlaceholdersThat', { variable_name: `{{variable_name}}` })}</FormDescription>
                     <FormControl>
                       <Textarea
                         {...field}
-                        placeholder="Enter your template content here..."
+                        placeholder={tx('enterYourTemplateContentHere')}
                         rows={12}
                         className="font-mono text-sm"
                       />
@@ -554,7 +545,7 @@ function TemplateEditor({
                 const variables = form.watch("variables");
                 return variables && variables.length > 0 && (
                   <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
-                    <h4 className="font-medium mb-2">Detected Variables:</h4>
+                    <h4 className="font-medium mb-2">{tx('detectedVariables')}</h4>
                     <div className="flex flex-wrap gap-2">
                       {variables.map((variable) => (
                         <Badge key={variable} variant="secondary">
@@ -569,11 +560,9 @@ function TemplateEditor({
           </Tabs>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
-              Cancel
-            </Button>
+            <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>{tx('cancel')}</Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Saving..." : template ? "Update Template" : "Create Template"}
+              {isSubmitting ? tx('saving') : template ? tx('updateTemplate') : tx('createTemplate')}
             </Button>
           </DialogFooter>
         </form>

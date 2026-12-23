@@ -12,7 +12,7 @@
  */
 
 import { useEffect, useState, type ReactNode } from "react";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   Calendar,
   FileText,
@@ -217,12 +217,11 @@ interface CommitteeWorkspaceProps {
 }
 
 function SectionFailed({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const tx = useTranslations('screens.committeeWorkspace');
   return (
     <div role="alert" className="flex flex-col items-center gap-3 py-8 text-center">
-      <p className="text-sm text-destructive">Could not be loaded{message ? `: ${message}` : "."}</p>
-      <Button variant="outline" size="sm" onClick={onRetry}>
-        Retry
-      </Button>
+      <p className="text-sm text-destructive">{tx('couldNotBeLoaded')}{message ? `: ${message}` : "."}</p>
+      <Button variant="outline" size="sm" onClick={onRetry}>{tx('retry')}</Button>
     </div>
   );
 }
@@ -253,6 +252,7 @@ export function CommitteeWorkspace({
   userId: _userId,
   userRole: _userRole,
 }: CommitteeWorkspaceProps) {
+  const tx = useTranslations('screens.committeeWorkspace');
   const locale = useLocale();
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -312,7 +312,7 @@ export function CommitteeWorkspace({
 
   if (committeeSection.status === "loading") {
     return (
-      <div role="status" aria-label="Loading committee" className="flex items-center justify-center py-20">
+      <div role="status" aria-label={tx('loadingCommittee')} className="flex items-center justify-center py-20">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
       </div>
     );
@@ -320,7 +320,7 @@ export function CommitteeWorkspace({
 
   if (committeeSection.status === "failed") {
     return committeeSection.notFound ? (
-      <p className="text-sm text-muted-foreground py-8 text-center">Committee not found.</p>
+      <p className="text-sm text-muted-foreground py-8 text-center">{tx('committeeNotFound')}</p>
     ) : (
       <SectionFailed message={committeeSection.message} onRetry={retry} />
     );
@@ -346,7 +346,7 @@ export function CommitteeWorkspace({
       <div className="flex items-start justify-between">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="sm" aria-label="Back" onClick={() => window.history.back()}>
+            <Button variant="ghost" size="sm" aria-label={tx('back')} onClick={() => window.history.back()}>
               <ChevronLeft size={16} />
             </Button>
             <h1 className="text-3xl font-bold">{committee.name}</h1>
@@ -369,7 +369,7 @@ export function CommitteeWorkspace({
           <CardContent className="pt-4 pb-4 flex items-center gap-3">
             <AlertTriangle className="text-orange-500" size={20} />
             <span className="text-sm font-medium">
-              {overdueItems.length === 1 ? "1 overdue action item needs" : `${overdueItems.length} overdue action items need`} attention
+              {tx('countOverdueItemCount', { count: overdueItems.length })}
             </span>
           </CardContent>
         </Card>
@@ -377,16 +377,16 @@ export function CommitteeWorkspace({
 
       {/* Stats cards: a figure that could not be read is a dash, never a zero */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Stat icon={<Calendar size={14} />} label="Meetings">
+        <Stat icon={<Calendar size={14} />} label={tx('meetings')}>
           {meetingsFigure}
         </Stat>
-        <Stat icon={<CheckSquare size={14} />} label="Open Items">
+        <Stat icon={<CheckSquare size={14} />} label={tx('openItems')}>
           {openItemsFigure}
         </Stat>
-        <Stat icon={<FileText size={14} />} label="Documents">
+        <Stat icon={<FileText size={14} />} label={tx('documents')}>
           {documentsFigure}
         </Stat>
-        <Stat icon={<Users size={14} />} label="Members">
+        <Stat icon={<Users size={14} />} label={tx('members')}>
           {committee.currentMemberCount ?? "—"}
           {committee.maxMembers !== null ? ` / ${committee.maxMembers}` : ""}
         </Stat>
@@ -395,10 +395,10 @@ export function CommitteeWorkspace({
       {/* Tabbed workspace */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="meetings">Meetings</TabsTrigger>
-          <TabsTrigger value="action-items">Action Items</TabsTrigger>
-          <TabsTrigger value="documents">Documents</TabsTrigger>
+          <TabsTrigger value="overview">{tx('overview')}</TabsTrigger>
+          <TabsTrigger value="meetings">{tx('meetings')}</TabsTrigger>
+          <TabsTrigger value="action-items">{tx('actionItems')}</TabsTrigger>
+          <TabsTrigger value="documents">{tx('documents')}</TabsTrigger>
         </TabsList>
 
         {/* ── Overview ─────────────────────────────────────────────── */}
@@ -406,18 +406,18 @@ export function CommitteeWorkspace({
           <div className="grid md:grid-cols-2 gap-6">
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">Committee Details</CardTitle>
+                <CardTitle className="text-lg">{tx('committeeDetails')}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
                 {committee.mandate && (
                   <div>
-                    <span className="font-medium text-muted-foreground">Mandate</span>
+                    <span className="font-medium text-muted-foreground">{tx('mandate')}</span>
                     <p className="mt-1">{committee.mandate}</p>
                   </div>
                 )}
                 {committee.meetingFrequency && (
                   <div>
-                    <span className="font-medium text-muted-foreground">Meeting Schedule</span>
+                    <span className="font-medium text-muted-foreground">{tx('meetingSchedule')}</span>
                     <p className="mt-1">
                       {committee.meetingFrequency}
                       {committee.meetingDay ? ` — ${committee.meetingDay}` : ""}
@@ -427,12 +427,12 @@ export function CommitteeWorkspace({
                 )}
                 {committee.meetingLocation && (
                   <div>
-                    <span className="font-medium text-muted-foreground">Location</span>
+                    <span className="font-medium text-muted-foreground">{tx('location')}</span>
                     <p className="mt-1">{committee.meetingLocation}</p>
                   </div>
                 )}
                 {!committee.mandate && !committee.meetingFrequency && !committee.meetingLocation && (
-                  <p className="text-muted-foreground">No mandate or meeting schedule is recorded.</p>
+                  <p className="text-muted-foreground">{tx('noMandateOrMeetingScheduleIs')}</p>
                 )}
               </CardContent>
             </Card>
@@ -440,7 +440,7 @@ export function CommitteeWorkspace({
             {/* Recent meetings */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">Recent Meetings</CardTitle>
+                <CardTitle className="text-lg">{tx('recentMeetings')}</CardTitle>
               </CardHeader>
               <CardContent>
                 {sectionBody(meetings, "No meetings yet.", (rows) => (
@@ -457,7 +457,7 @@ export function CommitteeWorkspace({
                           {m.minutes && (
                             <Badge variant="outline" className="text-xs gap-1">
                               <FileText size={10} />
-                              {m.minutesApproved ? "Approved" : "Draft"}
+                              {m.minutesApproved ? tx('approved') : tx('draft')}
                             </Badge>
                           )}
                           <Badge
@@ -477,11 +477,10 @@ export function CommitteeWorkspace({
             {/* Open action items */}
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle className="text-lg">Open Action Items</CardTitle>
+                <CardTitle className="text-lg">{tx('openActionItems')}</CardTitle>
                 {openItems !== null && (
                   <Badge variant={overdueItems.length > 0 ? "destructive" : "secondary"} className="text-xs">
-                    {openItems.length} open
-                  </Badge>
+                    {tx('countOpen', { count: openItems.length })}</Badge>
                 )}
               </CardHeader>
               <CardContent>
@@ -497,10 +496,9 @@ export function CommitteeWorkspace({
                             </p>
                             {item.dueDate && (
                               <p className="text-xs text-muted-foreground flex items-center gap-1">
-                                <Clock size={10} />
-                                Due: {formatDay(item.dueDate, locale, "numeric")}
+                                <Clock size={10} />{tx('dueFormatday', { formatDay: formatDay(item.dueDate, locale, "numeric") })}
                                 {(item.carryCount ?? 0) > 0 && (
-                                  <span className="text-orange-500">(carried {item.carryCount}x)</span>
+                                  <span className="text-orange-500">{tx('carriedCarrycountX', { carryCount: item.carryCount ?? 0 })}</span>
                                 )}
                               </p>
                             )}
@@ -515,7 +513,7 @@ export function CommitteeWorkspace({
                       ))}
                     </div>
                   ) : (
-                    <p className="text-sm text-muted-foreground">No open action items.</p>
+                    <p className="text-sm text-muted-foreground">{tx('noOpenActionItems')}</p>
                   );
                 })}
               </CardContent>
@@ -527,8 +525,8 @@ export function CommitteeWorkspace({
         <TabsContent value="meetings">
           <Card>
             <CardHeader>
-              <CardTitle>Meeting History</CardTitle>
-              <CardDescription>Minutes repository and meeting records</CardDescription>
+              <CardTitle>{tx('meetingHistory')}</CardTitle>
+              <CardDescription>{tx('minutesRepositoryAndMeetingRecords')}</CardDescription>
             </CardHeader>
             <CardContent>
               {sectionBody(meetings, "No meetings recorded yet.", (rows) => (
@@ -549,7 +547,7 @@ export function CommitteeWorkspace({
                             </p>
                             {m.attendeeCount !== null && m.attendeeCount > 0 && (
                               <p className="text-xs text-muted-foreground">
-                                {m.attendeeCount} attendee{m.attendeeCount > 1 ? "s" : ""}
+                                {tx('attendeecountAttendeeAttendeecount', { attendeeCount: m.attendeeCount })}
                               </p>
                             )}
                           </div>
@@ -557,10 +555,10 @@ export function CommitteeWorkspace({
                             {m.minutes ? (
                               <Badge variant={m.minutesApproved ? "default" : "outline"} className="gap-1">
                                 <FileText size={12} />
-                                {m.minutesApproved ? "Minutes Approved" : "Minutes Draft"}
+                                {m.minutesApproved ? tx('minutesApproved') : tx('minutesDraft')}
                               </Badge>
                             ) : (
-                              <Badge variant="secondary" className="text-xs">No Minutes</Badge>
+                              <Badge variant="secondary" className="text-xs">{tx('noMinutes')}</Badge>
                             )}
                             <Badge variant="outline" className="capitalize">{humanize(m.status)}</Badge>
                           </div>
@@ -569,7 +567,7 @@ export function CommitteeWorkspace({
                         {/* Decisions summary */}
                         {m.decisions.length > 0 && (
                           <div className="mt-3 border-t pt-3">
-                            <p className="text-xs font-medium text-muted-foreground mb-1">Decisions</p>
+                            <p className="text-xs font-medium text-muted-foreground mb-1">{tx('decisions')}</p>
                             <ul className="text-sm space-y-1">
                               {m.decisions.map((d, i) => (
                                 <li key={i} className="flex items-center gap-2">
@@ -581,7 +579,7 @@ export function CommitteeWorkspace({
                                       {d.outcome}
                                     </Badge>
                                   )}
-                                  <span>{d.description || <span className="italic text-muted-foreground">No description recorded</span>}</span>
+                                  <span>{d.description || <span className="italic text-muted-foreground">{tx('noDescriptionRecorded')}</span>}</span>
                                 </li>
                               ))}
                             </ul>
@@ -591,7 +589,7 @@ export function CommitteeWorkspace({
                         {/* Minutes preview */}
                         {m.minutes && (
                           <div className="mt-3 border-t pt-3">
-                            <p className="text-xs font-medium text-muted-foreground mb-1">Minutes</p>
+                            <p className="text-xs font-medium text-muted-foreground mb-1">{tx('minutes')}</p>
                             <p className="text-sm whitespace-pre-wrap line-clamp-4">{m.minutes}</p>
                           </div>
                         )}
@@ -608,8 +606,8 @@ export function CommitteeWorkspace({
         <TabsContent value="action-items">
           <Card>
             <CardHeader>
-              <CardTitle>Action Items</CardTitle>
-              <CardDescription>Open tasks, follow-ups, and next steps</CardDescription>
+              <CardTitle>{tx('actionItems')}</CardTitle>
+              <CardDescription>{tx('openTasksFollowUpsAndNext')}</CardDescription>
             </CardHeader>
             <CardContent>
               {sectionBody(actionItems, "No action items yet.", (rows) => (
@@ -622,9 +620,7 @@ export function CommitteeWorkspace({
                             {item.title}
                           </p>
                           {(item.carryCount ?? 0) > 0 && (
-                            <Badge variant="outline" className="text-xs text-orange-500">
-                              Carried {item.carryCount}x
-                            </Badge>
+                            <Badge variant="outline" className="text-xs text-orange-500">{tx('carriedCarrycountX2', { carryCount: item.carryCount ?? 0 })}</Badge>
                           )}
                         </div>
                         {item.description && (
@@ -669,8 +665,8 @@ export function CommitteeWorkspace({
         <TabsContent value="documents">
           <Card>
             <CardHeader>
-              <CardTitle>Document Repository</CardTitle>
-              <CardDescription>Meeting minutes, reports, policies, and reference materials</CardDescription>
+              <CardTitle>{tx('documentRepository')}</CardTitle>
+              <CardDescription>{tx('meetingMinutesReportsPoliciesAndReference')}</CardDescription>
             </CardHeader>
             <CardContent>
               {sectionBody(documents, "No documents are linked to this committee yet.", (rows) => (
@@ -682,7 +678,7 @@ export function CommitteeWorkspace({
                         <div>
                           <p className="font-medium text-sm">{doc.title}</p>
                           <p className="text-xs text-muted-foreground">
-                            {doc.fileType ? doc.fileType.toUpperCase() : "Document"}
+                            {doc.fileType ? doc.fileType.toUpperCase() : tx('document')}
                             {doc.createdAt ? ` · ${doc.createdAt.toLocaleDateString(locale)}` : ""}
                           </p>
                         </div>

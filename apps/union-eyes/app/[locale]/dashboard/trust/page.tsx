@@ -25,7 +25,7 @@ import { formatDay } from '@/lib/client/day';
 import { requireOrganizationScope } from '@/lib/page-data/organization-scope';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { SystemStatusGrid } from '@/components/marketing/system-status-badge';
-import { HumanCenteredCallout, CalloutPresets } from '@/components/marketing/human-centered-callout';
+import { HumanCenteredCallout, TransparencyCallout } from '@/components/marketing/human-centered-callout';
 import { Shield, Lock, GitBranch, Scale, FileText } from 'lucide-react';
 
 export const metadata: Metadata = {
@@ -69,7 +69,7 @@ export default async function TrustPage() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         {/* Philosophy Callout */}
-        <CalloutPresets.TransparencyFirst />
+        <TransparencyCallout />
 
         {/* Overview Stats */}
         <div className="mt-8 grid grid-cols-1 md:grid-cols-5 gap-4">

@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { FileQuestion } from 'lucide-react';
-import { useLocale } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 
 export default function NotFound() {
+  const tx = useTranslations('screens.appNotFound');
   const locale = useLocale();
 
   return (
@@ -18,18 +19,16 @@ export default function NotFound() {
         </div>
 
         <div className="space-y-2">
-          <h1 className="text-3xl font-bold tracking-tight">Page Not Found</h1>
-          <p className="text-muted-foreground">
-            The page you&apos;re looking for doesn&apos;t exist or has been moved.
-          </p>
+          <h1 className="text-3xl font-bold tracking-tight">{tx('pageNotFound')}</h1>
+          <p className="text-muted-foreground">{tx('thePageYoureLookingForDoesnt')}</p>
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
           <Button asChild variant="default">
-            <Link href={`/${locale}`}>Go to Home</Link>
+            <Link href={`/${locale}`}>{tx('goToHome')}</Link>
           </Button>
           <Button asChild variant="outline">
-            <Link href={`/${locale}/dashboard`}>Go to Dashboard</Link>
+            <Link href={`/${locale}/dashboard`}>{tx('goToDashboard')}</Link>
           </Button>
         </div>
       </div>

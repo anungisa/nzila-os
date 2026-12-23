@@ -8,7 +8,7 @@
  */
 
 import * as React from 'react';
-import { useLocale } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 import { TrendingDown, TrendingUp, ArrowRight } from 'lucide-react';
 
@@ -35,6 +35,7 @@ export function ImpactMetricCard({
   className,
   compact = false,
 }: ImpactMetricCardProps) {
+  const tx = useTranslations('screens.impactMetricCard');
   const locale = useLocale();
   // Calculate improvement if not provided
   const calculatedImprovement = improvement || calculateImprovement(before, after);
@@ -90,7 +91,7 @@ export function ImpactMetricCard({
 
       <div className="flex items-center justify-between mb-4">
         <div>
-          <p className="text-xs text-slate-500 mb-1">Before</p>
+          <p className="text-xs text-slate-500 mb-1">{tx('before')}</p>
           <p className="text-2xl font-bold text-slate-400">
             {formatNumber(before, locale)}
             <span className="text-sm font-normal text-slate-400 ml-1">{unit}</span>
@@ -100,7 +101,7 @@ export function ImpactMetricCard({
         <ArrowRight className="h-5 w-5 text-slate-300 shrink-0" />
 
         <div>
-          <p className="text-xs text-slate-500 mb-1">After</p>
+          <p className="text-xs text-slate-500 mb-1">{tx('after')}</p>
           <p className="text-2xl font-bold text-slate-900">
             {formatNumber(after, locale)}
             <span className="text-sm font-normal text-slate-600 ml-1">{unit}</span>

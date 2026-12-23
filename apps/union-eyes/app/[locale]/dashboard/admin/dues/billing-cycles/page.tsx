@@ -108,6 +108,7 @@ function GenerateBillingCycleDialog({
   t: (key: string, values?: Record<string, string | number | Date>) => string;
   onGenerated: (result: BillingCycleResult) => void;
 }) {
+  const tx = useTranslations('screens.billingCyclesPage');
   const { orgId } = useAuth();
   const [open, setOpen] = useState(false);
   const [frequency, setFrequency] = useState<string>('monthly');
@@ -179,7 +180,7 @@ function GenerateBillingCycleDialog({
           {!orgId && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
-              <AlertDescription>No organization is selected, so a billing cycle cannot be previewed or generated.</AlertDescription>
+              <AlertDescription>{tx('noOrganizationIsSelectedSoA')}</AlertDescription>
             </Alert>
           )}
 

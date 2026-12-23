@@ -14,6 +14,8 @@ vi.mock('@/components/ui/use-toast', () => ({ useToast: () => ({ toast: h.toast 
 
 import { FileUpload } from './file-upload'
 
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
+
 const fetchMock = vi.fn()
 const intakeId = '22222222-2222-4222-8222-222222222222', documentId = '33333333-3333-4333-8333-333333333333'
 const original = { url: `/api/documents/${documentId}/download`, documentId, versionId: '44444444-4444-4444-8444-444444444444', retained: true, fileName: 'a.pdf', fileSize: 1, fileType: 'application/pdf', uploadedAt: '2026-01-01T00:00:00Z', uploadedBy: 'user-1', malwareScan: { status: 'clean', engine: 'clamav', scannedAt: '2026-01-01T00:00:00Z' } }

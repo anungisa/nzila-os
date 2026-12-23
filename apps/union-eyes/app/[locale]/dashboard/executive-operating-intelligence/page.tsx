@@ -7,6 +7,8 @@
  * projection of envelopes already produced by the cognition kernel.
  */
 
+import { getTranslations } from 'next-intl/server';
+import { useTranslations } from 'next-intl';
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { requireUser } from '@/lib/api-auth-guard';
@@ -42,6 +44,7 @@ async function loadBriefing(organizationId: string): Promise<{
 }
 
 function ConfidenceBadge({ confidence }: { confidence: string }) {
+  const tx = useTranslations('screens.executiveOperatingIntelligencePage');
   const tone =
     confidence === 'very_high' || confidence === 'high'
       ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -51,12 +54,13 @@ function ConfidenceBadge({ confidence }: { confidence: string }) {
   return (
     // No engine computes a confidence; the lowest band means it was not assessed, which the badge says rather than printing a band name.
     <span className={`rounded-full border px-2.5 py-0.5 text-xs ${tone}`}>
-      {confidence === 'insufficient_data' ? 'confidence not assessed' : confidence}
+      {confidence === 'insufficient_data' ? tx('confidenceNotAssessed') : confidence}
     </span>
   );
 }
 
 export default async function ExecutiveOperatingIntelligencePage() {
+  const tx = await getTranslations('screens.executiveOperatingIntelligencePage');
   const user = await requireUser();
 
   // headers() ensures dynamic rendering even if SSG is attempted upstream.
@@ -71,24 +75,17 @@ export default async function ExecutiveOperatingIntelligencePage() {
     <div className="min-h-screen bg-slate-50 px-6 py-10">
       <div className="mx-auto max-w-6xl space-y-10">
         <header className="space-y-2">
-          <p className="text-xs uppercase tracking-[0.2em] text-slate-500">
-            Institutional Operating Intelligence · Executive Surface
-          </p>
-          <h1 className="text-3xl font-semibold text-slate-900">Executive Briefing</h1>
-          <p className="max-w-3xl text-sm leading-relaxed text-slate-600">
-            A calm, organizationally scoped projection of the institution&apos;s current cognition
-            posture. Each highlight is derived from a fully attributed explainability envelope —
-            evidence, reasoning, assumptions, and governance implications — produced by the
-            cognition kernel.
-          </p>
+          <p className="text-xs uppercase tracking-[0.2em] text-slate-500">{tx('institutionalOperatingIntelligenceExecutiveSurface')}</p>
+          <h1 className="text-3xl font-semibold text-slate-900">{tx('executiveBriefing')}</h1>
+          <p className="max-w-3xl text-sm leading-relaxed text-slate-600">{tx('aCalmOrganizationallyScopedProjectionOf')}</p>
           <div className="flex items-center gap-3 pt-2 text-xs text-slate-500">
-            <span>Generated {new Date(briefing.generatedAt).toLocaleString()}</span>
+            <span>{tx('generatedValue', { value: new Date(briefing.generatedAt).toLocaleString() })}</span>
             <span>·</span>
-            <span>{narratives.length} narratives</span>
+            <span>{tx('countNarratives', { count: narratives.length })}</span>
             {failureCount > 0 && (
               <>
                 <span>·</span>
-                <span className="text-amber-700">{failureCount} engine(s) degraded</span>
+                <span className="text-amber-700">{tx('failurecountEngineSDegraded', { failureCount })}</span>
               </>
             )}
           </div>
@@ -96,9 +93,7 @@ export default async function ExecutiveOperatingIntelligencePage() {
 
         {briefing.reviewSignals.length > 0 && (
           <section className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-5">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-amber-900">
-              Signals routed for human review
-            </h2>
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-amber-900">{tx('signalsRoutedForHumanReview')}</h2>
             <ul className="space-y-1.5 text-sm text-amber-900">
               {briefing.reviewSignals.map((sig) => (
                 <li key={sig} className="leading-relaxed">
@@ -110,12 +105,9 @@ export default async function ExecutiveOperatingIntelligencePage() {
         )}
 
         <section className="space-y-4">
-          <h2 className="text-lg font-semibold text-slate-900">Highlights</h2>
+          <h2 className="text-lg font-semibold text-slate-900">{tx('highlights')}</h2>
           {briefing.highlights.length === 0 ? (
-            <p className="text-sm text-slate-500">
-              No highlights available. Cognition engines have not produced envelopes for this
-              organization yet.
-            </p>
+            <p className="text-sm text-slate-500">{tx('noHighlightsAvailableCognitionEnginesHave')}</p>
           ) : (
             <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               {briefing.highlights.map((n) => (
@@ -133,9 +125,7 @@ export default async function ExecutiveOperatingIntelligencePage() {
                   <p className="mt-2 text-sm leading-relaxed text-slate-600">{n.summary}</p>
                   {n.keyReasoning.length > 0 && (
                     <details className="mt-3 text-xs text-slate-600">
-                      <summary className="cursor-pointer text-slate-500 hover:text-slate-700">
-                        Reasoning chain ({n.keyReasoning.length})
-                      </summary>
+                      <summary className="cursor-pointer text-slate-500 hover:text-slate-700">{tx('reasoningChainCount', { count: n.keyReasoning.length })}</summary>
                       <ol className="mt-2 list-decimal space-y-1 pl-5">
                         {n.keyReasoning.map((r, idx) => (
                           <li key={idx} className="leading-relaxed">
@@ -152,9 +142,8 @@ export default async function ExecutiveOperatingIntelligencePage() {
           )}
         </section>
 
-        <footer className="border-t border-slate-200 pt-6 text-xs text-slate-500">
-          Organizationally scoped · explainable · labor-safe ·{' '}
-          <span className="font-mono">briefing v{briefing.briefingVersion}</span>
+        <footer className="border-t border-slate-200 pt-6 text-xs text-slate-500">{tx('organizationallyScopedExplainableLaborSafe')}{' '}
+          <span className="font-mono">{tx('briefingVBriefingversion', { briefingVersion: briefing.briefingVersion })}</span>
         </footer>
       </div>
     </div>

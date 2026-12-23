@@ -5,6 +5,7 @@
  * testimonials, and category filtering.
  */
 
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { CaseStudy } from '@/types/marketing';
 import { ImpactMetricCard } from './impact-metric-card';
@@ -20,6 +21,7 @@ export function CaseStudyCard({
   variant = 'full',
   showMetrics = true,
 }: CaseStudyCardProps) {
+  const tx = useTranslations('screens.caseStudyCard');
   const isPublished = !!caseStudy.publishedAt;
   const hasMetrics = caseStudy.metrics && caseStudy.metrics.length > 0;
 
@@ -39,9 +41,7 @@ export function CaseStudyCard({
             </h3>
           </div>
           {!isPublished && (
-            <span className="px-2 py-1 text-xs font-medium bg-yellow-100 text-yellow-800 rounded">
-              Draft
-            </span>
+            <span className="px-2 py-1 text-xs font-medium bg-yellow-100 text-yellow-800 rounded">{tx('draft')}</span>
           )}
         </div>
 
@@ -67,9 +67,7 @@ export function CaseStudyCard({
                 {caseStudy.category}
               </span>
               {!isPublished && (
-                <span className="px-2 py-1 text-xs font-medium bg-yellow-100 text-yellow-800 rounded">
-                  Draft
-                </span>
+                <span className="px-2 py-1 text-xs font-medium bg-yellow-100 text-yellow-800 rounded">{tx('draft')}</span>
               )}
             </div>
             <h3 className="text-2xl font-bold text-gray-900 mb-2">
@@ -84,11 +82,11 @@ export function CaseStudyCard({
 
         <div className="flex flex-wrap gap-4 text-sm text-gray-600">
           <div>
-            <span className="font-medium">Organization:</span>{' '}
+            <span className="font-medium">{tx('organization')}</span>{' '}
             {caseStudy.organizationType}
           </div>
           <div>
-            <span className="font-medium">Category:</span>{' '}
+            <span className="font-medium">{tx('category')}</span>{' '}
             {caseStudy.category}
           </div>
         </div>
@@ -97,7 +95,7 @@ export function CaseStudyCard({
       {/* Metrics */}
       {showMetrics && hasMetrics && (
         <div className="p-6 bg-gray-50 border-b border-gray-200">
-          <h4 className="font-semibold text-gray-900 mb-4">Impact Metrics</h4>
+          <h4 className="font-semibold text-gray-900 mb-4">{tx('impactMetrics')}</h4>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {caseStudy.metrics.slice(0, 4).map((metric, idx) => (
               <ImpactMetricCard
@@ -133,9 +131,7 @@ export function CaseStudyCard({
         <Link
           href={`/case-studies/${caseStudy.slug}`}
           className="inline-flex items-center text-blue-600 hover:text-blue-800 font-medium transition-colors"
-        >
-          Read Full Case Study
-          <svg
+        >{tx('readFullCaseStudy')}<svg
             className="ml-2 w-4 h-4"
             fill="none"
             stroke="currentColor"
@@ -169,10 +165,11 @@ export function CaseStudyGrid({
   variant = 'full',
   showMetrics = true,
 }: CaseStudyGridProps) {
+  const tx = useTranslations('screens.caseStudyCard');
   if (caseStudies.length === 0) {
     return (
       <div className="text-center py-12">
-        <p className="text-gray-500 text-lg">No case studies found</p>
+        <p className="text-gray-500 text-lg">{tx('noCaseStudiesFound')}</p>
       </div>
     );
   }
