@@ -312,6 +312,7 @@ const guardedHistoryTables = [
 export type HistorySnapshot = Map<string, { ids: string[]; digest: string }>
 const fixtureHistoryIdentities: Readonly<Record<string, string>> = Object.freeze({
   ue_ingestion_batch_manifests: 'batch_id',
+  ue_privacy_notice_deliveries: 'notice_id',
   [getTableName(healthSafetyIncidentBindings)]: healthSafetyIncidentBindings.incidentId.name,
 })
 const historyIdentity = (table: string): string =>

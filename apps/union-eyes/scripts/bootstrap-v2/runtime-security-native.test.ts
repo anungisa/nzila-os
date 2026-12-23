@@ -5,7 +5,7 @@ import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { connectLocalV2, createCurrentState } from './installer'
 import { compileMinimumRoleProvisioningSql } from './minimum-installer'
-import { iterateRuntimeSecurityReports } from './runtime-security'
+import { MEMBER_HIDDEN_RECEIPT_TABLES, PROOF_RECOVERY_RECEIPT_REFUSALS, iterateRuntimeSecurityReports, proofRecoveryReceiptCases } from './runtime-security'
 import { createRuntimeReportPump } from './runtime-session-proof'
 import { orderRuntimeReports } from './runtime-report-order'
 import { SOURCE_FAMILY_RUNTIME_TABLES, isSourceFamilyRuntimeTable, sourceFamilyRuntimeReportComplete } from './runtime-source-family-fixtures'
@@ -1019,6 +1019,10 @@ native('current tenant positive writes with genuine restricted execution', () =>
         expect(sourceFamilyRuntimeReportComplete(report), rule.table).toBe(true)
         return
       }
+      if (Object.hasOwn(PROOF_RECOVERY_RECEIPT_REFUSALS, rule.table)) {
+        expect(report.cases).toEqual(proofRecoveryReceiptCases)
+        return
+      }
       if (rule.table === 'ue_decision_proof_obligations') {
         expect(report.cases).toEqual([
           'TENANT_REGISTRY_ENVELOPE_READ_REFUSED',
@@ -1045,7 +1049,7 @@ native('current tenant positive writes with genuine restricted execution', () =>
         for (const privilege of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
           const expected = rule.runtimePrivileges.includes(privilege)
             ? privilege === 'SELECT'
-              ? `${actorClass}:OWN_READ_ALLOWED_FOREIGN_READ_DENIED`
+              ? `${actorClass}:OWN_READ_${actorClass === 'MEMBER' && MEMBER_HIDDEN_RECEIPT_TABLES.has(rule.table) ? 'DENIED' : 'ALLOWED'}_FOREIGN_READ_DENIED`
               : `${actorClass}:OWN_${privilege}_ALLOWED_CONSTRAINT_VERIFIED_FOREIGN_AND_UNAUTHENTICATED_DENIED`
             : `${actorClass}:SOURCE_UNAUTHORIZED_${privilege}_DENIED`
           expect(report?.cases, `${rule.table}:${actorClass}:${privilege}`).toContain(expected)

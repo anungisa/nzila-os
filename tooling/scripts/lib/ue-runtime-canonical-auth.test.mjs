@@ -74,6 +74,7 @@ test('canonical child processes retain the validated app config after changing c
     }
     const rejected=spawnSync(process.execPath,['--input-type=module','--eval',childSource],{cwd:root,env:{...process.env,TSX_TSCONFIG_PATH:'apps/other/tsconfig.json'},encoding:'utf8'})
     assert.notEqual(rejected.status,0)
-    assert.match(rejected.stderr,/UE_CANONICAL_QA_APP_TSCONFIG_REQUIRED/)
+    // The private-phase guard refuses a foreign configuration before the launcher's own check can.
+    assert.match(rejected.stderr,/PRIVATE_PHASE_UNBOUND_TYPESCRIPT_CONFIG_REFUSED|UE_CANONICAL_QA_APP_TSCONFIG_REQUIRED/)
   }finally{rmSync(temporary,{recursive:true,force:true})}
 })

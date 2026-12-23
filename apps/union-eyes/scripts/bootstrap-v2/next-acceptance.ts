@@ -552,6 +552,9 @@ export async function runNextAcceptance() {
     networkObservations.push(...observedNetworkEvents(output).map((event) => ({ phase, event })))
     result.buildBoundaryLoads = verifyBoundary()
     assert.equal(buildExitCode, 0, 'Actual production Next build failed')
+    // This run serves with `next start`, which never reads the standalone copy. Built from linked dependencies, that copy
+    // points back into the checkout, so it is dropped: what is measured and retained is exactly what is served.
+    rmSync(path.join(app, '.next', 'standalone'), { recursive: true, force: true })
     result.buildArtifactDigest = digestTree(path.join(app, '.next'))
     result.nextBuild = 'PASS'
     const buildExport = process.env.UE_V2_NEXT_BUILD_EXPORT_DIR

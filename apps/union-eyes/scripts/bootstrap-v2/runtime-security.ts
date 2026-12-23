@@ -107,6 +107,27 @@ const proofRegistryRuntimeCases = [
   'SYSTEM_REGISTRY_ENVELOPE_REPLACEMENT_REFUSED',
 ] as const
 
+/**
+ * Decision-proof recovery receipts are granted column by column and gated by current recovery authority, so their
+ * declared table privileges are empty and a reader without that authority is given no rows rather than an error. The
+ * value is the exact refusal an ordinary actor meets when writing one directly; the authorized path has its own proofs.
+ */
+export const PROOF_RECOVERY_RECEIPT_REFUSALS: Readonly<Record<string, string>> = {
+  ue_decision_proof_recovery_requests: 'PROOF_RECOVERY_CURRENT_AUTHORITY_REQUIRED',
+  ue_decision_proof_recovery_attempts: 'PROOF_RECOVERY_ATTEMPT_BINDING_INVALID',
+  ue_decision_proof_attempt_events: 'PROOF_ATTEMPT_HISTORY_TRIGGER_ONLY',
+}
+export const proofRecoveryReceiptCases = [
+  ...(['MEMBER', 'ORG_ADMIN', 'PLATFORM_ADMIN'] as const).flatMap((actorClass) => [
+    `${actorClass}:OWN_AND_FOREIGN_RECEIPTS_HIDDEN_WITHOUT_RECOVERY_AUTHORITY`,
+    `${actorClass}:MISSING_USER_ORGANIZATION_AND_BEARER_READ_DENIED`,
+    `${actorClass}:DIRECT_RECEIPT_WRITE_REFUSED`,
+    `${actorClass}:RECEIPT_UPDATE_AND_DELETE_REFUSED`,
+  ]),
+  'SYSTEM_RECEIPT_IDENTITY_REPLACEMENT_AND_DELETE_REFUSED',
+  'RECEIPTS_UNCHANGED',
+]
+
 /** Summary qualification follows the actual source-specific proof family. */
 export function runtimeActorClassReportComplete(
   rule: Pick<SecurityRule, 'table' | 'runtimePrivileges'>,
@@ -116,6 +137,9 @@ export function runtimeActorClassReportComplete(
   if (rule.table === DECISION_PROOF_OBLIGATION_TABLE)
     return report.cases.length === proofRegistryRuntimeCases.length &&
       proofRegistryRuntimeCases.every((name) => report.cases.includes(name))
+  if (Object.hasOwn(PROOF_RECOVERY_RECEIPT_REFUSALS, rule.table))
+    return report.cases.length === proofRecoveryReceiptCases.length &&
+      proofRecoveryReceiptCases.every((name) => report.cases.includes(name))
   if (GUARDED_CASE_RUNTIME_TABLES.some((table) => table === rule.table))
     return guardedCaseReportComplete(report)
   if (isWorkflowRuntimeTable(rule.table)) return workflowReportComplete(report)
@@ -215,6 +239,40 @@ const IDENTITY_IMMUTABLE_ATTRIBUTION: Readonly<Record<string, { columns: readonl
     refusal: /^procedural_holiday_calendars: identity and authorship cannot change$/,
     sqlState: '23514',
   },
+  sso_providers: {
+    columns: ['organization_id'],
+    refusal: /^SSO_CURRENT_PROVIDER_IDENTITY_IMMUTABLE$/,
+    sqlState: 'P0001',
+  },
+}
+
+/**
+ * Receipts that only their own governed routine may append: no role holds a table-wide INSERT, and the row's own trigger
+ * refuses even the operator. Their admission has its own native proofs. Here one operator-written row per tenant exists
+ * solely so the ordinary roles' reads and writes are refused against real rows, not against an empty table.
+ */
+const ROUTINE_ONLY_RECEIPT_TABLES: ReadonlySet<string> = new Set([
+  'ue_branch_reporting_snapshots',
+  'ue_decision_proof_attempt_events',
+  'ue_decision_proof_recovery_attempts',
+  'ue_decision_proof_recovery_requests',
+  'ue_document_copy_bindings',
+  'ue_document_copy_custody',
+  'ue_retention_primary_dispositions',
+  'ue_tenant_exit_closure_capabilities',
+  'ue_tenant_exit_source_freezes',
+])
+/** Receipts an ordinary member may not see at all; administrators read their own organization's only. */
+export const MEMBER_HIDDEN_RECEIPT_TABLES: ReadonlySet<string> = new Set(['ue_retention_primary_dispositions'])
+/** The registry accepts only an envelope that restates its own row. */
+export function decisionProofObligationFixture(row: Readonly<Record<string, unknown>>) {
+  const digest = 'a'.repeat(64)
+  return { ...row, operation: 'escalation', status: 'pending', attempts: 0, envelope_sha256: digest, envelope: {
+    system: 'platform-nar', version: 'ue.platform-decision-envelope.v1', decisionId: row.decision_id,
+    decisionType: 'union.case.escalated', envelopeDigest: digest,
+    decision: { id: row.decision_id, organizationId: row.organization_id, resourceId: row.claim_id,
+      actor: { id: row.actor_id, type: 'user' }, outcome: { status: 'approved' } },
+  } }
 }
 
 /** This is one existing-parent mutation oracle, never a general SQLSTATE admission rule. */
@@ -346,7 +404,9 @@ export async function* iterateRuntimeSecurityReports(
     const list = (value: string) => value.split(',').map((name) => name.trim()).filter(Boolean)
     actorGuards.set(row.table_name, { insert: list(args[1]), update: list(args[2]) })
   }
-  const insertActorColumns = (table: string) => actorGuards.get(table)?.insert ?? []
+  // The exit programme's own guard, not the shared actor guard, requires its proposer to be the acting person.
+  const insertActorColumns = (table: string) =>
+    actorGuards.get(table)?.insert ?? (table === 'ue_tenant_exit_programmes' ? ['proposed_by'] : [])
   /** Inserts as the row's own actor when the table guards actor columns; resets the principal after. */
   const insertAsActor = async <T extends pg.QueryResultRow>(table: string, row: Row, sql: string, parameters: unknown[]) => {
     const actorColumn = insertActorColumns(table).find((name) => row[name] !== undefined && row[name] !== null)
@@ -355,11 +415,62 @@ export async function* iterateRuntimeSecurityReports(
       await seedClient.query<{ value: string | null }>("SELECT current_setting('app.current_user_id',true) AS value")
     ).rows[0]?.value ?? ''
     await seedClient.query("SELECT set_config('app.current_user_id',$1,true)", [String(row[actorColumn])])
-    try {
-      return await seedClient.query<T>(sql, parameters)
-    } finally {
-      await seedClient.query("SELECT set_config('app.current_user_id',$1,true)", [prior])
+    // On failure the caller's rollback restores the transaction-local actor; a query here would only hide the real error.
+    const result = await seedClient.query<T>(sql, parameters)
+    await seedClient.query("SELECT set_config('app.current_user_id',$1,true)", [prior])
+    return result
+  }
+  /** Every synthetic seed takes this path, so both row builders apply the same shape and receipt rules. */
+  const insertSeedRow = async (table: string, row: Row) => {
+    if (table === DECISION_PROOF_OBLIGATION_TABLE) Object.assign(row, decisionProofObligationFixture(row))
+    if (table === 'ue_tenant_exit_programmes') {
+      // A programme is admitted only as the exact subject of its own open, critical approval request.
+      const request = await seedClient.query<{ subject_id: string }>(
+        "SELECT subject_id::text AS subject_id FROM public.ue_authority_approval_requests WHERE id=$1::uuid AND subject_type='tenant_exit'",
+        [row.approval_request_id],
+      )
+      assert.equal(request.rows.length, 1, 'TENANT_EXIT_SEED_APPROVAL_REQUEST_REQUIRED')
+      row.id = request.rows[0]!.subject_id
     }
+    if (table === 'document_intakes') {
+      // Shaped like an open upload; every table check still applies to it.
+      row.id = row.id ?? randomUUID()
+      Object.assign(row, {
+        operation: 'create_document', original_filename: 'synthetic.txt', mime_type: 'text/plain', size_bytes: 1,
+        content_hash: 'a'.repeat(64), storage_key: `documents/${row.organization_id}/intake/${row.id}/synthetic.txt`,
+        expires_at: new Date(Date.now() + 3600000).toISOString(),
+      })
+    }
+    const routineOnly = ROUTINE_ONLY_RECEIPT_TABLES.has(table)
+    // The intake guard admits only the real upload ceremony, proven by the document family. Here an intake is only the
+    // operator-written parent a copy receipt hangs from, so it is written on the same terms as the receipt.
+    const operatorWritten = routineOnly || table === 'document_intakes'
+    if (operatorWritten) {
+      const rule = rules.find((entry) => entry.table === table)
+      assert(!routineOnly || (rule && ![...rule.runtimePrivileges, ...rule.systemPrivileges].includes('INSERT')),
+        `ROUTINE_ONLY_RECEIPT_CONTRACT_CHANGED:${table}`)
+      await seedClient.query("SET LOCAL session_replication_role='replica'")
+    }
+    const names = Object.keys(row)
+    const result = await insertAsActor<Row>(
+      table,
+      row,
+      `INSERT INTO ${relation(table)} (${names.map(quote).join(',')}) VALUES (${names.map((_, index) => `$${index + 1}`).join(',')}) RETURNING *,ctid::text AS ue_v2_ctid`,
+      names.map((name) => row[name]),
+    )
+    if (operatorWritten) await seedClient.query("SET LOCAL session_replication_role='origin'")
+    // An authority event commits only with a canonical audit record naming it, so the seed writes that record too.
+    if (table === 'ue_authority_approval_requests')
+      await seedClient.query(
+        `INSERT INTO public.audit_logs (organization_id,created_at,action,resource_type,resource_id,details)
+         SELECT e.organization_id,clock_timestamp(),'authority.synthetic_seed','ue_authority_approval_requests',$2::text,
+           jsonb_build_object('authorityEventIds',jsonb_agg(e.id::text))
+         FROM public.ue_authority_events e WHERE e.organization_id=$1::uuid AND NOT EXISTS (SELECT 1 FROM public.audit_logs a
+           WHERE a.organization_id=e.organization_id AND a.action LIKE 'authority.%' AND (a.details->'authorityEventIds') ? e.id::text)
+         GROUP BY e.organization_id`,
+        [row.organization_id, String(result.rows[0].id)],
+      )
+    return result.rows[0]
   }
   const fixtureRows = new Map<string, (party: number) => Row>()
   for (const table of plan.tables) {
@@ -433,6 +544,25 @@ export async function* iterateRuntimeSecurityReports(
     // Platform 0048 and 0058 integrity rules restored in the canonical schema: a provider is SAML or OIDC, and a pilot
     // ledger row names only a fixture grievance, member or (self-naming) organization.
     sso_providers: { provider_type: 'oidc' },
+    ue_authority_approval_requests: { subject_type: 'tenant_exit', risk_class: 'critical', required_approvals: 2 },
+    // An audit record always names what it is about; one that does not is hidden from the tenant.
+    audit_logs: { resource_type: 'synthetic_resource', resource_id: 'ue-v2-synthetic-resource' },
+    // Proof recovery, document custody and primary retention receipts (platform 0131-0149): shapes their CHECKs admit.
+    ue_decision_proof_recovery_requests: { envelope_sha256: 'a'.repeat(64), policy_sha256: 'b'.repeat(64), base_generation: 0,
+      recovery_mode: 'resettle', failure_code: 'SYNTHETIC', failure_class: 'transient_provider', purpose: 'provider_restored',
+      evidence_reference: 'synthetic:reference', terminal_recovery_id: null, created_at: new Date(Date.now() - 60_000).toISOString(),
+      expires_at: new Date(Date.now() + 3_600_000).toISOString() },
+    ue_decision_proof_recovery_attempts: { generation: 1, attempt_budget: 1, attempts: 0, envelope_sha256: 'a'.repeat(64),
+      recovery_mode: 'resettle', status: 'pending', failure_code: null, lease_id: null, lease_expires_at: null,
+      finished_at: null, audit_record_id: null },
+    ue_decision_proof_attempt_events: { generation: 0, attempts: 0, event: 'original_snapshot', status: 'pending', recovery_id: null },
+    ue_retention_primary_dispositions: { plan_sha256: 'a'.repeat(64), before_sha256: 'b'.repeat(64), after_sha256: 'c'.repeat(64),
+      relation_name: 'claims', outcome: 'not_due', changed_columns: [] },
+    ue_imported_document_evidence: { verification_state: 'reference_only', scan_state: 'not_scanned', source_declared_digest: null,
+      verified_digest: null, verified_at: null, byte_size: null },
+    // Published counts are zero or large enough not to identify anyone (platform 0144).
+    ue_branch_reporting_snapshots: { active_count: 0, resolved_count: 0, publication_month: '2026-01',
+      policy_content_sha256: 'a'.repeat(64), source_sha256: 'b'.repeat(64) },
     pilot_fixture_rows: { resource_type: 'grievance' },
     // Valid shapes under the tables' own CHECK constraints (no constraint is relaxed).
     // Provisioning keys are the lower-cased identity, never an unrelated synthetic scalar.
@@ -571,19 +701,22 @@ export async function* iterateRuntimeSecurityReports(
       const parents = first.parent === name ? rows : await seed(first.parent, [...chain, name])
       for (const party of [0, 1]) for (const fk of group) rows[party][fk.column] = parents[party][fk.referenced]
     }
+    if (ROUTINE_ONLY_RECEIPT_TABLES.has(name)) {
+      // A real receipt left by the source workflows is always preferred to an operator-written one.
+      const real = await seedClient.query<Row>(
+        `SELECT DISTINCT ON (organization_id) *,ctid::text AS ue_v2_ctid FROM ${relation(name)} WHERE organization_id=ANY($1::uuid[]) ORDER BY organization_id`,
+        [organizationIds],
+      )
+      const pair = organizationIds.map((id) => real.rows.find((row) => row.organization_id === id))
+      if (pair[0] && pair[1]) {
+        cache.set(name, [pair[0], pair[1]])
+        return cache.get(name)!
+      }
+    }
     await seedClient.query('SAVEPOINT ue_v2_seed')
     try {
       const inserted: Row[] = []
-      for (const row of rows) {
-        const names = Object.keys(row)
-        const result = await insertAsActor<Row>(
-          name,
-          row,
-          `INSERT INTO ${relation(name)} (${names.map(quote).join(',')}) VALUES (${names.map((_, index) => `$${index + 1}`).join(',')}) RETURNING *,ctid::text AS ue_v2_ctid`,
-          names.map((column) => row[column]),
-        )
-        inserted.push(result.rows[0])
-      }
+      for (const row of rows) inserted.push(await insertSeedRow(name, row))
       await seedClient.query('RELEASE SAVEPOINT ue_v2_seed')
       const pair: [Row, Row] = [inserted[0], inserted[1]]
       cache.set(name, pair)
@@ -736,15 +869,9 @@ export async function* iterateRuntimeSecurityReports(
         }
         if (name === target && !seedTarget) return row
         assert.notEqual(name, 'recognition_awards', 'OPERATOR_NOMINATION_SEED_FORBIDDEN')
-        const names = Object.keys(row)
-        const inserted = await insertAsActor<Row>(
-          name,
-          row,
-          `INSERT INTO ${relation(name)} (${names.map(quote).join(',')}) VALUES (${names.map((_, index) => `$${index + 1}`).join(',')}) RETURNING *,ctid::text AS ue_v2_ctid`,
-          names.map((name) => row[name]),
-        )
-        fresh.set(name, inserted.rows[0])
-        return inserted.rows[0]
+        const inserted = await insertSeedRow(name, row)
+        fresh.set(name, inserted)
+        return inserted
       }
       const row = await prepare(target)
       await seedClient.query('SET CONSTRAINTS ALL IMMEDIATE')
@@ -1193,15 +1320,68 @@ export async function* iterateRuntimeSecurityReports(
         for (const key of cache.keys()) if (!priorSeeds.has(key)) cache.delete(key)
         throw error
       }
+      const receiptRefusal = systemContracts ? undefined : PROOF_RECOVERY_RECEIPT_REFUSALS[rule.table]
+      if (receiptRefusal) {
+        assert(runtimeSessions && plan.authExecution, 'PROOF_RECOVERY_AUTHENTICATED_RUNTIME_REQUIRED')
+        assert.deepEqual([...rule.runtimePrivileges, ...rule.systemPrivileges], [], 'PROOF_RECOVERY_COLUMN_GRANT_CONTRACT_CHANGED')
+        const receipts = relation(rule.table)
+        const snapshot = async () =>
+          (await seedClient.query<{ row: string }>(`SELECT to_jsonb(t)::text AS row FROM ${receipts} t ORDER BY 1`)).rows
+        for (const actorClass of ['MEMBER', 'ORG_ADMIN', 'PLATFORM_ADMIN'] as const) {
+          const own = await freshInsertFixture(rule.table, true, actorClass)
+          const before = await snapshot()
+          const asActor = <T>(work: () => Promise<T>, missing?: 'user' | 'org' | 'bearer') =>
+            scoped(runtimeClient, 'union_eyes_runtime', own.party, work, missing)
+          const hidden = async () =>
+            assert.equal(
+              (await runtimeClient.query(`SELECT id FROM ${receipts} WHERE id=ANY($1::uuid[])`, [[own.row.id, rows[0].id, rows[1].id]])).rowCount,
+              0,
+              `PROOF_RECOVERY_RECEIPT_VISIBLE:${rule.table}:${actorClass}`,
+            )
+          await asActor(hidden)
+          cases.push(`${actorClass}:OWN_AND_FOREIGN_RECEIPTS_HIDDEN_WITHOUT_RECOVERY_AUTHORITY`)
+          for (const missing of ['user', 'org', 'bearer'] as const) await asActor(hidden, missing)
+          cases.push(`${actorClass}:MISSING_USER_ORGANIZATION_AND_BEARER_READ_DENIED`)
+          const { ue_v2_ctid: _ctid, ...stored } = own.row
+          const candidate: Row = { ...stored, id: randomUUID() }
+          const names = Object.keys(candidate)
+          await assert.rejects(
+            asActor(() => runtimeClient.query(
+              `INSERT INTO ${receipts} (${names.map(quote).join(',')}) VALUES (${names.map((_, index) => `$${index + 1}`).join(',')})`,
+              names.map((name) => candidate[name]),
+            )),
+            (error: unknown) => failureText(error) === receiptRefusal,
+          )
+          cases.push(`${actorClass}:DIRECT_RECEIPT_WRITE_REFUSED`)
+          for (const statement of [`UPDATE ${receipts} SET organization_id=organization_id`, `DELETE FROM ${receipts}`])
+            await assert.rejects(asActor(() => runtimeClient.query(statement)), (error: unknown) => code(error) === '42501')
+          cases.push(`${actorClass}:RECEIPT_UPDATE_AND_DELETE_REFUSED`)
+          assert.deepEqual(await snapshot(), before, 'PROOF_RECOVERY_RECEIPTS_CHANGED')
+        }
+        for (const statement of [`UPDATE ${receipts} SET organization_id=organization_id`, `DELETE FROM ${receipts}`])
+          await assert.rejects(
+            scoped(systemClient, 'union_eyes_system', 0, () => systemClient.query(statement)),
+            (error: unknown) => code(error) === '42501',
+          )
+        cases.push('SYSTEM_RECEIPT_IDENTITY_REPLACEMENT_AND_DELETE_REFUSED')
+        cases.push('RECEIPTS_UNCHANGED')
+        const report = { table: rule.table, status: 'PASS' as const, cases }
+        reports.push(report)
+        yield report
+        continue
+      }
       if (rule.runtimePrivileges.includes('SELECT')) {
         for (const party of [0, 1]) {
           await scoped(runtimeClient, 'union_eyes_runtime', party, async () => {
             const visible = await runtimeClient.query<{ row: string }>(
               `SELECT ctid::text AS row FROM ${relation(rule.table)}`,
             )
-            assert(
+            // Party 0 acts as an ordinary member and party 1 as its organization's administrator.
+            const ownReadable = !(party === 0 && MEMBER_HIDDEN_RECEIPT_TABLES.has(rule.table))
+            assert.equal(
               visible.rows.some((row) => row.row === rows[party].ue_v2_ctid),
-              'UE_V2_OWN_TENANT_ROW_INACCESSIBLE',
+              ownReadable,
+              !ownReadable ? 'UE_V2_MEMBER_HIDDEN_ROW_VISIBLE' : 'UE_V2_OWN_TENANT_ROW_INACCESSIBLE',
             )
             assert(
               !visible.rows.some((row) => row.row === rows[1 - party].ue_v2_ctid),
@@ -1563,6 +1743,7 @@ export async function* iterateRuntimeSecurityReports(
       if (plan.authExecution) {
         for (const actorClass of ['MEMBER', 'ORG_ADMIN', 'PLATFORM_ADMIN'] as const) {
           const own = await freshInsertFixture(rule.table, true, actorClass)
+          const ownReadable = !(actorClass === 'MEMBER' && MEMBER_HIDDEN_RECEIPT_TABLES.has(rule.table))
           const writable = columns.find(
             (column) => column.table === rule.table && !column.generated && !column.identity,
           )!
@@ -1589,8 +1770,8 @@ export async function* iterateRuntimeSecurityReports(
                     [own.row.ue_v2_ctid],
                   )
                 ).rowCount,
-                1,
-                `UE_V2_ACTOR_OWN_READ_DENIED:${rule.table}:${actorClass}`,
+                ownReadable ? 1 : 0,
+                `UE_V2_ACTOR_OWN_READ_${ownReadable ? 'DENIED' : 'ALLOWED'}:${rule.table}:${actorClass}`,
               )
               assert.equal(
                 (
@@ -1617,7 +1798,7 @@ export async function* iterateRuntimeSecurityReports(
                 },
                 missing,
               )
-            cases.push(`${actorClass}:OWN_READ_ALLOWED_FOREIGN_READ_DENIED`)
+            cases.push(`${actorClass}:OWN_READ_${ownReadable ? 'ALLOWED' : 'DENIED'}_FOREIGN_READ_DENIED`)
             cases.push(`${actorClass}:MISSING_USER_ORGANIZATION_AND_BEARER_READ_DENIED`)
           }
           for (const mutation of mutations) {

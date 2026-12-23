@@ -50,7 +50,7 @@ export function measureNextBuild(directory) {
         if (!/^(?:cache|diagnostics)(?:\/|$)/.test(relative) && relative !== 'trace') serving.push(row)
       } else if (entry.isSymbolicLink()) {
         const target = readlinkSync(file), resolved = path.resolve(path.dirname(file), target)
-        assert.ok(resolved.startsWith(path.resolve(directory) + path.sep), 'Build link escapes its retained artifact')
+        assert.ok(resolved.startsWith(path.resolve(directory) + path.sep), `Build link escapes its retained artifact: ${relative} -> ${target}`)
         const row = [relative, 'link', target]; inventory.push(row); serving.push(row)
       } else assert.fail('Unsupported build filesystem entry')
     }

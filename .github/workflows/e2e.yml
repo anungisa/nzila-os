@@ -299,6 +299,11 @@ jobs:
         run: |
           echo '===== app server log (full) ====='
           cat /tmp/app-server.log || true
+          # The canonical Union Eyes runtime writes its own log. Only its error lines are printed, never credentials.
+          runtime_log="${GITHUB_WORKSPACE}/.ue-runtime/app.log"
+          if [ -f "$runtime_log" ]; then
+            grep -aE -A 12 '\[ERROR\]|⨯|Error:' "$runtime_log" | sed -E 's#(postgres(ql)?|rediss?)://[^ "]+#\1://redacted#g' | tail -n 400 || true
+          fi
           echo ''
           echo '===== playwright error contexts ====='
           find apps/${{ matrix.app }}/test-results -name 'error-context.md' -print -exec cat {} \; 2>/dev/null || true
@@ -497,6 +502,11 @@ jobs:
         run: |
           echo '===== app server log (full) ====='
           cat /tmp/app-server.log || true
+          # The canonical Union Eyes runtime writes its own log. Only its error lines are printed, never credentials.
+          runtime_log="${GITHUB_WORKSPACE}/.ue-runtime/app.log"
+          if [ -f "$runtime_log" ]; then
+            grep -aE -A 12 '\[ERROR\]|⨯|Error:' "$runtime_log" | sed -E 's#(postgres(ql)?|rediss?)://[^ "]+#\1://redacted#g' | tail -n 400 || true
+          fi
 
       - name: Upload app server log
         uses: actions/upload-artifact@v4

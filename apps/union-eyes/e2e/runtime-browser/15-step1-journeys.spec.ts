@@ -134,7 +134,7 @@ test.beforeEach(async ({ page },info) => {
 })
 
 test.afterAll(async ({}, testInfo) => {
-  await mkdir(join(STATE_DIR, 'evidence'), { recursive: true })
+  await mkdir(join(STATE_DIR, 'evidence'), { recursive: true, mode: 0o700 })
   await writeFile(join(STATE_DIR, 'evidence', `step1-journeys-${testInfo.project.name}.json`), JSON.stringify(EVIDENCE, null, 2))
 })
 

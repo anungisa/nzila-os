@@ -293,8 +293,11 @@ export function runRestore(dumpFilePath, connInfo, options = {}) {
     ...process.env,
     PGPASSWORD: connInfo.password,
     PGSSLMODE: options.preserveAuthority ? 'disable' : process.env.PGSSLMODE || 'require',
-    ...(options.preserveAuthority ? { PGHOSTADDR: connInfo.host==='localhost' ? '127.0.0.1' : connInfo.host.replace(/^\[|\]$/g,''), PGSERVICE:'', PGSERVICEFILE:'', PGOPTIONS:'-c search_path=pg_catalog' } : {}),
+    ...(options.preserveAuthority ? { PGHOSTADDR: connInfo.host==='localhost' ? '127.0.0.1' : connInfo.host.replace(/^\[|\]$/g,''), PGOPTIONS:'-c search_path=pg_catalog' } : {}),
   };
+  // An ambient connection service must never redirect an owned restore. libpq reads an empty value as a service to look up,
+  // so these are removed rather than blanked.
+  if (options.preserveAuthority) for (const name of ['PGSERVICE', 'PGSERVICEFILE']) delete pgEnv[name];
 
   const custom = isCustomFormatDump(dumpFilePath);
   if (custom) {

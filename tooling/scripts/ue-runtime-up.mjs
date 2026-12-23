@@ -202,10 +202,21 @@ function runtimeEnvironment(database) {
     NAR_LOCAL_SANDBOX_DIR: join(STATE, 'nar-sandbox'),
     ...(qualifiedPrepared ? { GITHUB_SHA: qualifiedPrepared.sourceSha, VERCEL_GIT_COMMIT_SHA: qualifiedPrepared.sourceSha,
       ARTIFACT_ID: 'ue-next-' + qualifiedPrepared.runtimeArtifact.buildArtifactDigest,
-      RELEASE_ID: 'ue-owned-' + qualifiedPrepared.runtimeArtifact.executionId } : {}),
+      RELEASE_ID: 'ue-owned-' + qualifiedPrepared.runtimeArtifact.executionId } : checkedOutCommitEnvironment()),
     ...ownedLocalVaultEnv(),
     ...qualifiedMailEnvironment(),
   }
+}
+
+/** The served application reports the commit it was built from. A pull-request runner's own GITHUB_SHA names a temporary
+ * merge commit, so name the checked-out commit instead, and only when the tree is exactly that commit. Runner output under
+ * artifacts/ is not source. Otherwise the ambient identity stands and candidate-bound journeys refuse it. */
+function checkedOutCommitEnvironment() {
+  const git = (...gitArgs) => spawnSync('git', ['--no-optional-locks', '-c', 'core.fsmonitor=false', ...gitArgs], { encoding: 'utf8', cwd: ROOT })
+  const head = git('rev-parse', 'HEAD'), status = git('status', '--porcelain', '--', '.', ':(exclude)artifacts')
+  const commit = head.stdout?.trim() ?? ''
+  if (head.status !== 0 || status.status !== 0 || !/^[a-f0-9]{40}$/.test(commit) || status.stdout.trim()) return {}
+  return { GITHUB_SHA: commit, VERCEL_GIT_COMMIT_SHA: commit }
 }
 
 /** Explicit private owned-mail plan only on the fully qualified build path.

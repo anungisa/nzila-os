@@ -150,7 +150,7 @@ test.describe('private document delivery: authenticate, authorize, bind, read, r
   })
 
   test.afterAll(async () => {
-    await mkdir(join(STATE_DIR, 'evidence'), { recursive: true })
+    await mkdir(join(STATE_DIR, 'evidence'), { recursive: true, mode: 0o700 })
     await writeFile(join(STATE_DIR, 'evidence', 'document-evidence.json'), JSON.stringify(EVIDENCE, null, 2))
   })
 

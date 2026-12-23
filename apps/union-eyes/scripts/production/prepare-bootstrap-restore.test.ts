@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { PGlite } from '@electric-sql/pglite'
 import { sqlFromGuardedDump } from '../../../../tooling/scripts/lib/ue-guarded-postgres-dump.mjs'
@@ -5,6 +6,7 @@ import {
   FUNCTION_OWNER_ROLES,
   ISOLATED_EXTERNAL_READ_OWNER,
   ISOLATED_FUNCTION_OWNER_ROLES,
+  USER_MANAGEMENT_FUNCTION_OWNER_ROLES,
   transformReceiptDump,
   transformSchemaDump,
 } from './prepare-bootstrap-restore'
@@ -162,6 +164,25 @@ describe('complete isolated source-owner restore family',()=>{
   expect(legacy).not.toContain(packetOwner)
   expect(legacy).toContain(`ELSE GRANT ${ISOLATED_EXTERNAL_READ_OWNER} TO ue_v2_owner; END IF`)
   expect(legacy).not.toMatch(/WITH ADMIN TRUE|INHERIT TRUE|CREATE ROLE|ALTER ROLE/)
+ })
+ it('accepts every owner the installer delegates and every owner the installed migrations assign',()=>{
+  const folder=new URL('../../db/migrations-platform/',import.meta.url)
+  const assigned=new Set(readdirSync(folder).filter(name=>name.endsWith('.sql')&&!name.endsWith('.rollback.sql'))
+   .flatMap(name=>[...readFileSync(new URL(name,folder),'utf8').matchAll(/^ *ALTER FUNCTION [^;]* OWNER TO ([a-z_0-9]+);/gm)].map(match=>match[1]!)))
+  expect(assigned).toContain('ue_inbound_expiry_owner')
+  const accepted=['ue_v2_owner',...FUNCTION_OWNER_ROLES,...ISOLATED_FUNCTION_OWNER_ROLES]
+  expect([...assigned].filter(owner=>!accepted.includes(owner))).toEqual([])
+  for(const owner of FUNCTION_OWNER_ROLES)expect(()=>transformSchemaDump(sourceDump(ownedFunction(owner,'owned_helper')))).not.toThrow()
+ })
+ it('keeps owners without user_management functions out of that schema',()=>{
+  const out=transformSchemaDump(dump),grant=out.split('\n').find(line=>line.startsWith('GRANT CREATE ON SCHEMA user_management'))!
+  for(const owner of FUNCTION_OWNER_ROLES){
+   const allowed=(USER_MANAGEMENT_FUNCTION_OWNER_ROLES as readonly string[]).includes(owner)
+   expect(new RegExp(`\\b${owner}\\b`).test(grant)).toBe(allowed)
+   const moved=sourceDump(ownedFunction(owner,'owned_helper').replaceAll('public.','user_management.').replace('Schema: public','Schema: user_management'))
+   if(allowed)expect(()=>transformSchemaDump(moved)).not.toThrow()
+   else expect(()=>transformSchemaDump(moved)).toThrow(/OWNER_SCHEMA_REFUSED/)
+  }
  })
  it.each(ISOLATED_FUNCTION_OWNER_ROLES)('bounds source-owned %s function handoff and applies ACL before complete cleanup',owner=>{
   const out=transformSchemaDump(sourceDump(ownedFunction(owner,'owned_helper')))

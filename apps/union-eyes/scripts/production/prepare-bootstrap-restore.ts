@@ -9,8 +9,8 @@
  * tool that converts to CRLF):
  *   - drops "CREATE EXTENSION vector" (the operator creates it; the platform owns that extension),
  *   - restores as the schema owner (SET ROLE ue_v2_owner),
- *   - grants CREATE on public and user_management to the four function-owner roles for the restore only
- *     and revokes it again before the dump ends,
+ *   - grants CREATE on public to the function-owner roles, and on user_management to the ones that own functions there,
+ *     for the restore only and revokes it again before the dump ends,
  *   - gives ue_v2_owner a SET-only membership in the source-declared isolated function owners and that role CREATE on
  *     public for the restore only (PostgreSQL 16 requires both to hand it function ownership), then
  *     revokes both before the dump ends, exactly as the installer's external-read finalization does,
@@ -21,19 +21,25 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { EXTERNAL_READ_OWNER } from '../../lib/external-resource-read/source'
+import { INSTALLER_FUNCTION_OWNER_ROLES } from '../bootstrap-v2/execution-roles'
 import { EXTERNAL_PACKET_OWNER } from '../../lib/representation-workflows/external-packet-owner'
 
-export const FUNCTION_OWNER_ROLES = [
+/** The installer's own list: an owner it delegates is an owner this restore must hand functions to. */
+export const FUNCTION_OWNER_ROLES = INSTALLER_FUNCTION_OWNER_ROLES
+/** Only these owners hold functions in user_management; the others never receive CREATE there. */
+export const USER_MANAGEMENT_FUNCTION_OWNER_ROLES = [
   'nzila_auth_org_authority_reader',
   'nzila_auth_provider_reader',
   'nzila_auth_risk_aggregate',
   'ue_framework_authority_reader',
-] as const
-const roles = FUNCTION_OWNER_ROLES.join(',')
+  'nzila_auth_sso_session_reader',
+] as const satisfies readonly (typeof FUNCTION_OWNER_ROLES)[number][]
+const roles = USER_MANAGEMENT_FUNCTION_OWNER_ROLES.join(',')
 export const ISOLATED_EXTERNAL_READ_OWNER = EXTERNAL_READ_OWNER
 /** Closed SOURCE-owned public function families. A dump cannot add a role. */
 export const ISOLATED_FUNCTION_OWNER_ROLES = [EXTERNAL_READ_OWNER, EXTERNAL_PACKET_OWNER] as const
 const isolatedOwners: readonly string[] = ISOLATED_FUNCTION_OWNER_ROLES
+const publicOnlyOwners: readonly string[] = FUNCTION_OWNER_ROLES.filter(role => !(USER_MANAGEMENT_FUNCTION_OWNER_ROLES as readonly string[]).includes(role))
 const approvedFunctionOwners = new Set<string>(['ue_v2_owner', ...FUNCTION_OWNER_ROLES, ...isolatedOwners])
 const ownerSetGrant = (owner: string) => `DO $ue_restore_external$ BEGIN IF current_setting('server_version_num')::integer>=160000 THEN EXECUTE 'GRANT ${owner} TO ue_v2_owner WITH ADMIN FALSE,INHERIT FALSE,SET TRUE'; ELSE GRANT ${owner} TO ue_v2_owner; END IF; END $ue_restore_external$;`
 const EXTENSION_LINE = 'CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public;'
@@ -80,6 +86,7 @@ export function transformSchemaDump(
       if(type==='FUNCTION'||(type==='ACL'&&name.startsWith('FUNCTION '))){
         if(!approvedFunctionOwners.has(owner))throw new Error('UE_RESTORE_UNKNOWN_FUNCTION_OWNER')
         if(isolatedOwners.includes(owner)&&schema!=='public')throw new Error('UE_RESTORE_ISOLATED_OWNER_SCHEMA_REFUSED')
+        if(publicOnlyOwners.includes(owner)&&schema!=='public')throw new Error('UE_RESTORE_FUNCTION_OWNER_SCHEMA_REFUSED')
         const key=schema+'.'+(type==='ACL'?name.slice('FUNCTION '.length):name),map=type==='ACL'?acls:ownerHeaders
         if(map.has(key))throw new Error('UE_RESTORE_DUPLICATE_FUNCTION_OWNER_METADATA')
         map.set(key,owner)
