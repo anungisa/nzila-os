@@ -1,5 +1,5 @@
 /** Source-derived spelling pairs only. No target observations enter this compiler. */
-import {canonicalAndChains,canonicalDumpExpression} from '../../../apps/union-eyes/scripts/bootstrap-v2/catalog-normalization'
+import {canonicalAndChains,canonicalDumpExpression,reparsedAndChains} from '../../../apps/union-eyes/scripts/bootstrap-v2/catalog-normalization'
 
 type Row=Record<string,unknown>
 export interface SourceObservationSpellingRule {
@@ -7,6 +7,8 @@ export interface SourceObservationSpellingRule {
  readonly path:readonly string[]
  readonly original:string
  readonly canonical:string
+ /** Present only where PostgreSQL's own reparse of the source spelling differs from both of the above. */
+ readonly reparsed?:string
 }
 const identities:Readonly<Record<string,readonly string[]>>={
  'public:policies':['table_name','polname'],
@@ -31,8 +33,9 @@ export function sourceObservationSpellingRules(name:string,sourceRows:readonly R
   seen.add(id)
   const walk=(value:unknown,path:string[],key?:string)=>{
    if(typeof value==='string'&&expressions.has(key??'')){
-    const canonical=canonicalAndChains(canonicalDumpExpression(value))
-    if(canonical!==value)rules.push(Object.freeze({identity:Object.freeze({...identity}),path:Object.freeze([...path]),original:value,canonical}))
+    const dumped=canonicalDumpExpression(value),canonical=canonicalAndChains(dumped),reparsed=reparsedAndChains(dumped)
+    if(canonical!==value)rules.push(Object.freeze({identity:Object.freeze({...identity}),path:Object.freeze([...path]),original:value,canonical,
+     ...(reparsed!==canonical&&reparsed!==value?{reparsed}:{})}))
    }else if(Array.isArray(value))value.forEach((item,index)=>walk(item,[...path,String(index)]))
    else if(value&&typeof value==='object')for(const [child,item] of Object.entries(value))walk(item,[...path,child],child)
   }
@@ -56,7 +59,7 @@ export function sourceObservationValueSql(name:string,sourceRows:readonly Row[])
   for(const rule of rules){
    const path=sqlPath(rule.path),original=`(${base} #> ${path})`
    // Each distinct leaf reads the original row, keeping SQL growth linear.
-   const replacement=`CASE WHEN ${original}=${json(rule.canonical)} THEN ${json(rule.original)} ELSE COALESCE(${original},'null'::jsonb) END`
+   const replacement=`CASE WHEN ${original}=${json(rule.canonical)}${rule.reparsed===undefined?'':` OR ${original}=${json(rule.reparsed)}`} THEN ${json(rule.original)} ELSE COALESCE(${original},'null'::jsonb) END`
    value=`pg_catalog.jsonb_set(${value},${path},${replacement},false)`
   }
   arms.push(`WHEN ${base} @> ${json(rules[0].identity)} THEN ${value}`)

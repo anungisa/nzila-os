@@ -53,3 +53,16 @@ it('refuses ambiguous source identities and leaves function bodies and unsupport
  const fn={body:restored,qual:restored,owner:'protected_reader'}
  expect(await read('public:currentFunctions',[{...fn,body:original}],fn)).toEqual(fn)
 })
+it('accepts the spelling PostgreSQL itself prints when it re-reads nested ranges, and nothing weaker',async()=>{
+ const print=async(table:string,check:string)=>{
+  await db.exec(`CREATE TABLE ${table}(g int,a int,CONSTRAINT ${table}_ck CHECK ${check})`)
+  return (await db.query<{e:string}>(`SELECT pg_get_expr(conbin,conrelid) AS e FROM pg_constraint WHERE conname='${table}_ck'`)).rows[0].e
+ }
+ const source=await print('declared_ranges','(g BETWEEN 0 AND 3 AND a BETWEEN 0 AND 12)'),reread=await print('reread_ranges',source)
+ expect(reread).not.toBe(source)
+ const row=(expression:string):Row=>({schema:'public',table:'records',constraints:[{name:'ranges',validated:true,expression}]})
+ expect(await read('complete:geometry',[row(source)],row(reread))).toEqual(row(source))
+ expect(await read('complete:geometry',[row(source)],row(source))).toEqual(row(source))
+ for(const weaker of [reread.replace('<= 12','<= 120'),reread.replace('AND (g <= 3) ',''),reread.replace(' AND ((',' OR (('),'true'])
+  {expect(weaker).not.toBe(reread);expect(await read('complete:geometry',[row(source)],row(weaker))).not.toEqual(row(source))}
+})
