@@ -64,6 +64,8 @@ const LOCALIZED_BY: Record<string, string> = {
 const AUTHORED = ['app/api/communications/campaigns/[id]/send-test/route.ts']
 /** A renderer nothing calls: naming it anywhere outside its own file ends the exemption. */
 const UNCALLED: Record<string, string> = { 'lib/trust/system-metrics.ts': 'exportTrustMetricsPDF' }
+/** English-only senders nothing calls; wiring one in requires giving it French first. */
+const UNCALLED_SENDERS = ['sendCompletionCertificate', 'sendProgramMilestone', 'sendRegistrationConfirmation'].map(name => `lib/email/training-notifications.ts#${name}`)
 /** Refused with 501 for everyone: every sender starts with a guard that can only throw. */
 const REFUSED = 'lib/services/rewards/email-service.ts'
 
@@ -97,6 +99,22 @@ describe('outbound messages and files exist in both official languages', () => {
       !FRENCH.test(text.get(file)!) && !(file in MACHINE_FORMAT) && !(UNREACHABLE.includes(file) && used(file).length === 0)
       && !(file in LOCALIZED_BY) && !AUTHORED.includes(file) && file !== REFUSED && !(file in UNCALLED))
     expect(englishOnly).toEqual([])
+  })
+
+  it('judges each sender in a file by itself, so French in one cannot vouch for its neighbour', () => {
+    const englishOnly = files.flatMap(file => {
+      const source = text.get(file)!
+      if (!sendsMail.test(source) || !FRENCH.test(source)) return []
+      return source.split(/^(?=export (?:async )?function )/m).slice(1).flatMap(part => {
+        const name = part.match(/function (\w+)/)![1]
+        return /send|notify|remind/i.test(name) && /\bsend\w*Email\(/.test(part) && /[`'"][^`'"\n]*[A-Za-z]{3}[^`'"\n]*[ :][^`'"\n]*[`'"],\n/.test(part) && !FRENCH.test(part) ? [`${file}#${name}`] : []
+      })
+    })
+    expect(englishOnly.sort()).toEqual([...UNCALLED_SENDERS].sort())
+    for (const entry of UNCALLED_SENDERS) {
+      const [file, name] = entry.split('#')
+      expect(files.filter(other => other !== file && new RegExp(`\\b${name}\\b`).test(text.get(other)!)), entry).toEqual([])
+    }
   })
 
   it('holds each exemption to its reason', () => {

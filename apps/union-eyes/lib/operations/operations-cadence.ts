@@ -30,7 +30,7 @@ const cadenceSchema = z.strictObject({
   })).length(2).refine(rows => new Set(rows.map(row => row.id)).size === rows.length, { error: 'Each activity appears once' }),
 })
 export type OperationsCadence = z.infer<typeof cadenceSchema>
-export type CadenceState = 'OWNER_REQUIRED' | 'NEVER_COMPLETED' | 'OVERDUE' | 'LAST_EXERCISE_FAILED' | 'CURRENT'
+export type CadenceState = 'OWNER_REQUIRED' | 'NEVER_COMPLETED' | 'OVERDUE' | 'LAST_EXERCISE_FAILED' | 'OBJECTIVE_MISSED' | 'CURRENT'
 
 export function parseOperationsCadence(value: unknown): OperationsCadence {
   return cadenceSchema.parse(value)
@@ -45,7 +45,8 @@ export function operationsCadenceStatus(cadence: OperationsCadence, now: Date) {
     const state: CadenceState = !activity.owner ? 'OWNER_REQUIRED'
       : !latest ? 'NEVER_COMPLETED'
       : latest.at + activity.maximumIntervalDays * DAY < now.getTime() ? 'OVERDUE'
-      : latest.row.outcome === 'failed' ? 'LAST_EXERCISE_FAILED' : 'CURRENT'
+      : latest.row.outcome === 'failed' ? 'LAST_EXERCISE_FAILED'
+      : latest.row.outcome === 'missed_objective' ? 'OBJECTIVE_MISSED' : 'CURRENT'
     return { id: activity.id, state, dueAt, satisfied: state === 'CURRENT' }
   })
 }
