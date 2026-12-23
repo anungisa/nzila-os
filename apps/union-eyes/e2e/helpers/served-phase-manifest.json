@@ -216,7 +216,7 @@
           "file": "e2e/runtime/01-foundation-and-case-journey.spec.ts",
           "titlePath": [
             "landing and navigation by stakeholder, at desktop, tablet and mobile",
-            "platform: reaches the correct landing, sees its navigation, and the page does not overflow"
+            "platform: real sign-in refuses customer context and dashboard navigation without eligibility"
           ]
         },
         {
@@ -264,7 +264,7 @@
           "file": "e2e/runtime/01-foundation-and-case-journey.spec.ts",
           "titlePath": [
             "landing and navigation by stakeholder, at desktop, tablet and mobile",
-            "governance: reaches the correct landing, sees its navigation, and the page does not overflow"
+            "governance: real sign-in refuses customer context and dashboard navigation without eligibility"
           ]
         },
         {
