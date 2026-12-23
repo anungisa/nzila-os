@@ -484,7 +484,7 @@ describe('Union Eyes canonical QA version authority',()=>{
     expect(denial.run).toContain('positiveNativeOrDjangoAcceptance:false')
     const build = native.steps.find((step:{name?:string})=>step.name?.startsWith('Build fresh combined Django'))
     expect(build.if).toBe("matrix.pg == '16'")
-    expect(build.run).toContain('node --import tsx tooling/scripts/ue-runtime-up.mjs db --canonical-current --fresh --redis --postgres-version 16')
+    expect(build.run).toBe('TSX_TSCONFIG_PATH=apps/union-eyes/tsconfig.json node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx tooling/scripts/ue-runtime-up.mjs db --canonical-current --fresh --redis --postgres-version 16')
     expect(build.run).toContain('TSX_TSCONFIG_PATH=apps/union-eyes/tsconfig.json')
     for(const step of native.steps.filter((step:{run?:string})=>/python manage\.py test|UE_NATIVE_TEMPLATE_URL|vitest\.native\.config/.test(step.run??'')))expect(step.if).toBe("matrix.pg == '16'")
     expect(native.steps.find((step:{name?:string})=>step.name==='Upload exact-SHA, version-scoped evidence').if).toBe('always()')

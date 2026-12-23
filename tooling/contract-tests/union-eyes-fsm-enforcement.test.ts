@@ -143,15 +143,22 @@ describe('UE-FSM-001: Union Eyes route-level FSM enforcement', () => {
       ts.forEachChild(node, visit)
     }
     visit(tree)
-    expect(updates).toHaveLength(1)
-    const update = updates[0]!
-    const values = update.arguments[0]!
-    expect(ts.isObjectLiteralExpression(values)).toBe(true)
-    if (!ts.isObjectLiteralExpression(values)) throw new Error('Claim update must declare its fields')
-    expect(values.properties.every(ts.isPropertyAssignment)).toBe(true)
-    const fields = values.properties.map((property) => property.name?.getText(tree).replace(/^['"]|['"]$/g, ''))
-    expect(fields).not.toContain('status')
-    expect(fields).toContain('resolutionOutcome')
+    // The first write records the resolution. The optional second write appends
+    // the decision proof. Neither write may transition the claim directly.
+    expect(updates).toHaveLength(2)
+    const fields = updates.map((update) => {
+      const values = update.arguments[0]!
+      if (!ts.isObjectLiteralExpression(values)) throw new Error('Claim update must declare its fields')
+      const names = values.properties.map((property) => {
+        if (!ts.isPropertyAssignment(property)) throw new Error('Expected explicit claim field')
+        return property.name.getText(tree).replace(/^['"]|['"]$/g, '')
+      })
+      expect(names).not.toContain('status')
+      expect(update.parent.parent.getText(tree)).toContain('.where(and(eq(claims.claimId, lockedClaim.claimId), eq(claims.organizationId, orgId)))')
+      return names.sort()
+    })
+    expect(fields).toEqual([['metadata', 'resolutionOutcome', 'updatedAt'], ['metadata']])
+    expect(updates[1]!.getText(tree)).toContain('escalationDecisionProof: envelope')
     const formal = read('apps/union-eyes/lib/cases/formalization.ts')
     expect(formal).toContain("loadProcedureParentIn(tx,actor.organizationId,publicCaseId,'claim',true)")
     expect(formal).toContain("if(!parent.governedFormalMirror)throw ApiError.conflict(")

@@ -985,7 +985,7 @@ export async function installUnionEyesCurrentSecurity(client: pg.Client, options
   await executeCurrentSourceProgram('external auth bridge', (await compilerTexts(projection.programs.externalRead.authBridge)).map(entry => entry.sql), executeSource)
   for (const sql of activationTransition.statements) await execute(sql)
   for (const contract of [...CURRENT_CASE_GUARDS, ...enterpriseGuards]) {
-    if (contract.securityCompanionId !== undefined) {
+    if ('securityCompanionId' in contract && contract.securityCompanionId !== undefined) {
       assertCompanionPhysicalGuardInstalled(contract, await inspectPhysicalGuards(contract, execute))
       continue
     }
