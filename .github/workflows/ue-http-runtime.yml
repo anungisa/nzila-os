@@ -15,6 +15,7 @@ on:
       - 'tooling/ci/configure-ubuntu-archives.py'
       - 'tooling/ci/test_configure_ubuntu_archives.py'
       - 'tooling/scripts/ue-runtime-up.mjs'
+      - 'tooling/scripts/ue-emitted-log-scan*.mjs'
       - 'tooling/scripts/lib/ue-served-runtime-admission*'
       - 'tooling/scripts/lib/ue-c01-private-run*'
       - 'tooling/scripts/lib/ue-private-qualification-*'
@@ -583,6 +584,11 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=6144
         run: TSX_TSCONFIG_PATH=apps/union-eyes/tsconfig.json node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx tooling/scripts/ue-runtime-up.mjs all --canonical-current --postgres-version 16 --prod --fresh --rebuild --redis
+
+      - name: Refuse personal data, credentials or statement values in the log the runtime wrote
+        run: |
+          node --test tooling/scripts/ue-emitted-log-scan.test.mjs
+          node tooling/scripts/ue-emitted-log-scan.mjs .ue-runtime/app.log
 
       - name: Validate distinct Playwright phase reports (synthetic QA, NOT real login)
         shell: bash
