@@ -7614,7 +7614,7 @@
       "problemDescription": "Grievances tracked in notebooks. Finances reconciled in spreadsheets. Member records scattered across drives. Employers have million-dollar HR systems — unions have manual processes that lose cases, delay reports, and erode trust.",
       "solutionBadge": "The Solution",
       "solutionHeading": "Organizational Governance Built for How Unions Actually Operate",
-      "solutionDescription": "UnionEyes is built for union operations, not generic workplace software. Each deployment is scoped by contract, each module is turned on deliberately, and every action is logged for audit. Billing can flow from the parent organization down. Data stays in Canada.",
+      "solutionDescription": "UnionEyes is built for union operations, not generic workplace software. Each deployment is scoped by contract, each module is turned on deliberately, and every action is logged for audit. Billing can flow from the parent organization down. Data is stored in Canada. Optional AI features may process data in the United States.",
       "pillar1": "Contract-Governed Deployment",
       "pillar2": "Financial Accountability",
       "pillar3": "Operational Transparency",
@@ -7639,7 +7639,7 @@
       "gov2Title": "Role-Based Access",
       "gov2Desc": "35+ union-specific roles with granular permissions. Members see what they should. Officers see what they must.",
       "gov3Title": "Canadian Data Residency",
-      "gov3Desc": "All data stored in Canadian Azure data centres. PIPEDA compliant. No cross-border transfers.",
+      "gov3Desc": "All data stored in Canadian Azure data centres. Designed around PIPEDA. Optional AI features may process data in the United States.",
       "gov4Title": "Financial Reconciliation",
       "gov4Desc": "Dues, per capita, strike fund — consolidated across locals with parent-level oversight and export-ready reports.",
       "modulesBadge": "Organizational Modules",
@@ -7671,7 +7671,7 @@
       "value4": "Worker Data Sovereignty",
       "unionRoles": "Union Roles",
       "languages": "Languages",
-      "certLabel": "PIPEDA Compliant"
+      "certLabel": "Designed around PIPEDA"
     },
     "story": {
       "badge": "Our Story",
@@ -8206,7 +8206,7 @@
       "accessControlTitle": "Access Control",
       "accessControlDesc": "UnionEyes uses role-based access control (RBAC) to ensure members only see what they're authorized to see. Authentication is handled by the configured identity provider, with multi-factor authentication where enabled. Database queries are scoped by organization to enforce strict data isolation between unions.",
       "infrastructureTitle": "Infrastructure",
-      "infrastructureDesc": "UnionEyes is hosted on Microsoft Azure in Canadian data centres, ensuring your data stays within Canadian jurisdiction. We use container isolation, automated security scanning of dependencies and Docker images, and enforce strict Content Security Policy headers across all applications.",
+      "infrastructureDesc": "UnionEyes is hosted on Microsoft Azure in Canadian data centres, where your data is stored. Optional AI features may process data in the United States. We use container isolation, automated security scanning of dependencies and Docker images, and enforce strict Content Security Policy headers across all applications.",
       "monitoringTitle": "Monitoring & Auditing",
       "monitoringDesc": "All access to sensitive data is logged with a full audit trail. We run automated vulnerability scanning on every code change, including static analysis (CodeQL), dependency audits, secret scanning, and container image scanning (Trivy). Rate limiting protects API endpoints from abuse.",
       "vulnTitle": "Vulnerability Reporting",
@@ -8228,7 +8228,7 @@
       "useTitle": "How We Use Your Information",
       "useDesc": "We use your information to provide and improve our services, communicate with you about your account, process grievances and voting, and comply with legal obligations. We do not sell your personal information to third parties.",
       "storageTitle": "Data Storage & Security",
-      "storageDesc": "All data is stored in Canadian data centres in compliance with PIPEDA (Personal Information Protection and Electronic Documents Act). We use industry-standard encryption for data in transit and at rest, and implement strict access controls.",
+      "storageDesc": "All data is stored in Canadian data centres. Our practices are designed around PIPEDA (Personal Information Protection and Electronic Documents Act). Optional AI features may process data in the United States. We use industry-standard encryption for data in transit and at rest, and implement strict access controls.",
       "rightsTitle": "Your Rights",
       "rightsDesc": "Under Canadian privacy law, you have the right to access, correct, and delete your personal information. You can exercise these rights through your account settings or by contacting us at",
       "retentionTitle": "Data Retention",
@@ -8293,7 +8293,7 @@
       "governanceOversight": "Governance & Oversight"
     },
     "includedHeading": "Included in Every Contract",
-    "included1": "PIPEDA-compliant data handling",
+    "included1": "Data handling designed around PIPEDA",
     "included2": "Bilingual (EN/FR) interface",
     "included3": "Canadian-hosted infrastructure (Azure)",
     "included4": "Role-based access control (RBAC)",
@@ -8305,7 +8305,7 @@
     "ctaDescription": "Every engagement starts with a controlled pilot. We work with your team to define scope, select modules, and validate the platform against your real workflows.",
     "ctaPrimary": "Start a Controlled Pilot",
     "ctaSecondary": "View Platform Overview",
-    "trustLine1": "All contracts include PIPEDA-compliant data handling and bilingual (EN/FR) support.",
+    "trustLine1": "All contracts include data handling designed around PIPEDA and bilingual (EN/FR) support.",
     "trustLine2": "No per-seat pricing. No credit systems. One contract, one invoice, full transparency."
   },
   "trust": {
@@ -11400,7 +11400,7 @@
         {
           "metric": "Canadian-hosted",
           "label": "Sovereignty-conscious residency",
-          "sub": "Bilingual-first, no cross-border egress"
+          "sub": "Bilingual-first, hosted and stored in Canada"
         },
         {
           "metric": "Non-disruptive",
@@ -11484,7 +11484,7 @@
       "pillars": [
         {
           "title": "Canadian-hosted infrastructure",
-          "desc": "Sovereignty-conscious residency with no cross-border data egress."
+          "desc": "Data is hosted and stored in Canada. Optional AI features may process data in the United States."
         },
         {
           "title": "Bilingual-first by design",

@@ -85,6 +85,7 @@ describe('audited-case-mutations', () => {
       organizationId: 'org-1',
       caseId: 'case-3',
       format: 'zip',
+      purpose: 'member_request',
     });
 
     expect(mocks.auditLog).toHaveBeenCalledWith(
@@ -94,7 +95,7 @@ describe('audited-case-mutations', () => {
         resource: 'claims',
         resourceId: 'case-3',
         action: 'export',
-        details: expect.objectContaining({ format: 'zip' }),
+        details: expect.objectContaining({ format: 'zip', purpose: 'member_request' }),
         outcome: 'success',
       }),
     );

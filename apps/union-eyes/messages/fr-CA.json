@@ -8220,7 +8220,7 @@
       "pp2Label": "Voies de surveillance des travailleurs",
       "pp2Sub": "Anti-surveillance par conception",
       "pp3Label": "Résidence des données",
-      "pp3Sub": "Hébergement souverain, aucune sortie transfrontalière",
+      "pp3Sub": "Hébergé et stocké au Canada ; l’IA facultative peut faire appel à un traitement aux États-Unis",
       "pp4Label": "Mémoire organisationnelle",
       "pp4Sub": "Continuité à travers les transitions de leadership",
       "outcomesHeading": "Des opérations pensées pour les vraies organisations",
@@ -8237,7 +8237,7 @@
       "xlate4Title": "Il s'intègre à la façon dont votre organisation fonctionne déjà",
       "xlate4Desc": "UnionEyes s'adapte à votre gouvernance, à vos rôles exécutifs et à vos réalités syndicales au lieu d'imposer des flux logiciels génériques.",
       "xlate5Title": "Il est structurellement différent de la surveillance au travail",
-      "xlate5Desc": "Aucune analyse comportementale. Aucune note de productivité. Aucun classement des membres. Aucune sortie de données hors frontière. UnionEyes est conçu pour la continuité, pas pour surveiller les employés.",
+      "xlate5Desc": "Aucune analyse comportementale. Aucune note de productivité. Aucun classement des membres. UnionEyes est conçu pour la continuité, pas pour surveiller les employés.",
       "outcome1Title": "Continuité organisationnelle",
       "outcome1Desc": "Les transitions de leadership préservent la mémoire stratégique, le contexte de gouvernance et la direction opérationnelle.",
       "outcome2Title": "Cognition respectueuse de la gouvernance",
@@ -8652,7 +8652,7 @@
         "accessControlTitle": "Contrôle d'accès",
         "accessControlDesc": "UnionEyes utilise le contrôle d'accès basé sur les rôles (RBAC) pour garantir que les membres ne voient que ce qu'ils sont autorisés à voir. L'authentification est gérée par le fournisseur d'identité configuré, avec authentification multifacteur lorsqu'elle est activée. Les requêtes de base de données sont limitées par organisation pour assurer une isolation stricte des données entre les syndicats.",
         "infrastructureTitle": "Infrastructure",
-        "infrastructureDesc": "UnionEyes est hébergé sur Microsoft Azure dans des centres de données canadiens, garantissant que vos données restent sous juridiction canadienne. Nous utilisons l'isolation par conteneurs, l'analyse automatisée de sécurité des dépendances et des images Docker, et appliquons des en-têtes stricts de politique de sécurité du contenu dans toutes les applications.",
+        "infrastructureDesc": "UnionEyes est hébergé sur Microsoft Azure dans des centres de données canadiens, où vos données sont stockées. Les fonctions d’IA facultatives peuvent traiter des données aux États-Unis. Nous utilisons l'isolation par conteneurs, l'analyse automatisée de sécurité des dépendances et des images Docker, et appliquons des en-têtes stricts de politique de sécurité du contenu dans toutes les applications.",
         "monitoringTitle": "Surveillance et audit",
         "monitoringDesc": "Tout accès aux données sensibles est journalisé avec une piste d'audit complète. Nous exécutons des analyses automatisées de vulnérabilités à chaque modification de code, incluant l'analyse statique (CodeQL), les audits de dépendances, l'analyse de secrets et l'analyse d'images de conteneurs (Trivy). La limitation de débit protège les points d'accès API contre les abus.",
         "vulnTitle": "Signalement de vulnérabilités",
@@ -8674,7 +8674,7 @@
         "useTitle": "Comment nous utilisons vos renseignements",
         "useDesc": "Nous utilisons vos renseignements pour fournir et améliorer nos services, communiquer avec vous concernant votre compte, traiter les griefs et les votes, et respecter nos obligations légales. Nous ne vendons pas vos renseignements personnels à des tiers.",
         "storageTitle": "Stockage et sécurité des données",
-        "storageDesc": "Toutes les données sont stockées dans des centres de données canadiens en conformité avec la LPRPDE (Loi sur la protection des renseignements personnels et les documents électroniques). Nous utilisons un chiffrement aux normes de l'industrie pour les données en transit et au repos, et mettons en œuvre des contrôles d'accès stricts.",
+        "storageDesc": "Toutes les données sont stockées dans des centres de données canadiens. Nos pratiques sont conçues en fonction de la LPRPDE (Loi sur la protection des renseignements personnels et les documents électroniques). Les fonctions d’IA facultatives peuvent traiter des données aux États-Unis. Nous utilisons un chiffrement aux normes de l'industrie pour les données en transit et au repos, et mettons en œuvre des contrôles d'accès stricts.",
         "rightsTitle": "Vos droits",
         "rightsDesc": "En vertu du droit canadien de la vie privée, vous avez le droit d'accéder à vos renseignements personnels, de les corriger et de les supprimer. Vous pouvez exercer ces droits via les paramètres de votre compte ou en nous contactant à",
         "retentionTitle": "Conservation des données",
@@ -8739,7 +8739,7 @@
         "governanceOversight": "Gouvernance et surveillance"
       },
       "includedHeading": "Inclus dans chaque contrat",
-      "included1": "Traitement des données conforme à la LPRPDE",
+      "included1": "Traitement des données conçu en fonction de la LPRPDE",
       "included2": "Interface bilingue (EN/FR)",
       "included3": "Infrastructure hébergée au Canada (Azure)",
       "included4": "Contrôle d'accès basé sur les rôles (RBAC)",
@@ -8751,7 +8751,7 @@
       "ctaDescription": "Chaque engagement débute par un pilote contrôlé. Nous travaillons avec votre équipe pour définir la portée, sélectionner les modules et valider la plateforme face à vos flux de travail réels.",
       "ctaPrimary": "Faire le bilan",
       "ctaSecondary": "Vue d'ensemble de la plateforme",
-      "trustLine1": "Tous les contrats incluent un traitement des données conforme à la LPRPDE et le support bilingue (EN/FR).",
+      "trustLine1": "Tous les contrats incluent un traitement des données conçu en fonction de la LPRPDE et le support bilingue (EN/FR).",
       "trustLine2": "Pas de tarification par siège. Pas de système de crédits. Un contrat, une facture, transparence complète."
     },
     "trust": {
@@ -8763,8 +8763,8 @@
       "auditDesc": "Chaque opération — financière, administrative et liée aux griefs — génère un enregistrement immuable et horodaté.",
       "rbacTitle": "Contrôle d'accès basé sur les rôles",
       "rbacDesc": "Les dirigeants, trésoriers, délégués et membres voient uniquement ce que leur rôle autorise. Aucune exception.",
-      "dataTitle": "Conformité des données (LPRPDE)",
-      "dataDesc": "Toutes les données des membres sont traitées conformément à la LPRPDE. Infrastructure hébergée au Canada (Azure). Pas de transfert transfrontalier.",
+      "dataTitle": "Protection des données (LPRPDE)",
+      "dataDesc": "Toutes les données des membres sont stockées au Canada (Azure). Les fonctions d’IA facultatives peuvent traiter des données aux États-Unis. Nos pratiques sont conçues en fonction de la LPRPDE.",
       "reconTitle": "Réconciliation financière",
       "reconDesc": "Suivi du per capita, répartition des coûts entre sections locales et rapprochement automatisé des cotisations — sans tableurs.",
       "entitlementTitle": "Contrôle des droits",
@@ -12446,7 +12446,7 @@
         {
           "metric": "Hébergé au Canada",
           "label": "Résidence respectueuse de la souveraineté",
-          "sub": "Bilingue d’abord, aucune sortie de données transfrontalière"
+          "sub": "Bilingue d’abord, hébergé et stocké au Canada"
         },
         {
           "metric": "Non perturbateur",
@@ -12530,7 +12530,7 @@
       "pillars": [
         {
           "title": "Infrastructure hébergée au Canada",
-          "desc": "Résidence respectueuse de la souveraineté, sans sortie de données transfrontalière."
+          "desc": "Les données sont hébergées et stockées au Canada. Les fonctions d’IA facultatives peuvent traiter des données aux États-Unis."
         },
         {
           "title": "Bilingue d’abord par conception",

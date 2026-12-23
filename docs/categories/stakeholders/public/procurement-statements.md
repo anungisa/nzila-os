@@ -67,8 +67,8 @@ Requests for supporting evidence should be directed to partnership@.
 >
 > **Statement DS-04:**
 > Data residency: primary in Azure Canada Central; geo-redundant secondary in
-> Canada East. No data is processed or stored outside Canada except where
-> explicitly agreed.
+> Canada East. Data is stored in Canada. AI inference, where enabled, is
+> processed by Azure OpenAI in the United States.
 >
 > **Statement DS-05:**
 > All data is encrypted at rest (AES-256, Azure-managed) and in transit

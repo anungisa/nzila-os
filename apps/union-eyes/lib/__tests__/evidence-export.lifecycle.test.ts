@@ -177,6 +177,7 @@ async function driveLifecycle(): Promise<void> {
     organizationId: ORG,
     caseId: CASE_ID,
     format: 'zip',
+    purpose: 'representation',
   });
 }
 

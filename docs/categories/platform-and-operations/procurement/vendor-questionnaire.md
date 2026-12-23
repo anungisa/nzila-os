@@ -11,7 +11,7 @@
 ## Section 1: Data Residency & Sovereignty
 
 **Q1. Where is our data stored?**  
-All member data is stored exclusively in **Microsoft Azure Canada Central (Toronto)**. No data is stored in or transmitted to U.S. infrastructure.
+All member data is stored exclusively in **Microsoft Azure Canada Central (Toronto)**. No data is stored in U.S. infrastructure. AI inference, where enabled, is processed in the United States (see Q2).
 
 **Q2. Is data processed outside Canada?**  
 AI inference uses Azure OpenAI (East US). This is covered by Microsoft's contractual no-training commitment — member data is never used to train public models. If your organization requires strict in-Canada AI processing, this can be discussed.

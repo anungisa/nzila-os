@@ -145,7 +145,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       'Organizational memory preservation across leadership transitions',
       'Explainable assistive intelligence with full audit trails',
       'Anti-surveillance posture — no individual worker monitoring',
-      'Canadian data residency — no cross-border egress',
+      'Data hosted and stored in Canada; optional AI features may process data in the United States',
       'Bilingual-by-architecture (English + French)',
     ],
     offers: {

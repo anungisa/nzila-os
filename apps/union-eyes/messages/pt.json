@@ -7424,7 +7424,7 @@
       "problemDescription": "Reclamações rastreadas em cadernos. Finanças reconciliadas em planilhas. Registros de membros espalhados por drives. Empregadores têm sistemas de RH milionários — sindicatos têm processos manuais que perdem casos, atrasam relatórios e corroem a confiança.",
       "solutionBadge": "A Solução",
       "solutionHeading": "Governança organizacional construída para como os sindicatos realmente operam",
-      "solutionDescription": "UnionEyes é um sistema operacional governado — não mais uma ferramenta SaaS. Cada implantação é delimitada por contrato, cada módulo é ativado por direito, e cada ação é registrada para auditoria. A cobrança flui da organização matriz para baixo. Os dados permanecem na jurisdição canadense.",
+      "solutionDescription": "UnionEyes é um sistema operacional governado — não mais uma ferramenta SaaS. Cada implantação é delimitada por contrato, cada módulo é ativado por direito, e cada ação é registrada para auditoria. A cobrança flui da organização matriz para baixo. Os dados são armazenados no Canadá. Os recursos opcionais de IA podem processar dados nos Estados Unidos.",
       "pillar1": "Implantação Governada por Contrato",
       "pillar2": "Responsabilidade Financeira",
       "pillar3": "Transparência Operacional",
@@ -7449,7 +7449,7 @@
       "gov2Title": "Acesso Baseado em Funções",
       "gov2Desc": "Mais de 35 funções específicas para sindicatos com permissões granulares. Membros veem o que devem. Oficiais veem o que precisam.",
       "gov3Title": "Residência de Dados Canadense",
-      "gov3Desc": "Todos os dados armazenados em centros de dados Azure no Canadá. Compatível com PIPEDA. Sem transferências transfronteiriças.",
+      "gov3Desc": "Todos os dados armazenados em centros de dados Azure no Canadá. Projetado com base na PIPEDA. Os recursos opcionais de IA podem processar dados nos Estados Unidos.",
       "gov4Title": "Reconciliação Financeira",
       "gov4Desc": "Contribuições, per capita, fundo de greve — consolidados entre locais com supervisão em nível de matriz e relatórios prontos para exportação.",
       "modulesBadge": "Módulos organizacionais",
@@ -7481,7 +7481,7 @@
       "value4": "Soberania dos Dados dos Trabalhadores",
       "unionRoles": "Funções Sindicais",
       "languages": "Idiomas",
-      "certLabel": "Conformidade com PIPEDA"
+      "certLabel": "Projetado com base na PIPEDA"
     },
     "story": {
       "badge": "Nossa História",
@@ -7874,7 +7874,7 @@
         "accessControlTitle": "Controle de Acesso",
         "accessControlDesc": "O UnionEyes usa controle de acesso baseado em função (RBAC) para garantir que os membros vejam apenas o que estão autorizados a ver. A autenticação é gerenciada pelo provedor de identidade configurado, com autenticação multifator quando habilitada. As consultas de banco de dados são delimitadas por organização para impor isolamento estrito de dados entre sindicatos.",
         "infrastructureTitle": "Infraestrutura",
-        "infrastructureDesc": "O UnionEyes é hospedado no Microsoft Azure em centros de dados canadenses, garantindo que seus dados permaneçam sob jurisdição canadense. Usamos isolamento de contêiner, varredura automatizada de segurança de dependências e imagens Docker, e aplicamos cabeçalhos de Política de Segurança de Conteúdo estritos em todas as aplicações.",
+        "infrastructureDesc": "O UnionEyes é hospedado no Microsoft Azure em centros de dados canadenses, onde seus dados são armazenados. Os recursos opcionais de IA podem processar dados nos Estados Unidos. Usamos isolamento de contêiner, varredura automatizada de segurança de dependências e imagens Docker, e aplicamos cabeçalhos de Política de Segurança de Conteúdo estritos em todas as aplicações.",
         "monitoringTitle": "Monitoramento & Auditoria",
         "monitoringDesc": "Todo acesso a dados sensíveis é registrado com um trilho de auditoria completo. Executamos varredura automatizada de vulnerabilidades em cada alteração de código, incluindo análise estática (CodeQL), auditorias de dependências, varredura de segredos e varredura de imagens de contêiner (Trivy). A limitação de taxa protege os endpoints da API contra abusos.",
         "vulnTitle": "Relatório de Vulnerabilidades",
@@ -7896,7 +7896,7 @@
         "useTitle": "Como Usamos Suas Informações",
         "useDesc": "Usamos suas informações para fornecer e melhorar nossos serviços, comunicar com você sobre sua conta, processar queixas e votações, e cumprir obrigações legais. Não vendemos suas informações pessoais a terceiros.",
         "storageTitle": "Armazenamento e Segurança de Dados",
-        "storageDesc": "Todos os dados são armazenados em centros de dados canadenses em conformidade com a PIPEDA (Lei de Proteção de Informações Pessoais e Documentos Eletrônicos). Usamos criptografia padrão da indústria para dados em trânsito e em repouso, e implementamos controles de acesso rigorosos.",
+        "storageDesc": "Todos os dados são armazenados em centros de dados canadenses. Nossas práticas são projetadas com base na PIPEDA (Lei de Proteção de Informações Pessoais e Documentos Eletrônicos). Os recursos opcionais de IA podem processar dados nos Estados Unidos. Usamos criptografia padrão da indústria para dados em trânsito e em repouso, e implementamos controles de acesso rigorosos.",
         "rightsTitle": "Seus Direitos",
         "rightsDesc": "Sob a lei de privacidade canadense, você tem o direito de acessar, corrigir e excluir suas informações pessoais. Você pode exercer esses direitos através das configurações da sua conta ou entrando em contato conosco em",
         "retentionTitle": "Retenção de Dados",
@@ -7961,7 +7961,7 @@
         "governanceOversight": "Governança e Supervisão"
       },
       "includedHeading": "Incluído em Todo Contrato",
-      "included1": "Manuseio de dados em conformidade com PIPEDA",
+      "included1": "Manuseio de dados projetado com base na PIPEDA",
       "included2": "Interface bilíngue (EN/FR)",
       "included3": "Infraestrutura hospedada no Canadá (Azure)",
       "included4": "Controle de acesso baseado em funções (RBAC)",
@@ -7973,7 +7973,7 @@
       "ctaDescription": "Cada engajamento começa com um piloto controlado. Trabalhamos com sua equipe para definir o escopo, selecionar módulos e validar a plataforma contra seus fluxos de trabalho reais.",
       "ctaPrimary": "Iniciar um Piloto Controlado",
       "ctaSecondary": "Ver Visão Geral da Plataforma",
-      "trustLine1": "Todos os contratos incluem manuseio de dados em conformidade com PIPEDA e suporte bilíngue (EN/FR).",
+      "trustLine1": "Todos os contratos incluem manuseio de dados projetado com base na PIPEDA e suporte bilíngue (EN/FR).",
       "trustLine2": "Sem preços por assento. Sem sistemas de crédito. Um contrato, uma fatura, total transparência."
     },
     "trust": {
@@ -7986,7 +7986,7 @@
       "rbacTitle": "Controle de Acesso Baseado em Funções",
       "rbacDesc": "Membros, delegados, oficiais, tesoureiros e administradores veem exatamente o que precisam. O acesso é delimitado por organização, função e direito — nunca por suposição.",
       "dataTitle": "Soberania de Dados Canadense",
-      "dataDesc": "Todos os dados são armazenados em centros de dados Azure no Canadá. Sem transferências transfronteiriças. Total conformidade com a PIPEDA e a legislação provincial de privacidade aplicável.",
+      "dataDesc": "Todos os dados são armazenados em centros de dados Azure no Canadá. Os recursos opcionais de IA podem processar dados nos Estados Unidos. Projetado com base na PIPEDA e na legislação provincial de privacidade aplicável.",
       "reconTitle": "Reconciliação Financeira",
       "reconDesc": "A cobrança da plataforma é reconciliada com seus livros internos. A alocação é transparente. Cada dólar é contabilizado desde a fatura principal até o centro de custo local.",
       "entitlementTitle": "Controle de Recursos Baseado em Direitos",
@@ -11288,7 +11288,7 @@
         {
           "metric": "Canadian-hosted",
           "label": "Sovereignty-conscious residency",
-          "sub": "Bilingual-first, no cross-border egress"
+          "sub": "Bilingual-first, hosted and stored in Canada"
         },
         {
           "metric": "Non-disruptive",
@@ -11372,7 +11372,7 @@
       "pillars": [
         {
           "title": "Canadian-hosted infrastructure",
-          "desc": "Sovereignty-conscious residency with no cross-border data egress."
+          "desc": "Data is hosted and stored in Canada. Optional AI features may process data in the United States."
         },
         {
           "title": "Bilingual-first by design",

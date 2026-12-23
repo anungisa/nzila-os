@@ -8,6 +8,7 @@
  */
 
 import { auditDataMutation, AuditSeverity, auditLog } from './audit-logger';
+import type { CaseExportPurpose } from './cases/case-export-purpose';
 
 // ---------------------------------------------------------------------------
 // Event types for case domain
@@ -84,6 +85,7 @@ export async function auditCaseExport(p: {
   organizationId: string;
   caseId: string;
   format: 'json' | 'zip' | 'pdf';
+  purpose: CaseExportPurpose;
 }): Promise<void> {
   return auditLog({
     eventType: CaseAuditEvent.CASE_EVIDENCE_EXPORTED,
@@ -96,6 +98,7 @@ export async function auditCaseExport(p: {
     details: {
       event: CaseAuditEvent.CASE_EVIDENCE_EXPORTED,
       format: p.format,
+      purpose: p.purpose,
     },
     outcome: 'success',
   });

@@ -390,3 +390,34 @@ describe('CorrespondenceDetailDialog: a signed letter', () => {
     expect(fetchMock.mock.calls.filter(([url])=>String(url).endsWith('/dispatch'))).toHaveLength(1);
   });
 });
+
+describe('the e-mail state of a signed letter', () => {
+  const STATUS = `POST /api/correspondence/${ID}/email-status`;
+  const signed = () => json(200, detailBody({ status: 'signed', signedAt: '2026-03-05T12:00:00.000Z', draftedBy: 'clerk-1', assignedSignerId: 'officer-1' }));
+  const emailText = { 'en-CA': enCA, 'fr-CA': frCA } as const;
+  const words = (locale: 'en-CA' | 'fr-CA') => emailText[locale].correspondencePage.email;
+
+  it.each(['en-CA', 'fr-CA'] as const)('says a delivery needs review, never that it was accepted, and re-reads only on request in %s', async (locale) => {
+    let answers = 0;
+    const fetchMock = router({ [GET]: signed, [STATUS]: () => { answers += 1; return json(200, { success: true, data: answers === 1 ? { state: 'review_required', accepted: 0, total: 1 } : { state: 'accepted', accepted: 1, total: 1 } }); } });
+    vi.stubGlobal('fetch', fetchMock);
+    const { onChanged } = renderDialog(OFFICER, locale);
+    expect(await screen.findByText(words(locale).review_required)).toBeInTheDocument();
+    expect(screen.queryByText(emailText[locale].correspondencePage.actions.done.emailAccepted)).not.toBeInTheDocument();
+    expect(answers).toBe(1);
+    expect(onChanged).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: words(locale).refresh }));
+    expect(await screen.findByText(emailText[locale].correspondencePage.actions.done.emailAccepted)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(words(locale).review_required)).not.toBeInTheDocument());
+  });
+
+  it.each([
+    ['the server fails', 'en-CA', () => json(500, { success: false })],
+    ['the answer contradicts itself', 'fr-CA', () => json(200, { success: true, data: { state: 'accepted', accepted: 0, total: 1 } })],
+  ] as const)('shows the state as unavailable when %s', async (_name, locale, answer) => {
+    vi.stubGlobal('fetch', router({ [GET]: signed, [STATUS]: answer }));
+    renderDialog(OFFICER, locale);
+    expect(await screen.findByText(words(locale).unavailable)).toBeInTheDocument();
+    expect(screen.queryByText(emailText[locale].correspondencePage.actions.done.emailAccepted)).not.toBeInTheDocument();
+  });
+});

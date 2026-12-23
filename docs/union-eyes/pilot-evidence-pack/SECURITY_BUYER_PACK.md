@@ -70,8 +70,9 @@ Now:
 | Requirement | Implementation |
 |---|---|
 | Canadian data residency | All 14 container apps in Azure Canada Central (`canadacentral`) |
-| No US/EU data routing | 0 `eastus` / `eastus2` / EU region violations detected |
-| Allowed regions | `canadacentral`, `canadaeast` only |
+| Hosting and storage regions | No US or EU hosting or storage region detected |
+| AI inference (where enabled) | Azure OpenAI in `eastus` / `eastus2`: prompts are processed in the United States |
+| Allowed hosting and storage regions | `canadacentral`, `canadaeast` only |
 | DPA commitment | Template at `docs/compliance/dpa-template.md`; PIPEDA-aware |
 | Storage | Azure Blob Storage (Canada Central) |
 | Key Vault | `nzila-ue-prod-kv` (production); separate from staging |
