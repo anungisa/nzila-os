@@ -17887,7 +17887,7 @@
           "method": "POST",
           "route": "/api/documents/[id]/ocr",
           "boundary": "GUARDED_SESSION",
-          "routeTestFiles": 2
+          "routeTestFiles": 3
         },
         {
           "method": "GET",
