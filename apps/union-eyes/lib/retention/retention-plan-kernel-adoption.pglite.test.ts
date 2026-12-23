@@ -11,17 +11,25 @@ import { asRlsTx } from '@/lib/authority/store/audit'
 import { appendCanonicalAuditLog } from '@/lib/audit/canonical-audit-chain'
 import type { SqlExecutor } from '@/lib/authority/store/executor'
 import { retentionExecutionPlanSchema } from './retention-execution-plan-contract'
-import { compileScheduledInboundExpiryRoleSql, compileScheduledInboundExpirySql } from '@/db/auth/scheduled-inbound-expiry-provisioning'
-import { SCHEDULED_INBOUND_SIGNATURE } from '@/db/auth/scheduled-inbound-expiry-routine'
+import { compileScheduledInboundExpirySql } from '@/db/auth/scheduled-inbound-expiry-provisioning'
 import { RETENTION_DECISION_FENCE } from '@/db/auth/retention-decision-fence'
 import { compileGuardFunction } from '@/db/auth/physical-guard-catalog'
+import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/pglite'
 import type { RLSTx } from '@/lib/db/with-rls-context'
 import { runScheduledInboundExpiry } from './scheduled-inbound-expiry'
+import { dispatchAdoptedRetentionPlans } from './scheduled-retention-dispatch'
 
 vi.mock('@/lib/auth/canonical-bootstrap', () => ({ currentStateContextEnabled: () => true }))
 
+// The scheduled caller opens its own system transactions; here each one is a real system-role transaction on this database.
+vi.mock('@/lib/db/system-transaction-scope', () => ({ withSystemContext: (work: (tx: RLSTx) => Promise<unknown>) => asSystem(work) }))
+
 let db: PGlite
+const asSystem = <T>(work: (tx: RLSTx) => Promise<T>) => k.asAdmin(() => db.transaction(async tx => {
+  await tx.exec("SET LOCAL ROLE union_eyes_system; SET LOCAL app.current_org_id=''; SET LOCAL app.current_user_id=''")
+  return work(drizzle(tx as unknown as PGlite) as unknown as RLSTx)
+}))
 let k: ReturnType<typeof kit>
 const key = 'retention-execution-plan'
 const plan = () => ({ schema: 'ue.retention-execution-plan.v1', organizationId: ORG,
@@ -60,8 +68,9 @@ beforeAll(async () => {
       await db.exec(`ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY; ALTER TABLE ${table} FORCE ROW LEVEL SECURITY`)
     for (const statement of [...RETENTION_DECISION_FENCE.functions.flatMap(compileGuardFunction), ...RETENTION_DECISION_FENCE.triggers.map(trigger => trigger.definition)])
       await db.exec(statement)
-    await db.transaction(async tx => { await tx.exec(compileScheduledInboundExpiryRoleSql()); await tx.exec(compileScheduledInboundExpirySql()) })
-    await db.exec(`GRANT EXECUTE ON FUNCTION public.${SCHEDULED_INBOUND_SIGNATURE} TO union_eyes_system`) // Isolated component admission.
+    await db.transaction(async tx => { await tx.exec(compileScheduledInboundExpirySql()) })
+    // The installed catalogue grants the system role SELECT here; the private-governance policy still hides the plan.
+    await db.exec('GRANT SELECT ON ue_governance_instrument_versions TO union_eyes_system')
     // Mirrors the central bootstrap's machine audit admission; the kernel fixture otherwise admits only runtime actors.
     await db.exec(`GRANT INSERT ON audit_logs TO union_eyes_system;
       CREATE POLICY synthetic_inbound_machine_audit ON audit_logs FOR INSERT TO union_eyes_system
@@ -112,20 +121,31 @@ it('executes only the exact real-kernel-adopted tuple through the fenced SQL pri
     organizationId: ORG, approvalRequestId: adopted.approvalRequestId!, approverUserId: U.vp, decision: 'approved',
   }))
   await approve(adopted.versionId)
-  const run = (entry = input) => k.asAdmin(() => db.transaction(async tx => {
-    await tx.exec("SET LOCAL ROLE union_eyes_system; SET LOCAL app.current_org_id=''; SET LOCAL app.current_user_id=''")
-    return runScheduledInboundExpiry(drizzle(tx as unknown as PGlite) as unknown as RLSTx, entry)
-  }))
+  const run = (entry = input) => asSystem(tx => runScheduledInboundExpiry(tx, entry))
   await k.asAdmin(() => db.query(`INSERT INTO ue_integration_inbound_deliveries
     (organization_id,source_id,status,executed_at,payload,payload_digest)
     VALUES ($1,$2,'executed',now()-interval '230 days','{"synthetic":true}','synthetic-digest')`, [ORG, sourceId]))
   await expect(run({ ...input, runId: randomUUID() })).rejects.toMatchObject({ cause: { code: '42501' } })
   const receipt = await run()
   expect(receipt).toMatchObject({ receipt: { disposed: 1, executionPlanVersionId: adopted.versionId, executionPlanSha256: adopted.contentSha256 } })
-  const replacement = await append({ ...plan(), entries: [{ ...input, runId: randomUUID() }] })
+  const nextRunId = randomUUID()
+  const replacement = await append({ ...plan(), entries: [{ ...input, runId: nextRunId }] })
   await k.as(U.vp)(tx => recordApprovalDecision(tx, k.deps, {
     organizationId: ORG, approvalRequestId: replacement.approvalRequestId!, approverUserId: U.vp, decision: 'approved',
   }))
   await approve(replacement.versionId)
   await expect(run()).resolves.toEqual({ ...receipt, replayed: true })
+
+  // The system role cannot read the plan; the database names the due run.
+  await expect(asSystem(async tx => (await tx.execute(sql`SELECT id FROM ue_governance_instrument_versions WHERE instrument_key=${key}`)).rows)).resolves.toEqual([])
+  // The scheduled job finds the plan in force by itself, disposes once under the approved run identity, and repeats harmlessly.
+  await k.asAdmin(() => db.query(`INSERT INTO ue_integration_inbound_deliveries
+    (organization_id,source_id,status,executed_at,payload,payload_digest)
+    VALUES ($1,$2,'executed',now()-interval '230 days','{"synthetic":"second"}','synthetic-digest-2')`, [ORG, sourceId]))
+  await expect(dispatchAdoptedRetentionPlans()).resolves.toMatchObject({ plans: 1, attempted: 1, recorded: 1, disposed: 1, replayed: 0, failures: [] })
+  await expect(dispatchAdoptedRetentionPlans()).resolves.toMatchObject({ plans: 1, recorded: 1, disposed: 0, replayed: 1, failures: [] })
+  const evidence = await k.asAdmin(() => db.query(`SELECT
+    (SELECT count(*)::int FROM ue_integration_inbound_deliveries WHERE payload_expired_at IS NULL) AS remaining,
+    (SELECT count(*)::int FROM audit_logs WHERE action='retention.inbound.scheduled' AND details->>'runId'=$1) AS audited`, [nextRunId]))
+  expect(evidence.rows).toEqual([{ remaining: 0, audited: 1 }])
 })

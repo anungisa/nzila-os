@@ -1,6 +1,7 @@
 import { BRANCH_REPORTING_CUSTODIAN } from '../../db/auth/branch-reporting-roles'
 import { DOCUMENT_COPY_CUSTODIAN } from '../../db/auth/document-copy-roles'
 import { RETENTION_PRIMARY_EXECUTOR } from '../../db/auth/retention-primary-roles'
+import { SCHEDULED_INBOUND_OWNER } from '../../db/auth/scheduled-inbound-expiry-routine'
 import { EXIT_CATALOGUE_READER, EXIT_CLOSURE_EXECUTOR } from '../../db/auth/institution-exit-roles'
 import {
   membershipCatalogProjectionSql,
@@ -41,6 +42,7 @@ export function compileMinimumRoleProvisioningSql(
   DOCUMENT_COPY_CUSTODIAN,
   BRANCH_REPORTING_CUSTODIAN,
   SSO_SESSION_CUSTODIAN,
+  SCHEDULED_INBOUND_OWNER,
   ]
   return [
     ...CANONICAL_BOOTSTRAP_ROLES.map(

@@ -103,7 +103,7 @@ BEGIN
  IF TG_OP='UPDATE' THEN old_org:=(to_jsonb(OLD)->>'organization_id')::uuid;END IF;
  IF (row_org IS NOT NULL OR old_org IS NOT NULL) AND current_setting('transaction_isolation') IS DISTINCT FROM 'read committed' THEN RAISE EXCEPTION 'EXIT_ORGANIZATION_SCOPE_READ_COMMITTED_REQUIRED' USING ERRCODE='40001';END IF;
  FOR lock_key IN SELECT DISTINCT 'ue.exit.org-auth:'||value::text FROM unnest(ARRAY[row_org,old_org]) value WHERE value IS NOT NULL ORDER BY 1 LOOP
-  IF pg_try_advisory_xact_lock(hashtextextended(lock_key,0)) IS NOT TRUE THEN RAISE EXCEPTION 'EXIT_ORG_AUTH_GATE_BUSY' USING ERRCODE='40001';END IF;
+  IF pg_try_advisory_xact_lock_shared(hashtextextended(lock_key,0)) IS NOT TRUE THEN RAISE EXCEPTION 'EXIT_ORG_AUTH_GATE_BUSY' USING ERRCODE='40001';END IF;
  END LOOP;
  IF row_org IS NOT NULL AND to_jsonb(NEW)->>'is_active' IS DISTINCT FROM 'false' THEN
   PERFORM set_config('ue.exit_closure_org',row_org::text,true);
@@ -123,7 +123,7 @@ BEGIN
  IF TG_OP='UPDATE' THEN old_org:=(to_jsonb(OLD)->>'organization_id')::uuid;END IF;
  IF (row_org IS NOT NULL OR old_org IS NOT NULL) AND current_setting('transaction_isolation') IS DISTINCT FROM 'read committed' THEN RAISE EXCEPTION 'EXIT_ORGANIZATION_SCOPE_READ_COMMITTED_REQUIRED' USING ERRCODE='40001';END IF;
  IF row_org IS NULL THEN RETURN NEW;END IF;
- IF pg_try_advisory_xact_lock(hashtextextended('ue.exit.org-auth:'||row_org::text,0)) IS NOT TRUE THEN RAISE EXCEPTION 'EXIT_ORG_AUTH_GATE_BUSY' USING ERRCODE='40001';END IF;
+ IF pg_try_advisory_xact_lock_shared(hashtextextended('ue.exit.org-auth:'||row_org::text,0)) IS NOT TRUE THEN RAISE EXCEPTION 'EXIT_ORG_AUTH_GATE_BUSY' USING ERRCODE='40001';END IF;
  PERFORM set_config('ue.exit_closure_org',row_org::text,true);
  IF EXISTS(SELECT FROM public.ue_tenant_exit_programmes WHERE organization_id=row_org AND phase='access_revoked') THEN
   IF TG_OP<>'UPDATE' THEN RAISE EXCEPTION 'EXIT_ORGANIZATION_SCOPE_CLOSED' USING ERRCODE='42501';END IF;

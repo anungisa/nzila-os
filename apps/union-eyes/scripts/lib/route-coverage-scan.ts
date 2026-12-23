@@ -451,6 +451,11 @@ function auditOf(route: string, source: string, guard: RouteGuard, mutating: boo
   if (route === 'cron/daily-audit-seal/route.ts' &&
       /from ['"]@\/lib\/audit\/daily-audit-seal-runtime['"]/.test(source) &&
       /await runDailyAuditSeals\(\)/.test(source)) return 'ATOMIC_SERVICE'
+  // Each scheduled disposal commits with its own canonical audit row: the storage guard refuses the receipt without it.
+  // The manifest regression verifies that chain; the kernel component test executes it.
+  if (route === 'cron/retention-dispositions/route.ts' &&
+      /from ['"]@\/lib\/retention\/scheduled-retention-dispatch['"]/.test(source) &&
+      /await dispatchAdoptedRetentionPlans\(\)/.test(source)) return 'ATOMIC_SERVICE'
   // The legacy event item API delegates PATCH/DELETE to the canonical handler, whose tenant-locked
   // transaction commits its mutation and mandatory audit together. This is a narrow, pinned alias:
   // the manifest ratchet checks both the delegate and the canonical audited implementation.

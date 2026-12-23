@@ -1,15 +1,15 @@
 {
-  "generatedAt": "2026-12-23T11:08:38.525Z",
+  "generatedAt": "2026-12-23T11:17:06.766Z",
   "generatedBy": "scripts/generate-route-registry.ts",
   "repository": "anungis437/nzila-os",
   "app": "@nzila/union-eyes",
   "summary": {
-    "totalRouteFiles": 1201,
-    "totalRoutesWithExports": 1200,
+    "totalRouteFiles": 1202,
+    "totalRoutesWithExports": 1201,
     "governed": 885,
     "deprecated": 82,
     "public": 59,
-    "cron": 23,
+    "cron": 24,
     "ungoverned": 151,
     "coverage": {
       "audienceAnnotated": 46,
@@ -11469,6 +11469,31 @@
     {
       "file": "app/api/cron/process-notifications/route.ts",
       "routePath": "/api/cron/process-notifications",
+      "methods": [
+        "POST"
+      ],
+      "wrapper": "withApi",
+      "governance": "cron",
+      "authStrategy": {
+        "required": true,
+        "minRole": null
+      },
+      "orgRequired": null,
+      "entitlement": null,
+      "tags": [
+        "Cron"
+      ],
+      "registry": {
+        "audience": null,
+        "productionStatus": null,
+        "evidenceRequired": null,
+        "orgScoping": null,
+        "pilotEligible": null
+      }
+    },
+    {
+      "file": "app/api/cron/retention-dispositions/route.ts",
+      "routePath": "/api/cron/retention-dispositions",
       "methods": [
         "POST"
       ],

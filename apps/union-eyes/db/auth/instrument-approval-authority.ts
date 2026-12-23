@@ -140,7 +140,7 @@ export function compileInstrumentApprovalAuthoritySql():string{
       " AND accepted_by::text=ANY(COALESCE(NULLIF(current_setting('ue.instrument_approval_people',true),''),'{}')::text[]) AND(instrument_type='mandate' OR(instrument_type='delegation' AND instrument_id=ANY(COALESCE(NULLIF(current_setting('ue.instrument_approval_delegations',true),''),'{}')::uuid[])))"
     statements.push(`GRANT SELECT(${columns.join(',')}) ON public.${table} TO ${owner};`,`CREATE POLICY ue_instrument_approval_reader ON public.${table} FOR SELECT TO ${owner} USING(${org}${scope});`)
   }
-  statements.push(`GRANT USAGE ON SCHEMA public,user_management TO ${owner};`,`GRANT CREATE ON SCHEMA public TO ${owner};`)
+  statements.push(`GRANT USAGE ON SCHEMA public TO ${owner};GRANT USAGE ON SCHEMA user_management TO ${owner};`,`GRANT CREATE ON SCHEMA public TO ${owner};`)
   for(const fn of INSTRUMENT_APPROVAL_FUNCTIONS)statements.push(`CREATE FUNCTION public.${fn.name}(${fn.args}) RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $trustee_reader$${fn.body}$trustee_reader$;`,
     `ALTER FUNCTION public.${fn.name}(${fn.types}) OWNER TO ${owner};`,`REVOKE ALL ON FUNCTION public.${fn.name}(${fn.types}) FROM PUBLIC,union_eyes_runtime,union_eyes_system;`,`GRANT EXECUTE ON FUNCTION public.${fn.name}(${fn.types}) TO ${fn.callers.join(',')};`)
   statements.push(`REVOKE CREATE ON SCHEMA public FROM ${owner};`)

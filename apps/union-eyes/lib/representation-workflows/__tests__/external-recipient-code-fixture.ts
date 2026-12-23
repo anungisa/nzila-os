@@ -20,7 +20,7 @@ export async function installCurrentPacketAuditFixture(db:PacketAuditFixtureDb){
   FROM pg_proc p JOIN pg_roles r ON r.oid=p.proowner WHERE p.oid='public.ue_case_domain_row_current(xid)'::regprocedure`)).rows[0]
  assert.equal(real.body.trim(),CASE_DOMAIN_ROW_CURRENT_BODY.trim());assert.equal(real.owner,owner)
  assert.equal(real.prosecdef,true);assert.equal(real.provolatile,'v');assert.deepEqual(real.proconfig,['search_path=pg_catalog'])
- await db.exec(`GRANT USAGE ON SCHEMA public,user_management TO ${owner};
+ await db.exec(`GRANT USAGE ON SCHEMA public TO ${owner};GRANT USAGE ON SCHEMA user_management TO ${owner};
   GRANT EXECUTE ON FUNCTION user_management.auth_business_org_authorized(uuid,text[]) TO ${owner};
   GRANT SELECT(id,organization_id,user_id,resource_type,action,xmin) ON public.audit_logs TO ${owner};`)
  const policy=(await db.query<{exists:boolean}>("SELECT EXISTS(SELECT FROM pg_policy WHERE polrelid='public.audit_logs'::regclass AND polname='ue_case_domain_reader') AS exists")).rows[0].exists

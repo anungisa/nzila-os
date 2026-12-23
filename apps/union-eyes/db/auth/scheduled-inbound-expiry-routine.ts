@@ -197,16 +197,89 @@ BEGIN
   receipt := receipt || jsonb_build_object('policyContentSha256',policy.content_sha256,
     'executionPlanVersionId',execution_plan.id,'executionPlanSha256',execution_plan.content_sha256,'replayed',false);
   END run_batch;
+  -- Whether anything that was due when this run was made is still there: rows another writer held, a full page, or a hold.
+  IF receipt IS NOT NULL THEN
+    receipt := receipt || jsonb_build_object('dueRemaining',EXISTS(
+      SELECT 1 FROM public.ue_integration_inbound_deliveries d
+      WHERE d.organization_id=target_org AND d.source_id=target_source AND d.status='executed' AND d.payload_expired_at IS NULL
+        AND isfinite(d.executed_at)
+        AND d.executed_at<=(receipt->>'runAt')::timestamptz-make_interval(days=>(receipt->>'retainDays')::integer)));
+  END IF;
   ${restoreScope(batchScope)}
   RETURN receipt;
 END;
 $run$;`
+
+export const SCHEDULED_INBOUND_DUE_FUNCTION = 'ue_due_scheduled_inbound_expiry'
+/**
+ * Which approved runs are due now. The plan itself stays unreadable to the system role (private governance), so this
+ * returns identities only. It admits nothing: the run routine re-reads plan, approval, window, policy and holds each time.
+ * A plan whose content cannot be read is returned with null identities, so the job reports it instead of skipping it.
+ * A plan whose window closed is returned as lapsed for every approved run that left no receipt, until a newer plan is
+ * adopted: otherwise a scheduler that was down for the whole window would come back to an empty list and report success.
+ */
+export const SCHEDULED_INBOUND_DUE_SQL = `CREATE FUNCTION public.${SCHEDULED_INBOUND_DUE_FUNCTION}()
+RETURNS TABLE(organization_id uuid, source_id uuid, policy_version_id uuid, run_id uuid, expires_at timestamptz, lapsed boolean)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $due$
+DECLARE
+  ${scopeVariables(auditScope)}
+  entry jsonb;
+  receipt_id uuid;
+  prior_scope text := coalesce(current_setting('ue.inbound_expiry_due',true),'');
+  plan record;
+  plan_start timestamptz;
+  plan_end timestamptz;
+  entries jsonb;
+BEGIN
+  IF current_setting('role',true) IS DISTINCT FROM 'union_eyes_system'
+    OR nullif(current_setting('app.current_org_id',true),'') IS NOT NULL
+    OR nullif(current_setting('app.current_user_id',true),'') IS NOT NULL THEN
+    RAISE EXCEPTION 'UE_INBOUND_EXPIRY_CALLER_DENIED' USING ERRCODE='42501';
+  END IF;
+  PERFORM set_config('ue.inbound_expiry_due','on',true);
+  FOR plan IN SELECT DISTINCT ON (v.organization_id) v.organization_id AS org, v.content
+    FROM public.ue_governance_instrument_versions v
+    WHERE v.instrument_kind='policy' AND v.instrument_key='retention-execution-plan' AND v.approved_at IS NOT NULL
+    ORDER BY v.organization_id, v.version DESC
+  LOOP
+    BEGIN
+      plan_start := (plan.content->>'notBefore')::timestamptz;
+      plan_end := (plan.content->>'expiresAt')::timestamptz;
+      SELECT jsonb_agg(jsonb_build_object('s',(e->>'sourceId')::uuid,'p',(e->>'policyVersionId')::uuid,'r',(e->>'runId')::uuid)) INTO entries
+        FROM jsonb_array_elements(plan.content->'entries') e;
+      IF plan_start IS NULL OR plan_end IS NULL OR entries IS NULL
+        OR jsonb_path_exists(entries,'$[*].* ? (@ == null)') THEN RAISE data_exception; END IF;
+    EXCEPTION WHEN data_exception THEN
+      RETURN QUERY SELECT plan.org,NULL::uuid,NULL::uuid,NULL::uuid,NULL::timestamptz,false;
+      CONTINUE;
+    END;
+    IF clock_timestamp()>=plan_start AND clock_timestamp()<plan_end THEN
+      RETURN QUERY SELECT plan.org,(e->>'s')::uuid,(e->>'p')::uuid,(e->>'r')::uuid,plan_end,false FROM jsonb_array_elements(entries) e;
+    ELSIF clock_timestamp()>=plan_end THEN
+      FOR entry IN SELECT e FROM jsonb_array_elements(entries) e LOOP
+        receipt_id := public.ue_scheduled_inbound_receipt_id(plan.org,(entry->>'s')::uuid,(entry->>'p')::uuid,(entry->>'r')::uuid);
+        PERFORM set_config('ue.inbound_expiry_org',plan.org::text,true);
+        PERFORM set_config('ue.inbound_expiry_receipt',receipt_id::text,true);
+        IF NOT EXISTS(SELECT 1 FROM public.ue_retention_dispositions d WHERE d.id=receipt_id) THEN
+          RETURN QUERY SELECT plan.org,(entry->>'s')::uuid,(entry->>'p')::uuid,(entry->>'r')::uuid,plan_end,true;
+        END IF;
+      END LOOP;
+      ${restoreScope(auditScope)}
+    END IF;
+  END LOOP;
+  PERFORM set_config('ue.inbound_expiry_due',prior_scope,true);
+END;
+$due$;`
 
 export const SCHEDULED_INBOUND_MACHINE_SQL = `CREATE FUNCTION public.ue_scheduled_inbound_machine_guard()
 RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $machine$
 BEGIN
   IF TG_RELID=to_regclass('public.audit_logs') THEN
     RAISE EXCEPTION 'UE_INBOUND_EXPIRY_AUDIT_APPEND_ONLY' USING ERRCODE='42501';
+  END IF;
+  -- Only the expiry itself needs the machine; the delivery guard already governs a row that has expired.
+  IF TG_RELID=to_regclass('public.ue_integration_inbound_deliveries') THEN
+    IF OLD.payload_expired_at IS NOT NULL THEN RETURN NEW; END IF;
   END IF;
   IF current_user<>'${SCHEDULED_INBOUND_OWNER}' OR current_setting('role',true) IS DISTINCT FROM 'union_eyes_system' THEN
     RAISE EXCEPTION 'UE_INBOUND_EXPIRY_MACHINE_REQUIRED' USING ERRCODE='42501';

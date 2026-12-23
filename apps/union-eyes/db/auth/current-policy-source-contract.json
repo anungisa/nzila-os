@@ -1,7 +1,7 @@
 {
   "version": "UE_COMPLETE_SOURCE_POLICIES_PG16/1",
   "postgresMajor": 16,
-  "sourceSha256": "bfbd423228e782fc71e520fcb5813745f8a414f7404d27e76efea91cd3887186",
+  "sourceSha256": "42a6291ec9d1217f0d162e2c06670885b7d474f69c559596cdb59463c7a24ffd",
   "schemaTypesSha256": "0740bb768056f786a09802a0bddcc29a5aff91cd88f8083f42b720cdc31fab4c",
   "policies": [
     {
@@ -1094,6 +1094,18 @@
         "nzila_auth_org_authority_reader"
       ],
       "using": "(((organization_id)::text = NULLIF(current_setting('ue.hsworkflow.audit_org'::text, true), ''::text)) AND ((resource_id)::text = NULLIF(current_setting('ue.hsworkflow.audit_id'::text, true), ''::text)) AND ((resource_type)::text = NULLIF(current_setting('ue.hsworkflow.audit_type'::text, true), ''::text)) AND ((resource_type)::text = ANY ((ARRAY['ue_hs_committee_case_contexts'::character varying, 'ue_hs_intake_followups'::character varying])::text[])))",
+      "check": null
+    },
+    {
+      "schema": "public",
+      "table": "audit_logs",
+      "name": "ue_inbound_expiry_audit_read",
+      "command": "r",
+      "permissive": true,
+      "roles": [
+        "ue_inbound_expiry_owner"
+      ],
+      "using": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (id = (NULLIF(current_setting('ue.inbound_expiry_receipt'::text, true), ''::text))::uuid) AND ((resource_id)::text = (id)::text) AND ((resource_type)::text = 'ue_retention_dispositions'::text) AND ((action)::text = 'retention.inbound.scheduled'::text) AND (user_id IS NULL))",
       "check": null
     },
     {
@@ -22652,6 +22664,18 @@
     {
       "schema": "public",
       "table": "ue_authority_approval_decisions",
+      "name": "ue_inbound_expiry_plan_decisions",
+      "command": "r",
+      "permissive": true,
+      "roles": [
+        "ue_inbound_expiry_owner"
+      ],
+      "using": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (EXISTS ( SELECT 1\n   FROM ue_authority_approval_requests q\n  WHERE ((q.organization_id = ue_authority_approval_decisions.organization_id) AND (q.id = ue_authority_approval_decisions.approval_request_id)))))",
+      "check": null
+    },
+    {
+      "schema": "public",
+      "table": "ue_authority_approval_decisions",
       "name": "ue_instrument_approval_reader",
       "command": "r",
       "permissive": true,
@@ -22839,6 +22863,18 @@
         "ue_external_read_reader"
       ],
       "using": "((organization_id)::text = NULLIF(current_setting('ue.external_read_org'::text, true), ''::text))",
+      "check": null
+    },
+    {
+      "schema": "public",
+      "table": "ue_authority_approval_requests",
+      "name": "ue_inbound_expiry_plan_requests",
+      "command": "r",
+      "permissive": true,
+      "roles": [
+        "ue_inbound_expiry_owner"
+      ],
+      "using": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (subject_type = 'instrument_version'::text) AND (EXISTS ( SELECT 1\n   FROM ue_governance_instrument_versions v\n  WHERE ((v.organization_id = ue_authority_approval_requests.organization_id) AND (v.id = ue_authority_approval_requests.subject_id) AND (v.approval_request_id = ue_authority_approval_requests.id) AND (v.instrument_kind = 'policy'::text) AND (v.instrument_key = 'retention-execution-plan'::text) AND (v.approved_at IS NOT NULL)))))",
       "check": null
     },
     {
@@ -25496,6 +25532,30 @@
     {
       "schema": "public",
       "table": "ue_governance_instrument_versions",
+      "name": "ue_inbound_expiry_due",
+      "command": "r",
+      "permissive": true,
+      "roles": [
+        "ue_inbound_expiry_owner"
+      ],
+      "using": "((current_setting('ue.inbound_expiry_due'::text, true) = 'on'::text) AND (instrument_kind = 'policy'::text) AND (instrument_key = 'retention-execution-plan'::text) AND (approved_at IS NOT NULL))",
+      "check": null
+    },
+    {
+      "schema": "public",
+      "table": "ue_governance_instrument_versions",
+      "name": "ue_inbound_expiry_policy",
+      "command": "r",
+      "permissive": true,
+      "roles": [
+        "ue_inbound_expiry_owner"
+      ],
+      "using": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (instrument_kind = 'policy'::text) AND (instrument_key = ANY (ARRAY['retention'::text, 'retention-execution-plan'::text])) AND (approved_at IS NOT NULL))",
+      "check": null
+    },
+    {
+      "schema": "public",
+      "table": "ue_governance_instrument_versions",
       "name": "ue_instrument_approval_reader",
       "command": "r",
       "permissive": true,
@@ -27188,6 +27248,30 @@
     {
       "schema": "public",
       "table": "ue_integration_inbound_deliveries",
+      "name": "ue_inbound_expiry_rows",
+      "command": "r",
+      "permissive": true,
+      "roles": [
+        "ue_inbound_expiry_owner"
+      ],
+      "using": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (source_id = (NULLIF(current_setting('ue.inbound_expiry_source'::text, true), ''::text))::uuid))",
+      "check": null
+    },
+    {
+      "schema": "public",
+      "table": "ue_integration_inbound_deliveries",
+      "name": "ue_inbound_expiry_write",
+      "command": "w",
+      "permissive": true,
+      "roles": [
+        "ue_inbound_expiry_owner"
+      ],
+      "using": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (source_id = (NULLIF(current_setting('ue.inbound_expiry_source'::text, true), ''::text))::uuid) AND ((status)::text = 'executed'::text) AND (payload_expired_at IS NULL))",
+      "check": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (source_id = (NULLIF(current_setting('ue.inbound_expiry_source'::text, true), ''::text))::uuid) AND ((status)::text = 'executed'::text) AND (payload_expired_at IS NOT NULL) AND (payload_expired_by = 'system:retention-inbound'::text))"
+    },
+    {
+      "schema": "public",
+      "table": "ue_integration_inbound_deliveries",
       "name": "ue_v2_select",
       "command": "r",
       "permissive": true,
@@ -27735,6 +27819,18 @@
         "nzila_auth_exit_closure_executor"
       ],
       "using": "((organization_id)::text = NULLIF(current_setting('ue.exit_closure_org'::text, true), ''::text))",
+      "check": null
+    },
+    {
+      "schema": "public",
+      "table": "ue_legal_holds",
+      "name": "ue_inbound_expiry_holds",
+      "command": "r",
+      "permissive": true,
+      "roles": [
+        "ue_inbound_expiry_owner"
+      ],
+      "using": "(organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid)",
       "check": null
     },
     {
@@ -28316,6 +28412,30 @@
     {
       "schema": "public",
       "table": "ue_retention_dispositions",
+      "name": "ue_inbound_expiry_receipt_read",
+      "command": "r",
+      "permissive": true,
+      "roles": [
+        "ue_inbound_expiry_owner"
+      ],
+      "using": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (id = (NULLIF(current_setting('ue.inbound_expiry_receipt'::text, true), ''::text))::uuid) AND ((data_class)::text = 'inbound_payload'::text) AND (run_by = 'system:retention-inbound'::text))",
+      "check": null
+    },
+    {
+      "schema": "public",
+      "table": "ue_retention_dispositions",
+      "name": "ue_inbound_expiry_receipt_write",
+      "command": "a",
+      "permissive": true,
+      "roles": [
+        "ue_inbound_expiry_owner"
+      ],
+      "using": null,
+      "check": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (id = (NULLIF(current_setting('ue.inbound_expiry_receipt'::text, true), ''::text))::uuid) AND ((data_class)::text = 'inbound_payload'::text) AND (run_by = 'system:retention-inbound'::text) AND ((retain_days >= 180) AND (retain_days <= 36500)) AND ((eligible >= 0) AND (eligible <= 100)) AND (eligible = (disposed + held)) AND ((disposed = 0) OR (held = 0)))"
+    },
+    {
+      "schema": "public",
+      "table": "ue_retention_dispositions",
       "name": "ue_v2_insert",
       "command": "a",
       "permissive": true,
@@ -28814,8 +28934,8 @@
       "roles": [
         "union_eyes_runtime"
       ],
-      "using": "true",
-      "check": "true"
+      "using": "(organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid)",
+      "check": "(organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid)"
     },
     {
       "schema": "public",
@@ -28828,6 +28948,18 @@
       ],
       "using": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))",
       "check": "((organization_id = (NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid) AND (actor_user_id = NULLIF(current_setting('app.current_user_id'::text, true), ''::text)) AND user_management.auth_business_org_authorized(organization_id, NULL::text[]))"
+    },
+    {
+      "schema": "public",
+      "table": "ue_tenant_exit_lifecycle_events",
+      "name": "ue_v2_verified_business_session",
+      "command": "*",
+      "permissive": false,
+      "roles": [
+        "union_eyes_runtime"
+      ],
+      "using": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
+      "check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)"
     },
     {
       "schema": "public",

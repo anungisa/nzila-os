@@ -3,6 +3,7 @@ import { compileSsoProviderCurrentAuthoritySql, SSO_PROVIDER_CURRENT_CATALOG_QUE
 import { compileSsoSessionAuthoritySql, SSO_SESSION_AUTHORITY_CATALOG_QUERY, ssoSessionAuthorityViolations, SSO_SESSION_AUTHORITY_SCOPE } from './sso-session-authority'
 import { compileDocumentCopyCustodyAuthoritySql } from './document-copy-custody'
 import { DOCUMENT_COPY_CUSTODY_CATALOG_QUERY, DOCUMENT_COPY_PUBLIC_SCOPE, documentCopyCustodyViolations } from './document-copy-inspector'
+import { compileScheduledInboundExpirySql, scheduledInboundExpiryViolations, SCHEDULED_INBOUND_EXPIRY_CATALOG_QUERY, SCHEDULED_INBOUND_EXPIRY_POLICY_TABLES } from './scheduled-inbound-expiry-provisioning'
 import { compileRetentionPrimaryAuthoritySql, compileRetentionPrimaryForTables, inspectRetentionPrimaryForTables, RETENTION_PRIMARY_SCOPE, RETENTION_PRIMARY_CATALOG_QUERY, retentionPrimaryAuthorityViolations } from './retention-primary-disposition'
 import { compileAdoptedCriticalInstrumentSql, ADOPTED_CRITICAL_INSTRUMENT_CATALOG_QUERY, adoptedCriticalInstrumentViolations } from './adopted-critical-instrument-authority'
 import { exitCatalogueColumns } from './institution-exit-composition'
@@ -128,6 +129,7 @@ export const SECURITY_COMPANIONS: readonly SecurityCompanion[] = [
   {id:'external-packet',source:source('external-packet-companion'),kind:'FUNCTIONS',compile:compileExternalPacketCurrentInstallationSql,catalogQuery:externalPacketCatalogueQuery(),inspect:async(rows,context)=>externalPacketCompanionViolations(rows,await scopeCompleteCompanionSourceContext(context?.completeSource,COMPLETE_EXTERNAL_PACKET_SCOPE)),requiredTables:['ue_external_packet_requests','ue_external_packet_events'],policyTables:COMPLETE_EXTERNAL_PACKET_SCOPE},
   {id:'catalog-installed-profile',source:CATALOG_INSTALLED_PROFILE_SOURCE_PATH,kind:'FUNCTIONS',compile:compileCatalogInstalledProfileSql,catalogQuery:CATALOG_INSTALLED_PROFILE_CATALOG_QUERY,inspect:catalogInstalledProfileViolations},
   {id:'canonical-audit-hash-head',source:source('canonical-audit-head-authority'),kind:'FUNCTIONS',compile:compileCanonicalAuditFamilySql,catalogQuery:CANONICAL_AUDIT_FAMILY_CATALOG_QUERY,inspect:canonicalAuditFamilyViolations,requiredTables:['audit_logs'],policyTables:['public.audit_logs']},
+  {id:'scheduled-inbound-expiry',source:source('scheduled-inbound-expiry-provisioning'),kind:'FUNCTIONS',compile:compileScheduledInboundExpirySql,catalogQuery:SCHEDULED_INBOUND_EXPIRY_CATALOG_QUERY,inspect:scheduledInboundExpiryViolations,requiredTables:SCHEDULED_INBOUND_EXPIRY_POLICY_TABLES.map(table=>table.slice(7)),policyTables:SCHEDULED_INBOUND_EXPIRY_POLICY_TABLES},
 ]
 export function registeredSecurityCompanions(tables?: readonly SecurityCompanionSourceTable[]): readonly SecurityCompanion[] {
   const exitColumns = tables && exitCatalogueColumns(tables)

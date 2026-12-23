@@ -171,10 +171,10 @@ it('preserves every existing fixed producer forward and rollback byte without a 
   expect(renderFollowonSource(producer,direction)).toBe(readFileSync(path.join(ROOT,`apps/union-eyes/db/migrations-platform/${producer.name}${suffix}`),'utf8'))
  }
  // The actual admitted ancestor plan supplies0142, without patching its
- // tables or guessing target geometry. All32 output bytes remain unchanged.
+ // tables or guessing target geometry. Every output byte is regenerated from it.
  const actualPlan = JSON.parse(readFileSync(path.join(ROOT, CANONICAL_CREATION_PLAN_PATH), 'utf8')) as V2Plan
  const actualProgrammes = followonSourceProgrammes(actualPlan)
- expect(actualProgrammes).toHaveLength(16)
+ expect(actualProgrammes).toHaveLength(17)
  for(const producer of actualProgrammes)for(const [suffix,direction]of [['.sql','forward'],['.rollback.sql','rollback']]as const){
   expect(renderFollowonSource(producer,direction)).toBe(readFileSync(path.join(ROOT,`apps/union-eyes/db/migrations-platform/${producer.name}${suffix}`),'utf8'))
  }

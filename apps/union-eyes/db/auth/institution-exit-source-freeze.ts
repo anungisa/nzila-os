@@ -75,7 +75,9 @@ BEGIN
  -- lock. A NULL-to-owned ancestor move needs the same gate, so global rows
  -- remain writable without allowing an unfenced transition into an org.
  IF(TG_OP<>'DELETE' AND row_org IS NULL) OR(TG_OP<>'INSERT' AND old_org IS NULL) THEN PERFORM pg_advisory_xact_lock(hashtextextended('ue.exit.freeze.unattributed',0));END IF;
- PERFORM pg_advisory_xact_lock(hashtextextended('ue.exit.freeze.org:'||value::text,0)) FROM unnest(row_orgs) value ORDER BY value;
+ -- Ordinary writers share the org lock and only exclude freeze begin. An owner move keeps it exclusively in both orgs.
+ IF TG_OP='UPDATE' AND row_org IS DISTINCT FROM old_org THEN PERFORM pg_advisory_xact_lock(hashtextextended('ue.exit.freeze.org:'||value::text,0)) FROM unnest(row_orgs) value ORDER BY value;
+ ELSE PERFORM pg_advisory_xact_lock_shared(hashtextextended('ue.exit.freeze.org:'||value::text,0)) FROM unnest(row_orgs) value ORDER BY value;END IF;
  -- VOLATILE READ COMMITTED SPI queries obtain current snapshots after waiting.
  -- Never add a newly discovered org lock out of order; retry the entire DML.
  PERFORM set_config('ue.exit_catalogue_relation',source_identity,true);PERFORM set_config('ue.exit_freeze_lookup','true',true);

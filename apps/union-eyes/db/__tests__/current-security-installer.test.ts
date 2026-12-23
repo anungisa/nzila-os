@@ -713,7 +713,7 @@ describe('UE case-reader public namespace is an explicit bounded source dependen
       expect(usage).toHaveLength(1)
       expect([...finalPrivileges]).toEqual(['usage'])
     }
-    expect(commonReaders.sort()).toEqual(['canonical-audit-hash-head', 'case-assignee', 'case-domain', 'conversation-assignee', 'formal-person-identity', 'packet-receipt', 'queued-case-mail', 'survey-anonymity'])
+    expect(commonReaders.sort()).toEqual(['canonical-audit-hash-head', 'case-assignee', 'case-domain', 'conversation-assignee', 'formal-person-identity', 'instrument-current-approval', 'packet-receipt', 'private-governance', 'proof-recovery-authority', 'queued-case-mail', 'survey-anonymity', 'tenant-exit-current', 'trusteeship-current-approval'])
   })
 
   it.each([
