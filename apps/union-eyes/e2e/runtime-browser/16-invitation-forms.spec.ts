@@ -40,8 +40,9 @@ for(const locale of ['en-CA','fr-CA'] as const)test(`invitation forms to first s
  const guest=await browser.newContext({baseURL:base.origin,locale,viewport:page.viewportSize()??undefined}),memberPage=await guest.newPage()
  let caseId:string|undefined
  try{
-  await registerOptionalCookieRejection(memberPage)
   await memberPage.goto(`/${locale}/invite/accept?${new URLSearchParams({token:invitationToken})}`)
+  // A first visit answers the privacy notice before the form: it holds the keyboard, and closing it moves the focus.
+  const refuse=memberPage.getByRole('button',{name:/^(Reject All|Tout refuser)$/});await refuse.click();await expect(refuse).toBeHidden()
   await expect(memberPage.getByRole('heading',{name:invitationCopy[locale].title,exact:true})).toBeVisible()
   expect(new URL(memberPage.url()).pathname).toBe('/invite/accept');expect(new URL(memberPage.url()).searchParams.get('locale')).toBe(locale)
   await memberPage.locator('#firstName').fill('Synthetic');await memberPage.locator('#lastName').fill('InvitedMember')

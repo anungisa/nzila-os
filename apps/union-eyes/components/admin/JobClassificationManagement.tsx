@@ -189,7 +189,7 @@ export default function JobClassificationManagement({
       <Card>
         <CardHeader>
           <CardTitle>{tx('classifications')}</CardTitle>
-          <CardDescription>{loadError ? tx('classificationsCouldNotBeLoaded') : `${classifications.length} total records`}</CardDescription>
+          <CardDescription>{loadError ? tx('classificationsCouldNotBeLoaded') : tx('countTotalRecords', { count: classifications.length })}</CardDescription>
         </CardHeader>
         <CardContent>
           {loading ? (

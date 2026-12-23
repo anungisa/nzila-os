@@ -81,30 +81,9 @@ import {
   type WorksiteRow,
 } from "./structure-data";
 
-const COMMITTEE_TYPES: Record<string, string> = {
-  bargaining: "Bargaining",
-  grievance: "Grievance",
-  health_safety: "Health & Safety",
-  political_action: "Political Action",
-  equity: "Equity",
-  education: "Education",
-  organizing: "Organizing",
-  steward: "Steward",
-  executive: "Executive",
-  finance: "Finance",
-  communications: "Communications",
-  social: "Social",
-  pension_benefits: "Pension & Benefits",
-  other: "Other",
-};
+const COMMITTEE_TYPE_CODES = ["bargaining", "grievance", "health_safety", "political_action", "equity", "education", "organizing", "steward", "executive", "finance", "communications", "social", "pension_benefits", "other"];
 
-const COMMITTEE_TYPE_CODES = Object.keys(COMMITTEE_TYPES);
-
-const COMMITTEE_STATUSES: Record<string, string> = {
-  active: "Active",
-  inactive: "Inactive",
-  archived: "Archived",
-};
+const COMMITTEE_STATUS_CODES = ["active", "inactive", "archived"];
 
 const STATUS_COLORS: Record<string, string> = {
   active: "bg-green-500",
@@ -116,23 +95,32 @@ const labelOf = (labels: Record<string, string>, code: string) => labels[code] ?
 
 /** The statuses to choose from, plus the stored one when it is none of them (the column is free text, so a record can hold another). */
 function statusChoices(current: string): string[] {
-  const known = Object.keys(COMMITTEE_STATUSES);
+  const known = COMMITTEE_STATUS_CODES;
   return current === "" || known.includes(current) ? known : [...known, current];
 }
 
 // Counts are text in the form so that a blank field is blank, not zero.
-const wholeNumber = z.string().regex(/^\d{0,9}$/, "Enter a whole number");
+const wholeNumber = (message: string) => z.string().regex(/^\d{0,9}$/, message);
 const atLeastOne = (value: string) => value === "" || Number(value) >= 1;
 
 // Only what the form edits and /api/committees takes from a steward. The chair and the secretary are people, set where people are chosen.
-const formSchema = z.object({
-  name: z.string().trim().min(1, "Name is required").max(255),
-  committeeType: z.string().refine((code) => COMMITTEE_TYPE_CODES.includes(code), "Select a committee type"),
-  status: z.string().min(1, "Select a status"),
+interface FormMessages {
+  wholeNumber: string;
+  nameRequired: string;
+  typeRequired: string;
+  statusRequired: string;
+  emailInvalid: string;
+  atLeastOne: string;
+}
+
+const formSchemaWith = (message: FormMessages) => z.object({
+  name: z.string().trim().min(1, message.nameRequired).max(255),
+  committeeType: z.string().refine((code) => COMMITTEE_TYPE_CODES.includes(code), message.typeRequired),
+  status: z.string().min(1, message.statusRequired),
   contactEmail: z
     .string()
     .max(255)
-    .refine((value) => value === "" || z.email().safeParse(value).success, "Enter a valid email address"),
+    .refine((value) => value === "" || z.email().safeParse(value).success, message.emailInvalid),
   isOrganizationWide: z.boolean(),
   unitId: z.string(),
   worksiteId: z.string(),
@@ -140,17 +128,17 @@ const formSchema = z.object({
   meetingDay: z.string().max(50),
   meetingTime: z.string().max(50),
   meetingLocation: z.string(),
-  maxMembers: wholeNumber.refine(atLeastOne, "Must be at least 1"),
-  currentMemberCount: wholeNumber,
+  maxMembers: wholeNumber(message.wholeNumber).refine(atLeastOne, message.atLeastOne),
+  currentMemberCount: wholeNumber(message.wholeNumber),
   requiresAppointment: z.boolean(),
   requiresElection: z.boolean(),
-  termLength: wholeNumber.refine(atLeastOne, "Must be at least 1"),
+  termLength: wholeNumber(message.wholeNumber).refine(atLeastOne, message.atLeastOne),
   mandate: z.string(),
   description: z.string(),
   notes: z.string(),
 });
 
-type CommitteeFormValues = z.infer<typeof formSchema>;
+type CommitteeFormValues = z.infer<ReturnType<typeof formSchemaWith>>;
 
 const EMPTY_FORM: CommitteeFormValues = {
   name: "",
@@ -241,6 +229,27 @@ export function CommitteeManagement({
   readOnly = false,
 }: CommitteeManagementProps) {
   const tx = useTranslations('screens.committeeManagement');
+  const committeeTypes: Record<string, string> = {
+    bargaining: tx('bargaining'),
+    grievance: tx('grievance'),
+    health_safety: tx('healthSafety'),
+    political_action: tx('politicalAction'),
+    equity: tx('equity'),
+    education: tx('education'),
+    organizing: tx('organizing'),
+    steward: tx('steward'),
+    executive: tx('executive'),
+    finance: tx('finance'),
+    communications: tx('communications'),
+    social: tx('social'),
+    pension_benefits: tx('pensionBenefits'),
+    other: tx('other'),
+  };
+  const committeeStatuses: Record<string, string> = {
+    active: tx('active'),
+    inactive: tx('inactive'),
+    archived: tx('archived'),
+  };
   const [committees, setCommittees] = useState<CommitteeRow[]>([]);
   const [units, setUnits] = useState<UnitRow[]>([]);
   const [worksites, setWorksites] = useState<WorksiteRow[]>([]);
@@ -257,7 +266,14 @@ export function CommitteeManagement({
   const locale = useLocale();
 
   const form = useForm<CommitteeFormValues>({
-    resolver: zodResolver(formSchema),
+    resolver: zodResolver(formSchemaWith({
+      wholeNumber: tx('enterAWholeNumber'),
+      nameRequired: tx('nameIsRequired'),
+      typeRequired: tx('selectACommitteeType'),
+      statusRequired: tx('selectAStatus'),
+      emailInvalid: tx('enterAValidEmailAddress'),
+      atLeastOne: tx('mustBeAtLeast1'),
+    })),
     defaultValues: EMPTY_FORM,
   });
   const isOrganizationWide = useWatch({ control: form.control, name: "isOrganizationWide" });
@@ -280,14 +296,14 @@ export function CommitteeManagement({
         setCommittees([]);
         setUnits([]);
         setWorksites([]);
-        setLoadError(failureText(error, "Unknown error"));
+        setLoadError(failureText(error, tx('unknownError')));
         setLoading(false);
       },
     );
     return () => {
       current = false;
     };
-  }, [organizationId, reloadKey]);
+  }, [organizationId, reloadKey, tx]);
 
   const reload = () => {
     setLoading(true);
@@ -313,7 +329,7 @@ export function CommitteeManagement({
       const response = await fetch(`/api/committees/${encodeURIComponent(committee.id)}`, {
         method: "DELETE",
       });
-      if (!response.ok) throw new Error(await readApiError(response, "Failed to archive committee"));
+      if (!response.ok) throw new Error(await readApiError(response, tx('failedToArchiveCommittee')));
 
       toast({
         title: tx('success'),
@@ -325,7 +341,7 @@ export function CommitteeManagement({
     } catch (error) {
       toast({
         title: tx('error'),
-        description: failureText(error, "Failed to archive committee"),
+        description: failureText(error, tx('failedToArchiveCommittee')),
         variant: "destructive",
       });
     }
@@ -341,11 +357,11 @@ export function CommitteeManagement({
           body: JSON.stringify(toCommitteePayload(values, editingCommittee !== null)),
         },
       );
-      if (!response.ok) throw new Error(await readApiError(response, "Failed to save committee"));
+      if (!response.ok) throw new Error(await readApiError(response, tx('failedToSaveCommittee')));
 
       toast({
         title: tx('success'),
-        description: tx('committeeCreatedSuccessfully', { created: editingCommittee ? "updated" : "created" }),
+        description: editingCommittee ? tx('committeeUpdatedSuccessfully') : tx('committeeCreatedSuccessfully'),
       });
 
       setDialogOpen(false);
@@ -354,7 +370,7 @@ export function CommitteeManagement({
     } catch (error) {
       toast({
         title: tx('error'),
-        description: failureText(error, "Failed to save committee"),
+        description: failureText(error, tx('failedToSaveCommittee')),
         variant: "destructive",
       });
     }
@@ -367,7 +383,7 @@ export function CommitteeManagement({
 
   const scopeOf = (committee: CommitteeRow) =>
     committee.isOrganizationWide
-      ? "Organization-wide"
+      ? tx('organizationWide')
       : [unitNameOf(committee), worksiteNameOf(committee)].filter(Boolean).join(" / ") || "—";
 
   // Archiving keeps the committee with status "archived", so it leaves this working list.
@@ -377,7 +393,7 @@ export function CommitteeManagement({
       committee.status !== "archived" &&
       (committee.name.toLowerCase().includes(query) ||
         committee.committeeType.toLowerCase().includes(query) ||
-        labelOf(COMMITTEE_TYPES, committee.committeeType).toLowerCase().includes(query))
+        labelOf(committeeTypes, committee.committeeType).toLowerCase().includes(query))
   );
 
   const openWorkspace = (committee: CommitteeRow) => router.push(`/${locale}/dashboard/committees/${committee.id}`);
@@ -452,7 +468,7 @@ export function CommitteeManagement({
                       {committee.name}
                     </TableCell>
                     <TableCell>
-                      {labelOf(COMMITTEE_TYPES, committee.committeeType)}
+                      {labelOf(committeeTypes, committee.committeeType)}
                     </TableCell>
                     <TableCell>{scopeOf(committee)}</TableCell>
                     <TableCell>
@@ -468,7 +484,7 @@ export function CommitteeManagement({
                         variant="outline"
                         className={`${STATUS_COLORS[committee.status] ?? "bg-gray-500"} text-white`}
                       >
-                        {labelOf(COMMITTEE_STATUSES, committee.status)}
+                        {labelOf(committeeStatuses, committee.status)}
                       </Badge>
                     </TableCell>
                     {!readOnly && (
@@ -553,7 +569,7 @@ export function CommitteeManagement({
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {Object.entries(COMMITTEE_TYPES).map(([code, label]) => (
+                            {Object.entries(committeeTypes).map(([code, label]) => (
                               <SelectItem key={code} value={code}>
                                 {label}
                               </SelectItem>
@@ -580,7 +596,7 @@ export function CommitteeManagement({
                           <SelectContent>
                             {statusChoices(field.value).map((code) => (
                               <SelectItem key={code} value={code}>
-                                {labelOf(COMMITTEE_STATUSES, code)}
+                                {labelOf(committeeStatuses, code)}
                               </SelectItem>
                             ))}
                           </SelectContent>

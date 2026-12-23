@@ -35,10 +35,10 @@ import { buildLocaleAlternates } from '@/lib/marketing-seo';
 
 export async function generateMetadata({params}: {params: Promise<{locale: string}>}) {
   const {locale} = await params;
+  const tx = await getTranslations({ locale, namespace: 'screens.memberPortalPage' });
   return {
-    title: 'Member Intake & Follow-up | UnionEyes',
-    description:
-      'Member-facing intake submission and lightweight case follow-up, while union representatives manage the full UnionEyes workflow.',
+    title: tx('metaTitle'),
+    description: tx('metaDescription'),
     alternates: buildLocaleAlternates(locale, '/features/member-portal'),
   };
 }

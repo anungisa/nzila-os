@@ -369,7 +369,7 @@ export function CognitionGraphViz({ graph, highlightedPathIndex = null, overlay 
           <p className="text-xs text-slate-500">
             {selectedNode.isSingleSource
               ? tScreen('thisKnowledgeAreaHasSingleSource')
-              : `This knowledge area has ${selectedNode.frequency} coverage instances across interviews.`}
+              : tScreen('thisKnowledgeAreaHasCount', { count: selectedNode.frequency })}
           </p>
         </div>
       )}

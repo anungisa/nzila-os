@@ -66,13 +66,6 @@ const RISK_STYLES: Record<string, { bg: string; text: string; border: string; ba
   },
 };
 
-const RISK_LABELS: Record<string, string> = {
-  critical: 'Critical — single source',
-  high: 'High concentration',
-  medium: 'Moderate coverage',
-  low: 'Well distributed',
-};
-
 const CATEGORY_ICONS: Record<string, string> = {
   system: '⚙',
   vendor: '🤝',
@@ -88,6 +81,12 @@ function DomainCard({ domain, isExpanded, onToggle }: {
   onToggle: () => void;
 }) {
   const tx = useTranslations('screens.expertiseMap');
+  const riskLabels: Record<string, string> = {
+    critical: tx('criticalSingleSource'),
+    high: tx('highConcentration'),
+    medium: tx('moderateCoverage'),
+    low: tx('wellDistributed'),
+  };
   const styles = RISK_STYLES[domain.coverageConcentrationLevel] ?? RISK_STYLES.low;
 
   return (
@@ -104,7 +103,7 @@ function DomainCard({ domain, isExpanded, onToggle }: {
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className={`text-sm font-medium ${styles.text} truncate`}>{domain.domain}</span>
             <span className={`rounded px-1.5 py-0.5 text-xs font-medium flex-shrink-0 ${styles.badge}`}>
-              {RISK_LABELS[domain.coverageConcentrationLevel]}
+              {riskLabels[domain.coverageConcentrationLevel]}
             </span>
           </div>
 
@@ -215,10 +214,10 @@ export function ExpertiseMap({ initialData }: { initialData?: ExpertiseMapData }
       {/* Summary bar */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { label: 'Total domains', value: data.domains.length, color: '' },
-          { label: 'Single-source', value: data.singleSourceDomains.length, color: 'text-red-600' },
-          { label: 'Well covered', value: data.wellCoveredDomains.length, color: 'text-green-600' },
-          { label: 'Published interviews', value: data.totalPublishedInterviews, color: '' },
+          { label: tx('totalDomains'), value: data.domains.length, color: '' },
+          { label: tx('singleSource'), value: data.singleSourceDomains.length, color: 'text-red-600' },
+          { label: tx('wellCovered'), value: data.wellCoveredDomains.length, color: 'text-green-600' },
+          { label: tx('publishedInterviews'), value: data.totalPublishedInterviews, color: '' },
         ].map(({ label, value, color }) => (
           <div key={label} className="rounded-md border bg-card p-3 text-center">
             <p className={`text-xl font-bold tabular-nums ${color}`}>{value}</p>

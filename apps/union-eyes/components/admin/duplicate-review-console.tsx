@@ -92,16 +92,16 @@ export default function DuplicateReviewConsole() {
       const params = new URLSearchParams();
       if (statusFilter) params.set("status", statusFilter);
       const res = await fetch(`/api/admin/duplicates?${params.toString()}`);
-      if (!res.ok) throw new Error(await readApiError(res, "The duplicate groups could not be loaded."));
+      if (!res.ok) throw new Error(await readApiError(res, tx('theDuplicateGroupsCouldNot')));
       // The route's own { groups, total } is what the framework wraps as { success, data, timestamp }.
       setData(envelopeData(await res.json()) as unknown as DuplicatesResponse);
     } catch (error) {
       setData(null);
-      setProblem(error instanceof Error ? error.message : "The duplicate groups could not be loaded.");
+      setProblem(error instanceof Error ? error.message : tx('theDuplicateGroupsCouldNot'));
     } finally {
       setLoading(false);
     }
-  }, [statusFilter]);
+  }, [statusFilter, tx]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -115,12 +115,12 @@ export default function DuplicateReviewConsole() {
         body: JSON.stringify({ group_id: groupId, action }),
       });
       if (!res.ok) {
-        setProblem(await readApiError(res, "The change could not be saved."));
+        setProblem(await readApiError(res, tx('theChangeCouldNotBe')));
         return;
       }
       await fetchData();
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : "The change could not be saved.");
+      setProblem(error instanceof Error ? error.message : tx('theChangeCouldNotBe'));
     } finally {
       setActionLoading(null);
     }

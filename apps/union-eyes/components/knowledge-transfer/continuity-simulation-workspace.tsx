@@ -122,9 +122,9 @@ export function ContinuitySimulationWorkspace() {
       setGovernanceLoading(true);
       setGovernanceError(null);
       const res = await fetch('/api/exit-interviews/cascade-analysis');
-      if (!res.ok) throw new Error(await failureMessage(res, 'Failed to load governance data'));
+      if (!res.ok) throw new Error(await failureMessage(res, tx('failedToLoadGovernanceData')));
       const json = (await res.json()) as Answer<GovernanceCascadeAnalysis>;
-      if (!json.data) throw new Error('Failed to load governance data');
+      if (!json.data) throw new Error(tx('failedToLoadGovernanceData'));
       setGovernanceData(toGovernanceImpact(json.data, propagationMap));
     } catch (error) {
       setGovernanceError(error instanceof Error ? error.message : tx('failedToLoadGovernanceData'));
@@ -143,9 +143,9 @@ export function ContinuitySimulationWorkspace() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ simulationType: preset.simulationType, affectedNodeIds: preset.affected(graph) }),
       });
-      if (!res.ok) throw new Error(await failureMessage(res, 'Failed to run simulation'));
+      if (!res.ok) throw new Error(await failureMessage(res, tx('failedToRunSimulation')));
       const json = (await res.json()) as Answer<ContinuitySimulationResult>;
-      if (!json.data) throw new Error('Failed to run simulation');
+      if (!json.data) throw new Error(tx('failedToRunSimulation'));
       setPlaybackData(toPlayback(json.data, preset.label));
     } catch (error) {
       setPlaybackError(error instanceof Error ? error.message : tx('failedToRunSimulation'));
@@ -158,7 +158,7 @@ export function ContinuitySimulationWorkspace() {
     if (mitigationData || !graph) return;
     const scenarios: MitigationScenario[] = mitigationScenarios(graph);
     if (scenarios.length === 0) {
-      setMitigationNote('No single-source or governance knowledge is recorded, so there is nothing to aim a mitigation at.');
+      setMitigationNote(tx('noSingleSourceOrGovernance'));
       return;
     }
     try {
@@ -169,16 +169,16 @@ export function ContinuitySimulationWorkspace() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ scenarios }),
       });
-      if (!res.ok) throw new Error(await failureMessage(res, 'Failed to load mitigation comparison'));
+      if (!res.ok) throw new Error(await failureMessage(res, tx('failedToLoadMitigationComparison')));
       const json = (await res.json()) as Answer<MitigationComparison>;
-      if (!json.data) throw new Error('Failed to load mitigation comparison');
+      if (!json.data) throw new Error(tx('failedToLoadMitigationComparison'));
       setMitigationData(toMitigationView(json.data, scenarios));
     } catch (error) {
-      setMitigationNote(error instanceof Error ? error.message : 'Failed to load mitigation comparison');
+      setMitigationNote(error instanceof Error ? error.message : tx('failedToLoadMitigationComparison'));
     } finally {
       setMitigationLoading(false);
     }
-  }, [mitigationData, graph]);
+  }, [mitigationData, graph, tx]);
 
   useEffect(() => {
     fetchPropagation();
@@ -194,10 +194,17 @@ export function ContinuitySimulationWorkspace() {
   }, [activeTab, fetchGovernance, fetchMitigationComparison]);
 
   const tabs: Array<{ id: WorkspaceTab; label: string }> = [
-    { id: 'graph', label: 'Dependency Graph' },
-    { id: 'playback', label: 'Propagation Playback' },
-    { id: 'governance', label: 'Governance Impact' },
-    { id: 'comparison', label: 'Mitigation Comparison' },
+    { id: 'graph', label: tx('dependencyGraph') },
+    { id: 'playback', label: tx('propagationPlayback') },
+    { id: 'governance', label: tx('governanceImpact') },
+    { id: 'comparison', label: tx('mitigationComparison') },
+  ];
+
+  const overlays: Array<{ id: OverlayMode; label: string }> = [
+    { id: 'risk', label: tx('risk') },
+    { id: 'governance', label: tx('governance') },
+    { id: 'propagation', label: tx('propagation') },
+    { id: 'none', label: tx('type') },
   ];
 
   const unavailablePresets = graph ? SIMULATION_PRESETS.filter((preset) => preset.affected(graph).length === 0) : [];
@@ -234,7 +241,7 @@ export function ContinuitySimulationWorkspace() {
         <div className="space-y-4">
           <div className="flex items-center gap-2">
             <span className="text-xs text-slate-500">{tx('overlay')}</span>
-            {(['risk', 'governance', 'propagation', 'none'] as OverlayMode[]).map((m) => (
+            {overlays.map(({ id: m, label }) => (
               <button
                 key={m}
                 onClick={() => setOverlay(m)}
@@ -244,7 +251,7 @@ export function ContinuitySimulationWorkspace() {
                     : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
                 }`}
               >
-                {m === 'none' ? tx('type') : m.charAt(0).toUpperCase() + m.slice(1)}
+                {label}
               </button>
             ))}
           </div>

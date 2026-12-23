@@ -44,18 +44,18 @@ import * as z from 'zod';
 import { useToast } from '@/components/ui/use-toast';
 import { readApiError } from '@/lib/client/api-envelope';
 
-const kpiSchema = z.object({
-  name: z.string().min(1, 'Name is required'),
+const kpiSchemaWith = (message: { nameRequired: string; metricTypeRequired: string; dataSourceRequired: string }) => z.object({
+  name: z.string().min(1, message.nameRequired),
   description: z.string().optional(),
-  metricType: z.string().min(1, 'Metric type is required'),
-  dataSource: z.string().min(1, 'Data source is required'),
+  metricType: z.string().min(1, message.metricTypeRequired),
+  dataSource: z.string().min(1, message.dataSourceRequired),
   visualizationType: z.enum(['line', 'bar', 'pie', 'gauge', 'number']),
   targetValue: z.string().optional(),
   warningThreshold: z.string().optional(),
   criticalThreshold: z.string().optional()
 });
 
-type KPIFormValues = z.infer<typeof kpiSchema>;
+type KPIFormValues = z.infer<ReturnType<typeof kpiSchemaWith>>;
 
 interface KPIBuilderDialogProps {
   /** Called after a KPI was created, so the caller can read the list again. */
@@ -69,7 +69,11 @@ export function KPIBuilderDialog({ onCreated }: KPIBuilderDialogProps) {
   const { toast } = useToast();
 
   const form = useForm<KPIFormValues>({
-    resolver: zodResolver(kpiSchema),
+    resolver: zodResolver(kpiSchemaWith({
+      nameRequired: tx('nameIsRequired'),
+      metricTypeRequired: tx('metricTypeIsRequired'),
+      dataSourceRequired: tx('dataSourceIsRequired'),
+    })),
     defaultValues: {
       name: '',
       description: '',
@@ -104,7 +108,7 @@ export function KPIBuilderDialog({ onCreated }: KPIBuilderDialogProps) {
         })
       });
 
-      if (!response.ok) throw new Error(await readApiError(response, 'Failed to create KPI'));
+      if (!response.ok) throw new Error(await readApiError(response, tx('failedToCreateKpi')));
 
       toast({
         title: tx('kpiCreated'),

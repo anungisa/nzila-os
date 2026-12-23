@@ -15,7 +15,7 @@ import JobClassificationManagement from "@/components/admin/JobClassificationMan
 import { generateCSV, type CSVColumn } from "@/lib/csv-export";
 import { localizedExportColumns } from "@/lib/export-locale";
 import { useMembersConsoleData } from "@/lib/hooks/use-members-console-data";
-import { ApiShapeError, isRecord, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
+import { ApiShapeError, isRecord, readApiFailure, failureLanguage, userFailureText } from "@/lib/client/api-envelope";
 import {
   Select,
   SelectContent,
@@ -109,14 +109,14 @@ export default function MembersConsole() {
         if (!list) throw new ApiShapeError('no organization list');
         setOrganizations(list);
       } catch (error) {
-        setOrgsError(userFailureText(error, 'Organizations could not be loaded.', 'en'));
+        setOrgsError(userFailureText(error, tx('organizationsCouldNotBeLoaded'), failureLanguage(locale)));
       } finally {
         setIsLoadingOrgs(false);
       }
     };
 
     fetchOrganizations();
-  }, []);
+  }, [locale, tx]);
 
   const { stats, isLoadingStats, statsError, members, isLoadingMembers, membersError } =
     useMembersConsoleData(selectedOrg, organizations, isLoadingOrgs);

@@ -158,7 +158,7 @@ export default function BillingPage() {
         body: JSON.stringify(body),
       });
       if (!res.ok) {
-        throw new Error(await readApiError(res, 'Failed to save'));
+        throw new Error(await readApiError(res, tx('failedToSave')));
       }
       setAccount(readAccount(await res.json()));
       setEditing(false);
@@ -179,7 +179,7 @@ export default function BillingPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(createForm),
       });
-      if (!res.ok) throw new Error(await readApiError(res, 'Failed to create billing account'));
+      if (!res.ok) throw new Error(await readApiError(res, tx('failedToCreateBillingAccount')));
       setAccount(readAccount(await res.json()));
     } catch (err) {
       setError(err instanceof Error ? err.message : tx('error'));

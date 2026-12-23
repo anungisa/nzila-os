@@ -36,67 +36,13 @@ import { buildLocaleAlternates } from '@/lib/marketing-seo';
 
 export async function generateMetadata({params}: {params: Promise<{locale: string}>}) {
   const {locale} = await params;
+  const tx = await getTranslations({ locale, namespace: 'screens.aiWorkbenchPage' });
   return {
-    title: 'Intelligence | UnionEyes',
-    description:
-      'Research, analytics, reporting, and AI-assisted decision support for union teams that need better context before they act.',
+    title: `${tx('metaTitle')} | UnionEyes`,
+    description: tx('metaDescription'),
     alternates: buildLocaleAlternates(locale, '/features/ai-workbench'),
   };
 }
-
-const capabilities = [
-  {
-    icon: Search,
-    title: 'Precedent and pattern research',
-    description:
-      'Search similar matters, supporting materials, and recurring issues faster than manual review across disconnected records.',
-  },
-  {
-    icon: FileText,
-    title: 'CBA and document analysis',
-    description:
-      'Pull clauses, obligations, and key references into context so representatives do not lose time searching for the right language.',
-  },
-  {
-    icon: Brain,
-    title: 'AI-assisted decision support',
-    description:
-      'Optional AI helps summarize records, draft working notes, and surface useful signals without replacing human judgment.',
-  },
-  {
-    icon: Scale,
-    title: 'Case brief preparation',
-    description:
-      'Turn case history into structured briefings that are easier to review, discuss, and defend internally.',
-  },
-  {
-    icon: Eye,
-    title: 'Leadership reporting',
-    description:
-      'Executives and officers get the context behind trends, not just dashboards without explanation.',
-  },
-];
-
-const safeguards = [
-  {
-    icon: ToggleRight,
-    title: 'Human controlled',
-    description:
-      'Recommendations assist union representatives and officers. They do not decide outcomes for them.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Governed access',
-    description:
-      'Admins decide which intelligence capabilities are enabled and who can use them.',
-  },
-  {
-    icon: Scale,
-    title: 'Auditable use',
-    description:
-      'Research and generated support remain visible within the governed operating model instead of becoming opaque advice.',
-  },
-];
 
 export default async function LocaleAIWorkbenchPage({
   params,
@@ -104,6 +50,58 @@ export default async function LocaleAIWorkbenchPage({
   params: Promise<{ locale: string }>;
 }) {
   const tx = await getTranslations('screens.aiWorkbenchPage');
+  const capabilities = [
+    {
+      icon: Search,
+      title: tx('precedentAndPatternResearch'),
+      description:
+        tx('searchSimilarMattersSupportingMaterials'),
+    },
+    {
+      icon: FileText,
+      title: tx('cbaAndDocumentAnalysis'),
+      description:
+        tx('pullClausesObligationsAndKey'),
+    },
+    {
+      icon: Brain,
+      title: tx('aiAssistedDecisionSupport'),
+      description:
+        tx('optionalAiHelpsSummarizeRecords'),
+    },
+    {
+      icon: Scale,
+      title: tx('caseBriefPreparation'),
+      description:
+        tx('turnCaseHistoryIntoStructured'),
+    },
+    {
+      icon: Eye,
+      title: tx('leadershipReporting'),
+      description:
+        tx('executivesAndOfficersGetThe'),
+    },
+  ];
+  const safeguards = [
+    {
+      icon: ToggleRight,
+      title: tx('humanControlled'),
+      description:
+        tx('recommendationsAssistUnionRepresentativesAnd'),
+    },
+    {
+      icon: ShieldCheck,
+      title: tx('governedAccess'),
+      description:
+        tx('adminsDecideWhichIntelligenceCapabilities'),
+    },
+    {
+      icon: Scale,
+      title: tx('auditableUse'),
+      description:
+        tx('researchAndGeneratedSupportRemain'),
+    },
+  ];
   const { locale } = await params;
   const briefingCta = locale === 'fr-CA' ? 'Faire le bilan' : 'Start a review';
 

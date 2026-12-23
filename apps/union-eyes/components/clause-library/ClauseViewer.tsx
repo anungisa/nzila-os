@@ -56,22 +56,6 @@ const SHARING_LEVEL_COLORS = {
   public: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
 };
 
-const CLAUSE_TYPE_LABELS: Record<string, string> = {
-  wages: "Wages & Compensation",
-  benefits: "Benefits",
-  hours_of_work: "Hours of Work",
-  overtime: "Overtime",
-  vacation: "Vacation",
-  sick_leave: "Sick Leave",
-  grievance_procedure: "Grievance Procedure",
-  discipline: "Discipline",
-  seniority: "Seniority",
-  health_safety: "Health & Safety",
-  job_security: "Job Security",
-  pension: "Pension",
-  other: "Other",
-};
-
 export function ClauseViewer({
   clause,
   isOwner,
@@ -81,6 +65,21 @@ export function ClauseViewer({
   onShare,
 }: ClauseViewerProps) {
   const tx = useTranslations('screens.clauseViewer');
+  const clauseTypeLabels: Record<string, string> = {
+    wages: tx('wagesCompensation'),
+    benefits: tx('benefits'),
+    hours_of_work: tx('hoursOfWork'),
+    overtime: tx('overtime'),
+    vacation: tx('vacation'),
+    sick_leave: tx('sickLeave'),
+    grievance_procedure: tx('grievanceProcedure'),
+    discipline: tx('discipline'),
+    seniority: tx('seniority'),
+    health_safety: tx('healthSafety'),
+    job_security: tx('jobSecurity'),
+    pension: tx('pension'),
+    other: tx('other'),
+  };
   const [isDeleting, setIsDeleting] = useState(false);
 
   const handleDelete = async () => {
@@ -183,7 +182,7 @@ export function ClauseViewer({
           </CardHeader>
           <CardContent>
             <div className="text-sm font-medium">
-              {CLAUSE_TYPE_LABELS[clause.clauseType] || clause.clauseType}
+              {clauseTypeLabels[clause.clauseType] || clause.clauseType}
             </div>
           </CardContent>
         </Card>

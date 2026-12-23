@@ -51,12 +51,6 @@ interface GovernanceDriftReport {
   governanceActivityLast30Days: number;
 }
 
-const TREND_CONFIG = {
-  improving: { label: 'Improving', color: 'text-green-600', bg: 'bg-green-50', border: 'border-green-200' },
-  stable: { label: 'Stable', color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200' },
-  degrading: { label: 'Needs attention', color: 'text-orange-600', bg: 'bg-orange-50', border: 'border-orange-200' },
-};
-
 function formatMonth(month: string, locale: string): string {
   const [year, m] = month.split('-');
   const date = new Date(Number(year), Number(m) - 1, 1);
@@ -90,17 +84,22 @@ function CustomTooltip({
 
 export function GovernanceDriftTimeline({ report }: { report: GovernanceDriftReport }) {
   const tx = useTranslations('screens.governanceDriftTimeline');
+  const trendConfigs = {
+    improving: { label: tx('improving'), color: 'text-green-600', bg: 'bg-green-50', border: 'border-green-200' },
+    stable: { label: tx('stable'), color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200' },
+    degrading: { label: tx('needsAttention'), color: 'text-orange-600', bg: 'bg-orange-50', border: 'border-orange-200' },
+  };
   const locale = useLocale();
-  const trendConfig = TREND_CONFIG[report.trendDirection];
+  const trendConfig = trendConfigs[report.trendDirection];
 
   const chartData = report.timeline.map((entry) => ({
     month: entry.month,
     label: formatMonth(entry.month, locale),
-    'New captures': entry.newInterviewCount,
-    'Published': entry.publishedCount,
-    'Governance updates': entry.governanceUpdateCount,
-    'Avg risk score': entry.averageRiskScore,
-    'Consent rate': entry.consentCoverageRate,
+    newCaptures: entry.newInterviewCount,
+    published: entry.publishedCount,
+    governanceUpdates: entry.governanceUpdateCount,
+    avgRiskScore: entry.averageRiskScore,
+    consentRate: entry.consentCoverageRate,
   }));
 
   return (
@@ -148,8 +147,8 @@ export function GovernanceDriftTimeline({ report }: { report: GovernanceDriftRep
               wrapperStyle={{ fontSize: 11, color: '#64748b' }}
               iconSize={10}
             />
-            <Bar dataKey="New captures" fill="#6366f1" radius={[2, 2, 0, 0]} />
-            <Bar dataKey="Published" fill="#10b981" radius={[2, 2, 0, 0]} />
+            <Bar dataKey="newCaptures" name={tx('newCaptures')} fill="#6366f1" radius={[2, 2, 0, 0]} />
+            <Bar dataKey="published" name={tx('published')} fill="#10b981" radius={[2, 2, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -179,7 +178,7 @@ export function GovernanceDriftTimeline({ report }: { report: GovernanceDriftRep
             />
             <Line
               type="monotone"
-              dataKey="Avg risk score"
+              dataKey="avgRiskScore" name={tx('avgRiskScore')}
               stroke="#f59e0b"
               strokeWidth={2}
               dot={false}
@@ -187,7 +186,7 @@ export function GovernanceDriftTimeline({ report }: { report: GovernanceDriftRep
             />
             <Line
               type="monotone"
-              dataKey="Consent rate"
+              dataKey="consentRate" name={tx('consentRate')}
               stroke="#3b82f6"
               strokeWidth={1.5}
               dot={false}
@@ -198,7 +197,7 @@ export function GovernanceDriftTimeline({ report }: { report: GovernanceDriftRep
       </div>
 
       {/* Governance updates activity */}
-      {chartData.some((d) => (d['Governance updates'] ?? 0) > 0) && (
+      {chartData.some((d) => (d.governanceUpdates ?? 0) > 0) && (
         <div className="space-y-2">
           <h3 className="text-sm font-semibold text-slate-700">{tx('governanceUpdateActivity')}</h3>
           <ResponsiveContainer width="100%" height={120}>
@@ -217,7 +216,7 @@ export function GovernanceDriftTimeline({ report }: { report: GovernanceDriftRep
                 tickLine={false}
               />
               <Tooltip content={<CustomTooltip />} />
-              <Bar dataKey="Governance updates" fill="#8b5cf6" radius={[2, 2, 0, 0]} />
+              <Bar dataKey="governanceUpdates" name={tx('governanceUpdates')} fill="#8b5cf6" radius={[2, 2, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>

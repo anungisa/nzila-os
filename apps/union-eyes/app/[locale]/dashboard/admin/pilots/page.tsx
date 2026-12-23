@@ -137,7 +137,7 @@ export default function AdminPilotApplicationsPage() {
     try {
       const response = await fetch('/api/pilot/apply', { cache: 'no-store' });
       if (!response.ok) {
-        throw new Error(`Failed to load applications (${response.status})`);
+        throw new Error(tx('failedToLoadApplicationsStatus', { status: response.status }));
       }
       // The collection route is a CRUD list: { success, data: { data: rows, pagination } }. A body that is not that is an error, never an empty queue.
       const rows = (envelopeRows(await response.json()) as PilotApplicationRecord[]).sort((a, b) => {
@@ -281,7 +281,7 @@ export default function AdminPilotApplicationsPage() {
         body: JSON.stringify(body),
       });
       if (!response.ok) {
-        throw new Error(await readApiError(response, `Failed to update status (${response.status})`));
+        throw new Error(await readApiError(response, tx('failedToUpdateStatusStatus', { status: response.status })));
       }
 
       setApplications((prev) => prev.map((app) => (app.id === id ? { ...app, ...body } : app)));
@@ -308,11 +308,11 @@ export default function AdminPilotApplicationsPage() {
     try {
       const response = await fetch(`/api/pilot/apply/${selected.id}/proposal`, { cache: 'no-store' });
       if (!response.ok) {
-        throw new Error(`Unable to generate proposal (${response.status})`);
+        throw new Error(tx('unableToGenerateProposalStatus', { status: response.status }));
       }
       const payload = (await response.json()) as { data?: { markdown?: string } };
       const markdown = payload.data?.markdown;
-      if (!markdown) throw new Error('Proposal payload was empty');
+      if (!markdown) throw new Error(tx('proposalPayloadWasEmpty'));
       const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
       const href = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
@@ -333,12 +333,12 @@ export default function AdminPilotApplicationsPage() {
     try {
       const response = await fetch(`/api/pilot/apply/${selected.id}/package-export`, { cache: 'no-store' });
       if (!response.ok) {
-        throw new Error(`Unable to export pilot package (${response.status})`);
+        throw new Error(tx('unableToExportPilotPackage2', { status: response.status }));
       }
       const payload = (await response.json()) as { data?: { bundleMarkdown?: string; fileName?: string } };
       const markdown = payload.data?.bundleMarkdown;
       const fileName = payload.data?.fileName ?? 'pilot-package-export.md';
-      if (!markdown) throw new Error('Export payload was empty');
+      if (!markdown) throw new Error(tx('exportPayloadWasEmpty'));
 
       const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
       const href = URL.createObjectURL(blob);
@@ -370,7 +370,7 @@ export default function AdminPilotApplicationsPage() {
       });
 
       if (!response.ok) {
-        throw new Error(await readApiError(response, `Unable to update commercial state (${response.status})`));
+        throw new Error(await readApiError(response, tx('unableToUpdateCommercialState2', { status: response.status })));
       }
 
       await loadApplications();
@@ -439,7 +439,7 @@ export default function AdminPilotApplicationsPage() {
                     <Badge className={statusClass[app.status]}>{app.status}</Badge>
                   </div>
                   <p className="mt-2 text-xs text-muted-foreground">
-                    {tx('membercountMembersReadinessA', { memberCount: app.memberCount, a: app.readinessScore ?? 'n/a' })}
+                    {tx('membercountMembersReadinessA', { memberCount: app.memberCount, a: app.readinessScore ?? tx('nA') })}
                   </p>
                 </button>
               ))
@@ -481,18 +481,18 @@ export default function AdminPilotApplicationsPage() {
                     </div>
                     <div>
                       <p className="text-muted-foreground">{tx('readinessScore')}</p>
-                      <p className="font-medium">{selected.readinessScore ?? 'n/a'}</p>
+                      <p className="font-medium">{selected.readinessScore ?? tx('nA')}</p>
                     </div>
                   </div>
 
                   <div className="text-sm">
                     <p className="text-muted-foreground">{tx('challenges')}</p>
-                    <p>{selected.challenges.join(', ') || 'n/a'}</p>
+                    <p>{selected.challenges.join(', ') || tx('nA')}</p>
                   </div>
 
                   <div className="text-sm">
                     <p className="text-muted-foreground">{tx('goals')}</p>
-                    <p>{selected.goals.join(', ') || 'n/a'}</p>
+                    <p>{selected.goals.join(', ') || tx('nA')}</p>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
@@ -576,7 +576,7 @@ export default function AdminPilotApplicationsPage() {
                     <Card>
                       <CardContent className="pt-4">
                         <p className="text-xs text-muted-foreground">{tx('opportunityTier')}</p>
-                        <p className="font-medium">{tx('tierA', { a: selectedProposal?.qualificationScores.opportunityTier ?? 'n/a' })}</p>
+                        <p className="font-medium">{tx('tierA', { a: selectedProposal?.qualificationScores.opportunityTier ?? tx('nA') })}</p>
                       </CardContent>
                     </Card>
                     <Card>
@@ -591,7 +591,7 @@ export default function AdminPilotApplicationsPage() {
                     <div className="rounded-md border p-3 text-xs text-muted-foreground space-y-1">
                       <p>{tx('artifactDiffFromversionidToToversionid', { fromVersionId: latestArtifactDiff.fromVersionId, toVersionId: latestArtifactDiff.toVersionId })}
                       </p>
-                      <p>{tx('changedArtifactsNone', { none: latestArtifactDiff.changedArtifactKeys.join(', ') || 'none' })}
+                      <p>{tx('changedArtifactsNone', { none: latestArtifactDiff.changedArtifactKeys.join(', ') || tx('none') })}
                       </p>
                       <p>{tx('changedSectionsChangedsectioncountChangedItemsChangeditemcount', { changedSectionCount: latestArtifactDiff.changedSectionCount, changedItemCount: latestArtifactDiff.changedItemCount })}
                       </p>

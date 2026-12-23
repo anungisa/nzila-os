@@ -421,7 +421,7 @@ export function CommitteeWorkspace({
                     <p className="mt-1">
                       {committee.meetingFrequency}
                       {committee.meetingDay ? ` — ${committee.meetingDay}` : ""}
-                      {committee.meetingTime ? ` at ${committee.meetingTime}` : ""}
+                      {committee.meetingTime ? tx('atTime', { time: committee.meetingTime }) : ""}
                     </p>
                   </div>
                 )}
@@ -443,7 +443,7 @@ export function CommitteeWorkspace({
                 <CardTitle className="text-lg">{tx('recentMeetings')}</CardTitle>
               </CardHeader>
               <CardContent>
-                {sectionBody(meetings, "No meetings yet.", (rows) => (
+                {sectionBody(meetings, tx('noMeetingsYet'), (rows) => (
                   <div className="space-y-3">
                     {rows.slice(0, 5).map((m) => (
                       <div key={m.id} className="flex items-center justify-between text-sm border-b pb-2 last:border-0">
@@ -484,7 +484,7 @@ export function CommitteeWorkspace({
                 )}
               </CardHeader>
               <CardContent>
-                {sectionBody(actionItems, "No action items.", (rows) => {
+                {sectionBody(actionItems, tx('noActionItems'), (rows) => {
                   const open = rows.filter(isOpen);
                   return open.length > 0 ? (
                     <div className="space-y-3">
@@ -529,7 +529,7 @@ export function CommitteeWorkspace({
               <CardDescription>{tx('minutesRepositoryAndMeetingRecords')}</CardDescription>
             </CardHeader>
             <CardContent>
-              {sectionBody(meetings, "No meetings recorded yet.", (rows) => (
+              {sectionBody(meetings, tx('noMeetingsRecordedYet'), (rows) => (
                 <div className="space-y-4">
                   {rows.map((m) => (
                     <Card key={m.id} className="border">
@@ -610,7 +610,7 @@ export function CommitteeWorkspace({
               <CardDescription>{tx('openTasksFollowUpsAndNext')}</CardDescription>
             </CardHeader>
             <CardContent>
-              {sectionBody(actionItems, "No action items yet.", (rows) => (
+              {sectionBody(actionItems, tx('noActionItemsYet'), (rows) => (
                 <div className="space-y-3">
                   {rows.map((item) => (
                     <div key={item.id} className="flex items-center justify-between p-3 border rounded-lg">
@@ -669,7 +669,7 @@ export function CommitteeWorkspace({
               <CardDescription>{tx('meetingMinutesReportsPoliciesAndReference')}</CardDescription>
             </CardHeader>
             <CardContent>
-              {sectionBody(documents, "No documents are linked to this committee yet.", (rows) => (
+              {sectionBody(documents, tx('noDocumentsAreLinkedTo'), (rows) => (
                 <div className="space-y-3">
                   {rows.map((doc) => (
                     <div key={doc.id} className="flex items-center justify-between p-3 border rounded-lg">

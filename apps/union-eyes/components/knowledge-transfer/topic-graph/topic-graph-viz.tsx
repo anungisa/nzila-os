@@ -52,14 +52,17 @@ const CATEGORY_COLORS: Record<string, string> = {
   operational: '#10b981',
 };
 
-const CATEGORY_LABELS: Record<string, string> = {
-  system: 'Systems & Tools',
-  vendor: 'Vendor Relationships',
-  governance: 'Governance',
-  compliance: 'Compliance & Legal',
-  general: 'General',
-  operational: 'Operational',
-};
+function useCategoryLabels(): Record<string, string> {
+  const tScreen = useTranslations('screens.topicGraphViz');
+  return {
+    system: tScreen('systemsTools'),
+    vendor: tScreen('vendorRelationships'),
+    governance: tScreen('governance'),
+    compliance: tScreen('complianceLegal'),
+    general: tScreen('general'),
+    operational: tScreen('operational'),
+  };
+}
 
 interface LayoutNode extends TopicNode {
   x: number;
@@ -132,6 +135,7 @@ interface Props {
 
 export function TopicGraphViz({ graph, categoryFilter = null, onNodeClick }: Props) {
   const tScreen = useTranslations('screens.topicGraphViz');
+  const categoryLabels = useCategoryLabels();
   const svgRef = useRef<SVGSVGElement>(null);
   const [dimensions, setDimensions] = useState({ width: 700, height: 500 });
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
@@ -399,7 +403,7 @@ export function TopicGraphViz({ graph, categoryFilter = null, onNodeClick }: Pro
           <div className="text-xs text-muted-foreground space-y-1">
             <p>
               <span className="text-slate-600">{tScreen('category')}</span>{' '}
-              {CATEGORY_LABELS[selectedNodeData.category] ?? selectedNodeData.category}
+              {categoryLabels[selectedNodeData.category] ?? selectedNodeData.category}
             </p>
             <p>
               <span className="text-slate-600">{tScreen('coverage')}</span>{' '}{tScreen('frequencyInterviewFrequency', { frequency: selectedNodeData.frequency })}
@@ -429,7 +433,7 @@ export function TopicGraphViz({ graph, categoryFilter = null, onNodeClick }: Pro
                 className="inline-block w-2 h-2 rounded-full"
                 style={{ background: color }}
               />
-              <span className="text-slate-500">{CATEGORY_LABELS[cat] ?? cat}</span>
+              <span className="text-slate-500">{categoryLabels[cat] ?? cat}</span>
             </div>
           ))}
         <div className="flex items-center gap-1.5 mt-1">
@@ -450,6 +454,7 @@ export function TopicGraphContainer({
   initialGraph?: TopicGraph;
 }) {
   const tScreen = useTranslations('screens.topicGraphViz');
+  const categoryLabels = useCategoryLabels();
   const [graph, setGraph] = useState<TopicGraph | null>(initialGraph ?? null);
   const [loading, setLoading] = useState(!initialGraph);
   const [error, setError] = useState<string | null>(null);
@@ -530,7 +535,7 @@ export function TopicGraphContainer({
                 : {}
             }
           >
-            {CATEGORY_LABELS[cat] ?? cat}
+            {categoryLabels[cat] ?? cat}
           </button>
         ))}
 

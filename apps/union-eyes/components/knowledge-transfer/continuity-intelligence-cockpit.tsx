@@ -45,21 +45,6 @@ interface SuccessionFragilityReport {
   executiveSummary: string;
 }
 
-/** How documented a role's departures are. Neutral colours: more departures are not better or worse readiness. */
-const DOCUMENTATION_STYLE = {
-  no_interview: { text: 'text-slate-500', label: 'no exit interview' },
-  single_interview: { text: 'text-slate-700', label: 'one exit interview' },
-  multiple_interviews: { text: 'text-slate-700', label: 'several exit interviews' },
-};
-
-const ROLE_LABELS: Record<string, string> = {
-  member: 'Member',
-  steward: 'Steward',
-  chief_steward: 'Chief Steward',
-  officer: 'Officer',
-  admin: 'Admin',
-};
-
 /** Successor readiness is not assessed: the data model holds no successor, handover or documentation record, and
  *  counting exit interviews as readiness made more departures read as more readiness
  *  (DEF-0B7-COGB-SUCCESSION-READINESS-SCORE-COUNTS-EXIT-INTERVIEWS-AS-SUCCESSOR-READINESS). */
@@ -109,6 +94,19 @@ function Section({
 
 function SuccessionPanel() {
   const tx = useTranslations('screens.continuityIntelligenceCockpit');
+  /** How documented a role's departures are. Neutral colours: more departures are not better or worse readiness. */
+  const documentationStyle = {
+    no_interview: { text: 'text-slate-500', label: tx('noExitInterview') },
+    single_interview: { text: 'text-slate-700', label: tx('oneExitInterview') },
+    multiple_interviews: { text: 'text-slate-700', label: tx('severalExitInterviews') },
+  };
+  const roleLabels: Record<string, string> = {
+    member: tx('member'),
+    steward: tx('steward'),
+    chief_steward: tx('chiefSteward'),
+    officer: tx('officer'),
+    admin: tx('admin'),
+  };
   const [report, setReport] = useState<SuccessionFragilityReport | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -145,17 +143,17 @@ function SuccessionPanel() {
       {/* Role succession grid */}
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {report.roleSuccessionStatus.map((role) => {
-          const style = DOCUMENTATION_STYLE[role.departureDocumentation];
+          const style = documentationStyle[role.departureDocumentation];
           return (
             <div key={role.role} className="rounded-md border bg-card p-3 space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">{ROLE_LABELS[role.role] ?? role.role}</span>
+                <span className="text-sm font-medium">{roleLabels[role.role] ?? role.role}</span>
                 <span className={`text-xs font-medium ${style.text}`}>{style.label}</span>
               </div>
               <p className="text-xs text-muted-foreground">
                 {tx('interviewcountInterviewInterviewcount', { interviewCount: role.interviewCount })}
                 {role.averageContinuityRiskScore != null && role.averageContinuityRiskScore > 0 &&
-                  ` · avg risk ${role.averageContinuityRiskScore}/100`}
+                  tx('avgRiskScore100', { score: role.averageContinuityRiskScore })}
                 {role.smallCellSuppressed && tx('figuresWithheldSmallSample')}
               </p>
             </div>

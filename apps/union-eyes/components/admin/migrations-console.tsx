@@ -108,16 +108,16 @@ export default function MigrationsConsole() {
       const params = new URLSearchParams();
       if (statusFilter) params.set("status", statusFilter);
       const res = await fetch(`/api/admin/ingest/batches?${params.toString()}`);
-      if (!res.ok) throw new Error(await readApiError(res, "The migration batches could not be loaded."));
+      if (!res.ok) throw new Error(await readApiError(res, tx('theMigrationBatchesCouldNot')));
       // The route's own { batches, total, metrics } is what the framework wraps as { success, data, timestamp }.
       setData(envelopeData(await res.json()) as unknown as BatchesResponse);
     } catch (error) {
       setData(null);
-      setProblem(error instanceof Error ? error.message : "The migration batches could not be loaded.");
+      setProblem(error instanceof Error ? error.message : tx('theMigrationBatchesCouldNot'));
     } finally {
       setLoading(false);
     }
-  }, [statusFilter]);
+  }, [statusFilter, tx]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 

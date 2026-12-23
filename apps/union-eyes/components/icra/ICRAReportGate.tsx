@@ -42,24 +42,6 @@ interface ICRAReportGateProps {
   locale?: 'en-CA' | 'fr-CA';
 }
 
-const TIER_NAME: Record<Exclude<ReportTierId, 'continuity_reflection'>, string> = {
-  executive_continuity_brief: 'Leadership Briefing Report',
-  institutional_continuity_diagnostic: 'Institutional Continuity Diagnostic',
-};
-
-const TIER_FORMAT: Record<Exclude<ReportTierId, 'continuity_reflection'>, readonly string[]> = {
-  executive_continuity_brief: [
-    'Boardroom-ready PDF · 18–24 pages',
-    'Plain-English, evidence-traceable',
-    'Doctrine-aligned · Methodologically auditable',
-  ],
-  institutional_continuity_diagnostic: [
-    'Facilitated diagnostic engagement',
-    'Cross-functional working sessions',
-    'Stewardship-grade documentation',
-  ],
-};
-
 export function ICRAReportGate({
   sectionName,
   teaser,
@@ -71,6 +53,22 @@ export function ICRAReportGate({
   locale = 'en-CA',
 }: ICRAReportGateProps) {
   const tx = useTranslations('screens.iCRAReportGate');
+  const tierNames: Record<Exclude<ReportTierId, 'continuity_reflection'>, string> = {
+    executive_continuity_brief: tx('leadershipBriefingReport'),
+    institutional_continuity_diagnostic: tx('institutionalContinuityDiagnostic'),
+  };
+  const tierFormats: Record<Exclude<ReportTierId, 'continuity_reflection'>, readonly string[]> = {
+    executive_continuity_brief: [
+      tx('boardroomReadyPdf1824'),
+      tx('plainEnglishEvidenceTraceable'),
+      tx('doctrineAlignedMethodologicallyAuditable'),
+    ],
+    institutional_continuity_diagnostic: [
+      tx('facilitatedDiagnosticEngagement'),
+      tx('crossFunctionalWorkingSessions'),
+      tx('stewardshipGradeDocumentation'),
+    ],
+  };
   const [loading, setLoading] = useState(false);
   // The checkout is challenged when a Turnstile site key is configured; an unconfigured environment reports an empty token.
   const [challengeToken, setChallengeToken] = useState<string | null>(isTurnstileConfigured() ? null : '');
@@ -83,11 +81,11 @@ export function ICRAReportGate({
 
   const resolvedLabel = ctaLabel ?? defaultLabel;
   const price = ICRA_PAID_REPORT_PRICES[requiredTier].label;
-  const tierName = TIER_NAME[requiredTier];
-  const formatLines = TIER_FORMAT[requiredTier];
+  const tierName = tierNames[requiredTier];
+  const formatLines = tierFormats[requiredTier];
   const chapterEyebrow =
     typeof chapterNumber === 'number'
-      ? `Chapter ${String(chapterNumber).padStart(2, '0')} · ${tierName}`
+      ? tx('chapterNumberTiername', { number: String(chapterNumber).padStart(2, '0'), tierName })
       : tierName;
 
   async function handleCheckout() {
@@ -105,7 +103,7 @@ export function ICRAReportGate({
         return;
       }
       if (!res.ok || !data.url) {
-        setError(apiErrorMessageFor(res.status, data, 'Could not open checkout. Please try again.'));
+        setError(apiErrorMessageFor(res.status, data, tx('couldNotOpenCheckoutPlease')));
         return;
       }
       window.location.href = data.url;

@@ -20,11 +20,14 @@ import { CONTINUITY_COGNITION_VERSION } from '@nzila/organizational-governance-g
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = {
-  title: 'Longitudinal Institutional Context · UnionEyes',
-  description:
-    'Calm, domain-grouped institutional storytelling: governance evolution, continuity maturity, resilience progression, organizational adaptation. Human-reviewed, review-required assistive reasoning — institutional context support for governance leaders.',
-};
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const tx = await getTranslations({ locale, namespace: 'screens.longitudinalCognitionPage' });
+  return {
+    title: tx('metaTitle'),
+    description: tx('metaDescription'),
+  };
+}
 
 function ConfidenceChip({ confidence }: { confidence: string }) {
   const tone =
@@ -149,7 +152,7 @@ export default async function LongitudinalCognitionPage() {
 
         <footer className="border-t border-slate-200 pt-4 text-xs text-slate-500">{tx('storybookVersionStoryversionCountCognitionEnvelopes', { storyVersion: storybook.storyVersion, count: cognition.envelopes.length, count2: cognition.failures.length })}</footer>
         <RuntimeHydrationFooter
-          surface="Longitudinal Institutional Context"
+          surface={tx('longitudinalInstitutionalContext')}
           provenance={{
             sourceAdapter: 'organizational-operating-intelligence/runFullInstitutionalCognition',
             substrateVersion: CONTINUITY_COGNITION_VERSION,
@@ -160,7 +163,7 @@ export default async function LongitudinalCognitionPage() {
           cognition={{}}
           explainability={{
             visibilityRationale:
-              'Storybook chapters are deterministic projections of the institutional cognition envelopes. The Wave 3 continuity cognition overlay shows that the continuity substrate is hydrated but does not surface any engine output or governance recommendation here — it is institutional context support, not monitoring.',
+              tx('storybookChaptersAreDeterministicProjections'),
             reviewPosture: 'assistive · human-reviewed · review-required',
           }}
         />

@@ -124,7 +124,7 @@ export function ImpactMetricCard({
             isPositive ? 'text-emerald-700' : 'text-slate-600'
           )}
         >
-          {calculatedImprovement} {isPositive ? 'improvement' : 'change'}
+          {isPositive ? tx('amountImprovement', { amount: calculatedImprovement }) : tx('amountChange', { amount: calculatedImprovement })}
         </span>
       </div>
     </div>

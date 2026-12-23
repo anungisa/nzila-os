@@ -56,26 +56,25 @@ import { Textarea } from "@/components/ui/textarea";
  
 import { format } from "date-fns";
 
-const retentionRuleSchema = z.object({
+const retentionRuleSchemaWith = (message: { nameRequired: string; categoryRequired: string; periodRequired: string }) => z.object({
   id: z.string().optional(),
-  name: z.string().min(1, "Rule name is required"),
-  category: z.string().min(1, "Category is required"),
-  retentionPeriod: z.number().min(1, "Retention period is required"),
+  name: z.string().min(1, message.nameRequired),
+  category: z.string().min(1, message.categoryRequired),
+  retentionPeriod: z.number().min(1, message.periodRequired),
   retentionUnit: z.enum(["days", "months", "years"]),
   action: z.enum(["archive", "delete", "review"]),
   enabled: z.boolean(),
   description: z.string().optional(),
 });
 
-const policySchema = z.object({
-  rules: z.array(retentionRuleSchema).min(1, "At least one rule is required"),
+const policySchemaWith = (message: Parameters<typeof retentionRuleSchemaWith>[0] & { ruleRequired: string }) => z.object({
+  rules: z.array(retentionRuleSchemaWith(message)).min(1, message.ruleRequired),
   autoEnforce: z.boolean(),
   notifyBeforeAction: z.boolean(),
   notificationDays: z.number().min(1),
 });
 
-type _RetentionRule = z.infer<typeof retentionRuleSchema>;
-type PolicyConfig = z.infer<typeof policySchema>;
+type PolicyConfig = z.infer<ReturnType<typeof policySchemaWith>>;
 
 export interface LegalHold {
   id: string;
@@ -129,7 +128,12 @@ export function DocumentRetentionPolicy({
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const form = useForm<PolicyConfig>({
-    resolver: zodResolver(policySchema),
+    resolver: zodResolver(policySchemaWith({
+      nameRequired: tx('ruleNameIsRequired'),
+      categoryRequired: tx('categoryIsRequired'),
+      periodRequired: tx('retentionPeriodIsRequired'),
+      ruleRequired: tx('atLeastOneRuleIs'),
+    })),
     defaultValues: existingPolicy || {
       rules: [
         {
@@ -163,7 +167,7 @@ export function DocumentRetentionPolicy({
   };
 
   const activeHolds = (legalHolds ?? []).filter((h) => h.status === "active");
-  const figure = (value: number | null) => (value === null ? "Unavailable" : value);
+  const figure = (value: number | null) => (value === null ? tx('unavailable') : value);
 
   return (
     <div className="space-y-6">

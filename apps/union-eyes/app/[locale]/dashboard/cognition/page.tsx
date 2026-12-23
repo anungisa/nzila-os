@@ -233,7 +233,7 @@ export default async function CognitionPage({ params }: PageProps) {
         })}
       </footer>
       <RuntimeHydrationFooter
-        surface="Cognition Dashboard"
+        surface={tx('cognitionDashboard')}
         provenance={{
           sourceAdapter: '@nzila/ue-cognition + institutional-governance-graph',
           substrateVersion: CONTINUITY_COGNITION_VERSION,
@@ -243,7 +243,7 @@ export default async function CognitionPage({ params }: PageProps) {
         cognition={{}}
         explainability={{
           visibilityRationale:
-            'Substrate-presence footer for the Wave 3 continuity cognition layer. The engine tiles above are KPI projections; the panels below disclose the underlying continuity, chronology, and topology substrate references so reviewers can audit the source of every number without invoking any predictive surface.',
+            tx('substratePresenceFooterForThe'),
           reviewPosture: 'assistive · human-reviewed · review-required',
         }}
       />

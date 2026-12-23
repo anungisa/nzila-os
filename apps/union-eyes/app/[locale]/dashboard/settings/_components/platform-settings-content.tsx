@@ -30,15 +30,6 @@ const SECTION_ORDER: PlatformSection[] = [
   "security", "notifications", "integrations", "featureFlags", "localization", "apiKeys",
 ];
 
-const SECTION_META: Record<PlatformSection, { label: string; icon: typeof Shield; description: string; color: string }> = {
-  security: { label: "Security", icon: Shield, description: "Authentication, session, and access-control policies", color: "bg-red-100 text-red-700" },
-  notifications: { label: "Notifications", icon: Bell, description: "Default notification channels and digest frequency", color: "bg-yellow-100 text-yellow-700" },
-  integrations: { label: "Integrations", icon: Server, description: "Third-party service connections and platform services", color: "bg-orange-100 text-orange-700" },
-  featureFlags: { label: "Feature Flags", icon: ToggleLeft, description: "Enable or disable platform features globally", color: "bg-green-100 text-green-700" },
-  localization: { label: "Localization", icon: Globe, description: "Language and regional settings", color: "bg-blue-100 text-blue-700" },
-  apiKeys: { label: "API Keys", icon: Key, description: "Platform API key management", color: "bg-purple-100 text-purple-700" },
-};
-
 /* ── Exported types for server → client props ─────────────────────────────── */
 export interface PlatformSettingsValues {
   sessionTimeout: number;
@@ -105,6 +96,14 @@ const STATUS_COLORS: Record<string, string> = {
 
 export default function PlatformSettingsContent({ initialData }: { initialData: PlatformSettingsData }) {
   const tx = useTranslations('screens.platformSettingsContent');
+  const sectionMeta: Record<PlatformSection, { label: string; icon: typeof Shield; description: string; color: string }> = {
+    security: { label: tx('security'), icon: Shield, description: tx('authenticationSessionAndAccessControl'), color: "bg-red-100 text-red-700" },
+    notifications: { label: tx('notifications'), icon: Bell, description: tx('defaultNotificationChannelsAndDigest'), color: "bg-yellow-100 text-yellow-700" },
+    integrations: { label: tx('integrations'), icon: Server, description: tx('thirdPartyServiceConnectionsAnd'), color: "bg-orange-100 text-orange-700" },
+    featureFlags: { label: tx('featureFlags'), icon: ToggleLeft, description: tx('enableOrDisablePlatformFeatures'), color: "bg-green-100 text-green-700" },
+    localization: { label: tx('localization'), icon: Globe, description: tx('languageAndRegionalSettings'), color: "bg-blue-100 text-blue-700" },
+    apiKeys: { label: tx('apiKeys'), icon: Key, description: tx('platformApiKeyManagement'), color: "bg-purple-100 text-purple-700" },
+  };
   const { settings: init, apiKeys: dbKeys, integrations: dbIntegrations, featuresEnabled } = initialData;
 
   const [activeSection, setActiveSection] = useState<PlatformSection>("security");
@@ -177,7 +176,7 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
       const json: unknown = await res.json();
       const data = isRecord(json) && isRecord(json.data) ? json.data : null;
       if (data === null || data.updated !== true) {
-        throw new Error('The server did not confirm that the settings were saved.');
+        throw new Error(tx('theServerDidNotConfirm'));
       }
       setBaseline(current);
       setHasChanges(false);
@@ -209,7 +208,7 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
     }
   };
 
-  const meta = SECTION_META[activeSection];
+  const meta = sectionMeta[activeSection];
   const Icon = meta.icon;
 
   return (
@@ -233,7 +232,7 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
           <Card className="p-4 sticky top-24">
             <div className="space-y-1">
               {SECTION_ORDER.map((key) => {
-                const s = SECTION_META[key];
+                const s = sectionMeta[key];
                 const SIcon = s.icon;
                 return (
                   <button

@@ -182,7 +182,7 @@ export default function Sidebar({
     return result;
   }, [items]);
 
-  const identityLabel = userEmail || "User";
+  const identityLabel = userEmail || tx('user');
 
   const withLocale = (href: string) => `/${locale}${href}`;
 

@@ -61,15 +61,15 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { format } from "date-fns";
 
-const templateSchema = z.object({
-  name: z.string().min(1, "Template name is required"),
-  category: z.string().min(1, "Category is required"),
+const templateSchemaWith = (message: { nameRequired: string; categoryRequired: string; contentRequired: string }) => z.object({
+  name: z.string().min(1, message.nameRequired),
+  category: z.string().min(1, message.categoryRequired),
   description: z.string().optional(),
-  content: z.string().min(1, "Template content is required"),
+  content: z.string().min(1, message.contentRequired),
   variables: z.array(z.string()).optional(),
 });
 
-type TemplateFormData = z.infer<typeof templateSchema>;
+type TemplateFormData = z.infer<ReturnType<typeof templateSchemaWith>>;
 
 export interface DocumentTemplate {
   id: string;
@@ -410,7 +410,11 @@ function TemplateEditor({
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const form = useForm<TemplateFormData>({
-    resolver: zodResolver(templateSchema),
+    resolver: zodResolver(templateSchemaWith({
+      nameRequired: tx('templateNameIsRequired'),
+      categoryRequired: tx('categoryIsRequired'),
+      contentRequired: tx('templateContentIsRequired'),
+    })),
     defaultValues: template
       ? {
           name: template.name,

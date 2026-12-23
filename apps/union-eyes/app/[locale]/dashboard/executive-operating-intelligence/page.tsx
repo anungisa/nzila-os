@@ -22,11 +22,14 @@ import { runFullInstitutionalCognition } from '@/lib/organizational-operating-in
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = {
-  title: 'Executive Operating Intelligence · UnionEyes',
-  description:
-    'Calm, strategic projection of institutional cognition: governance coherence, continuity momentum, resilience trajectory.',
-};
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const tx = await getTranslations({ locale, namespace: 'screens.executiveOperatingIntelligencePage' });
+  return {
+    title: tx('metaTitle'),
+    description: tx('metaDescription'),
+  };
+}
 
 async function loadBriefing(organizationId: string): Promise<{
   briefing: ExecutiveBriefing;

@@ -102,11 +102,11 @@ export function InsightsPanel({ insights, compact = false, onChanged }: Insights
         })
       });
 
-      if (!response.ok) throw new Error(await readApiError(response, 'Failed to update insight'));
+      if (!response.ok) throw new Error(await readApiError(response, tx('failedToUpdateInsight')));
 
       toast({
         title: tx('insightUpdated'),
-        description: tx('insightMarkedAsStatus', { status: status.replace('_', ' ') })
+        description: tx('insightMarkedAsStatus', { status })
       });
       onChanged?.();
     } catch (error) {

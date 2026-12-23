@@ -51,19 +51,6 @@ interface ReviewQueuePage {
 // Helpers
 // ---------------------------------------------------------------------------
 
-const TARGET_TYPES = [
-  { key: "finding", label: "Findings" },
-  { key: "agreement", label: "Agreements" },
-  { key: "wage_adjustment", label: "Wage Adjustments" },
-  { key: "clause", label: "Clauses" },
-] as const;
-
-const DECISIONS = [
-  { value: "approved", label: "Approve", icon: CheckCircle2, variant: "default" as const },
-  { value: "rejected", label: "Reject", icon: XCircle, variant: "destructive" as const },
-  { value: "needs_followup", label: "Needs Follow-up", icon: RotateCcw, variant: "secondary" as const },
-];
-
 function confidenceBadge(c: number | null | undefined) {
   if (c == null) return <Badge variant="outline">—</Badge>;
   const pct = Math.round(c * 100);
@@ -78,7 +65,18 @@ function confidenceBadge(c: number | null | undefined) {
 
 export function ReviewQueue() {
   const tx = useTranslations('screens.reviewQueue');
-  const [activeTab, setActiveTab] = useState<(typeof TARGET_TYPES)[number]["key"]>("finding");
+  const targetTypes = [
+    { key: "finding", label: tx('findings') },
+    { key: "agreement", label: tx('agreements') },
+    { key: "wage_adjustment", label: tx('wageAdjustments') },
+    { key: "clause", label: tx('clauses') },
+  ] as const;
+  const decisions = [
+    { value: "approved", label: tx('approve'), icon: CheckCircle2, variant: "default" as const },
+    { value: "rejected", label: tx('reject'), icon: XCircle, variant: "destructive" as const },
+    { value: "needs_followup", label: tx('needsFollowUp'), icon: RotateCcw, variant: "secondary" as const },
+  ];
+  const [activeTab, setActiveTab] = useState<(typeof targetTypes)[number]["key"]>("finding");
   const [page, setPage] = useState(1);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [decision, setDecision] = useState("");
@@ -93,7 +91,7 @@ export function ReviewQueue() {
     queryFn: async () => {
       const response = await fetch("/api/cba-intelligence/review?counts=true");
       const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(apiErrorMessageFor(response.status, body, "Failed to load the review queue counts"));
+      if (!response.ok) throw new Error(apiErrorMessageFor(response.status, body, tx('failedToLoadTheReview')));
       const queueCounts: QueueCounts = envelopeData(body) as unknown as QueueCounts;
       return queueCounts;
     },
@@ -111,7 +109,7 @@ export function ReviewQueue() {
     queryFn: async () => {
       const response = await fetch(`/api/cba-intelligence/review?${queryParams}`);
       const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(apiErrorMessageFor(response.status, body, "Failed to load review queue"));
+      if (!response.ok) throw new Error(apiErrorMessageFor(response.status, body, tx('failedToLoadReviewQueue')));
       const queue: ReviewQueuePage = envelopeData(body) as unknown as ReviewQueuePage;
       if (!Array.isArray(queue.items)) throw new ApiShapeError("no review queue");
       return queue;
@@ -134,7 +132,7 @@ export function ReviewQueue() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      if (!response.ok) throw new Error(await readApiError(response, "Failed to submit the review decision"));
+      if (!response.ok) throw new Error(await readApiError(response, tx('failedToSubmitTheReview')));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["cba-intel-review-queue"] });
@@ -191,7 +189,7 @@ export function ReviewQueue() {
 
         <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v as typeof activeTab); setPage(1); setReviewingId(null); submitMutation.reset(); }}>
           <TabsList>
-            {TARGET_TYPES.map((t) => (
+            {targetTypes.map((t) => (
               <TabsTrigger key={t.key} value={t.key} className="gap-1">
                 {t.label}
                 {counts && (
@@ -203,7 +201,7 @@ export function ReviewQueue() {
             ))}
           </TabsList>
 
-          {TARGET_TYPES.map((t) => (
+          {targetTypes.map((t) => (
             <TabsContent key={t.key} value={t.key}>
               <div className="rounded-md border">
                 <Table>
@@ -223,7 +221,7 @@ export function ReviewQueue() {
                     ) : error ? (
                       <TableRow>
                         <TableCell colSpan={4} role="alert" className="text-center py-8 text-red-500">
-                          {failureText(error, "Failed to load review queue")}
+                          {failureText(error, tx('failedToLoadReviewQueue'))}
                         </TableCell>
                       </TableRow>
                     ) : items.length === 0 ? (
@@ -269,7 +267,7 @@ export function ReviewQueue() {
                             {reviewingId === item.id ? (
                               <div className="space-y-2 min-w-62.5">
                                 <div className="flex gap-1">
-                                  {DECISIONS.map((d) => (
+                                  {decisions.map((d) => (
                                     <Button
                                       key={d.value}
                                       variant={decision === d.value ? d.variant : "outline"}
@@ -302,7 +300,7 @@ export function ReviewQueue() {
                                 </div>
                                 {submitMutation.error && (
                                   <div role="alert" className="text-sm text-red-500">
-                                    {failureText(submitMutation.error, "Failed to submit the review decision")}
+                                    {failureText(submitMutation.error, tx('failedToSubmitTheReview'))}
                                   </div>
                                 )}
                               </div>

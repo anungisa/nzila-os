@@ -29,11 +29,6 @@ export interface GovernanceNode {
 
 export type EvidenceTierLabel = 'system_resolved_document' | 'human_attested_external';
 
-const TIER_LABELS: Record<EvidenceTierLabel, string> = {
-  system_resolved_document: 'stored document',
-  human_attested_external: 'external source, reviewer-attested',
-};
-
 export interface GovernanceImpactData {
   totalGovernanceProcesses: number;
   singleSourceProcesses: number;
@@ -69,17 +64,20 @@ const RISK_COLORS: Record<string, string> = {
   low: '#10b981',
 };
 
-const TYPE_LABELS: Record<string, string> = {
-  compliance: 'Compliance',
-  governance: 'Governance',
-};
-
 interface Props {
   data: GovernanceImpactData;
 }
 
 export function GovernanceImpactExplorer({ data }: Props) {
   const tx = useTranslations('screens.governanceImpactExplorer');
+  const tierLabels: Record<EvidenceTierLabel, string> = {
+    system_resolved_document: tx('storedDocument'),
+    human_attested_external: tx('externalSourceReviewerAttested'),
+  };
+  const typeLabels: Record<string, string> = {
+    compliance: tx('compliance'),
+    governance: tx('governance'),
+  };
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [filterType, setFilterType] = useState<string | null>(null);
   const [showSingleSourceOnly, setShowSingleSourceOnly] = useState(false);
@@ -155,7 +153,7 @@ export function GovernanceImpactExplorer({ data }: Props) {
                 : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
             }`}
           >
-            {TYPE_LABELS[t]}
+            {typeLabels[t]}
           </button>
         ))}
         <button
@@ -192,7 +190,7 @@ export function GovernanceImpactExplorer({ data }: Props) {
                 <span className="text-sm font-medium text-slate-800">{node.name}</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="text-xs text-slate-500">{TYPE_LABELS[node.type]}</span>
+                <span className="text-xs text-slate-500">{typeLabels[node.type]}</span>
                 {node.isSingleSource && (
                   <span className="text-xs bg-amber-50 text-amber-600 border border-amber-200 rounded px-1.5">{tx('single')}</span>
                 )}
@@ -212,7 +210,7 @@ export function GovernanceImpactExplorer({ data }: Props) {
               style={{ background: RISK_COLORS[selectedNode.riskLevel] }}
             />
             <h4 className="font-medium text-slate-800">{selectedNode.name}</h4>
-            <span className="text-xs text-slate-500 ml-auto">{TYPE_LABELS[selectedNode.type]}</span>
+            <span className="text-xs text-slate-500 ml-auto">{typeLabels[selectedNode.type]}</span>
           </div>
           {selectedNode.downstreamProcesses.length > 0 && (
             <div>
@@ -257,13 +255,13 @@ export function GovernanceImpactExplorer({ data }: Props) {
                   }`}>{risk.severity}</span>
                 </div>
                 <p className="text-xs text-slate-500">{tx('cascadeDepth')}{' '}{risk.cascadeDepth}
-                  {risk.cascadedProcesses.length > 0 ? ` · affects ${risk.cascadedProcesses.join(', ')} (inferred)` : ''}
+                  {risk.cascadedProcesses.length > 0 ? tx('affectsProcessesInferred', { processes: risk.cascadedProcesses.join(', ') }) : ''}
                   {tx('severityInferred')}
                 </p>
                 {risk.confirmedCascadedProcesses.length > 0 && (
                   <ul className="mt-1 space-y-0.5">
                     {risk.confirmedCascadedProcesses.map((process) => (
-                      <li key={process.name} className="text-xs text-emerald-700">{tx('verifiedChainEvidencetier', { chain: process.chain.join(' → '), evidenceTier: TIER_LABELS[process.evidenceTier] })}</li>
+                      <li key={process.name} className="text-xs text-emerald-700">{tx('verifiedChainEvidencetier', { chain: process.chain.join(' → '), evidenceTier: tierLabels[process.evidenceTier] })}</li>
                     ))}
                   </ul>
                 )}

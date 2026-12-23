@@ -11,10 +11,14 @@ import path from 'node:path';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = {
-  title: 'Final GO — UnionEyes',
-  description: 'Pilot-focused Final GO summary.',
-};
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const tx = await getTranslations({ locale, namespace: 'screens.finalGoPage' });
+  return {
+    title: tx('metaTitle'),
+    description: tx('metaDescription'),
+  };
+}
 
 interface Cert {
   tier: string;

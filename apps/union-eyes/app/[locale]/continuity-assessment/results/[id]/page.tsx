@@ -41,9 +41,10 @@ const HERO_IMAGE =
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale, id } = await params;
+  const tx = await getTranslations({ locale, namespace: 'screens.resultsPage' });
   return {
-    title: 'Your Continuity Profile | UnionEyes',
-    description: 'Your Institutional Continuity Risk Assessment results.',
+    title: tx('metaTitle'),
+    description: tx('metaDescription'),
     alternates: buildLocaleAlternates(locale, `/continuity-assessment/results/${id}`),
     robots: { index: false, follow: false },
   };
