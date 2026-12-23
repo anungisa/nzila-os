@@ -227,7 +227,8 @@ if (process.env.UE_AUTHORITY_KERNEL_NATIVE === '1') {
       const mutation = writer.exec('UPDATE public.sso_providers SET enabled=false')
       let blocked = false
       for (let n = 0; n < 150; n++) {
-        if ((await businessClient.query<{ waiting: boolean }>("SELECT wait_event_type='Lock' AS waiting FROM pg_stat_activity WHERE pid=$1", [pid])).rows[0]?.waiting) { blocked = true; break }
+        // The operator's own connection: the restricted business role cannot see another role's wait state.
+        if ((await db.query<{ waiting: boolean }>("SELECT wait_event_type='Lock' AS waiting FROM pg_stat_activity WHERE pid=$1", [pid])).rows[0]?.waiting) { blocked = true; break }
         await new Promise(resolve => setTimeout(resolve, 20))
       }
       expect(blocked).toBe(true)

@@ -296,7 +296,7 @@ export async function getAuditLogMetrics(organizationId: string): Promise<AuditL
       status: 'active',
       verification: true,
       lastCheck: new Date(),
-      description: 'Audit events recorded for this organization in the last 30 days',
+      description: 'Audit events from the last 30 days that you are permitted to see. Restricted events are not counted here.',
       eventsLogged,
       retentionPolicy: '7 years',
     };
@@ -354,7 +354,7 @@ export function generateTrustSummary(metrics: TrustMetrics): string {
     `Reserved Matters Protection: ${metrics.governance.reservedMattersProtection}`,
     '',
     '## Audit Log',
-    `Events Logged (30 days): ${metrics.auditLog.eventsLogged.toLocaleString()}`,
+    `Audit events visible to you (30 days): ${metrics.auditLog.eventsLogged.toLocaleString()}`,
     `Retention Policy: ${metrics.auditLog.retentionPolicy}`,
   ];
 

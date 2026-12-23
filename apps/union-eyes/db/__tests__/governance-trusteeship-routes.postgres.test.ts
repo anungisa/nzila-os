@@ -174,7 +174,8 @@ describe.skipIf(!URL)('trusteeship routes on the combined schema', () => {
     expect((await call('decisions', trustee, { id: t.approvalRequestId, body: { decision: 'approved' } })).status).toBe(403)
     expect((await call('decisions', approver, { id: t.approvalRequestId, body: { decision: 'approved' } })).status).toBe(201)
     // An approved trusteeship still needs an activator eligible under the active suspend rule: a member is refused, and nothing changes.
-    expect((await call('trusteeshipActivate', approver, { id: t.trusteeshipId })).code).toBe('CAPACITY_NOT_ELIGIBLE')
+    // The database's approval reader confirms an approval only to an eligible activator, so the refusal discloses no more than that.
+    expect((await call('trusteeshipActivate', approver, { id: t.trusteeshipId })).code).toBe('APPROVAL_NOT_SATISFIED')
     expect(await statusOf(office.id)).toBe('active')
     const audits = harness.audits.length
     const activated = await call('trusteeshipActivate', pres, { id: t.trusteeshipId })

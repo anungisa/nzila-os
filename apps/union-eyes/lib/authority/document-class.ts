@@ -42,6 +42,11 @@ export interface ClassifiableDocument {
   thirdPartySensitive: boolean
 }
 
+/** The labels documents.privacy_label may carry (documentPrivacyLabelEnum). The database column itself accepts any text. */
+export const DOCUMENT_PRIVACY_LABELS: readonly string[] = [
+  'public_internal', 'team_confidential', 'lro_confidential', 'privileged', 'case_restricted', 'highly_sensitive',
+]
+
 export interface DocumentClassPolicy {
   readonly version: string
   /** The institutional body that approved this mapping. `null` marks the provisional default. */
@@ -77,6 +82,8 @@ export function classifyDocument(doc: ClassifiableDocument, readerId: string, po
   if (doc.thirdPartySensitive || policy.thirdPartyLabels.includes(label)) return 'third_party_restricted'
   if (policy.restrictedLabels.includes(label)) return 'union_restricted'
   if (policy.memberDisclosableLabels.includes(label)) return 'member_disclosable'
+  // A label nobody defined says that someone restricted the document, not how. It is held as privileged until it is corrected.
+  if (doc.label !== null && !DOCUMENT_PRIVACY_LABELS.includes(label)) return 'privileged'
   return 'union_working'
 }
 

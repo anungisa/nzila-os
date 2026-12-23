@@ -15,6 +15,7 @@ import { db } from '@/db/db';
 import { claimUpdates, grievanceTransitions, claims, organizationMembers, users } from '@/db/schema';
 import { eq, and, inArray, desc } from 'drizzle-orm';
 import { detectSignals, type CaseForSignals } from './lro-signals';
+import { bilingualLine, bilingualText } from './bilingual-notification';
 import { NotificationService } from '@/lib/services/notification-service';
 import { logger } from '@/lib/logger';
 
@@ -375,17 +376,11 @@ async function recomputeSignalsForCase(claimId: string): Promise<void> {
               recipientEmail: assignedOfficer.email,
               type: 'email',
               priority: 'urgent',
-              subject: `⚠️ CRITICAL Signals Detected - Case ${claimId}`,
-              body: `${criticalSignals.length} critical signals have been detected for case ${claimId}:\n\n${criticalSignals.map(s => `- ${s.title}`).join('\n')}\n\nPlease review this case immediately.`,
-              htmlBody: `
-                <h2>⚠️ CRITICAL Signals Detected</h2>
-                <p><strong>Case ID:</strong> ${claimId}</p>
-                <p>${criticalSignals.length} critical signals have been detected:</p>
-                <ul>
-                  ${criticalSignals.map(s => `<li><strong>${s.title}</strong></li>`).join('')}
-                </ul>
-                <p><strong>Please review this case immediately.</strong></p>
-              `,
+              subject: bilingualLine(`Critical signals - Case ${claimId}`, `Signaux critiques - dossier ${claimId}`),
+              body: `${bilingualText(
+                `${criticalSignals.length} critical signal(s) detected for case ${claimId}. Please review this case immediately.`,
+                `${criticalSignals.length} signal(aux) critique(s) détecté(s) pour le dossier ${claimId}. Veuillez examiner ce dossier immédiatement.`,
+              )}\n\n${criticalSignals.map(s => `- ${s.title}`).join('\n')}`,
               metadata: {
                 claimId,
                 signalCount: criticalSignals.length,

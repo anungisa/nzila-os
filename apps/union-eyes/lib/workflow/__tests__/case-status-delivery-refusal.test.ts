@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock('@/lib/audit/atomic-audit', () => ({ persistAtomicAudit: h.audit }))
 vi.mock('@/lib/authority/store/queued-case-mail', () => ({
+  queuedCaseMailCreatedAt: async () => new Date('2026-12-23T00:00:00.000Z'),
   issueQueuedCaseMailCapability: h.issue,
   queuedCaseMailContext: vi.fn(),
 }))

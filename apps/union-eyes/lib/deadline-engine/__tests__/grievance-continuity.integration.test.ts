@@ -80,7 +80,8 @@ describe('UE_DEADLINE_CONTINUITY — current canonical relationship transition',
   expect(second.cancelledForReschedule.sort()).toEqual(first.scheduled.map(row=>row.id).sort())
  })
  it('rejects a missing typed deadline-parent source before contacts or reminder mutation',async()=>{
-  h.execute.mockResolvedValueOnce([])
+  // First the reminder plan lock, then the parent lookup, which finds nothing.
+  h.execute.mockResolvedValueOnce([]).mockResolvedValueOnce([])
   await expect(scheduleGrievanceDeadlineReminders(input())).rejects.toThrow('does not belong')
   expect(h.directory).not.toHaveBeenCalled();expect(h.lookup).not.toHaveBeenCalled();expect(h.issue).not.toHaveBeenCalled();expect(h.audit).not.toHaveBeenCalled();expect(rows).toEqual([])
  })

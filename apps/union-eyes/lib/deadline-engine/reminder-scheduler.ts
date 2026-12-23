@@ -7,8 +7,8 @@ import {sqlIn} from '@/lib/db/sql-in'
  * when a deadline is created, rescheduled, or its recipient set changes.
  *
  * Atomicity guarantees:
- *  - Cancel-and-insert happens in a SINGLE SERIALIZABLE transaction. If it
- *    aborts, no partial reminders exist.
+ *  - Cancel-and-insert happens in a SINGLE transaction, serialized per organization
+ *    by the reminder plan lock. If it aborts, no partial reminders exist.
  *  - Rescheduling relies on the pending-uniqueness partial index
  *    (see migrations/0045_union_eyes_deadline_engine.sql). If two
  *    concurrent schedules race, exactly one wins.
@@ -85,7 +85,14 @@ export async function scheduleGrievanceDeadlineReminders(
   input: ScheduleGrievanceRemindersInput,
   existingTx?: RLSTx,
 ): Promise<ScheduleGrievanceRemindersResult> {
-  if (!existingTx) return db.transaction(tx => scheduleGrievanceDeadlineReminders(input, tx), { isolationLevel: 'serializable' });
+  if (!existingTx) {
+    // READ COMMITTED: the institution exit guard on deadline_reminders refuses every other isolation level. The plan lock is
+    // taken before the recipients are read, so two refreshes of one organization's reminders run one after the other.
+    return db.transaction(async tx => {
+      if (input.organizationId) await lockReminderPlanAuditIn(tx, input.organizationId);
+      return scheduleGrievanceDeadlineReminders(input, tx);
+    }, { isolationLevel: 'read committed' });
+  }
   const sourceTable = input.sourceTable ?? 'grievance_deadlines';
   const correlationId = input.correlationId ?? randomUUID();
   const audit = (entry: WriteAuditEventInput) => existingTx ? writeDeadlineAuditEvent(entry, existingTx) : writeDeadlineAuditEvent(entry);

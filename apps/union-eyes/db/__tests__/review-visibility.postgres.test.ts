@@ -213,7 +213,7 @@ describe.skipIf(!URL)('review visibility on the combined deployed schema, as the
         expect(expectedCanonicalKernelPolicies).toBeDefined()
         expect(completePolicySourceViolations(expectedCanonicalKernelPolicies!, await actualCurrentPolicies(kernelPolicyScope), kernelPolicyScope)).toEqual([])
         const expectedRestrictive = restrictiveKernelPolicyRows(expectedCanonicalKernelPolicies!, kernelPolicyScope)
-        expect(expectedRestrictive).toHaveLength(5)
+        expect(expectedRestrictive).toHaveLength(8)
         expect(policies.rows).toEqual(expectedRestrictive)
       } else expect(policies.rows).toEqual([
         { tablename: 'ue_authority_events', policyname: 'ue_authority_events_review_visibility', permissive: 'RESTRICTIVE', cmd: 'SELECT', roles: '{union_eyes_runtime}' },
@@ -454,7 +454,7 @@ describe.skipIf(!URL)('review visibility on the combined deployed schema, as the
       expect(after).toEqual({reviews:before.reviews+n,events:before.events+n,audits:before.audits+n})
     const writeFresh = (user: string, reviewType: 'appeal'|'reconsideration', adverseUserIds: string[]) =>
       as(user)(t=>openMemberReview(t,k.deps,{organizationId:ORG,actorUserId:user,reviewType,adverseUserIds}))
-    const isolated = async <T>(user: string, isolation: 'repeatable read'|'serializable',
+    const isolated = async <T>(user: string, isolation: 'read committed'|'repeatable read'|'serializable',
       work: (tx: SqlExecutor, pid: number) => Promise<T>): Promise<T> => {
       const connection = new pg.Client({connectionString:nativeActionUrl('union_eyes_runtime',URL)})
       try {
@@ -599,13 +599,14 @@ describe.skipIf(!URL)('review visibility on the combined deployed schema, as the
       expect(await snapshot()).toEqual(before)
       expect(await reconcileAuthorityAudit(adapt(admin),ORG)).toEqual({eventsWithoutAudit:[],auditRowsWithUnknownEvents:[],chainBreaks:[]})
     })
-    it('database refuses repeatable-read review writers without losing their review, event, audit or head rollback', async () => {
+    it.each(['repeatable read','serializable'] as const)('database refuses %s review writers without losing their review, event, audit or head rollback', async isolation => {
       const input={organizationId:ORG,actorUserId:P.opener,reviewType:'appeal',adverseUserIds:[P.stranger,P.filer]}
       expect((await admin.query(`SELECT id FROM public.ue_authority_reviews WHERE organization_id=$1 AND opened_by=$2
         AND review_type=$3 AND adverse_user_ids::text[] @> $4::text[]`,[ORG,P.opener,input.reviewType,input.adverseUserIds])).rows).toEqual([])
       const before=await snapshot()
-      await expect(isolated(P.opener,'repeatable read',tx=>openMemberReview(tx,k.deps,input)))
-        .rejects.toMatchObject({code:'23514',message:'AUDIT_CHAIN_REPEATABLE_READ_REFUSED'})
+      // The institution exit guard answers first: it cannot read a concurrent freeze from a transaction-wide snapshot.
+      await expect(isolated(P.opener,isolation,tx=>openMemberReview(tx,k.deps,input)))
+        .rejects.toMatchObject({code:'40001',message:expect.stringContaining('EXIT_FREEZE_READ_COMMITTED_REQUIRED')})
       expect(await snapshot()).toEqual(before)
     })
     it('database guard restores the parent scope on predecessor failure and cannot be directly invoked by runtime', async () => {
@@ -623,24 +624,21 @@ describe.skipIf(!URL)('review visibility on the combined deployed schema, as the
       await expect(as(P.opener)(tx=>tx.query('SELECT public.ue_audit_guard_chain_predecessor()'))).rejects.toMatchObject({code:'42501'})
       expect(await snapshot()).toEqual(before)
     })
-    it('serializable production review writers retry an observed database conflict and retain one complete chain', async () => {
-      const before=await snapshot(),users=[P.opener,P.stranger],codes:string[]=[],firstPids:number[]=[]
+    it('two concurrent production review writers on separate sessions both commit and retain one complete chain', async () => {
+      const before=await snapshot(),users=[P.opener,P.stranger],pids:number[]=[]
       let ready=0,release!:()=>void
       const barrier=new Promise<void>(resolve=>{release=resolve})
       const outcomes=await Promise.allSettled(users.map(async user=>{
-        for(let attempt=0;attempt<4;attempt++){
-          try{return await isolated(user,'serializable',async(tx,pid)=>{
-            await tx.query('SELECT count(*) FROM public.audit_logs')
-            if(attempt===0){firstPids.push(pid);ready++;if(ready===2)release();await barrier}
-            const review=await openMemberReview(tx,k.deps,{organizationId:ORG,actorUserId:user,reviewType:'reconsideration',adverseUserIds:[P.filer,P.adverse2]})
-            expect(review.created).toBe(true);return review.id
-          })}catch(error){release();const code=(error as {code?:string}).code;if(code!=='40001'||attempt===3)throw error;codes.push(code)}
-        }
-        throw Error('NATIVE_SERIALIZABLE_RETRY_EXHAUSTED')
+        return await isolated(user,'read committed',async(tx,pid)=>{
+          // Both transactions are open and have read the chain before either one writes.
+          await tx.query('SELECT count(*) FROM public.audit_logs')
+          pids.push(pid);ready++;if(ready===2)release();await barrier
+          const review=await openMemberReview(tx,k.deps,{organizationId:ORG,actorUserId:user,reviewType:'reconsideration',adverseUserIds:[P.filer,P.adverse2]})
+          expect(review.created).toBe(true);return review.id
+        }).catch(error=>{release();throw error})
       }))
-      expect(ready).toBe(2);expect(new Set(firstPids).size).toBe(2)
-      for(const outcome of outcomes)expect(outcome.status).toBe('fulfilled')
-      expect(codes.length).toBeGreaterThan(0);expect(codes.every(code=>code==='40001')).toBe(true)
+      expect(ready).toBe(2);expect(new Set(pids).size).toBe(2)
+      for(const outcome of outcomes)expect(outcome.status,outcome.status==='rejected'?String(outcome.reason):undefined).toBe('fulfilled')
       expectWrites(before.counts,await counts(),2)
       expect(await reconcileAuthorityAudit(adapt(admin),ORG)).toEqual({eventsWithoutAudit:[],auditRowsWithUnknownEvents:[],chainBreaks:[]})
     },120_000)

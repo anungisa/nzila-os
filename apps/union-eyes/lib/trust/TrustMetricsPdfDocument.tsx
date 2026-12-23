@@ -192,7 +192,7 @@ export function TrustMetricsPdfDocument({ metrics }: { metrics: TrustMetrics }) 
             </View>
             <Text style={styles.bodyText}>{metrics.auditLog.description}</Text>
             <Text style={styles.listLine}>{verificationText(metrics.auditLog.verification)}</Text>
-            <Text style={styles.listLine}>Events logged (30 days): {metrics.auditLog.eventsLogged.toLocaleString()}</Text>
+            <Text style={styles.listLine}>Audit events visible to the person who exported this report (30 days): {metrics.auditLog.eventsLogged.toLocaleString()}</Text>
             <Text style={styles.listLine}>Retention policy: {metrics.auditLog.retentionPolicy}</Text>
           </View>
         </View>

@@ -179,7 +179,13 @@ describe.skipIf(!URL)('SCIM provisioning on the combined schema, as a session-le
           AND (has_function_privilege('union_eyes_runtime', p.oid, 'EXECUTE') OR has_function_privilege('union_eyes_system', p.oid, 'EXECUTE') OR has_function_privilege('public', p.oid, 'EXECUTE'))`,
     )).rows as Array<{ proname: string; prosrc: string }>
     expect(definers.map((d) => d.proname).sort()).toEqual(declaredDefiners)
-    for (const definer of definers) expect(definer.prosrc, definer.proname).not.toMatch(/scim/i)
+    // Four governed institution-exit functions name the SCIM tables: the classified export page (it refuses every token or secret column),
+    // the exit freeze, its closure read-back and the exit access revocation. No other definer function names them.
+    const exitFunctions = ['ue_exit_begin_source_freeze', 'ue_exit_catalogue_page', 'ue_exit_readback_closure', 'ue_exit_revoke_member_auth']
+    expect(definers.filter((d) => /scim/i.test(d.prosrc)).map((d) => d.proname).sort()).toEqual(exitFunctions)
+    const exportPage = definers.find((d) => d.proname === 'ue_exit_catalogue_page')!.prosrc
+    expect(exportPage).toContain("'(password|secret|token|private_key|credential|session_cookie)'")
+    expect(exportPage).toContain('EXIT_CATALOGUE_SECRET_REFUSED')
     expect((await admin.query(`SELECT proname FROM pg_proc WHERE proname LIKE 'ue\\_scim\\_%'`)).rows).toEqual([])
   })
 

@@ -25,7 +25,7 @@ const adapter = vi.hoisted(() => ({
   signingSecret: vi.fn(async () => 'synthetic-native-nar-signing-secret'),
   storage: vi.fn(async () => ({
     type: 'azure_blob' as const, uri: 'https://example.invalid/synthetic-nar-storage',
-    immutable: true, retentionUntil: '2099-01-01T00:00:00Z',
+    immutable: true, retentionUntil: '2099-01-01T00:00:00.000Z',
   })),
 }))
 
@@ -198,7 +198,7 @@ native('platform NAR chain linearity on disposable PostgreSQL', () => {
     // PostgreSQL fires same-timing row triggers in name order; the append-only update/delete guards stay in place.
     const { rows } = await pool.query(`SELECT tgname FROM pg_trigger WHERE tgrelid='audit_records'::regclass AND NOT tgisinternal
       AND tgtype & 2 = 2 AND tgtype & 4 = 4 ORDER BY tgname`)
-    expect(rows.map((r) => r.tgname)).toEqual(['trg_audit_records_chain_linearity', 'trg_audit_records_chain_slots', 'trg_audit_records_insert_guards'])
+    expect(rows.map((r) => r.tgname)).toEqual(['audit_nar_prepared_ledger_guard', 'trg_audit_records_chain_linearity', 'trg_audit_records_chain_slots', 'trg_audit_records_insert_guards'])
   })
 
   it('admits exactly one of two concurrent genesis records', async () => {

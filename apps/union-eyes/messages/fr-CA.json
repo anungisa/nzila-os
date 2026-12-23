@@ -9535,7 +9535,7 @@
     "shareHolder": "Détenteur d'action",
     "reservedMatters": "Questions réservées",
     "auditTrail": "Piste d'audit",
-    "eventsLogged": "Événements enregistrés (30 jours)",
+    "eventsLogged": "Événements d’audit que vous pouvez voir (30 jours)",
     "retentionPolicy": "Politique de rétention",
     "auditLogDescription": "Toutes les actions du système sont enregistrées de manière immuable. Les journaux d'audit ne peuvent être ni modifiés ni supprimés, seulement archivés après la période de rétention.",
     "technicalImplementation": "Mise en œuvre technique",

@@ -8638,7 +8638,7 @@
     "shareHolder": "Acionista",
     "reservedMatters": "Assuntos Reservados",
     "auditTrail": "Trilha de Auditoria",
-    "eventsLogged": "Eventos Registrados (30 dias)",
+    "eventsLogged": "Eventos de auditoria visíveis para si (30 dias)",
     "retentionPolicy": "Política de Retenção",
     "auditLogDescription": "Todas as ações do sistema são registradas de forma imutável. Os registros de auditoria não podem ser modificados ou excluídos, apenas arquivados após o período de retenção.",
     "technicalImplementation": "Implementação Técnica",

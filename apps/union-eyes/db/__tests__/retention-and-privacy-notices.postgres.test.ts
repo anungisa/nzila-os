@@ -114,7 +114,7 @@ describe.skipIf(!URL)('privacy notification and legal holds on the combined sche
     savepointHarness.audits.length = 0
   })
 
-  it('closes a privacy incident that requires notification only once every notice is resolved with a delivered notice for every adopted exact recipient scope', async () => {
+  it('keeps a privacy incident open while its notices rest on typed delivery evidence that no provider has verified', async () => {
     const incident = await reviewedIncident('notification_required')
     await expect(close(incident.id, incident.version)).rejects.toMatchObject({ code: 'privacy_notices_unresolved' })
 
@@ -145,15 +145,18 @@ describe.skipIf(!URL)('privacy notification and legal holds on the combined sche
     await expect(act(incident.id, resent.id, ADMIN, { action: 'acknowledge', evidence: 'A second acknowledgement attempt' })).rejects.toMatchObject({ code: 'invalid_transition' })
 
     const listed = await as(SECOND, (tx) => notices.listPrivacyNotices(tx as never, actor(SECOND), incident.id))
-    expect(listed).toMatchObject({ closureEligible: true, externalDeliveryVerified: false })
+    // Every notice is resolved in the product, but a typed reference is not proof that a provider delivered anything: closure stays refused,
+    // through the service and through a raw update. Closure on verified delivery is proven in privacy-notice-delivery-retention.
+    expect(listed).toMatchObject({ internalClosureEligible: true, closureEligible: false, externalDeliveryVerified: false })
     expect(listed.notices.map((n) => n.state)).toEqual(['delivered', 'failed', 'acknowledged'])
-    expect(await close(incident.id, incident.version)).toMatchObject({ status: 'closed' })
-    // The evidence is retained: never rewritten, never deleted, and no notice is added to a closed incident.
+    await expect(close(incident.id, incident.version)).rejects.toMatchObject({ code: 'privacy_notices_unresolved' })
+    await refused(raw(ADMIN, sql`UPDATE ue_operational_incidents SET status = 'closed', version = version + 1 WHERE id = ${incident.id}::uuid`), 'PRIVACY_VERIFIED_NOTIFICATION_REQUIRED')
+    expect(await rows('SELECT status FROM ue_operational_incidents WHERE id=$1', [incident.id])).not.toEqual([{ status: 'closed' }])
+    // The evidence is retained: never rewritten and never deleted.
     await refused(raw(ADMIN, sql`UPDATE ue_privacy_incident_notices SET delivery_evidence = 'Rewritten afterwards' WHERE id = ${authority.id}::uuid`), 'UE_PRIVACY_NOTICE')
     // The runtime role holds no DELETE; the guard refuses even the owner.
     await refused(raw(ADMIN, sql`DELETE FROM ue_privacy_incident_notices WHERE id = ${failed.id}::uuid`), 'permission denied')
     await expect(admin.query(`DELETE FROM ue_privacy_incident_notices WHERE id = $1`, [failed.id])).rejects.toThrow(/UE_PRIVACY_NOTICE_RETAINED/)
-    await expect(prepare(incident.id, 'other_organization')).rejects.toMatchObject({ code: 'invalid_transition' })
     expect(savepointHarness.audits.map((a) => a.action)).toEqual(expect.arrayContaining(['privacy.notice.prepared', 'privacy.notice.approve', 'privacy.notice.deliver', 'privacy.notice.fail', 'privacy.notice.acknowledge']))
   })
 

@@ -39,20 +39,25 @@ const state = vi.hoisted(() => ({
   modelFixture: null as null | ReturnType<typeof createNativeOcrModelFixture>,
   tenant: null as null | ((context: { organizationId: string }, work: (tx: RLSTx) => Promise<unknown>) => Promise<unknown>),
 }))
-vi.mock('node:module', async original => {
-  const actual = await original<typeof import('node:module')>()
-  return { ...actual, createRequire: (from: Parameters<typeof actual.createRequire>[0]) => {
-    const require = actual.createRequire(from)
-    // Only this exact production helper's two model resolutions use the owned
-    // installed fixture. Every other module/specifier uses genuine defaults.
-    if (String(from) === new URL('../../lib/documents/ocr-language-data.ts', import.meta.url).href) {
-      const resolve = require.resolve.bind(require)
-      require.resolve = Object.assign((id: string, options?: Parameters<typeof resolve>[1]) =>
-        state.modelFixture && NATIVE_OCR_MODEL_SPECIFIERS.includes(id)
-          ? state.modelFixture.resolve(id) : resolve(id, options), { paths: require.resolve.paths })
-    }
-    return require
-  } }
+// The production helper resolves its models through process.getBuiltinModule, before any test body runs. Only that helper's two model
+// resolutions use the owned installed fixture; every other module and specifier uses the genuine defaults.
+vi.hoisted(() => {
+  const genuine = process.getBuiltinModule.bind(process) as (id: string) => unknown
+  process.getBuiltinModule = ((id: string) => {
+    const builtin = genuine(id)
+    if (id !== 'node:module') return builtin
+    const actual = builtin as typeof import('node:module')
+    return { ...actual, createRequire: (from: Parameters<typeof actual.createRequire>[0]) => {
+      const require = actual.createRequire(from)
+      if (String(from).endsWith('/lib/documents/ocr-language-data.ts')) {
+        const resolve = require.resolve.bind(require)
+        require.resolve = Object.assign((specifier: string, options?: Parameters<typeof resolve>[1]) =>
+          state.modelFixture && NATIVE_OCR_MODEL_SPECIFIERS.includes(specifier)
+            ? state.modelFixture.resolve(specifier) : resolve(specifier, options), { paths: require.resolve.paths })
+      }
+      return require
+    } }
+  }) as typeof process.getBuiltinModule
 })
 vi.mock('@/db/db', async () => ({ db: (await import('./native-route-harness')).ambientDb }))
 vi.mock('@/lib/db/with-rls-context', () => ({ withRLSContext: (context: { organizationId: string }, work: (tx: RLSTx) => Promise<unknown>) => {
@@ -130,7 +135,7 @@ async function fixture(locale: 'en-CA' | 'fr-CA' = 'en-CA', grantOnly = false, s
   const member = await actor('member'), handler = await actor('steward'), assigner = await actor('chief_steward')
   const executives: [Actor, Actor, Actor] = [await actor('president'), await actor('vice_president'), await actor('secretary_treasurer')]
   await db.query(`INSERT INTO grievances(id,organization_id,grievance_number,type,status,title,description,created_by,represented_member_user_id,is_group_grievance)
-    VALUES($1,$2,$3,'individual','draft','Synthetic OCR source','No actual person or dispute',$4,$4,false)`, [caseId, organizationId, 'OCR-' + caseId, member.userId])
+    VALUES($1,$2,$3,'individual','draft','Synthetic OCR source','No actual person or dispute',$4,$5,false)`, [caseId, organizationId, 'OCR-' + caseId, member.userId, member.userId])
   const caseOwner = grantOnly ? await actor('steward') : handler
   const relationshipId = await establishNativeCaseAssignment({ within, organizationId, executives, assigner, assignee: caseOwner, caseId })
   if (grantOnly) {
@@ -243,10 +248,15 @@ it('withholds an existing machine transcript when the canonical source read beco
   expect((await db.query("SELECT id FROM audit_logs WHERE organization_id=$1 AND resource_id=$2 AND action IN ('document.transcript.draft','document.transcript.review','document.transcript.publish_as_evidence')", [f.organizationId, f.documentId])).rows).toHaveLength(0)
 }, 180_000)
 
-it('refuses an unknown classification at native schema admission without changing the saved document', async () => {
+it('holds a document with an unknown classification as privileged and extracts nothing from it', async () => {
   const f = await fixture(), attempts = state.actualAttempts
-  await expect(db.query("UPDATE documents SET privacy_label='unknown_ocr_class' WHERE id=$1", [f.documentId])).rejects.toMatchObject({ code: '22P02' })
-  expect((await db.query('SELECT privacy_label,content_text,sha256 FROM documents WHERE id=$1', [f.documentId])).rows).toEqual([{ privacy_label: 'case_restricted', content_text: null, sha256: hash(f.source.bytes) }])
+  // The canonical column accepts any text, so the refusal has to come from the authority decision.
+  await db.query("UPDATE documents SET privacy_label='unknown_ocr_class' WHERE id=$1", [f.documentId])
+  const read = await within(f.handler, tx => caseDocumentReadDecisionsIn(tx, f.handler, [f.documentId]))
+  expect(read.get(f.documentId)?.effect).toBe('deny')
+  const refused = await call(f.handler, f.documentId)
+  expect(refused.status).toBe(403)
+  expect((await db.query('SELECT privacy_label,content_text,sha256 FROM documents WHERE id=$1', [f.documentId])).rows).toEqual([{ privacy_label: 'unknown_ocr_class', content_text: null, sha256: hash(f.source.bytes) }])
   expect(state.actualAttempts).toBe(attempts)
   expect((await revisions(f.documentId)).rows).toHaveLength(0)
   expect((await db.query("SELECT id FROM audit_logs WHERE organization_id=$1 AND resource_id=$2 AND action='document.ocr.extract'", [f.organizationId, f.documentId])).rows).toHaveLength(0)

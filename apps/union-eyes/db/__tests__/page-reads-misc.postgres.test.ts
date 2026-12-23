@@ -42,7 +42,7 @@ describe.skipIf(!URL)('small page reads on the combined schema, as the real role
   let admin: pg.Client
 
   const audit = (organizationId: string, ago: string) =>
-    admin.query(`INSERT INTO audit_logs (id, created_at, updated_at, organization_id, action) VALUES (gen_random_uuid(), now() - $2::interval, now(), $1, 'native.test')`, [organizationId, ago])
+    admin.query(`INSERT INTO audit_logs (id, created_at, updated_at, organization_id, action, resource_type) VALUES (gen_random_uuid(), now() - $2::interval, now(), $1, 'native.test', 'synthetic_native')`, [organizationId, ago])
 
   beforeAll(async () => {
     admin = await savepointHarness.start(URL!)

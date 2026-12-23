@@ -187,12 +187,14 @@ describe.skipIf(!URL)('governed tenant exit on the combined schema, as the real 
     await approve(programme.approval_request_id)
     await as(ADMIN, tx => exit.authorizeTenantExit(tx as never, actor(ADMIN), programme.id))
     const adopt = async (key: string, content: unknown) => {
+      const approvers = key.startsWith(EXIT_CLOSURE_PLAN_PREFIX) ? [VICE, TREASURER] : [VICE]
       const version = await as(ADMIN, tx => appendInstrumentVersion(drizzleExecutor(tx as never), kernelDeps, {
-        organizationId: ORG, authorUserId: ADMIN, kind: 'policy', key, content, approval: 'kernel', namedApproverIds: [VICE],
+        organizationId: ORG, authorUserId: ADMIN, kind: 'policy', key, content, approval: 'kernel', namedApproverIds: approvers,
       }, entry => persistAtomicAudit(tx as never, entry)))
       if (!version.approvalRequestId) throw Error('native kernel approval required')
-      await as(VICE, tx => recordApprovalDecision(drizzleExecutor(tx as never), kernelDeps, {
-        organizationId: ORG, approvalRequestId: version.approvalRequestId!, approverUserId: VICE, decision: 'approved',
+      // A closure plan is a critical instrument: two named approvers, neither of them the author.
+      for (const approver of approvers) await as(approver, tx => recordApprovalDecision(drizzleExecutor(tx as never), kernelDeps, {
+        organizationId: ORG, approvalRequestId: version.approvalRequestId!, approverUserId: approver, decision: 'approved',
       }))
       await as(ADMIN, tx => approveInstrumentVersion(drizzleExecutor(tx as never), kernelDeps, {
         organizationId: ORG, actorUserId: ADMIN, kind: 'policy', key, versionId: version.versionId, approval: 'kernel',

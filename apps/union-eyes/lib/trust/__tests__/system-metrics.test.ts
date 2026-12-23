@@ -289,7 +289,7 @@ describe('generateTrustSummary', () => {
 
     expect(summary).toContain('Violation Attempts: not measured');
     expect(summary).toContain('Org Isolation: 66%');
-    expect(summary).toContain('Events Logged (30 days): 1,200');
+    expect(summary).toContain('Audit events visible to you (30 days): 1,200');
   });
 });
 

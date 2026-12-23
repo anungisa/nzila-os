@@ -7,7 +7,7 @@ import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
 import { getFromEmail,sendResendEmail,type SendEmailResult } from '@/lib/email-service'
 import { correspondenceEmailKey,correspondenceEmailRetryAllowed,CORRESPONDENCE_EMAIL_LEASE_MS,CORRESPONDENCE_EMAIL_RETRY_WINDOW_MS } from '@/lib/correspondence/email-intent'
 import { drizzleExecutor } from '@/lib/authority/store/route-adapter'
-import { issueQueuedCaseMailCapability,queuedCaseMailContext } from '@/lib/authority/store/queued-case-mail'
+import { issueQueuedCaseMailCapability,queuedCaseMailContext,queuedCaseMailCreatedAt } from '@/lib/authority/store/queued-case-mail'
 import { CASE_STATUS_EMAIL_PURPOSE,renderCaseStatusNotification,sealCaseStatusEmail,verifyCaseStatusEmail,sealCaseStatusReceipt,verifyCaseStatusReceipt,type CaseStatusEmailIntent } from './case-status-intent'
 
 type QueueRow=typeof notificationQueue.$inferSelect
@@ -16,7 +16,7 @@ const actor='system:case-status-email-worker'
 
 export async function queueCaseStatusEmail(tx:RLSTx,input:{organizationId:string;caseId:string;queuedBy:string;
   recipientId:string;previousStatus:CaseStatusEmailIntent['previousStatus'];newStatus:CaseStatusEmailIntent['newStatus']}) {
-  const id=randomUUID(),createdAt=new Date()
+  const id=randomUUID(),createdAt=await queuedCaseMailCreatedAt(drizzleExecutor(tx))
   const pending={...input,purpose:CASE_STATUS_EMAIL_PURPOSE as typeof CASE_STATUS_EMAIL_PURPOSE,version:1 as const,queueId:id,
     createdAt:createdAt.toISOString(),mail:null}
   await tx.insert(notificationQueue).values({id,organizationId:input.organizationId,payload:{...pending,authorityCapability:null},createdAt,status:'pending',maxAttempts:'3'})

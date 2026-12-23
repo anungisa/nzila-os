@@ -11,6 +11,8 @@ import {recordApprovalDecision} from '@/lib/authority/store/mutations'
 import {membershipSourceViaDefiner} from '@/lib/authority/store/platform-identity'
 import {compileDocumentCopyCustodySql} from '../auth/document-copy-custody'
 import {DOCUMENT_COPY_CUSTODY_CATALOG_QUERY,documentCopyCustodyViolations} from '../auth/document-copy-inspector'
+import {compileGuardFunction} from '../auth/physical-guard-catalog'
+import {RETENTION_DECISION_FENCE} from '../auth/retention-decision-fence'
 import policyPins from '../auth/document-copy-policy-deparse.json'
 import {recordNewDocumentProviderCustodyIn,previewDocumentProviderCopyIn} from '@/lib/documents/provider-copy-custody'
 import {DATA_CLASSES} from '@/lib/retention/data-classes'
@@ -117,7 +119,9 @@ export async function runDocumentProviderCopyJourney(f:F,tenant:Tenant){
   // Only the real PostgreSQL adapter exposes independent physical connections.
   // PGlite executes the isolation refusals above, never this contention proof.
   if(f.db.connect){
-   const writer=await f.db.connect(),reader=await f.db.connect()
+   // The installed fence on legal holds: placing a hold takes the retention decision lock before the hold is visible to anyone.
+  for(const statement of [...RETENTION_DECISION_FENCE.functions.flatMap(compileGuardFunction),...RETENTION_DECISION_FENCE.triggers.filter(trigger=>trigger.table_name==='ue_legal_holds').map(trigger=>trigger.definition)])await f.db.exec(statement)
+  const writer=await f.db.connect(),reader=await f.db.connect()
    let pending:Promise<{result?:Awaited<ReturnType<typeof executeProviderCopyDisposition>>;error?:unknown}>|null=null
    try{
     await writer.exec('BEGIN;SET LOCAL ROLE union_eyes_runtime')

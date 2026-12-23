@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { decide } from '../kernel'
-import { actionForClass, classifyDocument, DEFAULT_DOCUMENT_CLASS_POLICY, type ClassifiableDocument } from '../document-class'
+import { actionForClass, classifyDocument, DEFAULT_DOCUMENT_CLASS_POLICY, DOCUMENT_PRIVACY_LABELS, type ClassifiableDocument } from '../document-class'
 import type { Decision, ReasonCode } from '../ontology'
+import { documentPrivacyLabelEnum } from '@/db/schema/documents-schema'
 import { CASE_ID, NOW, U, UNIT_ID, caseFacts, facts, mandate, ref, relationship, request } from './fixtures'
 
 const codes = (d: Decision): ReasonCode[] => d.reasons.map((r) => r.code)
@@ -72,7 +73,7 @@ describe('document classification policy', () => {
     expect(cls(doc({ label: 'lro_confidential' }))).toBe('union_restricted')
     expect(cls(doc({ label: 'team_confidential' }))).toBe('union_working')
     expect(cls(doc({ label: null }))).toBe('union_working')
-    expect(cls(doc({ label: 'never_heard_of_it' }))).toBe('union_working')
+    expect(cls(doc({ label: 'never_heard_of_it' }))).toBe('privileged')
     expect(actionForClass('counsel_controlled')).toBeNull()
     expect(actionForClass('third_party_restricted')).toBe('case:read_third_party_restricted')
     expect(actionForClass('privileged')).toBe('case:read_privileged')
@@ -91,5 +92,20 @@ describe('document classification policy', () => {
     expect(classifyDocument(doc({ label: 'public_internal' }), 'r', adopted)).toBe('member_disclosable')
     expect(classifyDocument(doc({ label: 'team_confidential' }), 'r', adopted)).toBe('union_working')
     expect(classifyDocument(doc({ label: 'public_internal', thirdPartySensitive: true }), 'r', adopted)).toBe('third_party_restricted')
+  })
+})
+
+describe('a document label outside the declared vocabulary', () => {
+  const document = { uploadedBy: 'someone-else', containsLegalPrivilege: false, thirdPartySensitive: false }
+  it.each(['PRIVILEGED', 'unknown_class', ''])('holds %j as privileged', (label) => {
+    expect(classifyDocument({ ...document, label }, 'reader')).toBe('privileged')
+  })
+  it('keeps the class of every declared label and of an absent one', () => {
+    expect(classifyDocument({ ...document, label: null }, 'reader')).toBe('union_working')
+    expect(Object.fromEntries(documentPrivacyLabelEnum.enumValues.map((label) => [label, classifyDocument({ ...document, label }, 'reader')]))).toEqual({
+      public_internal: 'union_working', team_confidential: 'union_working', lro_confidential: 'union_restricted',
+      privileged: 'privileged', case_restricted: 'third_party_restricted', highly_sensitive: 'privileged',
+    })
+    expect([...DOCUMENT_PRIVACY_LABELS].sort()).toEqual([...documentPrivacyLabelEnum.enumValues].sort())
   })
 })
