@@ -4,7 +4,7 @@ import { canonicalHandoffActorId, readHandoffArchive, HANDOFF_DOWNLOAD_MAX_BYTES
 const bytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4])
 const expected: HandoffDownloadContext = { organizationId: randomUUID(), grievanceId: randomUUID(), packetId: randomUUID(),
   actorId: 'actual-canonical-principal', sourcePacketSha256: 'a'.repeat(64) }
-const headers = () => ({ 'Content-Type': 'application/zip', 'Content-Length': String(bytes.length),
+const headers = () => ({ 'Content-Type': 'application/zip', 'X-Handoff-Bytes': String(bytes.length),
   'X-Handoff-Organization': expected.organizationId, 'X-Handoff-Case': expected.grievanceId,
   'X-Handoff-Packet': expected.packetId, 'X-Handoff-Actor': expected.actorId,
   'X-Handoff-Source-Sha256': expected.sourcePacketSha256, 'X-Handoff-Seal-Verified': 'true',
@@ -31,11 +31,13 @@ it.each(['X-Handoff-Organization', 'X-Handoff-Case', 'X-Handoff-Packet', 'X-Hand
   const bad = new Headers(headers()); bad.set(key, 'incorrect')
   await expect(readHandoffArchive(new Response(bytes, { headers: bad }), expected, new AbortController().signal)).rejects.toThrow('verified')
 })
-it('refuses truncation, forged content lengths, oversize claims and aborted downloads', async () => {
+it('refuses truncation, forged byte counts, oversize claims and aborted downloads', async () => {
   for (const length of ['1', '999', String(HANDOFF_DOWNLOAD_MAX_BYTES + 1), '-1']) {
-    await expect(readHandoffArchive(new Response(bytes, { headers: { ...headers(), 'Content-Length': length } }),
+    await expect(readHandoffArchive(new Response(bytes, { headers: { ...headers(), 'X-Handoff-Bytes': length } }),
       expected, new AbortController().signal)).rejects.toThrow('verified')
   }
+  const absent = new Headers(headers()); absent.delete('X-Handoff-Bytes')
+  await expect(readHandoffArchive(new Response(bytes, { headers: absent }), expected, new AbortController().signal)).rejects.toThrow('verified')
   const controller = new AbortController(); controller.abort()
   await expect(readHandoffArchive(new Response(bytes, { headers: headers() }), expected, controller.signal)).rejects.toThrow('verified')
 })

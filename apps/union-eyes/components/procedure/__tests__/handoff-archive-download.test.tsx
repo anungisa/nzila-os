@@ -15,7 +15,7 @@ const props = { organizationId: '11111111-1111-4111-8111-111111111111', grievanc
   packetId: '33333333-3333-4333-8333-333333333333', sourcePacketSha256: 'a'.repeat(64) }
 const bytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4])
 function response(overrides: Record<string, string> = {}) {
-  return new Response(bytes, { headers: { 'Content-Type': 'application/zip', 'Content-Length': String(bytes.length),
+  return new Response(bytes, { headers: { 'Content-Type': 'application/zip', 'X-Handoff-Bytes': String(bytes.length),
     'X-Handoff-Organization': props.organizationId, 'X-Handoff-Case': props.grievanceId, 'X-Handoff-Packet': props.packetId,
     'X-Handoff-Actor': m.actor, 'X-Handoff-Source-Sha256': props.sourcePacketSha256, 'X-Handoff-Seal-Verified': 'true',
     'X-Handoff-Sha256': createHash('sha256').update(bytes).digest('hex'), ...overrides } })

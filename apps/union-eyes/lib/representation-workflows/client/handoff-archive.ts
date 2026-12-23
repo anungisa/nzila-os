@@ -20,7 +20,8 @@ export async function readHandoffArchive(response: Response, expected: HandoffDo
     || response.headers.get('x-handoff-source-sha256') !== expected.sourcePacketSha256
     || response.headers.get('x-handoff-seal-verified') !== 'true'
     || !/^[a-f0-9]{64}$/.test(response.headers.get('x-handoff-sha256') ?? '')) throw invalid()
-  const declared = response.headers.get('content-length')
+  // The server's own byte count. Next.js removes Content-Length from every route response, so a browser never receives that one.
+  const declared = response.headers.get('x-handoff-bytes')
   if (!declared || !/^[1-9][0-9]*$/.test(declared) || Number(declared) > HANDOFF_DOWNLOAD_MAX_BYTES) throw invalid()
   const reader = response.body.getReader(), chunks: Uint8Array[] = []
   let length = 0

@@ -18,7 +18,7 @@ function fixture(){
   events:[{id:release.releaseId,kind:'archive_released',operationId:intent.command.operationId,recordedBy:b.representativeUserId,
    recordedAt:release.releasedAt,payload:{bindingSha256:hash,release}}],
   permissions:{requestId:b.requestId,party:'recipient',canConsent:false,canWithdraw:false,canApprove:false,canIssue:false,canRevoke:false,canDownload:true,canAcknowledge:true},delivery:'not_asserted'}
- const headers={'Content-Type':'application/zip','Content-Length':String(bytes.length),'x-handoff-organization':b.representativeOrganizationId,
+ const headers={'Content-Type':'application/zip','X-Handoff-Bytes':String(bytes.length),'x-handoff-organization':b.representativeOrganizationId,
   'x-handoff-case':b.caseId,'x-handoff-packet':b.packetId,'x-handoff-actor':encodeURIComponent(b.representativeUserId),
   'x-handoff-source-sha256':b.packetSha256,'x-handoff-seal-verified':'true','x-handoff-sha256':digest(bytes),
   'X-UE-Packet-Release-Id':release.releaseId,'X-UE-Packet-Archive-Sha256':release.archiveSha256,'X-UE-Packet-Release-Seal':release.seal,

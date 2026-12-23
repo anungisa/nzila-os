@@ -747,7 +747,7 @@ export function withApi<
       };
 
       const runHandler = async () => handler(ctx);
-      const returned = await (async () => {
+      const result = await (async () => {
         // Opt-in: run org-scoped handlers inside a transaction-local RLS
         // context so the handler's own DB work is visible to the
         // RLS-constrained runtime role. Skip if already inside a tenant tx.
@@ -788,22 +788,22 @@ export function withApi<
 
       // Escape-hatch: handler already returned a response. A plain web Response (a file download, for example) is the handler's
       // complete answer too: enveloping it as data would send an empty object with a success status in place of the file.
-      const result = returned instanceof Response && !(returned instanceof NextResponse)
-        ? new NextResponse(returned.body, { status: returned.status, statusText: returned.statusText, headers: returned.headers })
-        : returned;
-      if (result instanceof NextResponse) {
-        result.headers.set('X-Trace-ID', traceId);
-        if (!result.headers.has('Cache-Control')) {
-          result.headers.set('Cache-Control', 'private, no-store');
+      const reply = result instanceof Response && !(result instanceof NextResponse)
+        ? new NextResponse(result.body, { status: result.status, statusText: result.statusText, headers: result.headers })
+        : result;
+      if (reply instanceof NextResponse) {
+        reply.headers.set('X-Trace-ID', traceId);
+        if (!reply.headers.has('Cache-Control')) {
+          reply.headers.set('Cache-Control', 'private, no-store');
         }
         if (policy.routeStatusHeader) {
-          result.headers.set('X-Route-Status', policy.routeStatusHeader);
+          reply.headers.set('X-Route-Status', policy.routeStatusHeader);
         }
         // Shadow-mode governance correlation headers (non-blocking)
         for (const [k, v] of Object.entries(governanceHeaders)) {
-          result.headers.set(k, v);
+          reply.headers.set(k, v);
         }
-        return result;
+        return reply;
       }
 
       // void / null → 204

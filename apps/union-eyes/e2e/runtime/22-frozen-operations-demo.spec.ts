@@ -77,6 +77,12 @@ for(const locale of ['en-CA','fr-CA'] as const)test(`Demo10 actual operations, a
   expect(demoObject((await demoData(await d.admin.post('/api/admin/operations/incidents',{data:incidentInput}),201)).incident).id).toBe(incidentId)
   let version=Number(incident.version)
   for(const action of ['contain','remediate','close']){
+   // Only the current owner may act, so an independent closer is refused until the owner hands the incident over.
+   if(action==='close'){
+    expect((await reviewer.post('/api/admin/operations/incidents/'+incidentId,{data:{action,expectedVersion:version,evidence:'Not yet the owner of this incident'}})).status()).toBe(403)
+    const handed=await demoData(await d.admin.post('/api/admin/operations/incidents/'+incidentId,{data:{action:'assign',expectedVersion:version,ownerUserId:U.executivePrimary.userId}}))
+    expect(handed.status).toBe('remediated');expect(handed.version).toBe(++version)
+   }
    const actor=action==='close'?reviewer:d.admin
    const changed=await demoData(await actor.post('/api/admin/operations/incidents/'+incidentId,{data:{action,expectedVersion:version,evidence:'Owned executed restore receipt sha256:'+restore.receiptSha256}}))
    expect(changed.status).toBe(action==='contain'?'contained':action==='remediate'?'remediated':'closed');expect(changed.version).toBe(++version)
@@ -96,7 +102,7 @@ for(const locale of ['en-CA','fr-CA'] as const)test(`Demo10 actual operations, a
   const retained=(await actualList(await d.admin.get('/api/admin/support-access'))).filter(row=>row.id===grantId)
   expect(retained).toHaveLength(1);expect(retained[0].status).toBe('revoked')
   const audit=(await d.db.query('SELECT action,user_id,resource_id::text FROM public.audit_logs WHERE organization_id=$1 AND resource_id::text=ANY($2::text[]) ORDER BY action',[d.organizationId,[alertId,incidentId,grantId]])).rows
-  for(const action of ['observability.alert.emit','operations.incident.created','operations.incident.contain','operations.incident.remediate','operations.incident.close','support_access.requested','support_access.approved','support_access.revoked'])expect(audit.filter(row=>row.action===action)).toHaveLength(1)
+  for(const action of ['observability.alert.emit','operations.incident.created','operations.incident.contain','operations.incident.remediate','operations.incident.assign','operations.incident.close','support_access.requested','support_access.approved','support_access.revoked'])expect(audit.filter(row=>row.action===action)).toHaveLength(1)
   await page.reload({waitUntil:'domcontentloaded'})
   await expect(page.getByText(incidentInput.summary,{exact:true})).toBeVisible()
   await checkFrozenDemoPage(page)

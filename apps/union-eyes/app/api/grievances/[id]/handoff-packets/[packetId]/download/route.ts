@@ -15,6 +15,7 @@ async ({ organizationId, userId, params }) => {
     'Content-Length': String(result.bytes.length), 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
     'X-Handoff-Organization': organizationId, 'X-Handoff-Case': params.id, 'X-Handoff-Packet': params.packetId,
     'X-Handoff-Actor': encodeURIComponent(userId), 'X-Handoff-Source-Sha256': result.sourcePacketSha256, 'X-Handoff-Sha256': result.sha256,
+    'X-Handoff-Bytes': String(result.bytes.length),
     'X-Handoff-Seal-Verified': 'true',
   } })
 })

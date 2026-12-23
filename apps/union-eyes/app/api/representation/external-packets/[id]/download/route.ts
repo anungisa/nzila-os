@@ -20,5 +20,6 @@ export const POST=withApi({auth:{required:true},body:ExternalPacketDownloadComma
    'X-Handoff-Organization':organizationId,'X-Handoff-Case':result.release.caseId,
    'X-Handoff-Packet':result.release.packetId,'X-Handoff-Actor':encodeURIComponent(userId),
    'X-Handoff-Source-Sha256':result.release.packetSha256,'X-Handoff-Seal-Verified':'true',
-   'X-Handoff-Sha256':result.release.archiveSha256}})
+   'X-Handoff-Sha256':result.release.archiveSha256,
+   'X-Handoff-Bytes':String(result.bytes.length)}})
  })
