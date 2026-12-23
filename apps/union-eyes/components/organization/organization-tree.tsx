@@ -9,6 +9,7 @@
  * error with a retry, not an empty tree; a member count the route does not have is a dash, not zero.
  */
 
+import { useTranslations } from 'next-intl';
 import React from "react";
 import { useState, useEffect } from "react";
 import { ChevronRight, ChevronDown, Building2, Globe, Users, MapPin, Network, GitBranch, Loader2, AlertCircle, Layers } from "lucide-react";
@@ -105,6 +106,7 @@ export function OrganizationTree({
   showMemberCount = true,
   className
 }: OrganizationTreeProps) {
+  const tx = useTranslations('screens.organizationTree2');
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<{ attempt: number; state: TreeState } | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -143,7 +145,7 @@ export function OrganizationTree({
         <CardContent className="flex items-center justify-center py-12">
           <div role="status" className="text-center space-y-2">
             <Loader2 className="w-8 h-8 animate-spin mx-auto text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">Loading organization tree...</p>
+            <p className="text-sm text-muted-foreground">{tx('loadingOrganizationTree')}</p>
           </div>
         </CardContent>
       </Card>
@@ -157,9 +159,7 @@ export function OrganizationTree({
           <div role="alert" className="text-center space-y-2">
             <AlertCircle className="w-8 h-8 mx-auto text-destructive" />
             <p className="text-sm text-destructive">{state.message}</p>
-            <Button variant="outline" size="sm" onClick={() => setAttempt((count) => count + 1)}>
-              Retry
-            </Button>
+            <Button variant="outline" size="sm" onClick={() => setAttempt((count) => count + 1)}>{tx('retry')}</Button>
           </div>
         </CardContent>
       </Card>
@@ -170,13 +170,11 @@ export function OrganizationTree({
     <Card className={className}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Network className="w-5 h-5" />
-          Organization Hierarchy
-        </CardTitle>
+          <Network className="w-5 h-5" />{tx('organizationHierarchy')}</CardTitle>
       </CardHeader>
       <CardContent>
         {state.roots.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No organizations are visible to you.</p>
+          <p className="text-sm text-muted-foreground">{tx('noOrganizationsAreVisibleToYou')}</p>
         ) : (
           <div role="tree" className="space-y-1">
             {state.roots.map((root) => (
@@ -211,6 +209,7 @@ interface TreeNodeProps {
 }
 
 function TreeNode({ node, depth, maxDepth, expanded, onToggle, onSelect, selectedId, showMemberCount }: TreeNodeProps) {
+  const tx = useTranslations('screens.organizationTree2');
   const childCount = node.children.length;
   const isExpanded = expanded.has(node.id);
   const isSelected = selectedId === node.id;
@@ -274,7 +273,7 @@ function TreeNode({ node, depth, maxDepth, expanded, onToggle, onSelect, selecte
         )}
 
         {showMemberCount && (
-          <Badge variant="secondary" className="flex items-center gap-1" title={node.memberCount === null ? "The member count has not been computed" : undefined}>
+          <Badge variant="secondary" className="flex items-center gap-1" title={node.memberCount === null ? tx('theMemberCountHasNotBeen') : undefined}>
             <Users className="w-3 h-3" />
             {node.memberCount === null ? "—" : node.memberCount.toLocaleString()}
           </Badge>

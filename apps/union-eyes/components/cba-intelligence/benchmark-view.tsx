@@ -79,6 +79,7 @@ function formatPct(v: number | null | string): string {
 // ---------------------------------------------------------------------------
 
 export function BenchmarkView({ canSaveSnapshot = false }: { canSaveSnapshot?: boolean }) {
+  const tx = useTranslations('screens.benchmarkView');
   const t = useTranslations("benchmarkView");
   const locale = useLocale();
   const [agreementId, setAgreementId] = useState("");
@@ -180,9 +181,7 @@ export function BenchmarkView({ canSaveSnapshot = false }: { canSaveSnapshot?: b
       <CardContent className="space-y-6">
         {result?.insufficientData && (
           <Alert>
-            <AlertDescription>
-              Benchmark confidence is limited until at least {result.requiredComparables ?? 5} comparable agreements are available.
-            </AlertDescription>
+            <AlertDescription>{tx('benchmarkConfidenceIsLimitedUntilAt', { requiredComparables: result.requiredComparables ?? 5 })}</AlertDescription>
           </Alert>
         )}
 

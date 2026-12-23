@@ -5,6 +5,7 @@
  * Renders line, area, or bar charts for trend visualization
  */
 
+import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import {
   LineChart,
@@ -40,6 +41,7 @@ export function TrendChart({
   color = '#3b82f6',
   height = 300
 }: TrendChartProps) {
+  const tx = useTranslations('screens.trendChart');
   const formattedData = useMemo(() => {
     return data.map(item => ({
       date: typeof item.date === 'string' ? new Date(item.date) : item.date,
@@ -53,9 +55,7 @@ export function TrendChart({
 
   if (!formattedData || formattedData.length === 0) {
     return (
-      <div className="flex items-center justify-center h-[300px] text-muted-foreground">
-        No data available
-      </div>
+      <div className="flex items-center justify-center h-[300px] text-muted-foreground">{tx('noDataAvailable')}</div>
     );
   }
 
@@ -72,8 +72,7 @@ export function TrendChart({
       return (
         <div className="bg-background border rounded-lg shadow-lg p-3">
           <p className="text-sm font-medium">{point.payload?.formattedDate}</p>
-          <p className="text-sm text-primary">
-            Value: {point.value.toFixed(2)}
+          <p className="text-sm text-primary">{tx('valueValue', { value: point.value.toFixed(2) })}
           </p>
         </div>
       );

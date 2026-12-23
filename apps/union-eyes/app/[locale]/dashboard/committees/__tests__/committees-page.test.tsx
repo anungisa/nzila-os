@@ -26,6 +26,8 @@ vi.mock('@/components/union-structure/CommitteeManagement', () => ({
 
 import { CommitteesPage } from '../committees-page';
 
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
+
 const ok = (body: unknown): Answer => ({ status: 200, body });
 
 let profile: Answer;

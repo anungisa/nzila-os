@@ -16,6 +16,7 @@
  * This shows ORGANIZATIONAL KNOWLEDGE STRUCTURE, not employee relationships.
  */
 
+import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 export interface TopicNode {
@@ -130,6 +131,7 @@ interface Props {
 }
 
 export function TopicGraphViz({ graph, categoryFilter = null, onNodeClick }: Props) {
+  const tScreen = useTranslations('screens.topicGraphViz');
   const svgRef = useRef<SVGSVGElement>(null);
   const [dimensions, setDimensions] = useState({ width: 700, height: 500 });
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
@@ -354,7 +356,7 @@ export function TopicGraphViz({ graph, categoryFilter = null, onNodeClick }: Pro
           type="button"
           onClick={() => setTransform((p) => ({ ...p, scale: Math.min(p.scale * 1.2, 3) }))}
           className="w-7 h-7 rounded border bg-white text-slate-600 text-sm hover:bg-slate-50 flex items-center justify-center shadow-sm"
-          aria-label="Zoom in"
+          aria-label={tScreen('zoomIn')}
         >
           +
         </button>
@@ -362,7 +364,7 @@ export function TopicGraphViz({ graph, categoryFilter = null, onNodeClick }: Pro
           type="button"
           onClick={() => setTransform((p) => ({ ...p, scale: Math.max(p.scale * 0.8, 0.3) }))}
           className="w-7 h-7 rounded border bg-white text-slate-600 text-sm hover:bg-slate-50 flex items-center justify-center shadow-sm"
-          aria-label="Zoom out"
+          aria-label={tScreen('zoomOut')}
         >
           −
         </button>
@@ -370,7 +372,7 @@ export function TopicGraphViz({ graph, categoryFilter = null, onNodeClick }: Pro
           type="button"
           onClick={resetView}
           className="w-7 h-7 rounded border bg-white text-slate-600 text-xs hover:bg-slate-50 flex items-center justify-center shadow-sm"
-          aria-label="Reset view"
+          aria-label={tScreen('resetView')}
         >
           ↺
         </button>
@@ -389,30 +391,27 @@ export function TopicGraphViz({ graph, categoryFilter = null, onNodeClick }: Pro
               type="button"
               onClick={() => setSelectedNode(null)}
               className="ml-auto text-slate-400 hover:text-slate-600 text-xs"
-              aria-label="Close"
+              aria-label={tScreen('close')}
             >
               ✕
             </button>
           </div>
           <div className="text-xs text-muted-foreground space-y-1">
             <p>
-              <span className="text-slate-600">Category:</span>{' '}
+              <span className="text-slate-600">{tScreen('category')}</span>{' '}
               {CATEGORY_LABELS[selectedNodeData.category] ?? selectedNodeData.category}
             </p>
             <p>
-              <span className="text-slate-600">Coverage:</span>{' '}
-              {selectedNodeData.frequency} interview{selectedNodeData.frequency !== 1 ? 's' : ''}
+              <span className="text-slate-600">{tScreen('coverage')}</span>{' '}{tScreen('frequencyInterviewFrequency', { frequency: selectedNodeData.frequency })}
             </p>
             {selectedNodeData.contributingRoles.length > 0 && (
               <p>
-                <span className="text-slate-600">Roles:</span>{' '}
+                <span className="text-slate-600">{tScreen('roles')}</span>{' '}
                 {selectedNodeData.contributingRoles.join(', ')}
               </p>
             )}
             {isIsolated.has(selectedNodeData.id) && (
-              <p className="text-amber-600 font-medium">
-                ⚠ Single-source — only one interview covers this area
-              </p>
+              <p className="text-amber-600 font-medium">{tScreen('singleSourceOnlyOneInterviewCovers')}</p>
             )}
           </div>
         </div>
@@ -435,7 +434,7 @@ export function TopicGraphViz({ graph, categoryFilter = null, onNodeClick }: Pro
           ))}
         <div className="flex items-center gap-1.5 mt-1">
           <span className="inline-block w-2 h-2 rounded-full border border-amber-400 border-dashed" />
-          <span className="text-slate-500">Isolated knowledge</span>
+          <span className="text-slate-500">{tScreen('isolatedKnowledge')}</span>
         </div>
       </div>
     </div>
@@ -450,6 +449,7 @@ export function TopicGraphContainer({
 }: {
   initialGraph?: TopicGraph;
 }) {
+  const tScreen = useTranslations('screens.topicGraphViz');
   const [graph, setGraph] = useState<TopicGraph | null>(initialGraph ?? null);
   const [loading, setLoading] = useState(!initialGraph);
   const [error, setError] = useState<string | null>(null);
@@ -465,7 +465,7 @@ export function TopicGraphContainer({
         const payload = await res.json() as { data: TopicGraph };
         setGraph(payload.data);
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Unknown error');
+        setError(e instanceof Error ? e.message : tScreen('unknownError'));
       } finally {
         setLoading(false);
       }
@@ -481,24 +481,22 @@ export function TopicGraphContainer({
   if (loading) {
     return (
       <div className="w-full h-96 rounded-lg border bg-slate-50 animate-pulse flex items-center justify-center">
-        <p className="text-sm text-muted-foreground">Building topic graph…</p>
+        <p className="text-sm text-muted-foreground">{tScreen('buildingTopicGraph')}</p>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
-        Unable to load topic graph.
-      </div>
+      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{tScreen('unableToLoadTopicGraph')}</div>
     );
   }
 
   if (!graph || graph.nodes.length === 0) {
     return (
       <div className="rounded-lg border bg-muted/20 p-8 text-center text-sm text-muted-foreground">
-        <p className="font-medium">No topic data yet</p>
-        <p className="mt-1">Publish exit interviews to generate the organizational knowledge graph.</p>
+        <p className="font-medium">{tScreen('noTopicDataYet')}</p>
+        <p className="mt-1">{tScreen('publishExitInterviewsToGenerateThe')}</p>
       </div>
     );
   }
@@ -515,9 +513,7 @@ export function TopicGraphContainer({
               ? 'bg-slate-800 text-white'
               : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
           }`}
-        >
-          All topics
-        </button>
+        >{tScreen('allTopics')}</button>
         {categories.map((cat) => (
           <button
             key={cat}
@@ -539,11 +535,8 @@ export function TopicGraphContainer({
         ))}
 
         <div className="ml-auto text-xs text-muted-foreground">
-          {graph.nodes.length} topics · {graph.edges.length} connections
-          {graph.isolatedNodes.length > 0 && (
-            <span className="ml-2 text-amber-600">
-              · {graph.isolatedNodes.length} isolated
-            </span>
+          {tScreen('countTopicsCount2Connections', { count: graph.nodes.length, count2: graph.edges.length })}{graph.isolatedNodes.length > 0 && (
+            <span className="ml-2 text-amber-600">{tScreen('countIsolated', { count: graph.isolatedNodes.length })}</span>
           )}
         </div>
       </div>
@@ -560,7 +553,7 @@ export function TopicGraphContainer({
       {/* Stats strip */}
       {graph.concentrationClusters.length > 0 && (
         <div className="rounded-md border bg-amber-50 border-amber-200 p-3 text-xs text-amber-800">
-          <span className="font-medium">Concentration clusters detected: </span>
+          <span className="font-medium">{tScreen('concentrationClustersDetected')}{' '}</span>
           {graph.concentrationClusters
             .slice(0, 3)
             .map((c) => c.topics.join(' ↔ '))
@@ -568,11 +561,7 @@ export function TopicGraphContainer({
         </div>
       )}
 
-      <p className="text-xs text-muted-foreground">
-        Node size reflects interview coverage. Dashed circles indicate single-source knowledge areas.
-        Scroll to zoom · drag to pan.
-        Last generated {new Date(graph.generatedAt).toLocaleString()}.
-      </p>
+      <p className="text-xs text-muted-foreground">{tScreen('nodeSizeReflectsInterviewCoverageDashed', { value: new Date(graph.generatedAt).toLocaleString() })}</p>
     </div>
   );
 }

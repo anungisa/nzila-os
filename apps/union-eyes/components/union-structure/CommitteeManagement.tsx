@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
@@ -240,6 +240,7 @@ export function CommitteeManagement({
   onUpdate,
   readOnly = false,
 }: CommitteeManagementProps) {
+  const tx = useTranslations('screens.committeeManagement');
   const [committees, setCommittees] = useState<CommitteeRow[]>([]);
   const [units, setUnits] = useState<UnitRow[]>([]);
   const [worksites, setWorksites] = useState<WorksiteRow[]>([]);
@@ -306,7 +307,7 @@ export function CommitteeManagement({
   };
 
   const handleArchive = async (committee: CommitteeRow) => {
-    if (!confirm(`Archive committee '${committee.name}'? The record is kept, with its status set to archived.`)) return;
+    if (!confirm(tx('archiveCommitteeNameTheRecordIs', { name: committee.name }))) return;
 
     try {
       const response = await fetch(`/api/committees/${encodeURIComponent(committee.id)}`, {
@@ -315,15 +316,15 @@ export function CommitteeManagement({
       if (!response.ok) throw new Error(await readApiError(response, "Failed to archive committee"));
 
       toast({
-        title: "Success",
-        description: "Committee archived",
+        title: tx('success'),
+        description: tx('committeeArchived'),
       });
 
       reload();
       onUpdate?.();
     } catch (error) {
       toast({
-        title: "Error",
+        title: tx('error'),
         description: failureText(error, "Failed to archive committee"),
         variant: "destructive",
       });
@@ -343,8 +344,8 @@ export function CommitteeManagement({
       if (!response.ok) throw new Error(await readApiError(response, "Failed to save committee"));
 
       toast({
-        title: "Success",
-        description: `Committee ${editingCommittee ? "updated" : "created"} successfully`,
+        title: tx('success'),
+        description: tx('committeeCreatedSuccessfully', { created: editingCommittee ? "updated" : "created" }),
       });
 
       setDialogOpen(false);
@@ -352,7 +353,7 @@ export function CommitteeManagement({
       onUpdate?.();
     } catch (error) {
       toast({
-        title: "Error",
+        title: tx('error'),
         description: failureText(error, "Failed to save committee"),
         variant: "destructive",
       });
@@ -386,16 +387,12 @@ export function CommitteeManagement({
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
           <div>
-            <CardTitle>Committees</CardTitle>
-            <CardDescription>
-              Manage union committees and their memberships
-            </CardDescription>
+            <CardTitle>{tx('committees')}</CardTitle>
+            <CardDescription>{tx('manageUnionCommitteesAndTheirMemberships')}</CardDescription>
           </div>
           {!readOnly && (
             <Button onClick={handleCreate}>
-              <Plus className="mr-2 h-4 w-4" />
-              Add Committee
-            </Button>
+              <Plus className="mr-2 h-4 w-4" />{tx('addCommittee')}</Button>
           )}
         </CardHeader>
         <CardContent>
@@ -403,48 +400,45 @@ export function CommitteeManagement({
             <div className="relative">
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search committees..."
+                placeholder={tx('searchCommittees')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-8"
-                aria-label="Search committees"
+                aria-label={tx('searchCommittees2')}
               />
             </div>
           </div>
 
           {loading ? (
             <div className="flex items-center justify-center py-8">
-              <p className="text-sm text-muted-foreground">Loading...</p>
+              <p className="text-sm text-muted-foreground">{tx('loading')}</p>
             </div>
           ) : loadError !== null ? (
             <div className="flex flex-col items-center justify-center gap-3 py-8">
               <Users className="h-8 w-8 text-muted-foreground" />
-              <p role="alert" className="text-sm text-destructive">
-                Failed to load committees: {loadError}
+              <p role="alert" className="text-sm text-destructive">{tx('failedToLoadCommitteesLoaderror', { loadError })}
               </p>
-              <Button variant="outline" onClick={reload}>
-                Retry
-              </Button>
+              <Button variant="outline" onClick={reload}>{tx('retry')}</Button>
             </div>
           ) : filteredCommittees.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8">
               <Users className="mb-2 h-8 w-8 text-muted-foreground" />
               <p className="text-sm text-muted-foreground">
-                {searchQuery ? "No committees found" : "No committees yet"}
+                {searchQuery ? tx('noCommitteesFound') : tx('noCommitteesYet')}
               </p>
             </div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Scope</TableHead>
-                  <TableHead>Members</TableHead>
-                  <TableHead>Meeting</TableHead>
-                  <TableHead>Contact</TableHead>
-                  <TableHead>Status</TableHead>
-                  {!readOnly && <TableHead className="w-17.5">Actions</TableHead>}
+                  <TableHead>{tx('name')}</TableHead>
+                  <TableHead>{tx('type')}</TableHead>
+                  <TableHead>{tx('scope')}</TableHead>
+                  <TableHead>{tx('members')}</TableHead>
+                  <TableHead>{tx('meeting')}</TableHead>
+                  <TableHead>{tx('contact')}</TableHead>
+                  <TableHead>{tx('status')}</TableHead>
+                  {!readOnly && <TableHead className="w-17.5">{tx('actions')}</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -481,28 +475,22 @@ export function CommitteeManagement({
                       <TableCell onClick={(e) => e.stopPropagation()}>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" aria-label={`Actions for ${committee.name}`}>
+                            <Button variant="ghost" size="icon" aria-label={tx('actionsForName', { name: committee.name })}>
                               <MoreHorizontal className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem onClick={() => openWorkspace(committee)}>
-                              <Eye className="mr-2 h-4 w-4" />
-                              View Workspace
-                            </DropdownMenuItem>
+                              <Eye className="mr-2 h-4 w-4" />{tx('viewWorkspace')}</DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() => handleEdit(committee)}
                             >
-                              <Pencil className="mr-2 h-4 w-4" />
-                              Edit
-                            </DropdownMenuItem>
+                              <Pencil className="mr-2 h-4 w-4" />{tx('edit')}</DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() => handleArchive(committee)}
                               className="text-destructive"
                             >
-                              <Archive className="mr-2 h-4 w-4" />
-                              Archive
-                            </DropdownMenuItem>
+                              <Archive className="mr-2 h-4 w-4" />{tx('archive')}</DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
@@ -519,12 +507,12 @@ export function CommitteeManagement({
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {editingCommittee ? "Edit Committee" : "Create Committee"}
+              {editingCommittee ? tx('editCommittee') : tx('createCommittee')}
             </DialogTitle>
             <DialogDescription>
               {editingCommittee
-                ? "Update committee information"
-                : "Add a new committee to your organization"}
+                ? tx('updateCommitteeInformation')
+                : tx('addANewCommitteeToYour')}
             </DialogDescription>
           </DialogHeader>
 
@@ -532,17 +520,17 @@ export function CommitteeManagement({
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
               {/* Basic Information */}
               <div className="space-y-4">
-                <h3 className="text-sm font-medium">Basic Information</h3>
+                <h3 className="text-sm font-medium">{tx('basicInformation')}</h3>
 
                 <FormField
                   control={form.control}
                   name="name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Committee Name *</FormLabel>
+                      <FormLabel>{tx('committeeName')}</FormLabel>
                       <FormControl>
                         <Input
-                          placeholder="e.g., Bargaining Committee"
+                          placeholder={tx('eGBargainingCommittee')}
                           {...field}
                         />
                       </FormControl>
@@ -557,11 +545,11 @@ export function CommitteeManagement({
                     name="committeeType"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Committee Type *</FormLabel>
+                        <FormLabel>{tx('committeeType')}</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger>
-                              <SelectValue placeholder="Select type" />
+                              <SelectValue placeholder={tx('selectType')} />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
@@ -582,7 +570,7 @@ export function CommitteeManagement({
                     name="status"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Status *</FormLabel>
+                        <FormLabel>{tx('status2')}</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger>
@@ -608,7 +596,7 @@ export function CommitteeManagement({
                   name="contactEmail"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Contact Email</FormLabel>
+                      <FormLabel>{tx('contactEmail')}</FormLabel>
                       <FormControl>
                         <Input
                           type="email"
@@ -624,7 +612,7 @@ export function CommitteeManagement({
 
               {/* Scope */}
               <div className="space-y-4">
-                <h3 className="text-sm font-medium">Scope</h3>
+                <h3 className="text-sm font-medium">{tx('scope')}</h3>
 
                 <FormField
                   control={form.control}
@@ -638,10 +626,8 @@ export function CommitteeManagement({
                         />
                       </FormControl>
                       <div className="space-y-1 leading-none">
-                        <FormLabel>Organization-Wide Committee</FormLabel>
-                        <FormDescription>
-                          Check if this committee serves the entire organization
-                        </FormDescription>
+                        <FormLabel>{tx('organizationWideCommittee')}</FormLabel>
+                        <FormDescription>{tx('checkIfThisCommitteeServesThe')}</FormDescription>
                       </div>
                     </FormItem>
                   )}
@@ -653,7 +639,7 @@ export function CommitteeManagement({
                     name="unitId"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Bargaining Unit</FormLabel>
+                        <FormLabel>{tx('bargainingUnit')}</FormLabel>
                         <Select
                           onValueChange={field.onChange}
                           value={field.value}
@@ -661,7 +647,7 @@ export function CommitteeManagement({
                         >
                           <FormControl>
                             <SelectTrigger>
-                              <SelectValue placeholder="Select unit (optional)" />
+                              <SelectValue placeholder={tx('selectUnitOptional')} />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
@@ -684,7 +670,7 @@ export function CommitteeManagement({
                     name="worksiteId"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Worksite</FormLabel>
+                        <FormLabel>{tx('worksite')}</FormLabel>
                         <Select
                           onValueChange={field.onChange}
                           value={field.value}
@@ -692,7 +678,7 @@ export function CommitteeManagement({
                         >
                           <FormControl>
                             <SelectTrigger>
-                              <SelectValue placeholder="Select worksite (optional)" />
+                              <SelectValue placeholder={tx('selectWorksiteOptional')} />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
@@ -714,17 +700,17 @@ export function CommitteeManagement({
 
               {/* Meetings */}
               <div className="space-y-4">
-                <h3 className="text-sm font-medium">Meetings</h3>
+                <h3 className="text-sm font-medium">{tx('meetings')}</h3>
 
                 <FormField
                   control={form.control}
                   name="meetingFrequency"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Meeting Frequency</FormLabel>
+                      <FormLabel>{tx('meetingFrequency')}</FormLabel>
                       <FormControl>
                         <Input
-                          placeholder="e.g., Monthly, Bi-weekly"
+                          placeholder={tx('eGMonthlyBiWeekly')}
                           {...field}
                         />
                       </FormControl>
@@ -739,9 +725,9 @@ export function CommitteeManagement({
                     name="meetingDay"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Meeting Day</FormLabel>
+                        <FormLabel>{tx('meetingDay')}</FormLabel>
                         <FormControl>
-                          <Input placeholder="e.g., First Monday" {...field} />
+                          <Input placeholder={tx('eGFirstMonday')} {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -753,9 +739,9 @@ export function CommitteeManagement({
                     name="meetingTime"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Meeting Time</FormLabel>
+                        <FormLabel>{tx('meetingTime')}</FormLabel>
                         <FormControl>
-                          <Input placeholder="e.g., 6:00 PM" {...field} />
+                          <Input placeholder={tx('eG600Pm')} {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -768,10 +754,10 @@ export function CommitteeManagement({
                   name="meetingLocation"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Meeting Location</FormLabel>
+                      <FormLabel>{tx('meetingLocation')}</FormLabel>
                       <FormControl>
                         <Input
-                          placeholder="e.g., Union Hall, Room 201"
+                          placeholder={tx('eGUnionHallRoom201')}
                           {...field}
                         />
                       </FormControl>
@@ -783,7 +769,7 @@ export function CommitteeManagement({
 
               {/* Composition */}
               <div className="space-y-4">
-                <h3 className="text-sm font-medium">Composition</h3>
+                <h3 className="text-sm font-medium">{tx('composition')}</h3>
 
                 <div className="grid grid-cols-2 gap-4">
                   <FormField
@@ -791,7 +777,7 @@ export function CommitteeManagement({
                     name="maxMembers"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Maximum Members</FormLabel>
+                        <FormLabel>{tx('maximumMembers')}</FormLabel>
                         <FormControl>
                           <Input type="number" min="1" {...field} />
                         </FormControl>
@@ -805,13 +791,11 @@ export function CommitteeManagement({
                     name="currentMemberCount"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Current Members</FormLabel>
+                        <FormLabel>{tx('currentMembers')}</FormLabel>
                         <FormControl>
                           <Input type="number" min="0" {...field} />
                         </FormControl>
-                        <FormDescription>
-                          Recorded by hand: this screen does not count a roster.
-                        </FormDescription>
+                        <FormDescription>{tx('recordedByHandThisScreenDoes')}</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -831,7 +815,7 @@ export function CommitteeManagement({
                           />
                         </FormControl>
                         <div className="space-y-1 leading-none">
-                          <FormLabel>Requires Appointment</FormLabel>
+                          <FormLabel>{tx('requiresAppointment')}</FormLabel>
                         </div>
                       </FormItem>
                     )}
@@ -849,7 +833,7 @@ export function CommitteeManagement({
                           />
                         </FormControl>
                         <div className="space-y-1 leading-none">
-                          <FormLabel>Requires Election</FormLabel>
+                          <FormLabel>{tx('requiresElection')}</FormLabel>
                         </div>
                       </FormItem>
                     )}
@@ -861,7 +845,7 @@ export function CommitteeManagement({
                   name="termLength"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Term Length (months)</FormLabel>
+                      <FormLabel>{tx('termLengthMonths')}</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -878,17 +862,17 @@ export function CommitteeManagement({
 
               {/* Additional Information */}
               <div className="space-y-4">
-                <h3 className="text-sm font-medium">Additional Information</h3>
+                <h3 className="text-sm font-medium">{tx('additionalInformation')}</h3>
 
                 <FormField
                   control={form.control}
                   name="mandate"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Mandate</FormLabel>
+                      <FormLabel>{tx('mandate')}</FormLabel>
                       <FormControl>
                         <Textarea
-                          placeholder="Committee mandate and responsibilities..."
+                          placeholder={tx('committeeMandateAndResponsibilities')}
                           rows={3}
                           {...field}
                         />
@@ -903,10 +887,10 @@ export function CommitteeManagement({
                   name="description"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Description</FormLabel>
+                      <FormLabel>{tx('description')}</FormLabel>
                       <FormControl>
                         <Textarea
-                          placeholder="Brief description..."
+                          placeholder={tx('briefDescription')}
                           rows={2}
                           {...field}
                         />
@@ -922,10 +906,10 @@ export function CommitteeManagement({
                     name="notes"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Notes</FormLabel>
+                        <FormLabel>{tx('notes')}</FormLabel>
                         <FormControl>
                           <Textarea
-                            placeholder="Internal notes..."
+                            placeholder={tx('internalNotes')}
                             rows={2}
                             {...field}
                           />
@@ -943,12 +927,9 @@ export function CommitteeManagement({
                   variant="outline"
                   onClick={() => setDialogOpen(false)}
                   disabled={form.formState.isSubmitting}
-                >
-                  Cancel
-                </Button>
+                >{tx('cancel')}</Button>
                 <Button type="submit" disabled={form.formState.isSubmitting}>
-                  {editingCommittee ? "Update" : "Create"} Committee
-                </Button>
+                  {editingCommittee ? tx('update') : tx('create')}{' '}{tx('committee')}</Button>
               </DialogFooter>
             </form>
           </Form>

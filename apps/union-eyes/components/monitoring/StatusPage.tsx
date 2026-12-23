@@ -6,6 +6,7 @@
 
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -51,6 +52,7 @@ const defaultStatusLabels: StatusLabels = {
 };
 
 export function StatusPage({ labels: labelsProp }: { labels?: StatusLabels } = {}) {
+  const tx = useTranslations('screens.statusPage');
   const l = labelsProp ?? defaultStatusLabels;
   const [status, setStatus] = useState<SystemStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -123,7 +125,7 @@ export function StatusPage({ labels: labelsProp }: { labels?: StatusLabels } = {
             <button
               onClick={fetchStatus}
               className="rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-gray-800"
-              aria-label="Refresh status"
+              aria-label={tx('refreshStatus')}
             >
               <RefreshCw className="h-5 w-5" />
             </button>
@@ -139,8 +141,7 @@ export function StatusPage({ labels: labelsProp }: { labels?: StatusLabels } = {
                    status.status === 'degraded' ? l.someDegraded :
                    l.systemIssues}
                 </h3>
-                <p className="text-sm text-muted-foreground">
-                  Last updated: {lastUpdate.toLocaleTimeString()}
+                <p className="text-sm text-muted-foreground">{tx('lastUpdatedTolocaletimestring', { toLocaleTimeString: lastUpdate.toLocaleTimeString() })}
                 </p>
               </div>
             </div>
@@ -189,6 +190,7 @@ export function StatusPage({ labels: labelsProp }: { labels?: StatusLabels } = {
 }
 
 function ServiceCard({ service, labels }: { service: ServiceHealth; labels: StatusLabels }) {
+  const tx = useTranslations('screens.statusPage');
   return (
     <Card>
       <CardHeader>
@@ -202,7 +204,7 @@ function ServiceCard({ service, labels }: { service: ServiceHealth; labels: Stat
           {service.responseTime && (
             <div className="flex justify-between">
               <span className="text-muted-foreground">{labels.responseTime}</span>
-              <span className="font-medium">{service.responseTime}ms</span>
+              <span className="font-medium">{tx('responsetimeMs', { responseTime: service.responseTime })}</span>
             </div>
           )}
           {service.message && (

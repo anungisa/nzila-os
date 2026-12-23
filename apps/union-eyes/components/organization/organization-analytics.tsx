@@ -9,6 +9,7 @@
  */
 "use client";
 
+import { useTranslations } from 'next-intl';
 import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -106,6 +107,7 @@ export function OrganizationAnalytics({
   organizationId,
   className
 }: OrganizationAnalyticsProps) {
+  const tx = useTranslations('screens.organizationAnalytics');
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<{ key: string; state: LoadState } | null>(null);
   const key = `${organizationId}#${attempt}`;
@@ -134,7 +136,7 @@ export function OrganizationAnalytics({
     return (
       <Card className={className}>
         <CardContent className="flex items-center justify-center py-12">
-          <Loader2 role="status" aria-label="Loading analytics" className="w-8 h-8 animate-spin text-muted-foreground" />
+          <Loader2 role="status" aria-label={tx('loadingAnalytics')} className="w-8 h-8 animate-spin text-muted-foreground" />
         </CardContent>
       </Card>
     );
@@ -147,9 +149,7 @@ export function OrganizationAnalytics({
           <div role="alert" className="text-center space-y-2">
             <AlertCircle className="w-8 h-8 mx-auto text-destructive" />
             <p className="text-sm text-destructive">{state.message}</p>
-            <Button variant="outline" size="sm" onClick={() => setAttempt((count) => count + 1)}>
-              Retry
-            </Button>
+            <Button variant="outline" size="sm" onClick={() => setAttempt((count) => count + 1)}>{tx('retry')}</Button>
           </div>
         </CardContent>
       </Card>
@@ -168,75 +168,72 @@ export function OrganizationAnalytics({
       <div>
         <h2 className="text-2xl font-bold">{analytics.organizationName}</h2>
         <p className="text-muted-foreground">
-          {analytics.organizationType !== null && `${analytics.organizationType.charAt(0).toUpperCase()}${analytics.organizationType.slice(1)} `}Analytics
-        </p>
+          {analytics.organizationType !== null && `${analytics.organizationType.charAt(0).toUpperCase()}${analytics.organizationType.slice(1)} `}{tx('analytics')}</p>
       </div>
 
       {withheld.length > 0 && (
-        <p role="note" className="text-sm text-muted-foreground border rounded-md p-3">
-          The {withheld.join(" and ")} figures are not shown for a group smaller than {suppression.minimumGroupSize}, so that no individual can be identified.
-        </p>
+        <p role="note" className="text-sm text-muted-foreground border rounded-md p-3">{tx('theWithheldFiguresAreNotShown', { withheld: withheld.join(" and "), minimumGroupSize: suppression.minimumGroupSize })}</p>
       )}
 
       {/* Key Metrics Cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <MetricCard
-          title="Total Members"
+          title={tx('totalMembers')}
           value={formatNumber(analytics.totalMembers)}
           change={analytics.memberGrowthRate === null ? undefined : formatPercentage(analytics.memberGrowthRate)}
           changeType={analytics.memberGrowthRate !== null && analytics.memberGrowthRate < 0 ? "negative" : "positive"}
           icon={<Users className="w-4 h-4" />}
-          description={`${formatNumber(analytics.newMembersThisMonth)} new this month`}
+          description={tx('formatnumberNewThisMonth', { formatNumber: formatNumber(analytics.newMembersThisMonth) })}
         />
 
         <MetricCard
-          title="Active Claims"
+          title={tx('activeClaims')}
           value={formatNumber(analytics.activeClaims)}
           icon={<FileText className="w-4 h-4" />}
-          description={`${formatNumber(analytics.totalClaims)} total claims`}
+          description={tx('formatnumberTotalClaims', { formatNumber: formatNumber(analytics.totalClaims) })}
         />
 
         <MetricCard
-          title="Resolution Time"
+          title={tx('resolutionTime')}
           value={analytics.avgResolutionDays === null ? UNKNOWN : `${analytics.avgResolutionDays} days`}
           icon={<Activity className="w-4 h-4" />}
-          description={analytics.avgResolutionDays === null && !suppression.claims ? "No claim has been resolved yet" : "Average resolution time"}
+          description={analytics.avgResolutionDays === null && !suppression.claims ? tx('noClaimHasBeenResolvedYet') : tx('averageResolutionTime')}
         />
 
         <MetricCard
-          title="Child Organizations"
+          title={tx('childOrganizations')}
           value={formatNumber(analytics.childOrganizations)}
           icon={<Building2 className="w-4 h-4" />}
-          description="Direct children only"
+          description={tx('directChildrenOnly')}
         />
       </div>
 
       {/* Detailed Tabs */}
       <Tabs defaultValue="members" className="space-y-4">
         <TabsList>
-          <TabsTrigger value="members">Members</TabsTrigger>
-          <TabsTrigger value="claims">Claims</TabsTrigger>
+          <TabsTrigger value="members">{tx('members')}</TabsTrigger>
+          <TabsTrigger value="claims">{tx('claims')}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="members" className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle>Member Status</CardTitle>
-                <CardDescription>Distribution of member statuses</CardDescription>
+                <CardTitle>{tx('memberStatus')}</CardTitle>
+                <CardDescription>{tx('distributionOfMemberStatuses')}</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm">Active</span>
+                    <span className="text-sm">{tx('active')}</span>
                     <Badge variant="default">{formatNumber(analytics.activeMembers)}</Badge>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-sm">Total</span>
+                    <span className="text-sm">{tx('total')}</span>
                     <Badge variant="outline">{formatNumber(analytics.totalMembers)}</Badge>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-sm">New This Month</span>
+                    <span className="text-sm">{tx('newThisMonth')}</span>
                     <Badge variant="secondary">{formatNumber(analytics.newMembersThisMonth)}</Badge>
                   </div>
                 </div>
@@ -245,19 +242,19 @@ export function OrganizationAnalytics({
 
             <Card>
               <CardHeader>
-                <CardTitle>Growth Metrics</CardTitle>
-                <CardDescription>Member growth trends</CardDescription>
+                <CardTitle>{tx('growthMetrics')}</CardTitle>
+                <CardDescription>{tx('memberGrowthTrends')}</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm">Growth Rate</span>
+                    <span className="text-sm">{tx('growthRate')}</span>
                     <Badge variant={analytics.memberGrowthRate !== null && analytics.memberGrowthRate < 0 ? "destructive" : "default"}>
                       {formatPercentage(analytics.memberGrowthRate)}
                     </Badge>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-sm">Activity Rate</span>
+                    <span className="text-sm">{tx('activityRate')}</span>
                     <Badge variant="outline">{formatShare(analytics.activeMembers, analytics.totalMembers)}</Badge>
                   </div>
                 </div>
@@ -270,21 +267,21 @@ export function OrganizationAnalytics({
           <div className="grid gap-4 md:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle>Claims Overview</CardTitle>
-                <CardDescription>Current claims status</CardDescription>
+                <CardTitle>{tx('claimsOverview')}</CardTitle>
+                <CardDescription>{tx('currentClaimsStatus')}</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm">Active Claims</span>
+                    <span className="text-sm">{tx('activeClaims')}</span>
                     <Badge variant="default">{formatNumber(analytics.activeClaims)}</Badge>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-sm">Resolved</span>
+                    <span className="text-sm">{tx('resolved')}</span>
                     <Badge variant="secondary">{formatNumber(analytics.resolvedClaims)}</Badge>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-sm">This Month</span>
+                    <span className="text-sm">{tx('thisMonth')}</span>
                     <Badge variant="outline">{formatNumber(analytics.claimsThisMonth)}</Badge>
                   </div>
                 </div>
@@ -293,17 +290,17 @@ export function OrganizationAnalytics({
 
             <Card>
               <CardHeader>
-                <CardTitle>Performance</CardTitle>
-                <CardDescription>Claims metrics</CardDescription>
+                <CardTitle>{tx('performance')}</CardTitle>
+                <CardDescription>{tx('claimsMetrics')}</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm">Avg Resolution</span>
+                    <span className="text-sm">{tx('avgResolution')}</span>
                     <Badge variant="outline">{analytics.avgResolutionDays === null ? UNKNOWN : `${analytics.avgResolutionDays} days`}</Badge>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-sm">Resolution Rate</span>
+                    <span className="text-sm">{tx('resolutionRate')}</span>
                     <Badge variant="outline">{formatShare(analytics.resolvedClaims, analytics.totalClaims)}</Badge>
                   </div>
                 </div>

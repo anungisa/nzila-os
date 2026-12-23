@@ -14,6 +14,7 @@
 
 "use client";
 
+import { useTranslations } from 'next-intl';
 import React, { useState, useEffect, useCallback } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -99,6 +100,7 @@ export default function JobClassificationManagement({
   organizationId, 
   bargainingUnitId 
 }: JobClassificationManagementProps) {
+  const tx = useTranslations('screens.jobClassificationManagement');
   const [classifications, setClassifications] = useState<JobClassification[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -114,7 +116,7 @@ export default function JobClassificationManagement({
       if (!result.isSuccess || !Array.isArray(result.data)) {
         // A failed read is not "no classifications": show the failure, and nothing of the previous list.
         setClassifications([]);
-        setLoadError(result.message || "Failed to load classifications");
+        setLoadError(result.message || tx('failedToLoadClassifications'));
         return;
       }
       const filtered = bargainingUnitId
@@ -123,7 +125,7 @@ export default function JobClassificationManagement({
       setClassifications(filtered);
     } catch {
       setClassifications([]);
-      setLoadError("Failed to load classifications");
+      setLoadError(tx('failedToLoadClassifications'));
     } finally {
       setLoading(false);
     }
@@ -156,13 +158,11 @@ export default function JobClassificationManagement({
       {/* Header */}
       <div className="flex justify-between items-center">
         <div>
-          <h2 className="text-2xl font-bold">Job Classifications</h2>
-          <p className="text-muted-foreground">Manage job titles and wage tiers</p>
+          <h2 className="text-2xl font-bold">{tx('jobClassifications')}</h2>
+          <p className="text-muted-foreground">{tx('manageJobTitlesAndWageTiers')}</p>
         </div>
         <Button onClick={handleCreate}>
-          <Plus className="mr-2 h-4 w-4" />
-          New Classification
-        </Button>
+          <Plus className="mr-2 h-4 w-4" />{tx('newClassification')}</Button>
       </div>
 
       {/* Filters */}
@@ -170,14 +170,14 @@ export default function JobClassificationManagement({
         <CardContent className="pt-6">
           <div className="flex gap-4 items-center">
             <div className="flex-1">
-              <label htmlFor="jobclassificationmanagement-active-all" className="text-sm font-medium">Filter</label>
+              <label htmlFor="jobclassificationmanagement-active-all" className="text-sm font-medium">{tx('filter')}</label>
               <Select value={activeOnly ? "active" : "all"} onValueChange={(v) => setActiveOnly(v === "active")}>
                 <SelectTrigger id="jobclassificationmanagement-active-all">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="active">Active Only</SelectItem>
-                  <SelectItem value="all">All Classifications</SelectItem>
+                  <SelectItem value="active">{tx('activeOnly')}</SelectItem>
+                  <SelectItem value="all">{tx('allClassifications')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -188,8 +188,8 @@ export default function JobClassificationManagement({
       {/* Table */}
       <Card>
         <CardHeader>
-          <CardTitle>Classifications</CardTitle>
-          <CardDescription>{loadError ? "Classifications could not be loaded" : `${classifications.length} total records`}</CardDescription>
+          <CardTitle>{tx('classifications')}</CardTitle>
+          <CardDescription>{loadError ? tx('classificationsCouldNotBeLoaded') : `${classifications.length} total records`}</CardDescription>
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -199,29 +199,25 @@ export default function JobClassificationManagement({
           ) : loadError ? (
             <div role="alert" className="text-center py-8 space-y-3">
               <p className="text-destructive">{loadError}</p>
-              <Button variant="outline" onClick={() => loadClassifications()}>
-                Try again
-              </Button>
+              <Button variant="outline" onClick={() => loadClassifications()}>{tx('tryAgain')}</Button>
             </div>
           ) : classifications.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
-              <p>No job classifications found</p>
-              <Button variant="link" onClick={handleCreate}>
-                Create the first classification
-              </Button>
+              <p>{tx('noJobClassificationsFound')}</p>
+              <Button variant="link" onClick={handleCreate}>{tx('createTheFirstClassification')}</Button>
             </div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Job Title</TableHead>
-                  <TableHead>Code</TableHead>
-                  <TableHead>Min Rate</TableHead>
-                  <TableHead>Standard Rate</TableHead>
-                  <TableHead>Max Rate</TableHead>
-                  <TableHead>Effective Date</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Actions</TableHead>
+                  <TableHead>{tx('jobTitle')}</TableHead>
+                  <TableHead>{tx('code')}</TableHead>
+                  <TableHead>{tx('minRate')}</TableHead>
+                  <TableHead>{tx('standardRate')}</TableHead>
+                  <TableHead>{tx('maxRate')}</TableHead>
+                  <TableHead>{tx('effectiveDate')}</TableHead>
+                  <TableHead>{tx('status')}</TableHead>
+                  <TableHead>{tx('actions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -235,15 +231,13 @@ export default function JobClassificationManagement({
                     <TableCell>{classification.effectiveDate || "-"}</TableCell>
                     <TableCell>
                       {classification.isActive ? (
-                        <Badge variant="default">Active</Badge>
+                        <Badge variant="default">{tx('active')}</Badge>
                       ) : (
-                        <Badge variant="secondary">Inactive</Badge>
+                        <Badge variant="secondary">{tx('inactive')}</Badge>
                       )}
                     </TableCell>
                     <TableCell>
-                      <Button size="sm" variant="outline" onClick={() => handleEdit(classification)}>
-                        Edit
-                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => handleEdit(classification)}>{tx('edit')}</Button>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -284,6 +278,7 @@ function ClassificationFormDialog({
   organizationId,
   defaultBargainingUnitId 
 }: ClassificationFormDialogProps) {
+  const tx = useTranslations('screens.jobClassificationManagement');
   const { toast } = useToast();
   const [submitting, setSubmitting] = useState(false);
 
@@ -329,21 +324,21 @@ function ClassificationFormDialog({
 
       if (result.isSuccess) {
         toast({
-          title: "Success",
+          title: tx('success'),
           description: result.message,
         });
         onClose(true);
       } else {
         toast({
-          title: "Error",
+          title: tx('error'),
           description: result.message,
           variant: "destructive",
         });
       }
     } catch (_error) {
       toast({
-        title: "Error",
-        description: "An unexpected error occurred",
+        title: tx('error'),
+        description: tx('anUnexpectedErrorOccurred'),
         variant: "destructive",
       });
     } finally {
@@ -356,7 +351,7 @@ function ClassificationFormDialog({
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {editingClassification ? "Edit Job Classification" : "Create Job Classification"}
+            {editingClassification ? tx('editJobClassification') : tx('createJobClassification')}
           </DialogTitle>
         </DialogHeader>
 
@@ -367,9 +362,9 @@ function ClassificationFormDialog({
               name="jobTitle"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Job Title</FormLabel>
+                  <FormLabel>{tx('jobTitle')}</FormLabel>
                   <FormControl>
-                    <Input {...field} placeholder="e.g., Journeyman Electrician" />
+                    <Input {...field} placeholder={tx('eGJourneymanElectrician')} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -381,11 +376,11 @@ function ClassificationFormDialog({
               name="jobCode"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Job Code</FormLabel>
+                  <FormLabel>{tx('jobCode')}</FormLabel>
                   <FormControl>
-                    <Input {...field} placeholder="e.g., ELEC-J01" />
+                    <Input {...field} placeholder={tx('eGElecJ01')} />
                   </FormControl>
-                  <FormDescription>Unique identifier for this classification</FormDescription>
+                  <FormDescription>{tx('uniqueIdentifierForThisClassification')}</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -396,9 +391,9 @@ function ClassificationFormDialog({
               name="description"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Description</FormLabel>
+                  <FormLabel>{tx('description')}</FormLabel>
                   <FormControl>
-                    <Textarea {...field} placeholder="Job duties and requirements" rows={3} />
+                    <Textarea {...field} placeholder={tx('jobDutiesAndRequirements')} rows={3} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -410,9 +405,9 @@ function ClassificationFormDialog({
               name="bargainingUnitId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Bargaining Unit ID (Optional)</FormLabel>
+                  <FormLabel>{tx('bargainingUnitIdOptional')}</FormLabel>
                   <FormControl>
-                    <Input {...field} placeholder="UUID" readOnly={!!defaultBargainingUnitId} />
+                    <Input {...field} placeholder={tx('uuid')} readOnly={!!defaultBargainingUnitId} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -425,7 +420,7 @@ function ClassificationFormDialog({
                 name="minimumRate"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Minimum Rate</FormLabel>
+                    <FormLabel>{tx('minimumRate')}</FormLabel>
                     <FormControl>
                       <Input 
                         {...field} 
@@ -445,7 +440,7 @@ function ClassificationFormDialog({
                 name="standardRate"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Standard Rate</FormLabel>
+                    <FormLabel>{tx('standardRate')}</FormLabel>
                     <FormControl>
                       <Input 
                         {...field} 
@@ -465,7 +460,7 @@ function ClassificationFormDialog({
                 name="maximumRate"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Maximum Rate</FormLabel>
+                    <FormLabel>{tx('maximumRate')}</FormLabel>
                     <FormControl>
                       <Input 
                         {...field} 
@@ -487,7 +482,7 @@ function ClassificationFormDialog({
                 name="effectiveDate"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Effective Date</FormLabel>
+                    <FormLabel>{tx('effectiveDate')}</FormLabel>
                     <FormControl>
                       <Input {...field} type="date" />
                     </FormControl>
@@ -501,11 +496,11 @@ function ClassificationFormDialog({
                 name="expiryDate"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Expiry Date</FormLabel>
+                    <FormLabel>{tx('expiryDate')}</FormLabel>
                     <FormControl>
                       <Input {...field} type="date" />
                     </FormControl>
-                    <FormDescription>Leave blank if no expiry</FormDescription>
+                    <FormDescription>{tx('leaveBlankIfNoExpiry')}</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -521,22 +516,18 @@ function ClassificationFormDialog({
                     <Checkbox checked={field.value} onCheckedChange={field.onChange} />
                   </FormControl>
                   <div className="space-y-1 leading-none">
-                    <FormLabel>Active Classification</FormLabel>
-                    <FormDescription>
-                      Active classifications can be assigned to new employment records
-                    </FormDescription>
+                    <FormLabel>{tx('activeClassification')}</FormLabel>
+                    <FormDescription>{tx('activeClassificationsCanBeAssignedTo')}</FormDescription>
                   </div>
                 </FormItem>
               )}
             />
 
             <div className="flex gap-4 justify-end">
-              <Button type="button" variant="outline" onClick={() => onClose()}>
-                Cancel
-              </Button>
+              <Button type="button" variant="outline" onClick={() => onClose()}>{tx('cancel')}</Button>
               <Button type="submit" disabled={submitting}>
                 {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {editingClassification ? "Update" : "Create"}
+                {editingClassification ? tx('update') : tx('create')}
               </Button>
             </div>
           </form>

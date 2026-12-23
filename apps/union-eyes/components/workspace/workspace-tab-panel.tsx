@@ -15,6 +15,7 @@
  * Doctrine: docs/workspace/UNION_EYES_WORKSPACE_DOCTRINE.md
  */
 
+import { useTranslations } from 'next-intl';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { WorkspaceEmptyState } from "@/components/workspace/workspace-empty-state";
 import {
@@ -52,6 +53,7 @@ export function WorkspaceTabPanel({
   personaMessage,
   deepWork,
 }: WorkspaceTabPanelProps) {
+  const tx = useTranslations('screens.workspaceTabPanel');
   const orientationOnly = availability !== "available";
 
   return (
@@ -71,7 +73,7 @@ export function WorkspaceTabPanel({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Current State</CardTitle>
+          <CardTitle className="text-lg">{tx('currentState')}</CardTitle>
         </CardHeader>
         <CardContent>
           {orientationOnly ? (
@@ -93,7 +95,7 @@ export function WorkspaceTabPanel({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Required Actions</CardTitle>
+          <CardTitle className="text-lg">{tx('requiredActions')}</CardTitle>
         </CardHeader>
         <CardContent>
           <WorkspaceEmptyState
@@ -104,7 +106,7 @@ export function WorkspaceTabPanel({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Deep Work</CardTitle>
+          <CardTitle className="text-lg">{tx('deepWork')}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex flex-wrap gap-2" data-testid="workspace-deep-work">

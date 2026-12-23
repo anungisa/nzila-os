@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { Upload, X, File, FileText, Image as ImageIcon, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -43,6 +44,7 @@ export function FileUpload({
   maxFiles = 10,
   disabled = false,
 }: FileUploadProps) {
+  const tx = useTranslations('screens.fileUpload');
   const [attachmentState, setAttachmentState] = useState({ caseId: claimId, input: existingAttachments, rows: existingAttachments });
   const attachments = attachmentState.caseId === claimId && attachmentState.input === existingAttachments ? attachmentState.rows : existingAttachments;
   const setAttachments = useCallback((update: (rows: AttachmentMetadata[]) => AttachmentMetadata[]) => {
@@ -83,8 +85,8 @@ export function FileUpload({
   const handleUpload = useCallback(async (file: File) => {
     if (attachments.length >= maxFiles) {
       toast({
-        title: 'Maximum files reached',
-        description: `You can only upload up to ${maxFiles} files per claim.`,
+        title: tx('maximumFilesReached'),
+        description: tx('youCanOnlyUploadUpTo', { maxFiles }),
         variant: 'destructive',
       });
       return;
@@ -99,15 +101,15 @@ export function FileUpload({
       setAttachments(prev => prev.some(attachment => attachment.url === newAttachment.url) ? prev : [...prev, newAttachment]);
       
       toast({
-        title: 'Upload successful',
-        description: `${file.name} has been uploaded.`,
+        title: tx('uploadSuccessful'),
+        description: tx('nameHasBeenUploaded', { name: file.name }),
       });
 
       onUploadComplete?.(newAttachment);
     } catch (error) {
       if (!scope.active || scope !== currentScope.current || operation.signal.aborted) return;
       toast({
-        title: 'Upload failed',
+        title: tx('uploadFailed'),
         description: failureText(error, 'Failed to upload file'),
         variant: 'destructive',
       });
@@ -131,7 +133,7 @@ export function FileUpload({
         : target.protocol === 'https:';
       if (!governed) throw new Error('The file link is unavailable.');
       window.open(attachment.documentId ? `${target.pathname}${target.search}` : target.href, '_blank', 'noopener,noreferrer');
-    } catch (error) { if (scope.active && scope === currentScope.current) toast({ title: 'File unavailable', description: failureText(error, 'The file could not be opened.'), variant: 'destructive' }); }
+    } catch (error) { if (scope.active && scope === currentScope.current) toast({ title: tx('fileUnavailable'), description: failureText(error, 'The file could not be opened.'), variant: 'destructive' }); }
   };
 
   const handleDelete = async (attachment: AttachmentMetadata) => {
@@ -152,15 +154,15 @@ export function FileUpload({
       setAttachments(prev => prev.filter(a => a.url !== attachment.url));
       
       toast({
-        title: 'File removed',
-        description: `${attachment.fileName} has been removed.`,
+        title: tx('fileRemoved'),
+        description: tx('filenameHasBeenRemoved', { fileName: attachment.fileName }),
       });
 
       onDeleteComplete?.(attachment.url);
     } catch (error) {
       if (!scope.active || scope !== currentScope.current) return;
       toast({
-        title: 'Delete failed',
+        title: tx('deleteFailed'),
         description: failureText(error, 'Failed to delete file'),
         variant: 'destructive',
       });
@@ -226,30 +228,23 @@ export function FileUpload({
           onChange={handleFileInputChange}
           disabled={disabled || uploading}
           accept={CASE_SUBMISSION_MIME_TYPES.join(',')}
-          aria-label="Upload file"
+          aria-label={tx('uploadFile')}
         />
 
         <div className="flex flex-col items-center justify-center text-center">
           {uploading ? (
             <>
               <Loader2 className="w-12 h-12 text-blue-500 animate-spin mb-4" />
-              <p className="text-sm text-gray-600 dark:text-gray-400">
-                Uploading file...
-              </p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">{tx('uploadingFile')}</p>
             </>
           ) : (
             <>
               <Upload className="w-12 h-12 text-gray-400 mb-4" />
-              <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Drop files here or click to upload
-              </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
-                Supports: Images, PDF, Word, Excel, Text files (Max 10MB)
-              </p>
+              <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{tx('dropFilesHereOrClickTo')}</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">{tx('supportsImagesPdfWordExcelText')}</p>
               {attachments.length > 0 && (
                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-                  {attachments.length} of {maxFiles} files uploaded
-                </p>
+                  {tx('countOfMaxfilesFilesUploaded', { count: attachments.length, maxFiles })}</p>
               )}
             </>
           )}
@@ -259,9 +254,7 @@ export function FileUpload({
       {/* Attachments List */}
       {attachments.length > 0 && (
         <div className="space-y-2">
-          <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300">
-            Attachments ({attachments.length})
-          </h4>
+          <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300">{tx('attachmentsCount', { count: attachments.length })}</h4>
           
           <AnimatePresence>
             {attachments.map((attachment) => (
@@ -295,9 +288,7 @@ export function FileUpload({
                         variant="outline"
                         size="sm"
                         onClick={() => void handleView(attachment)}
-                      >
-                        View
-                      </Button>
+                      >{tx('view')}</Button>
                       
                       {!disabled && !attachment.documentId && !attachment.retained && (
                         <Button

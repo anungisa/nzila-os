@@ -28,6 +28,7 @@
  * for stripping any protected kind before passing refs in.
  */
 
+import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 
 export interface RuntimeRef {
@@ -161,40 +162,41 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 // ── Sub-overlays (exported for granular composition) ─────────────────────
 
 export function RuntimeProvenancePanel(props: RuntimeProvenancePanelProps) {
+  const tx = useTranslations('screens.runtimeHydrationFooter');
   return (
-    <Section title="Provenance">
+    <Section title={tx('provenance')}>
       <dl className="space-y-1">
         {props.sourceAdapter && (
           <div>
-            <dt className="inline text-slate-500">Source adapter:</dt>{' '}
+            <dt className="inline text-slate-500">{tx('sourceAdapter')}</dt>{' '}
             <dd className="inline font-mono text-slate-800">{props.sourceAdapter}</dd>
           </div>
         )}
         {props.substrateVersion && (
           <div>
-            <dt className="inline text-slate-500">Substrate version:</dt>{' '}
+            <dt className="inline text-slate-500">{tx('substrateVersion')}</dt>{' '}
             <dd className="inline font-mono text-slate-800">{props.substrateVersion}</dd>
           </div>
         )}
         {props.contractVersion && (
           <div>
-            <dt className="inline text-slate-500">Contract version:</dt>{' '}
+            <dt className="inline text-slate-500">{tx('contractVersion')}</dt>{' '}
             <dd className="inline font-mono text-slate-800">{props.contractVersion}</dd>
           </div>
         )}
         {props.projectedAt && (
           <div>
-            <dt className="inline text-slate-500">Projected at:</dt>{' '}
+            <dt className="inline text-slate-500">{tx('projectedAt')}</dt>{' '}
             <dd className="inline font-mono text-slate-800">{props.projectedAt}</dd>
           </div>
         )}
       </dl>
       <div className="mt-2">
-        <p className="text-[11px] text-slate-500">Evidence refs</p>
+        <p className="text-[11px] text-slate-500">{tx('evidenceRefs')}</p>
         <RefList refs={props.evidenceRefs} empty="No evidence references attached." />
       </div>
       <div className="mt-2">
-        <p className="text-[11px] text-slate-500">Lineage refs</p>
+        <p className="text-[11px] text-slate-500">{tx('lineageRefs')}</p>
         <RefList refs={props.lineageRefs} empty="No lineage references attached." />
       </div>
     </Section>
@@ -202,24 +204,25 @@ export function RuntimeProvenancePanel(props: RuntimeProvenancePanelProps) {
 }
 
 export function RuntimeChronologyOverlay(props: RuntimeChronologyOverlayProps) {
+  const tx = useTranslations('screens.runtimeHydrationFooter');
   return (
-    <Section title="Chronology">
+    <Section title={tx('chronology')}>
       <dl className="space-y-1">
         {props.epoch && (
           <div>
-            <dt className="inline text-slate-500">Governance epoch:</dt>{' '}
+            <dt className="inline text-slate-500">{tx('governanceEpoch')}</dt>{' '}
             <dd className="inline text-slate-800">{props.epoch}</dd>
           </div>
         )}
         {props.anchorOccurredAt && (
           <div>
-            <dt className="inline text-slate-500">Anchor occurred at:</dt>{' '}
+            <dt className="inline text-slate-500">{tx('anchorOccurredAt')}</dt>{' '}
             <dd className="inline font-mono text-slate-800">{props.anchorOccurredAt}</dd>
           </div>
         )}
         {props.chronologyWindow && (props.chronologyWindow.from || props.chronologyWindow.to) && (
           <div>
-            <dt className="inline text-slate-500">Window:</dt>{' '}
+            <dt className="inline text-slate-500">{tx('window')}</dt>{' '}
             <dd className="inline font-mono text-slate-800">
               {props.chronologyWindow.from ?? '…'} → {props.chronologyWindow.to ?? '…'}
             </dd>
@@ -227,7 +230,7 @@ export function RuntimeChronologyOverlay(props: RuntimeChronologyOverlayProps) {
         )}
       </dl>
       <div className="mt-2">
-        <p className="text-[11px] text-slate-500">Preceding governance events</p>
+        <p className="text-[11px] text-slate-500">{tx('precedingGovernanceEvents')}</p>
         <RefList
           refs={props.precedingEventRefs}
           empty="No preceding governance events attached."
@@ -238,32 +241,33 @@ export function RuntimeChronologyOverlay(props: RuntimeChronologyOverlayProps) {
 }
 
 export function RuntimeContinuityOverlay(props: RuntimeContinuityOverlayProps) {
+  const tx = useTranslations('screens.runtimeHydrationFooter');
   return (
-    <Section title="Continuity">
+    <Section title={tx('continuity')}>
       {props.continuityCohortRef && (
         <p className="mb-1">
-          <span className="text-slate-500">Continuity cohort:</span>{' '}
+          <span className="text-slate-500">{tx('continuityCohort')}</span>{' '}
           <span className="font-mono text-slate-800">
             {props.continuityCohortRef.label ?? props.continuityCohortRef.id}
           </span>
         </p>
       )}
       <div className="mt-1">
-        <p className="text-[11px] text-slate-500">Succession breakpoints</p>
+        <p className="text-[11px] text-slate-500">{tx('successionBreakpoints')}</p>
         <RefList
           refs={props.successionBreakpointRefs}
           empty="No succession breakpoints in scope."
         />
       </div>
       <div className="mt-2">
-        <p className="text-[11px] text-slate-500">Unresolved transitions</p>
+        <p className="text-[11px] text-slate-500">{tx('unresolvedTransitions')}</p>
         <RefList
           refs={props.unresolvedTransitionRefs}
           empty="No unresolved transitions detected."
         />
       </div>
       <div className="mt-2">
-        <p className="text-[11px] text-slate-500">Organizational memory gaps</p>
+        <p className="text-[11px] text-slate-500">{tx('organizationalMemoryGaps')}</p>
         <RefList refs={props.memoryGapRefs} empty="No organizational memory gaps recorded." />
       </div>
     </Section>
@@ -271,22 +275,23 @@ export function RuntimeContinuityOverlay(props: RuntimeContinuityOverlayProps) {
 }
 
 export function RuntimeTopologyOverlay(props: RuntimeTopologyOverlayProps) {
+  const tx = useTranslations('screens.runtimeHydrationFooter');
   return (
-    <Section title="Topology">
+    <Section title={tx('topology')}>
       <div>
-        <p className="text-[11px] text-slate-500">Ancestor entities</p>
+        <p className="text-[11px] text-slate-500">{tx('ancestorEntities')}</p>
         <RefList refs={props.ancestorRefs} empty="No ancestor entities projected." />
       </div>
       <div className="mt-2">
-        <p className="text-[11px] text-slate-500">Descendant entities</p>
+        <p className="text-[11px] text-slate-500">{tx('descendantEntities')}</p>
         <RefList refs={props.descendantRefs} empty="No descendant entities projected." />
       </div>
       <div className="mt-2">
-        <p className="text-[11px] text-slate-500">Affiliations</p>
+        <p className="text-[11px] text-slate-500">{tx('affiliations')}</p>
         <RefList refs={props.affiliationRefs} empty="No affiliations attached." />
       </div>
       <div className="mt-2">
-        <p className="text-[11px] text-slate-500">Delegations</p>
+        <p className="text-[11px] text-slate-500">{tx('delegations')}</p>
         <RefList refs={props.delegationRefs} empty="No delegations attached." />
       </div>
     </Section>
@@ -294,10 +299,11 @@ export function RuntimeTopologyOverlay(props: RuntimeTopologyOverlayProps) {
 }
 
 export function RuntimeExplainabilityOverlay(props: RuntimeExplainabilityOverlayProps) {
+  const tx = useTranslations('screens.runtimeHydrationFooter');
   const posture =
     props.reviewPosture ?? 'assistive · human-reviewed · review-required';
   return (
-    <Section title="Why is this visible?">
+    <Section title={tx('whyIsThisVisible')}>
       <p className="text-slate-700">{props.visibilityRationale}</p>
       <p className="mt-2 text-[11px] uppercase tracking-wide text-amber-700">{posture}</p>
     </Section>
@@ -316,26 +322,24 @@ function CountRow({ label, value }: { label: string; value: number }) {
 }
 
 export function RuntimeCognitionOverlay(props: RuntimeCognitionOverlayProps) {
+  const tx = useTranslations('screens.runtimeHydrationFooter');
   return (
-    <Section title="Continuity cognition">
+    <Section title={tx('continuityCognition')}>
       {props.unresolvedTransitionSummary && (
         <div className="mb-2">
-          <p className="text-[11px] uppercase tracking-wide text-slate-500">
-            Unresolved transitions
-          </p>
+          <p className="text-[11px] uppercase tracking-wide text-slate-500">{tx('unresolvedTransitions')}</p>
           <CountRow
-            label="In window"
+            label={tx('inWindow')}
             value={props.unresolvedTransitionSummary.totalCount}
           />
           {props.unresolvedTransitionSummary.oldestOccurredAt && (
-            <p className="text-[11px] text-slate-500">
-              Oldest opened at{' '}
+            <p className="text-[11px] text-slate-500">{tx('oldestOpenedAt')}{' '}
               <span className="font-mono text-slate-700">
                 {props.unresolvedTransitionSummary.oldestOccurredAt}
               </span>
               {props.unresolvedTransitionSummary.newestOccurredAt && (
                 <>
-                  {' · newest '}
+                  {tx('newest')}
                   <span className="font-mono text-slate-700">
                     {props.unresolvedTransitionSummary.newestOccurredAt}
                   </span>
@@ -347,26 +351,22 @@ export function RuntimeCognitionOverlay(props: RuntimeCognitionOverlayProps) {
       )}
       {props.breakpointSummary && (
         <div className="mb-2">
-          <p className="text-[11px] uppercase tracking-wide text-slate-500">
-            Continuity breakpoints
-          </p>
-          <CountRow label="Total" value={props.breakpointSummary.totalCount} />
+          <p className="text-[11px] uppercase tracking-wide text-slate-500">{tx('continuityBreakpoints')}</p>
+          <CountRow label={tx('total')} value={props.breakpointSummary.totalCount} />
           <CountRow
-            label="Bracketed by organizational memory"
+            label={tx('bracketedByOrganizationalMemory')}
             value={props.breakpointSummary.bracketedCount}
           />
           <CountRow
-            label="Awaiting memory reference"
+            label={tx('awaitingMemoryReference')}
             value={props.breakpointSummary.unbracketedCount}
           />
         </div>
       )}
       {props.lineageBreakSummary && (
         <div className="mb-2">
-          <p className="text-[11px] uppercase tracking-wide text-slate-500">
-            Lineage discontinuities
-          </p>
-          <CountRow label="Total" value={props.lineageBreakSummary.totalCount} />
+          <p className="text-[11px] uppercase tracking-wide text-slate-500">{tx('lineageDiscontinuities')}</p>
+          <CountRow label={tx('total')} value={props.lineageBreakSummary.totalCount} />
           {props.lineageBreakSummary.byReason &&
             Object.entries(props.lineageBreakSummary.byReason).map(([reason, n]) => (
               <CountRow key={reason} label={reason.replace(/_/g, ' ')} value={n} />
@@ -375,29 +375,25 @@ export function RuntimeCognitionOverlay(props: RuntimeCognitionOverlayProps) {
       )}
       {props.memoryGapSummary && (
         <div className="mb-2">
-          <p className="text-[11px] uppercase tracking-wide text-slate-500">
-            Organizational memory gaps
-          </p>
-          <CountRow label="Entries with gaps" value={props.memoryGapSummary.totalCount} />
-          <CountRow label="Missing evidence" value={props.memoryGapSummary.missingEvidenceCount} />
+          <p className="text-[11px] uppercase tracking-wide text-slate-500">{tx('organizationalMemoryGaps')}</p>
+          <CountRow label={tx('entriesWithGaps')} value={props.memoryGapSummary.totalCount} />
+          <CountRow label={tx('missingEvidence')} value={props.memoryGapSummary.missingEvidenceCount} />
           <CountRow
-            label="Missing knowledge"
+            label={tx('missingKnowledge')}
             value={props.memoryGapSummary.missingKnowledgeCount}
           />
-          <CountRow label="Missing policy" value={props.memoryGapSummary.missingPolicyCount} />
+          <CountRow label={tx('missingPolicy')} value={props.memoryGapSummary.missingPolicyCount} />
         </div>
       )}
       <div className="mt-2">
-        <p className="text-[11px] text-slate-500">Succession pathway (chronological)</p>
+        <p className="text-[11px] text-slate-500">{tx('successionPathwayChronological')}</p>
         <RefList
           refs={props.successionPathwayRefs}
           empty="No succession steps in scope."
         />
       </div>
       <div className="mt-2">
-        <p className="text-[11px] text-slate-500">
-          Procedural fragility refs (entities co-occurring across ≥ 2 substrate signals)
-        </p>
+        <p className="text-[11px] text-slate-500">{tx('proceduralFragilityRefsEntitiesCoOccurring')}</p>
         <RefList
           refs={props.proceduralFragilityRefs}
           empty="No procedural fragility refs in scope."
@@ -410,25 +406,18 @@ export function RuntimeCognitionOverlay(props: RuntimeCognitionOverlayProps) {
 // ── Composite footer ─────────────────────────────────────────────────────
 
 export function RuntimeHydrationFooter(props: RuntimeHydrationFooterProps) {
+  const tx = useTranslations('screens.runtimeHydrationFooter');
   return (
     <section
-      aria-label={`${props.surface} runtime hydration footer`}
+      aria-label={tx('surfaceRuntimeHydrationFooter', { surface: props.surface })}
       className="mx-auto mt-10 max-w-6xl border-t border-slate-200 px-4 pb-10 pt-6"
       data-testid="runtime-hydration-footer"
     >
       <header className="mb-4">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">
-          Runtime hydration
-        </p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">{tx('runtimeHydration')}</p>
         <h2 className="mt-1 text-base font-semibold text-slate-900">
-          {props.surface} · organizational substrate provenance
-        </h2>
-        <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">
-          The panels below disclose the substrate, chronology, continuity, and
-          topology references that compose this surface. They are read-only,
-          governance-safe, and stripped of any protected organizational
-          semantics by the IGG protected-fence before being projected here.
-        </p>
+          {tx('surfaceOrganizationalSubstrateProvenance', { surface: props.surface })}</h2>
+        <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">{tx('thePanelsBelowDiscloseTheSubstrate')}</p>
       </header>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">

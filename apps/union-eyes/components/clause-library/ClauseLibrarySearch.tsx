@@ -5,6 +5,7 @@
  * Advanced search interface with filters for shared clauses
  */
 
+import { useTranslations } from 'next-intl';
 import { useState, useEffect } from "react";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { Search, Filter, X } from "lucide-react";
@@ -75,6 +76,7 @@ interface ClauseLibrarySearchProps {
 }
 
 export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: ClauseLibrarySearchProps) {
+  const tx = useTranslations('screens.clauseLibrarySearch');
   const [query, setQuery] = useState(initialQuery);
   const [selectedClauseTypes, setSelectedClauseTypes] = useState<string[]>([]);
   const [selectedSectors, setSelectedSectors] = useState<string[]>([]);
@@ -152,7 +154,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search clauses by title, text, or number..."
+            placeholder={tx('searchClausesByTitleTextOr')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="pl-10"
@@ -163,9 +165,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
         <Sheet open={isFilterOpen} onOpenChange={setIsFilterOpen}>
           <SheetTrigger asChild>
             <Button variant="outline" className="relative">
-              <Filter className="mr-2 h-4 w-4" />
-              Filters
-              {activeFilterCount > 0 && (
+              <Filter className="mr-2 h-4 w-4" />{tx('filters')}{activeFilterCount > 0 && (
                 <Badge variant="secondary" className="ml-2">
                   {activeFilterCount}
                 </Badge>
@@ -174,16 +174,14 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
           </SheetTrigger>
           <SheetContent className="w-100 sm:w-135 overflow-y-auto">
             <SheetHeader>
-              <SheetTitle>Search Filters</SheetTitle>
-              <SheetDescription>
-                Refine your search with advanced filters
-              </SheetDescription>
+              <SheetTitle>{tx('searchFilters')}</SheetTitle>
+              <SheetDescription>{tx('refineYourSearchWithAdvancedFilters')}</SheetDescription>
             </SheetHeader>
 
             <div className="mt-6 space-y-6">
               {/* Clause Types */}
               <div className="space-y-3">
-                <Label className="text-base font-semibold">Clause Types</Label>
+                <Label className="text-base font-semibold">{tx('clauseTypes')}</Label>
                 <div className="space-y-2">
                   {CLAUSE_TYPES.map((type) => (
                     <div key={type.value} className="flex items-center space-x-2">
@@ -205,7 +203,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
 
               {/* Sectors */}
               <div className="space-y-3">
-                <Label className="text-base font-semibold">Sectors</Label>
+                <Label className="text-base font-semibold">{tx('sectors')}</Label>
                 <div className="space-y-2">
                   {SECTORS.map((sector) => (
                     <div key={sector.value} className="flex items-center space-x-2">
@@ -227,7 +225,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
 
               {/* Provinces */}
               <div className="space-y-3">
-                <Label className="text-base font-semibold">Provinces/Territories</Label>
+                <Label className="text-base font-semibold">{tx('provincesTerritories')}</Label>
                 <div className="grid grid-cols-2 gap-2">
                   {PROVINCES.map((province) => (
                     <div key={province.value} className="flex items-center space-x-2">
@@ -249,7 +247,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
 
               {/* Sharing Levels */}
               <div className="space-y-3">
-                <Label className="text-base font-semibold">Sharing Level</Label>
+                <Label className="text-base font-semibold">{tx('sharingLevel')}</Label>
                 <div className="space-y-2">
                   {SHARING_LEVELS.map((level) => (
                     <div key={level.value} className="flex items-center space-x-2">
@@ -279,9 +277,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
                 <label
                   htmlFor="include-expired"
                   className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
-                >
-                  Include expired clauses
-                </label>
+                >{tx('includeExpiredClauses')}</label>
               </div>
 
               {/* Actions */}
@@ -290,15 +286,11 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
                   variant="outline"
                   onClick={clearAllFilters}
                   className="flex-1"
-                >
-                  Clear All
-                </Button>
+                >{tx('clearAll')}</Button>
                 <Button
                   onClick={() => setIsFilterOpen(false)}
                   className="flex-1"
-                >
-                  Apply Filters
-                </Button>
+                >{tx('applyFilters')}</Button>
               </div>
             </div>
           </SheetContent>
@@ -309,7 +301,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
             variant="ghost"
             size="icon"
             onClick={clearAllFilters}
-            title="Clear all filters"
+            title={tx('clearAllFilters')}
           >
             <X className="h-4 w-4" />
           </Button>
@@ -356,9 +348,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
             </Badge>
           ))}
           {includeExpired && (
-            <Badge variant="secondary" className="gap-1">
-              Include Expired
-              <X
+            <Badge variant="secondary" className="gap-1">{tx('includeExpired')}<X
                 className="h-3 w-3 cursor-pointer"
                 onClick={() => setIncludeExpired(false)}
               />

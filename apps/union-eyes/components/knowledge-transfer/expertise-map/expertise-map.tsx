@@ -13,6 +13,7 @@
  * Cards represent expertise domains, not individuals.
  */
 
+import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 
 interface ExpertiseDomain {
@@ -86,6 +87,7 @@ function DomainCard({ domain, isExpanded, onToggle }: {
   isExpanded: boolean;
   onToggle: () => void;
 }) {
+  const tx = useTranslations('screens.expertiseMap');
   const styles = RISK_STYLES[domain.coverageConcentrationLevel] ?? RISK_STYLES.low;
 
   return (
@@ -107,9 +109,9 @@ function DomainCard({ domain, isExpanded, onToggle }: {
           </div>
 
           <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
-            <span>{domain.coverageCount} interview{domain.coverageCount !== 1 ? 's' : ''}</span>
+            <span>{tx('coveragecountInterviewCoveragecount', { coverageCount: domain.coverageCount })}</span>
             {domain.averageRiskScore > 0 && (
-              <span>avg risk {domain.averageRiskScore}/100</span>
+              <span>{tx('avgRiskAverageriskscore100', { averageRiskScore: domain.averageRiskScore })}</span>
             )}
           </div>
 
@@ -117,19 +119,15 @@ function DomainCard({ domain, isExpanded, onToggle }: {
             <div className="mt-2 space-y-1 text-xs">
               {domain.roles.length > 0 && (
                 <p className="text-muted-foreground">
-                  <span className="font-medium text-slate-600">Roles covered: </span>
+                  <span className="font-medium text-slate-600">{tx('rolesCovered')}{' '}</span>
                   {domain.roles.join(', ')}
                 </p>
               )}
               {domain.rolesSuppressed && (
-                <p className="text-muted-foreground italic">
-                  Roles withheld: too few interviews cover this area to show roles without naming specific people.
-                </p>
+                <p className="text-muted-foreground italic">{tx('rolesWithheldTooFewInterviewsCover')}</p>
               )}
               {domain.isSingleSource && (
-                <p className="text-amber-700 font-medium">
-                  ⚠ Only one interview documents this area. Consider targeted knowledge capture.
-                </p>
+                <p className="text-amber-700 font-medium">{tx('onlyOneInterviewDocumentsThisArea')}</p>
               )}
             </div>
           )}
@@ -140,6 +138,7 @@ function DomainCard({ domain, isExpanded, onToggle }: {
 }
 
 export function ExpertiseMap({ initialData }: { initialData?: ExpertiseMapData }) {
+  const tx = useTranslations('screens.expertiseMap');
   const [data, setData] = useState<ExpertiseMapData | null>(initialData ?? null);
   const [loading, setLoading] = useState(!initialData);
   const [error, setError] = useState<string | null>(null);
@@ -159,7 +158,7 @@ export function ExpertiseMap({ initialData }: { initialData?: ExpertiseMapData }
         const payload = await res.json() as { data: ExpertiseMapData };
         setData(payload.data);
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Unknown error');
+        setError(e instanceof Error ? e.message : tx('unknownError'));
       } finally {
         setLoading(false);
       }
@@ -193,9 +192,7 @@ export function ExpertiseMap({ initialData }: { initialData?: ExpertiseMapData }
 
   if (error) {
     return (
-      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
-        Unable to load expertise map.
-      </div>
+      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{tx('unableToLoadExpertiseMap')}</div>
     );
   }
 
@@ -204,8 +201,8 @@ export function ExpertiseMap({ initialData }: { initialData?: ExpertiseMapData }
   if (data.domains.length === 0) {
     return (
       <div className="rounded-lg border bg-muted/20 p-8 text-center text-sm text-muted-foreground">
-        <p className="font-medium">No expertise data yet</p>
-        <p className="mt-1">Publish exit interviews to build the organizational expertise map.</p>
+        <p className="font-medium">{tx('noExpertiseDataYet')}</p>
+        <p className="mt-1">{tx('publishExitInterviewsToBuildThe')}</p>
       </div>
     );
   }
@@ -238,9 +235,7 @@ export function ExpertiseMap({ initialData }: { initialData?: ExpertiseMapData }
           className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
             !categoryFilter && !riskFilter ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
           }`}
-        >
-          All
-        </button>
+        >{tx('all')}</button>
         {categories.map((cat) => (
           <button
             key={cat}
@@ -260,9 +255,7 @@ export function ExpertiseMap({ initialData }: { initialData?: ExpertiseMapData }
             className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
               riskFilter === 'critical' ? 'bg-red-600 text-white' : 'bg-red-50 text-red-700 hover:bg-red-100'
             }`}
-          >
-            Critical only ({criticalCount})
-          </button>
+          >{tx('criticalOnlyCriticalcount', { criticalCount })}</button>
         )}
         {highCount > 0 && (
           <button
@@ -271,9 +264,7 @@ export function ExpertiseMap({ initialData }: { initialData?: ExpertiseMapData }
             className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
               riskFilter === 'high' ? 'bg-orange-600 text-white' : 'bg-orange-50 text-orange-700 hover:bg-orange-100'
             }`}
-          >
-            High only ({highCount})
-          </button>
+          >{tx('highOnlyHighcount', { highCount })}</button>
         )}
       </div>
 
@@ -290,16 +281,11 @@ export function ExpertiseMap({ initialData }: { initialData?: ExpertiseMapData }
       </div>
 
       {filtered.length === 0 && (
-        <p className="text-sm text-muted-foreground text-center py-6">
-          No domains match the current filters.
-        </p>
+        <p className="text-sm text-muted-foreground text-center py-6">{tx('noDomainsMatchTheCurrentFilters')}</p>
       )}
 
       <p className="text-xs text-muted-foreground">
-        {data.domains.length} expertise areas across {data.totalPublishedInterviews} published interviews.
-        Cards show organizational dependency coverage, not individual performance.
-        Last generated {new Date(data.generatedAt).toLocaleString()}.
-      </p>
+        {tx('countExpertiseAreasAcrossTotalpublishedinterviewsPublished', { count: data.domains.length, totalPublishedInterviews: data.totalPublishedInterviews, value: new Date(data.generatedAt).toLocaleString() })}</p>
     </div>
   );
 }

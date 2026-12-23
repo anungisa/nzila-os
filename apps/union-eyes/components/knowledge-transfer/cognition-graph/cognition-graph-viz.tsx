@@ -17,6 +17,7 @@
  * - Risk concentration heatmap
  */
 
+import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 export interface CognitionNode {
@@ -117,6 +118,7 @@ interface Props {
 }
 
 export function CognitionGraphViz({ graph, highlightedPathIndex = null, overlay = 'risk', onNodeClick }: Props) {
+  const tScreen = useTranslations('screens.cognitionGraphViz');
   const svgRef = useRef<SVGSVGElement>(null);
   const [dimensions, setDimensions] = useState({ width: 700, height: 520 });
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -232,8 +234,8 @@ export function CognitionGraphViz({ graph, highlightedPathIndex = null, overlay 
         ))}
         {overlay === 'governance' && (
           <>
-            <span className="flex items-center gap-1"><span style={{ background: '#3b82f6' }} className="inline-block w-3 h-3 rounded-full" />Governance</span>
-            <span className="flex items-center gap-1"><span style={{ background: '#e2e8f0' }} className="inline-block w-3 h-3 rounded-full" />Other</span>
+            <span className="flex items-center gap-1"><span style={{ background: '#3b82f6' }} className="inline-block w-3 h-3 rounded-full" />{tScreen('governance')}</span>
+            <span className="flex items-center gap-1"><span style={{ background: '#e2e8f0' }} className="inline-block w-3 h-3 rounded-full" />{tScreen('other')}</span>
           </>
         )}
         {overlay === 'none' && Object.entries(TYPE_COLORS).map(([k, color]) => (
@@ -243,13 +245,9 @@ export function CognitionGraphViz({ graph, highlightedPathIndex = null, overlay 
           </span>
         ))}
         <span className="flex items-center gap-1 ml-2">
-          <span className="inline-block w-3 h-3 rounded-full border-2 border-orange-500 bg-transparent" />
-          bottleneck
-        </span>
+          <span className="inline-block w-3 h-3 rounded-full border-2 border-orange-500 bg-transparent" />{tScreen('bottleneck')}</span>
         <span className="flex items-center gap-1">
-          <span className="inline-block w-3 h-3 rounded-full border-2 border-slate-400 border-dashed bg-transparent" />
-          single-source
-        </span>
+          <span className="inline-block w-3 h-3 rounded-full border-2 border-slate-400 border-dashed bg-transparent" />{tScreen('singleSource')}</span>
       </div>
 
       {/* Graph SVG */}
@@ -341,9 +339,7 @@ export function CognitionGraphViz({ graph, highlightedPathIndex = null, overlay 
         </svg>
 
         {/* Zoom hint */}
-        <div className="absolute bottom-2 right-3 text-xs text-slate-400 pointer-events-none">
-          Scroll to zoom · Drag to pan · Click node to expand
-        </div>
+        <div className="absolute bottom-2 right-3 text-xs text-slate-400 pointer-events-none">{tScreen('scrollToZoomDragToPan')}</div>
       </div>
 
       {/* Selected node detail panel */}
@@ -356,27 +352,23 @@ export function CognitionGraphViz({ graph, highlightedPathIndex = null, overlay 
             />
             <span className="font-medium text-slate-800">{selectedNode.label}</span>
             {selectedNode.isSingleSource && (
-              <span className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded px-2 py-0.5">
-                single-source
-              </span>
+              <span className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded px-2 py-0.5">{tScreen('singleSource')}</span>
             )}
             {bottleneckSet.has(selectedNode.id) && (
-              <span className="text-xs text-orange-600 bg-orange-50 border border-orange-200 rounded px-2 py-0.5">
-                bottleneck
-              </span>
+              <span className="text-xs text-orange-600 bg-orange-50 border border-orange-200 rounded px-2 py-0.5">{tScreen('bottleneck')}</span>
             )}
           </div>
           <div className="text-sm text-slate-600 grid grid-cols-2 gap-x-4 gap-y-1">
-            <span className="text-slate-500">Type</span><span>{selectedNode.nodeType}</span>
-            <span className="text-slate-500">Sensitivity</span>
+            <span className="text-slate-500">{tScreen('type')}</span><span>{selectedNode.nodeType}</span>
+            <span className="text-slate-500">{tScreen('sensitivity')}</span>
             <span style={{ color: SENSITIVITY_COLORS[selectedNode.continuitySensitivity] }}>
               {selectedNode.continuitySensitivity}
             </span>
-            <span className="text-slate-500">Coverage frequency</span><span>{selectedNode.frequency}</span>
+            <span className="text-slate-500">{tScreen('coverageFrequency')}</span><span>{selectedNode.frequency}</span>
           </div>
           <p className="text-xs text-slate-500">
             {selectedNode.isSingleSource
-              ? 'This knowledge area has single-source coverage — continuity risk if unavailable.'
+              ? tScreen('thisKnowledgeAreaHasSingleSource')
               : `This knowledge area has ${selectedNode.frequency} coverage instances across interviews.`}
           </p>
         </div>

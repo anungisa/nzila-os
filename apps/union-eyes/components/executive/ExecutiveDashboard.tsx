@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from 'next-intl';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Loader2 } from "lucide-react";
@@ -37,6 +38,7 @@ const money = (n: number, currency: string) =>
  * meeting count or a budget.
  */
 export default function ExecutiveDashboard({ userRole }: ExecutiveDashboardProps) {
+  const tx = useTranslations('screens.executiveDashboard');
   const [state, setState] = useState<LoadState>({ status: "loading" });
 
   const load = useCallback(async () => {
@@ -61,17 +63,15 @@ export default function ExecutiveDashboard({ userRole }: ExecutiveDashboardProps
   useEffect(() => { load(); }, [load]);
 
   if (state.status === "loading") {
-    return <div className="flex items-center justify-center py-12" role="status" aria-label="Loading executive indicators"><Loader2 className="h-6 w-6 animate-spin" /></div>;
+    return <div className="flex items-center justify-center py-12" role="status" aria-label={tx('loadingExecutiveIndicators')}><Loader2 className="h-6 w-6 animate-spin" /></div>;
   }
 
   if (state.status === "unavailable") {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Executive indicators</CardTitle>
-          <CardDescription>
-            Not available{state.httpStatus === 403 ? " for your office" : ""}. Figures are not shown rather than shown as zero.
-          </CardDescription>
+          <CardTitle>{tx('executiveIndicators')}</CardTitle>
+          <CardDescription>{tx('notAvailable')}{state.httpStatus === 403 ? tx('forYourOffice') : ""}{tx('figuresAreNotShownRatherThan')}</CardDescription>
         </CardHeader>
       </Card>
     );
@@ -95,9 +95,8 @@ export default function ExecutiveDashboard({ userRole }: ExecutiveDashboardProps
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Executive indicators</h2>
-          <p className="text-muted-foreground mt-1">
-            Organization-scoped aggregates{metrics.provenance?.generatedAt ? `, generated ${metrics.provenance.generatedAt}` : ""}
+          <h2 className="text-2xl font-bold tracking-tight">{tx('executiveIndicators')}</h2>
+          <p className="text-muted-foreground mt-1">{tx('organizationScopedAggregates')}{metrics.provenance?.generatedAt ? `, generated ${metrics.provenance.generatedAt}` : ""}
           </p>
         </div>
         <Badge variant="outline" className="text-sm">{userRole.replace(/_/g, " ").toUpperCase()}</Badge>

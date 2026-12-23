@@ -5,6 +5,7 @@
  * Integrates search, view, compare, share, and tag management
  */
 
+import { useTranslations } from 'next-intl';
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { Plus, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -58,6 +59,7 @@ interface ComparisonData {
 }
 
 export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: string }) {
+  const tx = useTranslations('screens.clauseLibraryConsole');
   const { toast } = useToast();
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<"browse" | "view" | "compare">("browse");
@@ -206,8 +208,8 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
       setSelectedClause(await loadClause(clauseId));
     } catch (_error) {
       toast({
-        title: "Error",
-        description: "Failed to load clause details",
+        title: tx('error'),
+        description: tx('failedToLoadClauseDetails'),
         variant: "destructive",
       });
       setSelectedClause(null);
@@ -227,8 +229,8 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
       }
       if (prev.length >= 10) {
         toast({
-          title: "Maximum reached",
-          description: "You can compare up to 10 clauses at once.",
+          title: tx('maximumReached'),
+          description: tx('youCanCompareUpTo10'),
           variant: "destructive",
         });
         return prev;
@@ -253,16 +255,16 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
         setComparisonData(envelopeData(await response.json()) as unknown as ComparisonData);
       } else {
         toast({
-          title: "Error",
-          description: "Failed to load comparison",
+          title: tx('error'),
+          description: tx('failedToLoadComparison'),
           variant: "destructive",
         });
         setComparisonData(null);
       }
     } catch (_error) {
       toast({
-        title: "Error",
-        description: "Failed to load comparison",
+        title: tx('error'),
+        description: tx('failedToLoadComparison'),
         variant: "destructive",
       });
       setComparisonData(null);
@@ -274,8 +276,8 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
   const handleStartComparison = () => {
     if (selectedClauseIds.length < 2) {
       toast({
-        title: "Select more clauses",
-        description: "Please select at least 2 clauses to compare.",
+        title: tx('selectMoreClauses'),
+        description: tx('pleaseSelectAtLeast2Clauses'),
         variant: "destructive",
       });
       return;
@@ -311,7 +313,7 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
     return (
       <div className="container mx-auto py-6">
         <div className="flex items-center justify-center h-96">
-          <div className="text-muted-foreground">Loading...</div>
+          <div className="text-muted-foreground">{tx('loading')}</div>
         </div>
       </div>
     );
@@ -323,12 +325,8 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-            <BookOpen className="h-8 w-8" />
-            Shared Clause Library
-          </h1>
-          <p className="text-muted-foreground">
-            Search and compare collective agreement clauses across unions
-          </p>
+            <BookOpen className="h-8 w-8" />{tx('sharedClauseLibrary')}</h1>
+          <p className="text-muted-foreground">{tx('searchAndCompareCollectiveAgreementClauses')}</p>
         </div>
         <Button
           onClick={() => {
@@ -336,9 +334,7 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
             setEditorOpen(true);
           }}
         >
-          <Plus className="mr-2 h-4 w-4" />
-          Add Clause
-        </Button>
+          <Plus className="mr-2 h-4 w-4" />{tx('addClause')}</Button>
       </div>
 
       {/* Search */}
@@ -349,16 +345,12 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
         <Card>
           <CardContent className="flex items-center justify-between py-4">
             <div className="flex items-center gap-2">
-              <Badge variant="secondary">{selectedClauseIds.length} selected</Badge>
-              <span className="text-sm text-muted-foreground">for comparison</span>
+              <Badge variant="secondary">{tx('countSelected', { count: selectedClauseIds.length })}</Badge>
+              <span className="text-sm text-muted-foreground">{tx('forComparison')}</span>
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setSelectedClauseIds([])}>
-                Clear
-              </Button>
-              <Button onClick={handleStartComparison} disabled={selectedClauseIds.length < 2}>
-                Compare
-              </Button>
+              <Button variant="outline" onClick={() => setSelectedClauseIds([])}>{tx('clear')}</Button>
+              <Button onClick={handleStartComparison} disabled={selectedClauseIds.length < 2}>{tx('compare')}</Button>
             </div>
           </CardContent>
         </Card>
@@ -367,23 +359,17 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
       {/* Main Content */}
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "browse" | "view" | "compare")}>
         <TabsList>
-          <TabsTrigger value="browse">Browse</TabsTrigger>
-          <TabsTrigger value="view" disabled={!selectedClauseId}>
-            View
-          </TabsTrigger>
-          <TabsTrigger value="compare" disabled={selectedClauseIds.length < 2}>
-            Compare ({selectedClauseIds.length})
-          </TabsTrigger>
+          <TabsTrigger value="browse">{tx('browse')}</TabsTrigger>
+          <TabsTrigger value="view" disabled={!selectedClauseId}>{tx('view')}</TabsTrigger>
+          <TabsTrigger value="compare" disabled={selectedClauseIds.length < 2}>{tx('compareCount', { count: selectedClauseIds.length })}</TabsTrigger>
         </TabsList>
 
         {/* Browse Tab */}
         <TabsContent value="browse" className="space-y-4">
           {isLoadingClauses ? (
-            <div className="text-center py-12 text-muted-foreground">Loading clauses...</div>
+            <div className="text-center py-12 text-muted-foreground">{tx('loadingClauses')}</div>
           ) : !clausesData?.clauses?.length ? (
-            <div className="text-center py-12 text-muted-foreground">
-              No clauses found. Try adjusting your filters.
-            </div>
+            <div className="text-center py-12 text-muted-foreground">{tx('noClausesFoundTryAdjustingYour')}</div>
           ) : (
             <>
               <div className="grid gap-4 md:grid-cols-2">
@@ -434,19 +420,14 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
                     variant="outline"
                     onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                     disabled={currentPage === 1}
-                  >
-                    Previous
-                  </Button>
-                  <div className="flex items-center px-4 text-sm text-muted-foreground">
-                    Page {currentPage} of {clausesData.pagination.totalPages}
+                  >{tx('previous')}</Button>
+                  <div className="flex items-center px-4 text-sm text-muted-foreground">{tx('pageCurrentpageOfTotalpages', { currentPage, totalPages: clausesData.pagination.totalPages })}
                   </div>
                   <Button
                     variant="outline"
                     onClick={() => setCurrentPage((p) => p + 1)}
                     disabled={currentPage >= clausesData.pagination.totalPages}
-                  >
-                    Next
-                  </Button>
+                  >{tx('next')}</Button>
                 </div>
               )}
             </>
@@ -456,7 +437,7 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
         {/* View Tab */}
         <TabsContent value="view" className="space-y-6">
           {isLoadingClause ? (
-            <div className="text-center py-12 text-muted-foreground">Loading clause details...</div>
+            <div className="text-center py-12 text-muted-foreground">{tx('loadingClauseDetails')}</div>
           ) : selectedClause ? (
             <>
               <ClauseViewer
@@ -474,8 +455,8 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
                     
                     if (response.ok) {
                       toast({
-                        title: "Clause deleted",
-                        description: "The clause has been removed from the library",
+                        title: tx('clauseDeleted'),
+                        description: tx('theClauseHasBeenRemovedFrom'),
                       });
                       setActiveTab("browse");
                       setSelectedClauseId(null);
@@ -486,8 +467,8 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
                     }
                   } catch (_error) {
                     toast({
-                      title: "Error",
-                      description: "Failed to delete clause",
+                      title: tx('error'),
+                      description: tx('failedToDeleteClause'),
                       variant: "destructive",
                     });
                   }
@@ -515,16 +496,16 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
                       if (response.ok) {
                         await reloadClause(selectedClause.id);
                         toast({
-                          title: "Tag added",
-                          description: `Tag "${tagName}" has been added to the clause`,
+                          title: tx('tagAdded'),
+                          description: tx('tagTagnameHasBeenAddedTo', { tagName }),
                         });
                       } else {
                         throw new Error("Failed to add tag");
                       }
                     } catch (_error) {
                       toast({
-                        title: "Error",
-                        description: "Failed to add tag",
+                        title: tx('error'),
+                        description: tx('failedToAddTag'),
                         variant: "destructive",
                       });
                     }
@@ -540,16 +521,16 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
                       if (response.ok) {
                         await reloadClause(selectedClause.id);
                         toast({
-                          title: "Tag removed",
-                          description: `Tag "${tagName}" has been removed`,
+                          title: tx('tagRemoved'),
+                          description: tx('tagTagnameHasBeenRemoved', { tagName }),
                         });
                       } else {
                         throw new Error("Failed to remove tag");
                       }
                     } catch (_error) {
                       toast({
-                        title: "Error",
-                        description: "Failed to remove tag",
+                        title: tx('error'),
+                        description: tx('failedToRemoveTag'),
                         variant: "destructive",
                       });
                     }
@@ -580,30 +561,28 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
                     await reloadClause(selectedClause.id);
                   } catch {
                     toast({
-                      title: "Sharing updated",
-                      description: "The change was saved, but the clause could not be reloaded. Open it again to see it.",
+                      title: tx('sharingUpdated'),
+                      description: tx('theChangeWasSavedButThe'),
                       variant: "destructive",
                     });
                     return;
                   }
                   toast({
-                    title: "Sharing updated",
-                    description: "Clause sharing settings have been updated",
+                    title: tx('sharingUpdated'),
+                    description: tx('clauseSharingSettingsHaveBeenUpdated'),
                   });
                 }}
               />
             </>
           ) : (
-            <div className="text-center py-12 text-muted-foreground">
-              No clause selected. Click on a clause from the browse tab to view it.
-            </div>
+            <div className="text-center py-12 text-muted-foreground">{tx('noClauseSelectedClickOnA')}</div>
           )}
         </TabsContent>
 
         {/* Compare Tab */}
         <TabsContent value="compare">
           {isLoadingComparison ? (
-            <div className="text-center py-12 text-muted-foreground">Loading comparison...</div>
+            <div className="text-center py-12 text-muted-foreground">{tx('loadingComparison')}</div>
           ) : comparisonData ? (
             <ClauseCompareView
               clauses={comparisonData.clauses}
@@ -664,17 +643,15 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
                 URL.revokeObjectURL(url);
                 
                 toast({
-                  title: "Report exported",
-                  description: "Comparison report has been downloaded",
+                  title: tx('reportExported'),
+                  description: tx('comparisonReportHasBeenDownloaded'),
                 });
               }}
               comparisonNotes={comparisonNotes}
               onNotesChange={setComparisonNotes}
             />
           ) : (
-            <div className="text-center py-12 text-muted-foreground">
-              Select at least 2 clauses to compare
-            </div>
+            <div className="text-center py-12 text-muted-foreground">{tx('selectAtLeast2ClausesTo')}</div>
           )}
         </TabsContent>
       </Tabs>
@@ -690,10 +667,10 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
             try {
               await reloadClause(clauseId);
             } catch {
-              toast({ title: "Clause saved", description: "The clause could not be reloaded. Open it again to see the change.", variant: "destructive" });
+              toast({ title: tx('clauseSaved'), description: tx('theClauseCouldNotBeReloaded'), variant: "destructive" });
             }
           }
-          toast({ title: editorClause ? "Clause updated" : "Clause added", description: "The clause library has been updated" });
+          toast({ title: editorClause ? tx('clauseUpdated') : tx('clauseAdded'), description: tx('theClauseLibraryHasBeenUpdated') });
         }}
       />
     </div>

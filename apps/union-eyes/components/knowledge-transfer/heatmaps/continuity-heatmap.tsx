@@ -13,6 +13,7 @@
  * This shows ORGANIZATIONAL COVERAGE GAPS, not individual performance.
  */
 
+import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 
 interface ExpertiseDomain {
@@ -85,6 +86,7 @@ interface TooltipState {
 }
 
 export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
+  const tx = useTranslations('screens.continuityHeatmap');
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
 
   const cells = useMemo<HeatmapCell[]>(() => {
@@ -123,9 +125,7 @@ export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
         <table className="w-full border-separate border-spacing-1">
           <thead>
             <tr>
-              <th className="text-left text-xs text-muted-foreground font-medium pb-1 pr-3 whitespace-nowrap">
-                Role ↓ / Domain →
-              </th>
+              <th className="text-left text-xs text-muted-foreground font-medium pb-1 pr-3 whitespace-nowrap">{tx('roleDomain')}</th>
               {CATEGORIES.map((cat) => (
                 <th key={cat} className="text-center text-xs text-muted-foreground font-medium pb-1 whitespace-nowrap">
                   {CATEGORY_LABELS[cat]}
@@ -178,8 +178,7 @@ export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
             {ROLE_LABELS[tooltip.cell.role]} × {CATEGORY_LABELS[tooltip.cell.category]}
           </p>
           <p className="text-muted-foreground mb-1">
-            {tooltip.cell.coverageCount} domain{tooltip.cell.coverageCount !== 1 ? 's' : ''} covered
-          </p>
+            {tx('coveragecountDomainCoveragecountCovered', { coverageCount: tooltip.cell.coverageCount })}</p>
           {tooltip.cell.domains.length > 0 && (
             <p className="text-slate-600">
               {tooltip.cell.domains.join(', ')}
@@ -187,14 +186,14 @@ export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
             </p>
           )}
           {tooltip.cell.coverageCount === 0 && (
-            <p className="text-slate-400 italic">No documented coverage for this area.</p>
+            <p className="text-slate-400 italic">{tx('noDocumentedCoverageForThisArea')}</p>
           )}
         </div>
       )}
 
       {/* Legend */}
       <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-        <span className="font-medium text-slate-600">Coverage:</span>
+        <span className="font-medium text-slate-600">{tx('coverage')}</span>
         {[
           { key: 'none', label: 'Not covered' },
           { key: 'low', label: 'Well covered' },
@@ -209,10 +208,7 @@ export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
         ))}
       </div>
 
-      <p className="text-xs text-muted-foreground">
-        Numbers indicate how many knowledge domains have been captured for that role–category combination.
-        Coverage reflects documented organizational knowledge, not individual capability.
-      </p>
+      <p className="text-xs text-muted-foreground">{tx('numbersIndicateHowManyKnowledgeDomains')}</p>
     </div>
   );
 }
@@ -221,6 +217,7 @@ export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
  * Self-loading heatmap that fetches expertise map data.
  */
 export function ContinuityHeatmapContainer() {
+  const tx = useTranslations('screens.continuityHeatmap');
   const [domains, setDomains] = useState<ExpertiseDomain[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -236,7 +233,7 @@ export function ContinuityHeatmapContainer() {
         const payload = await res.json() as { data: { domains: ExpertiseDomain[] } };
         setDomains(payload.data.domains);
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Unknown error');
+        setError(e instanceof Error ? e.message : tx('unknownError'));
       } finally {
         setLoading(false);
       }
@@ -250,17 +247,13 @@ export function ContinuityHeatmapContainer() {
 
   if (error) {
     return (
-      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
-        Unable to load heatmap.
-      </div>
+      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{tx('unableToLoadHeatmap')}</div>
     );
   }
 
   if (domains.length === 0) {
     return (
-      <div className="rounded-lg border bg-muted/20 p-6 text-center text-sm text-muted-foreground">
-        No expertise data to visualize yet.
-      </div>
+      <div className="rounded-lg border bg-muted/20 p-6 text-center text-sm text-muted-foreground">{tx('noExpertiseDataToVisualizeYet')}</div>
     );
   }
 

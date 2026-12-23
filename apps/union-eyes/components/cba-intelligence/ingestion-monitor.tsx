@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { ApiShapeError, apiErrorMessageFor, envelopeData, failureText } from "@/lib/client/api-envelope";
 import { useOperationalHealth } from "./use-operational-health";
@@ -105,6 +105,7 @@ function formatTime(dateStr: string | null, locale: string): string {
 // ---------------------------------------------------------------------------
 
 export function IngestionMonitor() {
+  const tx = useTranslations('screens.ingestionMonitor');
   const locale = useLocale();
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [page, setPage] = useState(1);
@@ -144,22 +145,17 @@ export function IngestionMonitor() {
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <RefreshCw className="h-5 w-5" />
-              Ingestion Monitor
-            </CardTitle>
-            <CardDescription>
-              Track ingestion jobs, document discovery, and pipeline health
-            </CardDescription>
+              <RefreshCw className="h-5 w-5" />{tx('ingestionMonitor')}</CardTitle>
+            <CardDescription>{tx('trackIngestionJobsDocumentDiscoveryAnd')}</CardDescription>
           </div>
           <div className="flex items-center gap-3">
             {running > 0 && (
               <Badge variant="secondary" className="gap-1">
                 <Loader2 className="h-3 w-3 animate-spin" />
-                {running} running
-              </Badge>
+                {tx('runningRunning', { running })}</Badge>
             )}
             {failed > 0 && (
-              <Badge variant="destructive">{failed} failed</Badge>
+              <Badge variant="destructive">{tx('failedFailed', { failed })}</Badge>
             )}
           </div>
         </div>
@@ -171,25 +167,24 @@ export function IngestionMonitor() {
             variant={ingestionHealth.level === "critical" ? "destructive" : "default"}
           >
             <AlertDescription>
-              {ingestionHealth.detail}. Prioritize adapter diagnostics for failed jobs and re-run transient failures.
-            </AlertDescription>
+              {tx('detailPrioritizeAdapterDiagnosticsForFailed', { detail: ingestionHealth.detail })}</AlertDescription>
           </Alert>
         )}
 
         {/* Filters */}
         <div className="flex gap-3 mb-4">
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger aria-label="Status" className="w-40">
-              <SelectValue placeholder="Status" />
+            <SelectTrigger aria-label={tx('status')} className="w-40">
+              <SelectValue placeholder={tx('status')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              <SelectItem value="pending">Pending</SelectItem>
-              <SelectItem value="running">Running</SelectItem>
-              <SelectItem value="completed">Completed</SelectItem>
-              <SelectItem value="partial">Partial</SelectItem>
-              <SelectItem value="failed">Failed</SelectItem>
-              <SelectItem value="cancelled">Cancelled</SelectItem>
+              <SelectItem value="all">{tx('allStatuses')}</SelectItem>
+              <SelectItem value="pending">{tx('pending')}</SelectItem>
+              <SelectItem value="running">{tx('running')}</SelectItem>
+              <SelectItem value="completed">{tx('completed')}</SelectItem>
+              <SelectItem value="partial">{tx('partial')}</SelectItem>
+              <SelectItem value="failed">{tx('failed')}</SelectItem>
+              <SelectItem value="cancelled">{tx('cancelled')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -199,21 +194,19 @@ export function IngestionMonitor() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Job ID</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Trigger</TableHead>
-                <TableHead>Documents</TableHead>
-                <TableHead>Duration</TableHead>
-                <TableHead>Started</TableHead>
-                <TableHead>Error</TableHead>
+                <TableHead>{tx('jobId')}</TableHead>
+                <TableHead>{tx('status')}</TableHead>
+                <TableHead>{tx('trigger')}</TableHead>
+                <TableHead>{tx('documents')}</TableHead>
+                <TableHead>{tx('duration')}</TableHead>
+                <TableHead>{tx('started')}</TableHead>
+                <TableHead>{tx('error')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                    Loading jobs...
-                  </TableCell>
+                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">{tx('loadingJobs')}</TableCell>
                 </TableRow>
               ) : error ? (
                 <TableRow>
@@ -223,9 +216,7 @@ export function IngestionMonitor() {
                 </TableRow>
               ) : items.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                    No ingestion jobs found
-                  </TableCell>
+                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">{tx('noIngestionJobsFound')}</TableCell>
                 </TableRow>
               ) : (
                 items.map((job) => {
@@ -253,16 +244,12 @@ export function IngestionMonitor() {
                       </TableCell>
                       <TableCell>
                         <div className="text-sm">
-                          <span className="font-medium">{job.documentsFound}</span> found
-                          {totalDocs > 0 && (
-                            <span className="text-muted-foreground ml-1">
-                              ({job.documentsNew} new, {job.documentsUpdated} updated)
-                            </span>
+                          <span className="font-medium">{job.documentsFound}</span>{' '}{tx('found')}{totalDocs > 0 && (
+                            <span className="text-muted-foreground ml-1">{tx('documentsnewNewDocumentsupdatedUpdated', { documentsNew: job.documentsNew, documentsUpdated: job.documentsUpdated })}</span>
                           )}
                           {job.documentsFailed > 0 && (
                             <span className="text-red-500 ml-1">
-                              {job.documentsFailed} failed
-                            </span>
+                              {tx('documentsfailedFailed', { documentsFailed: job.documentsFailed })}</span>
                           )}
                         </div>
                       </TableCell>
@@ -294,25 +281,20 @@ export function IngestionMonitor() {
         {totalPages > 1 && (
           <div className="flex items-center justify-between mt-4">
             <span className="text-sm text-muted-foreground">
-              {total} job{total !== 1 ? "s" : ""} total
-            </span>
+              {tx('totalJobTotalTotal', { total })}</span>
             <div className="flex gap-2">
               <Button
                 variant="outline"
                 size="sm"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => p - 1)}
-              >
-                Previous
-              </Button>
+              >{tx('previous')}</Button>
               <Button
                 variant="outline"
                 size="sm"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => p + 1)}
-              >
-                Next
-              </Button>
+              >{tx('next')}</Button>
             </div>
           </div>
         )}

@@ -67,6 +67,7 @@ function readAccount(body: unknown): BillingAccount {
 }
 
 export default function BillingPage() {
+  const tx = useTranslations('screens.billingPage');
   const t = useTranslations('financeBillingPage');
   const tCommon = useTranslations('common');
   const locale = useLocale();
@@ -162,7 +163,7 @@ export default function BillingPage() {
       setAccount(readAccount(await res.json()));
       setEditing(false);
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Error saving changes');
+      setSaveError(err instanceof Error ? err.message : tx('errorSavingChanges'));
     } finally {
       setSaving(false);
     }
@@ -181,7 +182,7 @@ export default function BillingPage() {
       if (!res.ok) throw new Error(await readApiError(res, 'Failed to create billing account'));
       setAccount(readAccount(await res.json()));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error');
+      setError(err instanceof Error ? err.message : tx('error'));
     } finally {
       setCreating(false);
     }
@@ -355,10 +356,11 @@ export default function BillingPage() {
 }
 
 function Detail({ label, value }: { label: string; value: string | null | undefined }) {
+  const tx = useTranslations('screens.billingPage');
   return (
     <div>
       <p className="text-muted-foreground">{label}</p>
-      <p className="font-medium">{value || <span className="text-muted-foreground italic">Not set</span>}</p>
+      <p className="font-medium">{value || <span className="text-muted-foreground italic">{tx('notSet')}</span>}</p>
     </div>
   );
 }

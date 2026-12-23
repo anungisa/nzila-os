@@ -146,6 +146,7 @@ export function DocumentsConsole() {
   )
 }
 function DocumentsWorkspace({ organizationId }: { organizationId: string | null }) {
+  const tx = useTranslations('screens.documentsConsole');
   const t = useTranslations('documentsPage'),
     locale = useLocale(),
     copy = journeyCopy(locale)
@@ -658,12 +659,12 @@ function DocumentsWorkspace({ organizationId }: { organizationId: string | null 
               className="rounded border px-3 py-2 text-sm"
             >
               <option value="">{t('repository.allLabels')}</option>
-              <option value="public_internal">public_internal</option>
-              <option value="team_confidential">team_confidential</option>
-              <option value="lro_confidential">lro_confidential</option>
-              <option value="privileged">privileged</option>
-              <option value="case_restricted">case_restricted</option>
-              <option value="highly_sensitive">highly_sensitive</option>
+              <option value="public_internal">{tx('publicInternal')}</option>
+              <option value="team_confidential">{tx('teamConfidential')}</option>
+              <option value="lro_confidential">{tx('lroConfidential')}</option>
+              <option value="privileged">{tx('privileged')}</option>
+              <option value="case_restricted">{tx('caseRestricted')}</option>
+              <option value="highly_sensitive">{tx('highlySensitive')}</option>
             </select>
             <Button
               variant="outline"
@@ -792,7 +793,7 @@ function DocumentsWorkspace({ organizationId }: { organizationId: string | null 
           </div>
 
           <div className="rounded-lg border p-3">
-            <div className="mb-3 text-sm font-medium">OCR Ingestion</div>
+            <div className="mb-3 text-sm font-medium">{tx('ocrIngestion')}</div>
             {organizationId ? (
               <OCRUpload
                 organizationId={organizationId}
@@ -802,9 +803,7 @@ function DocumentsWorkspace({ organizationId }: { organizationId: string | null 
                 }}
               />
             ) : (
-              <p className="text-sm text-gray-600">
-                Organization context is loading. OCR upload will be available shortly.
-              </p>
+              <p className="text-sm text-gray-600">{tx('organizationContextIsLoadingOcrUpload')}</p>
             )}
           </div>
 

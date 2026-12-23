@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from 'next-intl';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { SourceRegistryTable } from "@/components/cba-intelligence/source-registry-table";
@@ -44,19 +45,16 @@ export function deriveCbaTabHealth(checks: HealthCheck[]): CbaTabHealth {
 }
 
 function TabSeverityBadge({ level }: { level: HealthLevel }) {
+  const tx = useTranslations('screens.cbaIntelligenceClient');
   if (level === "healthy") return null;
   if (level === "critical") {
     return (
-      <Badge variant="destructive" className="ml-1 text-[10px] leading-4 px-1.5 py-0.5">
-        CRIT
-      </Badge>
+      <Badge variant="destructive" className="ml-1 text-[10px] leading-4 px-1.5 py-0.5">{tx('crit')}</Badge>
     );
   }
 
   return (
-    <Badge variant="secondary" className="ml-1 text-[10px] leading-4 px-1.5 py-0.5">
-      WARN
-    </Badge>
+    <Badge variant="secondary" className="ml-1 text-[10px] leading-4 px-1.5 py-0.5">{tx('warn')}</Badge>
   );
 }
 
@@ -65,6 +63,7 @@ function TabSeverityBadge({ level }: { level: HealthLevel }) {
  * benchmark snapshots and naming a review status to list are that authority's; the controls are offered to those who hold it, not to everyone who may read.
  */
 export function CbaIntelligenceClient({ canCurate = false }: { canCurate?: boolean }) {
+  const tx = useTranslations('screens.cbaIntelligenceClient');
   const { data: health } = useOperationalHealth();
 
   const tabHealth = deriveCbaTabHealth(health?.checks ?? []);
@@ -74,39 +73,27 @@ export function CbaIntelligenceClient({ canCurate = false }: { canCurate?: boole
       <div className="flex items-center gap-3">
         <Database className="h-8 w-8 text-primary" />
         <div>
-          <h1 className="text-3xl font-bold">Institutional Labor Continuity Intelligence</h1>
-          <p className="text-muted-foreground">
-            Governance-safe continuity operations for agreement sources, ingestion, review, and institutional memory support
-          </p>
+          <h1 className="text-3xl font-bold">{tx('institutionalLaborContinuityIntelligence')}</h1>
+          <p className="text-muted-foreground">{tx('governanceSafeContinuityOperationsForAgreement')}</p>
         </div>
       </div>
 
-      <div className="rounded-lg border bg-muted/20 p-4 text-sm text-muted-foreground">
-        This surface supports continuity interpretation and stewardship operations. It does not
-        issue authoritative labor rulings. Escalate governance-sensitive conclusions to human
-        steward, committee, or executive review.
-      </div>
+      <div className="rounded-lg border bg-muted/20 p-4 text-sm text-muted-foreground">{tx('thisSurfaceSupportsContinuityInterpretationAnd')}</div>
 
       <OperationalHealthPanel />
 
       <Tabs defaultValue="sources" className="w-full">
         <TabsList className={`grid w-full ${canCurate ? "grid-cols-6" : "grid-cols-5"}`}>
-          <TabsTrigger value="sources">Sources</TabsTrigger>
-          <TabsTrigger value="ingestion">
-            Ingestion
-            <TabSeverityBadge level={tabHealth.ingestion} />
+          <TabsTrigger value="sources">{tx('sources')}</TabsTrigger>
+          <TabsTrigger value="ingestion">{tx('ingestion')}<TabSeverityBadge level={tabHealth.ingestion} />
           </TabsTrigger>
-          <TabsTrigger value="agreements">Agreements</TabsTrigger>
+          <TabsTrigger value="agreements">{tx('agreements')}</TabsTrigger>
           {canCurate && (
-            <TabsTrigger value="review">
-              Review
-              <TabSeverityBadge level={tabHealth.review} />
+            <TabsTrigger value="review">{tx('review')}<TabSeverityBadge level={tabHealth.review} />
             </TabsTrigger>
           )}
-          <TabsTrigger value="benchmark">Benchmark</TabsTrigger>
-          <TabsTrigger value="freshness">
-            Freshness
-            <TabSeverityBadge level={tabHealth.freshness} />
+          <TabsTrigger value="benchmark">{tx('benchmark')}</TabsTrigger>
+          <TabsTrigger value="freshness">{tx('freshness')}<TabSeverityBadge level={tabHealth.freshness} />
           </TabsTrigger>
         </TabsList>
         <TabsContent value="sources">

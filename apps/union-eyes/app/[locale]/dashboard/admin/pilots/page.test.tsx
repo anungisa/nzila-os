@@ -4,6 +4,8 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import AdminPilotApplicationsPage from './page';
 
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
+
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 vi.mock('next/navigation', () => ({ useParams: () => ({ locale: 'en-CA' }) }));
 vi.mock('sonner', () => ({ toast }));

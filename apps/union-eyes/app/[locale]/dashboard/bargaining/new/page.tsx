@@ -31,6 +31,7 @@ interface NegotiationFormData {
 }
 
 export default function NewNegotiationPage() {
+  const tx = useTranslations('screens.newPage');
   const router = useRouter();
   const locale = useLocale();
   const t = useTranslations('bargaining');
@@ -88,7 +89,7 @@ export default function NewNegotiationPage() {
       router.push(`/${locale}/dashboard/bargaining/negotiations/${id}`);
     } catch (error) {
       logger.error('Error creating negotiation', error);
-      setError(error instanceof Error ? error.message : 'Error creating negotiation. Please try again.');
+      setError(error instanceof Error ? error.message : tx('errorCreatingNegotiationPleaseTryAgain'));
     } finally {
       setSubmitting(false);
     }
@@ -103,9 +104,7 @@ export default function NewNegotiationPage() {
         </Button>
         <div>
           <h1 className="text-3xl font-bold">{t('negotiations.new')}</h1>
-          <p className="text-muted-foreground">
-            Create a new bargaining negotiation round
-          </p>
+          <p className="text-muted-foreground">{tx('createANewBargainingNegotiationRound')}</p>
         </div>
       </div>
 
@@ -113,50 +112,50 @@ export default function NewNegotiationPage() {
         <Card className="p-6 space-y-6">
           {/* Title */}
           <div className="space-y-2">
-            <Label htmlFor="title">Negotiation Title *</Label>
+            <Label htmlFor="title">{tx('negotiationTitle')}</Label>
             <Input
               id="title"
               value={formData.title}
               onChange={(e) => updateField('title', e.target.value)}
-              placeholder="e.g. 2026 Collective Agreement Renewal"
+              placeholder={tx('eG2026CollectiveAgreementRenewal')}
               required
             />
           </div>
 
           {/* Description */}
           <div className="space-y-2">
-            <Label htmlFor="description">Description</Label>
+            <Label htmlFor="description">{tx('description')}</Label>
             <Textarea
               id="description"
               value={formData.description}
               onChange={(e) => updateField('description', e.target.value)}
-              placeholder="Brief overview of the negotiation scope and objectives"
+              placeholder={tx('briefOverviewOfTheNegotiationScope')}
               rows={4}
             />
           </div>
 
           {/* Parties */}
           <div className="border-t pt-6">
-            <h3 className="text-lg font-semibold mb-4">Parties</h3>
+            <h3 className="text-lg font-semibold mb-4">{tx('parties')}</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="unionName">Union Name *</Label>
+                <Label htmlFor="unionName">{tx('unionName')}</Label>
                 <Input
                   id="unionName"
                   value={formData.unionName}
                   onChange={(e) => updateField('unionName', e.target.value)}
-                  placeholder="e.g. CUPE"
+                  placeholder={tx('eGCupe')}
                   required
                 />
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="unionLocal">Local</Label>
+                <Label htmlFor="unionLocal">{tx('local')}</Label>
                 <Input
                   id="unionLocal"
                   value={formData.unionLocal}
                   onChange={(e) => updateField('unionLocal', e.target.value)}
-                  placeholder="e.g. Local 301"
+                  placeholder={tx('eGLocal301')}
                 />
               </div>
 
@@ -166,35 +165,33 @@ export default function NewNegotiationPage() {
                   id="employerName"
                   value={formData.employerName}
                   onChange={(e) => updateField('employerName', e.target.value)}
-                  placeholder="e.g. City of Ottawa"
+                  placeholder={tx('eGCityOfOttawa')}
                   required
                 />
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="bargainingUnitSize">{t('negotiations.bargainingUnit')} Size</Label>
+                <Label htmlFor="bargainingUnitSize">{tx('valueSize', { value: t('negotiations.bargainingUnit') })}</Label>
                 <Input
                   id="bargainingUnitSize"
                   type="number"
                   min="1"
                   value={formData.bargainingUnitSize}
                   onChange={(e) => updateField('bargainingUnitSize', e.target.value)}
-                  placeholder="Number of members in the unit"
+                  placeholder={tx('numberOfMembersInTheUnit')}
                 />
               </div>
             </div>
           </div>
 
-          <p className="border-t pt-6 text-sm text-muted-foreground">
-            A new negotiation starts as Scheduled and Restricted. Its status, strike vote, mandate and costing cannot be typed in here.
-          </p>
+          <p className="border-t pt-6 text-sm text-muted-foreground">{tx('aNewNegotiationStartsAsScheduled')}</p>
 
           {/* Key Dates */}
           <div className="border-t pt-6">
-            <h3 className="text-lg font-semibold mb-4">Key Dates</h3>
+            <h3 className="text-lg font-semibold mb-4">{tx('keyDates')}</h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="noticeGivenDate">Notice Given Date</Label>
+                <Label htmlFor="noticeGivenDate">{tx('noticeGivenDate')}</Label>
                 <Input
                   id="noticeGivenDate"
                   type="date"
@@ -204,7 +201,7 @@ export default function NewNegotiationPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="firstSessionDate">First Session Date</Label>
+                <Label htmlFor="firstSessionDate">{tx('firstSessionDate')}</Label>
                 <Input
                   id="firstSessionDate"
                   type="date"
@@ -214,7 +211,7 @@ export default function NewNegotiationPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="targetCompletionDate">Target Completion</Label>
+                <Label htmlFor="targetCompletionDate">{tx('targetCompletion')}</Label>
                 <Input
                   id="targetCompletionDate"
                   type="date"
@@ -236,12 +233,10 @@ export default function NewNegotiationPage() {
               type="button"
               variant="outline"
               onClick={() => router.back()}
-            >
-              Cancel
-            </Button>
+            >{tx('cancel')}</Button>
             <Button type="submit" disabled={submitting}>
               <Save className="mr-2 h-4 w-4" />
-              {submitting ? 'Creating...' : 'Create Negotiation'}
+              {submitting ? tx('creating') : tx('createNegotiation')}
             </Button>
           </div>
         </Card>

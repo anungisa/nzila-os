@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from 'next-intl';
 import { AlertTriangle, Bot } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -24,6 +25,7 @@ export function AIBanner({
   dataClass,
   className,
 }: AIBannerProps) {
+  const tx = useTranslations('screens.aIBanner');
   const isSensitive = dataClass !== undefined && SENSITIVE_DATA_CLASSES.includes(dataClass);
   const isWarning = variant === "warning" || isSensitive;
   const Icon = isWarning ? AlertTriangle : Bot;
@@ -48,7 +50,7 @@ export function AIBanner({
   return (
     <div
       role="note"
-      aria-label="Organizational intelligence disclosure"
+      aria-label={tx('organizationalIntelligenceDisclosure')}
       className={[baseClasses, colorClasses, className].filter(Boolean).join(" ")}
     >
       {showIcon && (
@@ -64,15 +66,10 @@ export function AIBanner({
         >
           {contextLabel}
         </Badge>
-        <span>Review required before taking action.</span>
-        <span className="text-xs opacity-75">
-          This output does not make decisions or constitute professional advice.
-        </span>
+        <span>{tx('reviewRequiredBeforeTakingAction')}</span>
+        <span className="text-xs opacity-75">{tx('thisOutputDoesNotMakeDecisions')}</span>
         {isSensitive && (
-          <span className="mt-1 w-full text-xs font-medium">
-            ⚠ This content relates to sensitive data. Independent verification
-            is required before use.
-          </span>
+          <span className="mt-1 w-full text-xs font-medium">{tx('thisContentRelatesToSensitiveData')}</span>
         )}
       </div>
     </div>

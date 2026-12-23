@@ -17,6 +17,8 @@ vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: 
 
 import { OrganizationBreadcrumb } from '../organization-breadcrumb';
 
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
+
 /** What GET /api/users/me/profile answers: plain JSON, not withApi's envelope. */
 const profile = (organization: unknown): Answer => ({ status: 200, body: { user: { id: 'user-1' }, profile: null, organization, role: 'member' } });
 const home = { id: 'org-9', name: 'Local 1000', slug: 'local-1000', type: 'local' };

@@ -8,7 +8,7 @@
  */
 
 import * as React from 'react';
-import { useLocale } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 import { CheckCircle2, AlertCircle, XCircle, HelpCircle } from 'lucide-react';
  
@@ -110,6 +110,7 @@ export function SystemStatusCard({
   metadata,
   className,
 }: SystemStatusCardProps) {
+  const tx = useTranslations('screens.systemStatusBadge');
   const locale = useLocale();
   const config = statusConfig[status];
   const Icon = config.icon;
@@ -133,7 +134,7 @@ export function SystemStatusCard({
         </div>
         {lastCheck && (
           <div className="text-right">
-            <p className="text-xs text-slate-500">Last checked</p>
+            <p className="text-xs text-slate-500">{tx('lastChecked')}</p>
             <p className="text-xs text-slate-600 font-medium">
               {formatLastCheck(lastCheck, locale)}
             </p>
@@ -158,9 +159,7 @@ export function SystemStatusCard({
         <a
           href={auditUrl}
           className="inline-flex items-center text-sm font-medium text-blue-600 hover:text-blue-700"
-        >
-          View audit log →
-        </a>
+        >{tx('viewAuditLog')}</a>
       )}
     </div>
   );

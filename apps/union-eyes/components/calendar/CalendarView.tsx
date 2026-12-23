@@ -9,6 +9,7 @@
 
 'use client';
 
+import { useTranslations } from 'next-intl';
 import React, { useState, useEffect } from 'react';
 import { format, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, isSameDay } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -45,6 +46,7 @@ export function CalendarView({
   onDateClick,
   onCreateEvent,
 }: CalendarViewProps) {
+  const tx = useTranslations('screens.calendarView');
   const [view, setView] = useState<ViewType>('month');
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [displayedEvents, setDisplayedEvents] = useState<CalendarEvent[]>([]);
@@ -103,9 +105,7 @@ export function CalendarView({
             <Button variant="outline" size="sm" onClick={handlePrevious}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <Button variant="outline" size="sm" onClick={handleToday}>
-              Today
-            </Button>
+            <Button variant="outline" size="sm" onClick={handleToday}>{tx('today')}</Button>
             <Button variant="outline" size="sm" onClick={handleNext}>
               <ChevronRight className="h-4 w-4" />
             </Button>
@@ -119,32 +119,24 @@ export function CalendarView({
             size="sm"
             onClick={() => setView('month')}
           >
-            <CalendarIcon className="h-4 w-4 mr-2" />
-            Month
-          </Button>
+            <CalendarIcon className="h-4 w-4 mr-2" />{tx('month')}</Button>
           <Button
             variant={view === 'week' ? 'default' : 'outline'}
             size="sm"
             onClick={() => setView('week')}
           >
-            <Clock className="h-4 w-4 mr-2" />
-            Week
-          </Button>
+            <Clock className="h-4 w-4 mr-2" />{tx('week')}</Button>
           <Button
             variant={view === 'day' ? 'default' : 'outline'}
             size="sm"
             onClick={() => setView('day')}
-          >
-            Day
-          </Button>
+          >{tx('day')}</Button>
           <Button
             variant={view === 'agenda' ? 'default' : 'outline'}
             size="sm"
             onClick={() => setView('agenda')}
           >
-            <List className="h-4 w-4 mr-2" />
-            Agenda
-          </Button>
+            <List className="h-4 w-4 mr-2" />{tx('agenda')}</Button>
         </div>
       </div>
 
@@ -203,6 +195,7 @@ function MonthView({
   onDateClick?: (date: Date) => void;
   onCreateEvent?: (date: Date) => void;
 }) {
+  const tx = useTranslations('screens.calendarView');
   const monthStart = startOfMonth(date);
   const monthEnd = endOfMonth(date);
   const calendarStart = startOfWeek(monthStart);
@@ -266,9 +259,7 @@ function MonthView({
                 </div>
               ))}
               {dayEvents.length > 3 && (
-                <div className="text-xs text-muted-foreground">
-                  +{dayEvents.length - 3} more
-                </div>
+                <div className="text-xs text-muted-foreground">{tx('countMore', { count: dayEvents.length - 3 })}</div>
               )}
             </div>
           </div>
@@ -435,6 +426,7 @@ function AgendaView({
   events: CalendarEvent[];
   onEventClick?: (event: CalendarEvent) => void;
 }) {
+  const tx = useTranslations('screens.calendarView');
   // Group events by date
   const groupedEvents = events.reduce((acc, event) => {
     const dateKey = format(new Date(event.startTime), 'yyyy-MM-dd');
@@ -470,7 +462,7 @@ function AgendaView({
                       <h4 className="font-semibold">{event.title}</h4>
                       <div className="text-sm text-muted-foreground mt-1">
                         {event.isAllDay ? (
-                          'All day'
+                          tx('allDay')
                         ) : (
                           <>
                             {format(new Date(event.startTime), 'h:mm a')} -{' '}
@@ -493,9 +485,7 @@ function AgendaView({
         );
       })}
       {sortedDates.length === 0 && (
-        <div className="text-center text-muted-foreground py-12">
-          No events scheduled
-        </div>
+        <div className="text-center text-muted-foreground py-12">{tx('noEventsScheduled')}</div>
       )}
     </div>
   );

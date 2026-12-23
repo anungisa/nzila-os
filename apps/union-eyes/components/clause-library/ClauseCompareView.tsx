@@ -5,6 +5,7 @@
  * Side-by-side comparison of 2-10 clauses with analysis
  */
 
+import { useTranslations } from 'next-intl';
 import { useState } from "react";
 import { format } from "date-fns";
 import { recordedDay } from "@/lib/client/day";
@@ -88,6 +89,7 @@ export function ClauseCompareView({
   comparisonNotes,
   onNotesChange,
 }: ClauseCompareViewProps) {
+  const tx = useTranslations('screens.clauseCompareView');
   const [scrollPosition, setScrollPosition] = useState(0);
   const maxScroll = Math.max(0, clauses.length - 2);
 
@@ -106,16 +108,13 @@ export function ClauseCompareView({
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Clause Comparison</h2>
-          <p className="text-sm text-muted-foreground">
-            Comparing {clauses.length} clause{clauses.length !== 1 ? "s" : ""}
+          <h2 className="text-2xl font-bold tracking-tight">{tx('clauseComparison')}</h2>
+          <p className="text-sm text-muted-foreground">{tx('comparingCountClauseCount', { count: clauses.length })}
           </p>
         </div>
         {onExport && (
           <Button variant="outline" onClick={onExport}>
-            <Download className="mr-2 h-4 w-4" />
-            Export Report
-          </Button>
+            <Download className="mr-2 h-4 w-4" />{tx('exportReport')}</Button>
         )}
       </div>
 
@@ -123,30 +122,30 @@ export function ClauseCompareView({
       {analysis && (
         <Card>
           <CardHeader>
-            <CardTitle>Analysis Summary</CardTitle>
+            <CardTitle>{tx('analysisSummary')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {/* Statistics */}
             <div className="grid gap-4 md:grid-cols-5">
               <div>
                 <div className="text-2xl font-bold">{analysis.statistics.totalClauses}</div>
-                <div className="text-xs text-muted-foreground">Clauses</div>
+                <div className="text-xs text-muted-foreground">{tx('clauses')}</div>
               </div>
               <div>
                 <div className="text-2xl font-bold">{analysis.statistics.averageTextLength}</div>
-                <div className="text-xs text-muted-foreground">Avg. Length</div>
+                <div className="text-xs text-muted-foreground">{tx('avgLength')}</div>
               </div>
               <div>
                 <div className="text-2xl font-bold">{analysis.statistics.uniqueTypes}</div>
-                <div className="text-xs text-muted-foreground">Unique Types</div>
+                <div className="text-xs text-muted-foreground">{tx('uniqueTypes')}</div>
               </div>
               <div>
                 <div className="text-2xl font-bold">{analysis.statistics.uniqueSectors}</div>
-                <div className="text-xs text-muted-foreground">Sectors</div>
+                <div className="text-xs text-muted-foreground">{tx('sectors')}</div>
               </div>
               <div>
                 <div className="text-2xl font-bold">{analysis.statistics.uniqueProvinces}</div>
-                <div className="text-xs text-muted-foreground">Provinces</div>
+                <div className="text-xs text-muted-foreground">{tx('provinces')}</div>
               </div>
             </div>
 
@@ -155,7 +154,7 @@ export function ClauseCompareView({
             {/* Common Keywords */}
             {analysis.commonKeywords.length > 0 && (
               <div>
-                <div className="text-sm font-medium mb-2">Common Keywords</div>
+                <div className="text-sm font-medium mb-2">{tx('commonKeywords')}</div>
                 <div className="flex flex-wrap gap-2">
                   {analysis.commonKeywords.map((keyword) => (
                     <Badge key={keyword} variant="secondary">
@@ -168,35 +167,35 @@ export function ClauseCompareView({
 
             {/* Differences */}
             <div>
-              <div className="text-sm font-medium mb-2">Key Differences</div>
+              <div className="text-sm font-medium mb-2">{tx('keyDifferences')}</div>
               <div className="space-y-2 text-sm">
                 {analysis.differences.clauseTypes.length > 1 && (
                   <div>
-                    <span className="font-medium">Types:</span>{" "}
+                    <span className="font-medium">{tx('types')}</span>{" "}
                     {analysis.differences.clauseTypes.join(", ")}
                   </div>
                 )}
                 {analysis.differences.sectors.length > 1 && (
                   <div>
-                    <span className="font-medium">Sectors:</span>{" "}
+                    <span className="font-medium">{tx('sectors2')}</span>{" "}
                     {analysis.differences.sectors.join(", ")}
                   </div>
                 )}
                 {analysis.differences.provinces.length > 1 && (
                   <div>
-                    <span className="font-medium">Provinces:</span>{" "}
+                    <span className="font-medium">{tx('provinces2')}</span>{" "}
                     {analysis.differences.provinces.join(", ")}
                   </div>
                 )}
                 {analysis.differences.dateRanges && (
                   <div>
-                    <span className="font-medium">Date Range:</span>{" "}
+                    <span className="font-medium">{tx('dateRange')}</span>{" "}
                     {analysis.differences.dateRanges}
                   </div>
                 )}
                 {analysis.differences.sharingLevels.length > 1 && (
                   <div>
-                    <span className="font-medium">Sharing Levels:</span>{" "}
+                    <span className="font-medium">{tx('sharingLevels')}</span>{" "}
                     {analysis.differences.sharingLevels.join(", ")}
                   </div>
                 )}
@@ -210,13 +209,13 @@ export function ClauseCompareView({
       {onNotesChange && (
         <Card>
           <CardHeader>
-            <CardTitle>Comparison Notes</CardTitle>
+            <CardTitle>{tx('comparisonNotes')}</CardTitle>
           </CardHeader>
           <CardContent>
             <Textarea
               value={comparisonNotes || ""}
               onChange={(e) => onNotesChange(e.target.value)}
-              placeholder="Add notes about this comparison..."
+              placeholder={tx('addNotesAboutThisComparison')}
               rows={3}
             />
           </CardContent>
@@ -234,21 +233,15 @@ export function ClauseCompareView({
               onClick={handleScrollLeft}
               disabled={scrollPosition === 0}
             >
-              <ChevronLeft className="h-4 w-4" />
-              Previous
-            </Button>
-            <div className="text-sm text-muted-foreground">
-              Showing {scrollPosition + 1}-{Math.min(scrollPosition + 2, clauses.length)} of{" "}
-              {clauses.length}
+              <ChevronLeft className="h-4 w-4" />{tx('previous')}</Button>
+            <div className="text-sm text-muted-foreground">{tx('showingScrollpositionCountOfCount2', { scrollPosition: scrollPosition + 1, count: Math.min(scrollPosition + 2, clauses.length), count2: clauses.length })}
             </div>
             <Button
               variant="outline"
               size="sm"
               onClick={handleScrollRight}
               disabled={scrollPosition >= maxScroll}
-            >
-              Next
-              <ChevronRight className="h-4 w-4" />
+            >{tx('next')}<ChevronRight className="h-4 w-4" />
             </Button>
           </div>
         )}
@@ -288,9 +281,7 @@ export function ClauseCompareView({
               <CardContent className="space-y-4">
                 {/* Organization */}
                 <div>
-                  <div className="text-xs font-medium text-muted-foreground mb-1">
-                    Organization
-                  </div>
+                  <div className="text-xs font-medium text-muted-foreground mb-1">{tx('organization')}</div>
                   <div className="text-sm">{clause.sourceOrganization?.organizationName ?? ANONYMIZED_SOURCE}</div>
                 </div>
 
@@ -298,25 +289,25 @@ export function ClauseCompareView({
                 <div className="grid grid-cols-2 gap-2 text-sm">
                   {clause.sector && (
                     <div>
-                      <div className="text-xs text-muted-foreground">Sector</div>
+                      <div className="text-xs text-muted-foreground">{tx('sector')}</div>
                       <div>{clause.sector}</div>
                     </div>
                   )}
                   {clause.province && (
                     <div>
-                      <div className="text-xs text-muted-foreground">Province</div>
+                      <div className="text-xs text-muted-foreground">{tx('province')}</div>
                       <div>{clause.province}</div>
                     </div>
                   )}
                   {clause.effectiveDate && (
                     <div>
-                      <div className="text-xs text-muted-foreground">Effective</div>
+                      <div className="text-xs text-muted-foreground">{tx('effective')}</div>
                       <div>{format(recordedDay(clause.effectiveDate), "MMM yyyy")}</div>
                     </div>
                   )}
                   {clause.expiryDate && (
                     <div>
-                      <div className="text-xs text-muted-foreground">Expiry</div>
+                      <div className="text-xs text-muted-foreground">{tx('expiry')}</div>
                       <div>{format(recordedDay(clause.expiryDate), "MMM yyyy")}</div>
                     </div>
                   )}
@@ -326,9 +317,7 @@ export function ClauseCompareView({
 
                 {/* Clause Text */}
                 <div>
-                  <div className="text-xs font-medium text-muted-foreground mb-2">
-                    Clause Text
-                  </div>
+                  <div className="text-xs font-medium text-muted-foreground mb-2">{tx('clauseText')}</div>
                   <ScrollArea className="h-[300px]">
                     <div className="text-sm whitespace-pre-wrap pr-4">
                       {clause.clauseText}
@@ -341,9 +330,7 @@ export function ClauseCompareView({
                   <>
                     <Separator />
                     <div>
-                      <div className="text-xs font-medium text-muted-foreground mb-2">
-                        Tags
-                      </div>
+                      <div className="text-xs font-medium text-muted-foreground mb-2">{tx('tags')}</div>
                       <div className="flex flex-wrap gap-1">
                         {clause.tags.map((tag, idx) => (
                           <Badge key={idx} variant="secondary" className="text-xs">
@@ -363,14 +350,14 @@ export function ClauseCompareView({
       {/* Comparison Table */}
       <Card>
         <CardHeader>
-          <CardTitle>Comparison Table</CardTitle>
+          <CardTitle>{tx('comparisonTable')}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b">
-                  <th className="text-left py-2 font-medium">Attribute</th>
+                  <th className="text-left py-2 font-medium">{tx('attribute')}</th>
                   {clauses.map((clause) => (
                     <th key={clause.id} className="text-left py-2 font-medium">
                       {clause.clauseNumber || clause.clauseTitle.substring(0, 20)}
@@ -380,7 +367,7 @@ export function ClauseCompareView({
               </thead>
               <tbody>
                 <tr className="border-b">
-                  <td className="py-2 text-muted-foreground">Type</td>
+                  <td className="py-2 text-muted-foreground">{tx('type')}</td>
                   {clauses.map((clause) => (
                     <td key={clause.id} className="py-2">
                       {CLAUSE_TYPE_LABELS[clause.clauseType] || clause.clauseType}
@@ -388,7 +375,7 @@ export function ClauseCompareView({
                   ))}
                 </tr>
                 <tr className="border-b">
-                  <td className="py-2 text-muted-foreground">Organization</td>
+                  <td className="py-2 text-muted-foreground">{tx('organization')}</td>
                   {clauses.map((clause) => (
                     <td key={clause.id} className="py-2">
                       {clause.sourceOrganization?.organizationName ?? ANONYMIZED_SOURCE}
@@ -396,7 +383,7 @@ export function ClauseCompareView({
                   ))}
                 </tr>
                 <tr className="border-b">
-                  <td className="py-2 text-muted-foreground">Sector</td>
+                  <td className="py-2 text-muted-foreground">{tx('sector')}</td>
                   {clauses.map((clause) => (
                     <td key={clause.id} className="py-2">
                       {clause.sector || "-"}
@@ -404,7 +391,7 @@ export function ClauseCompareView({
                   ))}
                 </tr>
                 <tr className="border-b">
-                  <td className="py-2 text-muted-foreground">Province</td>
+                  <td className="py-2 text-muted-foreground">{tx('province')}</td>
                   {clauses.map((clause) => (
                     <td key={clause.id} className="py-2">
                       {clause.province || "-"}
@@ -412,7 +399,7 @@ export function ClauseCompareView({
                   ))}
                 </tr>
                 <tr className="border-b">
-                  <td className="py-2 text-muted-foreground">Effective Date</td>
+                  <td className="py-2 text-muted-foreground">{tx('effectiveDate')}</td>
                   {clauses.map((clause) => (
                     <td key={clause.id} className="py-2">
                       {clause.effectiveDate
@@ -422,7 +409,7 @@ export function ClauseCompareView({
                   ))}
                 </tr>
                 <tr className="border-b">
-                  <td className="py-2 text-muted-foreground">Sharing Level</td>
+                  <td className="py-2 text-muted-foreground">{tx('sharingLevel')}</td>
                   {clauses.map((clause) => (
                     <td key={clause.id} className="py-2">
                       <Badge variant="outline" className="text-xs">
@@ -432,11 +419,10 @@ export function ClauseCompareView({
                   ))}
                 </tr>
                 <tr>
-                  <td className="py-2 text-muted-foreground">Text Length</td>
+                  <td className="py-2 text-muted-foreground">{tx('textLength')}</td>
                   {clauses.map((clause) => (
                     <td key={clause.id} className="py-2">
-                      {clause.clauseText.length} chars
-                    </td>
+                      {tx('countChars', { count: clause.clauseText.length })}</td>
                   ))}
                 </tr>
               </tbody>

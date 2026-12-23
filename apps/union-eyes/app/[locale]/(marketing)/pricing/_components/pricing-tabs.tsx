@@ -17,6 +17,7 @@
  * aria-selected, aria-controls, focus management.
  */
 
+import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import Link from 'next/link';
 import {
@@ -166,6 +167,7 @@ function parseHashTab(hash: string): TabId | null {
 }
 
 export default function PricingTabs({ locale, copy }: PricingTabsProps) {
+  const tx = useTranslations('screens.pricingTabs');
   const baseId = useId();
   const [activeTab, setActiveTab] = useState<TabId>('start-here');
   const tabRefs = useRef<Record<TabId, HTMLButtonElement | null>>({
@@ -239,7 +241,7 @@ export default function PricingTabs({ locale, copy }: PricingTabsProps) {
         {/* Tablist — sticky-ish, horizontally scrollable on small screens */}
         <div
           role="tablist"
-          aria-label="Pricing sections"
+          aria-label={tx('pricingSections')}
           className="flex flex-wrap gap-2 mb-10 pb-3 border-b border-slate-200/80 overflow-x-auto"
         >
           {tabs.map((tab, index) => {

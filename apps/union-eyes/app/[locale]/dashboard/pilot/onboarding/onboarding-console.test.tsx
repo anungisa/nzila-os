@@ -12,6 +12,8 @@ vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: 
 
 import OnboardingConsole from './onboarding-console'
 
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
+
 const fetchMock = vi.fn()
 
 const answer = (items: Record<string, boolean>, demo: unknown = { isActive: false }) => ({

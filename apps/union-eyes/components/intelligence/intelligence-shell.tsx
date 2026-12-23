@@ -43,6 +43,7 @@ interface IntelligenceShellProps {
 }
 
 export function IntelligenceShell({ userRole }: IntelligenceShellProps) {
+  const tx = useTranslations('screens.intelligenceShell');
   const t = useTranslations();
   const locale = useLocale();
   const params = useSearchParams();
@@ -63,26 +64,23 @@ export function IntelligenceShell({ userRole }: IntelligenceShellProps) {
     <div className="max-w-6xl mx-auto space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-gray-900">{t("sidebar.intelligence")}</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          Research, analysis, and insights — understand trends and make informed decisions.
-        </p>
+        <p className="text-sm text-gray-500 mt-1">{tx('researchAnalysisAndInsightsUnderstandTrends')}</p>
         <Link
           href={`/${locale}/dashboard/organizational-memory?tab=knowledge`}
           className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline mt-1"
         >
-          <BookOpen size={12} /> Supporting references in Organizational Memory
-        </Link>
+          <BookOpen size={12} />{' '}{tx('supportingReferencesInOrganizationalMemory')}</Link>
         <ActionHint hintKey="intelligence-first" text="Focus on the top signals and recommended actions" />
       </div>
 
       <Tabs defaultValue={defaultTab} className="w-full">
         <TabsList>
-          <TabsTrigger value="local">Organization Trends</TabsTrigger>
+          <TabsTrigger value="local">{tx('organizationTrends')}</TabsTrigger>
           {canSeeAI && (
-            <TabsTrigger value="federation">Movement Trends</TabsTrigger>
+            <TabsTrigger value="federation">{tx('movementTrends')}</TabsTrigger>
           )}
           {canSeeExec && (
-            <TabsTrigger value="executive">Strategic Context</TabsTrigger>
+            <TabsTrigger value="executive">{tx('strategicContext')}</TabsTrigger>
           )}
         </TabsList>
 
@@ -96,11 +94,8 @@ export function IntelligenceShell({ userRole }: IntelligenceShellProps) {
             <Card className="mt-4">
               <CardContent className="py-12 text-center">
                 <TrendingUp size={32} className="mx-auto text-gray-300 mb-3" />
-                <p className="font-medium text-gray-700">Federation insights are building</p>
-                <p className="text-sm text-gray-400 mt-1">
-                  As more data flows through the system, cross-local trends and AI-driven
-                  forecasts will surface here automatically.
-                </p>
+                <p className="font-medium text-gray-700">{tx('federationInsightsAreBuilding')}</p>
+                <p className="text-sm text-gray-400 mt-1">{tx('asMoreDataFlowsThroughThe')}</p>
               </CardContent>
             </Card>
           </TabsContent>
@@ -114,14 +109,9 @@ export function IntelligenceShell({ userRole }: IntelligenceShellProps) {
                 <CardContent className="py-5 px-5">
                   <div className="flex items-center gap-2 mb-2">
                     <Briefcase size={18} className="text-blue-600" />
-                    <h2 className="text-lg font-bold text-gray-900">Strategic Briefing</h2>
+                    <h2 className="text-lg font-bold text-gray-900">{tx('strategicBriefing')}</h2>
                   </div>
-                  <p className="text-sm text-gray-700 leading-relaxed">
-                    Assistive context for human review. The indicators below are
-                    organization-scoped aggregates and each one states what it measures.
-                    Strategic decisions remain with leadership; nothing on this page
-                    approves, adopts or certifies anything.
-                  </p>
+                  <p className="text-sm text-gray-700 leading-relaxed">{tx('assistiveContextForHumanReviewThe')}</p>
                 </CardContent>
               </Card>
 

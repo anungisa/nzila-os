@@ -5,6 +5,8 @@ import '@testing-library/jest-dom/vitest';
 import type { ClauseDetailWire } from '@/lib/clause-library/clause-detail';
 import { ClauseViewer } from '../ClauseViewer';
 
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
+
 afterEach(cleanup);
 
 // A zone west of UTC is where a date written without a time is shown a day early if it is parsed as local midnight.

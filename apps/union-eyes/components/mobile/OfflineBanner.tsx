@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import React, { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -14,6 +15,7 @@ interface OfflineBannerProps {
  * what is typed while offline is not saved until the connection returns and it is submitted again.
  */
 export function OfflineBanner({ className }: OfflineBannerProps) {
+  const tx = useTranslations('screens.offlineBanner');
   const [isOnline, setIsOnline] = useState(true);
 
   useEffect(() => {
@@ -66,7 +68,7 @@ export function OfflineBanner({ className }: OfflineBannerProps) {
           <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
           <line x1="12" y1="20" x2="12.01" y2="20" />
         </svg>
-        <span>You are offline</span>
+        <span>{tx('youAreOffline')}</span>
       </div>
     </div>
   );

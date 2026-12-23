@@ -90,6 +90,7 @@ export default function Sidebar({
   userRole,
   platformOrgId,
 }: SidebarProps) {
+  const tx = useTranslations('screens.sidebar');
   const locale = useLocale();
   const translations = useTranslations('experienceNavigation');
   const copy = useCallback((text: string) => translations(navigationCopyKey(text)), [translations]);
@@ -363,7 +364,7 @@ export default function Sidebar({
     <Link
       href={withLocale("/dashboard")}
       className="flex min-h-11 min-w-11 items-center gap-2"
-      aria-label="UnionEyes home"
+      aria-label={tx('unioneyesHome')}
     >
       <Image
         src="/images/brand/icon.png"
@@ -375,7 +376,7 @@ export default function Sidebar({
       {showLabel && (
         <Image
           src="/images/brand/logo.png"
-          alt="UnionEyes"
+          alt={tx('unioneyes')}
           width={120}
           height={30}
           className="h-6 object-contain"

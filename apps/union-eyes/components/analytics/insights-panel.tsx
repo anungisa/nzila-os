@@ -5,6 +5,7 @@
  * Displays AI-generated insights and recommendations
  */
 
+import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -33,6 +34,7 @@ interface InsightsPanelProps {
 }
 
 export function InsightsPanel({ insights, compact = false, onChanged }: InsightsPanelProps) {
+  const tx = useTranslations('screens.insightsPanel');
   const [expandedInsight, setExpandedInsight] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [dismissalReasons, setDismissalReasons] = useState<Record<string, string>>({});
@@ -103,14 +105,14 @@ export function InsightsPanel({ insights, compact = false, onChanged }: Insights
       if (!response.ok) throw new Error(await readApiError(response, 'Failed to update insight'));
 
       toast({
-        title: 'Insight Updated',
-        description: `Insight marked as ${status.replace('_', ' ')}`
+        title: tx('insightUpdated'),
+        description: tx('insightMarkedAsStatus', { status: status.replace('_', ' ') })
       });
       onChanged?.();
     } catch (error) {
       toast({
-        title: 'Error',
-        description: error instanceof Error ? error.message : 'Failed to update insight',
+        title: tx('error'),
+        description: error instanceof Error ? error.message : tx('failedToUpdateInsight'),
         variant: 'destructive'
       });
     }
@@ -122,7 +124,7 @@ export function InsightsPanel({ insights, compact = false, onChanged }: Insights
         <CardContent className="pt-6">
           <div className="text-center text-muted-foreground py-8">
             <Info className="h-8 w-8 mx-auto mb-2 opacity-50" />
-            <p>No insights available</p>
+            <p>{tx('noInsightsAvailable')}</p>
           </div>
         </CardContent>
       </Card>
@@ -182,7 +184,7 @@ export function InsightsPanel({ insights, compact = false, onChanged }: Insights
               {/* Recommendations */}
               {insight.recommendations.length > 0 && (
                 <div>
-                  <h4 className="font-semibold text-sm mb-2">Recommendations</h4>
+                  <h4 className="font-semibold text-sm mb-2">{tx('recommendations')}</h4>
                   <ul className="space-y-2">
                     {insight.recommendations.map((rec, idx) => (
                       <li key={idx} className="flex items-start gap-2 text-sm">
@@ -197,9 +199,9 @@ export function InsightsPanel({ insights, compact = false, onChanged }: Insights
               {/* Notes */}
               {insight.status !== 'dismissed' && insight.status !== 'completed' && (
                 <div>
-                  <label className="text-sm font-medium mb-2 block">Add Notes</label>
+                  <label className="text-sm font-medium mb-2 block">{tx('addNotes')}</label>
                   <Textarea
-                    placeholder="Add notes about this insight..."
+                    placeholder={tx('addNotesAboutThisInsight')}
                     value={notes[insight.id] || ''}
                     onChange={(e) =>
                       setNotes({ ...notes, [insight.id]: e.target.value })
@@ -217,14 +219,12 @@ export function InsightsPanel({ insights, compact = false, onChanged }: Insights
                       size="sm"
                       onClick={() => updateInsightStatus(insight.id, 'acknowledged')}
                     >
-                      <Check className="h-4 w-4 mr-2" />
-                      Acknowledge
-                    </Button>
+                      <Check className="h-4 w-4 mr-2" />{tx('acknowledge')}</Button>
                   </div>
                   <div className="flex gap-2">
                     <Input
-                      aria-label="Reason for dismissing"
-                      placeholder="Reason for dismissing"
+                      aria-label={tx('reasonForDismissing')}
+                      placeholder={tx('reasonForDismissing')}
                       value={dismissalReasons[insight.id] || ''}
                       onChange={(e) =>
                         setDismissalReasons({ ...dismissalReasons, [insight.id]: e.target.value })
@@ -238,9 +238,7 @@ export function InsightsPanel({ insights, compact = false, onChanged }: Insights
                         updateInsightStatus(insight.id, 'dismissed', dismissalReasons[insight.id].trim())
                       }
                     >
-                      <X className="h-4 w-4 mr-2" />
-                      Dismiss
-                    </Button>
+                      <X className="h-4 w-4 mr-2" />{tx('dismiss')}</Button>
                   </div>
                 </div>
               )}
@@ -250,16 +248,12 @@ export function InsightsPanel({ insights, compact = false, onChanged }: Insights
                   <Button
                     size="sm"
                     onClick={() => updateInsightStatus(insight.id, 'in_progress')}
-                  >
-                    Start Working
-                  </Button>
+                  >{tx('startWorking')}</Button>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => updateInsightStatus(insight.id, 'completed')}
-                  >
-                    Mark Complete
-                  </Button>
+                  >{tx('markComplete')}</Button>
                 </div>
               )}
 
@@ -267,9 +261,7 @@ export function InsightsPanel({ insights, compact = false, onChanged }: Insights
                 <Button
                   size="sm"
                   onClick={() => updateInsightStatus(insight.id, 'completed')}
-                >
-                  Mark Complete
-                </Button>
+                >{tx('markComplete')}</Button>
               )}
             </CardContent>
           )}
@@ -282,7 +274,7 @@ export function InsightsPanel({ insights, compact = false, onChanged }: Insights
                 setExpandedInsight(expandedInsight === insight.id ? null : insight.id)
               }
             >
-              {expandedInsight === insight.id ? 'Show Less' : 'Show More'}
+              {expandedInsight === insight.id ? tx('showLess') : tx('showMore')}
             </Button>
           </CardContent>
         </Card>

@@ -8,9 +8,7 @@ import "@testing-library/jest-dom/vitest";
 import { getWorkspaceTab } from "../workspace-config";
 import { WorkspaceTabPanel } from "../workspace-tab-panel";
 
-vi.mock("next-intl", () => ({
-  useLocale: () => "fr",
-}));
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl(() => 'fr'));
 
 vi.mock("@/lib/hooks/use-workspace-telemetry", () => ({
   useWorkspaceTelemetry: () => ({ emit: vi.fn() }),

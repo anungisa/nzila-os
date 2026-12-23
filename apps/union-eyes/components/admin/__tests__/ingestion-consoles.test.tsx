@@ -5,7 +5,8 @@
  * failed, never shown as an empty list.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render as renderBare, screen } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import '@testing-library/jest-dom/vitest'
 import {NextIntlClientProvider} from 'next-intl'
 import en from '../../../messages/en-CA.json'
@@ -18,6 +19,7 @@ import MigrationsConsole from '../migrations-console'
 import MigrationDetailConsole from '../migration-detail-console'
 
 const fetchMock = vi.fn()
+const render = (ui: ReactElement) => renderBare(<NextIntlClientProvider locale="en-CA" messages={en}>{ui}</NextIntlClientProvider>)
 
 const wrapped = (data: unknown) => ({ ok: true, status: 200, json: async () => ({ success: true, data, timestamp: 'now' }) })
 const failed = (status: number, message: string) => ({ ok: false, status, json: async () => ({ code: 'FAILED', message, timestamp: 'now', traceId: 't' }) })

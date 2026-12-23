@@ -122,6 +122,7 @@ export default async function SecurityDashboard({
   params: Promise<{ locale: string }>;
   searchParams: Promise<{ tab?: string; severity?: string; status?: string }>;
 }) {
+  const tx = await getTranslations('screens.securityPage');
   const { locale } = await paramsPromise;
   const t = await getTranslations('securityPage');
   const params = await searchParams;
@@ -364,10 +365,10 @@ export default async function SecurityDashboard({
                 ) : (
                   <div className="flex gap-1">
                     <Link href={`/${locale}/dashboard/security?tab=alerts&severity=critical`}>
-                      <Badge variant="destructive" className="cursor-pointer hover:opacity-80">Critical ({stats.criticalAlerts})</Badge>
+                      <Badge variant="destructive" className="cursor-pointer hover:opacity-80">{tx('criticalCriticalalerts', { criticalAlerts: stats.criticalAlerts })}</Badge>
                     </Link>
                     <Link href={`/${locale}/dashboard/security?tab=alerts&severity=high`}>
-                      <Badge variant="secondary" className="cursor-pointer hover:opacity-80">High ({stats.highAlerts})</Badge>
+                      <Badge variant="secondary" className="cursor-pointer hover:opacity-80">{tx('highHighalerts', { highAlerts: stats.highAlerts })}</Badge>
                     </Link>
                   </div>
                 )}
