@@ -80,7 +80,7 @@ class Logger {
   /**
    * Redact sensitive fields from context
    */
-  private redactSensitiveData(context: LogContext): LogContext {
+  private redactSensitiveData(context: LogContext, depth = 0): LogContext {
     const sensitiveKeys = [
       'password',
       'token',
@@ -113,12 +113,16 @@ class Logger {
       'bodyStr',
       'fullName',
       'full_name',
-    ];
+    ].map(key => key.toLowerCase());
+    // Inside a nested record these short names match only whole keys; as fragments they would hide 'total' or 'actor'.
+    const fragments = ['ssn', 'sin', 'from', 'to', 'body'];
+    const sensitive = (key: string) => sensitiveKeys.some(name =>
+      depth > 0 && fragments.includes(name) ? key === name : key.includes(name));
 
     const redacted = { ...context };
 
     for (const [key, value] of Object.entries(redacted)) {
-      if (sensitiveKeys.some((sk) => key.toLowerCase().includes(sk))) {
+      if (sensitive(key.toLowerCase())) {
         if (key.toLowerCase().includes('email') && typeof value === 'string') {
           // Partial redaction for emails: u***@example.com
           const [local, domain] = value.split('@');
@@ -126,10 +130,20 @@ class Logger {
         } else {
           redacted[key] = '[REDACTED]';
         }
+      } else if (depth < 6) {
+        redacted[key] = this.redactNested(value, depth + 1);
       }
     }
 
     return redacted;
+  }
+
+  private redactNested(value: unknown, depth: number): unknown {
+    if (Array.isArray(value)) return value.map(item => this.redactNested(item, depth));
+    const prototype = value !== null && typeof value === 'object' ? Object.getPrototypeOf(value) : undefined;
+    return prototype === Object.prototype || prototype === null
+      ? this.redactSensitiveData(value as LogContext, depth)
+      : value;
   }
 
   /**

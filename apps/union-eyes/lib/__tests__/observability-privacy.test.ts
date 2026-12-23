@@ -20,6 +20,12 @@ describe('statement values stay out of logs and error reports', () => {
     clean(withoutBoundValues(JSON.stringify({ message: failure().message })))
     expect(withoutBoundValues('Nothing to remove')).toBe('Nothing to remove')
   })
+  it('does not mistake a line of a narrative for a stack frame', () => {
+    const told = 'Failed query: SELECT 1\nparams: She said\n  at home my supervisor Jane Doe harassed me\n  at work at 10:30:15 it began'
+    expect(withoutBoundValues(told)).toBe('Failed query: SELECT 1\nparams: [REDACTED]')
+    const frames = '\n    at Client.query (/srv/app/node_modules/pg/lib/client.js:12:34)\n    at async file:///srv/app/run.mjs:5:6\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)'
+    expect(withoutBoundValues(told + frames)).toBe('Failed query: SELECT 1\nparams: [REDACTED]' + frames)
+  })
   it('reaches nested errors, raw query records and circular context', () => {
     const context: Record<string, unknown> = { list: [{ error: failure() }], raw: { query: 'SELECT 1', params: [reason] }, wrapped: new Error('outer', { cause: failure() }) }
     context.self = context
@@ -37,6 +43,14 @@ describe('statement values stay out of logs and error reports', () => {
     vi.spyOn(process.stderr, 'write').mockImplementation(chunk => { written.push(String(chunk)); return true })
     act()
     expect(clean(written.join(''))).toContain('INSERT INTO audit_logs')
+  })
+  it('hides secrets and names whatever the case of their key, inside nested records too', () => {
+    const written: string[] = []
+    vi.spyOn(process.stderr, 'write').mockImplementation(chunk => { written.push(String(chunk)); return true })
+    logger.warn('Provider refused', { apiKey: 'k-hidden', person: { fullName: 'Hidden Name', roles: [{ privateKey: 'p-hidden' }], total: 7, actor: 'steward' } })
+    expect(written.join('')).not.toMatch(/hidden/i)
+    expect(written.join('')).toMatch(/total"?: ?7/)
+    expect(written.join('')).toContain('steward')
   })
   it('scrubs an automatically captured report', () => {
     const report = withoutPrivateReportValues({ event_id: '1', message: failure().message, exception: { values: [{ type: 'Error', value: failure().message }] }, breadcrumbs: [{ data: { query: 'x', params: [reason] } }] })

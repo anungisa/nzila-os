@@ -26,7 +26,7 @@ let k: ReturnType<typeof kit>
 const key = 'retention-execution-plan'
 const plan = () => ({ schema: 'ue.retention-execution-plan.v1', organizationId: ORG,
   purpose: 'Synthetic institution-authorized inbound payload expiry',
-  notBefore: new Date(Date.now() - 60_000).toISOString(), expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+  notBefore: new Date(Date.now() - 60_000).toISOString(), expiresAt: new Date(Date.now() + 3 * 3_600_000).toISOString(),
   entries: [{ organizationId: ORG, sourceId: randomUUID(), policyVersionId: randomUUID(), runId: randomUUID() }] })
 const audit = (tx: SqlExecutor) => (entry: Parameters<typeof appendCanonicalAuditLog>[1]) => appendCanonicalAuditLog(asRlsTx(tx), entry).then(() => undefined)
 const append = (content: unknown = plan(), instrumentKey = key) => k.as(U.president)(tx => appendInstrumentVersion(tx, k.deps, {

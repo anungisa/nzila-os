@@ -251,7 +251,7 @@ describe.skipIf(!URL)('privacy notification and legal holds on the combined sche
     const runId = randomUUID()
     const content = { schema: 'ue.retention-execution-plan.v1', organizationId: ORG,
       purpose: 'Synthetic governed bounded retention execution',
-      notBefore: new Date(Date.now() - 60_000).toISOString(), expiresAt: new Date(Date.now() + 600_000).toISOString(),
+      notBefore: new Date(Date.now() - 60_000).toISOString(), expiresAt: new Date(Date.now() + 3 * 3_600_000).toISOString(),
       entries: [{ organizationId: ORG, sourceId: randomUUID(), policyVersionId: randomUUID(), runId }] }
     expect(instrumentContentProblem('policy', key, content)).toBeNull()
     const appended = await as(ADMIN, tx => appendInstrumentVersion(drizzleExecutor(tx as never), kernelDeps, {
