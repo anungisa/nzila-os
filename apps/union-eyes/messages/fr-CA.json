@@ -1626,7 +1626,16 @@
     "uploadReceiptPending": "Un reçu de téléversement est conservé. Une nouvelle tentative utilise le même fichier et les mêmes métadonnées.",
     "retryUpload": "Réessayer avec le reçu conservé",
     "downloadDocument": "Télécharger {name}",
-    "documentDownloadFailed": "Aucun lien de téléchargement autorisé n’a pu être émis. Aucun fichier n’a été ouvert."
+    "documentDownloadFailed": "Aucun lien de téléchargement autorisé n’a pu être émis. Aucun fichier n’a été ouvert.",
+    "accessPurpose": "Motif du partage",
+    "accessPurposePrompt": "Choisissez le motif du partage de ce dossier",
+    "accessPurposes": {
+      "joint_representation": "Représentation conjointe",
+      "case_review": "Examen du dossier",
+      "hearing_or_arbitration": "Audience ou arbitrage",
+      "temporary_coverage": "Remplacement temporaire",
+      "supervision": "Supervision"
+    }
   },
   "clcAnalyticsDashboard": {
     "retry": "Réessayer",

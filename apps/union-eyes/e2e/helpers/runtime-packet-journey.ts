@@ -100,7 +100,7 @@ export async function prepareRuntimePacketJourney(count:number){
    expect(packetObject(formal.grievance).id,'formal identity must be the actual governed same-case continuation').toBe(caseId)
    const ungranted = await (await api('recipient')).get(`/api/grievances/${caseId}`)
    expect([403,404], 'professional identity alone grants no file access').toContain(ungranted.status())
-   await post('coordinator',`/api/grievances/${caseId}/access`,{userId:people.recipient.userId,accessRole:'secondary_lro',canComment:true,canEditCaseNotes:true,expiresAt:new Date(Date.now()+3600000).toISOString()})
+   await post('coordinator',`/api/grievances/${caseId}/access`,{userId:people.recipient.userId,accessRole:'secondary_lro',purpose:'joint_representation',canComment:true,canEditCaseNotes:true,expiresAt:new Date(Date.now()+3600000).toISOString()})
    const scopedAccess=packetObject(await get('recipient',`/api/grievances/${caseId}/access`))
    expect(packetObject(scopedAccess.effectiveAccess)).toMatchObject({canViewCase:true,isSecondaryCollaborator:true,accessRole:'secondary_lro',canEditCaseNotes:true,canManageAssignments:false})
    const handoff=await post('issuer',`/api/grievances/${caseId}/representation-records`,{kind:'final_level_handoff',parentRecordId:null,

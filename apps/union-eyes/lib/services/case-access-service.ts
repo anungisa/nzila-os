@@ -9,6 +9,7 @@
  *
  * Fail closed: a missing case, an unloadable fact, absent kernel storage or any contradiction yields no access.
  */
+import { CASE_ACCESS_PURPOSES, type CaseAccessPurpose } from '@/lib/cases/case-access-purpose'
 import {assignmentDeadlineParentIn,enqueueAssignmentDeadlineConvergenceIn} from '@/lib/cases/assignment-deadline-convergence'
 import type {ProcedureCaseKind} from '@/lib/procedural-rules/case-source'
 import { and, eq } from 'drizzle-orm'
@@ -38,6 +39,8 @@ export interface GrantCaseAccessInput extends CaseAccessScopeInput {
   userId: string
   grantedBy: string
   accessRole: CaseAccessRole
+  /** Why the case is shared; kept in the grant's audit record. */
+  purpose: CaseAccessPurpose
   expiresAt?: Date | null
 }
 
@@ -74,7 +77,7 @@ export type CaseAccessMutationFailure = {
     | 'CASE_NOT_FOUND'
     | 'CASE_MANAGEMENT_AUTHORITY_REQUIRED'
     | 'GRANTEE_INELIGIBLE'
-    | 'SELF_GRANT_FORBIDDEN'
+    | 'SELF_GRANT_FORBIDDEN' | 'GRANT_PURPOSE_REQUIRED'
     | 'PRIMARY_OWNER_GRANT_FORBIDDEN'
     | 'INVALID_EXPIRY'
     | 'EXPIRY_REQUIRED'
@@ -333,6 +336,7 @@ export async function grantCaseAccessGuarded(
   input: GrantCaseAccessInput,
 ): Promise<{ ok: true; access: CaseCollaborator } | CaseAccessMutationFailure> {
   if (input.userId === input.grantedBy) return failure(403, 'SELF_GRANT_FORBIDDEN', 'A case access grant cannot target the grantor.')
+  if (!CASE_ACCESS_PURPOSES.includes(input.purpose)) return failure(400, 'GRANT_PURPOSE_REQUIRED', 'State why this case is being shared.')
   const terms = validateCaseAccessGrantTerms(input)
   if (terms) return terms
   try {
@@ -357,7 +361,7 @@ export async function grantCaseAccessGuarded(
         permissions: collaboratorPermissions(input),
         effectiveAt: new Date(Date.now() - 1000),
         expiresAt: input.expiresAt ?? null,
-        auditDetails: { accessRole: input.accessRole },
+        auditDetails: { accessRole: input.accessRole, purpose: input.purpose },
       })
       const granted = (await listCaseCollaborators(tx, input.organizationId, input.grievanceId)).find((c) => c.id === id)
       if (!granted) throw new AuthorityStoreError('PRECONDITION', 'the grant was recorded but is not live')

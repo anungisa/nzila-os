@@ -747,6 +747,8 @@ describe('GrievanceDetailConsole: access for other representatives', () => {
       target: { value: 'user-88' },
     })
 
+    fireEvent.change(screen.getByRole('combobox', { name: 'Reason for sharing' }), { target: { value: 'case_review' } })
+
     fireEvent.click(screen.getByRole('button', { name: 'Grant collaborator access' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -763,6 +765,8 @@ describe('GrievanceDetailConsole: access for other representatives', () => {
       target: { value: 'user-88' },
     })
 
+    fireEvent.change(screen.getByRole('combobox', { name: 'Reason for sharing' }), { target: { value: 'case_review' } })
+
     fireEvent.click(screen.getByRole('button', { name: 'Grant collaborator access' }))
 
     await waitFor(() => expect(reads()).toHaveLength(2))
@@ -773,11 +777,22 @@ describe('GrievanceDetailConsole: access for other representatives', () => {
     expect(body).toMatchObject({
       userId: 'user-88',
       accessRole: 'reviewer',
+      purpose: 'case_review',
       canUploadDocuments: false,
       canViewPrivateDocuments: false,
     })
     expect(Date.parse(String(body.expiresAt)) - Date.now()).toBeGreaterThan(29 * 86_400_000)
     expect(screen.getByRole('textbox', { name: 'Collaborator user ID' })).toHaveValue('')
+  })
+
+  it('offers no grant until the reason for sharing is stated', async () => {
+    renderConsole()
+    await loaded()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Collaborator user ID' }), { target: { value: 'user-88' } })
+    const grant = screen.getByRole('button', { name: 'Grant collaborator access' })
+    expect(grant).toBeDisabled()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Reason for sharing' }), { target: { value: 'supervision' } })
+    expect(grant).toBeEnabled()
   })
 
   it('shows the server’s reason when access cannot be revoked, in place of a general message', async () => {
