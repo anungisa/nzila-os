@@ -23,6 +23,7 @@ import { withSystemContext, type RLSTx } from '@/lib/db/with-rls-context';
 import { organizationMembers, organizations } from '@/db/schema-organizations';
 import { duesTransactions } from '@/db/schema/domains/finance/dues';
 import { eq, and, inArray, sql } from 'drizzle-orm';
+import { bilingualLine, bilingualText } from '@/lib/services/bilingual-notification';
 import { logger } from '@/lib/logger';
 
 /** What became of the notices one helper sent. */
@@ -231,8 +232,8 @@ export async function sendPaymentConfirmation(
         recipientFirebaseToken: metadata.firebaseToken,
         type: 'push',
         priority: 'normal',
-        title: '✅ Payment Confirmed',
-        body: `Your dues payment of $${transaction.totalAmount} was received`,
+        title: bilingualLine('✅ Payment Confirmed', 'Paiement confirmé'),
+        body: bilingualText(`Your dues payment of $${transaction.totalAmount} was received`, `Votre paiement de cotisations de ${transaction.totalAmount} $ a été reçu`),
         templateId: template.id,
         metadata: {
           type: 'dues_payment_confirmation',
@@ -340,10 +341,10 @@ export async function sendPaymentFailure(
         recipientFirebaseToken: memberMeta.firebaseToken,
         type: 'push',
         priority: 'high',
-        title: retryScheduled ? 'Payment Retry Scheduled' : '⚠️ Payment Failed',
+        title: retryScheduled ? bilingualLine('Payment Retry Scheduled', 'Nouvelle tentative de paiement prévue') : bilingualLine('⚠️ Payment Failed', 'Échec du paiement'),
         body: retryScheduled
-          ? `We'll retry your payment on ${retryDate}`
-          : `Your payment of $${transaction.totalAmount} failed`,
+          ? bilingualText(`We'll retry your payment on ${retryDate}`, `Nous réessaierons votre paiement le ${retryDate}`)
+          : bilingualText(`Your payment of $${transaction.totalAmount} failed`, `Votre paiement de ${transaction.totalAmount} $ a échoué`),
         templateId: template.id,
         metadata: {
           type: retryScheduled ? 'dues_payment_retry_scheduled' : 'dues_payment_failed',

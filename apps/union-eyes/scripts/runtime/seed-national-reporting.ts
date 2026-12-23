@@ -14,7 +14,7 @@ import {persistAtomicAudit} from '../../lib/audit/atomic-audit'
 import {readRuntimeFixtureAuth} from './fixture-auth'
 import {NATIONAL_REPORTING_ACTORS as A,NATIONAL_REPORTING_SOURCE,nationalReportingPlan} from '../../tests/fixtures/national-reporting'
 const rows=<T>(value:unknown):T[]=>Array.isArray(value)?value as T[]:(value as {rows:T[]}).rows
-type Membership={organizationId:string;user:{userId:string;firstName:string;lastName:string;email:string};role:'vice_president'|'president'|'treasurer'|'member'}
+type Membership={organizationId:string;user:{userId:string;firstName:string;lastName:string;email:string};role:'vice_president'|'president'|'secretary_treasurer'|'member'}
 export async function seedNationalReportingFixture(operatorUrl:string){
  if(process.env.QA_TEST_ENV!=='true'||process.env.UE_CANONICAL_BOOTSTRAP_V2!=='1'||process.env.NODE_ENV==='production'||process.env.DATABASE_URL!==operatorUrl)throw Error('Owned canonical development-mode fixture bootstrap required')
  const target=new URL(operatorUrl),fixture=readRuntimeFixtureAuth(operatorUrl),state=process.env.UE_RUNTIME_STATE_DIR
@@ -23,7 +23,7 @@ export async function seedNationalReportingFixture(operatorUrl:string){
  const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../../..')
  const candidateSha=execFileSync('git',['--no-optional-locks','rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim()
  const memberships:Membership[]=[]
- for(const organizationId of plan.branches)memberships.push({organizationId,user:A.publisher,role:'vice_president'},{organizationId,user:A.first,role:'president'},{organizationId,user:A.second,role:'treasurer'},{organizationId,user:A.member,role:'member'})
+ for(const organizationId of plan.branches)memberships.push({organizationId,user:A.publisher,role:'vice_president'},{organizationId,user:A.first,role:'president'},{organizationId,user:A.second,role:'secretary_treasurer'},{organizationId,user:A.member,role:'member'})
  memberships.push({organizationId:plan.nationalOrganizationId,user:A.recipient,role:'president'},{organizationId:plan.nationalOrganizationId,user:A.wrongRecipient,role:'president'})
  const expectedMemberships=memberships.map(m=>`${m.organizationId}:${m.user.userId}:${m.role}`).sort()
  const marker=(value:unknown)=>!!value&&typeof value==='object'&&'source'in value&&value.source===NATIONAL_REPORTING_SOURCE&&'datasetSha256'in value&&value.datasetSha256===plan.datasetSha256

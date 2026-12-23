@@ -1,0 +1,26 @@
+{
+  "schema": "ue.operations-cadence/1",
+  "note": "Owners are named by the institution operating the service. An activity without a named owner or a completed record is not satisfied, and this file never states otherwise. Records carry digests of privately held evidence, never the evidence itself.",
+  "activities": [
+    {
+      "id": "restore-drill",
+      "activity": "Restore an actual backup to an authorized disposable target, reconcile the data and measure recovery time and recovery point",
+      "maximumIntervalDays": 92,
+      "ownerRole": "SRE operator",
+      "owner": null,
+      "runbook": "docs/union-eyes/dr/restore-drill-runbook.md",
+      "reminder": ".github/workflows/dr-drill-reminder.yml",
+      "records": []
+    },
+    {
+      "id": "incident-exercise",
+      "activity": "Exercise incident declaration, escalation, institution notice and post-incident review on synthetic data",
+      "maximumIntervalDays": 183,
+      "ownerRole": "Incident commander",
+      "owner": null,
+      "runbook": "docs/categories/platform-and-operations/ops/incident-response.md",
+      "reminder": ".github/workflows/dr-drill-reminder.yml",
+      "records": []
+    }
+  ]
+}

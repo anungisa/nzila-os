@@ -14,8 +14,8 @@
       "SIGNED_OR_SECRET": 1,
       "UNCLASSIFIED": 2
     },
-    "guardedWithRouteTest": 634,
-    "guardedWithoutRouteTest": 103,
+    "guardedWithRouteTest": 636,
+    "guardedWithoutRouteTest": 101,
     "unclassified": [],
     "reviewedUnclassified": [
       "POST /api/icra/telemetry",
@@ -5597,13 +5597,13 @@
       "route": "/api/reports/field-grants",
       "method": "DELETE",
       "class": "GUARDED_SESSION",
-      "testFiles": 0
+      "testFiles": 1
     },
     {
       "route": "/api/reports/field-grants",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 0
+      "testFiles": 1
     },
     {
       "route": "/api/reports/scheduled/[id]",

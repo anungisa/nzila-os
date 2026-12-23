@@ -17,7 +17,7 @@ export async function RewardsUnavailablePage({
     if (administrator && !(await hasMinRole('admin'))) redirect(`/${locale}/dashboard`)
     const french = locale === 'fr'
     return (
-      <main className="container mx-auto max-w-3xl space-y-4 py-8">
+      <div className="container mx-auto max-w-3xl space-y-4 py-8">
         <h1 className="text-2xl font-bold">
           {french ? 'Crédits de reconnaissance indisponibles' : 'Recognition credits unavailable'}
         </h1>
@@ -34,7 +34,7 @@ export async function RewardsUnavailablePage({
         <Link className="underline" href={`/${locale}/dashboard/rewards/recognition`}>
           {french ? 'Reconnaître un collègue' : 'Recognize a colleague'}
         </Link>
-      </main>
+      </div>
     )
   })
 }

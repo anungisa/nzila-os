@@ -64,7 +64,9 @@ export class ApiError extends Error {
     return new ApiError(ErrorCode.FORBIDDEN, message);
   }
 
-  static notFound(resource: string, id?: string) {
+  /** Names the resource. Many callers pass a whole sentence ("Claim not found"), which must not be doubled. */
+  static notFound(named: string, id?: string) {
+    const resource = named.replace(/\s+not found\.?$/i, '') || named;
     const msg = id ? `${resource} '${id}' not found` : `${resource} not found`;
     return new ApiError(ErrorCode.NOT_FOUND, msg, id ? { resource, id } : { resource });
   }

@@ -16,6 +16,7 @@ import { withSystemContext, type RLSTx } from '@/lib/db/with-rls-context';
 import { duesTransactions } from '@/db/schema/domains/finance/dues';
 import { organizationMembers, organizations } from '@/db/schema-organizations';
 import { eq, and, sql, type SQL } from 'drizzle-orm';
+import { bilingualLine, bilingualText } from '@/lib/services/bilingual-notification';
 import { logger } from '@/lib/logger';
 import { getNotificationService } from '@/lib/services/notification-service';
 import { DuesNotificationTemplates, DuesNotificationData } from '@/lib/notification-templates/dues-notifications';
@@ -436,7 +437,7 @@ export class DuesReminderScheduler {
             type: 'push',
             priority: 'high',
             title: template.title(data),
-            body: `Your dues payment of $${transaction.totalAmount} is due tomorrow`,
+            body: bilingualText(`Your dues payment of $${transaction.totalAmount} is due tomorrow`, `Votre paiement de cotisations de ${transaction.totalAmount} $ est dû demain`),
             templateId: template.id,
             metadata: {
               type: 'dues_reminder_1day',
@@ -530,8 +531,8 @@ export class DuesReminderScheduler {
             recipientFirebaseToken: member.firebaseToken,
             type: 'push',
             priority: 'urgent',
-            title: '🔴 Payment Overdue',
-            body: `Your dues payment of $${transaction.totalAmount} is overdue`,
+            title: bilingualLine('🔴 Payment Overdue', 'Paiement en retard'),
+            body: bilingualText(`Your dues payment of $${transaction.totalAmount} is overdue`, `Votre paiement de cotisations de ${transaction.totalAmount} $ est en retard`),
             templateId: template.id,
             metadata: {
               type: 'dues_overdue',

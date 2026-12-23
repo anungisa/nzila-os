@@ -210,11 +210,17 @@ async function executeOwnedRestoreDrill(options: OwnedRestoreOptions) {
     } finally { closeSync(fd) }
     const backupCompletedAt = new Date().toISOString()
     await snapshot.query('ROLLBACK')
+    checkpoint('committed-write-after-backup')
+    // A real sign-in committed on the source after the backup. The recovered system must not know it:
+    // that is the loss window the recovery point measures.
+    const lostSession = await createNativeCanonicalSession(actor.userId, actor.orgId)
+    await lostSession.withBinding(async () => true)
     const archive = { sha256: await archiveDigest(archiveFile), bytes: lstatSync(archiveFile).size }
     await snapshot.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
     await snapshot.query("SET LOCAL timezone='UTC'")
     const lastSourceWriteAt = latestWrite(await readManifests(snapshot))
     await snapshot.query('ROLLBACK')
+    assert.ok(Date.parse(lastSourceWriteAt) > Date.parse(latestWrite(manifests)), 'A committed source write after the backup is required to measure loss')
     await closeNativeCanonicalSessions(); resetSource(); resetSource = undefined
     checkpoint('empty-owned-restore-target')
     resetTarget = installNativeCloneEnvironment(target)
@@ -253,6 +259,7 @@ async function executeOwnedRestoreDrill(options: OwnedRestoreOptions) {
     const restoredApplication = await applicationObservation(target, session)
     assert.deepEqual(restoredApplication, sourceApplication)
     const serviceRecoveredAt = new Date().toISOString()
+    await assert.rejects(lostSession.withBinding(async () => true), 'A session committed after the backup must be absent from the restored system')
     await session.revoke()
     await assert.rejects(session.withBinding(async () => true), 'A restored revoked session must be refused')
     // A fresh real session must still work, distinguishing revocation from a broken auth/database connection.
@@ -275,7 +282,7 @@ async function executeOwnedRestoreDrill(options: OwnedRestoreOptions) {
       admissionBeforeSha256: sha(readFileSync(file('admission-before.json'))), admissionAfterSha256: sha(readFileSync(file('admission-after.json'))),
       image: nativePostgres16Image(), operator: options.operator, archive, exportedSnapshot: snapshotId, manifests, verification,
       catalogDigest: sourceCatalog, privilegeMismatches: [], application: { source: sourceApplication, restored: restoredApplication,
-        originalSessionRecovered: true, crossTenantRows: 0, revokedSessionDenied: true, restrictedOwnerEscalationDenied: true },
+        originalSessionRecovered: true, crossTenantRows: 0, revokedSessionDenied: true, postBackupSessionAbsent: true, restrictedOwnerEscalationDenied: true },
       times: { backupStartedAt, backupCompletedAt, restoreStartedAt, restoreCompletedAt, serviceRecoveredAt, lastSourceWriteAt, restoredLatestWriteAt },
       measurement: { scope: 'OWNED_CANONICAL_AUTH_AND_APPLICATION_QUERY',
         restoreProcessSeconds: (Date.parse(restoreCompletedAt) - Date.parse(restoreStartedAt)) / 1000,

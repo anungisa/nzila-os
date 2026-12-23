@@ -30,6 +30,7 @@ export interface ExecutedRestoreDrill {
     originalSessionRecovered: true
     crossTenantRows: 0
     revokedSessionDenied: true
+    postBackupSessionAbsent: true
     restrictedOwnerEscalationDenied: true
   }
   times: {
@@ -114,6 +115,7 @@ export function assertExecutedRestoreDrill(value: unknown): asserts value is Exe
   assert.equal(p.application.originalSessionRecovered, true)
   assert.equal(p.application.crossTenantRows, 0)
   assert.equal(p.application.revokedSessionDenied, true)
+  assert.equal(p.application.postBackupSessionAbsent, true)
   assert.equal(p.application.restrictedOwnerEscalationDenied, true)
   const t = p.times
   const ordered = [t.backupStartedAt, t.backupCompletedAt, t.restoreStartedAt, t.restoreCompletedAt, t.serviceRecoveredAt].map(at)
@@ -125,6 +127,7 @@ export function assertExecutedRestoreDrill(value: unknown): asserts value is Exe
   assert.equal(p.measurement.restoreProcessSeconds, (ordered[3] - ordered[2]) / 1000)
   assert.equal(p.measurement.serviceRtoSeconds, (ordered[4] - ordered[2]) / 1000)
   assert.equal(p.measurement.rpoSeconds, (at(t.lastSourceWriteAt) - at(t.restoredLatestWriteAt)) / 1000)
+  assert.ok(p.measurement.rpoSeconds > 0, 'A drill without a lost post-backup write did not measure a recovery point')
   assert.equal(p.cleanupVerified, true)
 }
 

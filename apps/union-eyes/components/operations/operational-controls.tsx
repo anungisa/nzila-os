@@ -177,7 +177,7 @@ function Workspace({ copy, organizationId }: { copy: Copy; organizationId: strin
     </label>
   )
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6 p-4">
+    <div className="mx-auto w-full max-w-5xl space-y-6 p-4">
       <h1 className="text-2xl font-bold">{copy.title}</h1>
       <p>{copy.notice}</p>
       {error && <p role="alert">{error}</p>}
@@ -405,6 +405,6 @@ function Workspace({ copy, organizationId }: { copy: Copy; organizationId: strin
           </pre>
         )}
       </section>
-    </main>
+    </div>
   )
 }
