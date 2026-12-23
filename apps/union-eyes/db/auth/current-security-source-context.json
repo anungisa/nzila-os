@@ -628,10 +628,10 @@
       "user_management.user_sessions",
       "user_management.users"
     ],
-    "programmesSha256": "570ae7d13391234f5b6be0d114ef878fda1c8cabeb0c02a1b8e97570d747b802",
-    "sourceSha256": "bfbd423228e782fc71e520fcb5813745f8a414f7404d27e76efea91cd3887186",
+    "programmesSha256": "88bea2bd6053b98f9c82bc6ca657fb289815a3adfa2bcdacab6c86f291a79e1c",
+    "sourceSha256": "42a6291ec9d1217f0d162e2c06670885b7d474f69c559596cdb59463c7a24ffd",
     "schemaTypesSha256": "0740bb768056f786a09802a0bddcc29a5aff91cd88f8083f42b720cdc31fab4c",
-    "physicalSourceSha256": "dadcefa51154d266c721e89a674c7ca32ebac15f96472ac509dc59f5fd27d99f"
+    "physicalSourceSha256": "ef6ef86d37b814addd3d6a48b271b75b7ac468fadb42c1552250ed28bccb4dc4"
   },
   "ownerTopology": {
     "acl": [
@@ -727,6 +727,12 @@
       },
       {
         "role": "ue_framework_worker",
+        "grantor": "pg_database_owner",
+        "grantable": false,
+        "privilege": "USAGE"
+      },
+      {
+        "role": "ue_inbound_expiry_owner",
         "grantor": "pg_database_owner",
         "grantable": false,
         "privilege": "USAGE"

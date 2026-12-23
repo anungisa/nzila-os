@@ -628,7 +628,7 @@
     "user_management.user_sessions",
     "user_management.users"
   ],
-  "sourceSha256": "dadcefa51154d266c721e89a674c7ca32ebac15f96472ac509dc59f5fd27d99f",
+  "sourceSha256": "ef6ef86d37b814addd3d6a48b271b75b7ac468fadb42c1552250ed28bccb4dc4",
   "tables": [
     {
       "databaseCollation": {
@@ -361350,6 +361350,25 @@
           "noInherit": true,
           "validated": true,
           "deferrable": false,
+          "expression": null,
+          "parentColumns": [],
+          "inheritanceCount": 0,
+          "nullsNotDistinct": false,
+          "exclusionOperators": []
+        },
+        {
+          "kind": "t",
+          "name": "ue_scheduled_inbound_require_audit",
+          "local": true,
+          "match": " ",
+          "delete": " ",
+          "parent": null,
+          "update": " ",
+          "columns": [],
+          "deferred": true,
+          "noInherit": true,
+          "validated": true,
+          "deferrable": true,
           "expression": null,
           "parentColumns": [],
           "inheritanceCount": 0,
