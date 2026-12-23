@@ -101,6 +101,24 @@ describe('withApi()', () => {
     expect(res.status).toBe(204);
   });
 
+  it('sends a plain Response, such as a file download, byte for byte instead of an empty success envelope', async () => {
+    const bytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0xff]);
+    const handler = withApi({}, async () => new Response(bytes, { status: 200, headers: { 'Content-Type': 'application/zip', 'Content-Length': '5', 'X-Handoff-Seal-Verified': 'true' } }) as never);
+    const response = await handler(makeRequest());
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('application/zip');
+    expect(response.headers.get('x-handoff-seal-verified')).toBe('true');
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(response.headers.get('x-trace-id')).toBeTruthy();
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes);
+  });
+
+  it('keeps the status of a plain refusal Response', async () => {
+    const response = await withApi({}, async () => new Response('no', { status: 403 }) as never)(makeRequest());
+    expect(response.status).toBe(403);
+    expect(await response.text()).toBe('no');
+  });
+
   it('passes through NextResponse directly', async () => {
     const custom = NextResponse.json({ custom: true }, { status: 201 });
     const handler = withApi({}, async () => custom);

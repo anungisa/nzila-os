@@ -14,6 +14,7 @@ import { canonicalCatalogContract } from '../../../apps/union-eyes/lib/operation
 import {
   canonicalFunctionOwnerHandoff,
   managedCatalogMetadataReadStatement,
+  FORWARD_DELEGATED_OWNER_SOURCES,
   FORWARD_ISOLATED_PURPOSE_SOURCES,
   isolatedForwardPurposeRoleSource,
   canonicalFunctionReplacementRole,
@@ -519,6 +520,7 @@ export async function executeForwardUpgrade(
   const newPurposeRoles = bundle.target.filter(object => object.kind === 'role' && !beforeRoles.has(object.id)).map(isolatedForwardPurposeRoleSource)
   if (newPurposeRoles.length && !options.managedSource) throw Error('UE_UPGRADE_NEW_PRIVATE_ROLE_REQUIRES_MANAGED_SOURCE')
   const purposeSources = bundle.target.filter(object => object.kind === 'role' && FORWARD_ISOLATED_PURPOSE_SOURCES.some(source => source.name === object.id)).map(isolatedForwardPurposeRoleSource)
+  const newDelegatedOwners = FORWARD_DELEGATED_OWNER_SOURCES.filter(source => newPurposeRoles.some(role => role.name === source.name))
   if (bundle.statements.some(statement => statement.phase === 'managed-catalog-metadata-read') && !options.managedSource) throw Error('UE_MANAGED_METADATA_REQUIRES_SOURCE_AUTHORIZATION')
   if (options.managedClients && !options.managedSource) throw Error('UE_MANAGED_FORWARD_SOURCE_CONTEXT_REQUIRED')
   if (options.managedClients && options.managedClients.catalog !== client) throw Error('UE_MANAGED_FORWARD_CATALOG_CLIENT_REQUIRED')
@@ -647,12 +649,18 @@ export async function executeForwardUpgrade(
     await client.query(isolatedForwardPurposeRoleSource(role).createSql)
   }
   for (const source of purposeSources) await client.query(`GRANT ${q(source.name)} TO ue_v2_owner WITH ADMIN FALSE, INHERIT FALSE, SET TRUE`)
+  // Unlike the isolated purposes above, this membership is part of the declared target graph and stays.
+  for (const source of newDelegatedOwners) await client.query(`GRANT ${q(source.name)} TO ue_v2_owner WITH ADMIN FALSE, INHERIT TRUE, SET TRUE`)
   await client.query('SET LOCAL ROLE ue_v2_owner')
   await client.query(
     'GRANT USAGE,CREATE ON SCHEMA public,user_management TO nzila_auth_org_authority_reader,nzila_auth_provider_reader,nzila_auth_risk_aggregate,ue_framework_authority_reader',
   )
   for (const source of purposeSources) {
     await client.query(`GRANT USAGE ON SCHEMA public,user_management TO ${q(source.name)}`)
+    await client.query(`GRANT CREATE ON SCHEMA ${source.createNamespaces.map(q).join(',')} TO ${q(source.name)}`)
+  }
+  for (const source of newDelegatedOwners) {
+    await client.query(`GRANT USAGE ON SCHEMA ${source.useNamespaces.map(q).join(',')} TO ${q(source.name)}`)
     await client.query(`GRANT CREATE ON SCHEMA ${source.createNamespaces.map(q).join(',')} TO ${q(source.name)}`)
   }
   // This is pg_dump's standard forward-reference setting, not a runtime guard.
@@ -782,7 +790,7 @@ export async function executeForwardUpgrade(
   await client.query('SET LOCAL ROLE ue_v2_owner')
   if (!operatorSchema.usage) await client.query('REVOKE USAGE ON SCHEMA public FROM uev2admin')
   if (!operatorSchema.create) await client.query('REVOKE CREATE ON SCHEMA public FROM uev2admin')
-  for (const source of purposeSources) await client.query(`REVOKE CREATE ON SCHEMA ${source.createNamespaces.map(q).join(',')} FROM ${q(source.name)}`)
+  for (const source of [...purposeSources, ...newDelegatedOwners]) await client.query(`REVOKE CREATE ON SCHEMA ${source.createNamespaces.map(q).join(',')} FROM ${q(source.name)}`)
   await client.query('RESET ROLE')
   for (const source of purposeSources) await client.query(`REVOKE ${q(source.name)} FROM ue_v2_owner GRANTED BY uev2admin`)
   await client.query('SET LOCAL ROLE ue_v2_owner')

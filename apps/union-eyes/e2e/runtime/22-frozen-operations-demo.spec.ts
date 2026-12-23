@@ -46,7 +46,9 @@ async function actualList(response:{status():number;json():Promise<unknown>}){
 for(const locale of ['en-CA','fr-CA'] as const)test(`Demo10 actual operations, audited support consent and executed restore evidence (${locale})`,async({page},info)=>{
  const d=await prepareFrozenDemo(info),w=locale==='fr-CA'?operationsCopy.fr:operationsCopy.en
  const reviewer=await d.api(U.executivePrimary)
- const foreign=await runtimeRequestAs(U.adminPrimary.userId,UE_TEST_ORGS.secondary.id)
+ // A real executive of another tenant. Changing only the selection cookie of the primary administrator is ignored by the server,
+ // which keeps them in their own organization, so it cannot stand for a foreign caller.
+ const foreign=await runtimeRequestAs(U.federationExecutive.userId,UE_TEST_ORGS.secondary.id)
  try{
   const restore=actualRestore(d.candidateSha)
   await openFrozenDemoPage(page,info,locale,'/dashboard/operations/controls')

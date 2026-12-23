@@ -25,6 +25,12 @@ import { canonicalCatalogContract } from '../../../apps/union-eyes/lib/operation
 import { retainedAuditTarget, retainedAuditRetirement } from './ue-v2-retained-audit-acl'
 import {preservingShapeSource,sourcePreservesChangedFacet,sourceAddedColumnStatement,sourceExistingColumnStatements,type PreservingShapeSource} from './ue-preserving-forward-shapes'
 import { INSTALLER_FUNCTION_OWNER_ROLES } from '../../../apps/union-eyes/scripts/bootstrap-v2/execution-roles'
+import { BRANCH_REPORTING_CUSTODIAN } from '../../../apps/union-eyes/db/auth/branch-reporting-roles'
+import { SSO_SESSION_CUSTODIAN } from '../../../apps/union-eyes/db/auth/sso-session-roles'
+import { DOCUMENT_COPY_CUSTODIAN } from '../../../apps/union-eyes/db/auth/document-copy-roles'
+import { RETENTION_PRIMARY_EXECUTOR } from '../../../apps/union-eyes/db/auth/retention-primary-roles'
+import { SCHEDULED_INBOUND_OWNER } from '../../../apps/union-eyes/db/auth/scheduled-inbound-expiry-routine'
+import { EXIT_CATALOGUE_READER, EXIT_CLOSURE_EXECUTOR } from '../../../apps/union-eyes/db/auth/institution-exit-roles'
 import { DECISION_COLUMNS_WITHOUT_DEFAULTS } from '../../../apps/union-eyes/scripts/bootstrap-v2/source'
 import { planProofRecoveryViewSections } from './ue-proof-recovery-view-source'
 
@@ -150,8 +156,20 @@ export const FORWARD_ISOLATED_PURPOSE_SOURCES = Object.freeze([
   Object.freeze({ name: EXTERNAL_READ_OWNER, createNamespaces: Object.freeze(['public', 'user_management']) }),
   Object.freeze({ name: EXTERNAL_PACKET_OWNER, createNamespaces: Object.freeze(['public']) }),
 ])
+/** Function owners the canonical installer creates and leaves delegated to the schema owner. The reviewed baseline predates them. Each keeps exactly
+ * the one membership the source declares (no ADMIN); its CREATE is removed before commit, and the final graph check admits no other edge. */
+export const FORWARD_DELEGATED_OWNER_SOURCES = Object.freeze([
+  Object.freeze({ name: EXIT_CATALOGUE_READER, useNamespaces: Object.freeze(['public', 'user_management']), createNamespaces: Object.freeze(['public']) }),
+  Object.freeze({ name: EXIT_CLOSURE_EXECUTOR, useNamespaces: Object.freeze(['public', 'user_management']), createNamespaces: Object.freeze(['public']) }),
+  Object.freeze({ name: RETENTION_PRIMARY_EXECUTOR, useNamespaces: Object.freeze(['public', 'user_management']), createNamespaces: Object.freeze(['public']) }),
+  Object.freeze({ name: DOCUMENT_COPY_CUSTODIAN, useNamespaces: Object.freeze(['public', 'user_management']), createNamespaces: Object.freeze(['public']) }),
+  Object.freeze({ name: BRANCH_REPORTING_CUSTODIAN, useNamespaces: Object.freeze(['public', 'user_management']), createNamespaces: Object.freeze(['public']) }),
+  Object.freeze({ name: SSO_SESSION_CUSTODIAN, useNamespaces: Object.freeze(['public', 'user_management']), createNamespaces: Object.freeze(['public', 'user_management']) }),
+  Object.freeze({ name: SCHEDULED_INBOUND_OWNER, useNamespaces: Object.freeze(['public']), createNamespaces: Object.freeze(['public']) }),
+])
 export function isolatedForwardPurposeRoleSource(role: UpgradeObject) {
   const source = FORWARD_ISOLATED_PURPOSE_SOURCES.find(source => source.name === role.id)
+    ?? FORWARD_DELEGATED_OWNER_SOURCES.find(source => source.name === role.id)
   assert(role.kind === 'role' && source, 'UE_UPGRADE_NEW_PRIVATE_ROLE_SOURCE_REQUIRED')
   const required = ['login', 'inherit', 'superuser', 'bypassrls', 'createdb', 'createrole']
   assert(required.every(name => role.definition[name] === false) &&

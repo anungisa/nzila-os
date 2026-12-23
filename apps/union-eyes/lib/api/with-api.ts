@@ -747,7 +747,7 @@ export function withApi<
       };
 
       const runHandler = async () => handler(ctx);
-      const result = await (async () => {
+      const returned = await (async () => {
         // Opt-in: run org-scoped handlers inside a transaction-local RLS
         // context so the handler's own DB work is visible to the
         // RLS-constrained runtime role. Skip if already inside a tenant tx.
@@ -786,7 +786,11 @@ export function withApi<
 
       // ── 9. Build response ──────────────────────────────────────────────
 
-      // Escape-hatch: handler already returned a NextResponse
+      // Escape-hatch: handler already returned a response. A plain web Response (a file download, for example) is the handler's
+      // complete answer too: enveloping it as data would send an empty object with a success status in place of the file.
+      const result = returned instanceof Response && !(returned instanceof NextResponse)
+        ? new NextResponse(returned.body, { status: returned.status, statusText: returned.statusText, headers: returned.headers })
+        : returned;
       if (result instanceof NextResponse) {
         result.headers.set('X-Trace-ID', traceId);
         if (!result.headers.has('Cache-Control')) {

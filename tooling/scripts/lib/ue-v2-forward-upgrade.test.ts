@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   assertStoredShapePreserved,
+  FORWARD_DELEGATED_OWNER_SOURCES,
+  isolatedForwardPurposeRoleSource,
   retainedForwardProfile,
   type UpgradeStatement,
   planCanonicalForwardUpgrade,
@@ -21,6 +23,7 @@ import {
   type ForwardOperatorProfile,
   type ForwardUpgradeBundle,
 } from './ue-v2-forward-upgrade-runtime'
+import { INSTALLER_FUNCTION_OWNER_ROLES } from '../../../apps/union-eyes/scripts/bootstrap-v2/execution-roles'
 import type pg from 'pg'
 
 const operator: ForwardOperatorProfile = {
@@ -847,4 +850,19 @@ test('private-owner SET membership must already exist; it is never manufactured 
     query: async () => ({ rows: [{ allowed: true, isolated: true }] }),
   } as unknown as Pick<pg.Client, 'query'>
   await assertCanonicalFunctionReplacementMembership(client, 'ue_external_read_reader')
+})
+
+test('every installer-owned function role newer than the reviewed baseline has a declared forward source', () => {
+  const inBaseline = ['nzila_auth_risk_aggregate', 'nzila_auth_provider_reader', 'nzila_auth_org_authority_reader', 'ue_framework_authority_reader']
+  assert.deepEqual(
+    [...INSTALLER_FUNCTION_OWNER_ROLES].filter((role) => !inBaseline.includes(role)).sort(),
+    FORWARD_DELEGATED_OWNER_SOURCES.map((source) => source.name).sort(),
+  )
+  const closed = { login: false, inherit: false, superuser: false, bypassrls: false, createdb: false, createrole: false }
+  for (const { name } of FORWARD_DELEGATED_OWNER_SOURCES) {
+    assert.match(isolatedForwardPurposeRoleSource({ kind: 'role', id: name, definition: closed }).createSql, /NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION$/)
+    for (const attribute of Object.keys(closed))
+      assert.throws(() => isolatedForwardPurposeRoleSource({ kind: 'role', id: name, definition: { ...closed, [attribute]: true } }), /PRIVATE_ROLE_ATTRIBUTES_REFUSED/)
+  }
+  assert.throws(() => isolatedForwardPurposeRoleSource({ kind: 'role', id: 'unknown_owner', definition: closed }), /NEW_PRIVATE_ROLE_SOURCE_REQUIRED/)
 })
