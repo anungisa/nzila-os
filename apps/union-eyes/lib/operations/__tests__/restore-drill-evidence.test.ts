@@ -29,11 +29,11 @@ function fixture(): ExecutedRestoreDrill {
       tables: m.tables.map(t => ({ table: t.table, verdict: 'MATCH', expected: { ...t }, actual: { rowCount: t.rowCount, checksum: t.checksum } })),
       unexpectedTables: [], restoredLatestWriteAt: m.latestWriteAt })),
     catalogDigest: 'f'.repeat(64), privilegeMismatches: [], application: { source: { rows: 1, digest: '1'.repeat(64), foreignRows: 1, foreignDigest: '2'.repeat(64) },
-      restored: { rows: 1, digest: '1'.repeat(64), foreignRows: 1, foreignDigest: '2'.repeat(64) }, originalSessionRecovered: true, crossTenantRows: 0, revokedSessionDenied: true, restrictedOwnerEscalationDenied: true },
+      restored: { rows: 1, digest: '1'.repeat(64), foreignRows: 1, foreignDigest: '2'.repeat(64) }, originalSessionRecovered: true, crossTenantRows: 0, revokedSessionDenied: true, postBackupSessionAbsent: true, restrictedOwnerEscalationDenied: true },
     times: { backupStartedAt: '2026-12-01T12:00:00.100Z', backupCompletedAt: '2026-12-01T12:00:00.200Z',
       restoreStartedAt: '2026-12-01T12:00:00.300Z', restoreCompletedAt: '2026-12-01T12:00:00.500Z', serviceRecoveredAt: '2026-12-01T12:00:00.700Z',
-      lastSourceWriteAt: '2026-12-01T12:00:00.000Z', restoredLatestWriteAt: '2026-12-01T12:00:00.000Z' },
-    measurement: { scope: 'OWNED_CANONICAL_AUTH_AND_APPLICATION_QUERY', restoreProcessSeconds: 0.2, serviceRtoSeconds: 0.4, rpoSeconds: 0 }, cleanupVerified: true,
+      lastSourceWriteAt: '2026-12-01T12:00:00.250Z', restoredLatestWriteAt: '2026-12-01T12:00:00.000Z' },
+    measurement: { scope: 'OWNED_CANONICAL_AUTH_AND_APPLICATION_QUERY', restoreProcessSeconds: 0.2, serviceRtoSeconds: 0.4, rpoSeconds: 0.25 }, cleanupVerified: true,
   }
 }
 const trust = { publicKeyPem: publicKey, keyId, candidate: 'a'.repeat(40), operator: 'synthetic-contract-operator', environment: 'qualification' }
@@ -48,7 +48,7 @@ describe('executed restore evidence admission (contract only)', () => {
     expect(verifySignedRestoreDrill(envelope, publicKey, keyId)).toEqual(p)
     const result = probeRestoreDrill(envelope, trust, now)
     expect(result.state).toBe('pass')
-    expect(result.observedValue).toMatchObject({ scope: 'OWNED_CANONICAL_AUTH_AND_APPLICATION_QUERY', serviceRtoSeconds: 0.4, rpoSeconds: 0 })
+    expect(result.observedValue).toMatchObject({ scope: 'OWNED_CANONICAL_AUTH_AND_APPLICATION_QUERY', serviceRtoSeconds: 0.4, rpoSeconds: 0.25 })
   })
   it('refuses altered payload bytes, a different operator key or a wrong key identifier', () => {
     const envelope = signRestoreDrill(fixture(), privateKey, keyId)
@@ -63,7 +63,7 @@ describe('executed restore evidence admission (contract only)', () => {
   it.each(['2026-11-01T12:00:01.000Z', '2026-12-31T12:00:00.700Z', '2027-01-01T12:00:00.000Z'])('does not promote future or aged evidence at %s', time => {
     expect(probeRestoreDrill(signRestoreDrill(fixture(), privateKey, keyId), trust, new Date(time)).state).toBe('unknown')
   })
-  it.each(['row', 'checksum', 'table', 'extra', 'auth', 'foreign-positive-control', 'privileges', 'cleanup', 'measurement'] as const)('rejects even signed false-positive %s claims', defect => {
+  it.each(['row', 'checksum', 'table', 'extra', 'auth', 'foreign-positive-control', 'privileges', 'cleanup', 'measurement', 'post-backup-session', 'unmeasured-recovery-point'] as const)('rejects even signed false-positive %s claims', defect => {
     const p = fixture()
     if (defect === 'row') p.verification[0].tables[0].actual!.rowCount = 0
     if (defect === 'checksum') p.verification[0].tables[0].actual!.checksum = '0'.repeat(32)
@@ -72,6 +72,8 @@ describe('executed restore evidence admission (contract only)', () => {
     if (defect === 'auth') p.manifests.pop()
     if (defect === 'foreign-positive-control') { p.application.source.foreignRows = 0; p.application.restored.foreignRows = 0 }
     if (defect === 'privileges') p.privilegeMismatches.push({ unexpectedGrant: true })
+    if (defect === 'post-backup-session') Object.assign(p.application, { postBackupSessionAbsent: false })
+    if (defect === 'unmeasured-recovery-point') { p.times.lastSourceWriteAt = p.times.restoredLatestWriteAt; p.measurement.rpoSeconds = 0 }
     if (defect === 'cleanup') Object.assign(p, { cleanupVerified: false })
     if (defect === 'measurement') p.measurement.serviceRtoSeconds = 0
     expect(() => assertExecutedRestoreDrill(p)).toThrow()

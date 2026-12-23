@@ -13,6 +13,7 @@ import { memberArrears } from '@/db/schema/dues-finance-schema'
 import { organizationMembers } from '@/db/schema-organizations'
 import { eq, and } from 'drizzle-orm'
 import { getNotificationService } from '@/lib/services/notification-service'
+import { bilingualLine, bilingualText } from '@/lib/services/bilingual-notification'
 import { logger } from '@/lib/logger'
 import { performAuditedOperation, operationAuditResponse } from '@/lib/audit/operation-audit'
 
@@ -78,9 +79,12 @@ export const POST = withApi(
             recipientEmail: member.email,
             type: 'email',
             priority: 'high',
-            subject: 'Union Dues Arrears — Reminder',
-            title: 'Dues Arrears Reminder',
-            body: `Hi ${member.name ?? 'Member'},\n\nThis is a reminder that you have outstanding union dues of $${amountOwed}.\n\nPlease contact your local to arrange payment or a payment plan.\n\nThank you.`,
+            subject: bilingualLine('Union Dues Arrears — Reminder', 'Arriérés de cotisations syndicales — Rappel'),
+            title: bilingualLine('Dues Arrears Reminder', 'Rappel d’arriérés de cotisations'),
+            body: bilingualText(
+              `Hi ${member.name ?? 'Member'},\n\nThis is a reminder that you have outstanding union dues of $${amountOwed}.\n\nPlease contact your local to arrange payment or a payment plan.\n\nThank you.`,
+              `Bonjour ${member.name ?? ''},\n\nVous avez des cotisations syndicales impayées de ${amountOwed.replace('.', ',')}\u00a0$.\n\nVeuillez communiquer avec votre section locale pour effectuer un paiement ou convenir d’un plan de paiement.\n\nMerci.`,
+            ),
             userId: userId ?? undefined,
           }),
       )

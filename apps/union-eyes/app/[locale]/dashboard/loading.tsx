@@ -33,7 +33,7 @@ export default function DashboardLoading() {
         </div>
 
         {/* Page body */}
-        <main className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto p-6">
           <div className="mb-6 h-8 w-56 rounded bg-gray-200" />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
@@ -51,7 +51,7 @@ export default function DashboardLoading() {
               ))}
             </div>
           </div>
-        </main>
+        </div>
       </div>
     </div>
   );

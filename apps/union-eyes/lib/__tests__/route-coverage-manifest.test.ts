@@ -271,6 +271,16 @@ describe('route coverage manifest (UE-CONV-K-008)', () => {
     expect(route).toMatchObject({ kernel: true, data: 'TENANT_TX', audit: 'ATOMIC_SERVICE' })
   })
 
+  it('counts the scheduled retention run as audited only through the routine that refuses an unaudited receipt', () => {
+    expect(fresh.find(entry => entry.route === 'cron/retention-dispositions/route.ts')).toMatchObject({ guard: 'WITH_API', audit: 'ATOMIC_SERVICE' })
+    const read = (file: string) => readFileSync(join(ROOT, 'lib/retention', file), 'utf8')
+    expect(read('scheduled-retention-dispatch.ts')).toContain('await runScheduledDispositionPlan(')
+    expect(read('scheduled-retention-dispatch.ts')).not.toMatch(/\b(?:INSERT|UPDATE|DELETE)\b/)
+    expect(read('scheduled-disposition-runtime.ts')).toContain('processScheduledDispositionPlan(work => withSystemContext(tx => work(tx))')
+    expect(read('scheduled-inbound-expiry.ts')).toMatch(/if \(!replayed\) \{\s+await appendCanonicalAuditLog\(tx,/)
+    expect(readFileSync(join(ROOT, 'db/auth/scheduled-inbound-expiry-routine.ts'), 'utf8')).toContain("RAISE EXCEPTION 'UE_INBOUND_EXPIRY_AUDIT_REQUIRED'")
+  })
+
   it('classifies the operational read separately from the canonical checkpoint that is itself the durable audit event', () => {
     expect(fresh.find(entry => entry.route === 'cron/base-operations-monitor/route.ts')).toMatchObject({ audit: 'ATOMIC_SERVICE' })
     expect(fresh.find(entry => entry.route === 'cron/daily-audit-seal/route.ts')).toMatchObject({ audit: 'ATOMIC_SERVICE' })

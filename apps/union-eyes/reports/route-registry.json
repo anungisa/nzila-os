@@ -1,15 +1,15 @@
 {
-  "generatedAt": "2026-12-16T12:46:14.106Z",
+  "generatedAt": "2026-12-23T11:17:06.766Z",
   "generatedBy": "scripts/generate-route-registry.ts",
   "repository": "anungis437/nzila-os",
   "app": "@nzila/union-eyes",
   "summary": {
-    "totalRouteFiles": 1192,
-    "totalRoutesWithExports": 1191,
-    "governed": 876,
+    "totalRouteFiles": 1202,
+    "totalRoutesWithExports": 1201,
+    "governed": 885,
     "deprecated": 82,
     "public": 59,
-    "cron": 23,
+    "cron": 24,
     "ungoverned": 151,
     "coverage": {
       "audienceAnnotated": 46,
@@ -2164,6 +2164,33 @@
       }
     },
     {
+      "file": "app/api/admin/operations/incidents/[id]/notices/[noticeId]/delivery/route.ts",
+      "routePath": "/api/admin/operations/incidents/[id]/notices/[noticeId]/delivery",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "wrapper": "withApi",
+      "governance": "governed",
+      "authStrategy": {
+        "required": true,
+        "minRole": "president"
+      },
+      "orgRequired": null,
+      "entitlement": null,
+      "tags": [
+        "Operations",
+        "Privacy"
+      ],
+      "registry": {
+        "audience": null,
+        "productionStatus": null,
+        "evidenceRequired": null,
+        "orgScoping": null,
+        "pilotEligible": null
+      }
+    },
+    {
       "file": "app/api/admin/operations/proof-obligations/route.ts",
       "routePath": "/api/admin/operations/proof-obligations",
       "methods": [
@@ -2729,6 +2756,82 @@
       }
     },
     {
+      "file": "app/api/admin/retention/obligations/route.ts",
+      "routePath": "/api/admin/retention/obligations",
+      "methods": [
+        "GET"
+      ],
+      "wrapper": "withApi",
+      "governance": "governed",
+      "authStrategy": {
+        "required": true,
+        "minRole": "president"
+      },
+      "orgRequired": null,
+      "entitlement": null,
+      "tags": [
+        "Retention"
+      ],
+      "registry": {
+        "audience": null,
+        "productionStatus": null,
+        "evidenceRequired": null,
+        "orgScoping": null,
+        "pilotEligible": null
+      }
+    },
+    {
+      "file": "app/api/admin/retention/obligations/[id]/route.ts",
+      "routePath": "/api/admin/retention/obligations/[id]",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "wrapper": "withApi",
+      "governance": "governed",
+      "authStrategy": {
+        "required": true,
+        "minRole": "president"
+      },
+      "orgRequired": null,
+      "entitlement": null,
+      "tags": [
+        "Retention"
+      ],
+      "registry": {
+        "audience": null,
+        "productionStatus": null,
+        "evidenceRequired": null,
+        "orgScoping": null,
+        "pilotEligible": null
+      }
+    },
+    {
+      "file": "app/api/admin/retention/primary-sources/route.ts",
+      "routePath": "/api/admin/retention/primary-sources",
+      "methods": [
+        "GET"
+      ],
+      "wrapper": "withApi",
+      "governance": "governed",
+      "authStrategy": {
+        "required": true,
+        "minRole": "president"
+      },
+      "orgRequired": null,
+      "entitlement": null,
+      "tags": [
+        "Retention"
+      ],
+      "registry": {
+        "audience": null,
+        "productionStatus": null,
+        "evidenceRequired": null,
+        "orgScoping": null,
+        "pilotEligible": null
+      }
+    },
+    {
       "file": "app/api/admin/roles/batch/route.ts",
       "routePath": "/api/admin/roles/batch",
       "methods": [
@@ -3107,10 +3210,88 @@
       }
     },
     {
+      "file": "app/api/admin/tenant-exit/programmes/[id]/custody/route.ts",
+      "routePath": "/api/admin/tenant-exit/programmes/[id]/custody",
+      "methods": [
+        "POST"
+      ],
+      "wrapper": "withApi",
+      "governance": "governed",
+      "authStrategy": {
+        "required": true,
+        "minRole": "member"
+      },
+      "orgRequired": null,
+      "entitlement": null,
+      "tags": [
+        "Tenant exit"
+      ],
+      "registry": {
+        "audience": null,
+        "productionStatus": null,
+        "evidenceRequired": null,
+        "orgScoping": null,
+        "pilotEligible": null
+      }
+    },
+    {
+      "file": "app/api/admin/tenant-exit/programmes/[id]/lifecycle/route.ts",
+      "routePath": "/api/admin/tenant-exit/programmes/[id]/lifecycle",
+      "methods": [
+        "POST"
+      ],
+      "wrapper": "withApi",
+      "governance": "governed",
+      "authStrategy": {
+        "required": true,
+        "minRole": "admin"
+      },
+      "orgRequired": null,
+      "entitlement": null,
+      "tags": [
+        "Admin",
+        "Tenant exit"
+      ],
+      "registry": {
+        "audience": null,
+        "productionStatus": null,
+        "evidenceRequired": null,
+        "orgScoping": null,
+        "pilotEligible": null
+      }
+    },
+    {
       "file": "app/api/admin/tenant-exit/programmes/[id]/parts/[sequence]/route.ts",
       "routePath": "/api/admin/tenant-exit/programmes/[id]/parts/[sequence]",
       "methods": [
         "GET"
+      ],
+      "wrapper": "withApi",
+      "governance": "governed",
+      "authStrategy": {
+        "required": true,
+        "minRole": "admin"
+      },
+      "orgRequired": null,
+      "entitlement": null,
+      "tags": [
+        "Admin",
+        "Tenant exit"
+      ],
+      "registry": {
+        "audience": null,
+        "productionStatus": null,
+        "evidenceRequired": null,
+        "orgScoping": null,
+        "pilotEligible": null
+      }
+    },
+    {
+      "file": "app/api/admin/tenant-exit/programmes/[id]/workbench/route.ts",
+      "routePath": "/api/admin/tenant-exit/programmes/[id]/workbench",
+      "methods": [
+        "GET",
+        "POST"
       ],
       "wrapper": "withApi",
       "governance": "governed",
@@ -11311,6 +11492,31 @@
       }
     },
     {
+      "file": "app/api/cron/retention-dispositions/route.ts",
+      "routePath": "/api/cron/retention-dispositions",
+      "methods": [
+        "POST"
+      ],
+      "wrapper": "withApi",
+      "governance": "cron",
+      "authStrategy": {
+        "required": true,
+        "minRole": null
+      },
+      "orgRequired": null,
+      "entitlement": null,
+      "tags": [
+        "Cron"
+      ],
+      "registry": {
+        "audience": null,
+        "productionStatus": null,
+        "evidenceRequired": null,
+        "orgScoping": null,
+        "pilotEligible": null
+      }
+    },
+    {
       "file": "app/api/cron/scheduled-reports/route.ts",
       "routePath": "/api/cron/scheduled-reports",
       "methods": [
@@ -17410,6 +17616,31 @@
       }
     },
     {
+      "file": "app/api/governance/branch-reporting/route.ts",
+      "routePath": "/api/governance/branch-reporting",
+      "methods": [
+        "POST"
+      ],
+      "wrapper": "withApi",
+      "governance": "governed",
+      "authStrategy": {
+        "required": true,
+        "minRole": null
+      },
+      "orgRequired": null,
+      "entitlement": null,
+      "tags": [
+        "Governance"
+      ],
+      "registry": {
+        "audience": null,
+        "productionStatus": null,
+        "evidenceRequired": null,
+        "orgScoping": null,
+        "pilotEligible": null
+      }
+    },
+    {
       "file": "app/api/governance/bylaws/route.ts",
       "routePath": "/api/governance/bylaws",
       "methods": [
@@ -17636,6 +17867,7 @@
       "file": "app/api/governance/institutional-interventions/route.ts",
       "routePath": "/api/governance/institutional-interventions",
       "methods": [
+        "GET",
         "POST"
       ],
       "wrapper": "withApi",
@@ -18127,6 +18359,32 @@
       },
       "orgRequired": null,
       "entitlement": "governance_suite",
+      "tags": [
+        "Governance"
+      ],
+      "registry": {
+        "audience": null,
+        "productionStatus": null,
+        "evidenceRequired": null,
+        "orgScoping": null,
+        "pilotEligible": null
+      }
+    },
+    {
+      "file": "app/api/governance/private-author-transitions/route.ts",
+      "routePath": "/api/governance/private-author-transitions",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "wrapper": "withApi",
+      "governance": "governed",
+      "authStrategy": {
+        "required": true,
+        "minRole": null
+      },
+      "orgRequired": null,
+      "entitlement": null,
       "tags": [
         "Governance"
       ],

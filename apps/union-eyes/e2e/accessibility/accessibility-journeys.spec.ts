@@ -154,6 +154,9 @@ test.describe('Accessibility: key journeys', () => {
                 'input:not([type="hidden"]), select, textarea, button, [role="button"], [role="combobox"], [role="checkbox"], [role="switch"], [role="tab"]'));
               return controls.filter(el => {
                 if (!el.offsetParent && getComputedStyle(el).position !== 'fixed') return false;
+                // A select component mirrors its value into a native control hidden from assistive technology and Tab.
+                // Hidden-but-focusable controls still count: they would be announced without a name.
+                if (el.closest('[aria-hidden="true"]') && el.tabIndex < 0) return false;
                 const id = el.getAttribute('id');
                 const label = (el.getAttribute('aria-label') ?? '').trim()
                   || (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).map(ref => document.getElementById(ref)?.textContent ?? '').join('').trim()

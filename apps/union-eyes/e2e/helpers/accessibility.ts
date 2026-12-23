@@ -59,7 +59,8 @@ export type FocusStop = {
 /**
  * Presses Tab through the full bounded page sequence and records each focused
  * element: whether it shows a visible focus indicator, and whether focus moved forward in
- * document order. Completes when focus wraps to the body or first stop; exhausting the bound fails the check.
+ * document order. Completes when focus wraps to the body or first stop; exhausting the bound fails the check,
+ * and so does any visible, enabled control the completed sequence never reached.
  */
 export async function walkTabOrder(page: Page, maxStops?: number): Promise<FocusStop[]> {
   // Native segmented inputs can contribute several stops. Size the bound from
@@ -107,9 +108,41 @@ export async function walkTabOrder(page: Page, maxStops?: number): Promise<Focus
     if (stops.length > 0 && stop.key === stops[0].key && stops.some(previous => previous.key !== stop.key)) { completed = true; break; }
     stops.push(stop);
   }
-  await page.evaluate(() => { const w = window as unknown as { __ueLastFocus?: Element | null }; w.__ueLastFocus = null; });
   if (!completed) throw Error(`ACCESSIBILITY_KEYBOARD_TRAVERSAL_INCOMPLETE:${budget}`);
+  const unreached = await unreachedControls(page);
+  await page.evaluate(() => { const w = window as unknown as { __ueLastFocus?: Element | null }; w.__ueLastFocus = null; });
+  if (unreached.length) throw Error(`ACCESSIBILITY_CONTROLS_UNREACHABLE_BY_KEYBOARD:${unreached.slice(0, 10).join(' | ')}`);
   return stops;
+}
+
+/**
+ * Visible, enabled controls the walk never focused. Composite widgets are one Tab stop by design (arrow keys move
+ * inside them), so an item passes when a sibling in the same widget was reached; a control taken out of the Tab
+ * sequence anywhere else is reported. Only called after a complete walk, whose visited elements it reads.
+ */
+export async function unreachedControls(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const visited = (window as unknown as { __ueFocusKeys?: WeakMap<Element, string> }).__ueFocusKeys;
+    if (!visited) throw Error('ACCESSIBILITY_COMPLETED_WALK_REQUIRED');
+    const controls = Array.from(document.querySelectorAll<HTMLElement>(
+      'a[href],button,input:not([type=hidden]),select,textarea,summary,[contenteditable=true],[role=button],[role=link],[role=checkbox],[role=switch],[role=tab],[role=combobox],[role=radio],[role=menuitem]'));
+    return controls.filter(el => {
+      if (visited.has(el)) return false;
+      if (!el.checkVisibility({ visibilityProperty: true })) return false;
+      if (el.matches(':disabled') || el.getAttribute('aria-disabled') === 'true' || el.closest('[inert]')) return false;
+      // Hidden from assistive technology and Tab together: a mirrored native value, not a control anyone is offered.
+      if (el.closest('[aria-hidden="true"]') && el.tabIndex < 0) return false;
+      // A summary that is not its details' own disclosure control is plain text.
+      if (el.tagName === 'SUMMARY' && el.parentElement?.tagName !== 'DETAILS') return false;
+      if (el instanceof HTMLInputElement && el.type === 'radio' && el.name) {
+        return !controls.some(other => other instanceof HTMLInputElement && other.type === 'radio'
+          && other.name === el.name && other.form === el.form && visited.has(other));
+      }
+      const widget = el.closest('[role=tablist],[role=radiogroup],[role=menu],[role=menubar],[role=toolbar],[role=listbox],[role=grid],[role=tree]');
+      if (widget && el.tabIndex < 0) return !controls.some(other => widget.contains(other) && visited.has(other));
+      return true;
+    }).map(el => `<${el.tagName.toLowerCase()}> "${(el.getAttribute('aria-label') ?? el.innerText ?? '').trim().slice(0, 60)}"`);
+  });
 }
 
 /** A keyboard trap: Tab leaves focus where it is, or cycles among a few elements outside a modal dialog. */

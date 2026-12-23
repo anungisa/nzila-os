@@ -1,3 +1,4 @@
+import { compileScheduledInboundExpirySql } from '../../db/auth/scheduled-inbound-expiry-provisioning'
 import { compileBranchReportingAuthoritySql, compileBranchReportingStorageSql, compileBranchReportingGuardSql } from '../../db/auth/branch-reporting-authority'
 import { compileDocumentCopyCustodySql } from '../../db/auth/document-copy-custody'
 import { compileRetentionPrimarySql } from '../../db/auth/retention-primary-disposition'
@@ -56,6 +57,7 @@ const increments: FollowonSourceProgramme[] = [
   { name: '0147_document_copy_custody', source: 'document-copy-custody', compile: compileDocumentCopyCustodySql, declarations:declaration('document-copy-custody-schema',documentCopyCustody,documentCopyBindings) },
   { name: '0148_branch_reporting_snapshots', source: 'branch-reporting-authority', compile: ()=>compileBranchReportingStorageSql()+'\n'+compileBranchReportingAuthoritySql()+'\n'+compileBranchReportingGuardSql(), declarations:declaration('branch-reporting-schema',branchReportingSnapshots) },
   { name: '0149_sso_provider_current_authority', source: 'sso-provider-current-authority', sources: ['sso-provider-current-authority','sso-session-authority'], compile: ()=>[compileSsoSessionAuthorizationStorageSql(),compileSsoProviderCurrentAuthoritySql(),compileSsoSessionAuthoritySql()].join('\n'), declarations:declaration('sso-scim-schema',ssoSessionAuthorizations), rollback: ()=>[compileSsoSessionAuthorityRollbackSql(),compileSsoProviderCurrentAuthorityRollbackSql()].join('\n') },
+  { name: '0150_scheduled_inbound_expiry', source: 'scheduled-inbound-expiry-provisioning', sources: ['scheduled-inbound-expiry-provisioning','scheduled-inbound-expiry-routine'], compile: compileScheduledInboundExpirySql },
 ]
 if(plan){
  increments.push({name:'0142_institution_exit_lifecycle',source:'institution-exit-source-contract',compile:()=>compileInstitutionExitSourceForTables(plan.tables),declarations:declaration('institution-exit-lifecycle-schema',...EXIT_LIFECYCLE_DECLARATIONS)})

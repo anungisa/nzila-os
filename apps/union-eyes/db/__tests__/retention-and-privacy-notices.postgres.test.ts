@@ -285,7 +285,24 @@ describe.skipIf(!URL)('privacy notification and legal holds on the combined sche
     expect(await as(ADMIN, tx => readRetentionExecutionPlan(tx as never, actor(ADMIN)))).toEqual(first)
     expect(await as(OUTSIDER, tx => readRetentionExecutionPlan(tx as never, actor(OUTSIDER, FOREIGN)), FOREIGN))
       .toMatchObject({ state: 'adoption_required', plan: null })
-    // Adoption is documentary authority only. No SYSTEM dispatcher, disposition or provider call occurs in this case.
+    // The scheduled job's own role: it is told which approved run is due, and it can neither read the plan nor run another.
+    const asJob = async (statement: string, params: unknown[] = []) => {
+      await admin.query('SAVEPOINT retention_job')
+      try {
+        await admin.query("SELECT set_config('app.current_org_id','',true), set_config('app.current_user_id','',true)")
+        await admin.query('SET LOCAL ROLE union_eyes_system')
+        return (await admin.query(statement, params)).rows
+      } finally { await admin.query('ROLLBACK TO SAVEPOINT retention_job') }
+    }
+    const [entry] = content.entries
+    expect(await asJob('SELECT source_id::text, policy_version_id::text, run_id::text FROM public.ue_due_scheduled_inbound_expiry() WHERE organization_id=$1', [ORG]))
+      .toEqual([{ source_id: entry.sourceId, policy_version_id: entry.policyVersionId, run_id: runId }])
+    expect(await asJob("SELECT id FROM public.ue_governance_instrument_versions WHERE instrument_key='retention-execution-plan'")).toEqual([])
+    // This plan names a policy version the organization never adopted, so the run declines and records nothing.
+    const invoke = 'SELECT public.ue_run_scheduled_inbound_expiry($1,$2,$3,$4) AS receipt'
+    expect(await asJob(invoke, [ORG, entry.sourceId, entry.policyVersionId, runId])).toEqual([{ receipt: null }])
+    await expect(as(ADMIN, tx => (tx as unknown as { execute: (s: unknown) => Promise<unknown> }).execute(sql`SELECT * FROM public.ue_due_scheduled_inbound_expiry()`)))
+      .rejects.toMatchObject({ cause: { code: '42501' } })
   })
 
 })

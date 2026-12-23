@@ -958,6 +958,8 @@ export async function buildPlan(wheelhouse: string): Promise<V2Plan> {
     'apps/union-eyes/db/migrations-platform/0148_branch_reporting_snapshots.rollback.sql',
     'apps/union-eyes/db/migrations-platform/0149_sso_provider_current_authority.sql',
     'apps/union-eyes/db/migrations-platform/0149_sso_provider_current_authority.rollback.sql',
+    'apps/union-eyes/db/migrations-platform/0150_scheduled_inbound_expiry.sql',
+    'apps/union-eyes/db/migrations-platform/0150_scheduled_inbound_expiry.rollback.sql',
     'apps/union-eyes/db/migrations-platform/0134_exit_portability_privacy.sql',
     'apps/union-eyes/db/migrations-platform/0134_exit_portability_privacy.rollback.sql',
     'apps/union-eyes/db/migrations-platform/0135_trusteeship_current_approval.sql',

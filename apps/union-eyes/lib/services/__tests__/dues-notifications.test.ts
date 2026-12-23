@@ -476,7 +476,7 @@ describe('Batch 36: branch gap-fill', () => {
       (c: any[]) => (c[0] as Record<string, unknown>).type === 'push',
     );
     expect(pushCall).toBeDefined();
-    expect((pushCall![0] as Record<string, unknown>).title).toBe('Payment Retry Scheduled');
+    expect((pushCall![0] as Record<string, unknown>).title).toBe('Payment Retry Scheduled / Nouvelle tentative de paiement prévue');
   });
 
   it('sendPaymentFailure sends push when firebaseToken present (retryScheduled=false)', async () => {
@@ -500,7 +500,7 @@ describe('Batch 36: branch gap-fill', () => {
       (c: any[]) => (c[0] as Record<string, unknown>).type === 'push',
     );
     expect(pushCall).toBeDefined();
-    expect((pushCall![0] as Record<string, unknown>).title).toBe('⚠️ Payment Failed');
+    expect((pushCall![0] as Record<string, unknown>).title).toBe('⚠️ Payment Failed / Échec du paiement');
   });
 
   it('sendAdminIntervention returns early when result is null', async () => {

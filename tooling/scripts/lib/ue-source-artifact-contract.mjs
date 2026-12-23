@@ -17,7 +17,8 @@ const increments = ['0134_exit_portability_privacy', '0135_trusteeship_current_a
   '0137_private_governance_authority', '0138_privacy_assessment_current_authority', '0139_privacy_notice_audit_authority',
   '0140_instrument_current_approval', '0141_privacy_notice_delivery_retention', '0142_institution_exit_lifecycle',
   '0143_nar_signing_current_identity', '0144_critical_instrument_consumption', '0145_private_author_transition',
-  '0146_primary_retention_disposition', '0147_document_copy_custody', '0148_branch_reporting_snapshots', '0149_sso_provider_current_authority']
+  '0146_primary_retention_disposition', '0147_document_copy_custody', '0148_branch_reporting_snapshots', '0149_sso_provider_current_authority',
+  '0150_scheduled_inbound_expiry']
 export const SOURCE_ARTIFACT_PATHS = Object.freeze([SOURCE_PLAN_PATH, CURRENT_CATALOG_PATH, ...CURRENT_SOURCE_ASSET_PATHS,
   ...increments.flatMap(name => ['.sql', '.rollback.sql'].map(suffix => `apps/union-eyes/db/migrations-platform/${name}${suffix}`))].sort())
 

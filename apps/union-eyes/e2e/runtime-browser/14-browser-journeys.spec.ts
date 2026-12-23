@@ -53,12 +53,21 @@ async function noHorizontalOverflow(page: Page) {
   expect(overflow, 'the page must not scroll sideways').toBeLessThanOrEqual(1)
 }
 
+/** A skip link is no pointer target until focus reveals it, so it is measured as it then appears. */
 async function touchTargets(page: Page) {
+  const skip = page.locator('a[href^="#"].sr-only').first()
+  if (await skip.count()) {
+    await skip.focus()
+    const shown = await skip.boundingBox()
+    expect(shown && Math.min(shown.width, shown.height), 'the skip link must appear at a usable size when focused').toBeGreaterThanOrEqual(24)
+    await skip.blur()
+  }
   return page.evaluate(() =>
     Array.from(document.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([type=hidden]), select, textarea'))
       .filter((el) => {
         const box = el.getBoundingClientRect()
         const style = getComputedStyle(el)
+        if (el.matches('a[href^="#"].sr-only')) return false
         return box.width > 0 && box.height > 0 && style.visibility !== 'hidden' && style.display !== 'none' && box.top < window.innerHeight * 3
       })
       .map((el) => {
@@ -191,7 +200,17 @@ for (const locale of LOCALES) {
       expect(secret, 'private fixture MFA secret').toBeTruthy()
       await code.fill(computeTotp(secret as string))
       await page.getByRole('button', { name: text.loginForm.verify, exact: true }).click()
-      await page.waitForURL(new RegExp(`/${locale}/dashboard`), { timeout: 90_000 })
+      // A person in several organizations is asked which one to open; earlier phases on this runtime add branch memberships.
+      const chooser = page.getByLabel(text.loginForm.organization, { exact: true })
+      const dashboard = new RegExp(`/${locale}/dashboard`)
+      await expect.poll(async () => dashboard.test(page.url()) || await chooser.isVisible(), { timeout: 90_000 }).toBe(true)
+      const memberships = await sql<{ n: number }>(
+        `SELECT count(*)::int AS n FROM user_management.organization_users WHERE user_id = $1 AND is_active`, [U.memberPrimary.userId])
+      if (memberships[0].n > 1) {
+        await chooser.selectOption(PRIMARY)
+        await page.getByRole('button', { name: text.loginForm.continueOrganization, exact: true }).click()
+      }
+      await page.waitForURL(dashboard, { timeout: 90_000 })
       expect(calls.filter((call) => call.path === '/api/auth/login').map((call) => call.status)).toEqual([refused?.status, 200])
       expect(calls.find((call) => call.path === '/api/auth/mfa/challenge')?.status).toBe(200)
       await noHorizontalOverflow(page)

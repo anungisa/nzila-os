@@ -20,14 +20,14 @@ import { getEmailService } from '@/lib/services/messaging/email-service';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
 import { ApiError } from '@/lib/api/errors';
+import { bilingualLine, bilingualText, escapeNotificationHtml } from '@/lib/services/bilingual-notification';
 import { logger } from '@/lib/logger';
 import { boardPacketCertificationIntact } from '@/lib/governance/board-packet-lifecycle';
 
 type BoardPacketRow = typeof boardPackets.$inferSelect;
 
-const HTML_ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 /** Text placed in an HTML email: the packet title and the recipient's name are data, not markup. */
-const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (character) => HTML_ENTITIES[character]);
+const escapeHtml = escapeNotificationHtml;
 
 const asText = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value));
 
@@ -44,14 +44,16 @@ function sectionLines(label: string, section: unknown): string[] {
 function actionItemLines(items: unknown): string[] {
   if (!Array.isArray(items) || items.length === 0) return [];
   return [
-    'Action items:',
+    `${bilingualLine('Action items', 'Mesures à prendre')}:`,
     ...items.map((entry) => {
       const { item, owner, deadline, status } = (entry ?? {}) as Record<string, unknown>;
-      const facts = [owner && `owner ${asText(owner)}`, deadline && `due ${asText(deadline)}`, status && asText(status)].filter(Boolean);
+      const facts = [owner && `${bilingualLine('owner', 'responsable')} ${asText(owner)}`, deadline && `${bilingualLine('due', 'échéance')} ${asText(deadline)}`, status && asText(status)].filter(Boolean);
       return `    - ${asText(item)}${facts.length ? ` (${facts.join(', ')})` : ''}`;
     }),
   ];
 }
+
+const STATUS_FRENCH: Record<string, string> = { draft: 'ébauche', finalized: 'finalisé', distributed: 'distribué', archived: 'archivé' };
 
 export class BoardPacketGenerator {
   /**
@@ -165,13 +167,21 @@ export class BoardPacketGenerator {
         distributions.map((recipient) =>
           emailService.send({
             to: recipient.recipientEmail,
-            subject: `Board Packet: ${packet.title}`,
-            body: `Board Packet: ${packet.title} - Period: ${packet.periodStart} to ${packet.periodEnd}`,
+            subject: `${bilingualLine('Board Packet', 'Dossier du conseil')}: ${packet.title}`,
+            body: bilingualText(
+              `Board Packet: ${packet.title} - Period: ${packet.periodStart} to ${packet.periodEnd}`,
+              `Dossier du conseil : ${packet.title} - Période : du ${packet.periodStart} au ${packet.periodEnd}`,
+            ),
             html: `
             <h2>${escapeHtml(packet.title)}</h2>
             <p>Hello ${escapeHtml(recipient.recipientName)},</p>
             <p>The latest board packet has been distributed.</p>
             <p>Period: ${escapeHtml(String(packet.periodStart))} to ${escapeHtml(String(packet.periodEnd))}</p>
+            <div lang="fr-CA">
+              <p>Bonjour ${escapeHtml(recipient.recipientName)},</p>
+              <p>Le plus récent dossier du conseil a été distribué.</p>
+              <p>Période : du ${escapeHtml(String(packet.periodStart))} au ${escapeHtml(String(packet.periodEnd))}</p>
+            </div>
           `,
             attachments: [
               {
@@ -220,15 +230,15 @@ export class BoardPacketGenerator {
     });
 
     const lines = [
-      `Period: ${packet.periodStart} to ${packet.periodEnd}`,
-      `Status: ${packet.status}`,
-      `Certified: ${packet.finalizedAt?.toISOString() ?? 'N/A'} by ${packet.signedBy ?? 'N/A'} (SHA-256 ${packet.contentHash ?? 'N/A'})`,
-      ...sectionLines('Financial Summary', packet.financialSummary),
-      ...sectionLines('Membership Summary', packet.membershipStats),
-      ...sectionLines('Case Summary', packet.caseSummary),
-      ...sectionLines('Motions and Votes', packet.motionsAndVotes),
-      ...sectionLines('Audit Exceptions', packet.auditExceptions),
-      ...sectionLines('Compliance Summary', packet.complianceStatus),
+      `${bilingualLine('Period', 'Période')}: ${packet.periodStart} – ${packet.periodEnd}`,
+      `${bilingualLine('Status', 'Statut')}: ${bilingualLine(packet.status, STATUS_FRENCH[packet.status] ?? packet.status)}`,
+      `${bilingualLine('Certified', 'Certifié')}: ${packet.finalizedAt?.toISOString() ?? 'N/A'} – ${packet.signedBy ?? 'N/A'} (SHA-256 ${packet.contentHash ?? 'N/A'})`,
+      ...sectionLines(bilingualLine('Financial Summary', 'Sommaire financier'), packet.financialSummary),
+      ...sectionLines(bilingualLine('Membership Summary', 'Sommaire de l’effectif'), packet.membershipStats),
+      ...sectionLines(bilingualLine('Case Summary', 'Sommaire des dossiers'), packet.caseSummary),
+      ...sectionLines(bilingualLine('Motions and Votes', 'Propositions et votes'), packet.motionsAndVotes),
+      ...sectionLines(bilingualLine('Audit Exceptions', 'Exceptions d’audit'), packet.auditExceptions),
+      ...sectionLines(bilingualLine('Compliance Summary', 'Sommaire de conformité'), packet.complianceStatus),
       ...actionItemLines(packet.actionItems),
     ];
 

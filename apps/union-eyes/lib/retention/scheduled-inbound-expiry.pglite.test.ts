@@ -141,8 +141,7 @@ beforeAll(async () => {
     has_function_privilege('union_eyes_runtime','public.${SCHEDULED_INBOUND_SIGNATURE}','EXECUTE') AS tenant_executable,
     has_schema_privilege('ue_inbound_expiry_owner','public','CREATE') AS owner_create,
     has_table_privilege('ue_inbound_expiry_owner','public.ue_integration_inbound_deliveries','UPDATE') AS owner_table_update`)).rows[0])
-    .toEqual({ system_executable: false, tenant_executable: false, owner_create: false, owner_table_update: false })
-  await pg.exec(`GRANT EXECUTE ON FUNCTION public.${SCHEDULED_INBOUND_SIGNATURE} TO union_eyes_system`) // Isolated test admission only.
+    .toEqual({ system_executable: true, tenant_executable: false, owner_create: false, owner_table_update: false })
 }, 30_000)
 
 afterAll(async () => pg?.close())
@@ -350,4 +349,26 @@ it.each([
   await adoptPlan([input], override)
   await expect(run(input)).rejects.toMatchObject({ cause: { code: '42501' } })
   expect(await counts()).toEqual({ receipts: 0, audits: 0, expired: 0 })
+})
+
+it('names only runs that are due now, reports an unreadable plan, and answers the system role alone', async () => {
+  const due = () => asRole('union_eyes_system', async tx => (await tx.query('SELECT organization_id,source_id,policy_version_id,run_id FROM public.ue_due_scheduled_inbound_expiry()')).rows)
+  await expect(due()).resolves.toEqual([])
+  const first = invocation(randomUUID())
+  await adoptPlan([first], { notBefore: new Date(Date.now() + 60_000).toISOString() })
+  await expect(due()).resolves.toEqual([])
+  const current = [invocation(randomUUID()), invocation(randomUUID())]
+  await adoptPlan(current)
+  expect(await due()).toEqual(current.map(entry => ({ organization_id: org, source_id: source, policy_version_id: entry.policyVersionId, run_id: entry.runId })))
+  await adoptPlan(current, { expiresAt: new Date(Date.now() - 1_000).toISOString() })
+  await expect(due()).resolves.toEqual([])
+  for (const damaged of [{ entries: 'none' }, { entries: [{ sourceId: 'not-an-id' }] }, { entries: [{}] }, { expiresAt: 'soon' }]) {
+    await adoptPlan(current, damaged)
+    expect(await due()).toEqual([{ organization_id: org, source_id: null, policy_version_id: null, run_id: null }])
+  }
+  await expect(asRole('union_eyes_runtime', tx => tx.query('SELECT * FROM public.ue_due_scheduled_inbound_expiry()'))).rejects.toMatchObject({ code: '42501' })
+  await expect(asRole('union_eyes_system', async tx => {
+    await tx.exec("SELECT set_config('app.current_org_id','" + org + "',true)")
+    return tx.query('SELECT * FROM public.ue_due_scheduled_inbound_expiry()')
+  })).rejects.toMatchObject({ code: '42501' })
 })

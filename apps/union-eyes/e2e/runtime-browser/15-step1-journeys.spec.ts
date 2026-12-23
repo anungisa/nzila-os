@@ -206,7 +206,7 @@ test('invitation: private outbox, redeem, first case, and invalid-token refusals
   expect(firstCase.claimId).toMatch(/^[a-f0-9-]{36}$/i)
   await verifyInvitationFirstCase(firstCase, member[0].user_id, PRIMARY)
   const persisted = await sql<{ member_id: string; organization_id: string; title: string }>(
-    'SELECT member_id,organization_id::text,title FROM public.claims WHERE claim_id=$1', [firstCase.claimId],
+    `SELECT member_id,organization_id::text,metadata->>'title' AS title FROM public.claims WHERE claim_id=$1`, [firstCase.claimId],
   )
   expect(persisted).toEqual([{ member_id: member[0].user_id, organization_id: PRIMARY, title }])
   expect((await guest.get(`/api/cases/${firstCase.claimId}`)).status()).toBe(200)

@@ -4,8 +4,8 @@ export const dynamic = 'force-dynamic'
 
 export default function UnionRemittancesPage() {
   return (
-    <main>
+    <div>
       <PrincipalFinancialAuthorityPanel />
-    </main>
+    </div>
   )
 }

@@ -108,7 +108,7 @@ async function choicesInIdentityScope(userId: string) {
     )
     .limit(1)
   if (!profile) throw new AuthOrgBindingError('UNAUTHENTICATED')
-  const memberships = await authDb
+  const held = await authDb
     .select({
       id: authOrganizationUsers.organizationUserId,
       organizationId: authOrganizationUsers.organizationId,
@@ -121,8 +121,21 @@ async function choicesInIdentityScope(userId: string) {
     .from(authOrganizationUsers)
     .where(and(eq(authOrganizationUsers.userId, userId), eq(authOrganizationUsers.isActive, true)))
     .orderBy(desc(authOrganizationUsers.isPrimary), asc(authOrganizationUsers.organizationId))
-  for (const membership of memberships)
-    canonicalMembershipRole(membership.role, profile.isSystemAdmin === true)
+  // A role this product does not recognise makes that one organization unselectable; it must not lock the person out of
+  // the others. The binder and request context resolve the selected role again, so omission here grants nothing.
+  const memberships = held.filter((membership) => {
+    try {
+      canonicalMembershipRole(membership.role, profile.isSystemAdmin === true)
+      return true
+    } catch (error) {
+      if (!(error instanceof AuthOrgBindingError) || error.code !== 'ROLE_REQUIRED') throw error
+      logger.warn('Membership omitted from organization choices: its role is not selectable', {
+        organizationId: membership.organizationId,
+      })
+      return false
+    }
+  })
+  if (held.length && !memberships.length) throw new AuthOrgBindingError('ROLE_REQUIRED')
   if (!memberships.length) return { organizations: [], memberships: [] }
   const { withSystemContext } = await import('@/lib/db/with-rls-context')
   const rows = await withSystemContext((tx) =>

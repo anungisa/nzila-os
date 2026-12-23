@@ -18,8 +18,8 @@ import { parse as parseYaml } from 'yaml'
 import { SOURCE_ARTIFACT_PATHS, assertSourceArtifactChanges, sourceArtifactReceipt } from './ue-source-artifact-contract.mjs'
 const files = SOURCE_ARTIFACT_PATHS.map(path => ({ path, bytes: 1, sha256: 'a'.repeat(64) }))
 const receipt = changes => sourceArtifactReceipt({ candidate: 'b'.repeat(40), tree: 'c'.repeat(40), files, changed: [], context: {}, ...changes })
-test('limits source generation to the current plan, catalog, six source contracts and32 unregistered SQL artifacts', () => {
-  assert.equal(SOURCE_ARTIFACT_PATHS.length, 40)
+test('limits source generation to the current plan, catalog, six source contracts and 34 unregistered SQL artifacts', () => {
+  assert.equal(SOURCE_ARTIFACT_PATHS.length, 42)
   assertSourceArtifactChanges([...SOURCE_ARTIFACT_PATHS])
   assert.throws(() => assertSourceArtifactChanges(['apps/union-eyes/.env.local']), /non-artifact/)
   assert.throws(() => assertSourceArtifactChanges(['apps/union-eyes/db/auth/security-companions.ts']), /non-artifact/)

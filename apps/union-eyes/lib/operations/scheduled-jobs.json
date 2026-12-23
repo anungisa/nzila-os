@@ -81,6 +81,12 @@
       "timeoutSeconds": 100
     },
     {
+      "code": "retain",
+      "path": "/api/cron/retention-dispositions",
+      "schedule": "25 * * * *",
+      "timeoutSeconds": 300
+    },
+    {
       "code": "bill",
       "path": "/api/cron/billing-lifecycle",
       "schedule": "0 6 1 * *",

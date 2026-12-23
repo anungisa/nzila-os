@@ -318,6 +318,10 @@
       "sha256": "fba24d0a8446329c9b379246da9354bff5a5ccf4686ac0e5b3c8efb295f146ef"
     },
     {
+      "identity": "companion:scheduled-inbound-expiry",
+      "sha256": "cb4107118b471d3394c3c4efadf076dda6c89fc77e6320b59467146b6e8e7fe5"
+    },
+    {
       "identity": "messaging:tables",
       "sha256": "cf64c91a1fbd5f0318985fbe00d7842692e8ee6825e58057e7352804b6e89888"
     },
@@ -1105,7 +1109,7 @@
   "previousContractSha256": "384218910de6290873cd570d8beb893ab8a9755eb53ef32c01849f6e240fef5e",
   "reviewedDelta": {
     "priorReads": 199,
-    "currentReads": 264,
+    "currentReads": 265,
     "addedReadIdentities": [
       "companion:decision-proof-obligations",
       "companion:proof-recovery-authority",
@@ -1125,6 +1129,7 @@
       "companion:sso-session-current",
       "companion:document-copy-custody",
       "companion:retention-primary-disposition",
+      "companion:scheduled-inbound-expiry",
       "companion:private-author-transition",
       "companion:private-governance",
       "companion:privacy-assessment-current",

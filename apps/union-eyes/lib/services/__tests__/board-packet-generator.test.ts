@@ -176,17 +176,17 @@ describe('BoardPacketGenerator.distributePacket', () => {
     expect(texts).toEqual(
       expect.arrayContaining([
         'Q1 <Board> & "Finance" packet',
-        'Period: 2026-01-01 to 2026-03-31',
-        'Financial Summary: Dues revenue on plan',
+        'Period / Période: 2026-01-01 – 2026-03-31',
+        'Financial Summary / Sommaire financier: Dues revenue on plan',
         '    reservesCad: 125000',
-        'Membership Summary: Membership steady',
-        'Case Summary: Twelve open grievances',
-        'Compliance Summary: Two filings outstanding',
-        'Action items:',
-        '    - File the T2 return (owner Treasurer, due 2026-04-30)',
+        'Membership Summary / Sommaire de l’effectif: Membership steady',
+        'Case Summary / Sommaire des dossiers: Twelve open grievances',
+        'Compliance Summary / Sommaire de conformité: Two filings outstanding',
+        'Action items / Mesures à prendre:',
+        '    - File the T2 return (owner / responsable Treasurer, due / échéance 2026-04-30)',
       ]),
     );
-    expect(texts.some((line) => line.startsWith('Certified: 2026-04-02T10:00:00.000Z by admin-0 (SHA-256 '))).toBe(true);
+    expect(texts.some((line) => line.startsWith('Certified / Certifié: 2026-04-02T10:00:00.000Z – admin-0 (SHA-256 '))).toBe(true);
     expect(texts.join('\n')).not.toMatch(/Motions and Votes|Audit Exceptions/);
     expect(texts.join('\n')).not.toMatch(/all compliance requirements met|pending integration|placeholder/i);
   });
