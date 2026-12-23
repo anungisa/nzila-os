@@ -9,7 +9,7 @@
  */
 "use client";
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -87,7 +87,7 @@ async function loadAnalytics(organizationId: string): Promise<OrganizationAnalyt
 
 const UNKNOWN = "—";
 
-const formatNumber = (value: number | null) => (value === null ? UNKNOWN : value.toLocaleString());
+const formatCount = (value: number | null, locale: string) => (value === null ? UNKNOWN : value.toLocaleString(locale));
 
 const formatPercentage = (rate: number | null) => {
   if (rate === null) return UNKNOWN;
@@ -108,6 +108,8 @@ export function OrganizationAnalytics({
   className
 }: OrganizationAnalyticsProps) {
   const tx = useTranslations('screens.organizationAnalytics');
+  const uiLocale = useLocale();
+  const formatNumber = (value: number | null) => formatCount(value, uiLocale);
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<{ key: string; state: LoadState } | null>(null);
   const key = `${organizationId}#${attempt}`;

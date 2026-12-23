@@ -195,7 +195,7 @@ export default function CompliancePage() {
                       )}
                       <p className="text-xs text-gray-500">{alert.message}</p>
                       <p className="mt-1 text-xs text-gray-400">
-                        {new Date(alert.createdAt).toLocaleDateString()}
+                        {new Date(alert.createdAt).toLocaleDateString(locale)}
                       </p>
                     </div>
                   </div>
@@ -237,7 +237,7 @@ export default function CompliancePage() {
                       </p>
                     </div>
                     <span className="text-xs text-gray-400">
-                      {new Date(report.createdAt).toLocaleDateString()}
+                      {new Date(report.createdAt).toLocaleDateString(locale)}
                     </span>
                   </div>
                 ))}

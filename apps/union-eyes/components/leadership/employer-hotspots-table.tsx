@@ -10,7 +10,7 @@
 "use client";
 
 import * as React from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Building2, TrendingUp, TrendingDown, Minus, ExternalLink } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -72,6 +72,7 @@ export function EmployerHotspotsTable({
   className,
 }: EmployerHotspotsTableProps) {
   const t = useTranslations("leadershipDashboard.employerHotspots");
+  const uiLocale = useLocale();
   const sorted = [...employers].sort((a, b) => b.activeGrievances - a.activeGrievances);
 
   return (
@@ -147,7 +148,7 @@ export function EmployerHotspotsTable({
                   </TableCell>
                   <TableCell className="text-right text-xs text-muted-foreground">
                     {emp.lastCommunicationDate
-                      ? new Date(emp.lastCommunicationDate).toLocaleDateString()
+                      ? new Date(emp.lastCommunicationDate).toLocaleDateString(uiLocale)
                       : "—"}
                   </TableCell>
                   <TableCell>

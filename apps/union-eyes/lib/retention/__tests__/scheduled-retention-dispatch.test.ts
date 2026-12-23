@@ -7,8 +7,8 @@ const { dispatchAdoptedRetentionPlans } = await import('../scheduled-retention-d
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const row = (org: number, run = 300 + org) => ({ organization_id: id(org), source_id: id(100 + org), policy_version_id: id(200 + org), run_id: id(run), lapsed: false })
-const settled = (replayed: boolean, disposed = 4, held = 0, dueRemaining = false, runAt = '2026-12-23T10:00:00.000Z') =>
-  ({ status: 'recorded', result: { replayed, dueRemaining, receipt: { disposed, held, runAt } } })
+const settled = (replayed: boolean, disposed = 4, held = 0, dueRemaining = false, runAt = '2026-12-23T10:00:00.000Z', onHold = held > 0) =>
+  ({ status: 'recorded', result: { replayed, dueRemaining, onHold, receipt: { disposed, held, runAt } } })
 beforeEach(() => { m.rows = []; m.run.mockReset() })
 
 describe('scheduled dispatch of adopted retention plans', () => {
@@ -61,7 +61,7 @@ describe('scheduled dispatch of adopted retention plans', () => {
   it('reports an approved run whose window closed before it ran, and does not run it', async () => {
     m.rows = [{ ...row(1), lapsed: true }]
     expect(await dispatchAdoptedRetentionPlans()).toMatchObject({ plans: 0, attempted: 0,
-      failures: [{ scope: `organization:${id(1)}/run:${id(301)}`, reason: expect.stringContaining('window closed before it ran') }] })
+      failures: [{ scope: `organization:${id(1)}/run:${id(301)}`, reason: expect.stringContaining('window closed with due records left') }] })
     expect(m.run).not.toHaveBeenCalled()
   })
 
@@ -75,6 +75,12 @@ describe('scheduled dispatch of adopted retention plans', () => {
     m.rows = [row(1)]
     answer(settled(false, 0, 100, true))
     expect(await dispatchAdoptedRetentionPlans()).toMatchObject({ held: 100, onHold: [source], failures: [] })
+  })
+
+  it('reports what a released hold left behind, even though the receipt was made under the hold', async () => {
+    m.rows = [row(1)]
+    answer(settled(true, 0, 100, true, undefined, false))
+    expect(await dispatchAdoptedRetentionPlans()).toMatchObject({ onHold: [], failures: [{ scope: source }] })
   })
 
   it('is satisfied once a later run for the same source leaves nothing behind', async () => {

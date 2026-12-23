@@ -114,15 +114,16 @@ class Logger {
       'fullName',
       'full_name',
     ].map(key => key.toLowerCase());
-    // Inside a nested record these short names match only whole keys; as fragments they would hide 'total' or 'actor'.
+    // Inside a nested record these short names match only whole words: 'memberSin' but not 'using', 'fromAddress' but not 'total'.
     const fragments = ['ssn', 'sin', 'from', 'to', 'body'];
+    const words = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z]+/);
     const sensitive = (key: string) => sensitiveKeys.some(name =>
-      depth > 0 && fragments.includes(name) ? key === name : key.includes(name));
+      depth > 0 && fragments.includes(name) ? words(key).includes(name) : key.toLowerCase().includes(name));
 
     const redacted = { ...context };
 
     for (const [key, value] of Object.entries(redacted)) {
-      if (sensitive(key.toLowerCase())) {
+      if (sensitive(key)) {
         if (key.toLowerCase().includes('email') && typeof value === 'string') {
           // Partial redaction for emails: u***@example.com
           const [local, domain] = value.split('@');
@@ -130,7 +131,7 @@ class Logger {
         } else {
           redacted[key] = '[REDACTED]';
         }
-      } else if (depth < 6) {
+      } else {
         redacted[key] = this.redactNested(value, depth + 1);
       }
     }
@@ -139,7 +140,9 @@ class Logger {
   }
 
   private redactNested(value: unknown, depth: number): unknown {
-    if (Array.isArray(value)) return value.map(item => this.redactNested(item, depth));
+    // What is too deep to inspect is not written either; a list or record that contains itself also ends here.
+    if (depth > 6 && value !== null && typeof value === 'object' && !(value instanceof Error) && !(value instanceof Date)) return '[TRUNCATED]';
+    if (Array.isArray(value)) return value.map(item => this.redactNested(item, depth + 1));
     const prototype = value !== null && typeof value === 'object' ? Object.getPrototypeOf(value) : undefined;
     return prototype === Object.prototype || prototype === null
       ? this.redactSensitiveData(value as LogContext, depth)

@@ -7,7 +7,7 @@
 export const dynamic = 'force-dynamic';
 
 import { useState, useEffect, useCallback } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -58,6 +58,7 @@ function readSimulation(body: unknown): SimulationResult {
 
 export default function AllocationPage() {
   const t = useTranslations('financeAllocationPage');
+  const uiLocale = useLocale();
   const tCommon = useTranslations('common');
   const [rules, setRules] = useState<AllocationRule[]>([]);
   const [loading, setLoading] = useState(true);
@@ -189,7 +190,7 @@ export default function AllocationPage() {
                       {rule.isActive ? t('rules.status.active') : t('rules.status.inactive')}
                     </Badge>
                   </TableCell>
-                  <TableCell>{new Date(rule.createdAt).toLocaleDateString()}</TableCell>
+                  <TableCell>{new Date(rule.createdAt).toLocaleDateString(uiLocale)}</TableCell>
                   <TableCell>
                     <Button
                       variant="outline"

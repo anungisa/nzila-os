@@ -5,6 +5,7 @@
  * steward appointment. Every action goes through the existing kernel-decided routes and is read back from the server;
  * the screen never decides authority, it shows what the kernel answered.
  */
+import { useLocale } from 'next-intl'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { z } from 'zod'
 import { institutionalInterventionSchema, interventionInstrumentKey } from '@/lib/governance/institutional-intervention-contract'
@@ -148,7 +149,7 @@ const Section = ({ id, title, children }: { id: string; title: string; children:
   </section>
 )
 const human = (value: string) => value.replaceAll('_', ' ')
-const when = (value: string | null) => (value ? new Date(value).toLocaleString() : '—')
+const inLocale = (locale: string) => (value: string | null) => (value ? new Date(value).toLocaleString(locale) : '—')
 const ParentProposal = z.object({
   id: z.guid(),
   contentSha256: z.string().regex(/^[a-f0-9]{64}$/),
@@ -170,6 +171,7 @@ const PrivateAuthorVersion = z.object({id:z.guid(),contentSha256:z.string().rege
 const PrivateAuthorView = z.object({transitionKey:z.string(),current:PrivateAuthorVersion.nullable(),pending:z.array(PrivateAuthorVersion),acceptance:z.object({id:z.guid(),acceptedAt:z.iso.datetime(),newAuthorId:z.string()}).nullable(),grantsAuthority:z.literal(false)})
 function Workspace({ organizationId, userId }: Props) {
   const t = useProcedureWords()
+  const when = inLocale(useLocale())
   const op = useOperation()
   const [register, setRegister] = useState<Register | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -970,6 +972,7 @@ function Workspace({ organizationId, userId }: Props) {
 /** A satisfied approval the caller proposed; the route checks it is bound to this exact instrument. */
 function ApprovalChoice({ approvals }: { approvals: ApprovalDisplay[] }) {
   const t = useProcedureWords()
+  const when = inLocale(useLocale())
   const satisfied = approvals.filter((a) => a.status === 'satisfied' && a.relation === 'proposer')
   return (
     <Select label={t('Approval (when the rule requires one)', 'Approbation (si la règle l’exige)')} name="approvalRequestId">
@@ -987,6 +990,7 @@ function DormantAuthority({ organizationId, busy, run }: {
   run: (task: (signal: AbortSignal, accepted: () => void) => Promise<void>, readOnly?: boolean) => Promise<void>
 }) {
   const t = useProcedureWords()
+  const when = inLocale(useLocale())
   const [view, setView] = useState<DormantAuthorityDisplay | null>(null)
   const read = (principalUserId: string, signal: AbortSignal) =>
     authorityRequest(`/api/governance/authority/dormant?principalUserId=${encodeURIComponent(principalUserId)}`, DormantAuthorityView, signal)

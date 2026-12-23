@@ -298,7 +298,7 @@ export function InboxConsole() {
                   <div className="flex items-center gap-3 mt-1.5 text-[11px] text-gray-400">
                     <span className="flex items-center gap-1">
                       <Clock size={10} />
-                      {new Date(signal.createdAt).toLocaleDateString()}
+                      {new Date(signal.createdAt).toLocaleDateString(locale)}
                     </span>
                     {signal.actor && <span>{tInbox("from", { actor: signal.actor })}</span>}
                   </div>

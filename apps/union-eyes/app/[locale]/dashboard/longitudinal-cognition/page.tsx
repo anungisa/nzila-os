@@ -9,7 +9,7 @@
  * nodes for downstream graph navigation surfaces.
  */
 
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { requireUser } from '@/lib/api-auth-guard';
@@ -45,6 +45,7 @@ function ConfidenceChip({ confidence }: { confidence: string }) {
 
 export default async function LongitudinalCognitionPage() {
   const tx = await getTranslations('screens.longitudinalCognitionPage');
+  const uiLocale = await getLocale();
   const user = await requireUser();
   await headers();
   const organizationId = user.organizationId;
@@ -63,7 +64,7 @@ export default async function LongitudinalCognitionPage() {
           <p className="text-xs uppercase tracking-[0.2em] text-slate-500">{tx('institutionalContextSupportLongitudinalSurfaceHuman')}</p>
           <h1 className="text-3xl font-semibold text-slate-900">{tx('institutionalChronologyStorybook')}</h1>
           <p className="max-w-3xl text-sm leading-relaxed text-slate-600">{tx('aCalmOrganizationallyScopedProjectionOf')}</p>
-          <p className="text-xs text-slate-500">{tx('composedAtValueCountDomainStor', { value: new Date(storybook.composedAt).toLocaleString(), count: storybook.stories.length })}
+          <p className="text-xs text-slate-500">{tx('composedAtValueCountDomainStor', { value: new Date(storybook.composedAt).toLocaleString(uiLocale), count: storybook.stories.length })}
           </p>
         </header>
 
@@ -128,7 +129,7 @@ export default async function LongitudinalCognitionPage() {
                           ))}
                         </div>
                       ) : null}
-                      <p className="mt-2 text-[11px] text-slate-400">{tx('anchoredAtValue', { value: new Date(chapter.anchoredAt).toLocaleString() })}
+                      <p className="mt-2 text-[11px] text-slate-400">{tx('anchoredAtValue', { value: new Date(chapter.anchoredAt).toLocaleString(uiLocale) })}
                       </p>
                     </li>
                   ))}

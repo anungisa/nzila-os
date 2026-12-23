@@ -198,6 +198,7 @@ function AgreementSourceWorkspace({
   const [pending, setPending] = useState<PendingAgreementSource | null>(null)
   const [pendingUpload, setPendingUpload] = useState<PendingAgreementUpload | null>(null)
   const receiptCopy = useTranslations('documentsPage.repository')
+  const uiLocale = useLocale()
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
@@ -486,7 +487,7 @@ function AgreementSourceWorkspace({
                         {copy.version}: {view.agreementVersion}
                       </p>
                       <p>
-                        {copy.scan}: {new Date(view.source.scan.scannedAt).toLocaleString()}
+                        {copy.scan}: {new Date(view.source.scan.scannedAt).toLocaleString(uiLocale)}
                       </p>
                     </>
                   ) : (

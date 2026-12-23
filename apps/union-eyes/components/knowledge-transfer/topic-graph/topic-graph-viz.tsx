@@ -16,7 +16,7 @@
  * This shows ORGANIZATIONAL KNOWLEDGE STRUCTURE, not employee relationships.
  */
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 export interface TopicNode {
@@ -454,6 +454,7 @@ export function TopicGraphContainer({
   initialGraph?: TopicGraph;
 }) {
   const tScreen = useTranslations('screens.topicGraphViz');
+  const uiLocale = useLocale();
   const categoryLabels = useCategoryLabels();
   const [graph, setGraph] = useState<TopicGraph | null>(initialGraph ?? null);
   const [loading, setLoading] = useState(!initialGraph);
@@ -566,7 +567,7 @@ export function TopicGraphContainer({
         </div>
       )}
 
-      <p className="text-xs text-muted-foreground">{tScreen('nodeSizeReflectsInterviewCoverageDashed', { value: new Date(graph.generatedAt).toLocaleString() })}</p>
+      <p className="text-xs text-muted-foreground">{tScreen('nodeSizeReflectsInterviewCoverageDashed', { value: new Date(graph.generatedAt).toLocaleString(uiLocale) })}</p>
     </div>
   );
 }

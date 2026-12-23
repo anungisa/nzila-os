@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DrizzleQueryError } from 'drizzle-orm/errors'
-import { withoutBoundValues, withoutPrivateReportValues, withoutPrivateValues } from '../observability-privacy'
+import { stackWithoutBoundValues, withoutBoundValues, withoutPrivateReportValues, withoutPrivateValues } from '../observability-privacy'
 import { logger } from '../logger'
 
 const reason = 'The member told the steward about\na medical leave'
@@ -14,17 +14,26 @@ describe('statement values stay out of logs and error reports', () => {
     expect(failure().message).toContain('medical leave')
   })
   it('keeps the statement and stack frames and drops every value', () => {
-    const text = clean(withoutBoundValues(failure().stack!))
+    const text = clean(stackWithoutBoundValues(failure())!)
     expect(text).toContain('INSERT INTO audit_logs')
     expect(text).toMatch(/\n\s+at /)
     clean(withoutBoundValues(JSON.stringify({ message: failure().message })))
     expect(withoutBoundValues('Nothing to remove')).toBe('Nothing to remove')
   })
-  it('does not mistake a line of a narrative for a stack frame', () => {
+  it('does not mistake a line of a narrative for a stack frame, however much it looks like one', () => {
     const told = 'Failed query: SELECT 1\nparams: She said\n  at home my supervisor Jane Doe harassed me\n  at work at 10:30:15 it began'
     expect(withoutBoundValues(told)).toBe('Failed query: SELECT 1\nparams: [REDACTED]')
-    const frames = '\n    at Client.query (/srv/app/node_modules/pg/lib/client.js:12:34)\n    at async file:///srv/app/run.mjs:5:6\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)'
-    expect(withoutBoundValues(told + frames)).toBe('Failed query: SELECT 1\nparams: [REDACTED]' + frames)
+    const forged = told + '\n    at John Smith was dismissed (note.txt:12:30)'
+    expect(withoutBoundValues(forged)).toBe('Failed query: SELECT 1\nparams: [REDACTED]')
+    const frames = '\n    at Client.query (/srv/app/node_modules/pg/lib/client.js:12:34)\n    at async file:///srv/app/run.mjs:5:6'
+    expect(stackWithoutBoundValues({ message: forged, stack: `Error: ${forged}${frames}` })).toBe('Error: Failed query: SELECT 1\nparams: [REDACTED]' + frames)
+    // A message changed after the error was made no longer says where the values end, so nothing after them is kept.
+    expect(stackWithoutBoundValues({ message: 'Failed query', stack: `Error: ${forged}${frames}` })).toBe('Error: Failed query: SELECT 1\nparams: [REDACTED]')
+  })
+  it('takes time in proportion to the text, so a long value cannot stall the server', () => {
+    const started = performance.now()
+    for (const filler of ['\n', ':', '\n at ', 'params:']) withoutBoundValues('\nparam' + filler.repeat(400_000) + '\nparams: x\n at ' + filler.repeat(400_000))
+    expect(performance.now() - started).toBeLessThan(1_000)
   })
   it('reaches nested errors, raw query records and circular context', () => {
     const context: Record<string, unknown> = { list: [{ error: failure() }], raw: { query: 'SELECT 1', params: [reason] }, wrapped: new Error('outer', { cause: failure() }) }
@@ -51,6 +60,15 @@ describe('statement values stay out of logs and error reports', () => {
     expect(written.join('')).not.toMatch(/hidden/i)
     expect(written.join('')).toMatch(/total"?: ?7/)
     expect(written.join('')).toContain('steward')
+  })
+  it('hides secrets under compound names and past the depth it can inspect, and survives a list that contains itself', () => {
+    const written: string[] = []
+    vi.spyOn(process.stderr, 'write').mockImplementation(chunk => { written.push(String(chunk)); return true })
+    const deep = Array.from({ length: 12 }).reduce<Record<string, unknown>>(inner => ({ inner }), { password: 'deep-hidden' }), loop: unknown[] = []
+    loop.push(loop)
+    logger.warn('Provider refused', { deep, loop, person: { memberSin: 'hidden-1', ssnLast4: 'hidden-2', fromAddress: 'hidden-3', using: 'kept-1', total: 'kept-2', since: 'kept-3' } })
+    expect(written.join('')).not.toMatch(/hidden/)
+    for (const kept of ['kept-1', 'kept-2', 'kept-3']) expect(written.join('')).toContain(kept)
   })
   it('is the same rule the shared logger applies', () => {
     // The browser entry point cannot compile a workspace package, so the rule is kept in both places.

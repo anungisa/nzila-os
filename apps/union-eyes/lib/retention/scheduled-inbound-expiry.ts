@@ -27,6 +27,7 @@ const receiptSchema = z.object({
   runAt: z.iso.datetime({ offset: true }),
   replayed: z.boolean(),
   dueRemaining: z.boolean(),
+  onHold: z.boolean(),
 }).strict().refine(({ eligible, disposed, held }) => eligible === disposed + held && (!disposed || !held))
   .refine(({ executionPlanVersionId, executionPlanSha256 }) => (executionPlanVersionId === null) === (executionPlanSha256 === null))
   .refine(({ replayed, executionPlanVersionId }) => replayed || executionPlanVersionId !== null)
@@ -42,7 +43,7 @@ export async function runScheduledInboundExpiry(tx: RLSTx, input: z.input<typeof
     ) AS receipt`))
   signal?.throwIfAborted()
   if (row?.receipt === null) return null
-  const { replayed, dueRemaining, ...receipt } = receiptSchema.parse(row?.receipt)
+  const { replayed, dueRemaining, onHold, ...receipt } = receiptSchema.parse(row?.receipt)
   if (!replayed) {
     await appendCanonicalAuditLog(tx, {
       organizationId,
@@ -57,5 +58,5 @@ export async function runScheduledInboundExpiry(tx: RLSTx, input: z.input<typeof
     }, { recordId: receipt.id })
   }
   signal?.throwIfAborted()
-  return { receipt, replayed, dueRemaining, dataClass: 'inbound_payload', disposition: 'expire', cryptographicErasure: false } as const
+  return { receipt, replayed, dueRemaining, onHold, dataClass: 'inbound_payload', disposition: 'expire', cryptographicErasure: false } as const
 }

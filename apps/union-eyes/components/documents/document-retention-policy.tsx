@@ -14,7 +14,7 @@
 
 "use client";
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import * as React from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -54,7 +54,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
  
-import { format } from "date-fns";
 
 const retentionRuleSchemaWith = (message: { nameRequired: string; categoryRequired: string; periodRequired: string }) => z.object({
   id: z.string().optional(),
@@ -125,6 +124,7 @@ export function DocumentRetentionPolicy({
   onExecuteRetention,
 }: DocumentRetentionPolicyProps) {
   const tx = useTranslations('screens.documentRetentionPolicy');
+  const uiLocale = useLocale();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const form = useForm<PolicyConfig>({
@@ -458,9 +458,9 @@ export function DocumentRetentionPolicy({
                             <Badge variant="destructive">{tx('onHold')}</Badge>
                           </div>
                           <p className="text-sm text-gray-600 mb-2">{hold.reason}</p>
-                          <div className="text-xs text-gray-500">{tx('createdByNameOnValue', { name: hold.createdBy.name, value: format(hold.createdAt, "MMM d, yyyy") })}
+                          <div className="text-xs text-gray-500">{tx('createdByNameOnValue', { name: hold.createdBy.name, value: new Date(hold.createdAt).toLocaleDateString(uiLocale, { dateStyle: 'medium' }) })}
                             {hold.expiresAt && (
-                              <span>{' '}{tx('expiresValue', { value: format(hold.expiresAt, "MMM d, yyyy") })}</span>
+                              <span>{' '}{tx('expiresValue', { value: new Date(hold.expiresAt).toLocaleDateString(uiLocale, { dateStyle: 'medium' }) })}</span>
                             )}
                           </div>
                         </div>

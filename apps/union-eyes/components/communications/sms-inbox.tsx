@@ -100,7 +100,8 @@ function conversationFrom(row: unknown): Conversation {
 const OPT_OUT = /^\s*(stop|stopall|unsubscribe|cancel|end|quit|arr[eê]t)\s*[.!]?\s*$/i;
 
 export function SmsInbox() {
-  const copy = useLocale().toLowerCase().startsWith('fr') ? COPY.fr : COPY.en;
+  const uiLocale = useLocale();
+  const copy = uiLocale.toLowerCase().startsWith('fr') ? COPY.fr : COPY.en;
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedConversation, setSelectedConversation] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -283,7 +284,7 @@ export function SmsInbox() {
                       </div>
                       <div className="text-sm whitespace-pre-wrap">{selectedConv.message}</div>
                       <div className="text-xs text-muted-foreground mt-2">
-                        {new Date(selectedConv.createdAt).toLocaleString()}
+                        {new Date(selectedConv.createdAt).toLocaleString(uiLocale)}
                       </div>
                     </div>
                   </div>

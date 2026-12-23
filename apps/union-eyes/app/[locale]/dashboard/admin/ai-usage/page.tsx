@@ -108,7 +108,7 @@ export default function AIUsagePage() {
           </div>
           <div>
             <h1 className="text-2xl font-bold text-gray-900">{tx('aiUsageLog')}</h1>
-            <p className="text-sm text-gray-500">{tx('allAiInvocationsTotalTotalEntries', { total: total.toLocaleString() })}</p>
+            <p className="text-sm text-gray-500">{tx('allAiInvocationsTotalTotalEntries', { total: total.toLocaleString(locale) })}</p>
           </div>
         </div>
         <div className="flex gap-2">
@@ -173,7 +173,7 @@ export default function AIUsagePage() {
                     className="hover:bg-gray-50 transition-colors"
                   >
                     <td className="px-4 py-3 whitespace-nowrap text-gray-600 font-mono text-xs">
-                      {new Date(entry.timestamp).toLocaleString()}
+                      {new Date(entry.timestamp).toLocaleString(locale)}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-800 max-w-[220px] truncate" title={entry.origin ?? ''}>
                       {entry.origin ?? '—'}
@@ -212,7 +212,7 @@ export default function AIUsagePage() {
       {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex items-center justify-between text-sm text-gray-600">
-          <span>{tx('pagePageOfTotalpagesTotalEntries', { page, totalPages, total: total.toLocaleString() })}</span>
+          <span>{tx('pagePageOfTotalpagesTotalEntries', { page, totalPages, total: total.toLocaleString(locale) })}</span>
           <div className="flex gap-2">
             <Button
               variant="outline"

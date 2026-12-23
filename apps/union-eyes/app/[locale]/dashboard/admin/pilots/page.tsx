@@ -2,7 +2,7 @@
 
 export const dynamic = 'force-dynamic';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -80,6 +80,7 @@ const statusClass: Record<PilotStatus, string> = {
 
 export default function AdminPilotApplicationsPage() {
   const tx = useTranslations('screens.pilotsPage');
+  const uiLocale = useLocale();
   const params = useParams();
   const locale = (params.locale as string) ?? 'en-CA';
   const [applications, setApplications] = useState<PilotApplicationRecord[]>([]);
@@ -731,7 +732,7 @@ export default function AdminPilotApplicationsPage() {
                   {timeline.slice(0, 30).map((event, idx) => (
                     <div key={`${event.at}-${event.type}-${idx}`} className="rounded-md border p-2">
                       <p className="text-xs text-muted-foreground">
-                        {new Date(event.at).toLocaleString()} · {event.type} · {event.source}
+                        {new Date(event.at).toLocaleString(uiLocale)} · {event.type} · {event.source}
                       </p>
                       <p className="text-sm">{event.summary}</p>
                     </div>

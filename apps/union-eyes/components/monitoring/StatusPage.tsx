@@ -6,7 +6,7 @@
 
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -35,6 +35,7 @@ export interface StatusLabels {
 
 export function StatusPage({ labels: labelsProp }: { labels?: StatusLabels } = {}) {
   const tx = useTranslations('screens.statusPage');
+  const uiLocale = useLocale();
   const defaultStatusLabels: StatusLabels = {
     systemStatus: tx('systemStatus'),
     statusDescription: tx('currentOperationalStatusOfAll'),
@@ -140,7 +141,7 @@ export function StatusPage({ labels: labelsProp }: { labels?: StatusLabels } = {
                    status.status === 'degraded' ? l.someDegraded :
                    l.systemIssues}
                 </h3>
-                <p className="text-sm text-muted-foreground">{tx('lastUpdatedTolocaletimestring', { toLocaleTimeString: lastUpdate.toLocaleTimeString() })}
+                <p className="text-sm text-muted-foreground">{tx('lastUpdatedTolocaletimestring', { toLocaleTimeString: lastUpdate.toLocaleTimeString(uiLocale) })}
                 </p>
               </div>
             </div>
@@ -174,7 +175,7 @@ export function StatusPage({ labels: labelsProp }: { labels?: StatusLabels } = {
             <div>
               <dt className="font-medium text-muted-foreground">{l.timestamp}</dt>
               <dd className="mt-1">
-                {new Date(status.timestamp).toLocaleString()}
+                {new Date(status.timestamp).toLocaleString(uiLocale)}
               </dd>
             </div>
             <div>
@@ -190,6 +191,7 @@ export function StatusPage({ labels: labelsProp }: { labels?: StatusLabels } = {
 
 function ServiceCard({ service, labels }: { service: ServiceHealth; labels: StatusLabels }) {
   const tx = useTranslations('screens.statusPage');
+  const uiLocale = useLocale();
   return (
     <Card>
       <CardHeader>
@@ -215,7 +217,7 @@ function ServiceCard({ service, labels }: { service: ServiceHealth; labels: Stat
           <div className="flex justify-between">
             <span className="text-muted-foreground">{labels.lastChecked}</span>
             <span className="font-medium">
-              {new Date(service.lastChecked).toLocaleTimeString()}
+              {new Date(service.lastChecked).toLocaleTimeString(uiLocale)}
             </span>
           </div>
         </div>

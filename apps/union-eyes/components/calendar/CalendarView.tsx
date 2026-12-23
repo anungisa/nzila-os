@@ -9,7 +9,7 @@
 
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import React, { useState, useEffect } from 'react';
 import { format, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, isSameDay } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -46,6 +46,7 @@ export function CalendarView({
   onDateClick,
   onCreateEvent,
 }: CalendarViewProps) {
+  const uiLocale = useLocale();
   const tx = useTranslations('screens.calendarView');
   const [view, setView] = useState<ViewType>('month');
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
@@ -99,7 +100,7 @@ export function CalendarView({
       <div className="flex items-center justify-between p-4 border-b">
         <div className="flex items-center space-x-4">
           <h2 className="text-2xl font-bold">
-            {format(selectedDate, view === 'month' ? 'MMMM yyyy' : 'MMMM d, yyyy')}
+            {selectedDate.toLocaleDateString(uiLocale, view === 'month' ? { month: 'long', year: 'numeric' } : { dateStyle: 'long' })}
           </h2>
           <div className="flex space-x-2">
             <Button variant="outline" size="sm" onClick={handlePrevious}>
@@ -284,6 +285,7 @@ function WeekView({
   onEventClick?: (event: CalendarEvent) => void;
   onCreateEvent?: (date: Date) => void;
 }) {
+  const uiLocale = useLocale();
   const weekStart = startOfWeek(date);
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const hours = Array.from({ length: 24 }, (_, i) => i);
@@ -301,7 +303,7 @@ function WeekView({
       <div className="col-span-1"></div>
       {days.map((day, index) => (
         <div key={index} className="text-center p-2 border-b">
-          <div className="font-semibold">{format(day, 'EEE')}</div>
+          <div className="font-semibold">{day.toLocaleDateString(uiLocale, { weekday: 'short' })}</div>
           <div className={cn('text-2xl', isSameDay(day, new Date()) && 'text-primary')}>
             {format(day, 'd')}
           </div>
@@ -312,7 +314,7 @@ function WeekView({
       {hours.map(hour => (
         <React.Fragment key={hour}>
           <div className="text-right pr-2 text-xs text-muted-foreground py-2">
-            {format(new Date().setHours(hour, 0), 'h a')}
+            {new Date(new Date().setHours(hour, 0)).toLocaleTimeString(uiLocale, { hour: 'numeric' })}
           </div>
           {days.map((day, dayIndex) => {
             const dayEvents = getEventsForDayAndHour(day, hour);
@@ -362,6 +364,7 @@ function DayView({
   onEventClick?: (event: CalendarEvent) => void;
   onCreateEvent?: (date: Date) => void;
 }) {
+  const uiLocale = useLocale();
   const hours = Array.from({ length: 24 }, (_, i) => i);
 
   const getEventsForHour = (hour: number) => {
@@ -378,7 +381,7 @@ function DayView({
         return (
           <div key={hour} className="flex items-start space-x-4">
             <div className="w-20 text-right text-sm text-muted-foreground pt-2">
-              {format(new Date().setHours(hour, 0), 'h:mm a')}
+              {new Date(new Date().setHours(hour, 0)).toLocaleTimeString(uiLocale, { timeStyle: 'short' })}
             </div>
             <div
               className="flex-1 border rounded-lg min-h-16 p-2 hover:bg-muted/50 cursor-pointer"
@@ -399,8 +402,8 @@ function DayView({
                 >
                   <div className="font-semibold">{event.title}</div>
                   <div className="text-xs opacity-90">
-                    {format(new Date(event.startTime), 'h:mm a')} -{' '}
-                    {format(new Date(event.endTime), 'h:mm a')}
+                    {new Date(event.startTime).toLocaleTimeString(uiLocale, { timeStyle: 'short' })} -{' '}
+                    {new Date(event.endTime).toLocaleTimeString(uiLocale, { timeStyle: 'short' })}
                   </div>
                   {event.location && (
                     <div className="text-xs opacity-80 mt-1">{event.location}</div>
@@ -427,6 +430,7 @@ function AgendaView({
   onEventClick?: (event: CalendarEvent) => void;
 }) {
   const tx = useTranslations('screens.calendarView');
+  const uiLocale = useLocale();
   // Group events by date
   const groupedEvents = events.reduce((acc, event) => {
     const dateKey = format(new Date(event.startTime), 'yyyy-MM-dd');
@@ -448,7 +452,7 @@ function AgendaView({
         return (
           <div key={dateKey}>
             <h3 className="text-lg font-semibold mb-3 sticky top-0 bg-background py-2">
-              {format(date, 'EEEE, MMMM d, yyyy')}
+              {new Date(date).toLocaleDateString(uiLocale, { dateStyle: 'full' })}
             </h3>
             <div className="space-y-2">
               {dayEvents.map(event => (
@@ -465,8 +469,8 @@ function AgendaView({
                           tx('allDay')
                         ) : (
                           <>
-                            {format(new Date(event.startTime), 'h:mm a')} -{' '}
-                            {format(new Date(event.endTime), 'h:mm a')}
+                            {new Date(event.startTime).toLocaleTimeString(uiLocale, { timeStyle: 'short' })} -{' '}
+                            {new Date(event.endTime).toLocaleTimeString(uiLocale, { timeStyle: 'short' })}
                           </>
                         )}
                       </div>

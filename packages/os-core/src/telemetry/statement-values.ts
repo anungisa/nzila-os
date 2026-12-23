@@ -5,14 +5,20 @@
  * database's own reason are what an operator needs; the values belong to the people in the record. This module has no
  * imports so the server, edge and browser reporters can all apply it.
  */
-// Only a line that names a source position is a stack frame: a narrative can also hold an indented line starting "at".
-const FRAME = String.raw`\n\s+at (?:async )?(?:[^\n]* \()?[^\s()]*[/\\.:][^\s()]*:\d+:\d+\)?|\n\s+at [^\s()]+ \(<anonymous>\)`
-const BOUND_VALUES = new RegExp(String.raw`(?:\n|\\n)params:[\s\S]*?((?:${FRAME})*)$`)
+const MARKERS = ['\nparams:', '\\nparams:'] // As written, and inside a string that was already serialised.
 const MAX_DEPTH = 8
 
-/** Removes the bound values and keeps any stack frames that follow them. */
+/** Removes the bound values and everything after them: text cannot show where a value ends and a stack frame begins. */
 export function withoutBoundValues(text: string): string {
-  return text.replace(BOUND_VALUES, '\nparams: [REDACTED]$1')
+  const found = MARKERS.map(marker => text.indexOf(marker)).filter(index => index >= 0)
+  return found.length ? text.slice(0, Math.min(...found)) + '\nparams: [REDACTED]' : text
+}
+
+/** An error's own stack repeats its message and then lists frames, so here the values can go and the frames can stay. */
+export function stackWithoutBoundValues({ message, stack }: { message: string; stack?: string }): string | undefined {
+  if (!stack) return stack
+  const end = message ? stack.indexOf(message) + message.length : -1
+  return end < message.length || !message ? withoutBoundValues(stack) : withoutBoundValues(stack.slice(0, end)) + withoutBoundValues(stack.slice(end))
 }
 
 export function withoutPrivateValues(value: unknown, depth = 0, seen: WeakSet<object> = new WeakSet()): unknown {

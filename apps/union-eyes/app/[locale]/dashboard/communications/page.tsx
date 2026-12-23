@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { MessageSquare, Users, FileText, Mail, BarChart3, Send } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { requireUser, hasMinRole } from "@/lib/api-auth-guard";
 import CampaignsPage from "./campaigns/page";
 import DistributionListsPage from "./distribution-lists/page";
@@ -27,7 +27,7 @@ import { logger } from "@/lib/logger";
 // behaviour now lives exclusively in the `@nzila/union-eyes-demo`
 // artifact (`apps/union-eyes-demo/`).
 
-function formatTimeAgo(date: Date | null, t: Awaited<ReturnType<typeof getTranslations>>): string {
+function formatTimeAgo(date: Date | null, t: Awaited<ReturnType<typeof getTranslations>>, locale: string): string {
   if (!date) return t('time.justNow');
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
@@ -37,7 +37,7 @@ function formatTimeAgo(date: Date | null, t: Awaited<ReturnType<typeof getTransl
   if (diffHrs < 24) return t('time.hoursAgo', { count: diffHrs });
   const diffDays = Math.floor(diffHrs / 24);
   if (diffDays < 30) return t('time.daysAgo', { count: diffDays });
-  return date.toLocaleDateString();
+  return date.toLocaleDateString(locale);
 }
 
 const channelIcons: Record<string, typeof Mail> = {
@@ -68,6 +68,7 @@ export default async function CommunicationsDashboard({
 }) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'communicationsHubPage' });
+  const uiLocale = await getLocale();
   let user;
   try {
     user = await requireUser();
@@ -124,7 +125,7 @@ export default async function CommunicationsDashboard({
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{metrics.listCount}</div>
-              <p className="text-xs text-muted-foreground mt-1">{t('stats.totalSubscribers', { count: metrics.totalSubscribers.toLocaleString() })}</p>
+              <p className="text-xs text-muted-foreground mt-1">{t('stats.totalSubscribers', { count: metrics.totalSubscribers.toLocaleString(uiLocale) })}</p>
             </CardContent>
           </Card>
 
@@ -189,7 +190,7 @@ export default async function CommunicationsDashboard({
                         <div className="flex-1">
                           <p className="font-medium text-sm">{c.name}</p>
                           <p className="text-xs text-muted-foreground">
-                            {c.status} &middot; {c.channel} &middot; {formatTimeAgo(c.createdAt, t)}
+                            {c.status} &middot; {c.channel} &middot; {formatTimeAgo(c.createdAt, t, uiLocale)}
                           </p>
                         </div>
                       </div>

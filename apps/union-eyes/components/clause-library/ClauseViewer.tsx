@@ -5,9 +5,8 @@
  * Displays single clause with metadata and actions
  */
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from "react";
-import { format } from "date-fns";
 import { formatDay } from "@/lib/client/day";
 import type { ClauseDetailWire } from "@/lib/clause-library/clause-detail";
 import { 
@@ -65,6 +64,7 @@ export function ClauseViewer({
   onShare,
 }: ClauseViewerProps) {
   const tx = useTranslations('screens.clauseViewer');
+  const uiLocale = useLocale();
   const clauseTypeLabels: Record<string, string> = {
     wages: tx('wagesCompensation'),
     benefits: tx('benefits'),
@@ -315,9 +315,9 @@ export function ClauseViewer({
       </Card>
 
       {/* Timestamps */}
-      <div className="text-xs text-muted-foreground">{tx('createdValue', { value: format(new Date(clause.createdAt), "MMM d, yyyy 'at' h:mm a") })}
+      <div className="text-xs text-muted-foreground">{tx('createdValue', { value: new Date(clause.createdAt).toLocaleString(uiLocale, { dateStyle: 'medium', timeStyle: 'short' }) })}
         {clause.updatedAt !== clause.createdAt && (
-          <>{' '}{tx('updatedValue', { value: format(new Date(clause.updatedAt), "MMM d, yyyy 'at' h:mm a") })}</>
+          <>{' '}{tx('updatedValue', { value: new Date(clause.updatedAt).toLocaleString(uiLocale, { dateStyle: 'medium', timeStyle: 'short' }) })}</>
         )}
       </div>
     </div>

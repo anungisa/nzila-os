@@ -14,7 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { requireUser, hasMinRole } from '@/lib/api-auth-guard';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { Key, Webhook, Activity, CheckCircle2, XCircle, Clock, Plug, AlertTriangle } from 'lucide-react';
 import { isUuid } from '@/lib/page-data/uuid';
 import {
@@ -128,8 +128,8 @@ function partnerStatusIcon(status: string) {
   }
 }
 
-function formatNumber(n: number) {
-  return n.toLocaleString();
+function formatNumber(n: number, locale: string) {
+  return n.toLocaleString(locale);
 }
 
 function maskUrl(url: string) {
@@ -155,6 +155,7 @@ export default async function IntegrationsDashboard({
   const activeTab = params.tab ?? 'overview';
   const filterStatus = params.status ?? null;
   const t = await getTranslations({ locale, namespace: 'integrationsDashboardPage' });
+  const uiLocale = await getLocale();
   const inbound = await getTranslations({ locale, namespace: 'inboundIntegrationAdmin' });
 
   const user = await requireUser();
@@ -356,7 +357,7 @@ export default async function IntegrationsDashboard({
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-sm">{t('totalRequestsLabel')}</span>
-                    <span className="text-sm font-bold">{formatNumber(stats.totalRequests)}</span>
+                    <span className="text-sm font-bold">{formatNumber(stats.totalRequests, uiLocale)}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-sm">{t('activeKeysLabel')}</span>
@@ -459,8 +460,8 @@ export default async function IntegrationsDashboard({
                         {key.expiresAt && (
                           <p className={`text-xs ${new Date(key.expiresAt) < new Date() ? 'text-red-600' : 'text-muted-foreground'}`}>
                             {new Date(key.expiresAt) < new Date()
-                              ? t('expiredOnDate', { date: new Date(key.expiresAt).toLocaleDateString() })
-                              : t('expiresOnDate', { date: new Date(key.expiresAt).toLocaleDateString() })}
+                              ? t('expiredOnDate', { date: new Date(key.expiresAt).toLocaleDateString(uiLocale) })
+                              : t('expiresOnDate', { date: new Date(key.expiresAt).toLocaleDateString(uiLocale) })}
                           </p>
                         )}
                       </div>

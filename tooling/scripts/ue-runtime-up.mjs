@@ -23,7 +23,7 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes,createHash } from 'node:crypto'
 import { once } from 'node:events'
-import { existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync, statfsSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync, statfsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import {runPrivateQualifiedPhase,requirePrivateC01Environment,assertPrivateQualifiedCleanup} from './lib/ue-c01-private-run.mjs'
 import {SUPPLEMENT_PHASE,readReviewedEvidenceRecipient,finalizeFrozenDemoProgramme} from './lib/ue-frozen-demo-evidence.mjs'
@@ -503,7 +503,11 @@ async function writeQualifiedRuntimeBinding() {
 /** The commit plus everything not yet committed that Git would track. */
 function currentBuildSource() {
   const git = (...params) => spawnSync('git', params, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 })
-  const parts = [git('rev-parse', 'HEAD'), git('diff', 'HEAD', '--binary'), git('status', '--porcelain')]
+  const added = git('ls-files', '--others', '--exclude-standard', '-z')
+  // A new file is listed by name only; its contents must count too, or an edit inside it would reuse the old build.
+  const contents = spawnSync('git', ['hash-object', '--stdin-paths'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28,
+    input: added.stdout.split('\0').filter(name => name && lstatSync(join(ROOT, name)).isFile()).join('\n') })
+  const parts = [git('rev-parse', 'HEAD'), git('diff', 'HEAD', '--binary'), added, contents]
   if (parts.some(part => part.status !== 0)) throw new Error('The build source could not be identified')
   return createHash('sha256').update(parts.map(part => part.stdout).join('\0')).digest('hex')
 }

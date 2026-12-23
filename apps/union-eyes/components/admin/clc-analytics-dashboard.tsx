@@ -379,7 +379,7 @@ export default function CLCAnalyticsDashboard() {
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <SummaryCard
             title="Total Remittances"
-            value={annualReport.summary.totalRemittances.toLocaleString()}
+            value={annualReport.summary.totalRemittances.toLocaleString(locale)}
             description={`${annualReport.summary.totalOrganizations} organizations`}
             icon={<Calendar className="h-4 w-4" />}
             trend={null}
@@ -615,7 +615,7 @@ export default function CLCAnalyticsDashboard() {
                           <CartesianGrid strokeDasharray="3 3" />
                           <XAxis dataKey="year" />
                           <YAxis />
-                          <Tooltip formatter={(value) => `$${Number(value ?? 0).toLocaleString()}`} />
+                          <Tooltip formatter={(value) => `$${Number(value ?? 0).toLocaleString(locale)}`} />
                           <Legend />
                           <Line type="monotone" dataKey="value" stroke="#82ca9d" name="Total Amount" />
                         </LineChart>
@@ -841,12 +841,12 @@ export default function CLCAnalyticsDashboard() {
                   <div className="grid gap-4 md:grid-cols-3">
                     <MetricCard
                       label="Forecast Remittances"
-                      value={multiYearTrends.forecastNextYear.forecastRemittances.toLocaleString()}
+                      value={multiYearTrends.forecastNextYear.forecastRemittances.toLocaleString(locale)}
                       subtext="Expected submissions"
                     />
                     <MetricCard
                       label="Forecast Amount"
-                      value={`$${multiYearTrends.forecastNextYear.forecastAmount.toLocaleString()}`}
+                      value={`$${multiYearTrends.forecastNextYear.forecastAmount.toLocaleString(locale)}`}
                       subtext="Projected revenue"
                     />
                     <MetricCard
@@ -878,7 +878,7 @@ export default function CLCAnalyticsDashboard() {
                       <CartesianGrid strokeDasharray="3 3" />
                       <XAxis dataKey="year" />
                       <YAxis />
-                      <Tooltip formatter={(value) => `$${Number(value ?? 0).toLocaleString()}`} />
+                      <Tooltip formatter={(value) => `$${Number(value ?? 0).toLocaleString(locale)}`} />
                       <Legend />
                       <Line 
                         type="monotone" 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 
 interface RiskFlag {
@@ -58,6 +58,7 @@ function RiskScore({ score }: { score: number | null }) {
 
 export function ContinuityHealthPanel() {
   const tx = useTranslations('screens.continuityHealthPanel');
+  const uiLocale = useLocale();
   const [report, setReport] = useState<ContinuityRiskReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -154,7 +155,7 @@ export function ContinuityHealthPanel() {
             onClick={() => setExpanded((v) => !v)}
             className="text-sm font-medium text-primary hover:underline"
           >
-            {expanded ? tx('hide') : tx('show')} {report.riskFlags.length}{' '}{tx('riskFlag')}{report.riskFlags.length !== 1 ? 's' : ''}
+            {expanded ? tx('hide') : tx('show')}{' '}{tx('riskFlag', { count: report.riskFlags.length })}
           </button>
 
           {expanded && (
@@ -181,7 +182,7 @@ export function ContinuityHealthPanel() {
         </div>
       )}
 
-      <p className="text-xs text-muted-foreground">{tx('updatedValueOrganizationalRiskOnlyNot', { value: new Date(report.generatedAt).toLocaleString() })}</p>
+      <p className="text-xs text-muted-foreground">{tx('updatedValueOrganizationalRiskOnlyNot', { value: new Date(report.generatedAt).toLocaleString(uiLocale) })}</p>
     </div>
   );
 }

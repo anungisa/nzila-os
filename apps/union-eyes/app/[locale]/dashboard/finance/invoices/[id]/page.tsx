@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 
 import { useState, useEffect, useCallback, use } from 'react';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -120,6 +120,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
   const { id, locale } = use(params);
   const router = useRouter();
   const t = useTranslations('financeInvoiceDetailPage');
+  const uiLocale = useLocale();
   const tCommon = useTranslations('common');
 
   const [invoice, setInvoice] = useState<InvoiceDetail | null>(null);
@@ -306,7 +307,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                       {item.costType}
                     </span>
                   </TableCell>
-                  <TableCell className="text-right">{Number(item.quantity).toLocaleString()}</TableCell>
+                  <TableCell className="text-right">{Number(item.quantity).toLocaleString(uiLocale)}</TableCell>
                   <TableCell className="text-right">{formatCurrency(Number(item.unitPrice))}</TableCell>
                   <TableCell className="text-right font-medium">{formatCurrency(Number(item.amount))}</TableCell>
                 </TableRow>

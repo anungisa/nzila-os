@@ -14,7 +14,7 @@
 
 "use client";
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import * as React from "react";
 import {
   Clock,
@@ -44,7 +44,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
  
-import { format, formatDistanceToNow } from "date-fns";
+import { formatDistanceToNow } from "date-fns";
 
 export interface DocumentVersion {
   id: string;
@@ -97,6 +97,7 @@ export function DocumentVersionControl({
   onCompare,
 }: DocumentVersionControlProps) {
   const tx = useTranslations('screens.documentVersionControl');
+  const uiLocale = useLocale();
   const [restoreDialogOpen, setRestoreDialogOpen] = React.useState(false);
   const [selectedVersion, setSelectedVersion] = React.useState<DocumentVersion | null>(null);
   const [restoreComment, setRestoreComment] = React.useState("");
@@ -209,7 +210,7 @@ export function DocumentVersionControl({
               <div>
                 <div className="text-sm font-medium">{tx('lastUpdated')}</div>
                 <div className="text-sm text-gray-600">
-                  {currentVersion && format(currentVersion.createdAt, "MMM d, yyyy")}
+                  {currentVersion && new Date(currentVersion.createdAt).toLocaleDateString(uiLocale, { dateStyle: 'medium' })}
                 </div>
               </div>
             </div>
@@ -274,7 +275,7 @@ export function DocumentVersionControl({
                 <div className="flex items-center justify-between">
                   <span className="font-medium">{tx('versionVersionnumber', { versionNumber: selectedVersion.versionNumber })}</span>
                   <Badge variant="outline">
-                    {format(selectedVersion.createdAt, "MMM d, yyyy")}
+                    {new Date(selectedVersion.createdAt).toLocaleDateString(uiLocale, { dateStyle: 'medium' })}
                   </Badge>
                 </div>
                 <div className="text-sm text-gray-600">
@@ -340,6 +341,7 @@ function VersionItem({
   onRestore?: () => void;
 }) {
   const tx = useTranslations('screens.documentVersionControl');
+  const uiLocale = useLocale();
   const changeTypeConfig = {
     created: { label: tx('created'), color: "bg-green-500" },
     updated: { label: tx('updated'), color: "bg-blue-500" },
@@ -414,7 +416,7 @@ function VersionItem({
                 </>
               )}
               <span className="text-gray-600">
-                {format(version.createdAt, "MMM d, yyyy 'at' h:mm a")}
+                {new Date(version.createdAt).toLocaleString(uiLocale, { dateStyle: 'medium', timeStyle: 'short' })}
               </span>
             </div>
 

@@ -222,7 +222,7 @@ export function GovernanceDriftTimeline({ report }: { report: GovernanceDriftRep
         </div>
       )}
 
-      <p className="text-xs text-muted-foreground">{tx('showingLast12MonthsOfKnowledge', { value: new Date(report.generatedAt).toLocaleString() })}</p>
+      <p className="text-xs text-muted-foreground">{tx('showingLast12MonthsOfKnowledge', { value: new Date(report.generatedAt).toLocaleString(locale) })}</p>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Loader2 } from "lucide-react";
@@ -39,6 +39,7 @@ const money = (n: number, currency: string) =>
  */
 export default function ExecutiveDashboard({ userRole }: ExecutiveDashboardProps) {
   const tx = useTranslations('screens.executiveDashboard');
+  const uiLocale = useLocale();
   const [state, setState] = useState<LoadState>({ status: "loading" });
 
   const load = useCallback(async () => {
@@ -79,11 +80,11 @@ export default function ExecutiveDashboard({ userRole }: ExecutiveDashboardProps
 
   const { metrics, goals } = state;
   const cards: Array<{ title: string; value: string; description: string }> = [
-    { title: tx('activeMembers'), value: metrics.totalMembers.toLocaleString(), description: tx('membersNotMarkedInactiveArchived') },
-    { title: tx('openGrievances'), value: metrics.activeGrievances.toLocaleString(), description: tx('aggregateCountCaseDetailsAre') },
+    { title: tx('activeMembers'), value: metrics.totalMembers.toLocaleString(uiLocale), description: tx('membersNotMarkedInactiveArchived') },
+    { title: tx('openGrievances'), value: metrics.activeGrievances.toLocaleString(uiLocale), description: tx('aggregateCountCaseDetailsAre') },
     { title: tx('grievanceResolutionRate'), value: `${metrics.grievanceResolutionRate}%`, description: tx('resolvedShareOfGrievancesFiled') },
-    { title: tx('atRiskStrategicGoals'), value: metrics.atRiskStrategicGoals.toLocaleString(), description: tx('goalsMarkedAtRiskOr') },
-    { title: tx('grievanceMeetingsNext30Days'), value: metrics.grievanceMeetingsNext30Days.toLocaleString(), description: tx('caseMeetingsOnlyGovernanceMeetings') },
+    { title: tx('atRiskStrategicGoals'), value: metrics.atRiskStrategicGoals.toLocaleString(uiLocale), description: tx('goalsMarkedAtRiskOr') },
+    { title: tx('grievanceMeetingsNext30Days'), value: metrics.grievanceMeetingsNext30Days.toLocaleString(uiLocale), description: tx('caseMeetingsOnlyGovernanceMeetings') },
     {
       title: tx('duesRemittancesThisMonth'),
       value: tx('receivedOfExpectedExpected', { received: money(metrics.duesRemittances.receivedAmount, metrics.duesRemittances.currency), expected: money(metrics.duesRemittances.expectedAmount, metrics.duesRemittances.currency) }),

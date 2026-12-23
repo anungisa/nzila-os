@@ -733,11 +733,11 @@ export default function TemplateDetailPage() {
         <CardContent className="space-y-2 text-sm">
           <div className="flex justify-between">
             <span className="text-muted-foreground">{t('createdLabel')}:</span>
-            <span>{new Date(template.createdAt).toLocaleString()}</span>
+            <span>{new Date(template.createdAt).toLocaleString(locale)}</span>
           </div>
           <div className="flex justify-between">
             <span className="text-muted-foreground">{t('lastUpdatedLabel')}:</span>
-            <span>{new Date(template.updatedAt).toLocaleString()}</span>
+            <span>{new Date(template.updatedAt).toLocaleString(locale)}</span>
           </div>
         </CardContent>
       </Card>

@@ -15,7 +15,7 @@ import { getActiveTenantDb } from '@/db/tenant-context-storage'
 import { logger } from '@/lib/logger'
 import { discoverOidcIssuer, exchangeOidcToken } from './oidc-transport'
 import { verifyOidcIdentity } from './oidc-identity'
-import { fenceSsoProvider, requireCurrentSsoSessionAuthority, requireCurrentSsoTransaction } from './provider-current'
+import { requireCurrentSsoSessionAuthority, requireCurrentSsoTransaction, useSsoProvider } from './provider-current'
 import { registerUeSsoSessionAuthority } from './provider-session-authority'
 
 const ATTEMPT_TTL_MS = 10 * 60_000
@@ -36,7 +36,7 @@ function requireAdoptedSnapshot(snapshot: Snapshot) {
 }
 async function withCurrentProvider<T>(expected: Snapshot, work: (tx: RLSTx) => Promise<T>): Promise<T> {
   return withSystemContext(async tx => {
-    await fenceSsoProvider(tx, expected.provider.id)
+    await useSsoProvider(tx, expected.provider.id)
     await requireCurrentSsoSessionAuthority(tx)
     const [provider] = await tx.select().from(ssoProviders).where(and(eq(ssoProviders.id, expected.provider.id),
       eq(ssoProviders.organizationId, expected.provider.organizationId))).limit(1)
@@ -60,7 +60,7 @@ function callbackUrl(): string {
 
 export async function beginOidcSignIn(input: { providerId: string; returnPath?: string | null }): Promise<string> {
   const loaded = await withSystemContext(async (tx) => {
-    await fenceSsoProvider(tx, input.providerId)
+    await useSsoProvider(tx, input.providerId)
     await requireCurrentSsoSessionAuthority(tx)
     const [row] = await tx.select().from(ssoProviders).where(and(
       eq(ssoProviders.id, input.providerId),
@@ -137,7 +137,7 @@ export async function completeOidcSignIn(input: {
       gt(ssoOidcAttempts.expiresAt, new Date()),
     )).returning()
     if (!attempt) throw new Error('SSO attempt is invalid, expired or already used')
-    await fenceSsoProvider(tx, attempt.providerId)
+    await useSsoProvider(tx, attempt.providerId)
     const [provider] = await tx.select().from(ssoProviders).where(and(
       eq(ssoProviders.id, attempt.providerId),
       eq(ssoProviders.organizationId, attempt.organizationId),

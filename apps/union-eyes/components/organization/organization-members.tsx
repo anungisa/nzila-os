@@ -263,7 +263,7 @@ export function OrganizationMembers({ organizationId, className }: OrganizationM
                       </Badge>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
-                      {joined ? new Date(joined).toLocaleDateString() : "—"}
+                      {joined ? new Date(joined).toLocaleDateString(locale) : "—"}
                     </TableCell>
                   </TableRow>
                 );

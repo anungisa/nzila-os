@@ -14,7 +14,7 @@
 
 "use client";
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import * as React from "react";
 import {
   Folder,
@@ -58,7 +58,6 @@ import { cn } from "@/lib/utils";
  
  
  
-import { format } from "date-fns";
 
 export interface DocumentItem {
   id: string;
@@ -387,6 +386,7 @@ function ListView({
   onToggleStar?: (item: DocumentItem) => void;
 }) {
   const tx = useTranslations('screens.documentLibraryBrowser');
+  const uiLocale = useLocale();
   return (
     <Card>
       <CardContent className="p-0">
@@ -434,7 +434,7 @@ function ListView({
               </div>
 
               <div className="w-32 text-sm text-gray-600">
-                {format(item.updatedAt, "MMM d, yyyy")}
+                {new Date(item.updatedAt).toLocaleDateString(uiLocale, { dateStyle: 'medium' })}
               </div>
 
               <div className="w-24 text-sm text-gray-600">

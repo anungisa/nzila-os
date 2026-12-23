@@ -299,8 +299,8 @@ function buildColumns(onToggle: (id: string, active: boolean) => void, busyId: s
         return (
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-sm">{val !== null ? val.toLocaleString() : DASH}</span>
-              {tv !== null && <span className="text-xs text-muted-foreground">/ {tv.toLocaleString()}</span>}
+              <span className="font-mono text-sm">{val !== null ? val.toLocaleString(locale) : DASH}</span>
+              {tv !== null && <span className="text-xs text-muted-foreground">/ {tv.toLocaleString(locale)}</span>}
               <TrendIcon trend={row.original.trend} />
             </div>
             {row.original.asOf && <div className="text-[11px] text-muted-foreground">as of {formatAsOf(row.original.asOf, locale)}</div>}
@@ -598,8 +598,8 @@ export function TargetsConsole() {
                           <div className="flex items-center gap-4">
                             <div className="text-right">
                               <div className="font-mono text-sm">
-                                {t.currentValue !== null ? t.currentValue.toLocaleString() : DASH}
-                                <span className="text-muted-foreground"> / {t.targetValue ? parseFloat(t.targetValue).toLocaleString() : DASH}</span>
+                                {t.currentValue !== null ? t.currentValue.toLocaleString(locale) : DASH}
+                                <span className="text-muted-foreground"> / {t.targetValue ? parseFloat(t.targetValue).toLocaleString(locale) : DASH}</span>
                               </div>
                               <div className="text-xs text-muted-foreground">{t.progress === null ? DASH : `${t.progress}% complete`}</div>
                               {t.currentValue === null && t.notMeasuredReason && (

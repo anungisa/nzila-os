@@ -5,9 +5,8 @@
  * Side-by-side comparison of 2-10 clauses with analysis
  */
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from "react";
-import { format } from "date-fns";
 import { recordedDay } from "@/lib/client/day";
 import { X, Download, ChevronLeft, ChevronRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -72,6 +71,7 @@ export function ClauseCompareView({
   onNotesChange,
 }: ClauseCompareViewProps) {
   const tx = useTranslations('screens.clauseCompareView');
+  const uiLocale = useLocale();
   const clauseTypeLabels: Record<string, string> = {
     wages: tx('wages'),
     benefits: tx('benefits'),
@@ -299,13 +299,13 @@ export function ClauseCompareView({
                   {clause.effectiveDate && (
                     <div>
                       <div className="text-xs text-muted-foreground">{tx('effective')}</div>
-                      <div>{format(recordedDay(clause.effectiveDate), "MMM yyyy")}</div>
+                      <div>{recordedDay(clause.effectiveDate).toLocaleDateString(uiLocale, { month: 'short', year: 'numeric' })}</div>
                     </div>
                   )}
                   {clause.expiryDate && (
                     <div>
                       <div className="text-xs text-muted-foreground">{tx('expiry')}</div>
-                      <div>{format(recordedDay(clause.expiryDate), "MMM yyyy")}</div>
+                      <div>{recordedDay(clause.expiryDate).toLocaleDateString(uiLocale, { month: 'short', year: 'numeric' })}</div>
                     </div>
                   )}
                 </div>
@@ -400,7 +400,7 @@ export function ClauseCompareView({
                   {clauses.map((clause) => (
                     <td key={clause.id} className="py-2">
                       {clause.effectiveDate
-                        ? format(recordedDay(clause.effectiveDate), "MMM d, yyyy")
+                        ? new Date(recordedDay(clause.effectiveDate)).toLocaleDateString(uiLocale, { dateStyle: 'medium' })
                         : "-"}
                     </td>
                   ))}

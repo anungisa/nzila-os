@@ -13,7 +13,7 @@
  * Cards represent expertise domains, not individuals.
  */
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 
 interface ExpertiseDomain {
@@ -138,6 +138,7 @@ function DomainCard({ domain, isExpanded, onToggle }: {
 
 export function ExpertiseMap({ initialData }: { initialData?: ExpertiseMapData }) {
   const tx = useTranslations('screens.expertiseMap');
+  const uiLocale = useLocale();
   const [data, setData] = useState<ExpertiseMapData | null>(initialData ?? null);
   const [loading, setLoading] = useState(!initialData);
   const [error, setError] = useState<string | null>(null);
@@ -284,7 +285,7 @@ export function ExpertiseMap({ initialData }: { initialData?: ExpertiseMapData }
       )}
 
       <p className="text-xs text-muted-foreground">
-        {tx('countExpertiseAreasAcrossTotalpublishedinterviewsPublished', { count: data.domains.length, totalPublishedInterviews: data.totalPublishedInterviews, value: new Date(data.generatedAt).toLocaleString() })}</p>
+        {tx('countExpertiseAreasAcrossTotalpublishedinterviewsPublished', { count: data.domains.length, totalPublishedInterviews: data.totalPublishedInterviews, value: new Date(data.generatedAt).toLocaleString(uiLocale) })}</p>
     </div>
   );
 }

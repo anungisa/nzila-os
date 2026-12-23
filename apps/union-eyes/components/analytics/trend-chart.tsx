@@ -5,7 +5,7 @@
  * Renders line, area, or bar charts for trend visualization
  */
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import {
   LineChart,
@@ -20,7 +20,6 @@ import {
   Tooltip,
   ResponsiveContainer
 } from 'recharts';
-import { format } from 'date-fns';
 
 interface TrendChartProps {
   data: Array<{ date: string | Date; value: number }>;
@@ -42,16 +41,14 @@ export function TrendChart({
   height = 300
 }: TrendChartProps) {
   const tx = useTranslations('screens.trendChart');
+  const uiLocale = useLocale();
   const formattedData = useMemo(() => {
     return data.map(item => ({
       date: typeof item.date === 'string' ? new Date(item.date) : item.date,
       value: item.value,
-      formattedDate: format(
-        typeof item.date === 'string' ? new Date(item.date) : item.date,
-        'MMM dd'
-      )
+      formattedDate: new Date(item.date).toLocaleDateString(uiLocale, { month: 'short', day: 'numeric' })
     }));
-  }, [data]);
+  }, [data, uiLocale]);
 
   if (!formattedData || formattedData.length === 0) {
     return (

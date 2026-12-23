@@ -4,7 +4,7 @@ import { Metadata } from "next";
 import { requireUser, hasMinRole } from "@/lib/api-auth-guard";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { FileText, Calendar, CheckCircle } from "lucide-react";
@@ -25,6 +25,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function AuditsPage({ params }: PageProps) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "auditsPage" });
+  const uiLocale = await getLocale();
   const _user = await requireUser();
   
   // Require at least officer level (60) to view audits
@@ -180,7 +181,7 @@ export default async function AuditsPage({ params }: PageProps) {
             <CardContent>
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Calendar className="h-4 w-4" />
-                {audit.dateCompleted && t("completedDate", { value: new Date(audit.dateCompleted).toLocaleDateString() })}
+                {audit.dateCompleted && t("completedDate", { value: new Date(audit.dateCompleted).toLocaleDateString(uiLocale) })}
               </div>
             </CardContent>
           </Card>

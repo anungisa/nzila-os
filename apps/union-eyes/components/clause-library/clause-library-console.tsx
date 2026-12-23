@@ -5,7 +5,7 @@
  * Integrates search, view, compare, share, and tag management
  */
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { Plus, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -60,6 +60,7 @@ interface ComparisonData {
 
 export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: string }) {
   const tx = useTranslations('screens.clauseLibraryConsole');
+  const uiLocale = useLocale();
   const { toast } = useToast();
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<"browse" | "view" | "compare">("browse");
@@ -591,7 +592,7 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
               onExport={() => {
                 let report = tx('clauseComparisonReport') + "\n";
                 report += "=".repeat(80) + "\n\n";
-                report += tx('generatedDate', { date: new Date().toLocaleString() }) + "\n";
+                report += tx('generatedDate', { date: new Date().toLocaleString(uiLocale) }) + "\n";
                 report += tx('comparingCountClauses', { count: comparisonData.clauses.length }) + "\n\n";
                 
                 if (comparisonNotes) {

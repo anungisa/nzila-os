@@ -238,8 +238,10 @@ it('uses the exact organization fence and never rewrites a held receipt after an
     await tx.query(`UPDATE ue_legal_holds SET released_by='reviewer',released_at=clock_timestamp(),
       release_reason='Synthetic independent release' WHERE id=$1`, [hold])
   })
-  await expect(run(input)).resolves.toEqual({ ...result, replayed: true })
-  await expect(run(await authorizedInvocation(input.policyVersionId))).resolves.toMatchObject({ receipt: { eligible: 1, disposed: 1, held: 0 } })
+  // The receipt keeps saying what happened under the hold; the answer says the hold no longer explains what is left.
+  expect(result).toMatchObject({ dueRemaining: true, onHold: true })
+  await expect(run(input)).resolves.toEqual({ ...result, replayed: true, onHold: false })
+  await expect(run(await authorizedInvocation(input.policyVersionId))).resolves.toMatchObject({ receipt: { eligible: 1, disposed: 1, held: 0 }, dueRemaining: false, onHold: false })
   expect(await counts()).toEqual({ receipts: 2, audits: 2, expired: 1 })
 })
 
@@ -381,8 +383,24 @@ it('stops calling a run lapsed once it left a receipt, and says when due records
   await adoptPlan([done, missed])
   await expect(run(done)).resolves.toMatchObject({ receipt: { disposed: 100 }, dueRemaining: true })
   await adoptPlan([done, missed], { expiresAt: new Date(Date.now() - 1_000).toISOString() })
+  // One due record is left and nothing holds it, so both runs still need a new plan.
+  expect(await lapsed()).toEqual([{ run_id: done.runId }, { run_id: missed.runId }])
+  const hold = randomUUID()
+  await pg.transaction(async tx => {
+    await tx.exec(`SET LOCAL app.current_user_id='proposer'`)
+    await tx.query(`INSERT INTO ue_legal_holds (id,organization_id,data_classes,resource_ids,reason,legal_authority,placed_by)
+      VALUES ($1,$2,ARRAY['inbound_payload'],ARRAY[$3::uuid],'Synthetic preservation rule','Test authority','proposer')`, [hold, org, source])
+  })
   expect(await lapsed()).toEqual([{ run_id: missed.runId }])
+  await pg.transaction(async tx => {
+    await tx.exec(`SET LOCAL app.current_user_id='reviewer'`)
+    await tx.query(`UPDATE ue_legal_holds SET released_by='reviewer',released_at=clock_timestamp(),
+      release_reason='Synthetic independent release' WHERE id=$1`, [hold])
+  })
+  expect(await lapsed()).toEqual([{ run_id: done.runId }, { run_id: missed.runId }])
   await adoptPlan([done, missed])
   await expect(run(missed)).resolves.toMatchObject({ receipt: { disposed: 1 }, dueRemaining: false })
   await expect(run(done)).resolves.toMatchObject({ replayed: true, dueRemaining: false })
+  await adoptPlan([done, missed], { expiresAt: new Date(Date.now() - 1_000).toISOString() })
+  expect(await lapsed()).toEqual([])
 })

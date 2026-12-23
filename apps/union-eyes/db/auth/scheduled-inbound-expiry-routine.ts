@@ -50,6 +50,11 @@ const scopeVariables = (keys: string[]) => keys.map(key =>
 const restoreScope = (keys: string[]) => keys.map(key =>
   `PERFORM set_config('ue.inbound_expiry_${key}',prior_${key},true);`).join('\n  ')
 const batchScope = ['org', 'source', 'receipt']
+const holdInForce = (org: string, source: string) => `EXISTS (SELECT 1 FROM public.ue_legal_holds h WHERE h.organization_id=${org} AND h.released_at IS NULL
+    AND 'inbound_payload'=ANY(h.data_classes) AND (h.resource_ids IS NULL OR ${source}=ANY(h.resource_ids)))`
+const stillDue = (org: string, source: string, runAt: string, retainDays: string) => `EXISTS (SELECT 1 FROM public.ue_integration_inbound_deliveries d
+    WHERE d.organization_id=${org} AND d.source_id=${source} AND d.status='executed' AND d.payload_expired_at IS NULL
+      AND isfinite(d.executed_at) AND d.executed_at<=${runAt}-make_interval(days=>${retainDays}))`
 const auditScope = ['org', 'receipt']
 
 export const SCHEDULED_INBOUND_RUN_SQL = `CREATE FUNCTION public.${SCHEDULED_INBOUND_FUNCTION}(
@@ -169,8 +174,7 @@ BEGIN
     RAISE EXCEPTION 'UE_RETENTION_EXECUTION_PLAN_WINDOW_INVALID' USING ERRCODE='42501';
   END IF;
 
-  SELECT EXISTS (SELECT 1 FROM public.ue_legal_holds h WHERE h.organization_id=target_org AND h.released_at IS NULL
-    AND 'inbound_payload'=ANY(h.data_classes) AND (h.resource_ids IS NULL OR target_source=ANY(h.resource_ids))) INTO on_hold;
+  on_hold := ${holdInForce('target_org', 'target_source')};
   PERFORM set_config('app.current_user_id','${SCHEDULED_INBOUND_ACTOR}',true);
   -- A direct delivery writer can hold a row lock while waiting for the organization fence.
   WITH due AS MATERIALIZED (
@@ -198,12 +202,11 @@ BEGIN
     'executionPlanVersionId',execution_plan.id,'executionPlanSha256',execution_plan.content_sha256,'replayed',false);
   END run_batch;
   -- Whether anything that was due when this run was made is still there: rows another writer held, a full page, or a hold.
+  -- The hold is read now, not from the receipt: one released since then no longer explains what is left.
   IF receipt IS NOT NULL THEN
-    receipt := receipt || jsonb_build_object('dueRemaining',EXISTS(
-      SELECT 1 FROM public.ue_integration_inbound_deliveries d
-      WHERE d.organization_id=target_org AND d.source_id=target_source AND d.status='executed' AND d.payload_expired_at IS NULL
-        AND isfinite(d.executed_at)
-        AND d.executed_at<=(receipt->>'runAt')::timestamptz-make_interval(days=>(receipt->>'retainDays')::integer)));
+    receipt := receipt || jsonb_build_object(
+      'dueRemaining',${stillDue('target_org', 'target_source', "(receipt->>'runAt')::timestamptz", "(receipt->>'retainDays')::integer")},
+      'onHold',${holdInForce('target_org', 'target_source')});
   END IF;
   ${restoreScope(batchScope)}
   RETURN receipt;
@@ -215,14 +218,15 @@ export const SCHEDULED_INBOUND_DUE_FUNCTION = 'ue_due_scheduled_inbound_expiry'
  * Which approved runs are due now. The plan itself stays unreadable to the system role (private governance), so this
  * returns identities only. It admits nothing: the run routine re-reads plan, approval, window, policy and holds each time.
  * A plan whose content cannot be read is returned with null identities, so the job reports it instead of skipping it.
- * A plan whose window closed is returned as lapsed for every approved run that left no receipt, until a newer plan is
- * adopted: otherwise a scheduler that was down for the whole window would come back to an empty list and report success.
+ * A plan whose window closed is returned as lapsed, until a newer plan is adopted, for every approved run that left no
+ * receipt or left due records that no legal hold is keeping: otherwise a scheduler that was down for the whole window, or
+ * a hold released after the run, would come back to an empty list and report success.
  */
 export const SCHEDULED_INBOUND_DUE_SQL = `CREATE FUNCTION public.${SCHEDULED_INBOUND_DUE_FUNCTION}()
 RETURNS TABLE(organization_id uuid, source_id uuid, policy_version_id uuid, run_id uuid, expires_at timestamptz, lapsed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $due$
 DECLARE
-  ${scopeVariables(auditScope)}
+  ${scopeVariables(batchScope)}
   entry jsonb;
   receipt_id uuid;
   prior_scope text := coalesce(current_setting('ue.inbound_expiry_due',true),'');
@@ -259,12 +263,15 @@ BEGIN
       FOR entry IN SELECT e FROM jsonb_array_elements(entries) e LOOP
         receipt_id := public.ue_scheduled_inbound_receipt_id(plan.org,(entry->>'s')::uuid,(entry->>'p')::uuid,(entry->>'r')::uuid);
         PERFORM set_config('ue.inbound_expiry_org',plan.org::text,true);
+        PERFORM set_config('ue.inbound_expiry_source',entry->>'s',true);
         PERFORM set_config('ue.inbound_expiry_receipt',receipt_id::text,true);
-        IF NOT EXISTS(SELECT 1 FROM public.ue_retention_dispositions d WHERE d.id=receipt_id) THEN
+        IF NOT EXISTS(SELECT 1 FROM public.ue_retention_dispositions r WHERE r.id=receipt_id
+          AND (${holdInForce('plan.org', "(entry->>'s')::uuid")}
+            OR NOT ${stillDue('plan.org', "(entry->>'s')::uuid", 'r.run_at', 'r.retain_days')})) THEN
           RETURN QUERY SELECT plan.org,(entry->>'s')::uuid,(entry->>'p')::uuid,(entry->>'r')::uuid,plan_end,true;
         END IF;
       END LOOP;
-      ${restoreScope(auditScope)}
+      ${restoreScope(batchScope)}
     END IF;
   END LOOP;
   PERFORM set_config('ue.inbound_expiry_due',prior_scope,true);

@@ -41,7 +41,6 @@ import {
 } from '@/components/ui/dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { PlayCircle, Eye, CheckCircle, AlertCircle } from 'lucide-react';
-import { format } from 'date-fns';
 import { logger } from '@/lib/logger';
 import { CapabilityUnavailable } from '@/components/system/capability-unavailable';
 import { ApiShapeError, envelopeData, isRecord, readApiError } from '@/lib/client/api-envelope';
@@ -93,8 +92,8 @@ function readCycle(body: unknown): BillingCycleResult {
 // UTILITY FUNCTIONS
 // =============================================================================
 
-function formatDate(date: string): string {
-  return format(recordedDay(date), 'MMM dd, yyyy');
+function formatDate(date: string, locale: string): string {
+  return recordedDay(date).toLocaleDateString(locale, { dateStyle: 'medium' });
 }
 
 // =============================================================================
@@ -109,6 +108,7 @@ function GenerateBillingCycleDialog({
   onGenerated: (result: BillingCycleResult) => void;
 }) {
   const tx = useTranslations('screens.billingCyclesPage');
+  const uiLocale = useLocale();
   const { orgId } = useAuth();
   const [open, setOpen] = useState(false);
   const [frequency, setFrequency] = useState<string>('monthly');
@@ -228,7 +228,7 @@ function GenerateBillingCycleDialog({
                   <div>
                     <div className="text-muted-foreground">{t('periodLabel')}</div>
                     <div className="font-medium">
-                      {formatDate(previewResult.periodStart)} - {formatDate(previewResult.periodEnd)}
+                      {formatDate(previewResult.periodStart, uiLocale)} - {formatDate(previewResult.periodEnd, uiLocale)}
                     </div>
                   </div>
                   <div>

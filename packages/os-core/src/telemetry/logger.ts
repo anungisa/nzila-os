@@ -7,7 +7,7 @@
  * - Consistent log levels across all apps
  */
 import { getRequestContext } from './requestContext'
-import { withoutBoundValues, withoutPrivateValues } from './statement-values'
+import { stackWithoutBoundValues, withoutBoundValues, withoutPrivateValues } from './statement-values'
 
 // ── Types ─────────────────────────────────────────────────────────────────
 
@@ -50,7 +50,7 @@ function buildEntry(
   if (isError(meta)) {
     errorFields.errorName = meta.name
     errorFields.errorMessage = withoutBoundValues(meta.message)
-    errorFields.errorStack = meta.stack === undefined ? undefined : withoutBoundValues(meta.stack)
+    errorFields.errorStack = stackWithoutBoundValues(meta)
     meta = undefined
   }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { FileText, Link2, Shield } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useAuthorizedDocumentOpen } from '@/lib/hooks/use-authorized-document-open';
 import type { RelatedDocumentRankResult } from '@/services/case-intelligence/types';
 
@@ -10,6 +10,7 @@ export function RelatedDocumentsPanel(props: {
   loading?: boolean;
 }) {
   const t = useTranslations("relatedDocuments");
+  const uiLocale = useLocale();
   const { documents, loading = false } = props;
   const { open, opening, notice, copy } = useAuthorizedDocumentOpen();
 
@@ -91,7 +92,7 @@ export function RelatedDocumentsPanel(props: {
                 <a href={`/dashboard/documents`} className="text-blue-700 hover:underline">
                   {t("linkToCase")}
                 </a>
-                <span className="ml-auto text-gray-500">{t("updated", { date: doc.updatedAt ? new Date(doc.updatedAt).toLocaleDateString() : t("notAvailable") })}</span>
+                <span className="ml-auto text-gray-500">{t("updated", { date: doc.updatedAt ? new Date(doc.updatedAt).toLocaleDateString(uiLocale) : t("notAvailable") })}</span>
               </div>
             </div>
           ))}

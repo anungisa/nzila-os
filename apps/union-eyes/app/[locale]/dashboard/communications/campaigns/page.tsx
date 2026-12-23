@@ -141,7 +141,7 @@ export default function CampaignsPage() {
 
   const formatDate = (dateString: string | null) => {
     if (!dateString) return t('naLabel');
-    return new Date(dateString).toLocaleDateString(undefined, {
+    return new Date(dateString).toLocaleDateString(locale, {
       month: 'short',
       day: 'numeric',
       year: 'numeric',

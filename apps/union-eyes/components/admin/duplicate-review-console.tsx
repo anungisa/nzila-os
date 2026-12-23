@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState, useEffect, useCallback } from "react";
 import {
   Copy,
@@ -79,6 +79,7 @@ function scoreColor(score: number | null): string {
 
 export default function DuplicateReviewConsole() {
   const tx = useTranslations('screens.duplicateReviewConsole');
+  const uiLocale = useLocale();
   const [data, setData] = useState<DuplicatesResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState<string | null>(null);
@@ -241,7 +242,7 @@ export default function DuplicateReviewConsole() {
 
             {/* Reviewed info */}
             {group.reviewedBy && (
-              <p className="text-xs text-muted-foreground mt-2">{tx('reviewedBy')}{' '}{group.reviewedBy}{' '}{tx('on')}{' '}{group.reviewedAt ? new Date(group.reviewedAt).toLocaleString() : "—"}
+              <p className="text-xs text-muted-foreground mt-2">{tx('reviewedBy')}{' '}{group.reviewedBy}{' '}{tx('on')}{' '}{group.reviewedAt ? new Date(group.reviewedAt).toLocaleString(uiLocale) : "—"}
               </p>
             )}
           </CardContent>

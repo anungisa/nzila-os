@@ -144,7 +144,7 @@ export default function PensionAdminConsole() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalMembers === null ? DASH : totalMembers.toLocaleString()}</div>
+            <div className="text-2xl font-bold">{totalMembers === null ? DASH : totalMembers.toLocaleString(locale)}</div>
             <p className="text-xs text-muted-foreground">Active enrolments across all plans</p>
           </CardContent>
         </Card>
@@ -199,7 +199,7 @@ export default function PensionAdminConsole() {
                   <div className="grid grid-cols-3 gap-4">
                     <div>
                       <p className="text-sm text-muted-foreground">Active Members</p>
-                      <p className="text-lg font-semibold">{plan.activeMembers === null ? DASH : plan.activeMembers.toLocaleString()}</p>
+                      <p className="text-lg font-semibold">{plan.activeMembers === null ? DASH : plan.activeMembers.toLocaleString(locale)}</p>
                     </div>
                     <div>
                       <p className="text-sm text-muted-foreground">Recorded Assets</p>

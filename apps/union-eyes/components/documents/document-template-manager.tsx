@@ -14,7 +14,7 @@
 
 "use client";
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -59,7 +59,6 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { format } from "date-fns";
 
 const templateSchemaWith = (message: { nameRequired: string; categoryRequired: string; contentRequired: string }) => z.object({
   name: z.string().min(1, message.nameRequired),
@@ -317,6 +316,7 @@ function TemplateCard({
   onPreview: () => void;
 }) {
   const tx = useTranslations('screens.documentTemplateManager');
+  const uiLocale = useLocale();
   const variables = template.variables ?? [];
   return (
     <Card className="hover:shadow-md transition-shadow">
@@ -353,7 +353,7 @@ function TemplateCard({
           )}
           <div className="flex items-center justify-between">
             <span className="text-gray-600">{tx('updated')}</span>
-            <span className="font-medium">{format(template.updatedAt, "MMM d, yyyy")}</span>
+            <span className="font-medium">{new Date(template.updatedAt).toLocaleDateString(uiLocale, { dateStyle: 'medium' })}</span>
           </div>
         </div>
 

@@ -232,7 +232,7 @@ describe('CLCAnalyticsDashboard: French', () => {
 
   it('names the refresh control in French', async () => {
     render(<CLCAnalyticsDashboard />, 'fr-CA');
-    await screen.findByText('1,234');
+    await screen.findByText(/^1\s234$/);
 
     expect(screen.getByRole('button', { name: 'Actualiser' })).toBeInTheDocument();
   });
@@ -240,7 +240,7 @@ describe('CLCAnalyticsDashboard: French', () => {
   it('labels an anomaly’s type, period and suggested action in French', async () => {
     server.annual = () => Response.json(report({ anomalies: [anomaly({ period: '2026-Q1' })] }));
     render(<CLCAnalyticsDashboard />, 'fr-CA');
-    await screen.findByText('1,234');
+    await screen.findByText(/^1\s234$/);
     openTab('Anomalies');
 
     expect(await screen.findByText('Type :')).toBeInTheDocument();

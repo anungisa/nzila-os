@@ -96,6 +96,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 export default function PlatformSettingsContent({ initialData }: { initialData: PlatformSettingsData }) {
   const tx = useTranslations('screens.platformSettingsContent');
+  const uiLocale = useLocale();
   const sectionMeta: Record<PlatformSection, { label: string; icon: typeof Shield; description: string; color: string }> = {
     security: { label: tx('security'), icon: Shield, description: tx('authenticationSessionAndAccessControl'), color: "bg-red-100 text-red-700" },
     notifications: { label: tx('notifications'), icon: Bell, description: tx('defaultNotificationChannelsAndDigest'), color: "bg-yellow-100 text-yellow-700" },
@@ -547,7 +548,7 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
                       <div className="flex items-center gap-4 text-xs text-gray-500">
                         <span>{tx('scopesScopes', { scopes: k.scopes.join(', ') })}</span>
                         <span>•</span>
-                        <span>{tx('requestcountRequests', { requestCount: k.requestCount.toLocaleString() })}</span>
+                        <span>{tx('requestcountRequests', { requestCount: k.requestCount.toLocaleString(uiLocale) })}</span>
                       </div>
                     </div>
                   ))}

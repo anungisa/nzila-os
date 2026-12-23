@@ -175,7 +175,7 @@ export function OrganizingConsole() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">Estimated Workers</p>
-                <p className="text-2xl font-bold">{stats.totalWorkers.toLocaleString()}</p>
+                <p className="text-2xl font-bold">{stats.totalWorkers.toLocaleString(locale)}</p>
               </div>
               <Users className="w-10 h-10 text-orange-600" />
             </div>

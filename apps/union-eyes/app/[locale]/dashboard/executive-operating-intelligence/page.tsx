@@ -7,7 +7,7 @@
  * projection of envelopes already produced by the cognition kernel.
  */
 
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { useTranslations } from 'next-intl';
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
@@ -64,6 +64,7 @@ function ConfidenceBadge({ confidence }: { confidence: string }) {
 
 export default async function ExecutiveOperatingIntelligencePage() {
   const tx = await getTranslations('screens.executiveOperatingIntelligencePage');
+  const uiLocale = await getLocale();
   const user = await requireUser();
 
   // headers() ensures dynamic rendering even if SSG is attempted upstream.
@@ -82,7 +83,7 @@ export default async function ExecutiveOperatingIntelligencePage() {
           <h1 className="text-3xl font-semibold text-slate-900">{tx('executiveBriefing')}</h1>
           <p className="max-w-3xl text-sm leading-relaxed text-slate-600">{tx('aCalmOrganizationallyScopedProjectionOf')}</p>
           <div className="flex items-center gap-3 pt-2 text-xs text-slate-500">
-            <span>{tx('generatedValue', { value: new Date(briefing.generatedAt).toLocaleString() })}</span>
+            <span>{tx('generatedValue', { value: new Date(briefing.generatedAt).toLocaleString(uiLocale) })}</span>
             <span>·</span>
             <span>{tx('countNarratives', { count: narratives.length })}</span>
             {failureCount > 0 && (

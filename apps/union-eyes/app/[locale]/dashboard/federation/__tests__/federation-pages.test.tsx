@@ -20,6 +20,7 @@ const m = vi.hoisted(() => ({
 vi.mock('@/lib/api-auth-guard', () => ({ requireUser: vi.fn(async () => ({ userId: 'user-1', organizationId: m.organizationId })) }));
 vi.mock('next/navigation', () => ({ redirect: m.redirect }));
 vi.mock('next-intl/server', () => ({
+  getLocale: async () => 'en-CA',
   getTranslations: vi.fn(async (input: string | { locale: string; namespace: string }) => {
     const locale = typeof input === 'string' ? 'en-CA' : input.locale;
     const namespace = typeof input === 'string' ? input : input.namespace;

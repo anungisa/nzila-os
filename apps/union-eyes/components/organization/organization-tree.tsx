@@ -9,7 +9,7 @@
  * error with a retry, not an empty tree; a member count the route does not have is a dash, not zero.
  */
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import React from "react";
 import { useState, useEffect } from "react";
 import { ChevronRight, ChevronDown, Building2, Globe, Users, MapPin, Network, GitBranch, Loader2, AlertCircle, Layers } from "lucide-react";
@@ -200,6 +200,7 @@ interface TreeNodeProps {
 
 function TreeNode({ node, depth, maxDepth, expanded, onToggle, onSelect, selectedId, showMemberCount }: TreeNodeProps) {
   const tx = useTranslations('screens.organizationTree2');
+  const uiLocale = useLocale();
   const typeConfig: Record<string, { label: string; icon: React.ReactElement; color: string }> = {
     platform: { label: tx('platform'), icon: <Layers className="w-4 h-4" />, color: "text-rose-600" },
     congress: { label: tx('congress'), icon: <Globe className="w-4 h-4" />, color: "text-blue-600" },
@@ -274,7 +275,7 @@ function TreeNode({ node, depth, maxDepth, expanded, onToggle, onSelect, selecte
         {showMemberCount && (
           <Badge variant="secondary" className="flex items-center gap-1" title={node.memberCount === null ? tx('theMemberCountHasNotBeen') : undefined}>
             <Users className="w-3 h-3" />
-            {node.memberCount === null ? "—" : node.memberCount.toLocaleString()}
+            {node.memberCount === null ? "—" : node.memberCount.toLocaleString(uiLocale)}
           </Badge>
         )}
 

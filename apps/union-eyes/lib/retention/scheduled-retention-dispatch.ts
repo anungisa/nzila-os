@@ -40,10 +40,10 @@ export async function dispatchAdoptedRetentionPlans(deadline = Date.now() + 240_
   const { due, unreadable, lapsed } = await withSystemContext(tx => dueRetentionRuns(tx))
   const report = { plans: due.size, attempted: 0, recorded: 0, replayed: 0, disposed: 0, held: 0, deferred: 0, onHold: [] as string[],
     failures: [...unreadable.map(id => ({ scope: `organization:${id}`, reason: 'adopted retention plan cannot be read' })),
-      ...lapsed.map(run => ({ scope: `organization:${run.organizationId}/run:${run.runId}`, reason: 'its window closed before it ran; a new plan must be adopted' }))] }
+      ...lapsed.map(run => ({ scope: `organization:${run.organizationId}/run:${run.runId}`, reason: 'its window closed with due records left; a new plan must be adopted' }))] }
   for (const [organizationId, entries] of due) {
     // A run disposes of one bounded page, once, and says whether anything it found due is still there. The newest one decides.
-    const latest = new Map<string, { runAt: number; remaining: boolean; held: boolean }>()
+    const latest = new Map<string, { runAt: number; remaining: boolean; onHold: boolean }>()
     for (const entry of entries) {
       const scope = `organization:${organizationId}/run:${entry.runId}`
       if (Date.now() >= deadline) {
@@ -59,16 +59,16 @@ export async function dispatchAdoptedRetentionPlans(deadline = Date.now() + 240_
         report.failures.push({ scope, reason: settled?.status ?? 'plan_refused' })
         continue
       }
-      const { replayed, receipt, dueRemaining } = settled.result
+      const { replayed, receipt, dueRemaining, onHold } = settled.result
       report.recorded++
       if (replayed) report.replayed++
       else { report.disposed += receipt.disposed; report.held += receipt.held }
       const runAt = Date.parse(receipt.runAt)
-      if (runAt >= (latest.get(entry.sourceId)?.runAt ?? -Infinity)) latest.set(entry.sourceId, { runAt, remaining: dueRemaining, held: receipt.held > 0 })
+      if (runAt >= (latest.get(entry.sourceId)?.runAt ?? -Infinity)) latest.set(entry.sourceId, { runAt, remaining: dueRemaining, onHold })
     }
-    for (const [sourceId, { remaining, held }] of latest) if (remaining) {
+    for (const [sourceId, { remaining, onHold }] of latest) if (remaining) {
       const scope = `organization:${organizationId}/source:${sourceId}`
-      if (held) report.onHold.push(scope)
+      if (onHold) report.onHold.push(scope)
       else report.failures.push({ scope, reason: 'the approved runs left due records behind' })
     }
   }

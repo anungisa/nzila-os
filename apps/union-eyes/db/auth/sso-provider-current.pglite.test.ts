@@ -10,7 +10,7 @@ import type { CaseDomainDb } from '../__tests__/case-primary-domain-testkit'
 import { compileSsoProviderCurrentAuthoritySql, compileSsoProviderCurrentAuthorityRollbackSql,
   SSO_PROVIDER_CURRENT_CATALOG_QUERY, ssoProviderCurrentAuthorityViolations, SSO_PROVIDER_CURRENT_GUARD } from './sso-provider-current-authority'
 import { assertCompanionPhysicalGuardInstalled, assertPhysicalGuardCompanionOwners, inspectPhysicalGuards } from './physical-guard-catalog'
-import { fenceSsoProvider } from '../../lib/sso/provider-current'
+import { fenceSsoProvider, useSsoProvider } from '../../lib/sso/provider-current'
 import type { RLSTx } from '../../lib/db/with-rls-context'
 let db: PGlite, k: ReturnType<typeof kit>
 const provider = randomUUID(), organization = randomUUID()
@@ -60,9 +60,15 @@ it('refuses raw provider identity relocation and fixed-snapshot writes', async (
 it('takes the actual source fence through SELECT authority and refuses RR before provider reads', async () => {
   await k.asAdmin(async () => {
     await db.exec('BEGIN;SET LOCAL ROLE union_eyes_runtime')
-    try { await fenceSsoProvider(tx(), provider) } finally { await db.exec('ROLLBACK') }
+    const held = async () => (await db.query<{ mode: string }>("SELECT mode FROM pg_locks WHERE locktype='advisory' AND pid=pg_backend_pid() AND granted ORDER BY mode")).rows.map(row => row.mode)
+    try { await fenceSsoProvider(tx(), provider); expect(await held()).toEqual(['ExclusiveLock']) } finally { await db.exec('ROLLBACK') }
+    await db.exec('BEGIN;SET LOCAL ROLE union_eyes_runtime')
+    try { await useSsoProvider(tx(), provider); expect(await held()).toEqual(['ShareLock']) } finally { await db.exec('ROLLBACK') }
     await db.exec('BEGIN ISOLATION LEVEL REPEATABLE READ;SET LOCAL ROLE union_eyes_runtime')
     try { await expect(fenceSsoProvider(tx(), provider)).rejects.toThrow('READ_COMMITTED') }
+    finally { await db.exec('ROLLBACK') }
+    await db.exec('BEGIN ISOLATION LEVEL REPEATABLE READ;SET LOCAL ROLE union_eyes_runtime')
+    try { await expect(useSsoProvider(tx(), provider)).rejects.toThrow('READ_COMMITTED') }
     finally { await db.exec('ROLLBACK') }
   })
 })

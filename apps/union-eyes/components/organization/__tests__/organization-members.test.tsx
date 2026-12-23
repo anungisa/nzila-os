@@ -69,10 +69,10 @@ describe('OrganizationMembers', () => {
     render(<OrganizationMembers organizationId="org-1" />);
     expect(await screen.findByText('Amara Singh')).toBeInTheDocument();
     expect(screen.getByText('amara@example.org')).toBeInTheDocument();
-    expect(screen.getByText(new Date('2025-02-01T12:00:00.000Z').toLocaleDateString())).toBeInTheDocument();
+    expect(screen.getByText(new Date('2025-02-01T12:00:00.000Z').toLocaleDateString('en-CA'))).toBeInTheDocument();
     // No name: the email stands in, and the date falls back to when the row was created.
     expect(screen.getByText('lee@example.org')).toBeInTheDocument();
-    expect(screen.getByText(new Date('2025-03-05T12:00:00.000Z').toLocaleDateString())).toBeInTheDocument();
+    expect(screen.getByText(new Date('2025-03-05T12:00:00.000Z').toLocaleDateString('en-CA'))).toBeInTheDocument();
     // No name and no email: the user id, and no date rather than an invalid one.
     expect(screen.getByText('user-3')).toBeInTheDocument();
     expect(screen.getByText('—')).toBeInTheDocument();

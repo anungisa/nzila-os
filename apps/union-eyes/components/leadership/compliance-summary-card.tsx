@@ -11,7 +11,7 @@
 "use client";
 
 import * as React from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { ShieldCheck, Clock, FileText, AlertTriangle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -71,6 +71,7 @@ export function ComplianceSummaryCard({
   className,
 }: ComplianceSummaryCardProps) {
   const t = useTranslations("leadershipDashboard.compliance");
+  const uiLocale = useLocale();
   const gauges: Array<{
     icon: React.ElementType;
     label: string;
@@ -155,7 +156,7 @@ export function ComplianceSummaryCard({
                 </Badge>
                 <span className="truncate flex-1">{alert.title}</span>
                 <span className="text-muted-foreground shrink-0">
-                  {new Date(alert.createdAt).toLocaleDateString()}
+                  {new Date(alert.createdAt).toLocaleDateString(uiLocale)}
                 </span>
               </div>
             ))}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -86,15 +86,16 @@ function formatDuration(ms: number | null): string {
   return `${(ms / 1000).toFixed(1)}s`;
 }
 
-function formatDate(iso: string | null): string {
+function formatDate(iso: string | null, locale: string): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString();
+  return new Date(iso).toLocaleString(locale);
 }
 
 // ─── Component ──────────────────────────────────────────────────────────────
 
 export default function MigrationsConsole() {
   const tx = useTranslations('screens.migrationsConsole');
+  const uiLocale = useLocale();
   const router = useRouter();
   const [data, setData] = useState<BatchesResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -152,7 +153,7 @@ export default function MigrationsConsole() {
             <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">{tx('successRate')}</CardTitle></CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-green-600">{metrics.successRate}%</div>
-              <p className="text-xs text-muted-foreground">{tx('totalsucceededTotalrecordsRecords', { totalSucceeded: metrics.totalSucceeded.toLocaleString(), totalRecords: metrics.totalRecords.toLocaleString() })}</p>
+              <p className="text-xs text-muted-foreground">{tx('totalsucceededTotalrecordsRecords', { totalSucceeded: metrics.totalSucceeded.toLocaleString(uiLocale), totalRecords: metrics.totalRecords.toLocaleString(uiLocale) })}</p>
             </CardContent>
           </Card>
           <Card>
@@ -211,7 +212,7 @@ export default function MigrationsConsole() {
                   <TableCell className="text-right text-green-600">{batch.succeeded}</TableCell>
                   <TableCell className="text-right text-red-600">{batch.failed}</TableCell>
                   <TableCell>{formatDuration(batch.durationMs)}</TableCell>
-                  <TableCell>{formatDate(batch.createdAt)}</TableCell>
+                  <TableCell>{formatDate(batch.createdAt, uiLocale)}</TableCell>
                   <TableCell>
                     <Button
                       variant="ghost"

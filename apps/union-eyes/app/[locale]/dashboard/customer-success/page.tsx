@@ -34,7 +34,7 @@ import {
   BarChart3,
   Clipboard,
 } from 'lucide-react';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 
 /* ── Helpers ── */
 const TAB_KEYS = ['overview', 'health', 'onboarding', 'feedback'] as const;
@@ -60,6 +60,7 @@ export default async function CustomerSuccessDashboard({
 }) {
   const { locale: routeLocale } = await paramsPromise;
   const t = await getTranslations('customerSuccessPage');
+  const uiLocale = await getLocale();
   await requireUser();
 
   // Cross-organization data (every tenant's success metrics) requires
@@ -499,7 +500,7 @@ export default async function CustomerSuccessDashboard({
                           <Badge variant="outline" className="text-xs capitalize">{s.category}</Badge>
                         )}
                         <span className="text-xs text-muted-foreground">
-                          {new Date(s.submittedAt).toLocaleDateString()}
+                          {new Date(s.submittedAt).toLocaleDateString(uiLocale)}
                         </span>
                       </div>
                     </div>

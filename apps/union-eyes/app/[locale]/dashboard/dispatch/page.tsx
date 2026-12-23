@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApiShapeError, envelopeData, isRecord, readApiError } from "@/lib/client/api-envelope";
 import { fetchAllRows } from "@/lib/client/crud-lists";
@@ -60,6 +60,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 export default function DispatchPage() {
   const t = useTranslations('dispatchPage');
+  const uiLocale = useLocale();
   const [requests, setRequests] = useState<DispatchRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -373,7 +374,7 @@ export default function DispatchPage() {
                     <p className="text-sm text-gray-500">
                       {employerName(req.employerId)} · {t('workersPrefix')}: {req.requestedWorkers} · {t('skillsPrefix')}:{" "}
                       {req.requiredSkills?.join(", ") || t('notApplicable')} · {t('datePrefix')}:{" "}
-                      {new Date(req.requestedDate).toLocaleDateString()}
+                      {new Date(req.requestedDate).toLocaleDateString(uiLocale)}
                     </p>
                   </div>
                   <div className="flex gap-2">

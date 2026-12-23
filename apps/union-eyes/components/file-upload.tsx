@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { Upload, X, File, FileText, Image as ImageIcon, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -45,6 +45,7 @@ export function FileUpload({
   disabled = false,
 }: FileUploadProps) {
   const tx = useTranslations('screens.fileUpload');
+  const uiLocale = useLocale();
   const [attachmentState, setAttachmentState] = useState({ caseId: claimId, input: existingAttachments, rows: existingAttachments });
   const attachments = attachmentState.caseId === claimId && attachmentState.input === existingAttachments ? attachmentState.rows : existingAttachments;
   const setAttachments = useCallback((update: (rows: AttachmentMetadata[]) => AttachmentMetadata[]) => {
@@ -278,7 +279,7 @@ export function FileUpload({
                         {attachment.fileName}
                       </p>
                       <p className="text-xs text-gray-500 dark:text-gray-400">
-                        {formatFileSize(attachment.fileSize)} | {new Date(attachment.uploadedAt).toLocaleDateString()}
+                        {formatFileSize(attachment.fileSize)} | {new Date(attachment.uploadedAt).toLocaleDateString(uiLocale)}
                       </p>
                     </div>
 

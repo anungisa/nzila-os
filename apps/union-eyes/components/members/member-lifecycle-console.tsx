@@ -317,7 +317,7 @@ function LifecycleWorkspace({
                 {view.scheduled.map((x) => (
                   <li key={x.id}>
                     {word(x.facet, fr)}: {word(x.value, fr)} ·{' '}
-                    {new Date(x.effectiveFrom).toLocaleString()}
+                    {new Date(x.effectiveFrom).toLocaleString(fr ? 'fr-CA' : 'en-CA')}
                   </li>
                 ))}
               </ul>
@@ -404,7 +404,7 @@ function LifecycleWorkspace({
               {view.history.map((x) => (
                 <li key={x.id}>
                   {word(x.facet, fr)} · {word(x.value, fr)} · {x.evidenceRef} ·{' '}
-                  {new Date(x.recordedAt).toLocaleString()}
+                  {new Date(x.recordedAt).toLocaleString(fr ? 'fr-CA' : 'en-CA')}
                 </li>
               ))}
             </ul>

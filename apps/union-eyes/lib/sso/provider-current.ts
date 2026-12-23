@@ -16,7 +16,14 @@ export async function requireCurrentSsoTransaction(tx: RLSTx) {
   if (ssoProviderCurrentAuthorityViolations(await tx.execute(sql.raw(SSO_PROVIDER_CURRENT_CATALOG_QUERY))).length)
     throw Error('SSO_CURRENT_PHYSICAL_FENCE_REQUIRED')
 }
+/** For changing a provider: waits for, and then holds off, every sign-in and session check that is using it. */
 export async function fenceSsoProvider(tx: RLSTx, providerId: string) {
   await requireCurrentSsoTransaction(tx)
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('ue:sso-provider:'||${providerId}::uuid::text,0))`)
+}
+/** For using a provider: it cannot change underneath, and colleagues can sign in and work at the same time. A slow
+ * identity provider must not refuse everyone else's session check while one person's code is being exchanged. */
+export async function useSsoProvider(tx: RLSTx, providerId: string) {
+  await requireCurrentSsoTransaction(tx)
+  await tx.execute(sql`SELECT pg_advisory_xact_lock_shared(hashtextextended('ue:sso-provider:'||${providerId}::uuid::text,0))`)
 }

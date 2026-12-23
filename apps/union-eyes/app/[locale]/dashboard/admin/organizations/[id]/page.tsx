@@ -9,7 +9,7 @@ import React from 'react';
  */
 
 import { useParams, useRouter } from "next/navigation";
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import useSWR from "swr";
 import {
   Building2,
@@ -121,6 +121,7 @@ export default function OrganizationDetailPage() {
   const params = useParams();
   const router = useRouter();
   const t = useTranslations('adminOrganizationsDetailPage');
+  const uiLocale = useLocale();
   const organizationId = params.id as string;
 
   // Fetch organization details
@@ -397,7 +398,7 @@ alert("Failed to archive organization");
                   <h3 className="text-sm font-medium text-muted-foreground mb-1">{t('createdLabel')}</h3>
                   <p className="text-sm">
                     {organization.created_at 
-                      ? new Date(organization.created_at).toLocaleDateString()
+                      ? new Date(organization.created_at).toLocaleDateString(uiLocale)
                       : "—"}
                   </p>
                 </div>
@@ -406,7 +407,7 @@ alert("Failed to archive organization");
                   <h3 className="text-sm font-medium text-muted-foreground mb-1">{t('lastUpdatedLabel')}</h3>
                   <p className="text-sm">
                     {organization.updated_at 
-                      ? new Date(organization.updated_at).toLocaleDateString()
+                      ? new Date(organization.updated_at).toLocaleDateString(uiLocale)
                       : "â€”"}
                   </p>
                 </div>
@@ -512,7 +513,7 @@ alert("Failed to archive organization");
                         <div>
                           <h3 className="text-sm font-medium text-muted-foreground mb-1">{t('affiliationDateLabel')}</h3>
                         <p className="text-sm">
-                          {new Date(organization.affiliation_date).toLocaleDateString()}
+                          {new Date(organization.affiliation_date).toLocaleDateString(uiLocale)}
                         </p>
                       </div>
                     )}

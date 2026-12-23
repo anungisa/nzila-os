@@ -137,7 +137,7 @@ export default async function CognitionPage({ params }: PageProps) {
           <KpiTile label={t('kpis.tiles.disengagedMembers')} value={kpis.disengagedMembersEnd} format="int" noSourceDataText={t('kpis.noSourceData')} />
           <KpiTile label={t('kpis.tiles.avgCycleTimeDays')} value={kpis.avgCycleTimeDays} format="num" noSourceDataText={t('kpis.noSourceData')} />
           <KpiTile label={t('kpis.tiles.adminHoursSaved')} value={kpis.estimatedAdminHoursSaved} format="num" noSourceDataText={t('kpis.noSourceData')} />
-          <KpiTile label={t('kpis.tiles.estimatedRoiCad')} value={kpis.estimatedRoiCad} format="cad" noSourceDataText={t('kpis.noSourceData')} />
+          <KpiTile label={t('kpis.tiles.estimatedRoiCad')} value={kpis.estimatedRoiCad} format="cad" locale={locale} noSourceDataText={t('kpis.noSourceData')} />
         </div>
         <details className="mt-4 text-xs text-muted-foreground">
           <summary className="cursor-pointer">{t('kpis.assumptionsSummary')}</summary>
@@ -251,14 +251,14 @@ export default async function CognitionPage({ params }: PageProps) {
   );
 }
 
-function KpiTile({ label, value, format, noSourceDataText }: { label: string; value: number | null; format: 'prob' | 'int' | 'num' | 'cad'; noSourceDataText: string }) {
+function KpiTile({ label, value, format, noSourceDataText, locale = 'en-CA' }: { label: string; value: number | null; format: 'prob' | 'int' | 'num' | 'cad'; noSourceDataText: string; locale?: string }) {
   const isNull = value === null || Number.isNaN(value);
   let text = '—';
   if (!isNull) {
     if (format === 'prob') text = `${(value! * 100).toFixed(0)}%`;
     else if (format === 'int') text = String(Math.round(value!));
     else if (format === 'num') text = value!.toFixed(1);
-    else text = `$${value!.toLocaleString()}`;
+    else text = value!.toLocaleString(locale, { style: 'currency', currency: 'CAD', maximumFractionDigits: 0 });
   }
   return (
     <div className="rounded-lg border p-4">
