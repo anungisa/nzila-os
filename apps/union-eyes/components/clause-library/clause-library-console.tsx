@@ -556,7 +556,7 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(settings),
                   });
-                  if (!response.ok) throw new Error(await readApiError(response, "The sharing settings could not be updated."));
+                  if (!response.ok) throw new Error(await readApiError(response, tx('theSharingSettingsCouldNot')));
                   try {
                     await reloadClause(selectedClause.id);
                   } catch {
@@ -589,45 +589,45 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
               analysis={comparisonData.analysis}
               onRemoveClause={handleRemoveFromComparison}
               onExport={() => {
-                let report = "CLAUSE COMPARISON REPORT\n";
+                let report = tx('clauseComparisonReport') + "\n";
                 report += "=".repeat(80) + "\n\n";
-                report += `Generated: ${new Date().toLocaleString()}\n`;
-                report += `Comparing ${comparisonData.clauses.length} clauses\n\n`;
+                report += tx('generatedDate', { date: new Date().toLocaleString() }) + "\n";
+                report += tx('comparingCountClauses', { count: comparisonData.clauses.length }) + "\n\n";
                 
                 if (comparisonNotes) {
-                  report += "NOTES:\n";
+                  report += tx('notes') + "\n";
                   report += comparisonNotes + "\n\n";
                 }
                 
-                report += "ANALYSIS SUMMARY\n";
+                report += tx('analysisSummary') + "\n";
                 report += "-".repeat(80) + "\n";
-                report += `Total Clauses: ${comparisonData.analysis?.statistics.totalClauses || 0}\n`;
-                report += `Average Length: ${comparisonData.analysis?.statistics.averageTextLength || 0} characters\n`;
-                report += `Unique Types: ${comparisonData.analysis?.statistics.uniqueTypes || 0}\n`;
-                report += `Unique Sectors: ${comparisonData.analysis?.statistics.uniqueSectors || 0}\n`;
-                report += `Unique Provinces: ${comparisonData.analysis?.statistics.uniqueProvinces || 0}\n`;
-                if (comparisonData.analysis?.differences.dateRanges) report += `Date Range: ${comparisonData.analysis.differences.dateRanges}\n`;
+                report += tx('totalClausesCount', { count: String(comparisonData.analysis?.statistics.totalClauses || 0) }) + "\n";
+                report += tx('averageLengthCountCharacters', { count: String(comparisonData.analysis?.statistics.averageTextLength || 0) }) + "\n";
+                report += tx('uniqueTypesCount', { count: String(comparisonData.analysis?.statistics.uniqueTypes || 0) }) + "\n";
+                report += tx('uniqueSectorsCount', { count: String(comparisonData.analysis?.statistics.uniqueSectors || 0) }) + "\n";
+                report += tx('uniqueProvincesCount', { count: String(comparisonData.analysis?.statistics.uniqueProvinces || 0) }) + "\n";
+                if (comparisonData.analysis?.differences.dateRanges) report += tx('dateRangeRange', { range: comparisonData.analysis.differences.dateRanges }) + "\n";
                 report += "\n";
                 
                 if ((comparisonData.analysis?.commonKeywords?.length ?? 0) > 0) {
-                  report += "Common Keywords: " + (comparisonData.analysis?.commonKeywords?.join(", ") ?? "") + "\n\n";
+                  report += tx('commonKeywordsKeywords', { keywords: comparisonData.analysis?.commonKeywords?.join(", ") ?? "" }) + "\n\n";
                 }
                 
-                report += "CLAUSES\n";
+                report += tx('clauses') + "\n";
                 report += "=".repeat(80) + "\n\n";
                 
                 comparisonData.clauses.forEach((clause, index: number) => {
                   report += `${index + 1}. ${clause.clauseTitle}\n`;
                   report += "-".repeat(80) + "\n";
-                  report += `Organization: ${clause.sourceOrganization?.organizationName || "Anonymized"}\n`;
-                  report += `Type: ${clause.clauseType}\n`;
-                  report += `Sharing Level: ${clause.sharingLevel}\n`;
-                  if (clause.sector) report += `Sector: ${clause.sector}\n`;
-                  if (clause.province) report += `Province: ${clause.province}\n`;
-                  if (clause.effectiveDate) report += `Effective: ${clause.effectiveDate}\n`;
-                  report += `\nClause Text:\n${clause.clauseText}\n\n`;
+                  report += tx('organizationName', { name: clause.sourceOrganization?.organizationName || tx('anonymized') }) + "\n";
+                  report += tx('typeValue', { value: clause.clauseType }) + "\n";
+                  report += tx('sharingLevelValue', { value: clause.sharingLevel }) + "\n";
+                  if (clause.sector) report += tx('sectorValue', { value: clause.sector }) + "\n";
+                  if (clause.province) report += tx('provinceValue', { value: clause.province }) + "\n";
+                  if (clause.effectiveDate) report += tx('effectiveValue', { value: clause.effectiveDate }) + "\n";
+                  report += "\n" + tx('clauseText') + `\n${clause.clauseText}\n\n`;
                   if (clause.tags?.length) {
-                    report += `Tags: ${clause.tags.map((t) => t.tagName).join(", ")}\n`;
+                    report += tx('tagsTags', { tags: clause.tags.map((t) => t.tagName).join(", ") }) + "\n";
                   }
                   report += "\n";
                 });

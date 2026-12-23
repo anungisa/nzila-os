@@ -217,7 +217,7 @@ function MonthView({
   return (
     <div className="grid grid-cols-7 gap-2">
       {/* Day Headers */}
-      {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+      {[tx('sun'), tx('mon'), tx('tue'), tx('wed'), tx('thu'), tx('fri'), tx('sat')].map(day => (
         <div key={day} className="text-center font-semibold text-sm py-2">
           {day}
         </div>

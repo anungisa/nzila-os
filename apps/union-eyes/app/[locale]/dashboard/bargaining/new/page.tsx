@@ -79,13 +79,13 @@ export default function NewNegotiationPage() {
       });
 
       if (!response.ok) {
-        throw new Error(await readApiError(response, `Failed to create negotiation (${response.status})`));
+        throw new Error(await readApiError(response, tx('failedToCreateNegotiationStatus', { status: response.status })));
       }
 
       // The route answers { success, data: { data: <the new negotiation> } }: the framework's envelope around the generic writer's own { data }.
       const created = (await response.json()) as { data?: { data?: { id?: string } } };
       const id = created.data?.data?.id;
-      if (!id) throw new Error('The negotiation was created, but the server did not say which one. Open it from the bargaining dashboard.');
+      if (!id) throw new Error(tx('theNegotiationWasCreatedBut'));
       router.push(`/${locale}/dashboard/bargaining/negotiations/${id}`);
     } catch (error) {
       logger.error('Error creating negotiation', error);

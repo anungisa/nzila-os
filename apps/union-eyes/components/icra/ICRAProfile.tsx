@@ -37,81 +37,87 @@ import { ICRAReportGate } from './ICRAReportGate';
 // observations into a published-document register. Doctrine-aligned, not LLM.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const INSIGHT_CATEGORY_META: Record<
+function useInsightCategoryMeta(): Record<
   InsightCategory,
   { label: string; framing: string }
-> = {
-  institutional_forgetting: {
-    label: 'Institutional Forgetting',
-    framing:
-      'When multiple continuity dimensions degrade together, the institution begins to forget itself in operational ways that rarely show up in formal reporting.',
-  },
-  invisible_labour: {
-    label: 'Invisible Labour',
-    framing:
-      'Continuity that depends on people quietly compensating is durable until it is not. This pattern is most visible the moment the people change.',
-  },
-  governance_drift: {
-    label: 'Governance Drift',
-    framing:
-      'Governance that cannot reconstruct how a decision was reached is governance that cannot defend itself when the decision is later questioned.',
-  },
-  reconstruction_burden: {
-    label: 'Reconstruction Burden',
-    framing:
-      'When institutional understanding has to be rebuilt with each transition, the cost is borne by individuals and absorbed into roles — rarely accounted for as a continuity liability.',
-  },
-  stewardship_concentration: {
-    label: 'Stewardship Concentration',
-    framing:
-      'A reasonable operational posture can mask the fact that a small number of experienced people are quietly holding the institution together. This is sustainable until simultaneous departures expose it.',
-  },
-  evidence_governance_gap: {
-    label: 'Evidence-Governance Gap',
-    framing:
-      'Structured governance without traceable evidence behaves well in steady state and becomes fragile under audit, regulator review, or contested transition.',
-  },
-  modernization_continuity_gap: {
-    label: 'Modernization-Continuity Gap',
-    framing:
-      'Modernization that outpaces continuity infrastructure tends to import operational fragility faster than it retires it.',
-  },
-  contradiction_detected: {
-    label: 'Contradiction Detected',
-    framing:
-      'When affirmed continuity signals point in opposite directions, the institution should treat the current picture as provisional until the contradiction is reconciled.',
-  },
-};
+> {
+  const tx = useTranslations('screens.iCRAProfile');
+  return {
+    institutional_forgetting: {
+      label: tx('institutionalForgetting'),
+      framing:
+        tx('whenMultipleContinuityDimensionsDegrade'),
+    },
+    invisible_labour: {
+      label: tx('invisibleLabour'),
+      framing:
+        tx('continuityThatDependsOnPeople'),
+    },
+    governance_drift: {
+      label: tx('governanceDrift'),
+      framing:
+        tx('governanceThatCannotReconstructHow'),
+    },
+    reconstruction_burden: {
+      label: tx('reconstructionBurden'),
+      framing:
+        tx('whenInstitutionalUnderstandingHasTo'),
+    },
+    stewardship_concentration: {
+      label: tx('stewardshipConcentration'),
+      framing:
+        tx('aReasonableOperationalPostureCan'),
+    },
+    evidence_governance_gap: {
+      label: tx('evidenceGovernanceGap'),
+      framing:
+        tx('structuredGovernanceWithoutTraceableEvidence'),
+    },
+    modernization_continuity_gap: {
+      label: tx('modernizationContinuityGap'),
+      framing:
+        tx('modernizationThatOutpacesContinuityInfrastructure'),
+    },
+    contradiction_detected: {
+      label: tx('contradictionDetected'),
+      framing:
+        tx('whenAffirmedContinuitySignalsPoint'),
+    },
+  };
+}
 
-const OBSERVATION_CATEGORY_META: Record<
+function useObservationCategoryMeta(): Record<
   ContinuityObservation['category'],
   { label: string; framing: string }
-> = {
-  governance: {
-    label: 'Governance',
-    framing: 'How decisions are made, recorded, and later defended.',
-  },
-  operational: {
-    label: 'Operational',
-    framing: 'How daily institutional work is sustained between transitions.',
-  },
-  memory: {
-    label: 'Institutional Memory',
-    framing: 'How precedent, context, and operational understanding persist over time.',
-  },
-  transition: {
-    label: 'Transition',
-    framing: 'How leadership and role changes are absorbed without losing coherence.',
-  },
-  trust: {
-    label: 'Trust & Explainability',
-    framing: 'How the institution makes its reasoning legible to members, boards, and regulators.',
-  },
-  sovereignty: {
-    label: 'Sovereignty & Data',
-    framing: 'How institutional information remains under institutional control.',
-  },
-};
+> {
+  const tx = useTranslations('screens.iCRAProfile');
+  return {
+    governance: {
+      label: tx('governance'),
+      framing: tx('howDecisionsAreMadeRecorded'),
+    },
+    operational: {
+      label: tx('operational'),
+      framing: tx('howDailyInstitutionalWorkIs'),
+    },
+    memory: {
+      label: tx('institutionalMemory'),
+      framing: tx('howPrecedentContextAndOperational'),
+    },
+    transition: {
+      label: tx('transition'),
+      framing: tx('howLeadershipAndRoleChanges'),
+    },
+    trust: {
+      label: tx('trustExplainability'),
+      framing: tx('howTheInstitutionMakesIts'),
+    },
+    sovereignty: {
+      label: tx('sovereigntyData'),
+      framing: tx('howInstitutionalInformationRemainsUnder'),
+    },
+  };
+}
 
 const OBSERVATION_SEVERITY_ORDER: Record<ContinuityObservation['severity'], number> = {
   material: 0,
@@ -125,26 +131,32 @@ interface ICRAProfileProps {
   locale?: 'en-CA' | 'fr-CA';
 }
 
-const DIMENSION_LABELS: Record<string, string> = {
-  institutional_continuity: 'Organizational Continuity',
-  governance_fragility: 'Governance Resilience',
-  trust_debt: 'Trust Resilience',
-  operational_memory: 'Operational Memory',
-  transition_readiness: 'Transition Readiness',
-};
+function useDimensionLabels(): Record<string, string> {
+  const tx = useTranslations('screens.iCRAProfile');
+  return {
+    institutional_continuity: tx('organizationalContinuity'),
+    governance_fragility: tx('governanceResilience'),
+    trust_debt: tx('trustResilience'),
+    operational_memory: tx('operationalMemory'),
+    transition_readiness: tx('transitionReadiness'),
+  };
+}
 
 const RISK_DIMENSIONS = new Set(['governance_fragility', 'trust_debt']);
 
-const SECTION_LABELS: Record<SectionId, string> = {
-  organizational_context: 'Organizational Context',
-  operational_dependency: 'Operational Dependency',
-  governance_visibility: 'Governance Visibility',
-  institutional_memory: 'Organizational Memory',
-  transition_readiness: 'Transition Readiness',
-  operational_coordination: 'Operational Coordination',
-  explainability_trust: 'Explainability & Trust',
-  sovereignty_governance: 'Sovereignty & Data Governance',
-};
+function useSectionLabels(): Record<SectionId, string> {
+  const tx = useTranslations('screens.iCRAProfile');
+  return {
+    organizational_context: tx('organizationalContext'),
+    operational_dependency: tx('operationalDependency'),
+    governance_visibility: tx('governanceVisibility'),
+    institutional_memory: tx('organizationalMemory'),
+    transition_readiness: tx('transitionReadiness'),
+    operational_coordination: tx('operationalCoordination'),
+    explainability_trust: tx('explainabilityTrust'),
+    sovereignty_governance: tx('sovereigntyDataGovernance'),
+  };
+}
 
 function scoreColor(score: number): string {
   if (score >= 75) return 'bg-emerald-500';
@@ -156,7 +168,8 @@ function scoreColor(score: number): string {
 function DimensionBar({ dim }: { dim: DimensionScore }) {
   const tx = useTranslations('screens.iCRAProfile');
   const isRisk = RISK_DIMENSIONS.has(dim.dimension);
-  const label = DIMENSION_LABELS[dim.dimension] ?? dim.dimension;
+  const dimensionLabels = useDimensionLabels();
+  const label = dimensionLabels[dim.dimension] ?? dim.dimension;
   return (
     <div className="space-y-1">
       <div className="flex justify-between text-xs">
@@ -190,13 +203,15 @@ function InsightBlock({
   const tx = useTranslations('screens.iCRAProfile');
   const isMaterial = insight.severity === 'material';
   const isNotable = insight.severity === 'notable';
-  const meta = INSIGHT_CATEGORY_META[insight.category];
+  const meta = useInsightCategoryMeta()[insight.category];
+  const dimensionLabels = useDimensionLabels();
+  const sectionLabels = useSectionLabels();
 
   const severityLabel = isMaterial
-    ? 'Material'
+    ? tx('material')
     : isNotable
-    ? 'Notable'
-    : 'Observed';
+    ? tx('notable')
+    : tx('observed');
 
   const accentBar = isMaterial
     ? 'bg-stone-900'
@@ -253,7 +268,7 @@ function InsightBlock({
                   key={d}
                   className="rounded-full border border-stone-200 bg-stone-50 px-2.5 py-0.5 text-[11px] font-medium text-stone-700"
                 >
-                  {DIMENSION_LABELS[d] ?? d}
+                  {dimensionLabels[d] ?? d}
                 </span>
               ))}
             </div>
@@ -266,7 +281,7 @@ function InsightBlock({
                   key={s}
                   className="text-[11px] text-stone-500"
                 >
-                  {SECTION_LABELS[s] ?? s}
+                  {sectionLabels[s] ?? s}
                 </span>
               ))}
             </div>
@@ -338,6 +353,8 @@ export function ICRAProfile({
   locale = 'en-CA',
 }: ICRAProfileProps) {
   const tx = useTranslations('screens.iCRAProfile');
+  const sectionLabels = useSectionLabels();
+  const observationCategoryMeta = useObservationCategoryMeta();
   const { maturityBand, composite, dimensions, sections, observations, recommendations } = profile;
   const assessmentId = profile.assessmentId;
   const insights = profile.insights ?? [];
@@ -433,17 +450,17 @@ export function ICRAProfile({
           </div>
           {!visible('burden_index_full') && burdenIndex.humanCompensationIndicators.length > 0 && (
             <ICRAReportGate
-              sectionName="Continuity Burden — Human Compensation Topography"
-              teaser="The full analysis names the specific places where institutional continuity is currently being maintained through informal human effort rather than institutional systems."
+              sectionName={tx('continuityBurdenHumanCompensationTopography')}
+              teaser={tx('theFullAnalysisNamesThe')}
               requiredTier="executive_continuity_brief"
               assessmentId={assessmentId}
               locale={locale}
               chapterNumber={5}
               chapters={[
-                'A ranked list of the institution\u2019s active human-compensation indicators',
-                'The named operational areas where continuity is currently informal',
-                'A read of how concentrated that compensation is across roles',
-                'Where institutional infrastructure would most reduce the burden carried by individuals',
+                tx('aRankedListOfThe'),
+                tx('theNamedOperationalAreasWhere'),
+                tx('aReadOfHowConcentrated'),
+                tx('whereInstitutionalInfrastructureWouldMost'),
               ]}
             />
           )}
@@ -460,23 +477,23 @@ export function ICRAProfile({
         <div className="grid gap-5 md:grid-cols-3">
           {[
             {
-              kicker: 'I · Operational',
-              title: 'Operational Characteristics',
-              intro: 'How daily work is sustained.',
+              kicker: tx('iOperational'),
+              title: tx('operationalCharacteristics'),
+              intro: tx('howDailyWorkIsSustained'),
               items: maturityBand.operationalCharacteristics,
               accent: 'before:bg-stone-700',
             },
             {
-              kicker: 'II · Governance',
-              title: 'Governance Implications',
-              intro: 'What the governance body should know.',
+              kicker: tx('iiGovernance'),
+              title: tx('governanceImplications'),
+              intro: tx('whatTheGovernanceBodyShould'),
               items: maturityBand.governanceImplications,
               accent: 'before:bg-stone-500',
             },
             {
-              kicker: 'III · Continuity',
-              title: 'Continuity Implications',
-              intro: 'What this posture means over time.',
+              kicker: tx('iiiContinuity'),
+              title: tx('continuityImplications'),
+              intro: tx('whatThisPostureMeansOver'),
               items: maturityBand.continuityImplications,
               accent: 'before:bg-stone-300',
             },
@@ -531,7 +548,7 @@ export function ICRAProfile({
             >
               <div className="flex justify-between">
                 <span className="text-sm font-medium text-stone-800">
-                  {SECTION_LABELS[sec.section] ?? sec.section}
+                  {sectionLabels[sec.section] ?? sec.section}
                 </span>
                 <span className="tabular-nums text-sm text-stone-500">{sec.score}/100</span>
               </div>
@@ -560,65 +577,65 @@ export function ICRAProfile({
           <div className="space-y-6">
             {!visible('governance_entropy') && (
               <ICRAReportGate
-                sectionName="Governance Entropy Map"
-                teaser="Governance procedures are in place, but the evidentiary trail required to defend them under audit appears thinner than the structure suggests."
+                sectionName={tx('governanceEntropyMap')}
+                teaser={tx('governanceProceduresAreInPlace')}
                 requiredTier="executive_continuity_brief"
                 assessmentId={assessmentId}
                 locale={locale}
                 chapterNumber={1}
                 chapters={[
-                  'Where governance interpretation has quietly concentrated in a small number of people',
-                  'Decisions for which the institution can — and cannot — currently reconstruct the reasoning',
-                  'Patterns of drift between documented procedure and observed practice',
-                  'Specific exposures during audit, regulator review, or contested transition',
+                  tx('whereGovernanceInterpretationHasQuietly'),
+                  tx('decisionsForWhichTheInstitution'),
+                  tx('patternsOfDriftBetweenDocumented'),
+                  tx('specificExposuresDuringAuditRegulator'),
                 ]}
               />
             )}
             {!visible('continuity_debt') && (
               <ICRAReportGate
-                sectionName="Continuity Debt Topography"
-                teaser="A meaningful portion of institutional continuity appears to be carried informally — sustainable until the people carrying it change."
+                sectionName={tx('continuityDebtTopography')}
+                teaser={tx('aMeaningfulPortionOfInstitutional')}
                 requiredTier="executive_continuity_brief"
                 assessmentId={assessmentId}
                 locale={locale}
                 chapterNumber={2}
                 chapters={[
-                  'Where continuity is currently held by individuals rather than institutional systems',
-                  'The hidden operational cost being absorbed into roles and transitions',
-                  'A ranked map of which continuity debts compound fastest if left unaddressed',
-                  'Where targeted institutional investment would most reduce informal dependency',
+                  tx('whereContinuityIsCurrentlyHeld'),
+                  tx('theHiddenOperationalCostBeing'),
+                  tx('aRankedMapOfWhich'),
+                  tx('whereTargetedInstitutionalInvestmentWould'),
                 ]}
               />
             )}
             {!visible('dependency_review') && (
               <ICRAReportGate
-                sectionName="Institutional Dependency Review"
-                teaser="Operational coherence may currently depend on a smaller circle of people than the governance posture suggests."
+                sectionName={tx('institutionalDependencyReview')}
+                teaser={tx('operationalCoherenceMayCurrentlyDepend')}
                 requiredTier="executive_continuity_brief"
                 assessmentId={assessmentId}
                 locale={locale}
                 chapterNumber={3}
                 chapters={[
-                  'A map of where critical institutional knowledge is currently concentrated',
-                  'Roles, relationships, and undocumented stewardship the institution is leaning on',
-                  'The exposure profile if a small number of departures occurred simultaneously',
-                  'Where dependency is healthy stewardship and where it has become institutional fragility',
+                  tx('aMapOfWhereCritical'),
+                  tx('rolesRelationshipsAndUndocumentedStewardship'),
+                  tx('theExposureProfileIfA'),
+                  tx('whereDependencyIsHealthyStewardship'),
                 ]}
               />
             )}
             {!visible('modernization_risk') && (
               <ICRAReportGate
-                sectionName="Modernization Risk Layer"
-                teaser="Modernization that outpaces continuity infrastructure tends to import operational fragility faster than it retires it."
+                sectionName={tx('modernizationRiskLayer')}
+                teaser={tx('modernizationThatOutpacesContinuityInfrastructure')}
                 requiredTier="executive_continuity_brief"
                 assessmentId={assessmentId}
                 locale={locale}
                 chapterNumber={4}
                 chapters={[
-                  'Where current modernization plans may erode institutional memory if unaccompanied',
-                  'Continuity preconditions that should be met before each modernization step',
-                  'Decisions that are reversible — and decisions that quietly are not',
-                  'A sequencing principle for modernization that protects continuity rather than displacing it',
+                  tx('whereCurrentModernizationPlansMay'),
+                  tx('continuityPreconditionsThatShouldBe'),
+                  tx('decisionsThatAreReversibleAnd'),
+                  tx('aSequencingPrincipleForModernization'),
                 ]}
               />
             )}
@@ -657,11 +674,11 @@ export function ICRAProfile({
                   ? 'bg-amber-100 text-amber-900'
                   : 'bg-stone-100 text-stone-600';
                 const sevLabel = isMaterial
-                  ? 'Material'
+                  ? tx('material')
                   : isAttention
-                  ? 'Attention'
-                  : 'Observed';
-                const meta = OBSERVATION_CATEGORY_META[obs.category];
+                  ? tx('attention')
+                  : tx('observed');
+                const meta = observationCategoryMeta[obs.category];
                 return (
                   <li
                     key={obs.id}
@@ -719,17 +736,17 @@ export function ICRAProfile({
           </div>
           {!visible('full_recommendations') && recommendations.length > 1 && (
             <ICRAReportGate
-              sectionName="Continuity Transformation Sequence"
-              teaser="Additional recommendations — immediate, medium-term, and structural — are sequenced inside the Leadership Briefing Report so they reinforce rather than fragment one another."
+              sectionName={tx('continuityTransformationSequence')}
+              teaser={tx('additionalRecommendationsImmediateMediumTerm')}
               requiredTier="executive_continuity_brief"
               assessmentId={assessmentId}
               locale={locale}
               chapterNumber={6}
               chapters={[
-                'A sequenced list of immediate, medium-term, and structural recommendations',
-                'Doctrine-aligned rationale for the order in which they should be undertaken',
-                'Preconditions that should be met before each recommendation is acted on',
-                'How to brief the board on the recommended trajectory in plain language',
+                tx('aSequencedListOfImmediate'),
+                tx('doctrineAlignedRationaleForThe'),
+                tx('preconditionsThatShouldBeMet'),
+                tx('howToBriefTheBoard'),
               ]}
             />
           )}

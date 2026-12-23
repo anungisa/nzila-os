@@ -152,27 +152,27 @@ toast.error(tx('unableToLoadGovernanceDashboard'));
   const stats = useMemo(
     () => [
       {
-        label: "Reserved Matters",
+        label: tx('reservedMatters'),
         value: dashboard?.stats?.totalVotes ?? 0,
         icon: <Gavel className="h-5 w-5" />,
       },
       {
-        label: "Approved",
+        label: tx('approved'),
         value: dashboard?.stats?.votesApproved ?? 0,
         icon: <ShieldCheck className="h-5 w-5" />,
       },
       {
-        label: "Vetoed",
+        label: tx('vetoed'),
         value: dashboard?.stats?.votesVetoed ?? 0,
         icon: <AlertTriangle className="h-5 w-5" />,
       },
       {
-        label: "Audits Passed",
+        label: tx('auditsPassed'),
         value: dashboard?.stats?.auditsPassed ?? 0,
         icon: <FileCheck2 className="h-5 w-5" />,
       },
     ],
-    [dashboard]
+    [dashboard, tx]
   );
 
   const submitGoldenShare = async () => {

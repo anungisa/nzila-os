@@ -55,13 +55,19 @@ interface Outcome {
   error: string | null;
 }
 
+/** What the toast says of one change: applied to every selected organization, to none, or to some. */
+interface ChangeMessages {
+  all: (changed: number) => string;
+  none: string;
+  some: (changed: number, refused: number) => string;
+}
+
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const plural = (count: number) => `${count} organization${count === 1 ? "" : "s"}`;
-const reasonOf = (error: unknown) => failureText(error, "The request did not reach the server");
 
 /** One change to one organization: null when the route accepted it, else why it did not. */
-async function patchOrganization(id: string, body: Record<string, unknown>): Promise<Outcome> {
+async function patchOrganization(id: string, body: Record<string, unknown>, reasonOf: (error: unknown) => string): Promise<Outcome> {
   try {
     const response = await fetch(`/api/organizations/${encodeURIComponent(id)}`, {
       method: "PATCH",
@@ -139,6 +145,7 @@ export function BulkOperations({
   const [newParentId, setNewParentId] = useState("");
   const [parentError, setParentError] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
+  const reasonOf = (error: unknown) => failureText(error, tx('theRequestDidNotReach'));
 
   const count = selectedIds.length;
 
@@ -148,18 +155,18 @@ export function BulkOperations({
    * Applies one change to every selected organization and says how many it was applied to. Returns whether any was changed, so the caller
    * can close its dialog: a change that nobody accepted leaves the dialog open, with the reason in the toast.
    */
-  const applyToSelected = async (body: Record<string, unknown>, done: string): Promise<boolean> => {
+  const applyToSelected = async (body: Record<string, unknown>, messages: ChangeMessages): Promise<boolean> => {
     setProcessing(true);
     try {
-      const outcomes = await Promise.all(selectedIds.map((id) => patchOrganization(id, body)));
+      const outcomes = await Promise.all(selectedIds.map((id) => patchOrganization(id, body, reasonOf)));
       const reasons = Array.from(new Set(outcomes.flatMap((outcome) => (outcome.error === null ? [] : [outcome.error]))));
       const changed = outcomes.length - outcomes.filter((outcome) => outcome.error !== null).length;
 
       if (reasons.length === 0) {
-        toast({ title: `${plural(changed)} ${done}` });
+        toast({ title: messages.all(changed) });
       } else {
         toast({
-          title: changed === 0 ? `No organization was ${done}` : `${plural(changed)} ${done}; ${outcomes.length - changed} could not be`,
+          title: changed === 0 ? messages.none : messages.some(changed, outcomes.length - changed),
           description: reasons.join("; "),
           variant: "destructive",
         });
@@ -173,7 +180,14 @@ export function BulkOperations({
 
   const handleBulkStatusChange = async () => {
     if (!newStatus) return;
-    if (await applyToSelected({ status: newStatus }, `set to ${newStatus}`)) {
+    const statusNames: Record<OrganizationStatus, string> = { active: tx('active'), inactive: tx('inactive'), suspended: tx('suspended'), archived: tx('archived') };
+    const status = statusNames[newStatus].toLowerCase();
+    const messages: ChangeMessages = {
+      all: (changed) => tx('statusSetAll', { count: changed, status }),
+      none: tx('statusSetNone', { status }),
+      some: (changed, refused) => tx('statusSetSome', { count: changed, refused, status }),
+    };
+    if (await applyToSelected({ status: newStatus }, messages)) {
       setShowStatusDialog(false);
       setNewStatus("");
     }
@@ -187,7 +201,18 @@ export function BulkOperations({
     }
     setParentError(null);
     // An empty field is the root level, as the dialog says.
-    if (await applyToSelected({ parent_id: parentId === "" ? null : parentId }, parentId === "" ? "moved to the root level" : "moved")) {
+    const messages: ChangeMessages = parentId === ""
+      ? {
+        all: (changed) => tx('movedToRootAll', { count: changed }),
+        none: tx('movedToRootNone'),
+        some: (changed, refused) => tx('movedToRootSome', { count: changed, refused }),
+      }
+      : {
+        all: (changed) => tx('movedAll', { count: changed }),
+        none: tx('movedNone'),
+        some: (changed, refused) => tx('movedSome', { count: changed, refused }),
+      };
+    if (await applyToSelected({ parent_id: parentId === "" ? null : parentId }, messages)) {
       setShowParentDialog(false);
       setNewParentId("");
     }
@@ -195,11 +220,19 @@ export function BulkOperations({
 
   const handleBulkArchive = async () => {
     if (!confirm(tx('archiveCountOrganizationSThisCan', { count }))) return;
-    await applyToSelected({ status: "archived" }, "archived");
+    await applyToSelected({ status: "archived" }, {
+      all: (changed) => tx('archivedOrganizationsAll', { count: changed }),
+      none: tx('archivedOrganizationsNone'),
+      some: (changed, refused) => tx('archivedOrganizationsSome', { count: changed, refused }),
+    });
   };
 
   const handleBulkActivate = async () => {
-    await applyToSelected({ status: "active" }, "activated");
+    await applyToSelected({ status: "active" }, {
+      all: (changed) => tx('activatedOrganizationsAll', { count: changed }),
+      none: tx('activatedOrganizationsNone'),
+      some: (changed, refused) => tx('activatedOrganizationsSome', { count: changed, refused }),
+    });
   };
 
   const handleExportSelected = async () => {

@@ -23,41 +23,43 @@ import { RuntimeHydrationFooter } from '@/components/runtime-hydration';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = {
-  title: 'Governance Center · UnionEyes',
-  description:
-    'Institutional cognition governance, ontology integrity, anti-surveillance guarantees, and human oversight controls.',
-};
-
-const GUARANTEES: Array<{ title: string; body: string }> = [
-  {
-    title: 'Organizational scope only',
-    body: 'All cognition operates at organizational, departmental, role-cohort, or process scope. Individual-level observation is rejected at the kernel.',
-  },
-  {
-    title: 'No employee-level optimization',
-    body: 'No employee scoring, retention prediction, or discipline modeling. Forbidden vocabulary is enforced repo-wide via CI.',
-  },
-  {
-    title: 'No autonomous governance authority',
-    body: 'Cognition surfaces propose, summarize, and explain. Every governance implication that matters is routed for human review.',
-  },
-  {
-    title: 'Explainable by construction',
-    body: 'Every cognition output is wrapped in a canonical explainability envelope: evidence, reasoning chain, assumptions, governance implications, provenance.',
-  },
-  {
-    title: 'Canonical institutional ontology',
-    body: 'A closed, versioned domain set + concept set + governance vocabulary. Drift is detected; semantic divergence breaks CI.',
-  },
-  {
-    title: 'Auditable provenance',
-    body: 'Every envelope records the engine, version, contract version, and timestamp. Evidence lineage flows back to organizational records.',
-  },
-];
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const tx = await getTranslations({ locale, namespace: 'screens.governanceCenterPage' });
+  return {
+    title: tx('metaTitle'),
+    description: tx('metaDescription'),
+  };
+}
 
 export default async function GovernanceCenterPage() {
   const tx = await getTranslations('screens.governanceCenterPage');
+  const guarantees: Array<{ title: string; body: string }> = [
+    {
+      title: tx('organizationalScopeOnly'),
+      body: tx('allCognitionOperatesAtOrganizational'),
+    },
+    {
+      title: tx('noEmployeeLevelOptimization'),
+      body: tx('noEmployeeScoringRetentionPrediction'),
+    },
+    {
+      title: tx('noAutonomousGovernanceAuthority'),
+      body: tx('cognitionSurfacesProposeSummarizeAnd'),
+    },
+    {
+      title: tx('explainableByConstruction'),
+      body: tx('everyCognitionOutputIsWrapped'),
+    },
+    {
+      title: tx('canonicalInstitutionalOntology'),
+      body: tx('aClosedVersionedDomainSet'),
+    },
+    {
+      title: tx('auditableProvenance'),
+      body: tx('everyEnvelopeRecordsTheEngine'),
+    },
+  ];
   await requireUser();
 
   const engines = cognitionRegistry.all();
@@ -95,7 +97,7 @@ export default async function GovernanceCenterPage() {
         <section className="space-y-4">
           <h2 className="text-lg font-semibold text-slate-900">{tx('antiSurveillanceGuarantees')}</h2>
           <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {GUARANTEES.map((g) => (
+            {guarantees.map((g) => (
               <li
                 key={g.title}
                 className="rounded-md border border-slate-200 bg-white p-4 text-sm text-slate-700"
@@ -170,7 +172,7 @@ export default async function GovernanceCenterPage() {
         <footer className="border-t border-slate-200 pt-6 text-xs text-slate-500">{tx('institutionalCognitionSubstrate')}{' '}
           <span className="font-mono">{tx('nzilaOrganizationalCognitionCore')}</span>{' '}{tx('allSurfacesRemainOrganizationallyScopedExplainable')}</footer>
         <RuntimeHydrationFooter
-          surface="Governance Center"
+          surface={tx('governanceCenter')}
           provenance={{
             sourceAdapter: 'institutional-cognition-core/registry + institutional-governance-graph',
             substrateVersion: CONTINUITY_COGNITION_VERSION,
@@ -180,7 +182,7 @@ export default async function GovernanceCenterPage() {
           cognition={{}}
           explainability={{
             visibilityRationale:
-              'Projection of the canonical institutional cognition registry and ontology. The Wave 3 continuity cognition layer is rendered as substrate-presence only — no engine outputs, no scoring, no recommendations. Protected governance semantics (Class B, reserved matter, vetoes, holds, overrides) are stripped by the IGG protected-semantics fence before any panel is rendered.',
+              tx('projectionOfTheCanonicalInstitutional'),
             reviewPosture: 'inspectable · read-only · provenance-stamped',
           }}
         />

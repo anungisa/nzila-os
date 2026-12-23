@@ -139,21 +139,6 @@ function getOrgTypeColor(type: Organization['organizationType']): string {
 }
 
 /**
- * Get organization type display name
- */
-function getOrgTypeLabel(type: Organization['organizationType']): string {
-  const labels = {
-    congress: 'Congress',
-    federation: 'Federation',
-    union: 'Union',
-    local: 'Local',
-    region: 'Region',
-    district: 'District',
-  };
-  return labels[type] || type;
-}
-
-/**
  * Format member count for display
  */
 function formatMemberCount(count?: number): string {
@@ -235,6 +220,14 @@ function TreeNodeComponent({
   showActions = true,
 }: TreeNodeComponentProps) {
   const tx = useTranslations('screens.organizationTree');
+  const typeLabels: Record<Organization['organizationType'], string> = {
+    congress: tx('congress'),
+    federation: tx('federation'),
+    union: tx('union'),
+    local: tx('local'),
+    region: tx('region'),
+    district: tx('district'),
+  };
   if (!node.matchesFilter) return null;
 
   const hasChildren = node.children.length > 0;
@@ -279,7 +272,7 @@ function TreeNodeComponent({
         >
           <span className="font-medium truncate">{node.name}</span>
           <Badge variant="outline" className={cn("text-xs shrink-0", getOrgTypeColor(node.organizationType))}>
-            {getOrgTypeLabel(node.organizationType)}
+            {typeLabels[node.organizationType] || node.organizationType}
           </Badge>
           {node.clcAffiliated && (
             <Badge variant="outline" className="text-xs shrink-0 bg-blue-50 text-blue-700 border-blue-300">{tx('clc')}</Badge>
@@ -498,7 +491,7 @@ export function OrganizationTree({
           <div>
             <CardTitle>{tx('organizationHierarchy')}</CardTitle>
             <CardDescription>
-              {tx('visibleOfTotalOrganizations', { visible: stats.visible, total: stats.total })}{stats.totalMembers > 0 && ` · ${formatMemberCount(stats.totalMembers)} total members`}
+              {tx('visibleOfTotalOrganizations', { visible: stats.visible, total: stats.total })}{stats.totalMembers > 0 && tx('countTotalMembers', { count: formatMemberCount(stats.totalMembers) })}
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">

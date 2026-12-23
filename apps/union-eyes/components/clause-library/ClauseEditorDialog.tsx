@@ -67,7 +67,7 @@ export function ClauseEditorDialog({ open, onOpenChange, clause, onSaved }: Clau
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ clauseTitle: title.trim(), clauseText: text.trim(), clauseType: type, clauseNumber: number.trim() || null }),
       });
-      if (!response.ok) throw new Error(await readApiError(response, "The clause could not be saved."));
+      if (!response.ok) throw new Error(await readApiError(response, tx('theClauseCouldNotBeSaved2')));
       const body: unknown = await response.json().catch(() => null);
       const saved = (body as { data?: { clause?: { id?: unknown } } } | null)?.data?.clause?.id;
       onSaved(typeof saved === "string" ? saved : (clause?.id ?? null));

@@ -35,80 +35,13 @@ import { buildLocaleAlternates } from '@/lib/marketing-seo';
 
 export async function generateMetadata({params}: {params: Promise<{locale: string}>}) {
   const {locale} = await params;
+  const tx = await getTranslations({ locale, namespace: 'screens.grievanceTrackingPage' });
   return {
-    title: 'Work | UnionEyes',
-    description:
-      'The core UnionEyes representation surface for union representative casework, evidence management, deadlines, and formal grievance flow.',
+    title: tx('metaTitle'),
+    description: tx('metaDescription'),
     alternates: buildLocaleAlternates(locale, '/features/grievance-tracking'),
   };
 }
-
-const features = [
-  {
-    icon: FileText,
-    title: 'Convert intake into governed casework',
-    description:
-      'Union representatives turn intake into official representation records with ownership, context, and next steps captured from the start.',
-  },
-  {
-    icon: Layers,
-    title: 'Unified case timeline',
-    description:
-      'Notes, updates, attachments, status changes, and follow-up all live in one working record instead of scattered across channels.',
-  },
-  {
-    icon: Search,
-    title: 'Evidence and precedent access',
-    description:
-      'Pull supporting material, relevant documents, and precedent research into the same workspace where the case is being handled.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Defensible evidence chain',
-    description:
-      'Critical materials stay traceable and audit-ready so the union can explain what was reviewed, added, and relied on.',
-  },
-  {
-    icon: Clock,
-    title: 'Deadline and escalation control',
-    description:
-      'Surface overdue work, procedural deadlines, and stalled activity before representation falls behind.',
-  },
-  {
-    icon: Scale,
-    title: 'Formal grievance workflow',
-    description:
-      'Move work from review to investigation, mediation, arbitration, and resolution with the process visible to the people responsible.',
-  },
-];
-
-const steps = [
-  {
-    step: '1',
-    label: 'Review intake',
-    desc: 'A union representative reviews what arrived through the member-facing intake flow.',
-  },
-  {
-    step: '2',
-    label: 'Open work',
-    desc: 'The matter becomes governed casework with assignment, context, and deadlines.',
-  },
-  {
-    step: '3',
-    label: 'Build the record',
-    desc: 'Evidence, notes, research, and updates accumulate in one traceable workspace.',
-  },
-  {
-    step: '4',
-    label: 'Represent',
-    desc: 'The union advances the matter through investigation, negotiation, or formal grievance steps.',
-  },
-  {
-    step: '5',
-    label: 'Resolve',
-    desc: 'The result and follow-through move forward into Outcomes for reporting and accountability.',
-  },
-];
 
 export default async function LocaleGrievanceTrackingPage({
   params,
@@ -116,6 +49,71 @@ export default async function LocaleGrievanceTrackingPage({
   params: Promise<{ locale: string }>;
 }) {
   const tx = await getTranslations('screens.grievanceTrackingPage');
+  const features = [
+    {
+      icon: FileText,
+      title: tx('convertIntakeIntoGovernedCasework'),
+      description:
+        tx('unionRepresentativesTurnIntakeInto'),
+    },
+    {
+      icon: Layers,
+      title: tx('unifiedCaseTimeline'),
+      description:
+        tx('notesUpdatesAttachmentsStatusChanges'),
+    },
+    {
+      icon: Search,
+      title: tx('evidenceAndPrecedentAccess'),
+      description:
+        tx('pullSupportingMaterialRelevantDocuments'),
+    },
+    {
+      icon: ShieldCheck,
+      title: tx('defensibleEvidenceChain'),
+      description:
+        tx('criticalMaterialsStayTraceableAnd'),
+    },
+    {
+      icon: Clock,
+      title: tx('deadlineAndEscalationControl'),
+      description:
+        tx('surfaceOverdueWorkProceduralDeadlines'),
+    },
+    {
+      icon: Scale,
+      title: tx('formalGrievanceWorkflow'),
+      description:
+        tx('moveWorkFromReviewTo'),
+    },
+  ];
+  const steps = [
+    {
+      step: '1',
+      label: tx('reviewIntake'),
+      desc: tx('aUnionRepresentativeReviewsWhat'),
+    },
+    {
+      step: '2',
+      label: tx('openWork'),
+      desc: tx('theMatterBecomesGovernedCasework'),
+    },
+    {
+      step: '3',
+      label: tx('buildTheRecord'),
+      desc: tx('evidenceNotesResearchAndUpdates'),
+    },
+    {
+      step: '4',
+      label: tx('represent'),
+      desc: tx('theUnionAdvancesTheMatter'),
+    },
+    {
+      step: '5',
+      label: tx('resolve'),
+      desc: tx('theResultAndFollowThrough'),
+    },
+  ];
   const { locale } = await params;
   const briefingCta = locale === 'fr-CA' ? 'Faire le bilan' : 'Start a review';
 

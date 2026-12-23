@@ -14,10 +14,14 @@ import { loadPilotLedger } from '@/lib/rollout-governance';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = {
-  title: 'Operational Proving — UnionEyes',
-  description: 'Pilot-focused operational proving summary.',
-};
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const tx = await getTranslations({ locale, namespace: 'screens.operationalProvingPage' });
+  return {
+    title: tx('metaTitle'),
+    description: tx('metaDescription'),
+  };
+}
 
 interface ProvingManifest {
   release_under_proving?: string;

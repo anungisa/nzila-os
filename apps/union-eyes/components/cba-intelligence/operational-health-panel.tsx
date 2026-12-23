@@ -41,7 +41,7 @@ export function OperationalHealthPanel() {
         {isLoading ? (
           <div className="text-sm text-muted-foreground">{tx('loadingHealthSnapshot')}</div>
         ) : error ? (
-          <div role="alert" className="text-sm text-red-600">{failureText(error, "Failed to load health snapshot.")}</div>
+          <div role="alert" className="text-sm text-red-600">{failureText(error, tx('failedToLoadHealthSnapshot'))}</div>
         ) : !health ? (
           <div className="text-sm text-muted-foreground">{tx('noHealthSnapshotAvailable')}</div>
         ) : (

@@ -22,31 +22,34 @@ interface SystemStatusBadgeProps {
   className?: string;
 }
 
-const statusConfig: Record<
+function useStatusConfig(): Record<
   SystemStatus,
   { icon: React.ComponentType<{ className?: string }>; color: string; label: string }
-> = {
-  active: {
-    icon: CheckCircle2,
-    color: 'text-emerald-600 bg-emerald-50 border-emerald-200',
-    label: 'Active',
-  },
-  degraded: {
-    icon: AlertCircle,
-    color: 'text-amber-600 bg-amber-50 border-amber-200',
-    label: 'Degraded',
-  },
-  error: {
-    icon: XCircle,
-    color: 'text-red-600 bg-red-50 border-red-200',
-    label: 'Error',
-  },
-  unknown: {
-    icon: HelpCircle,
-    color: 'text-slate-600 bg-slate-50 border-slate-200',
-    label: 'Unknown',
-  },
-};
+> {
+  const tx = useTranslations('screens.systemStatusBadge');
+  return {
+    active: {
+      icon: CheckCircle2,
+      color: 'text-emerald-600 bg-emerald-50 border-emerald-200',
+      label: tx('active'),
+    },
+    degraded: {
+      icon: AlertCircle,
+      color: 'text-amber-600 bg-amber-50 border-amber-200',
+      label: tx('degraded'),
+    },
+    error: {
+      icon: XCircle,
+      color: 'text-red-600 bg-red-50 border-red-200',
+      label: tx('error'),
+    },
+    unknown: {
+      icon: HelpCircle,
+      color: 'text-slate-600 bg-slate-50 border-slate-200',
+      label: tx('unknown'),
+    },
+  };
+}
 
 export function SystemStatusBadge({
   system,
@@ -55,7 +58,7 @@ export function SystemStatusBadge({
   lastCheck: _lastCheck,
   className,
 }: SystemStatusBadgeProps) {
-  const config = statusConfig[status];
+  const config = useStatusConfig()[status];
   const Icon = config.icon;
 
   const badge = (
@@ -112,7 +115,15 @@ export function SystemStatusCard({
 }: SystemStatusCardProps) {
   const tx = useTranslations('screens.systemStatusBadge');
   const locale = useLocale();
-  const config = statusConfig[status];
+  const lastCheckText = (date: Date) => {
+    const { unit, value } = lastCheckAge(date);
+    if (unit === 'now') return tx('justNow');
+    if (unit === 'minutes') return tx('valueMAgo', { value });
+    if (unit === 'hours') return tx('valueHAgo', { value });
+    if (unit === 'days') return tx('valueDAgo', { value });
+    return date.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
+  };
+  const config = useStatusConfig()[status];
   const Icon = config.icon;
 
   return (
@@ -136,7 +147,7 @@ export function SystemStatusCard({
           <div className="text-right">
             <p className="text-xs text-slate-500">{tx('lastChecked')}</p>
             <p className="text-xs text-slate-600 font-medium">
-              {formatLastCheck(lastCheck, locale)}
+              {lastCheckText(lastCheck)}
             </p>
           </div>
         )}
@@ -193,21 +204,16 @@ export function SystemStatusGrid({ systems, className }: SystemStatusGridProps) 
 /**
  * Utility functions
  */
-function formatLastCheck(date: Date, locale: string): string {
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffMins = Math.floor(diffMs / 60000);
+type LastCheckAge = { unit: 'now' | 'minutes' | 'hours' | 'days' | 'date'; value: number };
 
-  if (diffMins < 1) return 'Just now';
-  if (diffMins < 60) return `${diffMins}m ago`;
-  
+function lastCheckAge(date: Date): LastCheckAge {
+  const diffMins = Math.floor((new Date().getTime() - date.getTime()) / 60000);
+  if (diffMins < 1) return { unit: 'now', value: 0 };
+  if (diffMins < 60) return { unit: 'minutes', value: diffMins };
   const diffHours = Math.floor(diffMins / 60);
-  if (diffHours < 24) return `${diffHours}h ago`;
-  
+  if (diffHours < 24) return { unit: 'hours', value: diffHours };
   const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 7) return `${diffDays}d ago`;
-  
-  return date.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
+  return diffDays < 7 ? { unit: 'days', value: diffDays } : { unit: 'date', value: diffDays };
 }
 
 /**

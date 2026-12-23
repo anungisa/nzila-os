@@ -55,36 +55,10 @@ interface ClauseSharingControlsProps {
 }
 
 const SHARING_LEVELS = [
-  {
-    value: "private",
-    label: "Private",
-    description: "Only accessible to your organization and explicitly granted organizations",
-    icon: EyeOff,
-    available: true,
-  },
-  {
-    value: "federation",
-    label: "Federation",
-    description:
-      "Not available yet: no other organization can read a clause at this level, so it cannot be selected",
-    icon: Building2,
-    available: false,
-  },
-  {
-    value: "congress",
-    label: "Congress",
-    description:
-      "Not available yet: no other organization can read a clause at this level, so it cannot be selected",
-    icon: Building2,
-    available: false,
-  },
-  {
-    value: "public",
-    label: "Public",
-    description: "Publicly accessible to all users",
-    icon: Eye,
-    available: true,
-  },
+  { value: "private", icon: EyeOff, available: true },
+  { value: "federation", icon: Building2, available: false },
+  { value: "congress", icon: Building2, available: false },
+  { value: "public", icon: Eye, available: true },
 ] as const;
 
 type SharingLevel = (typeof SHARING_LEVELS)[number]["value"];
@@ -106,6 +80,13 @@ export function ClauseSharingControls({
   onSave,
 }: ClauseSharingControlsProps) {
   const tx = useTranslations('screens.clauseSharingControls');
+  const sharingLevelText: Record<SharingLevel, { label: string; description: string }> = {
+    private: { label: tx('private'), description: tx('onlyAccessibleToYourOrganization') },
+    federation: { label: tx('federation'), description: tx('notAvailableYetNoOther') },
+    congress: { label: tx('congress'), description: tx('notAvailableYetNoOther') },
+    public: { label: tx('public'), description: tx('publiclyAccessibleToAllUsers') },
+  };
+  const storedLevel = sharingLevelText[currentSettings.sharingLevel].label.toLowerCase();
   const [sharingLevel, setSharingLevel] = useState<
     "private" | "federation" | "congress" | "public"
   >(currentSettings.sharingLevel);
@@ -169,7 +150,7 @@ export function ClauseSharingControls({
             <Label className="text-base font-semibold">{tx('sharingLevel')}</Label>
             {!isOffered(currentSettings.sharingLevel) && (
               <Alert data-testid="withdrawn-level-notice">
-                <AlertDescription>{tx('thisClauseIsStoredAtThe', { sharingLevel: currentSettings.sharingLevel })}</AlertDescription>
+                <AlertDescription>{tx('thisClauseIsStoredAtThe', { sharingLevel: storedLevel })}</AlertDescription>
               </Alert>
             )}
             <RadioGroup
@@ -195,10 +176,10 @@ export function ClauseSharingControls({
                           className={`flex items-center gap-2 ${level.available ? "cursor-pointer" : "cursor-not-allowed text-muted-foreground"}`}
                         >
                           <Icon className="h-4 w-4" />
-                          <span className="font-medium">{level.label}</span>
+                          <span className="font-medium">{sharingLevelText[level.value].label}</span>
                         </Label>
                         <p className="text-sm text-muted-foreground mt-1">
-                          {level.description}
+                          {sharingLevelText[level.value].description}
                         </p>
                       </div>
                     </div>

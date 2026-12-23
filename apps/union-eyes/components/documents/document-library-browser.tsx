@@ -121,20 +121,20 @@ export function DocumentLibraryBrowser({
 
   // Get current folder path
   const currentPath = React.useMemo(() => {
-    if (!currentFolderId) return [{ id: null, name: "Documents" }];
+    if (!currentFolderId) return [{ id: null, name: tx('documents') }];
     
     const folder = items.find((item) => item.id === currentFolderId);
-    if (!folder) return [{ id: null, name: "Documents" }];
+    if (!folder) return [{ id: null, name: tx('documents') }];
     
     return [
-      { id: null, name: "Documents" },
+      { id: null, name: tx('documents') },
       ...folder.path.map((pathId) => {
         const pathItem = items.find((item) => item.id === pathId);
-        return { id: pathId, name: pathItem?.name || "Unknown" };
+        return { id: pathId, name: pathItem?.name || tx('unknown') };
       }),
       { id: folder.id, name: folder.name },
     ];
-  }, [currentFolderId, items]);
+  }, [currentFolderId, items, tx]);
 
   // Filter and sort items
   const displayItems = React.useMemo(() => {

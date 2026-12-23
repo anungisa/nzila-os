@@ -24,42 +24,6 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CLAUSE_TYPES } from "@/components/clause-library/clause-types";
 
-const SECTORS = [
-  { value: "public", label: "Public Sector" },
-  { value: "private", label: "Private Sector" },
-  { value: "education", label: "Education" },
-  { value: "healthcare", label: "Healthcare" },
-  { value: "construction", label: "Construction" },
-  { value: "manufacturing", label: "Manufacturing" },
-  { value: "retail", label: "Retail" },
-  { value: "transportation", label: "Transportation" },
-  { value: "hospitality", label: "Hospitality" },
-  { value: "other", label: "Other" },
-];
-
-const PROVINCES = [
-  { value: "ON", label: "Ontario" },
-  { value: "QC", label: "Quebec" },
-  { value: "BC", label: "British Columbia" },
-  { value: "AB", label: "Alberta" },
-  { value: "MB", label: "Manitoba" },
-  { value: "SK", label: "Saskatchewan" },
-  { value: "NS", label: "Nova Scotia" },
-  { value: "NB", label: "New Brunswick" },
-  { value: "PE", label: "Prince Edward Island" },
-  { value: "NL", label: "Newfoundland and Labrador" },
-  { value: "YT", label: "Yukon" },
-  { value: "NT", label: "Northwest Territories" },
-  { value: "NU", label: "Nunavut" },
-];
-
-const SHARING_LEVELS = [
-  { value: "private", label: "Private" },
-  { value: "federation", label: "Federation" },
-  { value: "congress", label: "Congress" },
-  { value: "public", label: "Public" },
-];
-
 interface SearchFilters {
   query: string;
   clauseTypes: string[];
@@ -77,6 +41,39 @@ interface ClauseLibrarySearchProps {
 
 export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: ClauseLibrarySearchProps) {
   const tx = useTranslations('screens.clauseLibrarySearch');
+  const sectorOptions = [
+    { value: "public", label: tx('publicSector') },
+    { value: "private", label: tx('privateSector') },
+    { value: "education", label: tx('education') },
+    { value: "healthcare", label: tx('healthcare') },
+    { value: "construction", label: tx('construction') },
+    { value: "manufacturing", label: tx('manufacturing') },
+    { value: "retail", label: tx('retail') },
+    { value: "transportation", label: tx('transportation') },
+    { value: "hospitality", label: tx('hospitality') },
+    { value: "other", label: tx('other') },
+  ];
+  const provinceOptions = [
+    { value: "ON", label: tx('ontario') },
+    { value: "QC", label: tx('quebec') },
+    { value: "BC", label: tx('britishColumbia') },
+    { value: "AB", label: tx('alberta') },
+    { value: "MB", label: tx('manitoba') },
+    { value: "SK", label: tx('saskatchewan') },
+    { value: "NS", label: tx('novaScotia') },
+    { value: "NB", label: tx('newBrunswick') },
+    { value: "PE", label: tx('princeEdwardIsland') },
+    { value: "NL", label: tx('newfoundlandAndLabrador') },
+    { value: "YT", label: tx('yukon') },
+    { value: "NT", label: tx('northwestTerritories') },
+    { value: "NU", label: tx('nunavut') },
+  ];
+  const sharingLevelOptions = [
+    { value: "private", label: tx('private') },
+    { value: "federation", label: tx('federation') },
+    { value: "congress", label: tx('congress') },
+    { value: "public", label: tx('public') },
+  ];
   const [query, setQuery] = useState(initialQuery);
   const [selectedClauseTypes, setSelectedClauseTypes] = useState<string[]>([]);
   const [selectedSectors, setSelectedSectors] = useState<string[]>([]);
@@ -205,7 +202,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
               <div className="space-y-3">
                 <Label className="text-base font-semibold">{tx('sectors')}</Label>
                 <div className="space-y-2">
-                  {SECTORS.map((sector) => (
+                  {sectorOptions.map((sector) => (
                     <div key={sector.value} className="flex items-center space-x-2">
                       <Checkbox
                         id={`sector-${sector.value}`}
@@ -227,7 +224,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
               <div className="space-y-3">
                 <Label className="text-base font-semibold">{tx('provincesTerritories')}</Label>
                 <div className="grid grid-cols-2 gap-2">
-                  {PROVINCES.map((province) => (
+                  {provinceOptions.map((province) => (
                     <div key={province.value} className="flex items-center space-x-2">
                       <Checkbox
                         id={`province-${province.value}`}
@@ -249,7 +246,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
               <div className="space-y-3">
                 <Label className="text-base font-semibold">{tx('sharingLevel')}</Label>
                 <div className="space-y-2">
-                  {SHARING_LEVELS.map((level) => (
+                  {sharingLevelOptions.map((level) => (
                     <div key={level.value} className="flex items-center space-x-2">
                       <Checkbox
                         id={`level-${level.value}`}
@@ -322,7 +319,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
           ))}
           {selectedSectors.map((sector) => (
             <Badge key={sector} variant="secondary" className="gap-1">
-              {SECTORS.find((s) => s.value === sector)?.label}
+              {sectorOptions.find((s) => s.value === sector)?.label}
               <X
                 className="h-3 w-3 cursor-pointer"
                 onClick={() => toggleSector(sector)}
@@ -331,7 +328,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
           ))}
           {selectedProvinces.map((province) => (
             <Badge key={province} variant="secondary" className="gap-1">
-              {PROVINCES.find((p) => p.value === province)?.label}
+              {provinceOptions.find((p) => p.value === province)?.label}
               <X
                 className="h-3 w-3 cursor-pointer"
                 onClick={() => toggleProvince(province)}
@@ -340,7 +337,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
           ))}
           {selectedSharingLevels.map((level) => (
             <Badge key={level} variant="secondary" className="gap-1">
-              {SHARING_LEVELS.find((l) => l.value === level)?.label}
+              {sharingLevelOptions.find((l) => l.value === level)?.label}
               <X
                 className="h-3 w-3 cursor-pointer"
                 onClick={() => toggleSharingLevel(level)}

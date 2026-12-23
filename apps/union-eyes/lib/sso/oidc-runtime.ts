@@ -1,7 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { and, eq, gt, isNull, sql } from 'drizzle-orm'
-import { createRemoteJWKSet, jwtVerify } from 'jose'
 import {
   prepareExternalProviderAuth, activatePreparedExternalProviderAuth,
   publishPreparedExternalProviderAuth, cancelPreparedExternalProviderAuth,
@@ -15,6 +14,7 @@ import { getActiveSystemDb } from '@/db/system-context-storage'
 import { getActiveTenantDb } from '@/db/tenant-context-storage'
 import { logger } from '@/lib/logger'
 import { discoverOidcIssuer, exchangeOidcToken } from './oidc-transport'
+import { verifyOidcIdentity } from './oidc-identity'
 import { fenceSsoProvider, requireCurrentSsoSessionAuthority, requireCurrentSsoTransaction } from './provider-current'
 import { registerUeSsoSessionAuthority } from './provider-session-authority'
 
@@ -176,17 +176,12 @@ export async function completeOidcSignIn(input: {
     }))
     return { tokens, nonce }
   })
-  const verified = await jwtVerify(tokens.id_token, createRemoteJWKSet(new URL(discovery.jwks_uri)), {
-    issuer: discovery.issuer,
-    audience: oidcClientId,
-    maxTokenAge: '10 minutes',
-  })
-  if (verified.payload.nonce !== nonce || typeof verified.payload.sub !== 'string') throw new Error('OIDC subject or nonce is invalid')
-  const amr = Array.isArray(verified.payload.amr) && verified.payload.amr.every((method): method is string => typeof method === 'string')
-    ? verified.payload.amr : []
+  const identity = await verifyOidcIdentity(tokens.id_token, { discovery, clientId: oidcClientId, nonce })
+  const amr = Array.isArray(identity.amr) && identity.amr.every((method): method is string => typeof method === 'string')
+    ? identity.amr : []
   const requiredGroups = configuration.requireGroups
   if (requiredGroups !== undefined && requiredGroups !== null && (!Array.isArray(requiredGroups)
-      || requiredGroups.some(group => typeof group !== 'string' || !Array.isArray(verified.payload.groups) || !verified.payload.groups.includes(group))))
+      || requiredGroups.some(group => typeof group !== 'string' || !Array.isArray(identity.groups) || !identity.groups.includes(group))))
     throw Error('OIDC identity does not satisfy the adopted group requirement')
   // RFC 8176 method names are case-sensitive. A single OTP or key method is
   // not an assertion that multiple factors were satisfied. No provider-specific
@@ -199,7 +194,7 @@ export async function completeOidcSignIn(input: {
     await withCurrentProvider(claimed, async tx => {
       prepared = await prepareExternalProviderAuth({
         provider: `ue-oidc:${provider.id}`,
-        providerSubject: `${discovery.issuer}|${verified.payload.sub}`,
+        providerSubject: `${discovery.issuer}|${identity.sub}`,
         organizationId: provider.organizationId,
         mfaSatisfied,
         ipAddress: input.ipAddress,

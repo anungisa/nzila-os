@@ -32,14 +32,14 @@ export function AIBanner({
 
   const contextLabel =
     context === "summary"
-      ? "Continuity intelligence summary"
+      ? tx('continuityIntelligenceSummary')
       : context === "recommendation"
-        ? "Organizational continuity guidance"
+        ? tx('organizationalContinuityGuidance')
         : context === "analysis"
-          ? "Governance-safe analysis"
+          ? tx('governanceSafeAnalysis')
           : context === "prediction"
-            ? "Continuity trend reading"
-            : "Organizational intelligence output";
+            ? tx('continuityTrendReading')
+            : tx('organizationalIntelligenceOutput');
 
   const baseClasses =
     "flex items-start gap-3 rounded-md border px-4 py-3 text-sm";

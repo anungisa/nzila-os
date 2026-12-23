@@ -120,13 +120,13 @@ export function OrganizationAnalytics({
       },
       (failure: unknown) => {
         logger.error("Failed to load the organization analytics", failure);
-        if (!cancelled) setLoaded({ key, state: { status: "failed", message: failure instanceof Error ? failure.message : "The analytics could not be loaded." } });
+        if (!cancelled) setLoaded({ key, state: { status: "failed", message: failure instanceof Error ? failure.message : tx('theAnalyticsCouldNotBe') } });
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [organizationId, key]);
+  }, [organizationId, key, tx]);
 
   useEffect(() => load(), [load]);
 
@@ -158,9 +158,7 @@ export function OrganizationAnalytics({
 
   const { analytics } = state;
   const { suppression } = analytics;
-  const withheld: string[] = [];
-  if (suppression.members) withheld.push("member");
-  if (suppression.claims) withheld.push("claims");
+  const withheld = suppression.members && suppression.claims ? tx('memberAndClaims') : suppression.members ? tx('member') : suppression.claims ? tx('claims2') : null;
 
   return (
     <div className={cn("space-y-6", className)}>
@@ -171,8 +169,8 @@ export function OrganizationAnalytics({
           {analytics.organizationType !== null && `${analytics.organizationType.charAt(0).toUpperCase()}${analytics.organizationType.slice(1)} `}{tx('analytics')}</p>
       </div>
 
-      {withheld.length > 0 && (
-        <p role="note" className="text-sm text-muted-foreground border rounded-md p-3">{tx('theWithheldFiguresAreNotShown', { withheld: withheld.join(" and "), minimumGroupSize: suppression.minimumGroupSize })}</p>
+      {withheld !== null && (
+        <p role="note" className="text-sm text-muted-foreground border rounded-md p-3">{tx('theWithheldFiguresAreNotShown', { withheld, minimumGroupSize: suppression.minimumGroupSize })}</p>
       )}
 
       {/* Key Metrics Cards */}
@@ -195,7 +193,7 @@ export function OrganizationAnalytics({
 
         <MetricCard
           title={tx('resolutionTime')}
-          value={analytics.avgResolutionDays === null ? UNKNOWN : `${analytics.avgResolutionDays} days`}
+          value={analytics.avgResolutionDays === null ? UNKNOWN : tx('daysDays', { days: analytics.avgResolutionDays })}
           icon={<Activity className="w-4 h-4" />}
           description={analytics.avgResolutionDays === null && !suppression.claims ? tx('noClaimHasBeenResolvedYet') : tx('averageResolutionTime')}
         />
@@ -297,7 +295,7 @@ export function OrganizationAnalytics({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-sm">{tx('avgResolution')}</span>
-                    <Badge variant="outline">{analytics.avgResolutionDays === null ? UNKNOWN : `${analytics.avgResolutionDays} days`}</Badge>
+                    <Badge variant="outline">{analytics.avgResolutionDays === null ? UNKNOWN : tx('daysDays', { days: analytics.avgResolutionDays })}</Badge>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-sm">{tx('resolutionRate')}</span>

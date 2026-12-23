@@ -79,15 +79,15 @@ export default function ExecutiveDashboard({ userRole }: ExecutiveDashboardProps
 
   const { metrics, goals } = state;
   const cards: Array<{ title: string; value: string; description: string }> = [
-    { title: "Active members", value: metrics.totalMembers.toLocaleString(), description: "Members not marked inactive, archived, deleted or disabled" },
-    { title: "Open grievances", value: metrics.activeGrievances.toLocaleString(), description: "Aggregate count; case details are not shown here" },
-    { title: "Grievance resolution rate", value: `${metrics.grievanceResolutionRate}%`, description: "Resolved share of grievances filed in the current window" },
-    { title: "At-risk strategic goals", value: metrics.atRiskStrategicGoals.toLocaleString(), description: "Goals marked at-risk or delayed. This is not an approval queue" },
-    { title: "Grievance meetings, next 30 days", value: metrics.grievanceMeetingsNext30Days.toLocaleString(), description: "Case meetings only; governance meetings are not counted" },
+    { title: tx('activeMembers'), value: metrics.totalMembers.toLocaleString(), description: tx('membersNotMarkedInactiveArchived') },
+    { title: tx('openGrievances'), value: metrics.activeGrievances.toLocaleString(), description: tx('aggregateCountCaseDetailsAre') },
+    { title: tx('grievanceResolutionRate'), value: `${metrics.grievanceResolutionRate}%`, description: tx('resolvedShareOfGrievancesFiled') },
+    { title: tx('atRiskStrategicGoals'), value: metrics.atRiskStrategicGoals.toLocaleString(), description: tx('goalsMarkedAtRiskOr') },
+    { title: tx('grievanceMeetingsNext30Days'), value: metrics.grievanceMeetingsNext30Days.toLocaleString(), description: tx('caseMeetingsOnlyGovernanceMeetings') },
     {
-      title: "Dues remittances this month",
-      value: `${money(metrics.duesRemittances.receivedAmount, metrics.duesRemittances.currency)} of ${money(metrics.duesRemittances.expectedAmount, metrics.duesRemittances.currency)} expected`,
-      description: "Employer remittances received. This is not a budget or expenditure",
+      title: tx('duesRemittancesThisMonth'),
+      value: tx('receivedOfExpectedExpected', { received: money(metrics.duesRemittances.receivedAmount, metrics.duesRemittances.currency), expected: money(metrics.duesRemittances.expectedAmount, metrics.duesRemittances.currency) }),
+      description: tx('employerRemittancesReceivedThisIs'),
     },
   ];
 
@@ -96,7 +96,7 @@ export default function ExecutiveDashboard({ userRole }: ExecutiveDashboardProps
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold tracking-tight">{tx('executiveIndicators')}</h2>
-          <p className="text-muted-foreground mt-1">{tx('organizationScopedAggregates')}{metrics.provenance?.generatedAt ? `, generated ${metrics.provenance.generatedAt}` : ""}
+          <p className="text-muted-foreground mt-1">{tx('organizationScopedAggregates')}{metrics.provenance?.generatedAt ? tx('generatedGeneratedat', { generatedAt: metrics.provenance.generatedAt }) : ""}
           </p>
         </div>
         <Badge variant="outline" className="text-sm">{userRole.replace(/_/g, " ").toUpperCase()}</Badge>

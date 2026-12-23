@@ -16,11 +16,14 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = {
-  title: 'Field Operations — UnionEyes',
-  description:
-    'Pilot operator cadence, continuity posture, and onboarding pacing.',
-};
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const tx = await getTranslations({ locale, namespace: 'screens.fieldOperationsPage' });
+  return {
+    title: tx('metaTitle'),
+    description: tx('metaDescription'),
+  };
+}
 
 function fmt(iso: string | null | undefined): string {
   if (!iso) return '—';

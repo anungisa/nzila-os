@@ -70,7 +70,7 @@ export function IntelligenceShell({ userRole }: IntelligenceShellProps) {
           className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline mt-1"
         >
           <BookOpen size={12} />{' '}{tx('supportingReferencesInOrganizationalMemory')}</Link>
-        <ActionHint hintKey="intelligence-first" text="Focus on the top signals and recommended actions" />
+        <ActionHint hintKey="intelligence-first" text={tx('focusOnTheTopSignals')} />
       </div>
 
       <Tabs defaultValue={defaultTab} className="w-full">

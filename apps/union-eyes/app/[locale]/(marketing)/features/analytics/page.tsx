@@ -36,58 +36,13 @@ import { buildLocaleAlternates } from '@/lib/marketing-seo';
 
 export async function generateMetadata({params}: {params: Promise<{locale: string}>}) {
   const {locale} = await params;
+  const tx = await getTranslations({ locale, namespace: 'screens.analyticsPage' });
   return {
-    title: 'Outcomes | UnionEyes',
-    description:
-      'Track resolutions, follow-through, and reporting so union leadership can see what representation delivered.',
+    title: tx('metaTitle'),
+    description: tx('metaDescription'),
     alternates: buildLocaleAlternates(locale, '/features/analytics'),
   };
 }
-
-const features = [
-  {
-    icon: BarChart3,
-    title: 'Resolution tracking',
-    description:
-      'Capture how matters close and what was secured.',
-  },
-  {
-    icon: TrendingUp,
-    title: 'Pattern reporting',
-    description:
-      'See repeat issues across employers, locals, categories, or representatives so leadership can act on trends.',
-  },
-  {
-    icon: DollarSign,
-    title: 'Commitment visibility',
-    description:
-      'Track monetary commitments, remediation steps, and other concrete outcomes.',
-  },
-  {
-    icon: PieChart,
-    title: 'Outcome categories that mean something',
-    description:
-      'Separate withdrawn, settled, escalated, remedied, and unresolved matters so reporting reflects reality.',
-  },
-  {
-    icon: Share2,
-    title: 'Follow-through across teams',
-    description:
-      'Outcomes stay visible to the people who must complete next actions after case work is done.',
-  },
-  {
-    icon: Calendar,
-    title: 'Post-resolution deadlines',
-    description:
-      'Surface deadlines tied to commitments and settlements so outcomes do not disappear once the meeting ends.',
-  },
-  {
-    icon: Download,
-    title: 'Leadership-ready exports',
-    description:
-      'Share structured reporting with officers and executives who need a clear picture of results.',
-  },
-];
 
 export default async function LocaleAnalyticsPage({
   params,
@@ -95,6 +50,50 @@ export default async function LocaleAnalyticsPage({
   params: Promise<{ locale: string }>;
 }) {
   const tx = await getTranslations('screens.analyticsPage');
+  const features = [
+    {
+      icon: BarChart3,
+      title: tx('resolutionTracking'),
+      description:
+        tx('captureHowMattersCloseAnd'),
+    },
+    {
+      icon: TrendingUp,
+      title: tx('patternReporting'),
+      description:
+        tx('seeRepeatIssuesAcrossEmployers'),
+    },
+    {
+      icon: DollarSign,
+      title: tx('commitmentVisibility'),
+      description:
+        tx('trackMonetaryCommitmentsRemediationSteps'),
+    },
+    {
+      icon: PieChart,
+      title: tx('outcomeCategoriesThatMeanSomething'),
+      description:
+        tx('separateWithdrawnSettledEscalatedRemedied'),
+    },
+    {
+      icon: Share2,
+      title: tx('followThroughAcrossTeams'),
+      description:
+        tx('outcomesStayVisibleToThe'),
+    },
+    {
+      icon: Calendar,
+      title: tx('postResolutionDeadlines'),
+      description:
+        tx('surfaceDeadlinesTiedToCommitments'),
+    },
+    {
+      icon: Download,
+      title: tx('leadershipReadyExports'),
+      description:
+        tx('shareStructuredReportingWithOfficers'),
+    },
+  ];
   const { locale } = await params;
   const briefingCta = locale === 'fr-CA' ? 'Faire le bilan' : 'Start a review';
 

@@ -33,26 +33,25 @@ export interface StatusLabels {
   loadError: string;
 }
 
-const defaultStatusLabels: StatusLabels = {
-  systemStatus: "System Status",
-  statusDescription: "Current operational status of all services",
-  allOperational: "No Degradation Reported",
-  someDegraded: "Degraded Performance",
-  systemIssues: "System Issues",
-  systemInformation: "System Information",
-  uptime: "Uptime",
-  version: "Version",
-  timestamp: "Timestamp",
-  services: "Services",
-  monitored: "monitored",
-  responseTime: "Response Time:",
-  statusLabel: "Status:",
-  lastChecked: "Last Checked:",
-  loadError: "Failed to load system status",
-};
-
 export function StatusPage({ labels: labelsProp }: { labels?: StatusLabels } = {}) {
   const tx = useTranslations('screens.statusPage');
+  const defaultStatusLabels: StatusLabels = {
+    systemStatus: tx('systemStatus'),
+    statusDescription: tx('currentOperationalStatusOfAll'),
+    allOperational: tx('noDegradationReported'),
+    someDegraded: tx('degradedPerformance'),
+    systemIssues: tx('systemIssues'),
+    systemInformation: tx('systemInformation'),
+    uptime: tx('uptime'),
+    version: tx('version'),
+    timestamp: tx('timestamp'),
+    services: tx('services'),
+    monitored: tx('monitored'),
+    responseTime: tx('responseTime'),
+    statusLabel: tx('status'),
+    lastChecked: tx('lastChecked'),
+    loadError: tx('failedToLoadSystemStatus'),
+  };
   const l = labelsProp ?? defaultStatusLabels;
   const [status, setStatus] = useState<SystemStatus | null>(null);
   const [loading, setLoading] = useState(true);

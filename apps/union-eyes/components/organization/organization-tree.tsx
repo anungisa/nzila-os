@@ -40,16 +40,6 @@ interface OrganizationTreeProps {
   className?: string;
 }
 
-const typeConfig: Record<string, { label: string; icon: React.ReactElement; color: string }> = {
-  platform: { label: "Platform", icon: <Layers className="w-4 h-4" />, color: "text-rose-600" },
-  congress: { label: "Congress", icon: <Globe className="w-4 h-4" />, color: "text-blue-600" },
-  federation: { label: "Federation", icon: <Network className="w-4 h-4" />, color: "text-purple-600" },
-  union: { label: "Union", icon: <Building2 className="w-4 h-4" />, color: "text-green-600" },
-  local: { label: "Local", icon: <Users className="w-4 h-4" />, color: "text-orange-600" },
-  region: { label: "Region", icon: <MapPin className="w-4 h-4" />, color: "text-teal-600" },
-  district: { label: "District", icon: <GitBranch className="w-4 h-4" />, color: "text-indigo-600" }
-};
-
 const fallbackConfig = { icon: <Building2 className="w-4 h-4" />, color: "text-muted-foreground" };
 
 function toRow(raw: unknown): { node: OrganizationTreeNode; parentId: string | null } {
@@ -122,13 +112,13 @@ export function OrganizationTree({
       },
       (failure: unknown) => {
         logger.error("Failed to load the organization tree", failure);
-        if (!cancelled) setLoaded({ attempt, state: { status: "failed", message: failure instanceof Error ? failure.message : "The organization tree could not be loaded." } });
+        if (!cancelled) setLoaded({ attempt, state: { status: "failed", message: failure instanceof Error ? failure.message : tx('theOrganizationTreeCouldNot') } });
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [attempt]);
+  }, [attempt, tx]);
 
   const state: TreeState = loaded !== null && loaded.attempt === attempt ? loaded.state : { status: "loading" };
 
@@ -210,6 +200,15 @@ interface TreeNodeProps {
 
 function TreeNode({ node, depth, maxDepth, expanded, onToggle, onSelect, selectedId, showMemberCount }: TreeNodeProps) {
   const tx = useTranslations('screens.organizationTree2');
+  const typeConfig: Record<string, { label: string; icon: React.ReactElement; color: string }> = {
+    platform: { label: tx('platform'), icon: <Layers className="w-4 h-4" />, color: "text-rose-600" },
+    congress: { label: tx('congress'), icon: <Globe className="w-4 h-4" />, color: "text-blue-600" },
+    federation: { label: tx('federation'), icon: <Network className="w-4 h-4" />, color: "text-purple-600" },
+    union: { label: tx('union'), icon: <Building2 className="w-4 h-4" />, color: "text-green-600" },
+    local: { label: tx('local'), icon: <Users className="w-4 h-4" />, color: "text-orange-600" },
+    region: { label: tx('region'), icon: <MapPin className="w-4 h-4" />, color: "text-teal-600" },
+    district: { label: tx('district'), icon: <GitBranch className="w-4 h-4" />, color: "text-indigo-600" }
+  };
   const childCount = node.children.length;
   const isExpanded = expanded.has(node.id);
   const isSelected = selectedId === node.id;
@@ -250,7 +249,7 @@ function TreeNode({ node, depth, maxDepth, expanded, onToggle, onSelect, selecte
         {canExpand ? (
           <button
             type="button"
-            aria-label={`${isExpanded ? "Collapse" : "Expand"} ${node.name}`}
+            aria-label={isExpanded ? tx('collapseName', { name: node.name }) : tx('expandName', { name: node.name })}
             onClick={() => onToggle(node.id)}
             className="p-0.5 hover:bg-accent-foreground/10 rounded"
           >
@@ -281,7 +280,7 @@ function TreeNode({ node, depth, maxDepth, expanded, onToggle, onSelect, selecte
 
         {childCount > 0 && (
           <Badge variant="outline" className="text-xs">
-            {childCount} {childCount === 1 ? "child" : "children"}
+            {tx('childOrganizations', { count: childCount })}
           </Badge>
         )}
       </div>

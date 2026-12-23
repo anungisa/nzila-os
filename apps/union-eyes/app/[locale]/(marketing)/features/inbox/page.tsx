@@ -34,10 +34,10 @@ import { buildLocaleAlternates } from '@/lib/marketing-seo';
 
 export async function generateMetadata({params}: {params: Promise<{locale: string}>}) {
   const {locale} = await params;
+  const tx = await getTranslations({ locale, namespace: 'screens.inboxPage' });
   return {
-    title: 'Inbox | UnionEyes',
-    description:
-      'Inbox is the union representative signal hub for intake, follow-up requests, and time-sensitive representation work.',
+    title: tx('metaTitle'),
+    description: tx('metaDescription'),
     alternates: buildLocaleAlternates(locale, '/features/inbox'),
   };
 }

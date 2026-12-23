@@ -65,11 +65,11 @@ export function FileUpload({
 
 
   const formatFileSize = (bytes: number): string => {
-    if (bytes === 0) return '0 Bytes';
+    if (bytes === 0) return tx('sizeBytes', { size: '0' });
     const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+    const size = String(Math.round(bytes / Math.pow(k, i) * 100) / 100);
+    return [tx('sizeBytes', { size }), tx('sizeKb', { size }), tx('sizeMb', { size }), tx('sizeGb', { size })][i];
   };
 
   const getFileIcon = (fileType: string) => {
@@ -110,7 +110,7 @@ export function FileUpload({
       if (!scope.active || scope !== currentScope.current || operation.signal.aborted) return;
       toast({
         title: tx('uploadFailed'),
-        description: failureText(error, 'Failed to upload file'),
+        description: failureText(error, tx('failedToUploadFile')),
         variant: 'destructive',
       });
     } finally {
@@ -124,16 +124,16 @@ export function FileUpload({
     try {
       const result = attachment.documentId ? await requestAuthorizedDownload(attachment.documentId) : { downloadUrl: attachment.url };
       if (!scope.active || scope !== currentScope.current) return;
-      if (!result.downloadUrl) throw new Error('The file could not be opened.');
+      if (!result.downloadUrl) throw new Error(tx('theFileCouldNotBe'));
       // A governed document opens only through the application's own audited, actor-bound byte route; never a storage address.
       const target = new URL(result.downloadUrl, window.location.origin);
       const governed = attachment.documentId
         ? target.origin === window.location.origin && !target.username && !target.password
           && target.pathname.startsWith(`/api/documents/${attachment.documentId}/`)
         : target.protocol === 'https:';
-      if (!governed) throw new Error('The file link is unavailable.');
+      if (!governed) throw new Error(tx('theFileLinkIsUnavailable'));
       window.open(attachment.documentId ? `${target.pathname}${target.search}` : target.href, '_blank', 'noopener,noreferrer');
-    } catch (error) { if (scope.active && scope === currentScope.current) toast({ title: tx('fileUnavailable'), description: failureText(error, 'The file could not be opened.'), variant: 'destructive' }); }
+    } catch (error) { if (scope.active && scope === currentScope.current) toast({ title: tx('fileUnavailable'), description: failureText(error, tx('theFileCouldNotBe')), variant: 'destructive' }); }
   };
 
   const handleDelete = async (attachment: AttachmentMetadata) => {
@@ -147,7 +147,7 @@ export function FileUpload({
       const data = await response.json().catch(() => null);
 
       if (!response.ok) {
-        throw new Error(apiErrorMessageFor(response.status, data, 'Delete failed'));
+        throw new Error(apiErrorMessageFor(response.status, data, tx('deleteFailed')));
       }
 
       if (!scope.active || scope !== currentScope.current) return;
@@ -163,7 +163,7 @@ export function FileUpload({
       if (!scope.active || scope !== currentScope.current) return;
       toast({
         title: tx('deleteFailed'),
-        description: failureText(error, 'Failed to delete file'),
+        description: failureText(error, tx('failedToDeleteFile')),
         variant: 'destructive',
       });
     }

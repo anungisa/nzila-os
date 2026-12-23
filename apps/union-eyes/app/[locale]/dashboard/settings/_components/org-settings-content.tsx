@@ -121,7 +121,7 @@ export default function OrgSettingsContent() {
       // withApi's envelope: { success, data: { organization, notEnforced } }. No organization selected is { organization: null }.
       const data = isRecord(json) && isRecord(json.data) ? json.data : null;
       if (data === null) throw new ApiShapeError('no data');
-      if (data.organization === null) throw new Error('No organization is selected, so there are no settings to show.');
+      if (data.organization === null) throw new Error(tx('noOrganizationIsSelectedSo'));
       if (!isRecord(data.organization)) throw new ApiShapeError('no organization');
       setNotEnforced(entriesOf(data.notEnforced));
       const org = data.organization;
@@ -294,7 +294,7 @@ export default function OrgSettingsContent() {
       const json: unknown = await res.json();
       const data = isRecord(json) && isRecord(json.data) ? json.data : null;
       if (data === null || data.updated !== true) {
-        throw new Error(isRecord(data) && typeof data.message === 'string' ? data.message : 'The server did not confirm that the settings were saved.');
+        throw new Error(isRecord(data) && typeof data.message === 'string' ? data.message : tx('theServerDidNotConfirm'));
       }
       // A successful write does not imply these settings are enforced by the platform.
       setNotEnforced(entriesOf(data.notEnforced));

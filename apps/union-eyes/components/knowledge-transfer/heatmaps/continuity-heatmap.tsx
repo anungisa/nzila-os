@@ -38,23 +38,7 @@ interface HeatmapCell {
 }
 
 const ROLES = ['member', 'steward', 'chief_steward', 'officer', 'admin'];
-const ROLE_LABELS: Record<string, string> = {
-  member: 'Member',
-  steward: 'Steward',
-  chief_steward: 'Chief Steward',
-  officer: 'Officer',
-  admin: 'Admin',
-};
-
 const CATEGORIES = ['system', 'vendor', 'governance', 'compliance', 'operational'];
-const CATEGORY_LABELS: Record<string, string> = {
-  system: 'Systems',
-  vendor: 'Vendors',
-  governance: 'Governance',
-  compliance: 'Compliance',
-  operational: 'Operations',
-};
-
 function cellRisk(coverageCount: number, isSingleSourceDomains: number): HeatmapCell['riskLevel'] {
   if (coverageCount === 0) return 'none';
   if (isSingleSourceDomains > 3) return 'critical';
@@ -87,6 +71,20 @@ interface TooltipState {
 
 export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
   const tx = useTranslations('screens.continuityHeatmap');
+  const roleLabels: Record<string, string> = {
+    member: tx('member'),
+    steward: tx('steward'),
+    chief_steward: tx('chiefSteward'),
+    officer: tx('officer'),
+    admin: tx('admin'),
+  };
+  const categoryLabels: Record<string, string> = {
+    system: tx('systems'),
+    vendor: tx('vendors'),
+    governance: tx('governance'),
+    compliance: tx('compliance'),
+    operational: tx('operations'),
+  };
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
 
   const cells = useMemo<HeatmapCell[]>(() => {
@@ -128,7 +126,7 @@ export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
               <th className="text-left text-xs text-muted-foreground font-medium pb-1 pr-3 whitespace-nowrap">{tx('roleDomain')}</th>
               {CATEGORIES.map((cat) => (
                 <th key={cat} className="text-center text-xs text-muted-foreground font-medium pb-1 whitespace-nowrap">
-                  {CATEGORY_LABELS[cat]}
+                  {categoryLabels[cat]}
                 </th>
               ))}
             </tr>
@@ -137,7 +135,7 @@ export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
             {ROLES.map((role) => (
               <tr key={role}>
                 <td className="text-xs text-slate-600 font-medium pr-3 whitespace-nowrap py-0.5">
-                  {ROLE_LABELS[role]}
+                  {roleLabels[role]}
                 </td>
                 {CATEGORIES.map((cat) => {
                   const cell = getCell(role, cat);
@@ -175,7 +173,7 @@ export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
           style={{ left: tooltip.x, top: tooltip.y + 6 }}
         >
           <p className="font-semibold text-slate-800 mb-1">
-            {ROLE_LABELS[tooltip.cell.role]} × {CATEGORY_LABELS[tooltip.cell.category]}
+            {roleLabels[tooltip.cell.role]} × {categoryLabels[tooltip.cell.category]}
           </p>
           <p className="text-muted-foreground mb-1">
             {tx('coveragecountDomainCoveragecountCovered', { coverageCount: tooltip.cell.coverageCount })}</p>
@@ -195,11 +193,11 @@ export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
       <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
         <span className="font-medium text-slate-600">{tx('coverage')}</span>
         {[
-          { key: 'none', label: 'Not covered' },
-          { key: 'low', label: 'Well covered' },
-          { key: 'medium', label: 'Limited' },
-          { key: 'high', label: 'Concentrated' },
-          { key: 'critical', label: 'Single-source' },
+          { key: 'none', label: tx('notCovered') },
+          { key: 'low', label: tx('wellCovered') },
+          { key: 'medium', label: tx('limited') },
+          { key: 'high', label: tx('concentrated') },
+          { key: 'critical', label: tx('singleSource') },
         ].map(({ key, label }) => (
           <div key={key} className="flex items-center gap-1">
             <span className={`inline-block w-3 h-3 rounded ${RISK_DOTS[key] ?? 'bg-slate-200'}`} />

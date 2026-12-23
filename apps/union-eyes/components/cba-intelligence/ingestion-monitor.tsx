@@ -72,15 +72,6 @@ interface JobPage {
 // Helpers
 // ---------------------------------------------------------------------------
 
-const STATUS_CONFIG: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; icon: typeof CheckCircle2 }> = {
-  pending: { label: "Pending", variant: "outline", icon: Clock },
-  running: { label: "Running", variant: "secondary", icon: Loader2 },
-  completed: { label: "Completed", variant: "default", icon: CheckCircle2 },
-  partial: { label: "Partial", variant: "secondary", icon: AlertTriangle },
-  failed: { label: "Failed", variant: "destructive", icon: XCircle },
-  cancelled: { label: "Cancelled", variant: "outline", icon: XCircle },
-};
-
 function formatDuration(start: string | null, end: string | null): string {
   if (!start) return "—";
   const s = new Date(start).getTime();
@@ -106,6 +97,14 @@ function formatTime(dateStr: string | null, locale: string): string {
 
 export function IngestionMonitor() {
   const tx = useTranslations('screens.ingestionMonitor');
+  const statusConfig: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; icon: typeof CheckCircle2 }> = {
+    pending: { label: tx('pending'), variant: "outline", icon: Clock },
+    running: { label: tx('running'), variant: "secondary", icon: Loader2 },
+    completed: { label: tx('completed'), variant: "default", icon: CheckCircle2 },
+    partial: { label: tx('partial'), variant: "secondary", icon: AlertTriangle },
+    failed: { label: tx('failed'), variant: "destructive", icon: XCircle },
+    cancelled: { label: tx('cancelled'), variant: "outline", icon: XCircle },
+  };
   const locale = useLocale();
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [page, setPage] = useState(1);
@@ -119,7 +118,7 @@ export function IngestionMonitor() {
     queryFn: async () => {
       const response = await fetch(`/api/cba-intelligence/ingestion?${queryParams}`);
       const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(apiErrorMessageFor(response.status, body, "Failed to load ingestion jobs"));
+      if (!response.ok) throw new Error(apiErrorMessageFor(response.status, body, tx('failedToLoadIngestionJobs')));
       const jobs: JobPage = envelopeData(body) as unknown as JobPage;
       if (!Array.isArray(jobs.items)) throw new ApiShapeError("no ingestion jobs");
       return jobs;
@@ -211,7 +210,7 @@ export function IngestionMonitor() {
               ) : error ? (
                 <TableRow>
                   <TableCell colSpan={7} role="alert" className="text-center py-8 text-red-500">
-                    {failureText(error, "Failed to load ingestion jobs")}
+                    {failureText(error, tx('failedToLoadIngestionJobs'))}
                   </TableCell>
                 </TableRow>
               ) : items.length === 0 ? (
@@ -220,7 +219,7 @@ export function IngestionMonitor() {
                 </TableRow>
               ) : (
                 items.map((job) => {
-                  const status = STATUS_CONFIG[job.status] ?? STATUS_CONFIG.pending;
+                  const status = statusConfig[job.status] ?? statusConfig.pending;
                   const StatusIcon = status.icon;
                   const totalDocs =
                     job.documentsNew + job.documentsUpdated + job.documentsUnchanged;

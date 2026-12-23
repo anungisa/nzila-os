@@ -52,7 +52,7 @@ export default function AuthPageLayout({
   // A sign-in page loads nothing from a third party: the hero is the app's own illustration, so the page works offline and in
   // locked-down deployments, and no outside host sees who opens the login screen.
   heroImage = '/images/hero/hero-teamwork.svg',
-  heroAlt = 'Illustration of a team working together — representing organized labor collaboration',
+  heroAlt,
   isSignUp: _isSignUp = false,
 }: AuthPageLayoutProps) {
   const tx = useTranslations('screens.authPageLayout');
@@ -75,7 +75,7 @@ export default function AuthPageLayout({
         {/* Background image */}
         <Image
           src={heroImage}
-          alt={heroAlt}
+          alt={heroAlt ?? tx('illustrationOfATeamWorking')}
           fill
           priority
           unoptimized={heroImage.endsWith('.svg')}
@@ -155,7 +155,7 @@ export default function AuthPageLayout({
           <Link href="/" className="inline-flex items-center gap-3">
             <Image
               src="/UnionEyes-LO-FF.png"
-              alt={`${appName} logo`}
+              alt={tx('appnameLogo', { appName })}
               width={144}
               height={44}
               className="h-8 w-auto object-contain"

@@ -72,22 +72,8 @@ interface SourcePage {
 // Helpers
 // ---------------------------------------------------------------------------
 
-const HEALTH_CONFIG: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; icon: typeof CheckCircle2 }> = {
-  healthy: { label: "Healthy", variant: "default", icon: CheckCircle2 },
-  degraded: { label: "Degraded", variant: "secondary", icon: AlertTriangle },
-  unreachable: { label: "Unreachable", variant: "destructive", icon: XCircle },
-  unknown: { label: "Unknown", variant: "outline", icon: HelpCircle },
-};
-
-const TRUST_LABELS: Record<string, string> = {
-  official: "Official",
-  authoritative: "Authoritative",
-  curated: "Curated",
-  unverified: "Unverified",
-};
-
-function formatDate(dateStr: string | null, locale: string): string {
-  if (!dateStr) return "Never";
+function formatDate(dateStr: string | null, locale: string): string | null {
+  if (!dateStr) return null;
   return new Date(dateStr).toLocaleDateString(locale, {
     year: "numeric",
     month: "short",
@@ -103,6 +89,18 @@ function formatDate(dateStr: string | null, locale: string): string {
 
 export function SourceRegistryTable() {
   const tx = useTranslations('screens.sourceRegistryTable');
+  const healthConfig: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; icon: typeof CheckCircle2 }> = {
+    healthy: { label: tx('healthy'), variant: "default", icon: CheckCircle2 },
+    degraded: { label: tx('degraded'), variant: "secondary", icon: AlertTriangle },
+    unreachable: { label: tx('unreachable'), variant: "destructive", icon: XCircle },
+    unknown: { label: tx('unknown'), variant: "outline", icon: HelpCircle },
+  };
+  const trustLabels: Record<string, string> = {
+    official: tx('official'),
+    authoritative: tx('authoritative'),
+    curated: tx('curated'),
+    unverified: tx('unverified'),
+  };
   const locale = useLocale();
   const [page, setPage] = useState(1);
   const [sourceTypeFilter, setSourceTypeFilter] = useState<string>("all");
@@ -119,7 +117,7 @@ export function SourceRegistryTable() {
     queryFn: async () => {
       const response = await fetch(`/api/cba-intelligence/sources?${queryParams}`);
       const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(apiErrorMessageFor(response.status, body, "Failed to load sources"));
+      if (!response.ok) throw new Error(apiErrorMessageFor(response.status, body, tx('failedToLoadSources')));
       const sources: SourcePage = envelopeData(body) as unknown as SourcePage;
       if (!Array.isArray(sources.items)) throw new ApiShapeError("no sources");
       return sources;
@@ -213,7 +211,7 @@ export function SourceRegistryTable() {
               ) : error ? (
                 <TableRow>
                   <TableCell colSpan={8} role="alert" className="text-center py-8 text-red-500">
-                    {failureText(error, "Failed to load sources")}
+                    {failureText(error, tx('failedToLoadSources'))}
                   </TableCell>
                 </TableRow>
               ) : filtered.length === 0 ? (
@@ -222,7 +220,7 @@ export function SourceRegistryTable() {
                 </TableRow>
               ) : (
                 filtered.map((source) => {
-                  const health = HEALTH_CONFIG[source.healthStatus] ?? HEALTH_CONFIG.unknown;
+                  const health = healthConfig[source.healthStatus] ?? healthConfig.unknown;
                   const HealthIcon = health.icon;
                   return (
                     <TableRow key={source.id}>
@@ -241,7 +239,7 @@ export function SourceRegistryTable() {
                       </TableCell>
                       <TableCell>
                         <span className="text-sm">
-                          {TRUST_LABELS[source.trustTier] ?? source.trustTier}
+                          {trustLabels[source.trustTier] ?? source.trustTier}
                         </span>
                       </TableCell>
                       <TableCell>
@@ -251,7 +249,7 @@ export function SourceRegistryTable() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-sm">
-                        {formatDate(source.lastSuccessAt, locale)}
+                        {formatDate(source.lastSuccessAt, locale) ?? tx('never')}
                       </TableCell>
                       <TableCell>
                         {source.consecutiveFailures > 0 ? (

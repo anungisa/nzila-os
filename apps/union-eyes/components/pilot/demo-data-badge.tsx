@@ -80,11 +80,11 @@ export function DemoDataBadge({
       {isActive && dataset && (
         <div className="grid grid-cols-5 gap-2 text-center">
           {[
-            { label: "Members", count: dataset.members },
-            { label: "Employers", count: dataset.employers },
-            { label: "Grievances", count: dataset.grievances },
-            { label: "Timelines", count: dataset.timelines },
-            { label: "Resolutions", count: dataset.resolutions },
+            { label: tx('members'), count: dataset.members },
+            { label: tx('employers'), count: dataset.employers },
+            { label: tx('grievances'), count: dataset.grievances },
+            { label: tx('timelines'), count: dataset.timelines },
+            { label: tx('resolutions'), count: dataset.resolutions },
           ].map((item) => (
             <div key={item.label} className="p-2 rounded-md border">
               <span className="block text-lg font-bold">{item.count}</span>

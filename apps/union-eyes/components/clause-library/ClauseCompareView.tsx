@@ -63,24 +63,6 @@ interface ClauseCompareViewProps {
   onNotesChange?: (notes: string) => void;
 }
 
-const CLAUSE_TYPE_LABELS: Record<string, string> = {
-  wages: "Wages",
-  benefits: "Benefits",
-  hours_of_work: "Hours",
-  overtime: "Overtime",
-  vacation: "Vacation",
-  sick_leave: "Sick Leave",
-  grievance_procedure: "Grievance",
-  discipline: "Discipline",
-  seniority: "Seniority",
-  health_safety: "H&S",
-  job_security: "Job Security",
-  pension: "Pension",
-  other: "Other",
-};
-
-const ANONYMIZED_SOURCE = "Anonymized";
-
 export function ClauseCompareView({
   clauses,
   analysis,
@@ -90,6 +72,21 @@ export function ClauseCompareView({
   onNotesChange,
 }: ClauseCompareViewProps) {
   const tx = useTranslations('screens.clauseCompareView');
+  const clauseTypeLabels: Record<string, string> = {
+    wages: tx('wages'),
+    benefits: tx('benefits'),
+    hours_of_work: tx('hours'),
+    overtime: tx('overtime'),
+    vacation: tx('vacation'),
+    sick_leave: tx('sickLeave'),
+    grievance_procedure: tx('grievance'),
+    discipline: tx('discipline'),
+    seniority: tx('seniority'),
+    health_safety: tx('hS'),
+    job_security: tx('jobSecurity'),
+    pension: tx('pension'),
+    other: tx('other'),
+  };
   const [scrollPosition, setScrollPosition] = useState(0);
   const maxScroll = Math.max(0, clauses.length - 2);
 
@@ -271,7 +268,7 @@ export function ClauseCompareView({
                   </CardTitle>
                   <div className="flex flex-wrap gap-2">
                     <Badge variant="outline">
-                      {CLAUSE_TYPE_LABELS[clause.clauseType] || clause.clauseType}
+                      {clauseTypeLabels[clause.clauseType] || clause.clauseType}
                     </Badge>
                     <Badge variant="secondary">{clause.sharingLevel}</Badge>
                   </div>
@@ -282,7 +279,7 @@ export function ClauseCompareView({
                 {/* Organization */}
                 <div>
                   <div className="text-xs font-medium text-muted-foreground mb-1">{tx('organization')}</div>
-                  <div className="text-sm">{clause.sourceOrganization?.organizationName ?? ANONYMIZED_SOURCE}</div>
+                  <div className="text-sm">{clause.sourceOrganization?.organizationName ?? tx('anonymized')}</div>
                 </div>
 
                 {/* Details Grid */}
@@ -370,7 +367,7 @@ export function ClauseCompareView({
                   <td className="py-2 text-muted-foreground">{tx('type')}</td>
                   {clauses.map((clause) => (
                     <td key={clause.id} className="py-2">
-                      {CLAUSE_TYPE_LABELS[clause.clauseType] || clause.clauseType}
+                      {clauseTypeLabels[clause.clauseType] || clause.clauseType}
                     </td>
                   ))}
                 </tr>
@@ -378,7 +375,7 @@ export function ClauseCompareView({
                   <td className="py-2 text-muted-foreground">{tx('organization')}</td>
                   {clauses.map((clause) => (
                     <td key={clause.id} className="py-2">
-                      {clause.sourceOrganization?.organizationName ?? ANONYMIZED_SOURCE}
+                      {clause.sourceOrganization?.organizationName ?? tx('anonymized')}
                     </td>
                   ))}
                 </tr>

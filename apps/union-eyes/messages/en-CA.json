@@ -4973,7 +4973,7 @@
       "contextChanged": "The organization changed. Reload before continuing with this upload.",
       "privacyNotice": "Privacy label is mandatory for every upload. Visibility is enforced by case access, role, and explicit grants.",
       "searchPlaceholder": "Search by title, filename, type",
-      "privacyLabelFilter": "Privacy label",
+      "privacyLabelFilter": "Filter by privacy label",
       "allLabels": "All labels",
       "searching": "Searching...",
       "search": "Search",
@@ -11194,7 +11194,7 @@
     "title": "Case Intelligence",
     "description": "Governed relevance, similar cases, precedents, and graph context",
     "filterByReason": "Filter by reason",
-    "privacyLabelFilter": "Privacy label",
+    "privacyLabelFilter": "Filter by privacy label",
     "allPrivacyLabels": "All privacy labels",
     "humanReviewNotice": "Continuity interpretation support only. Use this context for stewardship continuity and governance readability, then escalate final determinations to human review.",
     "loadFailed": "The case context could not be loaded, so the lists below are not available. This is not the same as there being no related material."
@@ -13178,8 +13178,8 @@
     "governanceConsole": {
       "unableToLoadGovernanceDashboard": "Unable to load governance dashboard",
       "councilMembersJsonIsInvalid": "Council members JSON is invalid",
-      "goldenShareIssued": "Golden share issued",
-      "unableToIssueGoldenShare": "Unable to issue golden share",
+      "goldenShareIssued": "Class B special voting share issued",
+      "unableToIssueGoldenShare": "Unable to issue the Class B special voting share",
       "matterDetailsJsonIsInvalid": "Matter details JSON is invalid",
       "aVotingDeadlineIsRequired": "A voting deadline is required",
       "reservedMatterCreated": "Reserved matter created",
@@ -13194,11 +13194,11 @@
       "councilElectionRecorded": "Council election recorded",
       "unableToRecordCouncilElection": "Unable to record council election",
       "governanceConsole": "Governance Console",
-      "goldenShareReservedMatterControls": "Golden Share + Reserved Matter Controls",
+      "goldenShareReservedMatterControls": "Class B Special Voting Share and Reserved Matter Controls",
       "trackMissionSafeguardsApprovalsAuditsAnd": "Track mission safeguards, approvals, audits, and council elections in one place.",
       "refresh": "Refresh",
       "loadingGovernanceSignal": "Loading governance signal...",
-      "goldenShareStatus": "Golden Share Status",
+      "goldenShareStatus": "Class B Special Voting Share Status",
       "active": "Active",
       "pendingIssuance": "Pending issuance",
       "certificate": "Certificate",
@@ -13207,7 +13207,7 @@
       "issueTheClassBSpecialVoting": "Issue the Class B special voting share to establish governance protections.",
       "certificateNumber": "Certificate number",
       "issueDate": "Issue date",
-      "issueGoldenShare": "Issue Golden Share",
+      "issueGoldenShare": "Issue Class B Special Voting Share",
       "recentEvents": "Recent Events",
       "noGovernanceEventsRecordedYet": "No governance events recorded yet.",
       "reservedMatterIntake": "Reserved Matter Intake",
@@ -13273,7 +13273,11 @@
       "councilMembersJson": "Council members JSON (e.g. ['{\"name\":\"A\",\"union\":\"Local\",\"termStart\":\"2026-02-01T00:00:00Z\",\"termEnd\":\"2028-02-01T00:00:00Z\",\"electedDate\":\"2026-01-15T00:00:00Z\"}'])",
       "matterDetailsJson": "Matter details JSON (e.g. '{\"recipient\":\"employer\"}')",
       "candidatesJson": "Candidates JSON (e.g. ['{\"name\":\"A\",\"union\":\"Local\"}'])",
-      "winnersJson": "Winners JSON (e.g. ['{\"name\":\"B\",\"union\":\"Local\",\"term_start\":\"2026-02-01\",\"term_end\":\"2028-02-01\"}'])"
+      "winnersJson": "Winners JSON (e.g. ['{\"name\":\"B\",\"union\":\"Local\",\"term_start\":\"2026-02-01\",\"term_end\":\"2028-02-01\"}'])",
+      "reservedMatters": "Reserved Matters",
+      "approved": "Approved",
+      "vetoed": "Vetoed",
+      "auditsPassed": "Audits Passed"
     },
     "pilotsPage": {
       "failedToLoadPilotApplications": "Failed to load pilot applications",
@@ -13350,7 +13354,16 @@
       "useThisDraftAsThePilot": "Use this draft as the pilot proposal baseline, then finalize commercial terms.",
       "commercializationTimeline": "Commercialization Timeline",
       "loadingTimeline": "Loading timeline...",
-      "noTimelineEventsRecordedYet": "No timeline events recorded yet."
+      "noTimelineEventsRecordedYet": "No timeline events recorded yet.",
+      "failedToLoadApplicationsStatus": "Failed to load applications ({status})",
+      "failedToUpdateStatusStatus": "Failed to update status ({status})",
+      "unableToGenerateProposalStatus": "Unable to generate proposal ({status})",
+      "unableToExportPilotPackage2": "Unable to export pilot package ({status})",
+      "unableToUpdateCommercialState2": "Unable to update commercial state ({status})",
+      "proposalPayloadWasEmpty": "Proposal payload was empty",
+      "exportPayloadWasEmpty": "Export payload was empty",
+      "nA": "n/a",
+      "none": "none"
     },
     "newPage": {
       "errorCreatingNegotiationPleaseTryAgain": "Error creating negotiation. Please try again.",
@@ -13374,7 +13387,9 @@
       "targetCompletion": "Target Completion",
       "cancel": "Cancel",
       "creating": "Creating...",
-      "createNegotiation": "Create Negotiation"
+      "createNegotiation": "Create Negotiation",
+      "failedToCreateNegotiationStatus": "Failed to create negotiation ({status})",
+      "theNegotiationWasCreatedBut": "The negotiation was created, but the server did not say which one. Open it from the bargaining dashboard."
     },
     "cbaIntelligenceClient": {
       "crit": "CRIT",
@@ -13390,7 +13405,9 @@
       "freshness": "Freshness"
     },
     "cognitionPage": {
-      "assistiveReasoningHumanReviewedReviewRequired": "Assistive reasoning · Human-reviewed · Review-required — governance support tooling. Outputs on this surface inform human decision-making and never act autonomously."
+      "assistiveReasoningHumanReviewedReviewRequired": "Assistive reasoning · Human-reviewed · Review-required — governance support tooling. Outputs on this surface inform human decision-making and never act autonomously.",
+      "cognitionDashboard": "Cognition Dashboard",
+      "substratePresenceFooterForThe": "Substrate-presence footer for the Wave 3 continuity cognition layer. The engine tiles above are KPI projections; the panels below disclose the underlying continuity, chronology, and topology substrate references so reviewers can audit the source of every number without invoking any predictive surface."
     },
     "committeeWorkspace": {
       "couldNotBeLoaded": "Could not be loaded",
@@ -13431,7 +13448,13 @@
       "carriedCarrycountX2": "Carried {carryCount}x",
       "documentRepository": "Document Repository",
       "meetingMinutesReportsPoliciesAndReference": "Meeting minutes, reports, policies, and reference materials",
-      "document": "Document"
+      "document": "Document",
+      "atTime": " at {time}",
+      "noMeetingsYet": "No meetings yet.",
+      "noActionItems": "No action items.",
+      "noMeetingsRecordedYet": "No meetings recorded yet.",
+      "noActionItemsYet": "No action items yet.",
+      "noDocumentsAreLinkedTo": "No documents are linked to this committee yet."
     },
     "committeesPage": {
       "loadingOrganization": "Loading organization",
@@ -13452,12 +13475,16 @@
       "noHighlightsAvailableCognitionEnginesHave": "No highlights available. Cognition engines have not produced envelopes for this organization yet.",
       "reasoningChainCount": "Reasoning chain ({count})",
       "organizationallyScopedExplainableLaborSafe": "Organizationally scoped · explainable · labor-safe ·",
-      "briefingVBriefingversion": "briefing v{briefingVersion}"
+      "briefingVBriefingversion": "briefing v{briefingVersion}",
+      "metaTitle": "Executive Operating Intelligence · UnionEyes",
+      "metaDescription": "Calm, strategic projection of institutional cognition: governance coherence, continuity momentum, resilience trajectory."
     },
     "billingPage": {
       "errorSavingChanges": "Error saving changes",
       "error": "Error",
-      "notSet": "Not set"
+      "notSet": "Not set",
+      "failedToSave": "Failed to save",
+      "failedToCreateBillingAccount": "Failed to create billing account"
     },
     "governanceCenterPage": {
       "institutionalCognitionTrustCenter": "Institutional Cognition · Trust Center",
@@ -13477,7 +13504,22 @@
       "synonymsOutsideThisListAreTreated": "Synonyms outside this list are treated as semantic drift and flagged by CI.",
       "institutionalCognitionSubstrate": "Institutional cognition substrate ·",
       "nzilaOrganizationalCognitionCore": "@nzila/organizational-cognition-core",
-      "allSurfacesRemainOrganizationallyScopedExplainable": "· all surfaces remain organizationally scoped, explainable, and labor-safe."
+      "allSurfacesRemainOrganizationallyScopedExplainable": "· all surfaces remain organizationally scoped, explainable, and labor-safe.",
+      "metaTitle": "Governance Center · UnionEyes",
+      "metaDescription": "Institutional cognition governance, ontology integrity, anti-surveillance guarantees, and human oversight controls.",
+      "organizationalScopeOnly": "Organizational scope only",
+      "allCognitionOperatesAtOrganizational": "All cognition operates at organizational, departmental, role-cohort, or process scope. Individual-level observation is rejected at the kernel.",
+      "noEmployeeLevelOptimization": "No employee-level optimization",
+      "noEmployeeScoringRetentionPrediction": "No employee scoring, retention prediction, or discipline modeling. Forbidden vocabulary is enforced repo-wide via CI.",
+      "noAutonomousGovernanceAuthority": "No autonomous governance authority",
+      "cognitionSurfacesProposeSummarizeAnd": "Cognition surfaces propose, summarize, and explain. Every governance implication that matters is routed for human review.",
+      "explainableByConstruction": "Explainable by construction",
+      "everyCognitionOutputIsWrapped": "Every cognition output is wrapped in a canonical explainability envelope: evidence, reasoning chain, assumptions, governance implications, provenance.",
+      "canonicalInstitutionalOntology": "Canonical institutional ontology",
+      "aClosedVersionedDomainSet": "A closed, versioned domain set + concept set + governance vocabulary. Drift is detected; semantic divergence breaks CI.",
+      "auditableProvenance": "Auditable provenance",
+      "everyEnvelopeRecordsTheEngine": "Every envelope records the engine, version, contract version, and timestamp. Evidence lineage flows back to organizational records.",
+      "projectionOfTheCanonicalInstitutional": "Projection of the canonical institutional cognition registry and ontology. The Wave 3 continuity cognition layer is rendered as substrate-presence only — no engine outputs, no scoring, no recommendations. Protected governance semantics (Class B, reserved matter, vetoes, holds, overrides) are stripped by the IGG protected-semantics fence before any panel is rendered."
     },
     "longitudinalCognitionPage": {
       "institutionalContextSupportLongitudinalSurfaceHuman": "Institutional Context Support · Longitudinal Surface · Human-reviewed",
@@ -13489,7 +13531,11 @@
       "chapterIdx": "Chapter {idx}",
       "anchoredAtValue": "Anchored at {value}",
       "countReviewSignalCountForThis": "{count} review signal{count, plural, one {} other {s}} for this domain",
-      "storybookVersionStoryversionCountCognitionEnvelopes": "Storybook version {storyVersion} · {count} cognition envelopes composed · {count2} engine failure{count2, plural, one {} other {s}} isolated"
+      "storybookVersionStoryversionCountCognitionEnvelopes": "Storybook version {storyVersion} · {count} cognition envelopes composed · {count2} engine failure{count2, plural, one {} other {s}} isolated",
+      "metaTitle": "Longitudinal Institutional Context · UnionEyes",
+      "metaDescription": "Calm, domain-grouped institutional storytelling: governance evolution, continuity maturity, resilience progression, organizational adaptation. Human-reviewed, review-required assistive reasoning — institutional context support for governance leaders.",
+      "longitudinalInstitutionalContext": "Longitudinal Institutional Context",
+      "storybookChaptersAreDeterministicProjections": "Storybook chapters are deterministic projections of the institutional cognition envelopes. The Wave 3 continuity cognition overlay shows that the continuity substrate is hydrated but does not surface any engine output or governance recommendation here — it is institutional context support, not monitoring."
     },
     "sectorAnalyticsPage": {
       "clc": "CLC"
@@ -13529,7 +13575,9 @@
       "recordAttestationsPromptly": "Record attestations promptly",
       "escalateInterpretively": "Escalate interpretively",
       "avoidHeroics": "Avoid heroics",
-      "authorityDocsNzilaFieldOperationsOperator": "Authority: docs/nzila-field-operations/operator-cadence-system.md"
+      "authorityDocsNzilaFieldOperationsOperator": "Authority: docs/nzila-field-operations/operator-cadence-system.md",
+      "metaTitle": "Field Operations — UnionEyes",
+      "metaDescription": "Pilot operator cadence, continuity posture, and onboarding pacing."
     },
     "finalGoPage": {
       "finalGoPilot": "Final GO — Pilot",
@@ -13540,7 +13588,9 @@
       "coverageProvenProvenNaNA": ". Coverage: {proven} proven, {na} N/A.",
       "anchors": "Anchors",
       "areas": "Areas",
-      "authorityDocsNzilaFinalizationMasterFinalization": "Authority: docs/nzila-finalization/master-finalization-index.md"
+      "authorityDocsNzilaFinalizationMasterFinalization": "Authority: docs/nzila-finalization/master-finalization-index.md",
+      "metaTitle": "Final GO — UnionEyes",
+      "metaDescription": "Pilot-focused Final GO summary."
     },
     "governanceEntropyWorkbookLayout": {
       "skipToMainContent": "Skip to main content"
@@ -13566,7 +13616,9 @@
       "refusedcountOfCountExpectedRefusalScenarios": "{refusedCount} of {count} expected refusal scenarios were correctly refused. The continuity-window refusal at the pilot tier held.",
       "pilotLedgerWindow": "Pilot ledger window",
       "countPilotPromotionAttestationSIn": "{count} pilot promotion attestation(s) in window; {count2} pilot rollback attestation(s).",
-      "authorityDocsNzilaOperationalProvingMaster": "Authority: docs/nzila-operational-proving/master-operational-proving-index.md"
+      "authorityDocsNzilaOperationalProvingMaster": "Authority: docs/nzila-operational-proving/master-operational-proving-index.md",
+      "metaTitle": "Operational Proving — UnionEyes",
+      "metaDescription": "Pilot-focused operational proving summary."
     },
     "organizationalContinuityRiskLayout": {
       "skipToMainContent": "Skip to main content"
@@ -13596,7 +13648,9 @@
       "operatorOrientation3BusinessDays": "Operator orientation: 3 business days",
       "shadowOperations5BusinessDays": "Shadow operations: 5 business days",
       "supervisedLiveOperations10BusinessDays": "Supervised live operations: 10 business days",
-      "authorityDocsNzilaRolloutGovernancePilot": "Authority: docs/nzila-rollout-governance/pilot-governance-system.md"
+      "authorityDocsNzilaRolloutGovernancePilot": "Authority: docs/nzila-rollout-governance/pilot-governance-system.md",
+      "metaTitle": "Pilot Governance — UnionEyes",
+      "metaDescription": "Pilot legitimacy, onboarding readiness, continuity posture, and attestation readiness."
     },
     "jobClassificationManagement": {
       "failedToLoadClassifications": "Failed to load classifications",
@@ -13643,7 +13697,8 @@
       "activeClassificationsCanBeAssignedTo": "Active classifications can be assigned to new employment records",
       "cancel": "Cancel",
       "update": "Update",
-      "create": "Create"
+      "create": "Create",
+      "countTotalRecords": "{count} total records"
     },
     "duplicateReviewConsole": {
       "duplicateReview": "Duplicate Review",
@@ -13663,10 +13718,12 @@
       "duplicate": "Duplicate",
       "reviewedBy": "Reviewed by",
       "on": "on",
-      "noDuplicateGroupsFound": "No duplicate groups found"
+      "noDuplicateGroupsFound": "No duplicate groups found",
+      "theDuplicateGroupsCouldNot": "The duplicate groups could not be loaded.",
+      "theChangeCouldNotBe": "The change could not be saved."
     },
     "migrationsConsole": {
-      "migrationDashboard": "Migration Dashboard",
+      "migrationDashboard": "Data Migration",
       "observabilityForDataMigrationsAndImports": "Observability for data migrations and imports",
       "refresh": "Refresh",
       "totalBatches": "Total Batches",
@@ -13684,7 +13741,8 @@
       "failed": "Failed",
       "duration": "Duration",
       "date": "Date",
-      "noMigrationBatchesFound": "No migration batches found"
+      "noMigrationBatchesFound": "No migration batches found",
+      "theMigrationBatchesCouldNot": "The migration batches could not be loaded."
     },
     "organizationTree": {
       "collapse": "Collapse",
@@ -13708,17 +13766,23 @@
       "district": "District",
       "noOrganizationsFound": "No organizations found",
       "noOrganizationsMatchYourFilters": "No organizations match your filters",
-      "clearFilters": "Clear filters"
+      "clearFilters": "Clear filters",
+      "countTotalMembers": " · {count} total members"
     },
     "aIBanner": {
       "reviewRequiredBeforeTakingAction": "Review required before taking action.",
       "thisOutputDoesNotMakeDecisions": "This output does not make decisions or constitute professional advice.",
       "thisContentRelatesToSensitiveData": "⚠ This content relates to sensitive data. Independent verification is required before use.",
-      "organizationalIntelligenceDisclosure": "Organizational intelligence disclosure"
+      "organizationalIntelligenceDisclosure": "Organizational intelligence disclosure",
+      "continuityIntelligenceSummary": "Continuity intelligence summary",
+      "organizationalContinuityGuidance": "Organizational continuity guidance",
+      "governanceSafeAnalysis": "Governance-safe analysis",
+      "continuityTrendReading": "Continuity trend reading",
+      "organizationalIntelligenceOutput": "Organizational intelligence output"
     },
     "insightsPanel": {
       "insightUpdated": "Insight Updated",
-      "insightMarkedAsStatus": "Insight marked as {status}",
+      "insightMarkedAsStatus": "Insight marked as {status, select, acknowledged {acknowledged} in_progress {in progress} completed {completed} dismissed {dismissed} other {{status}}}",
       "error": "Error",
       "failedToUpdateInsight": "Failed to update insight",
       "noInsightsAvailable": "No insights available",
@@ -13769,7 +13833,10 @@
       "warningThreshold": "Warning Threshold",
       "criticalThreshold": "Critical Threshold",
       "cancel": "Cancel",
-      "creating": "Creating..."
+      "creating": "Creating...",
+      "nameIsRequired": "Name is required",
+      "metricTypeIsRequired": "Metric type is required",
+      "dataSourceIsRequired": "Data source is required"
     },
     "kpiGrid": {
       "noMetrictypeMetricHasBeenRecorded": "No {metricType} metric has been recorded yet",
@@ -13783,7 +13850,9 @@
     },
     "authPageLayout": {
       "poweredByNzila": "Powered by Nzila",
-      "nzilaVentures": "Nzila Ventures"
+      "nzilaVentures": "Nzila Ventures",
+      "illustrationOfATeamWorking": "Illustration of a team working together — representing organized labor collaboration",
+      "appnameLogo": "{appName} logo"
     },
     "loginForm": {
       "unioneyesLogo": "UnionEyes logo",
@@ -13802,7 +13871,8 @@
       "creatingAccount": "Creating account…",
       "createAccount": "Create account",
       "alreadyHaveAnAccount": "Already have an account?",
-      "signIn": "Sign in"
+      "signIn": "Sign in",
+      "signupFailed": "Signup failed"
     },
     "standaloneBrandedHeader": {
       "unioneyes": "UnionEyes",
@@ -13823,7 +13893,14 @@
       "agenda": "Agenda",
       "countMore": "+{count} more",
       "allDay": "All day",
-      "noEventsScheduled": "No events scheduled"
+      "noEventsScheduled": "No events scheduled",
+      "sun": "Sun",
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat"
     },
     "benchmarkView": {
       "benchmarkConfidenceIsLimitedUntilAt": "Benchmark confidence is limited until at least {requiredComparables} comparable agreements are available."
@@ -13858,7 +13935,8 @@
       "documentsfailedFailed": "{documentsFailed} failed",
       "totalJobTotalTotal": "{total} job{total, plural, one {} other {s}} total",
       "previous": "Previous",
-      "next": "Next"
+      "next": "Next",
+      "failedToLoadIngestionJobs": "Failed to load ingestion jobs"
     },
     "operationalHealthPanel": {
       "operationalHealth": "Operational Health",
@@ -13867,7 +13945,8 @@
       "ingestionSuccess": "Ingestion Success",
       "extractionSuccess": "Extraction Success",
       "reviewBacklog": "Review Backlog",
-      "staleExpiredSources": "Stale/Expired Sources"
+      "staleExpiredSources": "Stale/Expired Sources",
+      "failedToLoadHealthSnapshot": "Failed to load health snapshot."
     },
     "reviewQueue": {
       "reviewQueue": "Review Queue",
@@ -13888,7 +13967,16 @@
       "cancel": "Cancel",
       "review": "Review",
       "previous": "Previous",
-      "next": "Next"
+      "next": "Next",
+      "findings": "Findings",
+      "agreements": "Agreements",
+      "wageAdjustments": "Wage Adjustments",
+      "clauses": "Clauses",
+      "approve": "Approve",
+      "reject": "Reject",
+      "failedToLoadTheReview": "Failed to load the review queue counts",
+      "failedToLoadReviewQueue": "Failed to load review queue",
+      "failedToSubmitTheReview": "Failed to submit the review decision"
     },
     "sourceRegistryTable": {
       "sourceRegistry": "Source Registry",
@@ -13921,7 +14009,13 @@
       "totalSourceTotalTotal": "{total} source{total, plural, one {} other {s}} total",
       "previous": "Previous",
       "pagePageOfTotalpages": "Page {page} of {totalPages}",
-      "next": "Next"
+      "next": "Next",
+      "never": "Never",
+      "official": "Official",
+      "authoritative": "Authoritative",
+      "curated": "Curated",
+      "unverified": "Unverified",
+      "failedToLoadSources": "Failed to load sources"
     },
     "clauseCompareView": {
       "clauseComparison": "Clause Comparison",
@@ -13958,7 +14052,21 @@
       "effectiveDate": "Effective Date",
       "sharingLevel": "Sharing Level",
       "textLength": "Text Length",
-      "countChars": "{count} chars"
+      "countChars": "{count} chars",
+      "anonymized": "Anonymized",
+      "wages": "Wages",
+      "hours": "Hours",
+      "grievance": "Grievance",
+      "hS": "H&S",
+      "benefits": "Benefits",
+      "overtime": "Overtime",
+      "vacation": "Vacation",
+      "sickLeave": "Sick Leave",
+      "discipline": "Discipline",
+      "seniority": "Seniority",
+      "jobSecurity": "Job Security",
+      "pension": "Pension",
+      "other": "Other"
     },
     "clauseEditorDialog": {
       "theClauseCouldNotBeSaved": "The clause could not be saved. Check the connection and try again.",
@@ -13988,7 +14096,34 @@
       "clearAll": "Clear All",
       "applyFilters": "Apply Filters",
       "clearAllFilters": "Clear all filters",
-      "includeExpired": "Include Expired"
+      "includeExpired": "Include Expired",
+      "publicSector": "Public Sector",
+      "privateSector": "Private Sector",
+      "education": "Education",
+      "healthcare": "Healthcare",
+      "construction": "Construction",
+      "manufacturing": "Manufacturing",
+      "retail": "Retail",
+      "transportation": "Transportation",
+      "hospitality": "Hospitality",
+      "other": "Other",
+      "ontario": "Ontario",
+      "quebec": "Quebec",
+      "britishColumbia": "British Columbia",
+      "alberta": "Alberta",
+      "manitoba": "Manitoba",
+      "saskatchewan": "Saskatchewan",
+      "novaScotia": "Nova Scotia",
+      "newBrunswick": "New Brunswick",
+      "princeEdwardIsland": "Prince Edward Island",
+      "newfoundlandAndLabrador": "Newfoundland and Labrador",
+      "yukon": "Yukon",
+      "northwestTerritories": "Northwest Territories",
+      "nunavut": "Nunavut",
+      "private": "Private",
+      "federation": "Federation",
+      "congress": "Congress",
+      "public": "Public"
     },
     "clauseSharingControls": {
       "theSharingSettingsCouldNotBe": "The sharing settings could not be saved.",
@@ -14007,7 +14142,14 @@
       "thisClauseWillBeAccessibleTo": "This clause will be accessible to all users, including those outside the CLC. Member names are always redacted, but ensure no other sensitive information is included.",
       "cancel": "Cancel",
       "saving": "Saving...",
-      "saveSettings": "Save Settings"
+      "saveSettings": "Save Settings",
+      "private": "Private",
+      "federation": "Federation",
+      "congress": "Congress",
+      "public": "Public",
+      "onlyAccessibleToYourOrganization": "Only accessible to your organization and explicitly granted organizations",
+      "notAvailableYetNoOther": "Not available yet: no other organization can read a clause at this level, so it cannot be selected",
+      "publiclyAccessibleToAllUsers": "Publicly accessible to all users"
     },
     "clauseTagManager": {
       "tagNameCannotBeEmpty": "Tag name cannot be empty",
@@ -14019,7 +14161,9 @@
       "tagsHelpOrganizeClausesAndImprove": "Tags help organize clauses and improve searchability. Press Enter to add.",
       "noTagsYet": "No tags yet",
       "addTagsToImproveOrganization": "Add tags to improve organization",
-      "countTagCount": "{count} tag{count, plural, one {} other {s}}"
+      "countTagCount": "{count} tag{count, plural, one {} other {s}}",
+      "failedToAddTag": "Failed to add tag",
+      "failedToRemoveTag": "Failed to remove tag"
     },
     "clauseViewer": {
       "anonymized": "Anonymized",
@@ -14047,7 +14191,20 @@
       "tags": "Tags",
       "versionVersion": "Version {version}",
       "createdValue": "Created {value}",
-      "updatedValue": "· Updated {value}"
+      "updatedValue": "· Updated {value}",
+      "wagesCompensation": "Wages & Compensation",
+      "hoursOfWork": "Hours of Work",
+      "grievanceProcedure": "Grievance Procedure",
+      "healthSafety": "Health & Safety",
+      "benefits": "Benefits",
+      "overtime": "Overtime",
+      "vacation": "Vacation",
+      "sickLeave": "Sick Leave",
+      "discipline": "Discipline",
+      "seniority": "Seniority",
+      "jobSecurity": "Job Security",
+      "pension": "Pension",
+      "other": "Other"
     },
     "clauseLibraryConsole": {
       "error": "Error",
@@ -14095,7 +14252,30 @@
       "theClauseCouldNotBeReloaded": "The clause could not be reloaded. Open it again to see the change.",
       "clauseUpdated": "Clause updated",
       "clauseAdded": "Clause added",
-      "theClauseLibraryHasBeenUpdated": "The clause library has been updated"
+      "theClauseLibraryHasBeenUpdated": "The clause library has been updated",
+      "theSharingSettingsCouldNot": "The sharing settings could not be updated.",
+      "clauseComparisonReport": "CLAUSE COMPARISON REPORT",
+      "generatedDate": "Generated: {date}",
+      "comparingCountClauses": "Comparing {count} clauses",
+      "notes": "NOTES:",
+      "analysisSummary": "ANALYSIS SUMMARY",
+      "totalClausesCount": "Total Clauses: {count}",
+      "averageLengthCountCharacters": "Average Length: {count} characters",
+      "uniqueTypesCount": "Unique Types: {count}",
+      "uniqueSectorsCount": "Unique Sectors: {count}",
+      "uniqueProvincesCount": "Unique Provinces: {count}",
+      "dateRangeRange": "Date Range: {range}",
+      "commonKeywordsKeywords": "Common Keywords: {keywords}",
+      "clauses": "CLAUSES",
+      "anonymized": "Anonymized",
+      "organizationName": "Organization: {name}",
+      "typeValue": "Type: {value}",
+      "sharingLevelValue": "Sharing Level: {value}",
+      "sectorValue": "Sector: {value}",
+      "provinceValue": "Province: {value}",
+      "effectiveValue": "Effective: {value}",
+      "clauseText": "Clause Text:",
+      "tagsTags": "Tags: {tags}"
     },
     "crossUnionAnalyticsConsole": {
       "crossUnionAnalytics": "Cross-Union Analytics"
@@ -14127,7 +14307,9 @@
       "share": "Share",
       "unstar": "Unstar",
       "star": "Star",
-      "folder": "Folder"
+      "folder": "Folder",
+      "documents": "Documents",
+      "unknown": "Unknown"
     },
     "documentRetentionPolicy": {
       "documentRetentionPolicy": "Document Retention Policy",
@@ -14176,7 +14358,12 @@
       "howManyDaysBeforeTheAction": "How many days before the action to send notifications",
       "important": "Important:",
       "documentsUnderLegalHoldWillNot": "Documents under legal hold will not be affected by retention policies until the hold is released.",
-      "saveSettings": "Save Settings"
+      "saveSettings": "Save Settings",
+      "ruleNameIsRequired": "Rule name is required",
+      "categoryIsRequired": "Category is required",
+      "retentionPeriodIsRequired": "Retention period is required",
+      "atLeastOneRuleIs": "At least one rule is required",
+      "unavailable": "Unavailable"
     },
     "documentSearchAdvanced": {
       "searchDocuments": "Search documents...",
@@ -14233,7 +14420,10 @@
       "detectedVariables": "Detected Variables:",
       "cancel": "Cancel",
       "saving": "Saving...",
-      "updateTemplate": "Update Template"
+      "updateTemplate": "Update Template",
+      "templateNameIsRequired": "Template name is required",
+      "categoryIsRequired": "Category is required",
+      "templateContentIsRequired": "Template content is required"
     },
     "documentVersionControl": {
       "versionHistory": "Version History",
@@ -14256,7 +14446,12 @@
       "contentHash": "Content hash:",
       "preview": "Preview",
       "download": "Download",
-      "restore": "Restore"
+      "restore": "Restore",
+      "created": "Created",
+      "updated": "Updated",
+      "minorUpdate": "Minor Update",
+      "majorUpdate": "Major Update",
+      "byName": "by {name}"
     },
     "documentsConsole": {
       "publicInternal": "public_internal",
@@ -14274,7 +14469,21 @@
       "notAvailable": "Not available",
       "forYourOffice": " for your office",
       "figuresAreNotShownRatherThan": ". Figures are not shown rather than shown as zero.",
-      "organizationScopedAggregates": "Organization-scoped aggregates"
+      "organizationScopedAggregates": "Organization-scoped aggregates",
+      "activeMembers": "Active members",
+      "membersNotMarkedInactiveArchived": "Members not marked inactive, archived, deleted or disabled",
+      "openGrievances": "Open grievances",
+      "aggregateCountCaseDetailsAre": "Aggregate count; case details are not shown here",
+      "grievanceResolutionRate": "Grievance resolution rate",
+      "resolvedShareOfGrievancesFiled": "Resolved share of grievances filed in the current window",
+      "atRiskStrategicGoals": "At-risk strategic goals",
+      "goalsMarkedAtRiskOr": "Goals marked at-risk or delayed. This is not an approval queue",
+      "grievanceMeetingsNext30Days": "Grievance meetings, next 30 days",
+      "caseMeetingsOnlyGovernanceMeetings": "Case meetings only; governance meetings are not counted",
+      "duesRemittancesThisMonth": "Dues remittances this month",
+      "employerRemittancesReceivedThisIs": "Employer remittances received. This is not a budget or expenditure",
+      "receivedOfExpectedExpected": "{received} of {expected} expected",
+      "generatedGeneratedat": ", generated {generatedAt}"
     },
     "strategicPlanningBoard": {
       "strategicPlanningBoard": "Strategic Planning Board",
@@ -14301,7 +14510,15 @@
       "supportsImagesPdfWordExcelText": "Supports: Images, PDF, Word, Excel, Text files (Max 10MB)",
       "countOfMaxfilesFilesUploaded": "{count} of {maxFiles} files uploaded",
       "attachmentsCount": "Attachments ({count})",
-      "view": "View"
+      "view": "View",
+      "failedToUploadFile": "Failed to upload file",
+      "theFileCouldNotBe": "The file could not be opened.",
+      "theFileLinkIsUnavailable": "The file link is unavailable.",
+      "failedToDeleteFile": "Failed to delete file",
+      "sizeBytes": "{size} Bytes",
+      "sizeKb": "{size} KB",
+      "sizeMb": "{size} MB",
+      "sizeGb": "{size} GB"
     },
     "caseGraphSummary": {
       "loadingKnowledgeGraph": "Loading knowledge graph…",
@@ -14325,7 +14542,8 @@
       "federationInsightsAreBuilding": "Federation insights are building",
       "asMoreDataFlowsThroughThe": "As more data flows through the system, cross-local trends and AI-driven forecasts will surface here automatically.",
       "strategicBriefing": "Strategic Briefing",
-      "assistiveContextForHumanReviewThe": "Assistive context for human review. The indicators below are organization-scoped aggregates and each one states what it measures. Strategic decisions remain with leadership; nothing on this page approves, adopts or certifies anything."
+      "assistiveContextForHumanReviewThe": "Assistive context for human review. The indicators below are organization-scoped aggregates and each one states what it measures. Strategic decisions remain with leadership; nothing on this page approves, adopts or certifies anything.",
+      "focusOnTheTopSignals": "Focus on the top signals and recommended actions"
     },
     "cognitionGraphViz": {
       "governance": "Governance",
@@ -14336,7 +14554,8 @@
       "type": "Type",
       "sensitivity": "Sensitivity",
       "coverageFrequency": "Coverage frequency",
-      "thisKnowledgeAreaHasSingleSource": "This knowledge area has single-source coverage — continuity risk if unavailable."
+      "thisKnowledgeAreaHasSingleSource": "This knowledge area has single-source coverage — continuity risk if unavailable.",
+      "thisKnowledgeAreaHasCount": "This knowledge area has {count} coverage instances across interviews."
     },
     "continuityHealthPanel": {
       "notYetAssessed": "Not yet assessed",
@@ -14352,7 +14571,10 @@
       "show": "Show",
       "riskFlag": "risk flag",
       "areasTopicareas": "Areas: {topicAreas}",
-      "updatedValueOrganizationalRiskOnlyNot": "Updated {value} · Organizational risk only, not individual evaluations"
+      "updatedValueOrganizationalRiskOnlyNot": "Updated {value} · Organizational risk only, not individual evaluations",
+      "thinCoverage": "Thin coverage",
+      "partialCoverage": "Partial coverage",
+      "broadCoverage": "Broad coverage"
     },
     "continuityIntelligenceCockpit": {
       "successorReadinessNotAssessed": "Successor readiness: not assessed",
@@ -14377,7 +14599,16 @@
       "operationalDomainCoverageByCategoryIdentifies": "Operational domain coverage by category — identifies single-source and fragile knowledge areas.",
       "coverageHeatmap": "Coverage Heatmap",
       "roleDomainKnowledgeCoverageDensityShows": "Role × domain knowledge coverage density. Shows undocumented exposure across organizational dimensions.",
-      "continuityIntelligenceNzilaUnioneyesOrgScoped": "Continuity Intelligence · Nzila UnionEyes · Org-scoped, governance-aware, explainable. Not for employee evaluation or disciplinary use."
+      "continuityIntelligenceNzilaUnioneyesOrgScoped": "Continuity Intelligence · Nzila UnionEyes · Org-scoped, governance-aware, explainable. Not for employee evaluation or disciplinary use.",
+      "member": "Member",
+      "steward": "Steward",
+      "chiefSteward": "Chief Steward",
+      "officer": "Officer",
+      "admin": "Admin",
+      "noExitInterview": "no exit interview",
+      "oneExitInterview": "one exit interview",
+      "severalExitInterviews": "several exit interviews",
+      "avgRiskScore100": " · avg risk {score}/100"
     },
     "continuitySimulationWorkspace": {
       "retry": "Retry",
@@ -14407,7 +14638,16 @@
       "stillUnaddressed": "Still unaddressed",
       "howTheseFiguresAreProduced": "How these figures are produced",
       "verifiededgecountOfExploratoryedgecountInferredDependenciesAre": "{verifiedEdgeCount} of {exploratoryEdgeCount} inferred dependencies are currently verified in their stated direction; every other dependency, and every node-level figure, is exploratory signal only.",
-      "mitigationComparisonDataUnavailableEnsureExit": "Mitigation comparison data unavailable. Ensure exit interviews have been published."
+      "mitigationComparisonDataUnavailableEnsureExit": "Mitigation comparison data unavailable. Ensure exit interviews have been published.",
+      "dependencyGraph": "Dependency Graph",
+      "propagationPlayback": "Propagation Playback",
+      "governanceImpact": "Governance Impact",
+      "mitigationComparison": "Mitigation Comparison",
+      "noSingleSourceOrGovernance": "No single-source or governance knowledge is recorded, so there is nothing to aim a mitigation at.",
+      "failedToLoadMitigationComparison": "Failed to load mitigation comparison",
+      "risk": "Risk",
+      "governance": "Governance",
+      "propagation": "Propagation"
     },
     "expertiseMap": {
       "coveragecountInterviewCoveragecount": "{coverageCount} interview{coverageCount, plural, one {} other {s}}",
@@ -14423,7 +14663,15 @@
       "criticalOnlyCriticalcount": "Critical only ({criticalCount})",
       "highOnlyHighcount": "High only ({highCount})",
       "noDomainsMatchTheCurrentFilters": "No domains match the current filters.",
-      "countExpertiseAreasAcrossTotalpublishedinterviewsPublished": "{count} expertise areas across {totalPublishedInterviews} published interviews. Cards show organizational dependency coverage, not individual performance. Last generated {value}."
+      "countExpertiseAreasAcrossTotalpublishedinterviewsPublished": "{count} expertise areas across {totalPublishedInterviews} published interviews. Cards show organizational dependency coverage, not individual performance. Last generated {value}.",
+      "criticalSingleSource": "Critical — single source",
+      "highConcentration": "High concentration",
+      "moderateCoverage": "Moderate coverage",
+      "wellDistributed": "Well distributed",
+      "totalDomains": "Total domains",
+      "singleSource": "Single-source",
+      "wellCovered": "Well covered",
+      "publishedInterviews": "Published interviews"
     },
     "governanceImpactExplorer": {
       "governanceProcesses": "Governance Processes",
@@ -14443,7 +14691,12 @@
       "countDownstream": "→ {count} downstream",
       "cascadeDepth": "Cascade depth",
       "severityInferred": " · severity inferred",
-      "verifiedChainEvidencetier": "Verified: {chain} ({evidenceTier})"
+      "verifiedChainEvidencetier": "Verified: {chain} ({evidenceTier})",
+      "storedDocument": "stored document",
+      "externalSourceReviewerAttested": "external source, reviewer-attested",
+      "compliance": "Compliance",
+      "governance": "Governance",
+      "affectsProcessesInferred": " · affects {processes} (inferred)"
     },
     "governanceDriftTimeline": {
       "captured12mo": "Captured (12mo)",
@@ -14455,7 +14708,14 @@
       "governanceUpdateActivity": "Governance Update Activity",
       "showingLast12MonthsOfKnowledge": "Showing last 12 months of knowledge governance activity. Risk scores reflect organizational continuity fragility — not individual performance. Last updated {value}.",
       "unknownError": "Unknown error",
-      "unableToLoadGovernanceTimeline": "Unable to load governance timeline."
+      "unableToLoadGovernanceTimeline": "Unable to load governance timeline.",
+      "improving": "Improving",
+      "stable": "Stable",
+      "needsAttention": "Needs attention",
+      "newCaptures": "New captures",
+      "governanceUpdates": "Governance updates",
+      "avgRiskScore": "Avg risk score",
+      "consentRate": "Consent rate"
     },
     "continuityHeatmap": {
       "roleDomain": "Role ↓ / Domain →",
@@ -14465,7 +14725,22 @@
       "numbersIndicateHowManyKnowledgeDomains": "Numbers indicate how many knowledge domains have been captured for that role–category combination. Coverage reflects documented organizational knowledge, not individual capability.",
       "unknownError": "Unknown error",
       "unableToLoadHeatmap": "Unable to load heatmap.",
-      "noExpertiseDataToVisualizeYet": "No expertise data to visualize yet."
+      "noExpertiseDataToVisualizeYet": "No expertise data to visualize yet.",
+      "member": "Member",
+      "steward": "Steward",
+      "chiefSteward": "Chief Steward",
+      "officer": "Officer",
+      "admin": "Admin",
+      "systems": "Systems",
+      "vendors": "Vendors",
+      "governance": "Governance",
+      "compliance": "Compliance",
+      "operations": "Operations",
+      "notCovered": "Not covered",
+      "wellCovered": "Well covered",
+      "limited": "Limited",
+      "concentrated": "Concentrated",
+      "singleSource": "Single-source"
     },
     "propagationPlayback": {
       "noTimelineData": "No timeline data",
@@ -14509,7 +14784,13 @@
       "countTopicsCount2Connections": "{count} topics · {count2} connections",
       "countIsolated": "· {count} isolated",
       "concentrationClustersDetected": "Concentration clusters detected:",
-      "nodeSizeReflectsInterviewCoverageDashed": "Node size reflects interview coverage. Dashed circles indicate single-source knowledge areas. Scroll to zoom · drag to pan. Last generated {value}."
+      "nodeSizeReflectsInterviewCoverageDashed": "Node size reflects interview coverage. Dashed circles indicate single-source knowledge areas. Scroll to zoom · drag to pan. Last generated {value}.",
+      "systemsTools": "Systems & Tools",
+      "vendorRelationships": "Vendor Relationships",
+      "governance": "Governance",
+      "complianceLegal": "Compliance & Legal",
+      "general": "General",
+      "operational": "Operational"
     },
     "grievanceTrendsChart": {
       "grievanceTrendsBarChart": "Grievance trends bar chart"
@@ -14527,11 +14808,21 @@
     },
     "impactMetricCard": {
       "before": "Before",
-      "after": "After"
+      "after": "After",
+      "amountImprovement": "{amount} improvement",
+      "amountChange": "{amount} change"
     },
     "systemStatusBadge": {
       "lastChecked": "Last checked",
-      "viewAuditLog": "View audit log →"
+      "viewAuditLog": "View audit log →",
+      "justNow": "Just now",
+      "valueMAgo": "{value}m ago",
+      "valueHAgo": "{value}h ago",
+      "valueDAgo": "{value}d ago",
+      "active": "Active",
+      "degraded": "Degraded",
+      "error": "Error",
+      "unknown": "Unknown"
     },
     "offlineBanner": {
       "youAreOffline": "You are offline"
@@ -14539,7 +14830,22 @@
     "statusPage": {
       "refreshStatus": "Refresh status",
       "lastUpdatedTolocaletimestring": "Last updated: {toLocaleTimeString}",
-      "responsetimeMs": "{responseTime}ms"
+      "responsetimeMs": "{responseTime}ms",
+      "systemStatus": "System Status",
+      "currentOperationalStatusOfAll": "Current operational status of all services",
+      "noDegradationReported": "No Degradation Reported",
+      "degradedPerformance": "Degraded Performance",
+      "systemIssues": "System Issues",
+      "systemInformation": "System Information",
+      "uptime": "Uptime",
+      "version": "Version",
+      "timestamp": "Timestamp",
+      "services": "Services",
+      "monitored": "monitored",
+      "responseTime": "Response Time:",
+      "status": "Status:",
+      "lastChecked": "Last Checked:",
+      "failedToLoadSystemStatus": "Failed to load system status"
     },
     "actionHint": {
       "dismissHint": "Dismiss hint"
@@ -14576,7 +14882,12 @@
       "performance": "Performance",
       "claimsMetrics": "Claims metrics",
       "avgResolution": "Avg Resolution",
-      "resolutionRate": "Resolution Rate"
+      "resolutionRate": "Resolution Rate",
+      "theAnalyticsCouldNotBe": "The analytics could not be loaded.",
+      "memberAndClaims": "member and claims",
+      "member": "member",
+      "claims2": "claims",
+      "daysDays": "{days} days"
     },
     "organizationBreadcrumb": {
       "organizationPathUnavailable": "Organization path unavailable",
@@ -14589,7 +14900,18 @@
       "retry": "Retry",
       "organizationHierarchy": "Organization Hierarchy",
       "noOrganizationsAreVisibleToYou": "No organizations are visible to you.",
-      "theMemberCountHasNotBeen": "The member count has not been computed"
+      "theMemberCountHasNotBeen": "The member count has not been computed",
+      "platform": "Platform",
+      "congress": "Congress",
+      "federation": "Federation",
+      "union": "Union",
+      "local": "Local",
+      "region": "Region",
+      "district": "District",
+      "theOrganizationTreeCouldNot": "The organization tree could not be loaded.",
+      "collapseName": "Collapse {name}",
+      "expandName": "Expand {name}",
+      "childOrganizations": "{count, plural, one {{count} child} other {{count} children}}"
     },
     "demoDataBadge": {
       "demoMode": "Demo Mode",
@@ -14600,7 +14922,12 @@
       "seeding": "Seeding…",
       "loadDemoData": "Load Demo Data",
       "purging": "Purging…",
-      "removeDemoData": "Remove Demo Data"
+      "removeDemoData": "Remove Demo Data",
+      "members": "Members",
+      "employers": "Employers",
+      "grievances": "Grievances",
+      "timelines": "Timelines",
+      "resolutions": "Resolutions"
     },
     "demoModeOverlay": {
       "demoMode": "Demo Mode",
@@ -14648,18 +14975,31 @@
       "runtimeHydration": "Runtime hydration",
       "surfaceOrganizationalSubstrateProvenance": "{surface} · organizational substrate provenance",
       "thePanelsBelowDiscloseTheSubstrate": "The panels below disclose the substrate, chronology, continuity, and topology references that compose this surface. They are read-only, governance-safe, and stripped of any protected organizational semantics by the IGG protected-fence before being projected here.",
-      "surfaceRuntimeHydrationFooter": "{surface} runtime hydration footer"
+      "surfaceRuntimeHydrationFooter": "{surface} runtime hydration footer",
+      "noEvidenceReferencesAttached": "No evidence references attached.",
+      "noLineageReferencesAttached": "No lineage references attached.",
+      "noPrecedingGovernanceEventsAttached": "No preceding governance events attached.",
+      "noSuccessionBreakpointsInScope": "No succession breakpoints in scope.",
+      "noUnresolvedTransitionsDetected": "No unresolved transitions detected.",
+      "noOrganizationalMemoryGapsRecorded": "No organizational memory gaps recorded.",
+      "noAncestorEntitiesProjected": "No ancestor entities projected.",
+      "noDescendantEntitiesProjected": "No descendant entities projected.",
+      "noAffiliationsAttached": "No affiliations attached.",
+      "noDelegationsAttached": "No delegations attached.",
+      "noSuccessionStepsInScope": "No succession steps in scope.",
+      "noProceduralFragilityRefsIn": "No procedural fragility refs in scope."
     },
     "sidebar": {
       "unioneyes": "UnionEyes",
-      "unioneyesHome": "UnionEyes home"
+      "unioneyesHome": "UnionEyes home",
+      "user": "User"
     },
     "committeeManagement": {
       "archiveCommitteeNameTheRecordIs": "Archive committee “{name}”? The record is kept, with its status set to archived.",
       "success": "Success",
       "committeeArchived": "Committee archived",
       "error": "Error",
-      "committeeCreatedSuccessfully": "Committee {created} successfully",
+      "committeeCreatedSuccessfully": "Committee created successfully",
       "committees": "Committees",
       "manageUnionCommitteesAndTheirMemberships": "Manage union committees and their memberships",
       "addCommittee": "Add Committee",
@@ -14725,7 +15065,35 @@
       "cancel": "Cancel",
       "update": "Update",
       "create": "Create",
-      "committee": "Committee"
+      "committee": "Committee",
+      "enterAWholeNumber": "Enter a whole number",
+      "nameIsRequired": "Name is required",
+      "selectACommitteeType": "Select a committee type",
+      "selectAStatus": "Select a status",
+      "enterAValidEmailAddress": "Enter a valid email address",
+      "mustBeAtLeast1": "Must be at least 1",
+      "bargaining": "Bargaining",
+      "grievance": "Grievance",
+      "healthSafety": "Health & Safety",
+      "politicalAction": "Political Action",
+      "equity": "Equity",
+      "education": "Education",
+      "organizing": "Organizing",
+      "steward": "Steward",
+      "executive": "Executive",
+      "finance": "Finance",
+      "communications": "Communications",
+      "social": "Social",
+      "pensionBenefits": "Pension & Benefits",
+      "other": "Other",
+      "active": "Active",
+      "inactive": "Inactive",
+      "archived": "Archived",
+      "unknownError": "Unknown error",
+      "failedToArchiveCommittee": "Failed to archive committee",
+      "failedToSaveCommittee": "Failed to save committee",
+      "organizationWide": "Organization-wide",
+      "committeeUpdatedSuccessfully": "Committee updated successfully"
     },
     "workspaceTabPanel": {
       "currentState": "Current State",
@@ -14770,7 +15138,25 @@
       "intelligenceIsAdvisoryAndRoleControlled": "Intelligence is advisory and role-controlled. UnionEyes keeps human judgment and traceability at the center.",
       "seeHowIntelligenceSupportsRealRepresentation": "See how Intelligence supports real representation work",
       "intelligenceIsValuableBecauseItIs": "Intelligence is valuable because it is connected to Inbox, Work, and Outcomes, not because it is a standalone demo.",
-      "seeOutcomes": "See Outcomes"
+      "seeOutcomes": "See Outcomes",
+      "metaTitle": "Intelligence",
+      "metaDescription": "Research, analytics, reporting, and AI-assisted decision support for union teams that need better context before they act.",
+      "precedentAndPatternResearch": "Precedent and pattern research",
+      "searchSimilarMattersSupportingMaterials": "Search similar matters, supporting materials, and recurring issues faster than manual review across disconnected records.",
+      "cbaAndDocumentAnalysis": "CBA and document analysis",
+      "pullClausesObligationsAndKey": "Pull clauses, obligations, and key references into context so representatives do not lose time searching for the right language.",
+      "aiAssistedDecisionSupport": "AI-assisted decision support",
+      "optionalAiHelpsSummarizeRecords": "Optional AI helps summarize records, draft working notes, and surface useful signals without replacing human judgment.",
+      "caseBriefPreparation": "Case brief preparation",
+      "turnCaseHistoryIntoStructured": "Turn case history into structured briefings that are easier to review, discuss, and defend internally.",
+      "leadershipReporting": "Leadership reporting",
+      "executivesAndOfficersGetThe": "Executives and officers get the context behind trends, not just dashboards without explanation.",
+      "humanControlled": "Human controlled",
+      "recommendationsAssistUnionRepresentativesAnd": "Recommendations assist union representatives and officers. They do not decide outcomes for them.",
+      "governedAccess": "Governed access",
+      "adminsDecideWhichIntelligenceCapabilities": "Admins decide which intelligence capabilities are enabled and who can use them.",
+      "auditableUse": "Auditable use",
+      "researchAndGeneratedSupportRemain": "Research and generated support remain visible within the governed operating model instead of becoming opaque advice."
     },
     "analyticsPage": {
       "resultsFollowThrough": "Results & Follow-Through",
@@ -14785,7 +15171,23 @@
       "seePatternsAcrossLocalsAndEmployers": "See patterns across locals and employers instead of relying on isolated case anecdotes.",
       "seeHowOutcomesClosesTheLoop": "See how Outcomes closes the loop",
       "outcomesMakesSenseBecauseItIs": "Outcomes makes sense because it is connected to Work and Intelligence, not because it is a standalone dashboard.",
-      "seeIntelligence": "See Intelligence"
+      "seeIntelligence": "See Intelligence",
+      "metaTitle": "Outcomes | UnionEyes",
+      "metaDescription": "Track resolutions, follow-through, and reporting so union leadership can see what representation delivered.",
+      "resolutionTracking": "Resolution tracking",
+      "captureHowMattersCloseAnd": "Capture how matters close and what was secured.",
+      "patternReporting": "Pattern reporting",
+      "seeRepeatIssuesAcrossEmployers": "See repeat issues across employers, locals, categories, or representatives so leadership can act on trends.",
+      "commitmentVisibility": "Commitment visibility",
+      "trackMonetaryCommitmentsRemediationSteps": "Track monetary commitments, remediation steps, and other concrete outcomes.",
+      "outcomeCategoriesThatMeanSomething": "Outcome categories that mean something",
+      "separateWithdrawnSettledEscalatedRemedied": "Separate withdrawn, settled, escalated, remedied, and unresolved matters so reporting reflects reality.",
+      "followThroughAcrossTeams": "Follow-through across teams",
+      "outcomesStayVisibleToThe": "Outcomes stay visible to the people who must complete next actions after case work is done.",
+      "postResolutionDeadlines": "Post-resolution deadlines",
+      "surfaceDeadlinesTiedToCommitments": "Surface deadlines tied to commitments and settlements so outcomes do not disappear once the meeting ends.",
+      "leadershipReadyExports": "Leadership-ready exports",
+      "shareStructuredReportingWithOfficers": "Share structured reporting with officers and executives who need a clear picture of results."
     },
     "grievanceTrackingPage": {
       "coreAdminSurface": "Core Admin Surface",
@@ -14794,7 +15196,31 @@
       "howWorkFitsTheOperatingModel": "How Work fits the operating model",
       "seeHowWorkConnectsTriageTo": "See how Work connects triage to resolution",
       "workIsTheCenterOfSteward": "Work is the center of steward-led execution, not a standalone filing form or reporting dashboard.",
-      "seePriorities": "See Priorities"
+      "seePriorities": "See Priorities",
+      "metaTitle": "Work | UnionEyes",
+      "metaDescription": "The core UnionEyes representation surface for union representative casework, evidence management, deadlines, and formal grievance flow.",
+      "convertIntakeIntoGovernedCasework": "Convert intake into governed casework",
+      "unionRepresentativesTurnIntakeInto": "Union representatives turn intake into official representation records with ownership, context, and next steps captured from the start.",
+      "unifiedCaseTimeline": "Unified case timeline",
+      "notesUpdatesAttachmentsStatusChanges": "Notes, updates, attachments, status changes, and follow-up all live in one working record instead of scattered across channels.",
+      "evidenceAndPrecedentAccess": "Evidence and precedent access",
+      "pullSupportingMaterialRelevantDocuments": "Pull supporting material, relevant documents, and precedent research into the same workspace where the case is being handled.",
+      "defensibleEvidenceChain": "Defensible evidence chain",
+      "criticalMaterialsStayTraceableAnd": "Critical materials stay traceable and audit-ready so the union can explain what was reviewed, added, and relied on.",
+      "deadlineAndEscalationControl": "Deadline and escalation control",
+      "surfaceOverdueWorkProceduralDeadlines": "Surface overdue work, procedural deadlines, and stalled activity before representation falls behind.",
+      "formalGrievanceWorkflow": "Formal grievance workflow",
+      "moveWorkFromReviewTo": "Move work from review to investigation, mediation, arbitration, and resolution with the process visible to the people responsible.",
+      "reviewIntake": "Review intake",
+      "aUnionRepresentativeReviewsWhat": "A union representative reviews what arrived through the member-facing intake flow.",
+      "openWork": "Open work",
+      "theMatterBecomesGovernedCasework": "The matter becomes governed casework with assignment, context, and deadlines.",
+      "buildTheRecord": "Build the record",
+      "evidenceNotesResearchAndUpdates": "Evidence, notes, research, and updates accumulate in one traceable workspace.",
+      "represent": "Represent",
+      "theUnionAdvancesTheMatter": "The union advances the matter through investigation, negotiation, or formal grievance steps.",
+      "resolve": "Resolve",
+      "theResultAndFollowThrough": "The result and follow-through move forward into Outcomes for reporting and accountability."
     },
     "inboxPage": {
       "whatMembersSeeInstead": "What members see instead",
@@ -14804,7 +15230,9 @@
       "noAccessToTheFullSteward": "• No access to the full steward workflow.",
       "seeHowInboxFeedsAction": "See how Inbox feeds action",
       "inboxCollectsSignalsPrioritiesDecidesWhat": "Inbox collects signals. Priorities decides what moves next.",
-      "seePriorities": "See Priorities"
+      "seePriorities": "See Priorities",
+      "metaTitle": "Inbox | UnionEyes",
+      "metaDescription": "Inbox is the union representative signal hub for intake, follow-up requests, and time-sensitive representation work."
     },
     "memberPortalPage": {
       "forMembers": "For members",
@@ -14819,7 +15247,9 @@
       "keepMemberFollowUpNarrowAuditable": "• Keep member follow-up narrow, auditable, and easy to understand.",
       "seeHowMemberIntakeFeedsThe": "See how member intake feeds the workflow",
       "theMemberFacingFlowStaysNarrow": "The member-facing flow stays narrow by design. Inbox and Work pick it up from there.",
-      "seeInbox": "See Inbox"
+      "seeInbox": "See Inbox",
+      "metaTitle": "Member Intake & Follow-up | UnionEyes",
+      "metaDescription": "Member-facing intake submission and lightweight case follow-up, while union representatives manage the full UnionEyes workflow."
     },
     "institutionalContinuityPage": {
       "aClearRolloutPathYourTeam": "A clear rollout path your team can follow",
@@ -14888,7 +15318,9 @@
       "creating": "Creating..."
     },
     "resultsPage": {
-      "v100QuestionBankV": "v1.0.0 · Question bank v{questionBankVersion}"
+      "v100QuestionBankV": "v1.0.0 · Question bank v{questionBankVersion}",
+      "metaTitle": "Your Continuity Profile | UnionEyes",
+      "metaDescription": "Your Institutional Continuity Risk Assessment results."
     },
     "aiUsagePage": {
       "failedToLoadAiUsageLog": "Failed to load AI usage log",
@@ -14951,7 +15383,9 @@
       "addAnAllowedEmailDomain": "Add an allowed email domain",
       "ipAllowlist": "IP allowlist",
       "youHaveUnsavedChanges": "You have unsaved changes",
-      "saving": "Saving…"
+      "saving": "Saving…",
+      "noOrganizationIsSelectedSo": "No organization is selected, so there are no settings to show.",
+      "theServerDidNotConfirm": "The server did not confirm that the settings were saved."
     },
     "platformSettingsContent": {
       "theSettingsWereNotSaved": "The settings were not saved.",
@@ -15017,7 +15451,20 @@
       "youHaveUnsavedChanges": "You have unsaved changes",
       "discard": "Discard",
       "saving": "Saving…",
-      "saveChanges": "Save Changes"
+      "saveChanges": "Save Changes",
+      "security": "Security",
+      "authenticationSessionAndAccessControl": "Authentication, session, and access-control policies",
+      "notifications": "Notifications",
+      "defaultNotificationChannelsAndDigest": "Default notification channels and digest frequency",
+      "integrations": "Integrations",
+      "thirdPartyServiceConnectionsAnd": "Third-party service connections and platform services",
+      "featureFlags": "Feature Flags",
+      "enableOrDisablePlatformFeatures": "Enable or disable platform features globally",
+      "localization": "Localization",
+      "languageAndRegionalSettings": "Language and regional settings",
+      "apiKeys": "API Keys",
+      "platformApiKeyManagement": "Platform API key management",
+      "theServerDidNotConfirm": "The server did not confirm that the settings were saved."
     },
     "membersConsole": {
       "memberManagement": "Member Management",
@@ -15048,7 +15495,8 @@
       "department": "Department",
       "member2": "Member #",
       "vocabularyAndTaxonomy": "Vocabulary and Taxonomy",
-      "selectASpecificOrganizationToManage": "Select a specific organization to manage job classifications and employment taxonomy."
+      "selectASpecificOrganizationToManage": "Select a specific organization to manage job classifications and employment taxonomy.",
+      "organizationsCouldNotBeLoaded": "Organizations could not be loaded."
     },
     "eventDialog": {
       "editEvent": "Edit Event",
@@ -15109,7 +15557,95 @@
       "evidenceEvidence": "Evidence: {evidence}",
       "aboutThisProfile": "About this profile",
       "allScoresAreComputedDeterministicallyUsing": "All scores are computed deterministically using published question weights. There is no opaque model. The composite score reflects your institutional continuity dimension score, which aggregates weighted responses across all scored sections. Risk dimensions (governance fragility, trust debt) are inverted so higher scores consistently indicate stronger institutional position.",
-      "assessmentId": "Assessment ID:"
+      "assessmentId": "Assessment ID:",
+      "institutionalForgetting": "Institutional Forgetting",
+      "whenMultipleContinuityDimensionsDegrade": "When multiple continuity dimensions degrade together, the institution begins to forget itself in operational ways that rarely show up in formal reporting.",
+      "invisibleLabour": "Invisible Labour",
+      "continuityThatDependsOnPeople": "Continuity that depends on people quietly compensating is durable until it is not. This pattern is most visible the moment the people change.",
+      "governanceDrift": "Governance Drift",
+      "governanceThatCannotReconstructHow": "Governance that cannot reconstruct how a decision was reached is governance that cannot defend itself when the decision is later questioned.",
+      "reconstructionBurden": "Reconstruction Burden",
+      "whenInstitutionalUnderstandingHasTo": "When institutional understanding has to be rebuilt with each transition, the cost is borne by individuals and absorbed into roles — rarely accounted for as a continuity liability.",
+      "stewardshipConcentration": "Stewardship Concentration",
+      "aReasonableOperationalPostureCan": "A reasonable operational posture can mask the fact that a small number of experienced people are quietly holding the institution together. This is sustainable until simultaneous departures expose it.",
+      "evidenceGovernanceGap": "Evidence-Governance Gap",
+      "structuredGovernanceWithoutTraceableEvidence": "Structured governance without traceable evidence behaves well in steady state and becomes fragile under audit, regulator review, or contested transition.",
+      "modernizationContinuityGap": "Modernization-Continuity Gap",
+      "modernizationThatOutpacesContinuityInfrastructure": "Modernization that outpaces continuity infrastructure tends to import operational fragility faster than it retires it.",
+      "contradictionDetected": "Contradiction Detected",
+      "whenAffirmedContinuitySignalsPoint": "When affirmed continuity signals point in opposite directions, the institution should treat the current picture as provisional until the contradiction is reconciled.",
+      "governance": "Governance",
+      "howDecisionsAreMadeRecorded": "How decisions are made, recorded, and later defended.",
+      "operational": "Operational",
+      "howDailyInstitutionalWorkIs": "How daily institutional work is sustained between transitions.",
+      "institutionalMemory": "Institutional Memory",
+      "howPrecedentContextAndOperational": "How precedent, context, and operational understanding persist over time.",
+      "transition": "Transition",
+      "howLeadershipAndRoleChanges": "How leadership and role changes are absorbed without losing coherence.",
+      "trustExplainability": "Trust & Explainability",
+      "howTheInstitutionMakesIts": "How the institution makes its reasoning legible to members, boards, and regulators.",
+      "sovereigntyData": "Sovereignty & Data",
+      "howInstitutionalInformationRemainsUnder": "How institutional information remains under institutional control.",
+      "organizationalContinuity": "Organizational Continuity",
+      "governanceResilience": "Governance Resilience",
+      "trustResilience": "Trust Resilience",
+      "operationalMemory": "Operational Memory",
+      "transitionReadiness": "Transition Readiness",
+      "organizationalContext": "Organizational Context",
+      "operationalDependency": "Operational Dependency",
+      "governanceVisibility": "Governance Visibility",
+      "organizationalMemory": "Organizational Memory",
+      "operationalCoordination": "Operational Coordination",
+      "explainabilityTrust": "Explainability & Trust",
+      "sovereigntyDataGovernance": "Sovereignty & Data Governance",
+      "material": "Material",
+      "notable": "Notable",
+      "observed": "Observed",
+      "attention": "Attention",
+      "iOperational": "I · Operational",
+      "operationalCharacteristics": "Operational Characteristics",
+      "howDailyWorkIsSustained": "How daily work is sustained.",
+      "iiGovernance": "II · Governance",
+      "governanceImplications": "Governance Implications",
+      "whatTheGovernanceBodyShould": "What the governance body should know.",
+      "iiiContinuity": "III · Continuity",
+      "continuityImplications": "Continuity Implications",
+      "whatThisPostureMeansOver": "What this posture means over time.",
+      "continuityBurdenHumanCompensationTopography": "Continuity Burden — Human Compensation Topography",
+      "theFullAnalysisNamesThe": "The full analysis names the specific places where institutional continuity is currently being maintained through informal human effort rather than institutional systems.",
+      "aRankedListOfThe": "A ranked list of the institution’s active human-compensation indicators",
+      "theNamedOperationalAreasWhere": "The named operational areas where continuity is currently informal",
+      "aReadOfHowConcentrated": "A read of how concentrated that compensation is across roles",
+      "whereInstitutionalInfrastructureWouldMost": "Where institutional infrastructure would most reduce the burden carried by individuals",
+      "governanceEntropyMap": "Governance Entropy Map",
+      "governanceProceduresAreInPlace": "Governance procedures are in place, but the evidentiary trail required to defend them under audit appears thinner than the structure suggests.",
+      "whereGovernanceInterpretationHasQuietly": "Where governance interpretation has quietly concentrated in a small number of people",
+      "decisionsForWhichTheInstitution": "Decisions for which the institution can — and cannot — currently reconstruct the reasoning",
+      "patternsOfDriftBetweenDocumented": "Patterns of drift between documented procedure and observed practice",
+      "specificExposuresDuringAuditRegulator": "Specific exposures during audit, regulator review, or contested transition",
+      "continuityDebtTopography": "Continuity Debt Topography",
+      "aMeaningfulPortionOfInstitutional": "A meaningful portion of institutional continuity appears to be carried informally — sustainable until the people carrying it change.",
+      "whereContinuityIsCurrentlyHeld": "Where continuity is currently held by individuals rather than institutional systems",
+      "theHiddenOperationalCostBeing": "The hidden operational cost being absorbed into roles and transitions",
+      "aRankedMapOfWhich": "A ranked map of which continuity debts compound fastest if left unaddressed",
+      "whereTargetedInstitutionalInvestmentWould": "Where targeted institutional investment would most reduce informal dependency",
+      "institutionalDependencyReview": "Institutional Dependency Review",
+      "operationalCoherenceMayCurrentlyDepend": "Operational coherence may currently depend on a smaller circle of people than the governance posture suggests.",
+      "aMapOfWhereCritical": "A map of where critical institutional knowledge is currently concentrated",
+      "rolesRelationshipsAndUndocumentedStewardship": "Roles, relationships, and undocumented stewardship the institution is leaning on",
+      "theExposureProfileIfA": "The exposure profile if a small number of departures occurred simultaneously",
+      "whereDependencyIsHealthyStewardship": "Where dependency is healthy stewardship and where it has become institutional fragility",
+      "modernizationRiskLayer": "Modernization Risk Layer",
+      "whereCurrentModernizationPlansMay": "Where current modernization plans may erode institutional memory if unaccompanied",
+      "continuityPreconditionsThatShouldBe": "Continuity preconditions that should be met before each modernization step",
+      "decisionsThatAreReversibleAnd": "Decisions that are reversible — and decisions that quietly are not",
+      "aSequencingPrincipleForModernization": "A sequencing principle for modernization that protects continuity rather than displacing it",
+      "continuityTransformationSequence": "Continuity Transformation Sequence",
+      "additionalRecommendationsImmediateMediumTerm": "Additional recommendations — immediate, medium-term, and structural — are sequenced inside the Leadership Briefing Report so they reinforce rather than fragment one another.",
+      "aSequencedListOfImmediate": "A sequenced list of immediate, medium-term, and structural recommendations",
+      "doctrineAlignedRationaleForThe": "Doctrine-aligned rationale for the order in which they should be undertaken",
+      "preconditionsThatShouldBeMet": "Preconditions that should be met before each recommendation is acted on",
+      "howToBriefTheBoard": "How to brief the board on the recommended trajectory in plain language"
     },
     "iCRAReportGate": {
       "networkErrorPleaseCheckYourConnection": "Network error. Please check your connection and try again.",
@@ -15121,7 +15657,17 @@
       "oneIssue": "one issue",
       "openingSecureCheckout": "Opening secure checkout…",
       "issuedUnderTheHolderOfThis": "Issued under the holder of this assessment link. Stripe-secured payment. Refundable for 7 days if the analysis is not actionable for your governance body.",
-      "sectionnameAvailableInTiername": "{sectionName} (available in {tierName})"
+      "sectionnameAvailableInTiername": "{sectionName} (available in {tierName})",
+      "leadershipBriefingReport": "Leadership Briefing Report",
+      "institutionalContinuityDiagnostic": "Institutional Continuity Diagnostic",
+      "boardroomReadyPdf1824": "Boardroom-ready PDF · 18–24 pages",
+      "plainEnglishEvidenceTraceable": "Plain-English, evidence-traceable",
+      "doctrineAlignedMethodologicallyAuditable": "Doctrine-aligned · Methodologically auditable",
+      "facilitatedDiagnosticEngagement": "Facilitated diagnostic engagement",
+      "crossFunctionalWorkingSessions": "Cross-functional working sessions",
+      "stewardshipGradeDocumentation": "Stewardship-grade documentation",
+      "couldNotOpenCheckoutPlease": "Could not open checkout. Please try again.",
+      "chapterNumberTiername": "Chapter {number} · {tierName}"
     },
     "institutionalVisualSystems": {
       "phaseIdx": "Phase {idx}"
@@ -15151,7 +15697,23 @@
       "enterParentOrganizationIdOrLeave": "Enter parent organization ID or leave empty for root",
       "leaveEmptyToMoveOrganizationsTo": "Leave empty to move organizations to the root level",
       "moveToRootLevel": "Move to Root Level",
-      "moving": "Moving..."
+      "moving": "Moving...",
+      "theRequestDidNotReach": "The request did not reach the server",
+      "statusSetAll": "{count, plural, one {{count} organization} other {{count} organizations}} set to {status}",
+      "statusSetNone": "No organization was set to {status}",
+      "statusSetSome": "{count, plural, one {{count} organization} other {{count} organizations}} set to {status}; {refused} could not be",
+      "movedToRootAll": "{count, plural, one {{count} organization} other {{count} organizations}} moved to the root level",
+      "movedToRootNone": "No organization was moved to the root level",
+      "movedToRootSome": "{count, plural, one {{count} organization} other {{count} organizations}} moved to the root level; {refused} could not be",
+      "movedAll": "{count, plural, one {{count} organization} other {{count} organizations}} moved",
+      "movedNone": "No organization was moved",
+      "movedSome": "{count, plural, one {{count} organization} other {{count} organizations}} moved; {refused} could not be",
+      "archivedOrganizationsAll": "{count, plural, one {{count} organization} other {{count} organizations}} archived",
+      "archivedOrganizationsNone": "No organization was archived",
+      "archivedOrganizationsSome": "{count, plural, one {{count} organization} other {{count} organizations}} archived; {refused} could not be",
+      "activatedOrganizationsAll": "{count, plural, one {{count} organization} other {{count} organizations}} activated",
+      "activatedOrganizationsNone": "No organization was activated",
+      "activatedOrganizationsSome": "{count, plural, one {{count} organization} other {{count} organizations}} activated; {refused} could not be"
     },
     "organizationMembers": {
       "organizationMembers": "Organization Members",

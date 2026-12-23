@@ -68,7 +68,7 @@ export function ClauseTagManager({
       await onAddTag(trimmedTag);
       setNewTagName("");
     } catch (err) {
-      setError(failureText(err, "Failed to add tag"));
+      setError(failureText(err, tx('failedToAddTag')));
     } finally {
       setIsAdding(false);
     }
@@ -81,7 +81,7 @@ export function ClauseTagManager({
     try {
       await onRemoveTag(tagName);
     } catch (err) {
-      setError(failureText(err, "Failed to remove tag"));
+      setError(failureText(err, tx('failedToRemoveTag')));
     } finally {
       setRemovingTags((prev) => {
         const next = new Set(prev);

@@ -26,7 +26,7 @@ export function SignupForm() {
     setLoading(true);
 
     try {
-      const answer = await postJson('/api/auth/signup', { email, password, firstName, lastName }, 'Signup failed');
+      const answer = await postJson('/api/auth/signup', { email, password, firstName, lastName }, tx('signupFailed'));
       if (!answer.ok) {
         setError(answer.message);
         return;

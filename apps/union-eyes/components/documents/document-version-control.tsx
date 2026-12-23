@@ -278,7 +278,7 @@ export function DocumentVersionControl({
                   </Badge>
                 </div>
                 <div className="text-sm text-gray-600">
-                  {selectedVersion.createdBy ? `by ${selectedVersion.createdBy.name}` : null}
+                  {selectedVersion.createdBy ? tx('byName', { name: selectedVersion.createdBy.name }) : null}
                 </div>
                 {selectedVersion.comment && (
                   <div className="text-sm mt-2">{selectedVersion.comment}</div>
@@ -341,10 +341,10 @@ function VersionItem({
 }) {
   const tx = useTranslations('screens.documentVersionControl');
   const changeTypeConfig = {
-    created: { label: "Created", color: "bg-green-500" },
-    updated: { label: "Updated", color: "bg-blue-500" },
-    minor: { label: "Minor Update", color: "bg-gray-500" },
-    major: { label: "Major Update", color: "bg-purple-500" },
+    created: { label: tx('created'), color: "bg-green-500" },
+    updated: { label: tx('updated'), color: "bg-blue-500" },
+    minor: { label: tx('minorUpdate'), color: "bg-gray-500" },
+    major: { label: tx('majorUpdate'), color: "bg-purple-500" },
   };
 
   const config = version.changes

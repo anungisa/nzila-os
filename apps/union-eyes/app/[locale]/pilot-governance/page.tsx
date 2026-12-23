@@ -15,11 +15,14 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = {
-  title: 'Pilot Governance — UnionEyes',
-  description:
-    'Pilot legitimacy, onboarding readiness, continuity posture, and attestation readiness.',
-};
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const tx = await getTranslations({ locale, namespace: 'screens.pilotGovernancePage' });
+  return {
+    title: tx('metaTitle'),
+    description: tx('metaDescription'),
+  };
+}
 
 export default async function PilotGovernancePage() {
   const tx = await getTranslations('screens.pilotGovernancePage');

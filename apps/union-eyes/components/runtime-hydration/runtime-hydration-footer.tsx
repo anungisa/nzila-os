@@ -193,11 +193,11 @@ export function RuntimeProvenancePanel(props: RuntimeProvenancePanelProps) {
       </dl>
       <div className="mt-2">
         <p className="text-[11px] text-slate-500">{tx('evidenceRefs')}</p>
-        <RefList refs={props.evidenceRefs} empty="No evidence references attached." />
+        <RefList refs={props.evidenceRefs} empty={tx('noEvidenceReferencesAttached')} />
       </div>
       <div className="mt-2">
         <p className="text-[11px] text-slate-500">{tx('lineageRefs')}</p>
-        <RefList refs={props.lineageRefs} empty="No lineage references attached." />
+        <RefList refs={props.lineageRefs} empty={tx('noLineageReferencesAttached')} />
       </div>
     </Section>
   );
@@ -233,7 +233,7 @@ export function RuntimeChronologyOverlay(props: RuntimeChronologyOverlayProps) {
         <p className="text-[11px] text-slate-500">{tx('precedingGovernanceEvents')}</p>
         <RefList
           refs={props.precedingEventRefs}
-          empty="No preceding governance events attached."
+          empty={tx('noPrecedingGovernanceEventsAttached')}
         />
       </div>
     </Section>
@@ -256,19 +256,19 @@ export function RuntimeContinuityOverlay(props: RuntimeContinuityOverlayProps) {
         <p className="text-[11px] text-slate-500">{tx('successionBreakpoints')}</p>
         <RefList
           refs={props.successionBreakpointRefs}
-          empty="No succession breakpoints in scope."
+          empty={tx('noSuccessionBreakpointsInScope')}
         />
       </div>
       <div className="mt-2">
         <p className="text-[11px] text-slate-500">{tx('unresolvedTransitions')}</p>
         <RefList
           refs={props.unresolvedTransitionRefs}
-          empty="No unresolved transitions detected."
+          empty={tx('noUnresolvedTransitionsDetected')}
         />
       </div>
       <div className="mt-2">
         <p className="text-[11px] text-slate-500">{tx('organizationalMemoryGaps')}</p>
-        <RefList refs={props.memoryGapRefs} empty="No organizational memory gaps recorded." />
+        <RefList refs={props.memoryGapRefs} empty={tx('noOrganizationalMemoryGapsRecorded')} />
       </div>
     </Section>
   );
@@ -280,19 +280,19 @@ export function RuntimeTopologyOverlay(props: RuntimeTopologyOverlayProps) {
     <Section title={tx('topology')}>
       <div>
         <p className="text-[11px] text-slate-500">{tx('ancestorEntities')}</p>
-        <RefList refs={props.ancestorRefs} empty="No ancestor entities projected." />
+        <RefList refs={props.ancestorRefs} empty={tx('noAncestorEntitiesProjected')} />
       </div>
       <div className="mt-2">
         <p className="text-[11px] text-slate-500">{tx('descendantEntities')}</p>
-        <RefList refs={props.descendantRefs} empty="No descendant entities projected." />
+        <RefList refs={props.descendantRefs} empty={tx('noDescendantEntitiesProjected')} />
       </div>
       <div className="mt-2">
         <p className="text-[11px] text-slate-500">{tx('affiliations')}</p>
-        <RefList refs={props.affiliationRefs} empty="No affiliations attached." />
+        <RefList refs={props.affiliationRefs} empty={tx('noAffiliationsAttached')} />
       </div>
       <div className="mt-2">
         <p className="text-[11px] text-slate-500">{tx('delegations')}</p>
-        <RefList refs={props.delegationRefs} empty="No delegations attached." />
+        <RefList refs={props.delegationRefs} empty={tx('noDelegationsAttached')} />
       </div>
     </Section>
   );
@@ -389,14 +389,14 @@ export function RuntimeCognitionOverlay(props: RuntimeCognitionOverlayProps) {
         <p className="text-[11px] text-slate-500">{tx('successionPathwayChronological')}</p>
         <RefList
           refs={props.successionPathwayRefs}
-          empty="No succession steps in scope."
+          empty={tx('noSuccessionStepsInScope')}
         />
       </div>
       <div className="mt-2">
         <p className="text-[11px] text-slate-500">{tx('proceduralFragilityRefsEntitiesCoOccurring')}</p>
         <RefList
           refs={props.proceduralFragilityRefs}
-          empty="No procedural fragility refs in scope."
+          empty={tx('noProceduralFragilityRefsIn')}
         />
       </div>
     </Section>
