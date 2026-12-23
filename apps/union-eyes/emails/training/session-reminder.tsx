@@ -24,6 +24,7 @@ interface SessionReminderEmailProps {
   materialsNeeded?: string[];
   specialInstructions?: string;
   dashboardUrl: string;
+  frenchDashboardUrl: string;
   unionName: string;
 }
 
@@ -39,13 +40,14 @@ export default function SessionReminderEmail({
   materialsNeeded = [],
   specialInstructions,
   dashboardUrl = "https://example.com/dashboard",
+  frenchDashboardUrl = "https://example.com/fr-CA/dashboard",
   unionName = "Union",
 }: SessionReminderEmailProps) {
   const urgencyColor = daysUntilSession <= 1 ? "#dc2626" : daysUntilSession <= 3 ? "#f59e0b" : "#1e40af";
   const urgencyBg = daysUntilSession <= 1 ? "#fef2f2" : daysUntilSession <= 3 ? "#fffbeb" : "#eff6ff";
   
   return (
-    <Html>
+    <Html lang="en-CA">
       <Head />
       <Preview>
         {daysUntilSession === 1 ? "Tomorrow" : `In ${daysUntilSession} days`}: {courseName} session
@@ -149,9 +151,39 @@ export default function SessionReminderEmail({
             </Text>
           </Section>
 
+          <Section lang="fr-CA" style={content}>
+            <Heading as="h2" style={h2}>
+              {daysUntilSession === 1 ? "Rappel : votre formation a lieu demain" : `Rappel : votre formation a lieu dans ${daysUntilSession} jours`}
+            </Heading>
+            <Text style={paragraph}>
+              Bonjour {memberName}, votre prochaine séance de <strong>{courseName}</strong> approche.
+            </Text>
+            <Text style={paragraph}>
+              Date : {sessionDate}
+              <br />
+              Heure : {sessionTime}
+              {sessionDuration ? <><br />Durée : {sessionDuration} heures</> : null}
+              {location ? <><br />Lieu : {location}</> : null}
+              {instructorName ? <><br />Formateur ou formatrice : {instructorName}</> : null}
+            </Text>
+            {materialsNeeded.length > 0 && <Text style={paragraph}>À apporter : {materialsNeeded.join(", ")}</Text>}
+            {specialInstructions && <Text style={paragraph}>Consignes : {specialInstructions}</Text>}
+            <Text style={paragraph}>
+              Veuillez arriver 15 minutes à l’avance. Les retardataires pourraient se voir refuser l’accès. Si vous ne pouvez pas être
+              présent, avisez dès que possible la personne responsable de la formation.
+            </Text>
+            <Section style={ctaSection}>
+              <Button style={button} href={frenchDashboardUrl}>
+                Voir les détails de la séance
+              </Button>
+            </Section>
+          </Section>
+
           <Section style={footer}>
             <Text style={footerText}>
               This is an automated reminder from {unionName} Training System.
+              <br />
+              <span lang="fr-CA">Rappel automatisé du système de formation de {unionName}.</span>
               <br />
               Questions? Contact your training coordinator.
             </Text>
