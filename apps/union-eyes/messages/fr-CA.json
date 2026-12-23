@@ -13259,10 +13259,10 @@
       "confirmClassBVotesPriorTo": "Confirmez les votes de catégorie B avant les dates limites.",
       "missionReporting": "Rapport sur la mission",
       "publishSummaryForBoardAndCouncil": "Publiez le sommaire pour l’approbation du conseil d’administration et du conseil.",
-      "councilMembersJson": "Membres du conseil, en JSON (p. ex. '[{\"name\":\"A\",\"union\":\"Local\",\"termStart\":\"2026-02-01T00:00:00Z\",\"termEnd\":\"2028-02-01T00:00:00Z\",\"electedDate\":\"2026-01-15T00:00:00Z\"}]')",
+      "councilMembersJson": "Membres du conseil, en JSON (p. ex. ['{\"name\":\"A\",\"union\":\"Local\",\"termStart\":\"2026-02-01T00:00:00Z\",\"termEnd\":\"2028-02-01T00:00:00Z\",\"electedDate\":\"2026-01-15T00:00:00Z\"}'])",
       "matterDetailsJson": "Détails de la question, en JSON (p. ex. '{\"recipient\":\"employer\"}')",
-      "candidatesJson": "Candidatures, en JSON (p. ex. '[{\"name\":\"A\",\"union\":\"Local\"}]')",
-      "winnersJson": "Personnes élues, en JSON (p. ex. '[{\"name\":\"B\",\"union\":\"Local\",\"term_start\":\"2026-02-01\",\"term_end\":\"2028-02-01\"}]')"
+      "candidatesJson": "Candidatures, en JSON (p. ex. ['{\"name\":\"A\",\"union\":\"Local\"}'])",
+      "winnersJson": "Personnes élues, en JSON (p. ex. ['{\"name\":\"B\",\"union\":\"Local\",\"term_start\":\"2026-02-01\",\"term_end\":\"2028-02-01\"}'])"
     },
     "pilotsPage": {
       "failedToLoadPilotApplications": "Impossible de charger les demandes de projet pilote",

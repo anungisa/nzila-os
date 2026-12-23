@@ -13259,10 +13259,10 @@
       "confirmClassBVotesPriorTo": "Confirm Class B votes prior to deadlines.",
       "missionReporting": "Mission reporting",
       "publishSummaryForBoardAndCouncil": "Publish summary for board and council sign-off.",
-      "councilMembersJson": "Council members JSON (e.g. '[{\"name\":\"A\",\"union\":\"Local\",\"termStart\":\"2026-02-01T00:00:00Z\",\"termEnd\":\"2028-02-01T00:00:00Z\",\"electedDate\":\"2026-01-15T00:00:00Z\"}]')",
+      "councilMembersJson": "Council members JSON (e.g. ['{\"name\":\"A\",\"union\":\"Local\",\"termStart\":\"2026-02-01T00:00:00Z\",\"termEnd\":\"2028-02-01T00:00:00Z\",\"electedDate\":\"2026-01-15T00:00:00Z\"}'])",
       "matterDetailsJson": "Matter details JSON (e.g. '{\"recipient\":\"employer\"}')",
-      "candidatesJson": "Candidates JSON (e.g. '[{\"name\":\"A\",\"union\":\"Local\"}]')",
-      "winnersJson": "Winners JSON (e.g. '[{\"name\":\"B\",\"union\":\"Local\",\"term_start\":\"2026-02-01\",\"term_end\":\"2028-02-01\"}]')"
+      "candidatesJson": "Candidates JSON (e.g. ['{\"name\":\"A\",\"union\":\"Local\"}'])",
+      "winnersJson": "Winners JSON (e.g. ['{\"name\":\"B\",\"union\":\"Local\",\"term_start\":\"2026-02-01\",\"term_end\":\"2028-02-01\"}'])"
     },
     "pilotsPage": {
       "failedToLoadPilotApplications": "Failed to load pilot applications",
