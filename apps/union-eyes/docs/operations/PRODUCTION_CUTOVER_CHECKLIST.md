@@ -28,7 +28,8 @@
 - [ ] Account key stored in Key Vault
 
 ### Redis
-- [ ] Upstash Redis created (US-East region, closest to Canada Central)
+- [ ] Redis created in a Canadian region (customer data stays in Canada; a US region is not acceptable)
+- [ ] Region of the live Redis instance confirmed from the provider console and recorded in the infrastructure inventory (not verified to date)
 - [ ] `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` in Key Vault
 - [ ] Verified: metrics endpoint falls back gracefully if Redis is unreachable
 
