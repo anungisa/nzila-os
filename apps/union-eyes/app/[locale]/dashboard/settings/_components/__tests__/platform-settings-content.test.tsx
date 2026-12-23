@@ -27,7 +27,7 @@ vi.mock('framer-motion', () => {
     ),
   };
 });
-vi.mock('next-intl', () => ({ useLocale: () => 'en-CA' }));
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
 
 import PlatformSettingsContent, { type PlatformSettingsData, type PlatformSettingsValues } from '../platform-settings-content';

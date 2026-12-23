@@ -16,6 +16,7 @@
  * Server component — receives profile and tier as props.
  */
 
+import { useTranslations } from 'next-intl';
 import type {
   ContinuityInsight,
   ContinuityObservation,
@@ -153,6 +154,7 @@ function scoreColor(score: number): string {
 }
 
 function DimensionBar({ dim }: { dim: DimensionScore }) {
+  const tx = useTranslations('screens.iCRAProfile');
   const isRisk = RISK_DIMENSIONS.has(dim.dimension);
   const label = DIMENSION_LABELS[dim.dimension] ?? dim.dimension;
   return (
@@ -161,9 +163,7 @@ function DimensionBar({ dim }: { dim: DimensionScore }) {
         <span className="font-medium text-stone-700">
           {label}
           {isRisk && (
-            <span className="ml-1.5 rounded-full bg-stone-100 px-1.5 py-0.5 text-[10px] text-stone-500">
-              risk-adjusted
-            </span>
+            <span className="ml-1.5 rounded-full bg-stone-100 px-1.5 py-0.5 text-[10px] text-stone-500">{tx('riskAdjusted')}</span>
           )}
         </span>
         <span className="tabular-nums text-stone-500">{dim.score}/100</span>
@@ -187,6 +187,7 @@ function InsightBlock({
   index: number;
   total: number;
 }) {
+  const tx = useTranslations('screens.iCRAProfile');
   const isMaterial = insight.severity === 'material';
   const isNotable = insight.severity === 'notable';
   const meta = INSIGHT_CATEGORY_META[insight.category];
@@ -212,7 +213,7 @@ function InsightBlock({
   return (
     <article
       className="group relative overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-[0_1px_0_0_rgba(0,0,0,0.03)] transition hover:border-stone-300 hover:shadow-[0_1px_0_0_rgba(0,0,0,0.03),0_18px_36px_-28px_rgba(28,25,23,0.18)]"
-      aria-label={`Insight ${index + 1} of ${total}: ${meta.label}`}
+      aria-label={tx('insightIndexOfTotalLabel', { index: index + 1, total, label: meta.label })}
     >
       {/* Severity accent rail */}
       <span aria-hidden className={`absolute inset-y-0 left-0 w-0.75 ${accentBar}`} />
@@ -220,8 +221,7 @@ function InsightBlock({
       <div className="space-y-5 px-7 py-7 md:px-8">
         {/* Eyebrow row */}
         <header className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[10px] font-semibold uppercase tracking-[0.22em]">
-          <span className="font-mono tabular-nums text-stone-400">
-            Insight {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
+          <span className="font-mono tabular-nums text-stone-400">{tx('insightValueValue2', { value: String(index + 1).padStart(2, '0'), value2: String(total).padStart(2, '0') })}
           </span>
           <span className="text-stone-300">·</span>
           <span className="text-stone-600">{meta.label}</span>
@@ -247,9 +247,7 @@ function InsightBlock({
         <footer className="space-y-3 border-t border-stone-100 pt-4">
           {insight.dimensionsInvolved.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-stone-400">
-                Dimensions
-              </span>
+              <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-stone-400">{tx('dimensions')}</span>
               {insight.dimensionsInvolved.map((d) => (
                 <span
                   key={d}
@@ -262,9 +260,7 @@ function InsightBlock({
           )}
           {insight.affectedSections && insight.affectedSections.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-stone-400">
-                Surfaces in
-              </span>
+              <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-stone-400">{tx('surfacesIn')}</span>
               {insight.affectedSections.map((s) => (
                 <span
                   key={s}
@@ -276,8 +272,7 @@ function InsightBlock({
             </div>
           )}
           {insight.evidenceBasis && (
-            <p className="font-mono text-[10.5px] leading-relaxed text-stone-400">
-              Evidence basis: {insight.evidenceBasis}
+            <p className="font-mono text-[10.5px] leading-relaxed text-stone-400">{tx('evidenceBasisEvidencebasis', { evidenceBasis: insight.evidenceBasis })}
             </p>
           )}
         </footer>
@@ -287,6 +282,7 @@ function InsightBlock({
 }
 
 function ContinuitySignalList({ signals }: { signals: ContinuitySignal[] }) {
+  const tx = useTranslations('screens.iCRAProfile');
   const observed = signals.filter((s) => s.observed);
   if (observed.length === 0) return null;
   return (
@@ -294,9 +290,7 @@ function ContinuitySignalList({ signals }: { signals: ContinuitySignal[] }) {
       <h2 className="font-sans text-xl font-semibold tracking-tight text-stone-900">
         {COPY.results.continuitySignalsTitle}
       </h2>
-      <p className="text-sm text-stone-500">
-        Recognizable institutional patterns observed in this assessment.
-      </p>
+      <p className="text-sm text-stone-500">{tx('recognizableInstitutionalPatternsObservedInThis')}</p>
       <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200 overflow-hidden">
         {observed.map((sig) => (
           <li key={sig.id} className="flex items-center gap-3 px-5 py-3 bg-white">
@@ -310,6 +304,7 @@ function ContinuitySignalList({ signals }: { signals: ContinuitySignal[] }) {
 }
 
 function StewardshipSignalList({ signals }: { signals: StewardshipSignal[] }) {
+  const tx = useTranslations('screens.iCRAProfile');
   if (signals.length === 0) return null;
   const dotColor = (severity: StewardshipSignal['severity']) =>
     severity === 'elevated' ? 'bg-red-400' : severity === 'moderate' ? 'bg-amber-400' : 'bg-stone-300';
@@ -318,9 +313,7 @@ function StewardshipSignalList({ signals }: { signals: StewardshipSignal[] }) {
       <h2 className="font-sans text-xl font-semibold tracking-tight text-stone-900">
         {COPY.results.stewardshipSignalsTitle}
       </h2>
-      <p className="text-sm text-stone-500">
-        Stewardship-layer signals — where institutional obligations may be at risk.
-      </p>
+      <p className="text-sm text-stone-500">{tx('stewardshipLayerSignalsWhereInstitutionalObligations')}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {signals.map((sig) => (
           <div
@@ -344,6 +337,7 @@ export function ICRAProfile({
   tierId = 'continuity_reflection',
   locale = 'en-CA',
 }: ICRAProfileProps) {
+  const tx = useTranslations('screens.iCRAProfile');
   const { maturityBand, composite, dimensions, sections, observations, recommendations } = profile;
   const assessmentId = profile.assessmentId;
   const insights = profile.insights ?? [];
@@ -361,9 +355,7 @@ export function ICRAProfile({
     <div className="mx-auto max-w-4xl space-y-14 py-12">
       {/* ── Composite + Band ── */}
       <div className="rounded-xl border border-stone-200 bg-stone-50 p-8 text-center space-y-4">
-        <p className="text-xs font-semibold uppercase tracking-widest text-stone-500">
-          Organizational Continuity Profile
-        </p>
+        <p className="text-xs font-semibold uppercase tracking-widest text-stone-500">{tx('organizationalContinuityProfile')}</p>
         <div className="text-7xl font-bold tabular-nums text-stone-900">{composite}</div>
         <div className="space-y-1">
           <div className="text-xl font-sans font-semibold tracking-tight text-stone-800">
@@ -380,8 +372,7 @@ export function ICRAProfile({
           {maturityBand.summary}
         </p>
         <p className="text-xs text-stone-400">
-          {profile.answeredQuestionCount} questions answered · Question bank v
-          {profile.questionBankVersion}
+          {tx('answeredquestioncountQuestionsAnsweredQuestionBankV', { answeredQuestionCount: profile.answeredQuestionCount, questionBankVersion: profile.questionBankVersion })}
         </p>
       </div>
 
@@ -389,18 +380,11 @@ export function ICRAProfile({
       {insights.length > 0 && (
         <section className="space-y-6">
           <header className="space-y-3 border-b border-stone-200 pb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-400">
-              Part I · Cross-dimensional findings
-            </p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-400">{tx('partICrossDimensionalFindings')}</p>
             <h2 className="font-sans text-2xl font-semibold leading-tight tracking-tight text-stone-900 md:text-[1.7rem]">
               {COPY.results.insightsTitle}
             </h2>
-            <p className="max-w-2xl text-sm leading-relaxed text-stone-600">
-              These are the institutional patterns this assessment surfaces — derived not from
-              any single answer, but from the relationships between continuity dimensions.
-              Each finding names a recognizable pattern, places it in doctrine, and points to
-              where it shows up in operational life.
-            </p>
+            <p className="max-w-2xl text-sm leading-relaxed text-stone-600">{tx('theseAreTheInstitutionalPatternsThis')}</p>
           </header>
           <div className="space-y-5">
             {insights.map((insight, i) => (
@@ -469,17 +453,9 @@ export function ICRAProfile({
       {/* ── Maturity band characteristics ── */}
       <section className="space-y-6">
         <header className="space-y-3 border-b border-stone-200 pb-5">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-400">
-            Part II · The structural reality of this band
-          </p>
-          <h2 className="font-sans text-2xl font-semibold leading-tight tracking-tight text-stone-900 md:text-[1.7rem]">
-            How institutions in the {maturityBand.ociBandName ?? maturityBand.name} band typically operate
-          </h2>
-          <p className="max-w-2xl text-sm leading-relaxed text-stone-600">
-            These three lenses — operational, governance, and continuity — describe the
-            characteristic posture of institutions in this band. They are not predictions;
-            they are recognizable patterns documented across comparable assessments.
-          </p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-400">{tx('partIiTheStructuralRealityOf')}</p>
+          <h2 className="font-sans text-2xl font-semibold leading-tight tracking-tight text-stone-900 md:text-[1.7rem]">{tx('howInstitutionsInTheNameBand', { name: maturityBand.ociBandName ?? maturityBand.name })}</h2>
+          <p className="max-w-2xl text-sm leading-relaxed text-stone-600">{tx('theseThreeLensesOperationalGovernanceAnd')}</p>
         </header>
         <div className="grid gap-5 md:grid-cols-3">
           {[
@@ -535,12 +511,8 @@ export function ICRAProfile({
 
       {/* ── Dimension scores ── */}
       <div className="space-y-4">
-        <h2 className="font-sans text-xl font-semibold tracking-tight text-stone-900">Continuity Dimensions</h2>
-        <p className="text-sm text-stone-600">
-          Each dimension score is computed directly from your answers using published weights.
-          Risk dimensions (governance fragility, trust debt) are inverted: a higher score indicates
-          less institutional risk.
-        </p>
+        <h2 className="font-sans text-xl font-semibold tracking-tight text-stone-900">{tx('continuityDimensions')}</h2>
+        <p className="text-sm text-stone-600">{tx('eachDimensionScoreIsComputedDirectly')}</p>
         <div className="space-y-4">
           {dimensions.map((dim) => (
             <DimensionBar key={dim.dimension} dim={dim} />
@@ -550,7 +522,7 @@ export function ICRAProfile({
 
       {/* ── Section scores ── */}
       <div className="space-y-4">
-        <h2 className="font-sans text-xl font-semibold tracking-tight text-stone-900">Section Results</h2>
+        <h2 className="font-sans text-xl font-semibold tracking-tight text-stone-900">{tx('sectionResults')}</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           {scoredSections.map((sec) => (
             <div
@@ -581,18 +553,9 @@ export function ICRAProfile({
         !visible('modernization_risk')) && (
         <section className="space-y-6">
           <header className="space-y-3 border-b border-stone-200 pb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-400">
-              Part IV · Leadership Briefing Report — chapter previews
-            </p>
-            <h2 className="font-sans text-2xl font-semibold leading-tight tracking-tight text-stone-900 md:text-[1.7rem]">
-              The chapters of your full continuity analysis
-            </h2>
-            <p className="max-w-2xl text-sm leading-relaxed text-stone-600">
-              The Reflection above names what is visible. The Leadership Briefing Report is
-              where the analysis becomes actionable — chapter by chapter, with the evidence
-              traceable back to the questions you answered. Each chapter below is part of the
-              same issued document.
-            </p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-400">{tx('partIvLeadershipBriefingReportChapter')}</p>
+            <h2 className="font-sans text-2xl font-semibold leading-tight tracking-tight text-stone-900 md:text-[1.7rem]">{tx('theChaptersOfYourFullContinuity')}</h2>
+            <p className="max-w-2xl text-sm leading-relaxed text-stone-600">{tx('theReflectionAboveNamesWhatIs')}</p>
           </header>
           <div className="space-y-6">
             {!visible('governance_entropy') && (
@@ -667,17 +630,11 @@ export function ICRAProfile({
       {observations.length > 0 && (
         <section className="space-y-6">
           <header className="space-y-3 border-b border-stone-200 pb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-400">
-              Part III · Section-level observations
-            </p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-400">{tx('partIiiSectionLevelObservations')}</p>
             <h2 className="font-sans text-2xl font-semibold leading-tight tracking-tight text-stone-900 md:text-[1.7rem]">
               {COPY.results.observationsTitle}
             </h2>
-            <p className="max-w-2xl text-sm leading-relaxed text-stone-600">
-              These observations are derived directly from the sections you answered. They are
-              grouped by severity and annotated with the institutional lens they belong to —
-              not as alerts, but as plain readings of what the responses reveal.
-            </p>
+            <p className="max-w-2xl text-sm leading-relaxed text-stone-600">{tx('theseObservationsAreDerivedDirectlyFrom')}</p>
           </header>
           <ol className="space-y-4">
             {[...observations]
@@ -713,8 +670,7 @@ export function ICRAProfile({
                     <span aria-hidden className={`absolute inset-y-0 left-0 w-0.75 ${accent}`} />
                     <div className="space-y-3 px-7 py-6 md:px-8">
                       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[10px] font-semibold uppercase tracking-[0.22em]">
-                        <span className="font-mono tabular-nums text-stone-400">
-                          Observation {String(i + 1).padStart(2, '0')} / {String(arr.length).padStart(2, '0')}
+                        <span className="font-mono tabular-nums text-stone-400">{tx('observationValueCount', { value: String(i + 1).padStart(2, '0'), count: String(arr.length).padStart(2, '0') })}
                         </span>
                         <span className="text-stone-300">·</span>
                         <span className="text-stone-600">{meta.label}</span>
@@ -727,8 +683,7 @@ export function ICRAProfile({
                         {meta.framing}
                       </p>
                       {obs.evidence && obs.evidence.length > 0 && (
-                        <p className="font-mono text-[10.5px] leading-relaxed text-stone-400">
-                          Evidence: {obs.evidence.join('; ')}
+                        <p className="font-mono text-[10.5px] leading-relaxed text-stone-400">{tx('evidenceEvidence', { evidence: obs.evidence.join('; ') })}
                         </p>
                       )}
                     </div>
@@ -790,16 +745,9 @@ export function ICRAProfile({
 
       {/* ── Scoring explainability footer ── */}
       <div className="rounded-lg border border-stone-200 bg-stone-50 p-5 text-xs text-stone-500 space-y-1">
-        <p className="font-semibold text-stone-700">About this profile</p>
-        <p>
-          All scores are computed deterministically using published question weights. There is no
-          opaque model. The composite score reflects your institutional continuity dimension score,
-          which aggregates weighted responses across all scored sections. Risk dimensions
-          (governance fragility, trust debt) are inverted so higher scores consistently indicate
-          stronger institutional position.
-        </p>
-        <p>
-          Assessment ID: <code className="font-mono">{profile.assessmentId}</code>
+        <p className="font-semibold text-stone-700">{tx('aboutThisProfile')}</p>
+        <p>{tx('allScoresAreComputedDeterministicallyUsing')}</p>
+        <p>{tx('assessmentId')}{' '}<code className="font-mono">{profile.assessmentId}</code>
         </p>
       </div>
     </div>

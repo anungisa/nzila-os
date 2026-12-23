@@ -20,6 +20,7 @@
  */
 export const dynamic = 'force-dynamic';
 
+import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import {
   Inbox,
@@ -101,6 +102,7 @@ export default async function LocaleInboxPage({
 }: {
   params: Promise<{ locale: string }>;
 }) {
+  const tx = await getTranslations('screens.inboxPage');
   const { locale } = await params;
   const briefingCta = locale === 'fr-CA' ? 'Faire le bilan' : 'Start a review';
   const featuresArr = features[locale as keyof typeof features] ?? features['en-CA'];
@@ -173,21 +175,19 @@ export default async function LocaleInboxPage({
             </ul>
           </div>
           <div className="bg-slate-50 rounded-xl p-8">
-            <h3 className="text-lg font-semibold text-slate-900 mb-3">What members see instead</h3>
+            <h3 className="text-lg font-semibold text-slate-900 mb-3">{tx('whatMembersSeeInstead')}</h3>
             <ul className="space-y-2 text-slate-700 text-sm">
-              <li>• A narrow intake form.</li>
-              <li>• Lightweight case follow-up.</li>
-              <li>• Status updates and requests for information.</li>
-              <li>• No access to the full steward workflow.</li>
+              <li>{tx('aNarrowIntakeForm')}</li>
+              <li>{tx('lightweightCaseFollowUp')}</li>
+              <li>{tx('statusUpdatesAndRequestsForInformation')}</li>
+              <li>{tx('noAccessToTheFullSteward')}</li>
             </ul>
           </div>
         </section>
 
         <section className="text-center bg-slate-50 rounded-2xl border border-slate-200 p-10">
-          <h2 className="text-2xl font-bold text-slate-900 mb-3">See how Inbox feeds action</h2>
-          <p className="text-slate-600 mb-6 max-w-lg mx-auto">
-            Inbox collects signals. Priorities decides what moves next.
-          </p>
+          <h2 className="text-2xl font-bold text-slate-900 mb-3">{tx('seeHowInboxFeedsAction')}</h2>
+          <p className="text-slate-600 mb-6 max-w-lg mx-auto">{tx('inboxCollectsSignalsPrioritiesDecidesWhat')}</p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Link
               href={`/${locale}/organizational-continuity-risk`}
@@ -198,9 +198,7 @@ export default async function LocaleInboxPage({
             <Link
               href={`/${locale}/features/priorities`}
               className="inline-flex items-center justify-center px-6 py-3 bg-white text-slate-700 font-semibold rounded-xl border border-slate-200 hover:bg-slate-50 transition-colors text-sm"
-            >
-              See Priorities
-            </Link>
+            >{tx('seePriorities')}</Link>
           </div>
         </section>
       </div>

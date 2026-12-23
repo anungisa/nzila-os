@@ -101,6 +101,7 @@ function calendarSummaryFrom(row: unknown): CalendarSummary {
 }
 
 export default function CalendarPage() {
+  const tx = useTranslations('screens.calendarPage');
   const t = useTranslations();
   const copy = useLocale().toLowerCase().startsWith('fr') ? COPY.fr : COPY.en;
   const [calendars, setCalendars] = useState<CalendarSummary[]>([]);
@@ -376,35 +377,33 @@ export default function CalendarPage() {
       <Dialog open={createCalendarOpen} onOpenChange={setCreateCalendarOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Create Calendar</DialogTitle>
-            <DialogDescription>
-              Create a new personal calendar to organize your events.
-            </DialogDescription>
+            <DialogTitle>{tx('createCalendar')}</DialogTitle>
+            <DialogDescription>{tx('createANewPersonalCalendarTo')}</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="calendar-name">Name</Label>
+              <Label htmlFor="calendar-name">{tx('name')}</Label>
               <Input
                 id="calendar-name"
                 value={newCalendarName}
                 onChange={(event) => setNewCalendarName(event.target.value)}
-                placeholder="e.g., Team Calendar"
+                placeholder={tx('eGTeamCalendar')}
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="calendar-description">Description</Label>
+              <Label htmlFor="calendar-description">{tx('description')}</Label>
               <Input
                 id="calendar-description"
                 value={newCalendarDescription}
                 onChange={(event) => setNewCalendarDescription(event.target.value)}
-                placeholder="Optional description"
+                placeholder={tx('optionalDescription')}
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="calendar-color">Color</Label>
+              <Label htmlFor="calendar-color">{tx('color')}</Label>
               <div className="flex items-center gap-3">
                 <Input
                   id="calendar-color"
@@ -421,12 +420,12 @@ export default function CalendarPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="calendar-timezone">Timezone</Label>
+              <Label htmlFor="calendar-timezone">{tx('timezone')}</Label>
               <Input
                 id="calendar-timezone"
                 value={newCalendarTimezone}
                 onChange={(event) => setNewCalendarTimezone(event.target.value)}
-                placeholder="America/New_York"
+                placeholder={tx('americaNewYork')}
               />
             </div>
           </div>
@@ -436,11 +435,9 @@ export default function CalendarPage() {
           )}
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCreateCalendarOpen(false)}>
-              Cancel
-            </Button>
+            <Button variant="outline" onClick={() => setCreateCalendarOpen(false)}>{tx('cancel')}</Button>
             <Button onClick={handleCreateCalendar} disabled={!newCalendarName.trim() || isCreatingCalendar}>
-              {isCreatingCalendar ? 'Creating...' : 'Create Calendar'}
+              {isCreatingCalendar ? tx('creating') : tx('createCalendar')}
             </Button>
           </DialogFooter>
         </DialogContent>

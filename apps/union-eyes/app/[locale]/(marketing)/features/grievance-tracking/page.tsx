@@ -20,6 +20,7 @@
  */
 export const dynamic = 'force-dynamic';
 
+import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import {
   FileText,
@@ -114,6 +115,7 @@ export default async function LocaleGrievanceTrackingPage({
 }: {
   params: Promise<{ locale: string }>;
 }) {
+  const tx = await getTranslations('screens.grievanceTrackingPage');
   const { locale } = await params;
   const briefingCta = locale === 'fr-CA' ? 'Faire le bilan' : 'Start a review';
 
@@ -123,15 +125,10 @@ export default async function LocaleGrievanceTrackingPage({
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 text-center">
           <div className="inline-flex items-center gap-2 px-4 py-2 bg-violet-50 border border-violet-200 rounded-full text-sm text-violet-700 font-medium mb-6">
             <FileText className="h-4 w-4" />
-            <span>Core Admin Surface</span>
+            <span>{tx('coreAdminSurface')}</span>
           </div>
-          <h1 className="text-4xl sm:text-5xl font-bold text-slate-900 mb-6">
-            Work is where representation actually happens
-          </h1>
-          <p className="text-xl text-slate-600 leading-relaxed max-w-3xl mx-auto">
-            Intake becomes governed casework here. Union representatives manage evidence,
-            deadlines, updates, and formal grievance flow in one defensible workspace.
-          </p>
+          <h1 className="text-4xl sm:text-5xl font-bold text-slate-900 mb-6">{tx('workIsWhereRepresentationActuallyHappens')}</h1>
+          <p className="text-xl text-slate-600 leading-relaxed max-w-3xl mx-auto">{tx('intakeBecomesGovernedCaseworkHereUnion')}</p>
         </div>
       </header>
 
@@ -154,9 +151,7 @@ export default async function LocaleGrievanceTrackingPage({
         </div>
 
         <section className="mb-20">
-          <h2 className="text-3xl font-bold text-slate-900 mb-8 text-center">
-            How Work fits the operating model
-          </h2>
+          <h2 className="text-3xl font-bold text-slate-900 mb-8 text-center">{tx('howWorkFitsTheOperatingModel')}</h2>
           <div className="flex flex-col md:flex-row items-start gap-4">
             {steps.map((item, i) => (
               <div key={item.step} className="flex-1 text-center">
@@ -174,12 +169,8 @@ export default async function LocaleGrievanceTrackingPage({
         </section>
 
         <section className="text-center bg-slate-50 rounded-2xl border border-slate-200 p-10">
-          <h2 className="text-2xl font-bold text-slate-900 mb-3">
-            See how Work connects triage to resolution
-          </h2>
-          <p className="text-slate-600 mb-6 max-w-lg mx-auto">
-            Work is the center of steward-led execution, not a standalone filing form or reporting dashboard.
-          </p>
+          <h2 className="text-2xl font-bold text-slate-900 mb-3">{tx('seeHowWorkConnectsTriageTo')}</h2>
+          <p className="text-slate-600 mb-6 max-w-lg mx-auto">{tx('workIsTheCenterOfSteward')}</p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Link
               href={`/${locale}/organizational-continuity-risk`}
@@ -190,9 +181,7 @@ export default async function LocaleGrievanceTrackingPage({
             <Link
               href={`/${locale}/features/priorities`}
               className="inline-flex items-center justify-center px-6 py-3 bg-white text-slate-700 font-semibold rounded-xl border border-slate-200 hover:bg-slate-50 transition-colors text-sm"
-            >
-              See Priorities
-            </Link>
+            >{tx('seePriorities')}</Link>
           </div>
         </section>
       </div>

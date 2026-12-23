@@ -7,7 +7,7 @@ import '@testing-library/jest-dom/vitest';
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
 
 const intl = vi.hoisted(() => ({ locale: 'en-CA' }));
-vi.mock('next-intl', () => ({ useLocale: () => intl.locale }));
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl(() => intl.locale));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
 
 import { OrganizationMembers } from '../organization-members';

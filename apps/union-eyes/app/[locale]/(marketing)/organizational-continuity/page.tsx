@@ -20,6 +20,7 @@
  * Positions UE as the organizational continuity intelligence substrate.
  * Hides internal engine complexity. Exposes operational outcomes.
  */
+import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { BookOpen, Users, ShieldCheck, BarChart3, Network, RefreshCw, ArrowRight } from 'lucide-react';
 import { MarketingHeroSection } from '@/components/marketing/MarketingHeroSection';
@@ -180,6 +181,7 @@ export default async function OrganizationalContinuityPage({
 }: {
   params: Promise<{ locale: string }>;
 }) {
+  const tx = await getTranslations('screens.organizationalContinuityPage');
   const { locale } = await params;
   const copy = pageCopy[locale as keyof typeof pageCopy] ?? pageCopy['en-CA'];
 
@@ -335,14 +337,12 @@ export default async function OrganizationalContinuityPage({
           <TabsContent value="pathways" className="space-y-12">
 
       <section className="py-16 bg-gray-50 border-y border-gray-100">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">          <h2 className="text-3xl font-bold text-navy mb-3">Canonical deployment pathway for governed adoption</h2>
-          <p className="text-gray-600 max-w-3xl mb-8">
-            UnionEyes rollout sequencing is intentionally calm, reviewable, and operationally realistic for organizational modernization environments.
-          </p>
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">          <h2 className="text-3xl font-bold text-navy mb-3">{tx('canonicalDeploymentPathwayForGovernedAdoption')}</h2>
+          <p className="text-gray-600 max-w-3xl mb-8">{tx('unioneyesRolloutSequencingIsIntentionallyCalm')}</p>
           <div className="grid sm:grid-cols-2 lg:grid-cols-7 gap-3">
             {rolloutPathway.map((stage, idx) => (
               <article key={stage} className="p-4 rounded-xl bg-white border border-gray-100 text-center">
-                <p className="text-[11px] tracking-widest uppercase text-gray-400 mb-2">Phase {idx + 1}</p>
+                <p className="text-[11px] tracking-widest uppercase text-gray-400 mb-2">{tx('phaseIdx', { idx: idx + 1 })}</p>
                 <p className="text-xs sm:text-sm font-semibold text-navy leading-relaxed">{stage}</p>
               </article>
             ))}
@@ -351,7 +351,7 @@ export default async function OrganizationalContinuityPage({
       </section>
 
       <section className="py-20 bg-white border-b border-gray-100">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">          <h2 className="text-3xl font-bold text-navy mb-8">How modernization safely becomes operational</h2>
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">          <h2 className="text-3xl font-bold text-navy mb-8">{tx('howModernizationSafelyBecomesOperational')}</h2>
           <div className="space-y-3">
             {modernizationJourney.map((item) => (
               <article key={item.stage} className="p-5 rounded-xl bg-gray-50 border border-gray-100">
@@ -366,10 +366,8 @@ export default async function OrganizationalContinuityPage({
       <section className="py-16 bg-gray-50 border-b border-gray-100">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid lg:grid-cols-2 gap-10">
-            <div>              <h3 className="text-2xl font-bold text-navy mb-3">Directional maturity, not performance ranking</h3>
-              <p className="text-sm text-gray-600 mb-6">
-                Organizations can locate current operating maturity and progress safely through governed continuity stages.
-              </p>
+            <div>              <h3 className="text-2xl font-bold text-navy mb-3">{tx('directionalMaturityNotPerformanceRanking')}</h3>
+              <p className="text-sm text-gray-600 mb-6">{tx('organizationsCanLocateCurrentOperatingMaturity')}</p>
               <div className="space-y-3">
                 {maturityPathway.map((stage, idx) => (
                   <div key={stage} className="flex items-center gap-3 p-3 rounded-lg bg-white border border-gray-100">
@@ -382,15 +380,13 @@ export default async function OrganizationalContinuityPage({
               </div>
             </div>
 
-            <div>              <h3 className="text-2xl font-bold text-navy mb-3">Stabilizing organizational evolution sequence</h3>
-              <p className="text-sm text-gray-600 mb-6">
-                UnionEyes focuses on coherent progression from fragmentation risk to continuity-centered resilience.
-              </p>
+            <div>              <h3 className="text-2xl font-bold text-navy mb-3">{tx('stabilizingOrganizationalEvolutionSequence')}</h3>
+              <p className="text-sm text-gray-600 mb-6">{tx('unioneyesFocusesOnCoherentProgressionFrom')}</p>
               <div className="space-y-3">
                 {transformationPathway.map((stage, idx) => (
                   <div key={stage} className="flex items-center justify-between p-3 rounded-lg bg-white border border-gray-100">
                     <p className="text-sm font-semibold text-navy">{stage}</p>
-                    {idx < transformationPathway.length - 1 ? <ArrowRight className="h-4 w-4 text-gray-300" /> : <span className="text-xs text-emerald-700 font-semibold">Target</span>}
+                    {idx < transformationPathway.length - 1 ? <ArrowRight className="h-4 w-4 text-gray-300" /> : <span className="text-xs text-emerald-700 font-semibold">{tx('target')}</span>}
                   </div>
                 ))}
               </div>
@@ -400,25 +396,19 @@ export default async function OrganizationalContinuityPage({
       </section>
 
       <section className="py-16 bg-white border-b border-gray-100">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">          <h2 className="text-3xl font-bold text-navy mb-8">Operational reassurance for leadership and procurement review</h2>
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">          <h2 className="text-3xl font-bold text-navy mb-8">{tx('operationalReassuranceForLeadershipAndProcurement')}</h2>
           <div className="grid md:grid-cols-3 gap-4">
             <article className="p-5 rounded-xl bg-gray-50 border border-gray-100">
-              <h3 className="text-sm font-bold text-navy mb-2">Deployment Simplicity</h3>
-              <p className="text-xs text-gray-600 leading-relaxed">
-                Phased implementation pacing, explicit governance checkpoints, and non-disruptive adoption sequencing.
-              </p>
+              <h3 className="text-sm font-bold text-navy mb-2">{tx('deploymentSimplicity')}</h3>
+              <p className="text-xs text-gray-600 leading-relaxed">{tx('phasedImplementationPacingExplicitGovernanceCheckpoints')}</p>
             </article>
             <article className="p-5 rounded-xl bg-gray-50 border border-gray-100">
-              <h3 className="text-sm font-bold text-navy mb-2">Organizational Stability</h3>
-              <p className="text-xs text-gray-600 leading-relaxed">
-                Continuity safeguards, oversight visibility, and explainable coordination preserve operational calm.
-              </p>
+              <h3 className="text-sm font-bold text-navy mb-2">{tx('organizationalStability')}</h3>
+              <p className="text-xs text-gray-600 leading-relaxed">{tx('continuitySafeguardsOversightVisibilityAndExplainable')}</p>
             </article>
             <article className="p-5 rounded-xl bg-gray-50 border border-gray-100">
-              <h3 className="text-sm font-bold text-navy mb-2">Long-Term Resilience</h3>
-              <p className="text-xs text-gray-600 leading-relaxed">
-                Leadership transition continuity, organizational memory transfer, and governance coherence strengthening.
-              </p>
+              <h3 className="text-sm font-bold text-navy mb-2">{tx('longTermResilience')}</h3>
+              <p className="text-xs text-gray-600 leading-relaxed">{tx('leadershipTransitionContinuityOrganizationalMemoryTransfer')}</p>
             </article>
           </div>
         </div>
@@ -431,13 +421,10 @@ export default async function OrganizationalContinuityPage({
       <section className="py-20 bg-gray-50 border-b border-gray-100">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">          <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-8">
             <div>
-              <h2 className="text-3xl font-bold text-navy mb-3">Proof surfaces that make deployment reviewable</h2>
-              <p className="text-gray-600 max-w-3xl">
-                Evidence is presented as operational artifacts, not marketing claims. Reviewers can inspect rollout paths, governance checks, continuity summaries, and trust-center proof in one coherent structure.
-              </p>
+              <h2 className="text-3xl font-bold text-navy mb-3">{tx('proofSurfacesThatMakeDeploymentReviewable')}</h2>
+              <p className="text-gray-600 max-w-3xl">{tx('evidenceIsPresentedAsOperationalArtifacts')}</p>
             </div>
-            <Link href="/proof" className="inline-flex items-center gap-2 text-sm font-semibold text-electric hover:text-blue-700">
-              Open the proof page <ArrowRight className="h-4 w-4" />
+            <Link href="/proof" className="inline-flex items-center gap-2 text-sm font-semibold text-electric hover:text-blue-700">{tx('openTheProofPage')}{' '}<ArrowRight className="h-4 w-4" />
             </Link>
           </div>
           <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -455,21 +442,21 @@ export default async function OrganizationalContinuityPage({
       <section className="py-16 bg-white border-b border-gray-100">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid lg:grid-cols-2 gap-8">
-            <div>              <h2 className="text-2xl font-bold text-navy mb-3">Operational continuity as a gradual path</h2>
+            <div>              <h2 className="text-2xl font-bold text-navy mb-3">{tx('operationalContinuityAsAGradualPath')}</h2>
               <div className="space-y-2">
                 {institutionalBeforeAfterMap.map((stage, index) => (
                   <article key={stage} className="p-3 rounded-lg border border-gray-100 bg-gray-50 flex items-center justify-between">
                     <span className="text-sm font-semibold text-navy">{stage}</span>
-                    <span className="text-xs text-gray-400">Step {index + 1}</span>
+                    <span className="text-xs text-gray-400">{tx('stepIndex', { index: index + 1 })}</span>
                   </article>
                 ))}
               </div>
             </div>
-            <div>              <h2 className="text-2xl font-bold text-navy mb-3">How adoption remains calm and governable</h2>
+            <div>              <h2 className="text-2xl font-bold text-navy mb-3">{tx('howAdoptionRemainsCalmAndGovernable')}</h2>
               <div className="space-y-2">
                 {institutionalRolloutSimulationFlow.map((stage, index) => (
                   <article key={stage} className="p-3 rounded-lg border border-gray-100 bg-white">
-                    <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">Phase {index + 1}</p>
+                    <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">{tx('phaseIndex', { index: index + 1 })}</p>
                     <p className="text-sm font-semibold text-navy">{stage}</p>
                   </article>
                 ))}

@@ -5,7 +5,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Users, Download, Search, Filter } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -85,6 +85,7 @@ export function buildMembersExportCsv(members: Member[], locale = "en-CA"): stri
 }
 
 export default function MembersConsole() {
+  const tx = useTranslations('screens.membersConsole');
   const locale = useLocale();
   const french = locale.toLowerCase().startsWith("fr");
   const { toast } = useToast();
@@ -166,10 +167,8 @@ export default function MembersConsole() {
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Member Management</h1>
-            <p className="text-muted-foreground mt-1">
-              Import and manage union members across all organizations
-            </p>
+            <h1 className="text-3xl font-bold tracking-tight">{tx('memberManagement')}</h1>
+            <p className="text-muted-foreground mt-1">{tx('importAndManageUnionMembersAcross')}</p>
           </div>
           <div className="flex gap-2">
             <Button
@@ -199,7 +198,7 @@ export default function MembersConsole() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Total Members</p>
+                <p className="text-sm text-muted-foreground">{tx('totalMembers')}</p>
                 <p className="text-2xl font-bold">{isLoadingStats || stats === null ? '…' : stats.total}</p>
               </div>
               <Users className="w-8 h-8 text-muted-foreground" />
@@ -211,7 +210,7 @@ export default function MembersConsole() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Active Members</p>
+                <p className="text-sm text-muted-foreground">{tx('activeMembers')}</p>
                 <p className="text-2xl font-bold text-green-600">{isLoadingStats || stats === null ? '…' : stats.active}</p>
               </div>
               <Users className="w-8 h-8 text-green-600" />
@@ -223,7 +222,7 @@ export default function MembersConsole() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Stewards</p>
+                <p className="text-sm text-muted-foreground">{tx('stewards')}</p>
                 <p className="text-2xl font-bold text-purple-600">{isLoadingStats || stats === null ? '…' : stats.stewards}</p>
               </div>
               <Users className="w-8 h-8 text-purple-600" />
@@ -235,7 +234,7 @@ export default function MembersConsole() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Officers</p>
+                <p className="text-sm text-muted-foreground">{tx('officers')}</p>
                 <p className="text-2xl font-bold text-orange-600">{isLoadingStats || stats === null ? '…' : stats.officers}</p>
               </div>
               <Users className="w-8 h-8 text-orange-600" />
@@ -248,18 +247,16 @@ export default function MembersConsole() {
       <Card>
         <CardHeader>
           <CardTitle>
-            <Filter className="w-5 h-5" />
-            Filters
-          </CardTitle>
+            <Filter className="w-5 h-5" />{tx('filters')}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium">Search</label>
+              <label className="text-sm font-medium">{tx('search')}</label>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search members..."
+                  placeholder={tx('searchMembers')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-9"
@@ -268,15 +265,15 @@ export default function MembersConsole() {
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="members-console-selectedorg" className="text-sm font-medium">Organization</label>
+              <label htmlFor="members-console-selectedorg" className="text-sm font-medium">{tx('organization')}</label>
               <Select value={selectedOrg} onValueChange={setSelectedOrg}>
                 <SelectTrigger id="members-console-selectedorg">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Organizations</SelectItem>
+                  <SelectItem value="all">{tx('allOrganizations')}</SelectItem>
                   {isLoadingOrgs ? (
-                    <SelectItem value="loading" disabled>Loading...</SelectItem>
+                    <SelectItem value="loading" disabled>{tx('loading')}</SelectItem>
                   ) : (
                     organizations.map((org) => (
                       <SelectItem key={org.id} value={org.id}>
@@ -289,17 +286,17 @@ export default function MembersConsole() {
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="members-console-rolefilter" className="text-sm font-medium">Role</label>
+              <label htmlFor="members-console-rolefilter" className="text-sm font-medium">{tx('role')}</label>
               <Select value={roleFilter} onValueChange={setRoleFilter}>
                 <SelectTrigger id="members-console-rolefilter">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Roles</SelectItem>
-                  <SelectItem value="member">Member</SelectItem>
-                  <SelectItem value="steward">Steward</SelectItem>
-                  <SelectItem value="officer">Officer</SelectItem>
-                  <SelectItem value="admin">Admin</SelectItem>
+                  <SelectItem value="all">{tx('allRoles')}</SelectItem>
+                  <SelectItem value="member">{tx('member')}</SelectItem>
+                  <SelectItem value="steward">{tx('steward')}</SelectItem>
+                  <SelectItem value="officer">{tx('officer')}</SelectItem>
+                  <SelectItem value="admin">{tx('admin')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -310,28 +307,28 @@ export default function MembersConsole() {
       {/* Member List */}
       <Card>
         <CardHeader>
-          <CardTitle>All Members</CardTitle>
+          <CardTitle>{tx('allMembers')}</CardTitle>
         </CardHeader>
         <CardContent>
           {membersError && (
             <p className="text-sm text-destructive mb-4" role="alert">{membersError}</p>
           )}
           {isLoadingMembers ? (
-            <p className="text-sm text-muted-foreground">Loading members…</p>
+            <p className="text-sm text-muted-foreground">{tx('loadingMembers')}</p>
           ) : filteredMembers.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              {membersError ? 'Unable to display members due to the error above.' : 'No members found.'}
+              {membersError ? tx('unableToDisplayMembersDueTo') : tx('noMembersFound')}
             </p>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Department</TableHead>
-                  <TableHead>Member #</TableHead>
+                  <TableHead>{tx('name')}</TableHead>
+                  <TableHead>{tx('email')}</TableHead>
+                  <TableHead>{tx('role')}</TableHead>
+                  <TableHead>{tx('status')}</TableHead>
+                  <TableHead>{tx('department')}</TableHead>
+                  <TableHead>{tx('member2')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -359,13 +356,11 @@ export default function MembersConsole() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Vocabulary and Taxonomy</CardTitle>
+          <CardTitle>{tx('vocabularyAndTaxonomy')}</CardTitle>
         </CardHeader>
         <CardContent>
           {selectedOrg === "all" ? (
-            <p className="text-sm text-muted-foreground">
-              Select a specific organization to manage job classifications and employment taxonomy.
-            </p>
+            <p className="text-sm text-muted-foreground">{tx('selectASpecificOrganizationToManage')}</p>
           ) : (
             <JobClassificationManagement organizationId={selectedOrg} />
           )}

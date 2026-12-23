@@ -39,7 +39,7 @@ import {
   AlertCircle
 } from "lucide-react";
 import type { OrganizationStatus } from "@/types/organization";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { generateCSV, type CSVColumn } from "@/lib/csv-export";
 import { localizedExportColumns } from "@/lib/export-locale";
 import { failureText, isRecord, readApiError } from "@/lib/client/api-envelope";
@@ -129,6 +129,7 @@ export function BulkOperations({
   onSuccess,
   onClearSelection
 }: BulkOperationsProps) {
+  const tx = useTranslations('screens.bulkOperations');
   const locale = useLocale();
   const french = locale.toLowerCase().startsWith("fr");
   const { toast } = useToast();
@@ -181,7 +182,7 @@ export function BulkOperations({
   const handleBulkParentChange = async () => {
     const parentId = newParentId.trim();
     if (parentId !== "" && !GUID.test(parentId)) {
-      setParentError("A parent organization ID is a UUID, such as 3f2b1c9e-7d4a-4e1b-9c55-0a6b8d2f1e33.");
+      setParentError(tx('aParentOrganizationIdIsA'));
       return;
     }
     setParentError(null);
@@ -193,7 +194,7 @@ export function BulkOperations({
   };
 
   const handleBulkArchive = async () => {
-    if (!confirm(`Archive ${count} organization(s)? This can be reversed later.`)) return;
+    if (!confirm(tx('archiveCountOrganizationSThisCan', { count }))) return;
     await applyToSelected({ status: "archived" }, "archived");
   };
 
@@ -229,7 +230,7 @@ export function BulkOperations({
         <div className="bg-primary text-primary-foreground rounded-lg shadow-lg p-4 flex items-center gap-4">
           <div className="flex items-center gap-2">
             <AlertCircle className="w-5 h-5" />
-            <span className="font-medium">{count} selected</span>
+            <span className="font-medium">{tx('countSelected', { count })}</span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -238,9 +239,7 @@ export function BulkOperations({
               size="sm"
               onClick={() => setShowStatusDialog(true)}
               disabled={processing}
-            >
-              Change Status
-            </Button>
+            >{tx('changeStatus')}</Button>
 
             <Button
               variant="secondary"
@@ -251,9 +250,7 @@ export function BulkOperations({
               }}
               disabled={processing}
             >
-              <FolderTree className="w-4 h-4 mr-2" />
-              Move
-            </Button>
+              <FolderTree className="w-4 h-4 mr-2" />{tx('move')}</Button>
 
             <Button
               variant="secondary"
@@ -261,9 +258,7 @@ export function BulkOperations({
               onClick={handleBulkActivate}
               disabled={processing}
             >
-              <CheckCircle className="w-4 h-4 mr-2" />
-              Activate
-            </Button>
+              <CheckCircle className="w-4 h-4 mr-2" />{tx('activate')}</Button>
 
             <Button
               variant="secondary"
@@ -271,9 +266,7 @@ export function BulkOperations({
               onClick={handleBulkArchive}
               disabled={processing}
             >
-              <Archive className="w-4 h-4 mr-2" />
-              Archive
-            </Button>
+              <Archive className="w-4 h-4 mr-2" />{tx('archive')}</Button>
 
             <Button
               variant="secondary"
@@ -288,7 +281,7 @@ export function BulkOperations({
             <Button
               variant="ghost"
               size="sm"
-              aria-label="Clear selection"
+              aria-label={tx('clearSelection')}
               onClick={onClearSelection}
               disabled={processing}
             >
@@ -306,24 +299,23 @@ export function BulkOperations({
       <Dialog open={showStatusDialog} onOpenChange={setShowStatusDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Change Status</DialogTitle>
-            <DialogDescription>
-              Update the status for {count} selected organization{count !== 1 ? "s" : ""}
+            <DialogTitle>{tx('changeStatus')}</DialogTitle>
+            <DialogDescription>{tx('updateTheStatusForCountSelected', { count })}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="bulk-operations-newstatus">New Status</Label>
+              <Label htmlFor="bulk-operations-newstatus">{tx('newStatus')}</Label>
               <Select value={newStatus} onValueChange={(v) => setNewStatus(v as OrganizationStatus)}>
                 <SelectTrigger id="bulk-operations-newstatus">
-                  <SelectValue placeholder="Select status" />
+                  <SelectValue placeholder={tx('selectStatus')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="inactive">Inactive</SelectItem>
-                  <SelectItem value="suspended">Suspended</SelectItem>
-                  <SelectItem value="archived">Archived</SelectItem>
+                  <SelectItem value="active">{tx('active')}</SelectItem>
+                  <SelectItem value="inactive">{tx('inactive')}</SelectItem>
+                  <SelectItem value="suspended">{tx('suspended')}</SelectItem>
+                  <SelectItem value="archived">{tx('archived')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -334,20 +326,16 @@ export function BulkOperations({
               variant="outline"
               onClick={() => setShowStatusDialog(false)}
               disabled={processing}
-            >
-              Cancel
-            </Button>
+            >{tx('cancel')}</Button>
             <Button
               onClick={handleBulkStatusChange}
               disabled={!newStatus || processing}
             >
               {processing ? (
                 <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Updating...
-                </>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />{tx('updating')}</>
               ) : (
-                "Update Status"
+                tx('updateStatus')
               )}
             </Button>
           </DialogFooter>
@@ -358,18 +346,17 @@ export function BulkOperations({
       <Dialog open={showParentDialog} onOpenChange={setShowParentDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Move Organizations</DialogTitle>
-            <DialogDescription>
-              Change the parent organization for {count} selected organization{count !== 1 ? "s" : ""}
+            <DialogTitle>{tx('moveOrganizations')}</DialogTitle>
+            <DialogDescription>{tx('changeTheParentOrganizationForCount', { count })}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="bulk-parent-id">New Parent Organization ID</Label>
+              <Label htmlFor="bulk-parent-id">{tx('newParentOrganizationId')}</Label>
               <Input
                 id="bulk-parent-id"
-                placeholder="Enter parent organization ID or leave empty for root"
+                placeholder={tx('enterParentOrganizationIdOrLeave')}
                 value={newParentId}
                 aria-invalid={parentError !== null}
                 onChange={(e) => {
@@ -382,9 +369,7 @@ export function BulkOperations({
                   {parentError}
                 </p>
               )}
-              <p className="text-xs text-muted-foreground">
-                Leave empty to move organizations to the root level
-              </p>
+              <p className="text-xs text-muted-foreground">{tx('leaveEmptyToMoveOrganizationsTo')}</p>
             </div>
           </div>
 
@@ -393,22 +378,18 @@ export function BulkOperations({
               variant="outline"
               onClick={() => setShowParentDialog(false)}
               disabled={processing}
-            >
-              Cancel
-            </Button>
+            >{tx('cancel')}</Button>
             <Button
               onClick={handleBulkParentChange}
               disabled={processing}
             >
               {processing ? (
                 <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Moving...
-                </>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />{tx('moving')}</>
               ) : newParentId.trim() === "" ? (
-                "Move to Root Level"
+                tx('moveToRootLevel')
               ) : (
-                "Move Organizations"
+                tx('moveOrganizations')
               )}
             </Button>
           </DialogFooter>

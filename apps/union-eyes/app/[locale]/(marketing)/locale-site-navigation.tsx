@@ -20,6 +20,7 @@ import { parseInstitutionalMode, withInstitutionalContext } from '@/lib/institut
 import { WHITEPAPER_LIBRARY, getWhitepaperLocaleContent } from '@/lib/whitepaper/library';
 
 export default function LocaleSiteNavigation() {
+  const tx = useTranslations('screens.localeSiteNavigation');
   const t = useTranslations('marketing.nav');
   const pathname = usePathname();
   const params = useParams();
@@ -123,7 +124,7 @@ export default function LocaleSiteNavigation() {
         scrolled ? 'bg-white/90 backdrop-blur-xl shadow-sm' : 'bg-navy/80 backdrop-blur-md'
       }`}
       role="navigation"
-      aria-label="Main navigation"
+      aria-label={tx('mainNavigation')}
     >
       <div className="max-w-360 mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between h-16 md:h-20">
@@ -139,7 +140,7 @@ export default function LocaleSiteNavigation() {
             >
               <Image
                 src="/images/brand/icon.png"
-                alt="UnionEyes"
+                alt={tx('unioneyes')}
                 width={40}
                 height={40}
                 className="w-10 h-10 object-contain"
@@ -149,9 +150,7 @@ export default function LocaleSiteNavigation() {
                 className={`ml-2 text-base md:text-lg font-bold leading-none transition-colors ${
                   scrolled ? 'text-navy' : 'text-white'
                 }`}
-              >
-                UnionEyes
-              </span>
+              >{tx('unioneyes')}</span>
             </Link>
           </div>
 
@@ -310,7 +309,7 @@ export default function LocaleSiteNavigation() {
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className={`p-2 rounded-lg transition-colors ${scrolled ? 'text-gray-700' : 'text-white'}`}
-              aria-label="Toggle menu"
+              aria-label={tx('toggleMenu')}
             >
               {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
             </button>

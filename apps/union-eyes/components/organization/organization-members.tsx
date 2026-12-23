@@ -6,7 +6,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -100,6 +100,7 @@ const EXPORT_COLUMNS: CSVColumn<Member>[] = [
 ];
 
 export function OrganizationMembers({ organizationId, className }: OrganizationMembersProps) {
+  const tx = useTranslations('screens.organizationMembers');
   const locale = useLocale();
   const copy = locale.toLowerCase().startsWith("fr") ? COPY.fr : COPY.en;
   const [members, setMembers] = useState<Member[]>([]);
@@ -179,12 +180,9 @@ export function OrganizationMembers({ organizationId, className }: OrganizationM
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <Users className="w-5 h-5" />
-              Organization Members
-            </CardTitle>
+              <Users className="w-5 h-5" />{tx('organizationMembers')}</CardTitle>
             <CardDescription>
-              {members.length} total members
-            </CardDescription>
+              {tx('countTotalMembers', { count: members.length })}</CardDescription>
           </div>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={handleExport}>
@@ -200,21 +198,21 @@ export function OrganizationMembers({ organizationId, className }: OrganizationM
           <div className="flex-1 relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
-              placeholder="Search members..."
+              placeholder={tx('searchMembers')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-9"
             />
           </div>
           <Select value={roleFilter} onValueChange={setRoleFilter}>
-            <SelectTrigger aria-label="Filter by role" className="w-[180px]">
-              <SelectValue placeholder="Filter by role" />
+            <SelectTrigger aria-label={tx('filterByRole')} className="w-[180px]">
+              <SelectValue placeholder={tx('filterByRole')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Roles</SelectItem>
-              <SelectItem value="admin">Admin</SelectItem>
-              <SelectItem value="steward">Steward</SelectItem>
-              <SelectItem value="member">Member</SelectItem>
+              <SelectItem value="all">{tx('allRoles')}</SelectItem>
+              <SelectItem value="admin">{tx('admin')}</SelectItem>
+              <SelectItem value="steward">{tx('steward')}</SelectItem>
+              <SelectItem value="member">{tx('member')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -223,16 +221,16 @@ export function OrganizationMembers({ organizationId, className }: OrganizationM
         {filteredMembers.length === 0 ? (
           <div className="text-center py-12">
             <AlertCircle className="w-8 h-8 mx-auto text-muted-foreground mb-2" />
-            <p className="text-sm text-muted-foreground">No members found</p>
+            <p className="text-sm text-muted-foreground">{tx('noMembersFound')}</p>
           </div>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Member</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Joined</TableHead>
+                <TableHead>{tx('member')}</TableHead>
+                <TableHead>{tx('role')}</TableHead>
+                <TableHead>{tx('status')}</TableHead>
+                <TableHead>{tx('joined')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
