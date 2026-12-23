@@ -16,22 +16,22 @@ describe('scheduled dispatch of adopted retention plans', () => {
     expect(m.run).not.toHaveBeenCalled()
   })
 
-  it('dispatches each organization separately with the approved run identities, in the order the database gives', async () => {
+  it('dispatches each approved run by itself, in the order the database gives', async () => {
     m.rows = [row(4), row(4, 900), row(1)]
-    m.run.mockImplementation(async plan => ({ results: plan.entries.map((entry: { runId: string }) => ({ ...entry, ...settled(false) })) }))
+    m.run.mockImplementation(async plan => ({ maximumPrimaryRowsPerEntry: 100, results: plan.entries.map((entry: { runId: string }) => ({ ...entry, ...settled(false) })) }))
     expect(await dispatchAdoptedRetentionPlans()).toMatchObject({ plans: 2, attempted: 3, recorded: 3, disposed: 12, failures: [] })
-    expect(m.run.mock.calls.map(([plan]) => plan.entries.map((entry: { runId: string }) => entry.runId))).toEqual([[id(304), id(900)], [id(301)]])
+    expect(m.run.mock.calls.map(([plan]) => plan.entries.map((entry: { runId: string }) => entry.runId))).toEqual([[id(304)], [id(900)], [id(301)]])
   })
 
   it('does not count a repeated receipt as a new disposal', async () => {
     m.rows = [row(1)]
-    m.run.mockResolvedValue({ results: [{ runId: id(301), ...settled(true, 9) }] })
+    m.run.mockResolvedValue({ maximumPrimaryRowsPerEntry: 100, results: [{ runId: id(301), ...settled(true, 9) }] })
     expect(await dispatchAdoptedRetentionPlans()).toMatchObject({ recorded: 1, replayed: 1, disposed: 0 })
   })
 
   it.each(['not_executed', 'admission_refused', 'execution_unconfirmed'])('reports %s as a failure and continues with the next organization', async status => {
     m.rows = [row(1), row(2)]
-    m.run.mockResolvedValueOnce({ results: [{ runId: id(301), status, result: null }] }).mockResolvedValueOnce({ results: [{ runId: id(302), ...settled(false) }] })
+    m.run.mockResolvedValueOnce({ maximumPrimaryRowsPerEntry: 100, results: [{ runId: id(301), status, result: null }] }).mockResolvedValueOnce({ maximumPrimaryRowsPerEntry: 100, results: [{ runId: id(302), ...settled(false) }] })
     expect(await dispatchAdoptedRetentionPlans()).toMatchObject({ attempted: 2, recorded: 1, failures: [{ scope: `organization:${id(1)}/run:${id(301)}`, reason: status }] })
   })
 
@@ -41,8 +41,29 @@ describe('scheduled dispatch of adopted retention plans', () => {
     expect(m.run).not.toHaveBeenCalled()
   })
 
-  it('leaves the rest for the next tick once its time is spent', async () => {
+  it('reports a run it did not reach in time as a failure, never as a clean tick', async () => {
     m.rows = [row(1)]
-    expect(await dispatchAdoptedRetentionPlans(0)).toMatchObject({ plans: 1, attempted: 0, deferred: 1 })
+    expect(await dispatchAdoptedRetentionPlans(0)).toMatchObject({ plans: 1, attempted: 0, deferred: 1,
+      failures: [{ scope: `organization:${id(1)}/run:${id(301)}`, reason: 'not reached before the time limit' }] })
+    expect(m.run).not.toHaveBeenCalled()
+  })
+
+  it('continues past a plan the dispatcher refuses', async () => {
+    m.rows = [row(1), row(2)]
+    m.run.mockRejectedValueOnce(new Error('invalid')).mockResolvedValueOnce({ maximumPrimaryRowsPerEntry: 100, results: [{ runId: id(302), ...settled(false) }] })
+    expect(await dispatchAdoptedRetentionPlans()).toMatchObject({ attempted: 2, recorded: 1, failures: [{ reason: 'plan_refused' }] })
+  })
+
+  it.each([false, true])('reports records that may remain when every run for a source filled its page (replayed: %s)', async replayed => {
+    m.rows = [row(1), row(1, 900)]
+    m.run.mockResolvedValue({ maximumPrimaryRowsPerEntry: 100, results: [{ runId: id(301), ...settled(replayed, 90, 10) }] })
+    expect((await dispatchAdoptedRetentionPlans()).failures).toEqual([{ scope: `organization:${id(1)}/source:${id(101)}`, reason: expect.stringContaining('due records may remain') }])
+  })
+
+  it('is satisfied once a later run for the same source finds less than a full page', async () => {
+    m.rows = [row(1), row(1, 900)]
+    m.run.mockResolvedValueOnce({ maximumPrimaryRowsPerEntry: 100, results: [{ runId: id(301), ...settled(false, 100) }] })
+      .mockResolvedValueOnce({ maximumPrimaryRowsPerEntry: 100, results: [{ runId: id(900), ...settled(false, 3) }] })
+    expect(await dispatchAdoptedRetentionPlans()).toMatchObject({ disposed: 103, failures: [] })
   })
 })

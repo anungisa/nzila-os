@@ -29,6 +29,7 @@ describe('operations cadence register (O15)', () => {
     expect(drill(withDrill({ records: [done('2026-01-01T00:00:00.000Z'), done('2026-12-01T00:00:00.000Z')] }))).toMatchObject({ state: 'CURRENT', satisfied: true, dueAt: '2027-03-03T00:00:00.000Z' })
     expect(drill(withDrill({ records: [done('2026-09-01T00:00:00.000Z')] })).state).toBe('OVERDUE')
     expect(drill(withDrill({ records: [done('2026-12-01T00:00:00.000Z', { outcome: 'failed', followUp: 'Repeat after the storage fix' })] })).state).toBe('LAST_EXERCISE_FAILED')
+    expect(drill(withDrill({ records: [done('2026-12-01T00:00:00.000Z', { outcome: 'missed_objective', followUp: 'Shorten the restore' })] }))).toMatchObject({ state: 'OBJECTIVE_MISSED', satisfied: false })
   })
   it('refuses self-accepted, future, undigested and unresolved records', () => {
     expect(() => withDrill({ records: [done('2026-12-01T00:00:00.000Z', { acceptedBy: 'synthetic-operator' })] })).toThrow(/own exercise/)
