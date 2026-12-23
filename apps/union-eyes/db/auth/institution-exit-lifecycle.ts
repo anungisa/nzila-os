@@ -1,6 +1,7 @@
 /** Durable evidence on the existing canonical programme; this is not an
  * alternative approval or programme state machine. No destructive operation.
  */
+import { compileBusinessSessionPolicy } from './business-session-policy'
 export const EXIT_LIFECYCLE_TABLE='ue_tenant_exit_lifecycle_events'
 export function compileExitLifecycleSql(){return `
 CREATE TABLE public.ue_tenant_exit_lifecycle_events(
@@ -19,6 +20,7 @@ CREATE POLICY ue_exit_lifecycle_boundary ON public.ue_tenant_exit_lifecycle_even
  USING(organization_id=NULLIF(current_setting('app.current_org_id',true),'')::uuid AND user_management.auth_business_org_authorized(organization_id,NULL::text[]))
  WITH CHECK(organization_id=NULLIF(current_setting('app.current_org_id',true),'')::uuid AND actor_user_id=NULLIF(current_setting('app.current_user_id',true),'') AND user_management.auth_business_org_authorized(organization_id,NULL::text[]));
 CREATE POLICY ue_exit_lifecycle_allow ON public.ue_tenant_exit_lifecycle_events FOR ALL TO union_eyes_runtime USING(true) WITH CHECK(true);
+${compileBusinessSessionPolicy(EXIT_LIFECYCLE_TABLE)}
 CREATE FUNCTION public.ue_exit_lifecycle_guard() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $guard$
 BEGIN
  IF TG_OP<>'INSERT' THEN RAISE EXCEPTION 'EXIT_LIFECYCLE_EVIDENCE_RETAINED';END IF;

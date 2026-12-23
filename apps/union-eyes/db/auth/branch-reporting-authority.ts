@@ -88,7 +88,8 @@ export const BRANCH_REPORTING_FUNCTIONS=[
 export const BRANCH_REPORTING_SCOPE=['public.ue_branch_reporting_snapshots','public.ue_governance_instrument_versions','public.ue_authority_approval_requests','public.claims','public.audit_logs'] as const
 export function compileBranchReportingAuthoritySql():string{
  const out=[`DO $role$ BEGIN IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='${owner}' AND NOT(rolsuper OR rolbypassrls OR rolcanlogin OR rolinherit OR rolcreatedb OR rolcreaterole OR rolreplication)) OR has_schema_privilege('${owner}','public','CREATE') THEN RAISE EXCEPTION 'BRANCH_REPORTING_CLOSED_ROLE_REQUIRED';END IF;END $role$;`,
- `GRANT USAGE ON SCHEMA public,user_management TO ${owner};
+ `GRANT USAGE ON SCHEMA public TO ${owner};
+ GRANT USAGE ON SCHEMA user_management TO ${owner};
 
  GRANT SELECT ON public.ue_branch_reporting_snapshots TO ${owner};
  GRANT INSERT(organization_id,policy_version_id,policy_content_sha256,publisher_user_id,publication_month,active_count,resolved_count,source_sha256) ON public.ue_branch_reporting_snapshots TO ${owner};

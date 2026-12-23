@@ -139,19 +139,19 @@ export function compileSsoSessionAuthoritySql(): string {
  OR EXISTS(SELECT FROM pg_class WHERE relowner=(SELECT oid FROM pg_roles WHERE rolname='${SSO_SESSION_CUSTODIAN}'))
  THEN RAISE EXCEPTION 'SSO_SESSION_CUSTODIAN_EMPTY_PREIMAGE_REQUIRED';END IF;
  END $sso_session_parent$;
- GRANT USAGE ON SCHEMA public,user_management TO ${SSO_SESSION_CUSTODIAN};
+ GRANT USAGE ON SCHEMA public TO ${SSO_SESSION_CUSTODIAN};GRANT USAGE ON SCHEMA user_management TO ${SSO_SESSION_CUSTODIAN};
  GRANT SELECT ON public.ue_sso_session_authorizations TO ${SSO_SESSION_CUSTODIAN};
  GRANT SELECT(id,organization_id,provider_type,enabled,active_version,approved_by,approved_at,oidc_issuer,oidc_client_id,oidc_client_secret,oidc_scopes,require_groups) ON public.sso_providers TO ${SSO_SESSION_CUSTODIAN};
  GRANT SELECT(provider_id,organization_id,version,configuration) ON public.sso_provider_versions TO ${SSO_SESSION_CUSTODIAN};
  GRANT SELECT(id,organization_id,provider_id,provider_version,claimed_at,consumed_at) ON public.sso_oidc_attempts TO ${SSO_SESSION_CUSTODIAN};
  GRANT SELECT(id,provider,provider_subject,platform_user_id,state,verified_at) ON public.platform_identity_bindings TO ${SSO_SESSION_CUSTODIAN};
  GRANT SELECT(session_id,user_id,organization_id,device_info,expires_at) ON user_management.user_sessions TO ${SSO_SESSION_CUSTODIAN};
- GRANT CREATE ON SCHEMA public,user_management TO ${SSO_SESSION_CUSTODIAN};
+ GRANT CREATE ON SCHEMA public TO ${SSO_SESSION_CUSTODIAN};GRANT CREATE ON SCHEMA user_management TO ${SSO_SESSION_CUSTODIAN};
  ${SSO_SESSION_FUNCTIONS.map(f => `CREATE FUNCTION ${f.schema}.${f.name}(${f.args}) RETURNS ${f.returns} LANGUAGE ${f.language} VOLATILE SECURITY ${f.definer ? 'DEFINER' : 'INVOKER'} SET search_path=pg_catalog AS $sso_session$${f.body}$sso_session$;
  ALTER FUNCTION ${f.schema}.${f.name}(${f.types}) OWNER TO ${f.definer ? SSO_SESSION_CUSTODIAN : 'ue_v2_owner'};
  REVOKE ALL ON FUNCTION ${f.schema}.${f.name}(${f.types}) FROM PUBLIC,union_eyes_runtime,union_eyes_system;
 ${f.callers.length ? `GRANT EXECUTE ON FUNCTION ${f.schema}.${f.name}(${f.types}) TO ${f.callers.join(',')};` : ''}`).join('\n')}
- REVOKE CREATE ON SCHEMA public,user_management FROM ${SSO_SESSION_CUSTODIAN};
+ REVOKE CREATE ON SCHEMA public FROM ${SSO_SESSION_CUSTODIAN};REVOKE CREATE ON SCHEMA user_management FROM ${SSO_SESSION_CUSTODIAN};
  ${policies.map(([table, name, role, expression, restrictive]) => `CREATE POLICY ${name} ON ${table}${restrictive ? ' AS RESTRICTIVE' : ''} FOR SELECT TO ${role} USING(${expression});`).join('\n')}
  CREATE TRIGGER ue_sso_completion_immutable BEFORE INSERT OR UPDATE OR DELETE ON public.ue_sso_session_authorizations FOR EACH ROW EXECUTE FUNCTION user_management.ue_oidc_session_record_guard();
  CREATE TRIGGER ue_sso_session_tag_immutable BEFORE UPDATE OR DELETE ON user_management.user_sessions FOR EACH ROW EXECUTE FUNCTION user_management.ue_oidc_session_tag_guard();`

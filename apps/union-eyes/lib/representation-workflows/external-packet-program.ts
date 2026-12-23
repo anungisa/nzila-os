@@ -74,7 +74,7 @@ export function compileExternalPacketRolePreparationSql(){
     RAISE EXCEPTION 'EXTERNAL_PACKET_EXISTING_ROLE_REQUIRES_SOURCE_ATTESTATION' USING ERRCODE='42501';END IF;
    CREATE ROLE ${EXTERNAL_PACKET_OWNER} NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION;
   END $ue_packet_role$;
-  GRANT USAGE ON SCHEMA public,user_management TO ${EXTERNAL_PACKET_OWNER};
+  GRANT USAGE ON SCHEMA public TO ${EXTERNAL_PACKET_OWNER};GRANT USAGE ON SCHEMA user_management TO ${EXTERNAL_PACKET_OWNER};
   GRANT SELECT,INSERT ON public.ue_external_packet_requests,public.ue_external_packet_events TO ${EXTERNAL_PACKET_OWNER};
   REVOKE ALL ON public.ue_external_packet_requests,public.ue_external_packet_events FROM PUBLIC,union_eyes_runtime,union_eyes_system;
   -- Existing auth/case helper ACLs stay unchanged; only NEW purpose bridges are callable by this owner.`

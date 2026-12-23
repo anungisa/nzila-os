@@ -17,7 +17,7 @@ CREATE TABLE public.ue_tenant_exit_closure_capabilities(id uuid PRIMARY KEY,orga
 ALTER TABLE public.ue_tenant_exit_closure_capabilities OWNER TO ue_v2_owner;
 ALTER TABLE public.ue_tenant_exit_closure_capabilities ENABLE ROW LEVEL SECURITY;ALTER TABLE public.ue_tenant_exit_closure_capabilities FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON public.ue_tenant_exit_closure_capabilities FROM PUBLIC,union_eyes_runtime,union_eyes_system;
-GRANT USAGE ON SCHEMA public,user_management TO ${role};
+GRANT USAGE ON SCHEMA public TO ${role};GRANT USAGE ON SCHEMA user_management TO ${role};
 GRANT SELECT,INSERT,UPDATE ON public.ue_tenant_exit_closure_capabilities TO ${role};
 GRANT SELECT(organization_id,programme_id,mint_xid,actor_user_id,consumed_at,expires_at) ON public.ue_tenant_exit_closure_capabilities TO nzila_auth_exit_catalogue_reader;
 CREATE POLICY ue_exit_freeze_capability ON public.ue_tenant_exit_closure_capabilities FOR SELECT TO nzila_auth_exit_catalogue_reader USING(organization_id=NULLIF(current_setting('app.current_org_id',true),'')::uuid AND actor_user_id=NULLIF(current_setting('app.current_user_id',true),'') AND mint_xid=pg_current_xact_id()::text);

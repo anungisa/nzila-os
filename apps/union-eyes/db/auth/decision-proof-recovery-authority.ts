@@ -2,6 +2,7 @@
  * The outer verified runtime context is checked before changing identity settings;
  * worker reads use actual retained actors and restore every scoped setting.
  */
+import { compileCaseAuthorityReaderSchemaSql } from './case-authority-reader-schema'
 import { ACTIVE_RECUSAL_SQL } from '../../lib/authority/common'
 import { ROLE_CAPACITIES } from '../../lib/authority/capacity'
 import { PLATFORM_ORGANIZATION_ID, PLATFORM_ORGANIZATION_ROLE_CAPACITIES } from '../../lib/authority/platform-organization'
@@ -196,7 +197,7 @@ export function compileDecisionProofRecoveryAuthoritySql(): string {
     statements.push(`GRANT SELECT (${columns.join(',')}) ON public.${table} TO ${owner};`,
       `CREATE POLICY ue_proof_recovery_reader ON public.${table} FOR SELECT TO ${owner} USING (${scope});`)
   }
-  statements.push(`GRANT USAGE ON SCHEMA public,user_management TO ${owner};`,
+  statements.push(compileCaseAuthorityReaderSchemaSql(), `GRANT USAGE ON SCHEMA user_management TO ${owner};`,
     `GRANT EXECUTE ON FUNCTION user_management.auth_business_org_authorized(uuid,text[]),public.ue_case_decision_compact_json_v1(jsonb),public.ue_case_decision_json_key_v1(text) TO ${owner};`,
     `GRANT CREATE ON SCHEMA public TO ${owner};`)
   for(const fn of PROOF_RECOVERY_FUNCTIONS) statements.push(`CREATE FUNCTION public.${fn.name}(${fn.args}) RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $proof_reader$${fn.body}$proof_reader$;`,
