@@ -32,6 +32,7 @@ const namespaceOidExpansion=name=>`${name} IN ('public'::regnamespace,to_regname
 const namespaceRules={
   schema:{scope:'ALL_USER_SCHEMAS'},extension:{scope:'ALL_EXTENSIONS'},
   relation:{scope:'FOUR_NAMESPACES',token:namespaceNames,replacement:namespaceNameExpansion,count:1},
+  view:{scope:'FOUR_NAMESPACES',token:namespaceNames,replacement:namespaceNameExpansion,count:1},
   column:{scope:'FOUR_NAMESPACES',token:namespaceNames,replacement:namespaceNameExpansion,count:1},
   column_default:{scope:'FOUR_NAMESPACES',token:namespaceNames,replacement:namespaceNameExpansion,count:1},
   constraint:{scope:'FOUR_NAMESPACES',token:namespaceOid('connamespace'),replacement:namespaceOidExpansion('connamespace'),count:1},
@@ -112,7 +113,9 @@ export async function compileHistoricalNamespaceProgramme(sourceQueries,parseSql
 
 export async function historicalProtocolCatalogProgramme(repoRoot) {
   const inspectorPath='apps/union-eyes/scripts/bootstrap-v2/installer.ts'
-  assert.equal(sha(fs.readFileSync(path.join(repoRoot,inspectorPath))),'f2b4508ca553039fb43033b7628d7bfb37bd0cf053f14a84ec8f60349e0485a4','Versioned historical inspector source changed; review its complete query programme before publication')
+  // The inspector takes its view query from a separate source, so both files carry the reviewed query programme.
+  assert.equal(sha(fs.readFileSync(path.join(repoRoot,'tooling/scripts/lib/union-eyes-view-catalog.mjs'))),'2ff6c3d223ebdef797699bf92633639a0fb9fc07db4b44ff83e3c6f30b47bc96','Versioned historical view query source changed; review its complete query programme before publication')
+  assert.equal(sha(fs.readFileSync(path.join(repoRoot,inspectorPath))),'c4c0673ec8cdcf70cf246e14e96c5b27cd5a1560f5cd47440adeeeb1cf3744d0','Versioned historical inspector source changed; review its complete query programme before publication')
   const {inspectCatalog}=await import(pathToFileURL(path.join(repoRoot,inspectorPath)))
   const {canonicalCatalogObject}=await import(pathToFileURL(path.join(repoRoot,'apps/union-eyes/scripts/bootstrap-v2/catalog-normalization.ts')))
   const queries=[]

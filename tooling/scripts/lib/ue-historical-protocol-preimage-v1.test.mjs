@@ -15,6 +15,7 @@ function syntheticArtifact(objects=syntheticObjects()) {
 function bind(input=syntheticArtifact()){return readHistoricalProtocolPreimage(input.bytes,input.sha256,profile,programme)}
 function differ(change){const original=syntheticObjects(),bound=bind(syntheticArtifact(original)),actual=structuredClone(original);change(actual);const result=compareHistoricalProtocolPreimage(bound,programme,actual,'b'.repeat(64));assert.equal(result.ok,false);assert.ok(result.differences.length)}
 test('shipped complete inspector emits parser-validated SELECT-only historical programme without a DB',()=>{assert.ok(programme.queries.length>=20);assert.match(programme.queryDigest,/^[a-f0-9]{64}$/);assert.ok(programme.queries.some(sql=>sql.includes("FROM pg_default_acl WHERE TRUE")));assert.equal(programme.queries.some(sql=>sql.includes("defaclrole='ue_v2_owner'::regrole")),false)})
+test('historical programme reads view definitions, options and column privileges in all four namespaces',()=>{const views=programme.queries.filter(sql=>sql.startsWith("SELECT 'view' AS kind"));assert.equal(views.length,1);assert.ok(views[0].includes("n.nspname IN ('public','user_management','audit_security','drizzle')"));for(const facet of ['pg_get_viewdef','reloptions','attacl'])assert.ok(views[0].includes(facet));assert.deepEqual(programme.namespaceCoverage.find(row=>row.kind==='view').coveredNamespaces,[...HISTORICAL_NAMESPACES])})
 test('synthetic matching complete preimage comparison never reports54 executed or application ready',()=>{const result=compareHistoricalProtocolPreimage(bind(),programme,syntheticObjects(),'b'.repeat(64));assert.equal(result.ok,true);assert.equal(result.applicationReady,false);assert.equal(result.originalCohortQualification,'NOT_EXECUTED');assert.equal(result.originalCases,54)})
 test('source compiler cannot qualify itself as an independent admission target',()=>assert.throws(()=>compareHistoricalProtocolPreimage(bind(),programme,syntheticObjects(),'a'.repeat(64)),/cannot qualify itself/))
 test('root-pinned artifact digest rejects substituted expected body',()=>{const input=syntheticArtifact();assert.throws(()=>readHistoricalProtocolPreimage(Buffer.from(input.bytes.toString().replace('source_literal','replacement')),input.sha256,profile,programme),/bytes differ/)})
@@ -41,7 +42,7 @@ test('independent exact prefix cannot silently grow beyond0077',()=>{const input
 const {parseSql}=await import(new URL('file://'+W+'/apps/union-eyes/scripts/lib/sql-census/parse.ts'))
 test('every scoped shipped query covers allfour namespaces byparsed predicate, including both cast sides',()=>{
   const scoped=programme.namespaceCoverage.filter(row=>row.scope==='FOUR_NAMESPACES')
-  assert.equal(scoped.length,18);assert.equal(scoped.reduce((count,row)=>count+row.namespacePredicates.length,0),19)
+  assert.equal(scoped.length,19);assert.equal(scoped.reduce((count,row)=>count+row.namespacePredicates.length,0),20)
   for(const row of scoped)for(const predicate of row.namespacePredicates)assert.deepEqual([...predicate.values].sort(),[...HISTORICAL_NAMESPACES].sort())
   const cast=scoped.find(row=>row.kind==='cast');assert.equal(cast.replacements,2);assert.equal(cast.namespacePredicates.length,2)
   for(const kind of ['enum','type','function','index','constraint','trigger'])assert.ok(scoped.some(row=>row.kind===kind))
@@ -55,8 +56,12 @@ test('changed public-only namespace filter form refuses instead of retaining a n
   await assert.rejects(compileHistoricalNamespaceProgramme(queries,parseSql),/filter form\/count/)
 })
 test('an additional hidden narrowed namespace predicate refuses even when replacement count matches',async()=>{
-  const queries=[...programme.sourceQueries];const index=queries.findIndex(sql=>sql.includes("n.nspname IN ('public','user_management')"));queries[index]+=" AND n.nspname IN ('public')"
-  await assert.rejects(compileHistoricalNamespaceProgramme(queries,parseSql),/Unexpected historical namespace predicate/)
+  const token="n.nspname IN ('public','user_management')"
+  for(const kind of ['view','relation']) {
+    const queries=[...programme.sourceQueries],index=queries.findIndex(sql=>sql.startsWith("SELECT '"+kind+"'"));assert.ok(index>=0&&queries[index].includes(token))
+    queries[index]=queries[index].replace(token,token+" AND n.nspname IN ('public')")
+    await assert.rejects(compileHistoricalNamespaceProgramme(queries,parseSql),/Unexpected historical namespace predicate/)
+  }
 })
 test('missing shipped query kind refuses complete-source publication',async()=>{await assert.rejects(compileHistoricalNamespaceProgramme(programme.sourceQueries.slice(1),parseSql),/query kinds differ/)})
 test('unexpected shipped query kind refuses complete-source publication',async()=>{await assert.rejects(compileHistoricalNamespaceProgramme([...programme.sourceQueries,"SELECT 'unreviewed_kind' AS kind,1 AS id,NULL AS definition"],parseSql),/Unreviewed shipped catalog query kind/)})
