@@ -27,6 +27,7 @@ interface QcBilingualBannerProps {
 }
 
 export function QcBilingualBanner({ province }: QcBilingualBannerProps) {
+  const tx = useTranslations('screens.qcBilingualBanner');
   const locale = useLocale();
   const pathname = usePathname();
   const t = useTranslations("qcBilingualBanner");
@@ -60,7 +61,7 @@ export function QcBilingualBanner({ province }: QcBilingualBannerProps) {
   return (
     <div
       role="region"
-      aria-label="Quebec bilingual notice"
+      aria-label={tx('quebecBilingualNotice')}
       className="bg-blue-50 border-b border-blue-200 px-3 md:px-6 py-2 flex items-center justify-between gap-3"
     >
       <div className="flex items-center gap-2 text-sm text-blue-900 min-w-0">

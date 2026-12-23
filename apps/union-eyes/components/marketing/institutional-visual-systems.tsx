@@ -1,3 +1,4 @@
+import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import ScrollReveal from '@/components/public/scroll-reveal';
 
@@ -229,6 +230,7 @@ export function ContinuityFlowSignature({ locale = 'en-CA' }: { locale?: string 
 }
 
 export function FragmentationToCoherenceSequence({ locale = 'en-CA' }: { locale?: string }) {
+  const tx = useTranslations('screens.institutionalVisualSystems');
   const fr = isFr(locale);
 
   return (
@@ -249,7 +251,7 @@ export function FragmentationToCoherenceSequence({ locale = 'en-CA' }: { locale?
         <div className="grid sm:grid-cols-2 lg:grid-cols-6 gap-3 narrative-sequence [--sequence-step:95ms]">
           {continuityTransformation.map((step, idx) => (
             <article key={step} className={`institution-panel p-4 text-center continuity-appear ${CONTINUITY_DELAY_CLASSES[idx] ?? ''}`}>
-              <p className="text-[11px] tracking-widest uppercase text-slate-500 mb-2">Phase {idx + 1}</p>
+              <p className="text-[11px] tracking-widest uppercase text-slate-500 mb-2">{tx('phaseIdx', { idx: idx + 1 })}</p>
               <p className="text-xs sm:text-sm font-semibold text-navy leading-relaxed">
                 {fr
                   ? ({

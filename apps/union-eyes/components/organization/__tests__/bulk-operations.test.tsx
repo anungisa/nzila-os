@@ -12,7 +12,7 @@ Element.prototype.hasPointerCapture = Element.prototype.hasPointerCapture ?? (()
 Element.prototype.releasePointerCapture = Element.prototype.releasePointerCapture ?? (() => {});
 
 const intl = vi.hoisted(() => ({ locale: 'en-CA' }));
-vi.mock('next-intl', () => ({ useLocale: () => intl.locale }));
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl(() => intl.locale));
 
 const toast = vi.hoisted(() => vi.fn());
 vi.mock('@/components/ui/use-toast', () => ({ useToast: () => ({ toast }) }));

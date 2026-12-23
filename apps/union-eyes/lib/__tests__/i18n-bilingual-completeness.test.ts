@@ -48,6 +48,8 @@ const REVIEWED_IDENTICAL = new Set([
   'notificationsPage.metaTitle', 'pensionMemberPage.metaTitle', 'adminMigrationsPage.metaTitle', 'settings.storageProviders.gcs',
   'marketing.solutions.index.metaTitle', 'qcBilingualBanner.message', 'qcBilingualBanner.switchAction', 'qcBilingualBanner.law25Note',
   'negotiationTimeline.proposalDescription', 'campaignDashboard.card.progressOf',
+  // "Observation 1 / 4": the same word in both languages.
+  'screens.iCRAProfile.observationValueCount',
 ])
 
 describe('en-CA / fr-CA bilingual completeness', () => {

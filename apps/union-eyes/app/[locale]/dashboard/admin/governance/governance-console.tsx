@@ -478,7 +478,7 @@ toast.error(tx('unableToRecordCouncilElection'));
                       }
                     />
                     <Textarea
-                      placeholder='Council members JSON (e.g. [{"name":"A","union":"Local","termStart":"2026-02-01T00:00:00Z","termEnd":"2028-02-01T00:00:00Z","electedDate":"2026-01-15T00:00:00Z"}])'
+                      placeholder={tx('councilMembersJson')}
                       value={shareForm.councilMembersJson}
                       onChange={(event) =>
                         setShareForm((prev) => ({ ...prev, councilMembersJson: event.target.value }))
@@ -571,7 +571,7 @@ toast.error(tx('unableToRecordCouncilElection'));
                   rows={3}
                 />
                 <Textarea
-                  placeholder='Matter details JSON (e.g. {"recipient":"employer"})'
+                  placeholder={tx('matterDetailsJson')}
                   value={reservedMatterForm.matterDetailsJson}
                   onChange={(event) =>
                     setReservedMatterForm((prev) => ({ ...prev, matterDetailsJson: event.target.value }))
@@ -840,7 +840,7 @@ toast.error(tx('unableToRecordCouncilElection'));
                 }
               />
               <Textarea
-                placeholder='Candidates JSON (e.g. [{"name":"A","union":"Local"}])'
+                placeholder={tx('candidatesJson')}
                 value={electionForm.candidatesJson}
                 onChange={(event) =>
                   setElectionForm((prev) => ({ ...prev, candidatesJson: event.target.value }))
@@ -848,7 +848,7 @@ toast.error(tx('unableToRecordCouncilElection'));
                 rows={3}
               />
               <Textarea
-                placeholder='Winners JSON (e.g. [{"name":"B","union":"Local","term_start":"2026-02-01","term_end":"2028-02-01"}])'
+                placeholder={tx('winnersJson')}
                 value={electionForm.winnersJson}
                 onChange={(event) =>
                   setElectionForm((prev) => ({ ...prev, winnersJson: event.target.value }))

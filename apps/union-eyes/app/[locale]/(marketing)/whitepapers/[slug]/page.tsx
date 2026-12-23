@@ -1,3 +1,4 @@
+import { getTranslations } from 'next-intl/server';
 import type { Metadata } from 'next';
 import fs from 'node:fs/promises';
 
@@ -70,6 +71,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 export default async function MarkdownWhitepaperPage({ params }: Params) {
+  const tx = await getTranslations('screens.whitepapersPage');
   const { locale, slug } = await params;
   const entry = getWhitepaperBySlug(slug);
   if (!entry) {
@@ -96,9 +98,7 @@ export default async function MarkdownWhitepaperPage({ params }: Params) {
       title: entryCopy.title,
       tocItems: [],
       nodes: [
-        <p key="whitepaper-unavailable" className="text-[1.02rem] leading-8 text-slate-700">
-          The full whitepaper content is temporarily unavailable in this runtime revision. Please retry shortly.
-        </p>,
+        <p key="whitepaper-unavailable" className="text-[1.02rem] leading-8 text-slate-700">{tx('theFullWhitepaperContentIsTemporarily')}</p>,
       ],
     };
   }

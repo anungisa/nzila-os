@@ -95,6 +95,7 @@ function OptionsWithStored({ known, stored }: { known: { value: string; label: s
 }
 
 export default function OrgSettingsContent() {
+  const tx = useTranslations('screens.orgSettingsContent');
   const t = useTranslations();
   const locale = useLocale();
   const isFrench = locale.startsWith('fr');
@@ -189,7 +190,7 @@ export default function OrgSettingsContent() {
       setDirty(new Set());
     } catch (failure) {
       logger.error('Failed to load the organization settings', failure);
-      setLoadError(failure instanceof Error && failure.message ? failure.message : 'The settings could not be loaded.');
+      setLoadError(failure instanceof Error && failure.message ? failure.message : tx('theSettingsCouldNotBeLoaded'));
     } finally {
       setLoading(false);
     }
@@ -302,7 +303,7 @@ export default function OrgSettingsContent() {
     } catch (failure) {
       logger.error('Failed to save the organization settings', failure);
       // Never display a false save-success state or clear unsaved edits after a failed request.
-      setSaveError(failure instanceof Error && failure.message ? failure.message : 'The settings were not saved.');
+      setSaveError(failure instanceof Error && failure.message ? failure.message : tx('theSettingsWereNotSaved'));
     } finally {
       setSaving(false);
     }
@@ -321,7 +322,7 @@ export default function OrgSettingsContent() {
         {isFrench ? 'Exporter les dossiers sélectionnés (couverture partielle)' : 'Export selected case records (partial coverage)'}
       </Link>
       {loading ? (
-        <div role="status" aria-label="Loading settings" className="flex items-center justify-center py-24">
+        <div role="status" aria-label={tx('loadingSettings')} className="flex items-center justify-center py-24">
           <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
         </div>
       ) : loadError !== null ? (
@@ -441,18 +442,16 @@ export default function OrgSettingsContent() {
                     />
                   </select>
                 </div>                  <div>
-                    <label htmlFor="org-settings-content-general-timezone" className="block text-sm font-medium text-gray-700 mb-2">
-                      Timezone
-                    </label>
+                    <label htmlFor="org-settings-content-general-timezone" className="block text-sm font-medium text-gray-700 mb-2">{tx('timezone')}</label>
                     <select id="org-settings-content-general-timezone"
                       value={orgSettings.general.timezone}
                       onChange={(e) => handleInputChange("general", "timezone", e.target.value)}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     >
-                      <option value="America/Toronto">Eastern (Toronto)</option>
-                      <option value="America/Winnipeg">Central (Winnipeg)</option>
-                      <option value="America/Edmonton">Mountain (Edmonton)</option>
-                      <option value="America/Vancouver">Pacific (Vancouver)</option>
+                      <option value="America/Toronto">{tx('easternToronto')}</option>
+                      <option value="America/Winnipeg">{tx('centralWinnipeg')}</option>
+                      <option value="America/Edmonton">{tx('mountainEdmonton')}</option>
+                      <option value="America/Vancouver">{tx('pacificVancouver')}</option>
                     </select>
                   </div>
 
@@ -507,7 +506,7 @@ export default function OrgSettingsContent() {
                       <div className="w-24 h-24 bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center">
                         {orgSettings.branding.logoUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={orgSettings.branding.logoUrl} alt="Logo" className="w-full h-full object-contain" />
+                          <img src={orgSettings.branding.logoUrl} alt={tx('logo')} className="w-full h-full object-contain" />
                         ) : (
                           <Upload className="w-8 h-8 text-gray-400" />
                         )}
@@ -518,7 +517,7 @@ export default function OrgSettingsContent() {
                         value={orgSettings.branding.logoUrl}
                         onChange={(e) => handleInputChange("branding", "logoUrl", e.target.value)}
                         placeholder="https://"
-                        aria-label="Logo URL (https)"
+                        aria-label={tx('logoUrlHttps')}
                         className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       />
                     </div>
@@ -533,14 +532,14 @@ export default function OrgSettingsContent() {
                         type="color"
                         value={orgSettings.branding.primaryColor}
                         onChange={(e) => handleInputChange("branding", "primaryColor", e.target.value)}
-                        aria-label="Primary color picker"
+                        aria-label={tx('primaryColorPicker')}
                         className="w-20 h-12 rounded-lg border border-gray-300 cursor-pointer"
                       />
                       <input
                         type="text"
                         value={orgSettings.branding.primaryColor}
                         onChange={(e) => handleInputChange("branding", "primaryColor", e.target.value)}
-                        aria-label="Primary color hex value"
+                        aria-label={tx('primaryColorHexValue')}
                         className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       />
                     </div>
@@ -569,7 +568,7 @@ export default function OrgSettingsContent() {
                         type="checkbox"
                         checked={orgSettings.branding.showBranding}
                         onChange={(e) => handleInputChange("branding", "showBranding", e.target.checked)}
-                        aria-label="Show branding"
+                        aria-label={tx('showBranding')}
                         className="sr-only peer"
                       />
                       <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
@@ -597,7 +596,7 @@ export default function OrgSettingsContent() {
                         type="checkbox"
                         checked={orgSettings.members.allowSelfRegistration}
                         onChange={(e) => handleInputChange("members", "allowSelfRegistration", e.target.checked)}
-                        aria-label="Allow self registration"
+                        aria-label={tx('allowSelfRegistration')}
                         className="sr-only peer"
                       />
                       <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
@@ -614,7 +613,7 @@ export default function OrgSettingsContent() {
                         type="checkbox"
                         checked={orgSettings.members.autoApproval}
                         onChange={(e) => handleInputChange("members", "autoApproval", e.target.checked)}
-                        aria-label="Auto approve members"
+                        aria-label={tx('autoApproveMembers')}
                         className="sr-only peer"
                       />
                       <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
@@ -631,7 +630,7 @@ export default function OrgSettingsContent() {
                         type="checkbox"
                         checked={orgSettings.members.requireEmailVerification}
                         onChange={(e) => handleInputChange("members", "requireEmailVerification", e.target.checked)}
-                        aria-label="Require email verification"
+                        aria-label={tx('requireEmailVerification')}
                         className="sr-only peer"
                       />
                       <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
@@ -645,7 +644,7 @@ export default function OrgSettingsContent() {
                     <select
                       value={orgSettings.members.defaultRole}
                       onChange={(e) => handleInputChange("members", "defaultRole", e.target.value)}
-                      aria-label="Default member role"
+                      aria-label={tx('defaultMemberRole')}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     >
                       <option value="member">{t('settings.roles.member')}</option>
@@ -686,7 +685,7 @@ export default function OrgSettingsContent() {
                     <select
                       value={orgSettings.integrations.emailProvider}
                       onChange={(e) => handleInputChange("integrations", "emailProvider", e.target.value)}
-                      aria-label="Email provider selection"
+                      aria-label={tx('emailProviderSelection')}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     >
                       <OptionsWithStored
@@ -709,7 +708,7 @@ export default function OrgSettingsContent() {
                     <select
                       value={orgSettings.integrations.smsProvider}
                       onChange={(e) => handleInputChange("integrations", "smsProvider", e.target.value)}
-                      aria-label="SMS provider selection"
+                      aria-label={tx('smsProviderSelection')}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     >
                       <OptionsWithStored
@@ -731,7 +730,7 @@ export default function OrgSettingsContent() {
                     <select
                       value={orgSettings.integrations.storageProvider}
                       onChange={(e) => handleInputChange("integrations", "storageProvider", e.target.value)}
-                      aria-label="Storage provider selection"
+                      aria-label={tx('storageProviderSelection')}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     >
                       <OptionsWithStored
@@ -758,7 +757,7 @@ export default function OrgSettingsContent() {
                         type="checkbox"
                         checked={orgSettings.integrations.calendarSync}
                         onChange={(e) => handleInputChange("integrations", "calendarSync", e.target.checked)}
-                        aria-label="Enable calendar sync"
+                        aria-label={tx('enableCalendarSync')}
                         className="sr-only peer"
                       />
                       <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
@@ -786,7 +785,7 @@ export default function OrgSettingsContent() {
                         type="checkbox"
                         checked={orgSettings.notifications.sendAdminDigest}
                         onChange={(e) => handleInputChange("notifications", "sendAdminDigest", e.target.checked)}
-                        aria-label="Send admin digest"
+                        aria-label={tx('sendAdminDigest')}
                         className="sr-only peer"
                       />
                       <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
@@ -800,7 +799,7 @@ export default function OrgSettingsContent() {
                     <select
                       value={orgSettings.notifications.digestFrequency}
                       onChange={(e) => handleInputChange("notifications", "digestFrequency", e.target.value)}
-                      aria-label="Digest frequency"
+                      aria-label={tx('digestFrequency')}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       disabled={!orgSettings.notifications.sendAdminDigest}
                     >
@@ -820,7 +819,7 @@ export default function OrgSettingsContent() {
                       onChange={(e) => handleInputChange("notifications", "alertThreshold", e.target.value === "" ? Number.NaN : Number(e.target.value))}
                       min="1"
                       max="100"
-                      aria-label="Alert threshold percentage"
+                      aria-label={tx('alertThresholdPercentage')}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
                     <p className="text-sm text-gray-500 mt-1">{t('settings.alertThresholdDescription')}</p>
@@ -836,7 +835,7 @@ export default function OrgSettingsContent() {
                         type="checkbox"
                         checked={orgSettings.notifications.enableSystemAlerts}
                         onChange={(e) => handleInputChange("notifications", "enableSystemAlerts", e.target.checked)}
-                        aria-label="Enable system alerts"
+                        aria-label={tx('enableSystemAlerts')}
                         className="sr-only peer"
                       />
                       <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
@@ -877,7 +876,7 @@ export default function OrgSettingsContent() {
                         checked={orgSettings.security.enforceStrongPasswords}
                         onChange={(e) => handleInputChange("security", "enforceStrongPasswords", e.target.checked)}
                         disabled
-                        aria-label="Enforce strong passwords"
+                        aria-label={tx('enforceStrongPasswords')}
                         className="sr-only peer"
                       />
                       <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
@@ -895,7 +894,7 @@ export default function OrgSettingsContent() {
                         checked={orgSettings.security.requireMFA}
                         onChange={(e) => handleInputChange("security", "requireMFA", e.target.checked)}
                         disabled
-                        aria-label="Require multi-factor authentication"
+                        aria-label={tx('requireMultiFactorAuthentication')}
                         className="sr-only peer"
                       />
                       <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
@@ -910,7 +909,7 @@ export default function OrgSettingsContent() {
                       value={orgSettings.security.sessionTimeout}
                       onChange={(e) => handleInputChange("security", "sessionTimeout", parseInt(e.target.value))}
                       disabled
-                      aria-label="Session timeout duration"
+                      aria-label={tx('sessionTimeoutDuration')}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     >
                       <option value={15}>{t('settings.sessionTimeout15')}</option>
@@ -931,7 +930,7 @@ export default function OrgSettingsContent() {
                           <button
                             type="button"
                             disabled
-                            aria-label={`Remove ${domain}`}
+                            aria-label={tx('removeDomain', { domain })}
                             onClick={() => {
                               const newDomains = orgSettings.security.allowedDomains.filter((_, i) => i !== index);
                               handleInputChange("security", "allowedDomains", newDomains);
@@ -954,9 +953,9 @@ export default function OrgSettingsContent() {
                             addDomain();
                           }
                         }}
-                        placeholder="example.org"
+                        placeholder={tx('exampleOrg')}
                         disabled
-                        aria-label="Add an allowed email domain"
+                        aria-label={tx('addAnAllowedEmailDomain')}
                         className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       />
                       <button
@@ -979,7 +978,7 @@ export default function OrgSettingsContent() {
                       value={orgSettings.security.ipWhitelist}
                       onChange={(e) => handleInputChange("security", "ipWhitelist", e.target.value)}
                       disabled
-                      aria-label="IP allowlist"
+                      aria-label={tx('ipAllowlist')}
                       placeholder={t('settings.ipWhitelistPlaceholder')}
                       rows={4}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent font-mono text-sm"
@@ -1028,7 +1027,7 @@ export default function OrgSettingsContent() {
           <Card className="px-6 py-4 shadow-xl border-2 border-blue-200 bg-white">
             <div className="flex items-center gap-4">
               <Info size={20} className="text-blue-600" />
-              <span className="text-sm font-medium text-gray-900">You have unsaved changes</span>
+              <span className="text-sm font-medium text-gray-900">{tx('youHaveUnsavedChanges')}</span>
               <div className="flex gap-2">
                 <button
                   onClick={handleDiscard}
@@ -1042,7 +1041,7 @@ export default function OrgSettingsContent() {
                   className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2 disabled:opacity-50"
                 >
                   {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-                  {saving ? "Saving…" : t('settings.saveChanges')}
+                  {saving ? tx('saving') : t('settings.saveChanges')}
                 </button>
               </div>
             </div>

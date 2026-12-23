@@ -33,6 +33,7 @@ export default async function OperationsDashboard(props: {
   params: Promise<{ locale: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const tx = await getTranslations('screens.operationsPage');
   const { locale: routeLocale } = await props.params;
   const locale = await getLocale();
   const t = await getTranslations('operationsPage');
@@ -126,10 +127,10 @@ export default async function OperationsDashboard(props: {
                 <CardTitle className="text-sm font-medium">{t('tableStatus')}</CardTitle>
               </CardHeader>
               <CardContent className="text-sm text-muted-foreground">
-                <p>healthy {overview.healthyServices}</p>
-                <p>degraded {overview.degradedServices}</p>
-                <p>down {overview.downServices}</p>
-                <p>other {overview.otherServices}</p>
+                <p>{tx('healthyHealthyservices', { healthyServices: overview.healthyServices })}</p>
+                <p>{tx('degradedDegradedservices', { degradedServices: overview.degradedServices })}</p>
+                <p>{tx('downDownservices', { downServices: overview.downServices })}</p>
+                <p>{tx('otherOtherservices', { otherServices: overview.otherServices })}</p>
               </CardContent>
             </Card>
           </div>

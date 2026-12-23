@@ -12,7 +12,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useLocale } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   Dialog,
   DialogContent,
@@ -114,6 +114,7 @@ interface EventDialogFormProps {
 }
 
 function EventDialogForm({ event, initialDate, onSave, onDelete, onClose }: EventDialogFormProps) {
+  const tx = useTranslations('screens.eventDialog');
   const copy = useLocale().toLowerCase().startsWith('fr') ? COPY.fr : COPY.en;
   const [formData, setFormData] = useState<EventFormData>(() => {
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -160,21 +161,21 @@ function EventDialogForm({ event, initialDate, onSave, onDelete, onClose }: Even
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{isEdit ? 'Edit Event' : 'Create Event'}</DialogTitle>
+        <DialogTitle>{isEdit ? tx('editEvent') : tx('createEvent')}</DialogTitle>
         <DialogDescription>
-          {isEdit ? 'Update event details' : 'Add a new event to your calendar'}
+          {isEdit ? tx('updateEventDetails') : tx('addANewEventToYour')}
         </DialogDescription>
       </DialogHeader>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Title */}
         <div className="space-y-2">
-          <Label htmlFor="title">Title *</Label>
+          <Label htmlFor="title">{tx('title')}</Label>
           <Input
             id="title"
             value={formData.title}
             onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
-            placeholder="Event title"
+            placeholder={tx('eventTitle')}
             required
           />
         </div>
@@ -182,7 +183,7 @@ function EventDialogForm({ event, initialDate, onSave, onDelete, onClose }: Even
         {/* Date & Time */}
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label htmlFor="startTime">Start {!formData.isAllDay && 'Time'} *</Label>
+            <Label htmlFor="startTime">{tx('start')}{' '}{!formData.isAllDay && tx('time')} *</Label>
             <div className="flex items-center space-x-2">
               <Calendar className="h-4 w-4 text-muted-foreground" />
               <Input
@@ -196,7 +197,7 @@ function EventDialogForm({ event, initialDate, onSave, onDelete, onClose }: Even
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="endTime">End {!formData.isAllDay && 'Time'} *</Label>
+            <Label htmlFor="endTime">{tx('end')}{' '}{!formData.isAllDay && tx('time')} *</Label>
             <div className="flex items-center space-x-2">
               <Clock className="h-4 w-4 text-muted-foreground" />
               <Input
@@ -219,11 +220,11 @@ function EventDialogForm({ event, initialDate, onSave, onDelete, onClose }: Even
                 checked={formData.isAllDay}
                 onCheckedChange={(checked) => setFormData(prev => withAllDay(prev, checked))}
               />
-              <Label htmlFor="isAllDay">All-day event</Label>
+              <Label htmlFor="isAllDay">{tx('allDayEvent')}</Label>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="eventType">Event Type</Label>
+              <Label htmlFor="eventType">{tx('eventType')}</Label>
               <Select
                 value={formData.eventType}
                 onValueChange={(value) => setFormData(prev => ({ ...prev, eventType: value }))}
@@ -232,11 +233,11 @@ function EventDialogForm({ event, initialDate, onSave, onDelete, onClose }: Even
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="meeting">Meeting</SelectItem>
-                  <SelectItem value="hearing">Hearing</SelectItem>
-                  <SelectItem value="deadline">Deadline</SelectItem>
-                  <SelectItem value="reminder">Reminder</SelectItem>
-                  <SelectItem value="other">Other</SelectItem>
+                  <SelectItem value="meeting">{tx('meeting')}</SelectItem>
+                  <SelectItem value="hearing">{tx('hearing')}</SelectItem>
+                  <SelectItem value="deadline">{tx('deadline')}</SelectItem>
+                  <SelectItem value="reminder">{tx('reminder')}</SelectItem>
+                  <SelectItem value="other">{tx('other')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -245,26 +246,26 @@ function EventDialogForm({ event, initialDate, onSave, onDelete, onClose }: Even
 
         {/* Description */}
         <div className="space-y-2">
-          <Label htmlFor="description">Description</Label>
+          <Label htmlFor="description">{tx('description')}</Label>
           <Textarea
             id="description"
             value={formData.description}
             onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
-            placeholder="Event description..."
+            placeholder={tx('eventDescription')}
             rows={3}
           />
         </div>
 
         {/* Location */}
         <div className="space-y-2">
-          <Label htmlFor="location">Location</Label>
+          <Label htmlFor="location">{tx('location')}</Label>
           <div className="flex items-center space-x-2">
             <MapPin className="h-4 w-4 text-muted-foreground" />
             <Input
               id="location"
               value={formData.location}
               onChange={(e) => setFormData(prev => ({ ...prev, location: e.target.value }))}
-              placeholder="Add location"
+              placeholder={tx('addLocation')}
             />
           </div>
         </div>
@@ -272,7 +273,7 @@ function EventDialogForm({ event, initialDate, onSave, onDelete, onClose }: Even
         {/* Meeting URL */}
         {!isEdit && (
           <div className="space-y-2">
-            <Label htmlFor="meetingUrl">Meeting URL</Label>
+            <Label htmlFor="meetingUrl">{tx('meetingUrl')}</Label>
             <div className="flex items-center space-x-2">
               <Video className="h-4 w-4 text-muted-foreground" />
               <Input
@@ -299,15 +300,11 @@ function EventDialogForm({ event, initialDate, onSave, onDelete, onClose }: Even
               variant="destructive"
               onClick={handleDelete}
               disabled={loading}
-            >
-              Delete
-            </Button>
+            >{tx('delete')}</Button>
           )}
-          <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
+          <Button type="button" variant="outline" onClick={onClose}>{tx('cancel')}</Button>
           <Button type="submit" disabled={loading}>
-            {loading ? 'Saving...' : isEdit ? 'Update' : 'Create'}
+            {loading ? tx('saving') : isEdit ? tx('update') : tx('create')}
           </Button>
         </DialogFooter>
       </form>

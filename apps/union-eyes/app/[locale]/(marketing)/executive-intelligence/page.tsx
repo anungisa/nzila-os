@@ -20,6 +20,7 @@
  * Exposes executive-grade operational clarity.
  * Hides internal cognition complexity.
  */
+import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { BarChart3, FileText, Users, TrendingUp, ShieldCheck, Layers } from 'lucide-react';
 import { MarketingHeroSection } from '@/components/marketing/MarketingHeroSection';
@@ -125,6 +126,7 @@ const principles = {
 };
 
 export default async function ExecutiveIntelligencePage({ params }: { params: Promise<{ locale: string }> }) {
+  const tx = await getTranslations('screens.executiveIntelligencePage');
   const { locale } = await params;
   const briefingCta = locale === 'fr-CA' ? 'Demander une revue' : 'Request a review';
   const surfacesArr = surfaces[locale as keyof typeof surfaces] ?? surfaces['en-CA'];
@@ -164,12 +166,10 @@ export default async function ExecutiveIntelligencePage({ params }: { params: Pr
       <MarketingHeroSection
         imageUrl={heroImagery.executiveIntelligenceModule}
         badge={
-          <span className="inline-block px-4 py-1.5 text-xs font-semibold tracking-widest uppercase rounded-full bg-white/20 text-white">
-            Platform · Executive Intelligence
-          </span>
+          <span className="inline-block px-4 py-1.5 text-xs font-semibold tracking-widest uppercase rounded-full bg-white/20 text-white">{tx('platformExecutiveIntelligence')}</span>
         }
-        heading={<>Strategic clarity.<br />Without technical complexity.</>}
-        description="Executive Intelligence surfaces continuity, modernization status, and organizational health in calm, executive-readable formats."
+        heading={<>{tx('strategicClarity')}<br />{tx('withoutTechnicalComplexity')}</>}
+        description={tx('executiveIntelligenceSurfacesContinuityModernizationStatus')}
         cta={
           <Link
             href={`/${locale}/organizational-continuity-risk`}
@@ -183,9 +183,7 @@ export default async function ExecutiveIntelligencePage({ params }: { params: Pr
       {/* ── Design Principles ── */}
       <section className="py-16 bg-gray-50 border-b border-gray-100">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <p className="text-center text-xs font-semibold tracking-widest uppercase text-gray-400 mb-8">
-            Executive Intelligence Design Principles
-          </p>
+          <p className="text-center text-xs font-semibold tracking-widest uppercase text-gray-400 mb-8">{tx('executiveIntelligenceDesignPrinciples')}</p>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
             {principlesArr.map((p) => (
               <div key={p.label} className="text-center p-4 rounded-xl bg-white border border-gray-100">
@@ -200,13 +198,8 @@ export default async function ExecutiveIntelligencePage({ params }: { params: Pr
       {/* ── Surfaces ── */}
       <section className="py-20 bg-white">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">            <h2 className="text-3xl font-bold text-navy mb-3">
-              Built for organizational leadership
-            </h2>
-            <p className="text-gray-600 max-w-2xl mx-auto">
-              Not analytics dashboards. Not engineering tools. Executive Intelligence surfaces
-              are purpose-built for the clarity that union leaders need.
-            </p>
+          <div className="text-center mb-12">            <h2 className="text-3xl font-bold text-navy mb-3">{tx('builtForOrganizationalLeadership')}</h2>
+            <p className="text-gray-600 max-w-2xl mx-auto">{tx('notAnalyticsDashboardsNotEngineeringTools')}</p>
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {surfacesArr.map((s) => (
@@ -226,14 +219,8 @@ export default async function ExecutiveIntelligencePage({ params }: { params: Pr
       <section className="py-20 bg-gray-50">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid lg:grid-cols-2 gap-12 items-center">
-            <div>              <h2 className="text-3xl font-bold text-navy mb-4">
-                For union executives who lead through complexity
-              </h2>
-              <p className="text-gray-700 leading-relaxed mb-6">
-                Executive Intelligence is designed for the president, secretary-treasurer,
-                or regional director who needs to lead through transitions, modernization,
-                and continuity challenges without technical reports or fragmented data.
-              </p>
+            <div>              <h2 className="text-3xl font-bold text-navy mb-4">{tx('forUnionExecutivesWhoLeadThrough')}</h2>
+              <p className="text-gray-700 leading-relaxed mb-6">{tx('executiveIntelligenceIsDesignedForThe')}</p>
               <ul className="space-y-3">
                 {stakeholderJourneyArr.map((item) => (
                   <li key={item} className="flex items-start gap-2 text-sm text-gray-700">
@@ -258,9 +245,7 @@ export default async function ExecutiveIntelligencePage({ params }: { params: Pr
       {/* ── CTA ── */}
       <section className="py-16 bg-navy text-white">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-2xl md:text-3xl font-bold mb-4">
-            Ready to lead with organizational clarity?
-          </h2>
+          <h2 className="text-2xl md:text-3xl font-bold mb-4">{tx('readyToLeadWithOrganizationalClarity')}</h2>
           <p className="text-white/70 mb-8">
             {locale === 'fr-CA'
               ? 'Commencez par une revue pour voir l’intelligence exécutive en action.'

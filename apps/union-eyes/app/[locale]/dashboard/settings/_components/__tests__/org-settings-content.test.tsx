@@ -39,14 +39,7 @@ const msg = (path: string): string => {
   return text;
 };
 
-vi.mock('next-intl', () => ({
-  useLocale: () => 'en-CA',
-  useTranslations: () => (key: string) => {
-    const text = lookup(key);
-    if (typeof text !== 'string') throw new Error(`missing message ${key}`);
-    return text;
-  },
-}));
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
 
 import OrgSettingsContent from '../org-settings-content';
 
