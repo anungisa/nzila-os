@@ -8214,7 +8214,9 @@
       "status": "Status",
       "contact": "Contact",
       "requestPilot": "Request a review",
-      "signIn": "Sign In"
+      "signIn": "Sign In",
+      "mainNavigation": "Main navigation",
+      "toggleMenu": "Toggle menu"
     },
     "home": {
       "badge": "Organizational Readiness Check",
@@ -14843,11 +14845,6 @@
       "stepIndex": "Step {index}",
       "howAdoptionRemainsCalmAndGovernable": "How adoption remains calm and governable",
       "phaseIndex": "Phase {index}"
-    },
-    "localeSiteNavigation": {
-      "unioneyes": "UnionEyes",
-      "toggleMenu": "Toggle menu",
-      "mainNavigation": "Main navigation"
     },
     "organizationalContinuityPage": {
       "canonicalDeploymentPathwayForGovernedAdoption": "Canonical deployment pathway for governed adoption",

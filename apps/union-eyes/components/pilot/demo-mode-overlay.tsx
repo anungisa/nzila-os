@@ -1,6 +1,5 @@
 "use client";
 
-import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FlaskConical, Radar } from "lucide-react";
 import { useAuth } from "@nzila/platform-auth/entra/client";
@@ -27,8 +26,8 @@ function getClientPilotSessionId(): string {
   return created;
 }
 
-export function DemoModeOverlay() {
-  const tx = useTranslations('screens.demoModeOverlay');
+/** The root layout draws this outside the language provider, so it hands the words in. */
+export function DemoModeOverlay({ messages }: { messages: { demoMode: string; seededPilotDataIsActive: string } }) {
   const { organizationId } = useOrganization();
   const { userId, isLoaded } = useAuth();
   const [state, setState] = useState<DemoOverlayState>({ isActive: false });
@@ -102,10 +101,10 @@ export function DemoModeOverlay() {
       >
         <div className="flex items-center gap-2">
           <FlaskConical className="h-4 w-4" />
-          <span>{tx('demoMode')}</span>
+          <span>{messages.demoMode}</span>
         </div>
         <div className="hidden text-[10px] tracking-[0.18em] text-amber-900 md:block">
-          {summary ?? tx('seededPilotDataIsActive')}
+          {summary ?? messages.seededPilotDataIsActive}
         </div>
         <div className="flex items-center gap-2 text-[10px] tracking-[0.18em] text-amber-900">
           <Radar className="h-3.5 w-3.5" />
@@ -113,7 +112,7 @@ export function DemoModeOverlay() {
         </div>
       </div>
       <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden" aria-hidden="true">
-        <div className="absolute -right-24 top-28 rotate-[-28deg] border border-amber-300/60 bg-amber-100/55 px-24 py-3 text-xs font-bold uppercase tracking-[0.6em] text-amber-900/80 shadow-sm">{tx('demoMode')}</div>
+        <div className="absolute -right-24 top-28 rotate-[-28deg] border border-amber-300/60 bg-amber-100/55 px-24 py-3 text-xs font-bold uppercase tracking-[0.6em] text-amber-900/80 shadow-sm">{messages.demoMode}</div>
       </div>
     </>
   );
