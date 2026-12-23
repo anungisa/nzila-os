@@ -333,6 +333,16 @@ jobs:
           UE_PERFORMANCE_OUTCOME: ${{ matrix.shard == 1 && steps.ue-perf-smoke.outcome || 'not-required' }}
         run: node tooling/ci/ue-e2e-shard-receipts.mjs write "${RUNNER_TEMP}/ue-shard/receipt.json"
 
+      - name: Upload the per-test Union Eyes result list
+        if: always() && matrix.app == 'union-eyes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ue-e2e-results-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
+          overwrite: true
+          path: apps/union-eyes/playwright-results-json/results.json
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Upload Union Eyes worker receipt
         if: always() && matrix.app == 'union-eyes'
         uses: actions/upload-artifact@v4
@@ -532,6 +542,16 @@ jobs:
           UE_PLAYWRIGHT_OUTCOME: ${{ steps.ue-playwright.outcome }}
           UE_PERFORMANCE_OUTCOME: not-required
         run: node tooling/ci/ue-e2e-shard-receipts.mjs write "${RUNNER_TEMP}/ue-shard/receipt.json"
+
+      - name: Upload the per-test Union Eyes result list
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ue-e2e-canonical-results-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
+          overwrite: true
+          path: apps/union-eyes/playwright-results-json/results.json
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Upload canonical Union Eyes worker receipt
         if: always()

@@ -38,9 +38,12 @@ describe('bootstrap restore transform', () => {
     // then the restore runs as ue_v2_owner.
     expect(lines[restrict + 1]).toContain(`GRANT ${ISOLATED_EXTERNAL_READ_OWNER} TO ue_v2_owner WITH ADMIN FALSE,INHERIT FALSE,SET TRUE`)
     expect(lines[restrict + 2]).toBe('SET ROLE ue_v2_owner;')
-    for (const role of FUNCTION_OWNER_ROLES) {
-      expect(out).toContain(role)
-    }
+    // Reviewed baselines pin these bytes: a dump without newer owners must keep exactly these grants.
+    const original = 'nzila_auth_org_authority_reader,nzila_auth_provider_reader,nzila_auth_risk_aggregate,ue_framework_authority_reader'
+    expect(lines).toContain(`GRANT CREATE ON SCHEMA public TO ${original},${ISOLATED_EXTERNAL_READ_OWNER};`)
+    expect(lines).toContain(`REVOKE CREATE ON SCHEMA public FROM ${original},${ISOLATED_EXTERNAL_READ_OWNER};`)
+    expect(lines).toContain(`GRANT CREATE ON SCHEMA user_management TO ${original};`)
+    expect(lines).toContain(`REVOKE CREATE ON SCHEMA user_management FROM ${original};`)
     const grantPublic = lines.findIndex((l) => l.startsWith('GRANT CREATE ON SCHEMA public'))
     const grantUm = lines.findIndex((l) => l.startsWith('GRANT CREATE ON SCHEMA user_management'))
     const revokePublic = lines.findIndex((l) => l.startsWith('REVOKE CREATE ON SCHEMA public'))
@@ -174,14 +177,22 @@ describe('complete isolated source-owner restore family',()=>{
   expect([...assigned].filter(owner=>!accepted.includes(owner))).toEqual([])
   for(const owner of FUNCTION_OWNER_ROLES)expect(()=>transformSchemaDump(sourceDump(ownedFunction(owner,'owned_helper')))).not.toThrow()
  })
- it('keeps owners without user_management functions out of that schema',()=>{
-  const out=transformSchemaDump(dump),grant=out.split('\n').find(line=>line.startsWith('GRANT CREATE ON SCHEMA user_management'))!
+ it('grants a later owner CREATE only in the schema where the dump hands it a function, and revokes it again',()=>{
+  const original=['nzila_auth_org_authority_reader','nzila_auth_provider_reader','nzila_auth_risk_aggregate','ue_framework_authority_reader']
+  const holds=(out:string,start:string,owner:string)=>new RegExp(`\\b${owner}\\b`).test(out.split('\n').find(line=>line.startsWith(start))!)
   for(const owner of FUNCTION_OWNER_ROLES){
-   const allowed=(USER_MANAGEMENT_FUNCTION_OWNER_ROLES as readonly string[]).includes(owner)
-   expect(new RegExp(`\\b${owner}\\b`).test(grant)).toBe(allowed)
+   const later=!original.includes(owner),here=transformSchemaDump(sourceDump(ownedFunction(owner,'owned_helper')))
+   for(const verb of ['GRANT','REVOKE']){
+    expect(holds(here,`${verb} CREATE ON SCHEMA public`,owner)).toBe(true)
+    expect(holds(here,`${verb} CREATE ON SCHEMA user_management`,owner)).toBe(!later)
+   }
    const moved=sourceDump(ownedFunction(owner,'owned_helper').replaceAll('public.','user_management.').replace('Schema: public','Schema: user_management'))
-   if(allowed)expect(()=>transformSchemaDump(moved)).not.toThrow()
-   else expect(()=>transformSchemaDump(moved)).toThrow(/OWNER_SCHEMA_REFUSED/)
+   if(!(USER_MANAGEMENT_FUNCTION_OWNER_ROLES as readonly string[]).includes(owner)){expect(()=>transformSchemaDump(moved)).toThrow(/OWNER_SCHEMA_REFUSED/);continue}
+   const there=transformSchemaDump(moved)
+   for(const verb of ['GRANT','REVOKE']){
+    expect(holds(there,`${verb} CREATE ON SCHEMA user_management`,owner)).toBe(true)
+    expect(holds(there,`${verb} CREATE ON SCHEMA public`,owner)).toBe(!later)
+   }
   }
  })
  it.each(ISOLATED_FUNCTION_OWNER_ROLES)('bounds source-owned %s function handoff and applies ACL before complete cleanup',owner=>{

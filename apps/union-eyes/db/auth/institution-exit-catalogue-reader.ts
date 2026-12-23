@@ -10,6 +10,13 @@ export { EXIT_CATALOGUE_READER } from './institution-exit-roles'
 import { EXIT_CATALOGUE_READER } from './institution-exit-roles'
 import {EXIT_AUTH_METADATA_SOURCES} from './institution-exit-auth-metadata'
 import { PLATFORM_ORGANIZATION_ID } from '../../lib/authority/platform-organization'
+/** The case-deadline reader's policy on grievances reads grievance_deadlines. A policy on grievance_deadlines
+ * that read grievances directly would close a loop for the installer owner, which holds both reader roles, and
+ * PostgreSQL then refuses every read of either table. This lookup runs as the catalogue reader alone. */
+export const EXIT_GRIEVANCE_SCOPE_BODY=`
+BEGIN
+ RETURN EXISTS(SELECT 1 FROM public.grievances parent WHERE parent.id=target_grievance AND parent.organization_id=NULLIF(current_setting('ue.exit_catalogue_org',true),'')::uuid);
+END;`
 export const EXIT_CATALOGUE_PAGE_BODY=`
 DECLARE actor text:=NULLIF(current_setting('app.current_user_id',true),''); v record; rule jsonb; column_rule jsonb; leaf jsonb;
  actual_shape text; actual_columns text[]; primary_column text; org_column text; keys text[];key_expression text;scope_sql text;source_rule jsonb;edge jsonb;edge_source text;edge_index integer;fk_valid boolean; projections text[]:='{}'; leaf_projections text[]; projected text;
@@ -107,10 +114,18 @@ export function compileExitCatalogueReaderSql(relations:readonly ExitSourceRelat
     `REVOKE CREATE ON SCHEMA public FROM nzila_auth_org_authority_reader;`,
     `GRANT SELECT(id,organization_id,instrument_kind,instrument_key,version,content,content_sha256,approval_request_id,approved_at) ON public.ue_governance_instrument_versions TO ${role};`,
     `CREATE POLICY ue_exit_catalogue_classification ON public.ue_governance_instrument_versions FOR SELECT TO ${role} USING(organization_id::text=NULLIF(current_setting('ue.exit_catalogue_org',true),'') AND instrument_kind='policy' AND instrument_key=NULLIF(current_setting('ue.exit_catalogue_key',true),'') AND instrument_key LIKE 'exit-portability.%');`,
+    `GRANT CREATE ON SCHEMA public TO ${role};`,
+    `CREATE FUNCTION public.ue_exit_grievance_in_scope(target_grievance uuid) RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $exit_grievance_scope$${EXIT_GRIEVANCE_SCOPE_BODY}$exit_grievance_scope$;`,
+    `ALTER FUNCTION public.ue_exit_grievance_in_scope(uuid) OWNER TO ${role};`,
+    `REVOKE ALL ON FUNCTION public.ue_exit_grievance_in_scope(uuid) FROM PUBLIC,union_eyes_runtime,union_eyes_system;`,
+    `REVOKE CREATE ON SCHEMA public FROM ${role};`,
     ...scoped.flatMap(relation=>{
       const roots=scoped.filter(root=>root.table===relation.table||root.ownershipPath!.some(edge=>edge.relation===relation.table)).map(root=>`'${root.table}'`).join(',')
+      const parentScope=relation.table==='grievance_deadlines'&&relation.ownershipPath!.length===1&&relation.ownershipPath![0].relation==='grievances'
+        ?`public.ue_exit_grievance_in_scope(grievance_deadlines.${relation.ownershipPath![0].column})`
+        :exitOwnershipPredicate(relation.ownershipPath!,relation.table,"NULLIF(current_setting('ue.exit_catalogue_org',true),'')::uuid")
       return [`GRANT SELECT(${relation.columns.map(c=>c.name).join(',')}) ON TABLE ${relation.relation} TO ${role};`,
-       `CREATE POLICY ue_exit_catalogue_scope ON ${relation.relation} FOR SELECT TO ${role} USING(NULLIF(current_setting('ue.exit_catalogue_relation',true),'')=ANY(ARRAY[${roots}]::text[]) AND(current_setting('ue.exit_freeze_lookup',true)='true' OR ${exitOwnershipPredicate(relation.ownershipPath!,relation.table,"NULLIF(current_setting('ue.exit_catalogue_org',true),'')::uuid")}));`]
+       `CREATE POLICY ue_exit_catalogue_scope ON ${relation.relation} FOR SELECT TO ${role} USING(NULLIF(current_setting('ue.exit_catalogue_relation',true),'')=ANY(ARRAY[${roots}]::text[]) AND(current_setting('ue.exit_freeze_lookup',true)='true' OR ${parentScope}));`]
     }),
     `GRANT CREATE ON SCHEMA public TO ${role};`,
     `CREATE FUNCTION public.ue_exit_catalogue_page(row_org uuid,programme uuid,classification uuid,classification_digest text,requested_relation text,after_key text,page_size integer) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $exit_catalogue$${body}$exit_catalogue$;`,

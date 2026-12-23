@@ -25,7 +25,7 @@ export function institutionExitSourceContract(relations:readonly ExitSourceRelat
   for(const grant of source.matchAll(new RegExp(`GRANT EXECUTE ON FUNCTION public\\.${name}\\([^)]*\\) TO ([^;]+);`,'g')))callers.push(...grant[1].split(',').map(s=>s.trim()))
   functions.push({name,args:args.split(',').map(a=>a.trim()).filter(Boolean).join(', '),returns,body,securityDefiner:security==='DEFINER',owner,callers:[...new Set(callers)].sort(),argnames:args.trim()?args.split(',').map(arg=>arg.trim().split(' ')[0]):null})
  }
- if(functions.length!==23)throw Error('EXIT_SOURCE_FUNCTION_FAMILY_INCOMPLETE:'+functions.length)
+ if(functions.length!==24)throw Error('EXIT_SOURCE_FUNCTION_FAMILY_INCOMPLETE:'+functions.length)
  return {source,functions,tables:['ue_tenant_exit_lifecycle_events','ue_tenant_exit_source_freezes','ue_tenant_exit_closure_capabilities'] as const,
   roles:['nzila_auth_exit_catalogue_reader','nzila_auth_exit_closure_executor'] as const}
 }
@@ -35,7 +35,7 @@ export const INSTITUTION_EXIT_SOURCE_FUNCTION_CATALOG_QUERY=`SELECT p.proname AS
  ARRAY(SELECT CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END::text FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.privilege_type='EXECUTE' ORDER BY 1) AS callers,
  NOT EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.privilege_type<>'EXECUTE' OR(a.is_grantable AND a.grantee<>p.proowner)) AS no_grant_options
  FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_language l ON l.oid=p.prolang WHERE n.nspname='public'
- AND p.proname IN('ue_exit_lifecycle_guard','ue_exit_lifecycle_audit','ue_exit_classification_current','ue_exit_catalogue_page','ue_exit_catalogue_census','ue_exit_auth_metadata_page','ue_exit_document_material','ue_exit_begin_source_freeze','ue_exit_source_freeze_write_guard','ue_exit_prepare_closure','ue_exit_readback_closure','ue_exit_closure_capability_audit','ue_exit_closure_invocation_valid','ue_exit_revoke_member_auth','ue_exit_closure_audit_head','ue_exit_closure_append_audit','ue_exit_complete_institution_closure','ue_exit_residual_settlements','ue_exit_stage_consumption_guard','ue_exit_closure_members','ue_exit_closed_scope_write_guard','ue_exit_closed_business_scope_guard','ue_exit_recipient_enrollment_guard') ORDER BY p.proname,p.oid`
+ AND p.proname IN('ue_exit_lifecycle_guard','ue_exit_lifecycle_audit','ue_exit_classification_current','ue_exit_grievance_in_scope','ue_exit_catalogue_page','ue_exit_catalogue_census','ue_exit_auth_metadata_page','ue_exit_document_material','ue_exit_begin_source_freeze','ue_exit_source_freeze_write_guard','ue_exit_prepare_closure','ue_exit_readback_closure','ue_exit_closure_capability_audit','ue_exit_closure_invocation_valid','ue_exit_revoke_member_auth','ue_exit_closure_audit_head','ue_exit_closure_append_audit','ue_exit_complete_institution_closure','ue_exit_residual_settlements','ue_exit_stage_consumption_guard','ue_exit_closure_members','ue_exit_closed_scope_write_guard','ue_exit_closed_business_scope_guard','ue_exit_recipient_enrollment_guard') ORDER BY p.proname,p.oid`
 export function institutionExitSourceFunctionViolations(rows:Record<string,unknown>[],relations:readonly ExitSourceRelation[]){
  const expected=institutionExitSourceContract(relations).functions
  if(rows.length!==expected.length)return ['exact institution exit source function family required']

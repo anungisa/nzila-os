@@ -34,7 +34,14 @@ export const USER_MANAGEMENT_FUNCTION_OWNER_ROLES = [
   'ue_framework_authority_reader',
   'nzila_auth_sso_session_reader',
 ] as const satisfies readonly (typeof FUNCTION_OWNER_ROLES)[number][]
-const roles = USER_MANAGEMENT_FUNCTION_OWNER_ROLES.join(',')
+/** Reviewed baselines pin the bytes this transform produces, so these four keep their grants in every dump.
+ * An owner added later is granted CREATE only in a schema where the dump hands it a function. */
+const ORIGINAL_FUNCTION_OWNER_ROLES: readonly string[] = [
+  'nzila_auth_org_authority_reader',
+  'nzila_auth_provider_reader',
+  'nzila_auth_risk_aggregate',
+  'ue_framework_authority_reader',
+]
 export const ISOLATED_EXTERNAL_READ_OWNER = EXTERNAL_READ_OWNER
 /** Closed SOURCE-owned public function families. A dump cannot add a role. */
 export const ISOLATED_FUNCTION_OWNER_ROLES = [EXTERNAL_READ_OWNER, EXTERNAL_PACKET_OWNER] as const
@@ -110,6 +117,9 @@ export function transformSchemaDump(
   // Preserve historical external-read bookends even in a minimal dump. A new
   // packet lease is required only when this SOURCE dump actually owns functions.
   const active=isolatedOwners.filter(owner=>owner===EXTERNAL_READ_OWNER||[...owned.values()].includes(owner))
+  const grantedOwners=(schema:string)=>[...ORIGINAL_FUNCTION_OWNER_ROLES,...FUNCTION_OWNER_ROLES.filter(role=>
+    !ORIGINAL_FUNCTION_OWNER_ROLES.includes(role)&&[...owned].some(([key,owner])=>owner===role&&key.startsWith(schema+'.')))]
+  const publicOwners=[...grantedOwners('public'),...active].join(','),userManagementOwners=grantedOwners('user_management').join(',')
   const out: string[] = []
   let extensionLines=0,restrictSeen=0,userManagementSeen=0,unrestrictSeen=0,guard: string | undefined,aclOwner: string | undefined
   for(const {line,topLevel}of lines){
@@ -120,8 +130,8 @@ export function transformSchemaDump(
     if(closing){
       unrestrictSeen++
       if(!guard||closing[1]!==guard)throw new Error('UE_RESTORE_EXPECTED_ONE_RESTRICT_MARKER_PAIR')
-      out.push(`REVOKE CREATE ON SCHEMA public FROM ${[...FUNCTION_OWNER_ROLES,...active].join(',')};`)
-      out.push(`REVOKE CREATE ON SCHEMA user_management FROM ${roles};`)
+      out.push(`REVOKE CREATE ON SCHEMA public FROM ${publicOwners};`)
+      out.push(`REVOKE CREATE ON SCHEMA user_management FROM ${userManagementOwners};`)
       out.push('RESET ROLE;')
       active.forEach(owner=>out.push(`REVOKE ${owner} FROM ue_v2_owner;`))
     }
@@ -131,13 +141,13 @@ export function transformSchemaDump(
       restrictSeen++;guard=opening[1]
       active.forEach(owner=>out.push(ownerSetGrant(owner)))
       out.push('SET ROLE ue_v2_owner;')
-      out.push(`GRANT CREATE ON SCHEMA public TO ${[...FUNCTION_OWNER_ROLES,...active].join(',')};`)
+      out.push(`GRANT CREATE ON SCHEMA public TO ${publicOwners};`)
     }
     if(header&&header[2]==='ACL'&&isolatedOwners.includes(roleName(header[4]))){
       aclOwner=roleName(header[4]);out.push(`SET ROLE ${aclOwner};`)
     }
     if(topLevel&&line==='ALTER SCHEMA user_management OWNER TO ue_v2_owner;'){
-      userManagementSeen++;out.push(`GRANT CREATE ON SCHEMA user_management TO ${roles};`)
+      userManagementSeen++;out.push(`GRANT CREATE ON SCHEMA user_management TO ${userManagementOwners};`)
     }
   }
   const expectedExtensionLines=options.vectorExtensionExpected===false?0:1

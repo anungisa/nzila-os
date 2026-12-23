@@ -24,7 +24,7 @@ export default defineConfig({
   // this broad four-shard smoke must not replay them as unordered chromium tests.
   testIgnore: ['e2e/runtime-browser/**', 'e2e/accessibility/**', 'e2e/runtime/**', 'e2e/proof-recovery-enabled/**', 'e2e/message-class-c01/**', 'e2e/frozen-demo-rehearsal/**', 'tests/e2e/ue-workflow.spec.ts', '**/.next/**', '**/node_modules/**'],
   reporter: process.env.CI
-    ? [['html', { open: 'never' }], ['github']]
+    ? [['html', { open: 'never' }], ['github'], ['json', { outputFile: 'playwright-results-json/results.json' }]]
     : [['html', { open: 'on-failure' }]],
 
   use: {

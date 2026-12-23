@@ -243,11 +243,35 @@ jobs:
           process.exit(result.status ?? 1);
           NODE
           node -e 'const r=require(process.argv[1]); if (!r.success || r.numFailedTests || r.numPendingTests || !r.numPassedTests) process.exit(1)' "$RUNNER_TEMP/ue-native-invitation-concurrency.json"
+      - name: Run the automatic-assignment capacity races on a second empty database
+        env:
+          UE_ASSIGNMENT_NATIVE: '1'
+          UE_ASSIGNMENT_PORT: ${{ job.services.postgres.ports['5432'] }}
+          UE_ASSIGNMENT_PASSWORD: synthetic-${{ github.run_id }}-${{ github.run_attempt }}
+          NODE_OPTIONS: --max-old-space-size=3072
+        run: |
+          set -euo pipefail
+          docker exec '${{ job.services.postgres.id }}' createdb -U postgres ue_assignment_native
+          node --input-type=module <<'NODE'
+          import { spawnSync } from 'node:child_process';
+          const target = new URL('postgresql://127.0.0.1/ue_assignment_native');
+          target.username = 'postgres';
+          target.password = process.env.UE_ASSIGNMENT_PASSWORD;
+          target.port = process.env.UE_ASSIGNMENT_PORT;
+          const result = spawnSync('pnpm', ['exec', 'vitest', 'run', '--project', 'union-eyes-heavy', '--maxWorkers=1',
+            'apps/union-eyes/scripts/bootstrap-v2/automatic-assignment.native.test.ts',
+            '--reporter=default', '--reporter=json', '--outputFile=' + process.env.RUNNER_TEMP + '/ue-native-assignment-concurrency.json'],
+            { stdio: 'inherit', env: { ...process.env, UE_ASSIGNMENT_OWNER_URL: target.toString() } });
+          process.exit(result.status ?? 1);
+          NODE
+          node -e 'const r=require(process.argv[1]); if (!r.success || r.numFailedTests || r.numPendingTests || !r.numPassedTests) process.exit(1)' "$RUNNER_TEMP/ue-native-assignment-concurrency.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ue-native-invitation-concurrency-${{ github.event.pull_request.head.sha || github.sha }}
-          path: ${{ runner.temp }}/ue-native-invitation-concurrency.json
+          path: |
+            ${{ runner.temp }}/ue-native-invitation-concurrency.json
+            ${{ runner.temp }}/ue-native-assignment-concurrency.json
           if-no-files-found: warn
           retention-days: 30
 
