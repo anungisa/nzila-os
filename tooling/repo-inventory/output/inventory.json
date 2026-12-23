@@ -5,7 +5,7 @@
   "workspacePackageCount": 260,
   "workflowCount": 77,
   "contractTestCount": 312,
-  "tsTestFileCount": 4370,
+  "tsTestFileCount": 4371,
   "pythonTestFileCount": 60,
   "apps": [
     {
@@ -692,7 +692,7 @@
         "workload-intelligence"
       ],
       "purpose": "Full-stack union case management platform — grievance lifecycle, collective bargaining, evidence-sealed audit trails, and leadership analytics. Built for Canadian labour unions operating under federal and provincial employment law.",
-      "codeFileCount": 8088
+      "codeFileCount": 8090
     },
     {
       "name": "union-eyes-demo",

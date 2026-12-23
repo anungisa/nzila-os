@@ -6,6 +6,7 @@
  * Implements retry logic, auditing, and delivery tracking
  */
 
+import { bilingualLine, bilingualText, escapeNotificationHtml, notificationTextToHtml } from './bilingual-notification';
 import type { NotificationCategory, StoredNotificationPreferences } from '@/lib/notifications/preference-policy';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
 import {
@@ -229,12 +230,13 @@ function addressed(payload: NotificationPayload, channel: NotificationType, pref
 
 /** Lock-screen and confidential previews carry no content: the member reads it after signing in. */
 function neutralPreview(payload: NotificationPayload): NotificationPayload {
-  const text = 'You have a new notice in Union Eyes. Sign in to read it.';
+  const link = payload.actionUrl ? ` ${payload.actionUrl}` : '';
+  const heading = bilingualLine('Union Eyes notice', 'Avis Union Eyes');
   return {
     ...payload,
-    subject: 'Union Eyes notice',
-    title: 'Union Eyes notice',
-    body: payload.actionUrl ? `${text} ${payload.actionUrl}` : text,
+    subject: heading,
+    title: heading,
+    body: bilingualText(`You have a new notice in Union Eyes. Sign in to read it.${link}`, `Vous avez un nouvel avis dans Union Eyes. Connectez-vous pour le lire.${link}`),
     htmlBody: undefined,
     templateData: undefined,
   };
@@ -508,7 +510,7 @@ export class ResendEmailProvider implements NotificationProvider {
       const fromEmail = getFromEmail();
       const replyTo = process.env.EMAIL_REPLY_TO;
       const subject = payload.subject || 'Notification';
-      const htmlBody = payload.htmlBody || `<p>${payload.body}</p>`;
+      const htmlBody = payload.htmlBody || notificationTextToHtml(payload.body);
 
       const result = await sendResendEmail({
         from: fromEmail,
@@ -595,7 +597,7 @@ export class SendGridEmailProvider implements NotificationProvider {
           },
           {
             type: 'text/html',
-            value: payload.htmlBody || `<p>${payload.body}</p>`,
+            value: payload.htmlBody || notificationTextToHtml(payload.body),
           },
         ],
         reply_to: process.env.SENDGRID_REPLY_TO_EMAIL ? {
@@ -1285,17 +1287,17 @@ export class NotificationService {
       const template = templates[0];
 
       // Render template with provided data
-      const renderTemplate = (str: string | null | undefined, data: Record<string, unknown> = {}): string => {
+      const renderTemplate = (str: string | null | undefined, data: Record<string, unknown> = {}, encode = (text: string) => text): string => {
         if (!str) return '';
         return str.replace(/{{(\w+)}}/g, (match, key) => {
           const value = data[key];
-          return value != null ? String(value) : match;
+          return value != null ? encode(String(value)) : match;
         });
       };
 
       const subject = template.subject ? renderTemplate(template.subject, templateData) : templateKey;
       const body = renderTemplate(template.bodyTemplate, templateData);
-      const htmlBody = template.htmlBodyTemplate ? renderTemplate(template.htmlBodyTemplate, templateData) : `<p>${body}</p>`;
+      const htmlBody = template.htmlBodyTemplate ? renderTemplate(template.htmlBodyTemplate, templateData, escapeNotificationHtml) : notificationTextToHtml(body);
 
       // Determine notification type based on channels
       let notificationType: NotificationType = 'email';

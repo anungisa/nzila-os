@@ -19,6 +19,7 @@ import { signerListSchema, verifySignerList, SignerVerificationError } from "./s
 import { withRLSContext, withSystemContext, type RLSTx } from "@/lib/db/with-rls-context";
 import { persistAtomicAudit } from "@/lib/audit/atomic-audit";
 import { createHash } from "crypto";
+import { bilingualLine, bilingualText } from "@/lib/services/bilingual-notification";
 import { NotificationService } from "@/lib/services/notification-service";
 import DocumentStorageService from "@/lib/services/document-storage-service";
 import { chainHash, checkAgainstWitness, verifyChain, type ChainVerification, type ChainWitness, type StoredChainRow } from "./audit-chain";
@@ -848,34 +849,21 @@ export class SignatureService {
     if ((FINAL_DOCUMENT_STATES as readonly string[]).includes(document.status) || (SETTLED_SIGNER_STATES as readonly string[]).includes(signer.status)) {
       throw new SignatureAuthorityError("CONFLICT", "A reminder is sent only to a signer who has not yet signed an open document");
     }
-    // Send email reminder
-    try {
-      const notificationService = new NotificationService();
-      await notificationService.send({
-        category: 'document_update',
-        organizationId: document.organizationId,
-        recipientEmail: signer.email,
-        type: 'email',
-        priority: 'normal',
-        subject: 'Reminder: Document Awaiting Your Signature',
-        body: `This is a reminder that you have a document awaiting your signature.\n\nDocument ID: ${signer.documentId}\nSigner: ${signer.name}\n\nPlease complete it with the signing request the signing service e-mailed to you.`,
-        htmlBody: `
-          <h2>Reminder: Document Awaiting Your Signature</h2>
-          <p>This is a friendly reminder that you have a document awaiting your signature.</p>
-          <ul>
-            <li><strong>Document ID:</strong> ${signer.documentId}</li>
-            <li><strong>Signer:</strong> ${signer.name}</li>
-          </ul>
-          <p>Please complete it with the signing request the signing service e-mailed to you.</p>
-        `,
-        metadata: {
-          documentId: signer.documentId,
-          signerId,
-        },
-      });
-    } catch (_error) {
-// Continue with audit log even if notification fails
-    }
+    // The trail says "sent" only when the transport accepted it: a refused reminder is reported to the sender and recorded nowhere as sent.
+    const delivery = await new NotificationService().send({
+      category: 'document_update',
+      organizationId: document.organizationId,
+      recipientEmail: signer.email,
+      type: 'email',
+      priority: 'normal',
+      subject: bilingualLine('Reminder: Document Awaiting Your Signature', 'Rappel : document en attente de votre signature'),
+      body: bilingualText(
+        `${signer.name}, a document is awaiting your signature (document ID: ${signer.documentId}). Please complete it with the signing request the signing service e-mailed to you.`,
+        `${signer.name}, un document attend votre signature (identifiant du document : ${signer.documentId}). Veuillez le signer au moyen de la demande de signature que le service de signature vous a envoyée par courriel.`,
+      ),
+      metadata: { documentId: signer.documentId, signerId },
+    });
+    if (!['sent', 'delivered'].includes(delivery.status)) throw new Error('SIGNATURE_REMINDER_NOT_SENT');
 
     await withRLSContext({ organizationId }, (tx) =>
       AuditTrailService.log({

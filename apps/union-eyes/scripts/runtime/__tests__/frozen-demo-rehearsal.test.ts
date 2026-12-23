@@ -1,6 +1,6 @@
 /** Source controls only. Synthetic receipts never qualify served execution. */
 import {describe,it,expect} from 'vitest'
-import {readFileSync,mkdtempSync,writeFileSync,chmodSync,rmSync,symlinkSync} from 'node:fs'
+import {readFileSync,realpathSync,mkdtempSync,writeFileSync,chmodSync,rmSync,symlinkSync} from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import ts from 'typescript'
@@ -67,7 +67,7 @@ describe('frozen supplement12 source contract (not served proof)',()=>{
   const empty=packet();Object.assign(empty.receipts[1],{signedView:{},readback:{},transfer:{}});expect(()=>validatePacketPrerequisite(empty,expected)).toThrow()
   const wrongBuild=packet();wrongBuild.servedBuild={...servedBuild,artifactId:'another-unit-build'};expect(()=>validatePacketPrerequisite(wrongBuild,expected)).toThrow()
   const wrong=packet();wrong.receipts[1].packet={...wrong.packets[0],caseId:uuid(99)};expect(()=>validatePacketPrerequisite(wrong,expected)).toThrow()
-  const dir=mkdtempSync(path.join(os.tmpdir(),'ue-demo-source-'));chmodSync(dir,0o700)
+  const dir=realpathSync(mkdtempSync(path.join(os.tmpdir(),'ue-demo-source-')));chmodSync(dir,0o700)
   try{
    const file=path.join(dir,'packet-accessibility-mobile.json');writeFileSync(file,JSON.stringify(packet()),{mode:0o600});expect(readPacketPrerequisite(dir,expected).packetId).toBe(uuid(3))
    chmodSync(file,0o644);expect(()=>readPacketPrerequisite(dir,expected)).toThrow();rmSync(file);const target=path.join(dir,'retained.json');writeFileSync(target,JSON.stringify(packet()),{mode:0o600});symlinkSync(target,file);expect(()=>readPacketPrerequisite(dir,expected)).toThrow()

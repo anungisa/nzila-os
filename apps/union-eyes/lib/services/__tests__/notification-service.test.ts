@@ -1079,7 +1079,7 @@ describe('NotificationService', () => {
 
       const outbound = send.mock.calls[0][0];
       expect(JSON.stringify(outbound)).not.toContain('4471: ');
-      expect(outbound.body).toBe('You have a new notice in Union Eyes. Sign in to read it. /dashboard/claims/4471');
+      expect(outbound.body).toBe('You have a new notice in Union Eyes. Sign in to read it. /dashboard/claims/4471\n\nVous avez un nouvel avis dans Union Eyes. Connectez-vous pour le lire. /dashboard/claims/4471');
     });
 
     it('does not record a preference suppression as a successful send', async () => {
