@@ -633,9 +633,9 @@
     "programmesSha256": "63d4a774edb263443e6fc3c91684dce2e63ecbf0e8931c2ae8a35ee80202357c",
     "sourceSha256": "a2ae2ba90ae9deb09d19a8935db0767410d2289cae56efa854a5fc64499b58f8",
     "schemaTypesSha256": "0740bb768056f786a09802a0bddcc29a5aff91cd88f8083f42b720cdc31fab4c",
-    "physicalSourceSha256": "99e0773de9cf9de106d16e6928adae9db401c9a6cdc3f82683b252d3f636dcfc"
+    "physicalSourceSha256": "d3145d61a0704905e945a4a23ce61bcabfc315e949ad4ff7af2770a3e317ebd4"
   },
-  "freshGeometryArtifactSha256": "2f519979840a69c5b1e7feca10e75d693d67087eda929c070b1daeb695ae5732",
+  "freshGeometryArtifactSha256": "4fc5ad71bae19bc7788865b985e11d0e2412c2a4f40e1585cb33f4fb18cc0279",
   "predecessorGeometryArtifactSha256": "cdfa2164a7f183adb2706a9e4ac0583aa8eaeb24953393260f034ed486c20535",
   "geometryInputs": {
     "baseline": {
@@ -131901,6 +131901,26 @@
         "sqlSha256": "331a99ee64e59db96ee5ef61a51465698604b20f3eb11e8401c2992ca0b4162c"
       },
       {
+        "phase": "replace-check",
+        "object": "voting_sessions.valid_meeting_type",
+        "sqlSha256": "69fdc699e8b5dfee2e5f692d59de92e2cb830e42948543f6c9cabe2e3fc4520c"
+      },
+      {
+        "phase": "inline-check",
+        "object": "voting_sessions.valid_meeting_type",
+        "sqlSha256": "8587ace70175f13d2edb9e18c9838f55d89e11754a41f9d09fb3f9df77033a9d"
+      },
+      {
+        "phase": "replace-check",
+        "object": "voting_sessions.valid_type",
+        "sqlSha256": "de909fdf09475f53c6b1d12d75f8a136bd90a085bcef55d52e294bc5415896aa"
+      },
+      {
+        "phase": "inline-check",
+        "object": "voting_sessions.valid_type",
+        "sqlSha256": "8a43f57922803684e8e6e0f2b3a3131e40d0ea36f5856c26d2dc7a2ac6f465c6"
+      },
+      {
         "phase": "isolated-owner-handoff",
         "object": "ue_check_external_packet_event_audit_v1()",
         "sqlSha256": "31d1ac8e26cbd0f805f3d1af2ca5b9958409ead03d6d3b93bebc68798804e4cf"
@@ -219208,7 +219228,7 @@
       }
     ]
   },
-  "managedGeometryArtifactSha256": "651eb3ffc767214ea102edb8851601b9dfe4e94db1303dee9d0ae9b2c1f7c041",
+  "managedGeometryArtifactSha256": "e70603711de1e3fd019d09c7f051f7be42d2d1158238f5d7378b251bdc29271f",
   "originalMetadata": {
     "receiptDigest": "d52fb15ed7b7312cf90c093b7d6bf585b4e8e11cfab1208544d72cf9327b6903",
     "metadataDigest": "dc87163c33687fe9083721978b7edb98dccc3920e2e9e29dc6e8c2d277e0a8d3",

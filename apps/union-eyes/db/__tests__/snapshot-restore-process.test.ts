@@ -168,4 +168,6 @@ it('recreates public even when the archive TOC lists its initdb-owned schema ent
   const clean = spawn.mock.calls.find((call) => call[1].includes('-c') && call[1].some((arg: string) => arg.includes('DROP SCHEMA')))
   expect(clean?.[1].at(-1)).toContain('CREATE SCHEMA public;')
   expect(clean?.[1].at(-1)).toContain('REVOKE ALL ON SCHEMA public FROM PUBLIC;')
+  // Only an authority-preserving restore gives public back its initdb owner; an ordinary one keeps no archive authority at all.
+  expect(clean?.[1].at(-1)).not.toContain('OWNER TO')
 })

@@ -10,7 +10,8 @@ import pg from 'pg'
 import { canonicalPostgresMajor } from '../../../../packages/db/src/auth-storage-authority/membership-semantics'
 import { assertCurrentSourceCommitments, type V2Plan } from '../bootstrap-v2/source'
 import { catalogDigest, inspectCatalog, verifyCurrentModels } from '../bootstrap-v2/installer'
-import { qualifyNativePrivileges } from '../bootstrap-v2/manifest-security'
+import { canonicalCatalogObject } from '../bootstrap-v2/catalog-normalization'
+import { qualifyOwnedNativeApplicationPrivileges } from '../../db/__tests__/native-application-privileges'
 import { nativePostgres16Image } from '../bootstrap-v2/native-postgres-image'
 import { createNativeCanonicalSession, closeNativeCanonicalSessions, installNativeCloneEnvironment,
   nativeCloneConfiguration, nativeCloneLoginSql, openNativeCanonicalClone, setNativeBusinessContext,
@@ -122,6 +123,9 @@ async function readManifests(client: pg.Client): Promise<RestoreManifest[]> {
   return result
 }
 
+// PostgreSQL prints some expressions and default ACLs differently after a dump and restore. This is the same equivalence the schema export proves with.
+const restoredCatalogDigest = async (client: pg.Client) => catalogDigest((await inspectCatalog(client)).map(canonicalCatalogObject))
+
 const latestWrite = (manifests: Array<{ latestWriteAt: string | null }>) => {
   const dates = manifests.map(m => m.latestWriteAt).filter((s): s is string => s !== null).sort()
   assert.ok(dates.length)
@@ -195,7 +199,7 @@ async function executeOwnedRestoreDrill(options: OwnedRestoreOptions) {
     const snapshotId = (await snapshot.query('SELECT pg_export_snapshot() AS id')).rows[0].id as string
     assert.match(snapshotId, /^[A-Fa-f0-9]{8}-[A-Fa-f0-9]{8}-[1-9][0-9]*$/)
     const manifests = await readManifests(snapshot)
-    const sourceCatalog = catalogDigest(await inspectCatalog(snapshot))
+    const sourceCatalog = await restoredCatalogDigest(snapshot)
     writeFileSync(file('manifests.json'), JSON.stringify(manifests, null, 2) + '\n', { mode: 0o600, flag: 'wx' })
     const archiveFile = file('source.dump'), sourceUrl = new URL(source.operatorUrl)
     const backupStartedAt = new Date().toISOString()
@@ -250,9 +254,10 @@ async function executeOwnedRestoreDrill(options: OwnedRestoreOptions) {
       assert.ok(verified.allMatch, 'Every application/auth table and row must reconcile')
       verification.push(verified)
     }
-    assert.equal(catalogDigest(await inspectCatalog(restored)), sourceCatalog, 'Exact restored source catalogue required')
+    assert.equal(await restoredCatalogDigest(restored), sourceCatalog, 'Exact restored source catalogue required')
     await verifyCurrentModels(restored, plan)
-    const privileges = await qualifyNativePrivileges(restored, plan)
+    // Both clones' logins exist here. Each must be exactly the declared restricted login; no other edge or privilege difference is allowed.
+    const privileges = await qualifyOwnedNativeApplicationPrivileges(restored, plan, [new URL(source.operatorUrl).pathname.slice(1)])
     assert.deepEqual(privileges.mismatches, [])
     await restored.query('COMMIT')
     checkpoint('restored-canonical-auth-and-application-service')

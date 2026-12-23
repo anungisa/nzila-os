@@ -199,7 +199,7 @@
     },
     {
       "identity": "companion:proof-recovery-authority",
-      "sha256": "d16678d7bd41677c20ef01acf8c9d8e6046df67fdbd3b21dd80bc30303fd7960"
+      "sha256": "86b363e72605b60f93b630e780234c053547bf8d7a573cb89d744c6750fa4398"
     },
     {
       "identity": "companion:proof-recovery-storage",
@@ -207,19 +207,19 @@
     },
     {
       "identity": "companion:instrument-current-approval",
-      "sha256": "28d24871d662a81e3719efbbedab187c41e7c1dfbb3a0103191362de1949a61d"
+      "sha256": "afd241a14d46eae8e2898d09f2327f7db4dc2a8b2ef70de585aac7c95fa34eaf"
     },
     {
       "identity": "companion:adopted-critical-instrument",
-      "sha256": "985dc9064be53092a1a38be47c280e3cbc3045181b8178b5716eff1a2a35fc82"
+      "sha256": "d5b61ace5711a18fe9db80ae101b54617fe0b117c50f2aa654ad420dcd71949d"
     },
     {
       "identity": "companion:trusteeship-current-approval",
-      "sha256": "e00dcef786af489625415e70052bc56f83d22024c3e662aaa25e700c56291398"
+      "sha256": "cb466c8a59ab2867b506cf6a182d2bd840f28d88f09ec1f245d2c6d6beff92d2"
     },
     {
       "identity": "companion:exit-portability-privacy",
-      "sha256": "0ad38836fcee9a6c70d0750cb5b64e58f10bf5ab08eefa6a998aa1a284199f8c"
+      "sha256": "c3d63fb071af91f4e28e1c74f29b1abdeff332e6da58f7195374b387e3ea465b"
     },
     {
       "identity": "companion:privacy-notice-delivery",
@@ -235,19 +235,19 @@
     },
     {
       "identity": "companion:nar-signing-current",
-      "sha256": "3579e8e8dc94bd1e8b3cd60c0fd4eefe62d89e347118a1d761209ac168da0a60"
+      "sha256": "3d8e39b999e5228e84addeeedd492436416157485eff7ff48ede6682b89d8cb1"
     },
     {
       "identity": "companion:tenant-exit-current",
-      "sha256": "aa433d761d5c4163968cefb6642932cfd19da5e188f3d41a3c1f1b5078f5979f"
+      "sha256": "5b57b9cbc73cae06ed9267ae623f862ec24bc9d2d25b950d47939c8a545b645c"
     },
     {
       "identity": "companion:institution-exit-lifecycle",
-      "sha256": "7e7950ea785f1338c007c95344742b866909953be9acc4f3a89313e3ff94a936"
+      "sha256": "0bf84c8cd7805aedab72f5ff66cc1fa00cb8acb5cd8ad9af67deca8b72587764"
     },
     {
       "identity": "companion:branch-reporting",
-      "sha256": "fe5702098d94da524b86c2c042326269b03cc044e492d7cc365bc2adb4d99ad1"
+      "sha256": "076156d85feec6b594a4af7cfce458e18e67f1d4c0a42ff83c59b657196f361d"
     },
     {
       "identity": "companion:sso-provider-current",
@@ -255,27 +255,27 @@
     },
     {
       "identity": "companion:sso-session-current",
-      "sha256": "4502244ab4c2700742ea1fe14eaf7fe0d5999164f21ec69ee9b61fc225495cf9"
+      "sha256": "d1918cd70e91b9002e7f0544b0fda750871556aa289e95b83728dd5e2ca88a57"
     },
     {
       "identity": "companion:document-copy-custody",
-      "sha256": "712bf4dfbfb4ed8a812192688a777af240de051be0c3767897bc0376036c05df"
+      "sha256": "b9cc8f8905084c27d1ab58523ba960a64285edfa52377eeee0854538b52fe9a2"
     },
     {
       "identity": "companion:retention-primary-disposition",
-      "sha256": "90cb64c63205b2453938c38345b76007c3c7b5bcdc2291b9941e531529da5f3a"
+      "sha256": "a3d00c23cfd9d65a7d83651d78e2f69927e607df6589f8ae05f0b5a4d941ceac"
     },
     {
       "identity": "companion:private-author-transition",
-      "sha256": "88472d3ac2158b5a700660375268ac0e659102c4ad6773a7a6c914130f8450ad"
+      "sha256": "208947962b46e9e006ed5b610cc9fa85f39653c9568034a9773502c68ee143e7"
     },
     {
       "identity": "companion:private-governance",
-      "sha256": "d1fe6536ddb69615dd773e1a5a6328130213f04a2bada24871a2dcc9e5a440a1"
+      "sha256": "d4deb88c0bd12c4fa7d5bf84d71af2f92e3b94c6ed25af078027a8e8085088c4"
     },
     {
       "identity": "companion:privacy-assessment-current",
-      "sha256": "9d0b17b8e65e81b4742ddf440dba0992d142272604f471de64e7397a38a10cfc"
+      "sha256": "608b09bf49328e2b363e6dda5ec2d8e50dec513d2d8ab3e1f216c1e5de5d46bf"
     },
     {
       "identity": "companion:case-person-review",
@@ -319,7 +319,7 @@
     },
     {
       "identity": "companion:scheduled-inbound-expiry",
-      "sha256": "f55bfca0fa3d0a6be730bb6abe60bc8cf46e5ee7196a6bd56e3fcccf545161a0"
+      "sha256": "0f4bb79a8c6231de89f87710670e3d7d4fdcdc73d3bce69509cc198df1fd7cdc"
     },
     {
       "identity": "messaging:tables",

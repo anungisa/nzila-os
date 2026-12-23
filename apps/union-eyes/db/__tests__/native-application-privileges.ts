@@ -26,7 +26,9 @@ function parentBindings(operator:string):LoginBinding[]{
  assert.equal(matches.length,4,'Exact shipped source-fixture login producer required')
  return matches.map(match=>({role:match[1],target:match[2]}))
 }
-export async function qualifyOwnedNativeApplicationPrivileges(client:pg.Client,plan:V2Plan){
+/** `siblings` names the other owned clones that exist at the same moment (a restore drill holds its source and its target). Roles are cluster-wide, so
+ * their four logins are part of the exact graph too; every edge must still be one of the declared ones. */
+export async function qualifyOwnedNativeApplicationPrivileges(client:pg.Client,plan:V2Plan,siblings:readonly string[]=[]){
  const operatorValue=process.env.UE_NATIVE_OPERATOR_URL
  assert.ok(operatorValue);assertOperationalOwnedClone(operatorValue);assertCurrentSourceCommitments(plan)
  const operator=new URL(operatorValue),database=decodeURIComponent(operator.pathname.slice(1))
@@ -34,7 +36,9 @@ export async function qualifyOwnedNativeApplicationPrivileges(client:pg.Client,p
  assert.equal(identity.database,database);assert.equal(identity.login,decodeURIComponent(operator.username));assert.equal(identity.role,identity.login)
  const major=canonicalPostgresMajor(identity.version);assert.equal(major,16)
  const children=loginKeys.map(([key,suffix,target])=>{const url=new URL(process.env[key]!);assert.equal(url.host,operator.host);assert.equal(url.pathname,operator.pathname);assert.equal(decodeURIComponent(url.username),database+'_'+suffix);return{role:decodeURIComponent(url.username),target}})
- const logins=[...parentBindings(identity.login),...children]
+ for(const sibling of siblings)assert.ok(/^ue_native_[a-z0-9_]{1,54}$/.test(sibling)&&sibling!==database,'Only another owned native clone may be named')
+ const siblingLogins=siblings.flatMap(sibling=>loginKeys.map(([,suffix,target])=>({role:sibling+'_'+suffix,target})))
+ const logins=[...parentBindings(identity.login),...children,...siblingLogins]
  assert.equal(new Set(logins.map(row=>row.role)).size,logins.length)
  const sourceEdges=Object.entries({...AUTH_ROLE_MEMBERSHIP_EXPECTATIONS,...FRAMEWORK_MEMBERSHIPS,ue_v2_owner:INSTALLER_FUNCTION_OWNER_ROLES})
   .flatMap(([member,targets])=>targets.map(granted=>({member,granted,admin_option:false,inherit_option:member==='ue_v2_owner',set_option:true})))
@@ -50,5 +54,5 @@ export async function qualifyOwnedNativeApplicationPrivileges(client:pg.Client,p
  if(bareEngineProbe.mismatches.some(marker=>marker!=='INSTALLER_FUNCTION_OWNER_DELEGATION_DRIFT'))
   throw new Error('NATIVE_CURRENT_SOURCE_PRIVILEGE_DRIFT',{cause:bareEngineProbe})
  return{status:'PASS_CURRENT_NATIVE_SOURCE_WITH_EXACT_DECLARED_APPLICATION_GRAPH' as const,mismatches:[] as string[],
-  bareEngineProbe,applicationRoleGraph:{parentOperator:identity.login,parentLogins:logins.length-children.length,childLogins:children.length,exactMemberships:expected.length,allLoginAttributesVerified:true,unknownEdgesAllowed:false}}
+  bareEngineProbe,applicationRoleGraph:{parentOperator:identity.login,parentLogins:logins.length-children.length-siblingLogins.length,childLogins:children.length,siblingLogins:siblingLogins.length,exactMemberships:expected.length,allLoginAttributesVerified:true,unknownEdgesAllowed:false}}
 }

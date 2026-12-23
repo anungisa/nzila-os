@@ -20,11 +20,15 @@ describe('actual owned restore CI orchestration boundaries', () => {
     await assert.rejects(runOwnedRestoreCI(args, { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'different/repo',
       RUNNER_ENVIRONMENT: 'github-hosted', RUNNER_OS: 'Linux' }), /anungisa CI context/)
   })
-  it('requires actual restoration before HTTP phases and exposes its four inputs only to phase processes', () => {
-    const job = parseYaml(readFileSync(path.join(root, '.github/workflows/ue-http-runtime.yml'), 'utf8')).jobs['v2-engineering-runtime']
-    const runtime = job.steps.findIndex(step => step.id === 'qualified_runtime')
+  const jobs = parseYaml(readFileSync(path.join(root, '.github/workflows/ue-http-runtime.yml'), 'utf8')).jobs
+  const qa = Object.keys(jobs).filter(name => jobs[name].steps.some(step => step.run?.includes('ue-runtime-up.mjs journeys')))
+  assert.equal(qa.length, 1)
+  for (const [name, runtimeId, command] of [['v2-engineering-runtime', 'qualified_runtime', 'phases'], [qa[0], 'qa_runtime', 'journeys']])
+  it('requires actual restoration before HTTP ' + command + ' and exposes its four inputs only to phase processes', () => {
+    const job = jobs[name]
+    const runtime = job.steps.findIndex(step => step.id === runtimeId)
     const restore = job.steps.findIndex(step => step.id === 'owned_restore')
-    const phases = job.steps.findIndex(step => step.run?.includes('ue-runtime-up.mjs phases'))
+    const phases = job.steps.findIndex(step => step.run?.includes('ue-runtime-up.mjs ' + command))
     assert.ok(runtime >= 0 && restore > runtime && phases > restore)
     assert.ok(job.steps[restore].run.includes('run-ue-owned-restore.mjs'))
     const keys = ['UE_RESTORE_DRILL_RECEIPT_FILE', 'UE_RESTORE_DRILL_PUBLIC_KEY_FILE', 'UE_RESTORE_DRILL_KEY_ID', 'UE_RESTORE_DRILL_OPERATOR']
@@ -33,7 +37,7 @@ describe('actual owned restore CI orchestration boundaries', () => {
       assert.equal(job.env?.[key], undefined)
       for (let index = 0; index < job.steps.length; index++) if (index !== phases) assert.equal(job.steps[index].env?.[key], undefined)
     }
-    assert.equal(job.steps[phases].if, "always() && steps.qualified_runtime.outcome == 'success'")
+    assert.equal(job.steps[phases].if, `always() && steps.${runtimeId}.outcome == 'success'`)
   })
   it('requires the actual PostgreSQL16 native drill without expanding the frozen predecessor skips', () => {
     const job = parseYaml(readFileSync(path.join(root, '.github/workflows/ue-native-postgres.yml'), 'utf8')).jobs['combined-schema']

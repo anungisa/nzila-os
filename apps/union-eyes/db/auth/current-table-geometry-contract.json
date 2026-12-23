@@ -628,7 +628,7 @@
     "user_management.user_sessions",
     "user_management.users"
   ],
-  "sourceSha256": "99e0773de9cf9de106d16e6928adae9db401c9a6cdc3f82683b252d3f636dcfc",
+  "sourceSha256": "d3145d61a0704905e945a4a23ce61bcabfc315e949ad4ff7af2770a3e317ebd4",
   "tables": [
     {
       "databaseCollation": {
@@ -375321,7 +375321,7 @@
           "noInherit": false,
           "validated": true,
           "deferrable": false,
-          "expression": "((meeting_type)::text = ANY ((ARRAY['convention'::character varying, 'ratification'::character varying, 'emergency'::character varying, 'special'::character varying])::text[]))",
+          "expression": "((meeting_type)::text = ANY ((ARRAY['convention'::character varying, 'ratification'::character varying, 'emergency'::character varying, 'special'::character varying, 'general_membership'::character varying, 'annual_general_meeting'::character varying, 'special_meeting'::character varying, 'executive_board'::character varying])::text[]))",
           "parentColumns": [],
           "inheritanceCount": 0,
           "nullsNotDistinct": false,
@@ -375428,7 +375428,7 @@
           "noInherit": false,
           "validated": true,
           "deferrable": false,
-          "expression": "((type)::text = ANY ((ARRAY['convention'::character varying, 'ratification'::character varying, 'special_vote'::character varying])::text[]))",
+          "expression": "((type)::text = ANY ((ARRAY['convention'::character varying, 'ratification'::character varying, 'special_vote'::character varying, 'election'::character varying, 'strike_authorization'::character varying, 'bylaw_amendment'::character varying, 'policy'::character varying, 'pulse_check'::character varying])::text[]))",
           "parentColumns": [],
           "inheritanceCount": 0,
           "nullsNotDistinct": false,

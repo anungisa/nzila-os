@@ -270,7 +270,7 @@ jobs:
           pnpm exec vitest run --project union-eyes-heavy --maxWorkers=1 apps/union-eyes/scripts/bootstrap-v2/enterprise-load-profiles.test.ts apps/union-eyes/scripts/bootstrap-v2/enterprise-load-cli.test.ts apps/union-eyes/scripts/bootstrap-v2/enterprise-authenticated-load.test.ts apps/union-eyes/scripts/bootstrap-v2/load-authentication-budget.test.ts
 
       - name: Verify measured retained-build producer and runtime refusal contracts
-        run: node --test tooling/scripts/lib/ue-served-runtime-admission.test.mjs tooling/scripts/lib/ue-native-admission-contract.test.mjs tooling/scripts/lib/ue-native-results-contract.test.mjs tooling/scripts/run-ue-owned-restore.test.mjs tooling/scripts/lib/ue-private-restore-paths.test.mjs tooling/scripts/lib/ue-c01-private-run.test.mjs tooling/scripts/lib/ue-private-qualification-environment.test.mjs tooling/scripts/lib/ue-private-evidence-envelope.test.mjs tooling/scripts/lib/ue-frozen-demo-evidence.test.mjs tooling/scripts/lib/ue-frozen-demo-evidence-reader.test.mjs
+        run: node --test tooling/scripts/lib/ue-served-runtime-admission.test.mjs tooling/scripts/lib/ue-native-admission-contract.test.mjs tooling/scripts/lib/ue-native-results-contract.test.mjs tooling/scripts/run-ue-owned-restore.test.mjs tooling/scripts/lib/ue-private-restore-paths.test.mjs tooling/scripts/lib/ue-c01-private-run.test.mjs tooling/scripts/lib/ue-private-qualification-environment.test.mjs tooling/scripts/lib/ue-private-evidence-envelope.test.mjs tooling/scripts/lib/ue-frozen-demo-evidence.test.mjs tooling/scripts/lib/ue-frozen-demo-evidence-reader.test.mjs tooling/scripts/lib/ue-phase-failure-summary.test.mjs
 
       # The default CLI must retain its real exit 1 and global acceptance-unproven status.
       # This wrapper preserves that raw result and only accepts every explicit engineering
@@ -395,7 +395,7 @@ jobs:
           apps/union-eyes/scripts/bootstrap-v2/authenticated-casework-load.test.ts
 
       - name: Verify measured retained-build producer and runtime refusal contracts
-        run: node --test tooling/scripts/lib/ue-served-runtime-admission.test.mjs tooling/scripts/lib/ue-native-admission-contract.test.mjs tooling/scripts/lib/ue-native-results-contract.test.mjs tooling/scripts/run-ue-owned-restore.test.mjs tooling/scripts/lib/ue-private-restore-paths.test.mjs tooling/scripts/lib/ue-c01-private-run.test.mjs tooling/scripts/lib/ue-private-qualification-environment.test.mjs tooling/scripts/lib/ue-private-evidence-envelope.test.mjs tooling/scripts/lib/ue-frozen-demo-evidence.test.mjs tooling/scripts/lib/ue-frozen-demo-evidence-reader.test.mjs
+        run: node --test tooling/scripts/lib/ue-served-runtime-admission.test.mjs tooling/scripts/lib/ue-native-admission-contract.test.mjs tooling/scripts/lib/ue-native-results-contract.test.mjs tooling/scripts/run-ue-owned-restore.test.mjs tooling/scripts/lib/ue-private-restore-paths.test.mjs tooling/scripts/lib/ue-c01-private-run.test.mjs tooling/scripts/lib/ue-private-qualification-environment.test.mjs tooling/scripts/lib/ue-private-evidence-envelope.test.mjs tooling/scripts/lib/ue-frozen-demo-evidence.test.mjs tooling/scripts/lib/ue-frozen-demo-evidence-reader.test.mjs tooling/scripts/lib/ue-phase-failure-summary.test.mjs
 
       # The default CLI must retain its real exit 1 and global acceptance-unproven status.
       # This wrapper preserves that raw result and only accepts every explicit engineering
@@ -523,7 +523,7 @@ jobs:
   synthetic-browser-runtime:
     name: Production-build HTTP, cross-tenant and restart QA
     runs-on: ubuntu-24.04 # pinned: ubuntu-latest moved to 26.04, where Playwright Chromium and setup-python 3.11.14 are unavailable
-    timeout-minutes: 105
+    timeout-minutes: 165
     permissions:
       contents: read
       id-token: write # official hosted identity for bounded unused SDK capacity preparation
@@ -579,11 +579,42 @@ jobs:
           test -z "$(docker ps -aq --filter name='^/ue-runtime-pg$')"
           test -z "$(docker ps -aq --filter name='^/ue-runtime-redis$')"
 
-      - name: Execute real production build, all QA journeys and restart persistence
-        timeout-minutes: 80  # all QA journeys, authority cohorts and the restart check; measured >65 min on hosted runners
+      - name: Execute the real production build on the owned runtime
+        id: qa_runtime
+        timeout-minutes: 35
         env:
           NODE_OPTIONS: --max-old-space-size=6144
-        run: TSX_TSCONFIG_PATH=apps/union-eyes/tsconfig.json node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx tooling/scripts/ue-runtime-up.mjs all --canonical-current --postgres-version 16 --prod --fresh --rebuild --redis
+          TSX_TSCONFIG_PATH: apps/union-eyes/tsconfig.json
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx tooling/scripts/ue-runtime-up.mjs up --canonical-current --postgres-version 16 --prod --fresh --redis --azurite --rebuild
+
+      - name: Select real PostgreSQL 16 archive clients
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -x /usr/lib/postgresql/16/bin/pg_restore ]]; then
+            sudo apt-get update
+            sudo apt-get install --yes --no-install-recommends postgresql-client-16
+          fi
+          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+          /usr/lib/postgresql/16/bin/pg_restore --version
+
+      # The operations demo is one of these journeys and reads a signed receipt from a restore of this same runtime.
+      - name: Execute actual owned backup, guarded restore and restricted authority readback
+        id: owned_restore
+        timeout-minutes: 20
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/run-ue-owned-restore.mjs --artifact-dir "$GITHUB_WORKSPACE/artifacts/ue-http-runtime/restore"
+
+      - name: Execute all QA journeys and restart persistence
+        if: always() && steps.qa_runtime.outcome == 'success'
+        timeout-minutes: 85  # all QA journeys, authority cohorts and the restart check; measured >65 min on hosted runners
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+          TSX_TSCONFIG_PATH: apps/union-eyes/tsconfig.json
+          UE_RESTORE_DRILL_RECEIPT_FILE: ${{ steps.owned_restore.outputs.receipt_file }}
+          UE_RESTORE_DRILL_PUBLIC_KEY_FILE: ${{ steps.owned_restore.outputs.public_key_file }}
+          UE_RESTORE_DRILL_KEY_ID: ${{ steps.owned_restore.outputs.key_id }}
+          UE_RESTORE_DRILL_OPERATOR: ${{ steps.owned_restore.outputs.operator }}
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx tooling/scripts/ue-runtime-up.mjs journeys --canonical-current --postgres-version 16 --prod --fresh --redis --azurite
 
       - name: Refuse statement values, credentials and recognizable contact or identity numbers in the runtime log
         run: |
@@ -652,6 +683,7 @@ jobs:
             .ue-runtime/playwright-authority-review-browser.json
             .ue-runtime/playwright-authority-session.json
             artifacts/ue-http-runtime/receipt.json
+            artifacts/ue-http-runtime/restore/*
             artifacts/ue-http-storage/*.json
           include-hidden-files: true
           if-no-files-found: warn

@@ -162,7 +162,7 @@ function findPsql() {
  * This ensures pg_restore starts against a perfectly clean slate, avoiding any
  * "already exists" or "objects depend on it" errors on re-runs.
  */
-function preCleanTarget(connInfo, pgEnv) {
+function preCleanTarget(connInfo, pgEnv, preserveAuthority = false) {
   try {
     assertDisposableRestoreTarget(connInfo.database, process.env);
   } catch (error) {
@@ -199,6 +199,9 @@ function preCleanTarget(connInfo, pgEnv) {
   const sql = [
     dropStmts,
     'CREATE SCHEMA public;', 'REVOKE ALL ON SCHEMA public FROM PUBLIC;',
+    // An archive never names the owner initdb gave public, so an authority-preserving restore has to put it back:
+    // otherwise the schema, and every grant on it, would belong to whoever ran the restore.
+    ...(preserveAuthority ? ['ALTER SCHEMA public OWNER TO pg_database_owner;'] : []),
     `DO $restore$ BEGIN
        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'union_eyes_runtime') THEN
          EXECUTE format('REVOKE ALL ON DATABASE %I FROM union_eyes_runtime', current_database());
@@ -306,7 +309,7 @@ export function runRestore(dumpFilePath, connInfo, options = {}) {
   }
   // A pg_dump public-schema TOC entry does not imply CREATE SCHEMA: PostgreSQL
   // deliberately relies on the initdb public schema. Preserve that prerequisite.
-  preCleanTarget(connInfo, pgEnv);
+  preCleanTarget(connInfo, pgEnv, options.preserveAuthority === true);
 
   if (custom) {
     const bin = findPgRestore();

@@ -7,6 +7,7 @@
  *   node tooling/scripts/ue-runtime-up.mjs test    # run the Playwright runtime acceptance (desktop, tablet, mobile)
  *   node tooling/scripts/ue-runtime-up.mjs restart-check  # file a case, restart the app, prove it persisted
  *   node --import tsx tooling/scripts/ue-runtime-up.mjs all --canonical-current --fresh # up, then test, then restart-check
+ *   node --import tsx tooling/scripts/ue-runtime-up.mjs journeys --canonical-current --fresh # everything `all` runs after up, on the runtime already up
  *   node tooling/scripts/ue-runtime-up.mjs down    # stop the app and the database container
  *   node tooling/scripts/ue-runtime-up.mjs env     # print the environment the app and the tests use
  *
@@ -29,6 +30,7 @@ import {runPrivateQualifiedPhase,requirePrivateC01Environment,assertPrivateQuali
 import {SUPPLEMENT_PHASE,readReviewedEvidenceRecipient,finalizeFrozenDemoProgramme} from './lib/ue-frozen-demo-evidence.mjs'
 import { hasOwnedContainerLabels, UE_DISPOSABLE_MISSION } from './lib/ue-disposable-container-ownership.mjs'
 import { resetRestartCaseHandoff, requireRestartCaseHandoff } from './lib/ue-runtime-restart-handoff.mjs'
+import { phaseFailureSummary } from './lib/ue-phase-failure-summary.mjs'
 import { fileURLToPath } from 'node:url'
 import pg from 'pg'
 import { createRequire } from 'node:module'
@@ -608,7 +610,12 @@ async function privateQaPhase(phaseId,label){
   const candidate=out('git',['--no-optional-locks','-c','core.fsmonitor=false','rev-parse','HEAD'])
   const result=await runPrivateQualifiedPhase({state:STATE,candidate,phaseId,environment:{...process.env,...testEnv(),...ownedAzuriteEnv(),UE_RUNTIME_CANDIDATE_SHA:candidate},timeoutMs:80*60000})
   if(result.report)writeFileSync(join(STATE,'playwright-'+label+'.json'),JSON.stringify(result.report)+'\n',{flag:'wx',mode:0o600})
-  if(!result.valid)throw Error('PRIVATE_QA_PHASE_FAILED_DIAGNOSTICS_RETAINED')
+  if(!result.valid){
+    // Names and outcomes only; error text stays in the private run directory.
+    for(const line of phaseFailureSummary(result.report))console.error('[ue-runtime] '+phaseId+': '+line)
+    if(result.result?.timedOut)console.error('[ue-runtime] '+phaseId+': stopped at its time limit')
+    throw Error('PRIVATE_QA_PHASE_FAILED_DIAGNOSTICS_RETAINED')
+  }
 }
 async function testGeneral(){await privateQaPhase('legacy-runtime-main','main')}
 
@@ -797,6 +804,15 @@ function seed() {
 // The manual test command keeps every supported cohort; all() inserts its original restart proof between these phases.
 async function test() { await governedAuthorityCheck(); await testGeneral(); await authoritySessionCheck() }
 
+// The governed ceremony requires a fresh authority namespace and closes its own rules/grants through the real APIs. Run it before the
+// external-counsel cohort legitimately adopts its separate live institution rules.
+async function journeys() {
+  await governedAuthorityCheck()
+  await testGeneral()
+  await restartCheck()
+  await authoritySessionCheck()
+}
+
 async function restartCheck() {
   // Prepare a fresh filing and independent triage journey without rewriting
   // the protected escalation history from an earlier complete run.
@@ -903,19 +919,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   else if (command === 'up' || command === 'db') await up()
   else if (command === 'seed') seed()
   else if (command === 'test') await test()
+  else if (command === 'journeys') await journeys()
   else if (command === 'phases') await runServedPhases()
   else if (command === 'spec') await spec()
   else if (command === 'restart-check') await restartCheck()
   else if (command === 'down') await down()
   else if (command === 'all') {
     await up()
-    // The governed ceremony requires a fresh authority namespace and closes its
-    // own rules/grants through the real APIs. Run it before the external-counsel
-    // cohort legitimately adopts its separate live institution rules.
-    await governedAuthorityCheck()
-    await testGeneral()
-    await restartCheck()
-    await authoritySessionCheck()
+    await journeys()
   } else {
     console.error(`unknown command ${command}`)
     process.exit(2)
