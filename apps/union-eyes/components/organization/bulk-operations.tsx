@@ -314,9 +314,9 @@ export function BulkOperations({
 
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label>New Status</Label>
+              <Label htmlFor="bulk-operations-newstatus">New Status</Label>
               <Select value={newStatus} onValueChange={(v) => setNewStatus(v as OrganizationStatus)}>
-                <SelectTrigger>
+                <SelectTrigger id="bulk-operations-newstatus">
                   <SelectValue placeholder="Select status" />
                 </SelectTrigger>
                 <SelectContent>

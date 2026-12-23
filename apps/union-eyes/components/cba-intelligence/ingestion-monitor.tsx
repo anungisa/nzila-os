@@ -179,7 +179,7 @@ export function IngestionMonitor() {
         {/* Filters */}
         <div className="flex gap-3 mb-4">
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-40">
+            <SelectTrigger aria-label="Status" className="w-40">
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>

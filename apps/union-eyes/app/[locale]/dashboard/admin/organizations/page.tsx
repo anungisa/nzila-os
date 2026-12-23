@@ -288,7 +288,7 @@ export default function OrganizationsPage() {
             </div>
             
             <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger className="w-full sm:w-45">
+              <SelectTrigger aria-label={t('typePlaceholder')} className="w-full sm:w-45">
                 <SelectValue placeholder={t('typePlaceholder')} />
               </SelectTrigger>
               <SelectContent>
@@ -303,7 +303,7 @@ export default function OrganizationsPage() {
             </Select>
             
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-full sm:w-45">
+              <SelectTrigger aria-label={t('statusPlaceholder')} className="w-full sm:w-45">
                 <SelectValue placeholder={t('statusPlaceholder')} />
               </SelectTrigger>
               <SelectContent>

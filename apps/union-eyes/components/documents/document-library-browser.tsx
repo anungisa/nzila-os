@@ -236,7 +236,7 @@ export function DocumentLibraryBrowser({
 
             {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
             <Select value={filterType} onValueChange={(v: any) => setFilterType(v)}>
-              <SelectTrigger className="w-35">
+              <SelectTrigger aria-label="Show" className="w-35">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -248,7 +248,7 @@ export function DocumentLibraryBrowser({
 
             {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
             <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
-              <SelectTrigger className="w-35">
+              <SelectTrigger aria-label="Sort by" className="w-35">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

@@ -327,7 +327,7 @@ export default function CLCAnalyticsDashboard() {
         
         <div className="flex items-center gap-2">
           <Select value={selectedYear.toString()} onValueChange={(val) => setSelectedYear(parseInt(val))}>
-            <SelectTrigger className="w-32">
+            <SelectTrigger aria-label="Year" className="w-32">
               <SelectValue placeholder="Year" />
             </SelectTrigger>
             <SelectContent>

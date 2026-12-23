@@ -246,7 +246,7 @@ export default function CampaignsPage() {
             </div>
 
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-full md:w-45">
+              <SelectTrigger aria-label={t('statusPlaceholder')} className="w-full md:w-45">
                 <SelectValue placeholder={t('statusPlaceholder')} />
               </SelectTrigger>
               <SelectContent>
@@ -262,7 +262,7 @@ export default function CampaignsPage() {
             </Select>
 
             <Select value={channelFilter} onValueChange={setChannelFilter}>
-              <SelectTrigger className="w-full md:w-45">
+              <SelectTrigger aria-label={t('channelPlaceholder')} className="w-full md:w-45">
                 <SelectValue placeholder={t('channelPlaceholder')} />
               </SelectTrigger>
               <SelectContent>

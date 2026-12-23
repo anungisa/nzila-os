@@ -812,6 +812,7 @@ function OrgContextForm({ questions, onSubmit, copy, locale }: OrgContextFormPro
 
             {q.type === 'select' && q.options ? (
               <select
+                aria-label={lq.prompt}
                 value={values[q.id] ?? ''}
                 onChange={(e) => setValues((prev) => ({ ...prev, [q.id]: e.target.value }))}
                 className="w-full rounded-md border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 focus:border-stone-600 focus:outline-none focus:ring-1 focus:ring-stone-600"

@@ -192,7 +192,7 @@ function GenerateBillingCycleDialog({
 
           {/* Frequency Selection */}
           <div className="space-y-2">
-            <label className="text-sm font-medium">{t('billingFrequencyLabel')}</label>
+            <label htmlFor="billingcycles-frequency" className="text-sm font-medium">{t('billingFrequencyLabel')}</label>
             <Select
               value={frequency}
               onValueChange={(value) => {
@@ -200,7 +200,7 @@ function GenerateBillingCycleDialog({
                 setPreviewResult(null);
               }}
             >
-              <SelectTrigger>
+              <SelectTrigger id="billingcycles-frequency">
                 <SelectValue placeholder={t('selectFrequencyPlaceholder')} />
               </SelectTrigger>
               <SelectContent>

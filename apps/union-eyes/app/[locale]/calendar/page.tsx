@@ -413,7 +413,7 @@ export default function CalendarPage() {
                   onChange={(event) => setNewCalendarColor(event.target.value)}
                   className="h-10 w-16 p-1"
                 />
-                <Input
+                <Input id="calendar-color"
                   value={newCalendarColor}
                   onChange={(event) => setNewCalendarColor(event.target.value)}
                 />

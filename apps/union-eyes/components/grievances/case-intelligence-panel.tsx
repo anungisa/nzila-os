@@ -106,6 +106,7 @@ export function CaseIntelligencePanel(props: { caseId: string }) {
             className="rounded border px-3 py-2 text-xs"
           />
           <select
+            aria-label={t("privacyLabelFilter")}
             value={labelFilter}
             onChange={(event) => setLabelFilter(event.target.value)}
             className="rounded border px-3 py-2 text-xs"

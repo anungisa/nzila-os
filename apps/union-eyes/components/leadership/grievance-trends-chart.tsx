@@ -94,7 +94,7 @@ export function GrievanceTrendsChart({
           </div>
           {onTimeframeChange && (
             <Select value={timeframe} onValueChange={onTimeframeChange as (v: string) => void}>
-              <SelectTrigger className="h-7 w-[120px] text-xs">
+              <SelectTrigger aria-label={t("timeframe.label")} className="h-7 w-[120px] text-xs">
                 <Calendar className="h-3 w-3 mr-1" />
                 <SelectValue />
               </SelectTrigger>

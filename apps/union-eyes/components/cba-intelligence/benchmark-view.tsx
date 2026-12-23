@@ -197,7 +197,7 @@ export function BenchmarkView({ canSaveSnapshot = false }: { canSaveSnapshot?: b
             />
           </div>
           <Select value={jurisdiction} onValueChange={setJurisdiction}>
-            <SelectTrigger className="w-40">
+            <SelectTrigger aria-label={t("jurisdictionPlaceholder")} className="w-40">
               <SelectValue placeholder={t("jurisdictionPlaceholder")} />
             </SelectTrigger>
             <SelectContent>

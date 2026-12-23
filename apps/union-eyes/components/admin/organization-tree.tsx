@@ -523,7 +523,7 @@ export function OrganizationTree({
             />
           </div>
           <Select value={typeFilter || "all"} onValueChange={(v) => setTypeFilter(v === "all" ? null : v)}>
-            <SelectTrigger className="w-[180px]">
+            <SelectTrigger aria-label="Filter by type" className="w-[180px]">
               <Filter className="w-4 h-4 mr-2" />
               <SelectValue placeholder="Filter by type" />
             </SelectTrigger>

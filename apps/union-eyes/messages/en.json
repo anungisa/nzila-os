@@ -4308,6 +4308,7 @@
       "contextChanged": "The organization changed. Reload before continuing with this upload.",
       "privacyNotice": "Privacy label is mandatory for every upload. Visibility is enforced by case access, role, and explicit grants.",
       "searchPlaceholder": "Search by title, filename, type",
+      "privacyLabelFilter": "Privacy label",
       "allLabels": "All labels",
       "searching": "Searching...",
       "search": "Search",
@@ -9495,6 +9496,7 @@
       "escalated": "Escalated"
     },
     "timeframe": {
+      "label": "Period",
       "weekly": "Weekly",
       "monthly": "Monthly",
       "quarterly": "Quarterly"
@@ -10121,6 +10123,7 @@
     "title": "Case Intelligence",
     "description": "Governed relevance, similar cases, precedents, and graph context",
     "filterByReason": "Filter by reason",
+    "privacyLabelFilter": "Privacy label",
     "allPrivacyLabels": "All privacy labels",
     "humanReviewNotice": "Continuity interpretation support only. Use this context for stewardship continuity and governance readability, then escalate final determinations to human review.",
     "loadFailed": "The case context could not be loaded, so the lists below are not available. This is not the same as there being no related material."

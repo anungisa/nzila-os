@@ -652,6 +652,7 @@ function DocumentsWorkspace({ organizationId }: { organizationId: string | null 
               className="rounded border px-3 py-2 text-sm md:col-span-2"
             />
             <select
+              aria-label={t('repository.privacyLabelFilter')}
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               className="rounded border px-3 py-2 text-sm"

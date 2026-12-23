@@ -4142,6 +4142,7 @@
       "contextChanged": "A organização mudou. Recarregue antes de continuar este envio.",
       "privacyNotice": "O rótulo de privacidade é obrigatório para cada upload. A visibilidade é aplicada por acesso ao caso, função e concessões explícitas.",
       "searchPlaceholder": "Pesquisar por título, nome do arquivo, tipo",
+      "privacyLabelFilter": "Etiqueta de privacidade",
       "allLabels": "Todos os rótulos",
       "searching": "Pesquisando...",
       "search": "Pesquisar",
@@ -9726,6 +9727,7 @@
       "escalated": "Escalonado"
     },
     "timeframe": {
+      "label": "Período",
       "weekly": "Semanal",
       "monthly": "Mensal",
       "quarterly": "Trimestral"
@@ -10343,6 +10345,7 @@
     "title": "Inteligência de Casos",
     "description": "Relevância governada, casos semelhantes, precedentes e contexto gráfico",
     "filterByReason": "Filtrar por motivo",
+    "privacyLabelFilter": "Etiqueta de privacidade",
     "allPrivacyLabels": "Todas as etiquetas de privacidade",
     "humanReviewNotice": "Apenas apoio à interpretação da continuidade. Use este contexto para a continuidade do acompanhamento e a legibilidade da governação e submeta as decisões finais a revisão humana.",
     "loadFailed": "Não foi possível carregar o contexto do caso, pelo que as listas abaixo não estão disponíveis. Isso não significa que não exista material relacionado."

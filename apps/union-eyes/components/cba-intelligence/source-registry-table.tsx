@@ -166,7 +166,7 @@ export function SourceRegistryTable() {
             />
           </div>
           <Select value={sourceTypeFilter} onValueChange={setSourceTypeFilter}>
-            <SelectTrigger className="w-[180px]">
+            <SelectTrigger aria-label="Source type" className="w-[180px]">
               <SelectValue placeholder="Source type" />
             </SelectTrigger>
             <SelectContent>
@@ -180,7 +180,7 @@ export function SourceRegistryTable() {
             </SelectContent>
           </Select>
           <Select value={healthFilter} onValueChange={setHealthFilter}>
-            <SelectTrigger className="w-[160px]">
+            <SelectTrigger aria-label="Health" className="w-[160px]">
               <SelectValue placeholder="Health" />
             </SelectTrigger>
             <SelectContent>

@@ -204,6 +204,7 @@ export function VerifiedDependenciesPanel() {
             onChange={(e) => setSubmission((prev) => ({ ...prev, evidenceReference: e.target.value }))}
           />
           <select
+            aria-label="Evidence type"
             className="text-xs border border-slate-300 rounded px-2 py-1.5"
             value={submission.evidenceReferenceType}
             onChange={(e) => setSubmission((prev) => ({ ...prev, evidenceReferenceType: e.target.value as 'document' | 'external_citation' }))}

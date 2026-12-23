@@ -372,7 +372,7 @@ export function AgreementExplorer({ canCurate = false }: { canCurate?: boolean }
             />
           </div>
           <Select value={jurisdiction} onValueChange={(v) => { setJurisdiction(v); setPage(1); }}>
-            <SelectTrigger className="w-40">
+            <SelectTrigger aria-label={t("filters.jurisdictionPlaceholder")} className="w-40">
               <SelectValue placeholder={t("filters.jurisdictionPlaceholder")} />
             </SelectTrigger>
             <SelectContent>
@@ -393,7 +393,7 @@ export function AgreementExplorer({ canCurate = false }: { canCurate?: boolean }
           />
           {canCurate && (
             <Select value={reviewStatus} onValueChange={(v) => { setReviewStatus(v); setPage(1); }}>
-              <SelectTrigger className="w-40">
+              <SelectTrigger aria-label={t("filters.reviewPlaceholder")} className="w-40">
                 <SelectValue placeholder={t("filters.reviewPlaceholder")} />
               </SelectTrigger>
               <SelectContent>

@@ -134,7 +134,7 @@ export function HazardReportForm({
             <div className="space-y-2">
               <Label htmlFor="hazardType">Hazard Type *</Label>
               <Select onValueChange={(value) => form.setValue("hazardType", value)}>
-                <SelectTrigger>
+                <SelectTrigger id="hazardType">
                   <SelectValue placeholder="Select hazard type" />
                 </SelectTrigger>
                 <SelectContent>
@@ -159,7 +159,7 @@ export function HazardReportForm({
               <Label htmlFor="priority">Priority Level *</Label>
               {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
               <Select onValueChange={(value) => form.setValue("priority", value as any)}>
-                <SelectTrigger>
+                <SelectTrigger id="priority">
                   <SelectValue placeholder="Select priority" />
                 </SelectTrigger>
                 <SelectContent>
