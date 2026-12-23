@@ -52,6 +52,12 @@ describe('statement values stay out of logs and error reports', () => {
     expect(written.join('')).toMatch(/total"?: ?7/)
     expect(written.join('')).toContain('steward')
   })
+  it('is the same rule the shared logger applies', () => {
+    // The browser entry point cannot compile a workspace package, so the rule is kept in both places.
+    const [here, shared] = ['../observability-privacy.ts', '../../../../packages/os-core/src/telemetry/statement-values.ts']
+      .map(file => readFileSync(new URL(file, import.meta.url), 'utf8'))
+    expect(here).toBe(shared)
+  })
   it('scrubs an automatically captured report', () => {
     const report = withoutPrivateReportValues({ event_id: '1', message: failure().message, exception: { values: [{ type: 'Error', value: failure().message }] }, breadcrumbs: [{ data: { query: 'x', params: [reason] } }] })
     expect(clean(JSON.stringify(report))).toContain('INSERT INTO audit_logs')
