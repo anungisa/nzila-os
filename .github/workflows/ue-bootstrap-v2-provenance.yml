@@ -461,7 +461,7 @@ jobs:
           retention-days: 30
           if-no-files-found: error
   source-regressions:
-    name: Full UE typecheck, lint and closed158 source/component regressions only
+    name: Full UE typecheck, lint and closed161 source/component regressions only
     if: github.event_name == 'workflow_dispatch' && inputs.regenerate_source_artifacts && !inputs.author_ocr_dependencies
     runs-on: ubuntu-24.04
     timeout-minutes: 180

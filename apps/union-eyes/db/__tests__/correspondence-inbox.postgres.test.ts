@@ -125,6 +125,8 @@ beforeAll(async () => {
   await seedDeclaredCanonicalActor(operator, people.approver, ORG, 'officer')
   await seedDeclaredCanonicalActor(operator, people.signer, ORG, 'president')
   await seedDeclaredCanonicalActor(operator, people.stranger, FOREIGN, 'officer')
+  // Opening the dashboard gives each person a profile; letters refer to it.
+  for (const id of Object.values(people)) await operator.query('INSERT INTO profiles (user_id) VALUES ($1)', [id])
 }, 180_000)
 
 afterAll(async () => {

@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import contract from './catalog-authority-contract.json'
-import { admissionQueries, assessCatalogAdmission, catalogContractDigest } from './catalog-admission-core.mjs'
+import { admissionQueries, catalogContractDigest } from './catalog-admission-core.mjs'
+import { assessCurrentCatalogAdmission } from './current-catalog-assessment.mjs'
 import { canonicalAdmissionQueriesForMajor, canonicalCatalogContract, inspectCanonicalAuthCatalog } from './canonical-catalog-admission'
 import { catalogSnapshotExecutor, compileCatalogSnapshot } from './catalog-admission-batch'
 import { canonicalPostgresMajor, type CanonicalPostgresMajor } from '../../../../packages/db/src/auth-storage-authority/membership-semantics'
@@ -74,7 +75,7 @@ async function inspectCatalogAdmission(
   for (const query of admissionQueries) {
     snapshots[query.name] = await execute(query.sql)
   }
-  const report = assessCatalogAdmission(
+  const report = assessCurrentCatalogAdmission(
     context.canonical ? canonicalCatalogContract() : contract,
     snapshots,
     context.environment,

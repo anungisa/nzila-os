@@ -640,9 +640,6 @@ export function assessCatalogAdmission(contract, snapshots, environment = 'unkno
 
   const manifest = new Map(payload.entries.map((entry) => [entry.table, entry]))
   const nonpublic = new Map(payload.nonPublic.map((entry) => [`${entry.schema}.${entry.table}`, entry]))
-  // Only the current source contract can declare a readable view. Its companion
-  // separately proves the exact definition, invoker/barrier options, owner and ACL.
-  const approvedViews = new Map((payload.approvedViews ?? []).map((entry) => [`${entry.schema}.${entry.table}`, entry]))
   const rlsRequired = new Set(payload.rlsRequired)
   const present = new Map(rows(snapshots, 'roles').map((row) => [row.rolname, row]))
   for (const role of ['union_eyes_runtime', 'union_eyes_system']) {
@@ -701,12 +698,6 @@ export function assessCatalogAdmission(contract, snapshots, environment = 'unkno
     const runtime = asArray(relation.runtime)
     const system = asArray(relation.system)
     if (relation.relkind === 'v' || relation.relkind === 'm') {
-      const approvedView = relation.relkind === 'v' ? approvedViews.get(key) : undefined
-      if (approvedView) {
-        if (!samePrivileges(runtime, approvedView.runtime) || !samePrivileges(system, approvedView.system))
-          violations.push(`${key} view privileges are runtime[${runtime}] system[${system}]`)
-        continue
-      }
       if (relation.schema_name === 'public' && !manifest.has(relation.table_name))
         violations.push(`public.${relation.table_name} is unclassified`)
       if (runtime.length || system.length) violations.push(`${key} is a view with runtime or system privileges`)

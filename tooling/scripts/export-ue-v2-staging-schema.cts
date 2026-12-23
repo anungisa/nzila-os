@@ -51,7 +51,8 @@ function docker(args: string[]) {
 /** Full aggregate source-contract check over genuine native catalogue rows.
  * This is not an application LOGIN, metadata-selector or default-pool proof. */
 async function qualifyAggregateCatalogAdmission(client: pg.Client, stage: 'fresh' | 'roundtrip') {
-  const { admissionQueries, assessCatalogAdmission } = require(path.join(root, 'apps/union-eyes/lib/operations/catalog-admission-core.mjs'))
+  const { admissionQueries } = require(path.join(root, 'apps/union-eyes/lib/operations/catalog-admission-core.mjs'))
+  const { assessCurrentCatalogAdmission } = require(path.join(root, 'apps/union-eyes/lib/operations/current-catalog-assessment.mjs'))
   const { canonicalCatalogContract } = require(path.join(root, 'apps/union-eyes/lib/operations/canonical-catalog-admission.ts'))
   const contract = canonicalCatalogContract()
   const evidencePath = out + '.aggregate-admission-' + stage + '.json'
@@ -75,7 +76,7 @@ async function qualifyAggregateCatalogAdmission(client: pg.Client, stage: 'fresh
     assert.equal(before[0].search_path, 'pg_catalog, public')
     const snapshots: Record<string, Record<string, unknown>[]> = {}
     for (const query of admissionQueries) snapshots[query.name] = (await client.query(query.sql)).rows
-    report = assessCatalogAdmission(contract, snapshots, 'local-source-export')
+    report = assessCurrentCatalogAdmission(contract, snapshots, 'local-source-export')
     assert(report, 'EXPORT_AGGREGATE_REPORT_REQUIRED')
     assert.deepEqual((await client.query(identityQuery)).rows, before, 'EXPORT_AGGREGATE_SNAPSHOT_TRANSACTION_CHANGED')
     fs.writeFileSync(evidencePath, JSON.stringify({ classification: 'ACTUAL_NATIVE_FULL_AGGREGATE_SOURCE_CONTRACT_ADMISSION_NOT_APPLICATION_STARTUP', stage, contractDigest: contract.digest, readSnapshot: before[0], orderedQueries: admissionQueries.map((query: { name: string; sql: string }) => ({ name: query.name, sqlSha256: hash(query.sql) })), report, genuineApplicationLoginProven: false, metadataChooserOrDefaultPoolProven: false, releaseQualified: false }, null, 2) + '\n', { mode: 0o600, flag: 'wx' })
