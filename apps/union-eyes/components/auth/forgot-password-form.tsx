@@ -5,11 +5,13 @@ import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { postJson } from './auth-client';
 import { useRecoveryMessage } from './recovery-messages';
+import { useHydrated } from '@/lib/client/use-hydrated';
 
 export function ForgotPasswordForm() {
   const locale = useLocale();
   const t = useTranslations('passwordRecovery');
   const localize = useRecoveryMessage();
+  const hydrated = useHydrated();
   const [email, setEmail] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +68,8 @@ export function ForgotPasswordForm() {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} data-hydrated={hydrated ? 'true' : 'false'}>
+        <fieldset disabled={!hydrated} className="space-y-4">
         {error && (
           <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-red-700">
             {error}
@@ -96,7 +99,7 @@ export function ForgotPasswordForm() {
         >
           {loading ? t('sending') : t('sendResetLink')}
         </button>
-      </form>
+      </fieldset></form>
 
       <p className="text-center text-sm text-gray-500">
         {t('rememberPassword')}{' '}

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { postJson } from './auth-client';
 import { useRecoveryMessage } from './recovery-messages';
+import { useHydrated } from '@/lib/client/use-hydrated';
 
 export function ResetPasswordForm() {
   const t = useTranslations('passwordRecovery');
@@ -13,6 +14,7 @@ export function ResetPasswordForm() {
   const searchParams = useSearchParams();
   const token = searchParams.get('token') || '';
 
+  const hydrated = useHydrated();
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [success, setSuccess] = useState(false);
@@ -100,7 +102,8 @@ export function ResetPasswordForm() {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} data-hydrated={hydrated ? 'true' : 'false'}>
+        <fieldset disabled={!hydrated} className="space-y-4">
         {error && (
           <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-red-700">
             {error}
@@ -149,7 +152,7 @@ export function ResetPasswordForm() {
         >
           {loading ? t('resetting') : t('resetPassword')}
         </button>
-      </form>
+      </fieldset></form>
 
       <p className="text-center text-sm text-gray-500">
         <Link href="/login" className="text-electric hover:text-blue-700 font-medium transition-colors">
