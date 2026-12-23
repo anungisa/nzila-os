@@ -287,12 +287,12 @@ describe.skipIf(!URL)('privacy notification and legal holds on the combined sche
       .toMatchObject({ state: 'adoption_required', plan: null })
     // The scheduled job's own role: it is told which approved run is due, and it can neither read the plan nor run another.
     const asJob = async (statement: string, params: unknown[] = []) => {
-      await admin.query('SAVEPOINT retention_job')
+      await admin.query('BEGIN')
       try {
         await admin.query("SELECT set_config('app.current_org_id','',true), set_config('app.current_user_id','',true)")
         await admin.query('SET LOCAL ROLE union_eyes_system')
         return (await admin.query(statement, params)).rows
-      } finally { await admin.query('ROLLBACK TO SAVEPOINT retention_job') }
+      } finally { await admin.query('ROLLBACK') }
     }
     const [entry] = content.entries
     expect(await asJob('SELECT source_id::text, policy_version_id::text, run_id::text FROM public.ue_due_scheduled_inbound_expiry() WHERE organization_id=$1', [ORG]))
