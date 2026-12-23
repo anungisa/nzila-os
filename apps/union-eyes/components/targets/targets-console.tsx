@@ -192,9 +192,9 @@ function CreateTargetDialog({ onCreated }: { onCreated: () => void }) {
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Data Source</Label>
+              <Label htmlFor="targets-console-form-datasource">Data Source</Label>
               <Select value={form.dataSource} onValueChange={(v) => setForm({ ...form, dataSource: v as typeof form.dataSource })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger id="targets-console-form-datasource"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="claims">Claims</SelectItem>
                   <SelectItem value="members">Members</SelectItem>
@@ -205,9 +205,9 @@ function CreateTargetDialog({ onCreated }: { onCreated: () => void }) {
               <p className="text-xs text-muted-foreground">Groups targets. It does not change how the value is read.</p>
             </div>
             <div className="space-y-2">
-              <Label>Visualization</Label>
+              <Label htmlFor="targets-console-form-visualizationtype">Visualization</Label>
               <Select value={form.visualizationType} onValueChange={(v) => setForm({ ...form, visualizationType: v as typeof form.visualizationType })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger id="targets-console-form-visualizationtype"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="gauge">Gauge</SelectItem>
                   <SelectItem value="line">Line Chart</SelectItem>

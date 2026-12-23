@@ -455,12 +455,12 @@ export function GrievancesConsole() {
                     )}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">{t('grievances.form.title')}</label>
-                        <input name="title" required minLength={5} maxLength={500} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500" />
+                        <label htmlFor="grievances-console-form-title" className="block text-sm font-medium text-gray-700 mb-1">{t('grievances.form.title')}</label>
+                        <input id="grievances-console-form-title" name="title" required minLength={5} maxLength={500} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500" />
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">{t('grievances.form.type')}</label>
-                        <select name="type" required defaultValue="individual" className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500">
+                        <label htmlFor="grievances-console-form-type" className="block text-sm font-medium text-gray-700 mb-1">{t('grievances.form.type')}</label>
+                        <select id="grievances-console-form-type" name="type" required defaultValue="individual" className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500">
                           {GRIEVANCE_TYPE_ORDER.map((type) => (
                             <option key={type} value={type}>{TYPE_LABELS[type][language]}</option>
                           ))}
@@ -468,13 +468,13 @@ export function GrievancesConsole() {
                       </div>
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">{t('grievances.form.description')}</label>
-                      <textarea name="description" required minLength={10} rows={3} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500" />
+                      <label htmlFor="grievances-console-form-description" className="block text-sm font-medium text-gray-700 mb-1">{t('grievances.form.description')}</label>
+                      <textarea id="grievances-console-form-description" name="description" required minLength={10} rows={3} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500" />
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">{t('grievances.form.priority')}</label>
-                        <select name="priority" className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500">
+                        <label htmlFor="grievances-console-form-priority" className="block text-sm font-medium text-gray-700 mb-1">{t('grievances.form.priority')}</label>
+                        <select id="grievances-console-form-priority" name="priority" className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500">
                           <option value="medium">{t('grievances.priorityMedium')}</option>
                           <option value="low">{t('grievances.priorityLow')}</option>
                           <option value="high">{t('grievances.priorityHigh')}</option>
@@ -887,6 +887,7 @@ export function GrievancesConsole() {
                               {/* Status transition dropdown */}
                               <div className="flex items-center gap-2">
                                 <select
+                                  aria-label={t('grievances.advanceStatus')}
                                   disabled={actionLoading === `status-${grievance.id}`}
                                   defaultValue=""
                                   onChange={(e) => {

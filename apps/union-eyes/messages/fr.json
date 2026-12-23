@@ -4245,6 +4245,7 @@
       "contextChanged": "L’organisation a changé. Rechargez la page avant de poursuivre ce téléversement.",
       "privacyNotice": "L'étiquette de confidentialité est obligatoire pour chaque téléchargement. La visibilité est appliquée par l'accès au dossier, le rôle et les autorisations explicites.",
       "searchPlaceholder": "Rechercher par titre, nom de fichier, type",
+      "privacyLabelFilter": "Étiquette de confidentialité",
       "allLabels": "Toutes les étiquettes",
       "searching": "Recherche...",
       "search": "Rechercher",
@@ -9852,6 +9853,7 @@
       "escalated": "Escaladés"
     },
     "timeframe": {
+      "label": "Période",
       "weekly": "Hebdomadaire",
       "monthly": "Mensuel",
       "quarterly": "Trimestriel"
@@ -10469,6 +10471,7 @@
     "title": "Intelligence des cas",
     "description": "Pertinence gouvernée, cas similaires, précédents et contexte graphique",
     "filterByReason": "Filtrer par raison",
+    "privacyLabelFilter": "Étiquette de confidentialité",
     "allPrivacyLabels": "Tous les labels de confidentialité",
     "humanReviewNotice": "Aide à l’interprétation de la continuité seulement. Servez-vous de ce contexte pour la continuité du travail des délégués et la lisibilité de la gouvernance, puis soumettez toute décision finale à un examen humain.",
     "loadFailed": "Le contexte du dossier n’a pas pu être chargé; les listes ci-dessous ne sont pas disponibles. Cela ne signifie pas qu’il n’y a aucun élément connexe."

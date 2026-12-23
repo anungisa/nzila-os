@@ -366,9 +366,9 @@ export function DocumentBulkOperations({
           <div className="space-y-4">
             {(dialogType === "move" || dialogType === "copy") && (
               <div>
-                <Label>{t.destination}</Label>
+                <Label htmlFor="document-bulk-operations-selectedfolder">{t.destination}</Label>
                 <Select value={selectedFolder} onValueChange={setSelectedFolder}>
-                  <SelectTrigger>
+                  <SelectTrigger id="document-bulk-operations-selectedfolder">
                     <SelectValue placeholder={t.chooseFolder} />
                   </SelectTrigger>
                   <SelectContent>
@@ -448,9 +448,9 @@ export function DocumentBulkOperations({
 
             {dialogType === "share" && (
               <div>
-                <Label>{t.permission}</Label>
+                <Label htmlFor="document-bulk-operations-selectedpermission">{t.permission}</Label>
                 <Select value={selectedPermission} onValueChange={setSelectedPermission}>
-                  <SelectTrigger>
+                  <SelectTrigger id="document-bulk-operations-selectedpermission">
                     <SelectValue placeholder={t.choosePermission} />
                   </SelectTrigger>
                   <SelectContent>

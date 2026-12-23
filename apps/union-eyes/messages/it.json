@@ -4142,6 +4142,7 @@
       "contextChanged": "L’organizzazione è cambiata. Ricarica prima di continuare questo caricamento.",
       "privacyNotice": "L'etichetta di privacy è obbligatoria per ogni caricamento. La visibilità è applicata tramite accesso ai casi, ruoli e concessioni esplicite.",
       "searchPlaceholder": "Cerca per titolo, nome file, tipo",
+      "privacyLabelFilter": "Etichetta di privacy",
       "allLabels": "Tutte le etichette",
       "searching": "Ricerca in corso...",
       "search": "Cerca",
@@ -9726,6 +9727,7 @@
       "escalated": "Escalati"
     },
     "timeframe": {
+      "label": "Periodo",
       "weekly": "Settimanale",
       "monthly": "Mensile",
       "quarterly": "Trimestrale"
@@ -10343,6 +10345,7 @@
     "title": "Intelligenza del Caso",
     "description": "Rilevanza governata, casi simili, precedenti e contesto grafico",
     "filterByReason": "Filtra per motivo",
+    "privacyLabelFilter": "Etichetta di privacy",
     "allPrivacyLabels": "Tutte le etichette di privacy",
     "humanReviewNotice": "Solo supporto all’interpretazione della continuità. Usa questo contesto per la continuità dell’incarico e la leggibilità della governance, poi sottoponi le decisioni finali a una revisione umana.",
     "loadFailed": "Il contesto del caso non è stato caricato, quindi gli elenchi sottostanti non sono disponibili. Non significa che non ci sia materiale correlato."

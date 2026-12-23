@@ -137,7 +137,7 @@ export default function ReportDeductionIssue({ deductionId, onSubmitted }: Repor
           <div className="space-y-2">
             <Label htmlFor="issueType">Issue Type *</Label>
             <Select value={issueType} onValueChange={setIssueType}>
-              <SelectTrigger>
+              <SelectTrigger id="issueType">
                 <SelectValue placeholder="Select the type of issue" />
               </SelectTrigger>
               <SelectContent>

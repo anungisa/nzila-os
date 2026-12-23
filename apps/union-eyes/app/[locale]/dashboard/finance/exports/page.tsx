@@ -133,9 +133,9 @@ export default function ExportsPage() {
         <h2 className="text-lg font-semibold mb-4">{t('generate.title')}</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-2xl">
           <div>
-            <label className="text-sm text-muted-foreground mb-1 block">{t('generate.exportType')}</label>
+            <label htmlFor="exports-exporttype" className="text-sm text-muted-foreground mb-1 block">{t('generate.exportType')}</label>
             <Select value={exportType} onValueChange={(v) => setExportType(v as ExportType)}>
-              <SelectTrigger>
+              <SelectTrigger id="exports-exporttype">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -192,9 +192,9 @@ export default function ExportsPage() {
 
           {exportType === 'gl_journal' && (
             <div>
-              <label className="text-sm text-muted-foreground mb-1 block">{t('generate.format')}</label>
+              <label htmlFor="exports-format" className="text-sm text-muted-foreground mb-1 block">{t('generate.format')}</label>
               <Select value={format} onValueChange={(v) => setFormat(v as 'json' | 'csv')}>
-                <SelectTrigger>
+                <SelectTrigger id="exports-format">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

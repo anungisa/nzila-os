@@ -235,7 +235,7 @@ export function DocumentTemplateManager({
             </div>
 
             <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-              <SelectTrigger className="w-[200px]">
+              <SelectTrigger aria-label="Category" className="w-[200px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

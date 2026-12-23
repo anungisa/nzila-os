@@ -207,7 +207,7 @@ export function OrganizationMembers({ organizationId, className }: OrganizationM
             />
           </div>
           <Select value={roleFilter} onValueChange={setRoleFilter}>
-            <SelectTrigger className="w-[180px]">
+            <SelectTrigger aria-label="Filter by role" className="w-[180px]">
               <SelectValue placeholder="Filter by role" />
             </SelectTrigger>
             <SelectContent>

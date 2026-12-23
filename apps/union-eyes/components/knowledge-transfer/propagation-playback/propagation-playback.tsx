@@ -154,6 +154,7 @@ export function PropagationPlayback({ playback }: Props) {
         </button>
         <input
           type="range"
+          aria-label="Week"
           min={0}
           max={maxWeek - 1}
           value={currentWeek}

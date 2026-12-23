@@ -354,8 +354,8 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
 
                   {emailDigest && (
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Digest frequency</label>
-                      <select value={digestFrequency} onChange={(e) => { setDigestFrequency(e.target.value); markChanged(); }}
+                      <label htmlFor="platform-settings-content-digestfrequency" className="block text-sm font-medium text-gray-700 mb-2">Digest frequency</label>
+                      <select id="platform-settings-content-digestfrequency" value={digestFrequency} onChange={(e) => { setDigestFrequency(e.target.value); markChanged(); }}
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
                         <option value="daily">Daily</option>
                         <option value="weekly">Weekly</option>
@@ -484,8 +484,8 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
               {activeSection === "localization" && (
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Default language</label>
-                    <select value={defaultLanguage} onChange={(e) => { setDefaultLanguage(e.target.value); markChanged(); }}
+                    <label htmlFor="platform-settings-content-defaultlanguage" className="block text-sm font-medium text-gray-700 mb-2">Default language</label>
+                    <select id="platform-settings-content-defaultlanguage" value={defaultLanguage} onChange={(e) => { setDefaultLanguage(e.target.value); markChanged(); }}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
                       <option value="en">English (en)</option>
                       <option value="fr">French (fr)</option>
@@ -493,8 +493,8 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Date format</label>
-                    <select value={dateFormat} onChange={(e) => { setDateFormat(e.target.value); markChanged(); }}
+                    <label htmlFor="platform-settings-content-dateformat" className="block text-sm font-medium text-gray-700 mb-2">Date format</label>
+                    <select id="platform-settings-content-dateformat" value={dateFormat} onChange={(e) => { setDateFormat(e.target.value); markChanged(); }}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
                       <option value="YYYY-MM-DD">YYYY-MM-DD (ISO 8601)</option>
                       <option value="DD/MM/YYYY">DD/MM/YYYY</option>
@@ -503,8 +503,8 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Currency</label>
-                    <select value={currency} onChange={(e) => { setCurrency(e.target.value); markChanged(); }}
+                    <label htmlFor="platform-settings-content-currency" className="block text-sm font-medium text-gray-700 mb-2">Currency</label>
+                    <select id="platform-settings-content-currency" value={currency} onChange={(e) => { setCurrency(e.target.value); markChanged(); }}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
                       <option value="CAD">CAD — Canadian Dollar</option>
                       <option value="USD">USD — US Dollar</option>

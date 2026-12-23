@@ -268,9 +268,9 @@ export default function MembersConsole() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium">Organization</label>
+              <label htmlFor="members-console-selectedorg" className="text-sm font-medium">Organization</label>
               <Select value={selectedOrg} onValueChange={setSelectedOrg}>
-                <SelectTrigger>
+                <SelectTrigger id="members-console-selectedorg">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -289,9 +289,9 @@ export default function MembersConsole() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium">Role</label>
+              <label htmlFor="members-console-rolefilter" className="text-sm font-medium">Role</label>
               <Select value={roleFilter} onValueChange={setRoleFilter}>
-                <SelectTrigger>
+                <SelectTrigger id="members-console-rolefilter">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

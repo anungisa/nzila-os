@@ -479,6 +479,7 @@ toast.error("Unable to record council election");
                     />
                     <Input
                       type="date"
+                      aria-label="Issue date"
                       value={shareForm.issueDate}
                       onChange={(event) =>
                         setShareForm((prev) => ({ ...prev, issueDate: event.target.value }))
@@ -559,6 +560,7 @@ toast.error("Unable to record council election");
               </div>
               <div className="grid gap-3">
                 <select
+                  aria-label="Reserved matter type"
                   value={reservedMatterForm.matterType}
                   onChange={(event) =>
                     setReservedMatterForm((prev) => ({ ...prev, matterType: event.target.value }))
@@ -667,6 +669,7 @@ toast.error("Unable to record council election");
                 }
               />
               <select
+                aria-label="Class B vote"
                 value={classBVoteForm.vote}
                 onChange={(event) =>
                   setClassBVoteForm((prev) => ({ ...prev, vote: event.target.value }))

@@ -371,10 +371,10 @@ function Field({ label, required, children, className }: {
 }) {
   return (
     <div className={className}>
-      <Label className="text-sm font-medium mb-1 block">
-        {label}{required && <span className="text-destructive ml-0.5">*</span>}
+      <Label className="block">
+        <span className="text-sm font-medium mb-1 block">{label}{required && <span className="text-destructive ml-0.5">*</span>}</span>
+        {children}
       </Label>
-      {children}
     </div>
   );
 }

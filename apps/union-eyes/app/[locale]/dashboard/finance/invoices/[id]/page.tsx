@@ -350,7 +350,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                 onChange={(e) => setPayForm((f) => ({ ...f, amount: e.target.value }))}
               />
               <Select value={payForm.method} onValueChange={(v) => setPayForm((f) => ({ ...f, method: v }))}>
-                <SelectTrigger>
+                <SelectTrigger aria-label={t('methodPlaceholder')}>
                   <SelectValue placeholder={t('methodPlaceholder')} />
                 </SelectTrigger>
                 <SelectContent>

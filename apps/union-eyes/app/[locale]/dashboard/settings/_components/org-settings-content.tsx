@@ -403,10 +403,10 @@ export default function OrgSettingsContent() {
 
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="org-settings-content-general-organizationname" className="block text-sm font-medium text-gray-700 mb-2">
                       {t('settings.organizationName')}
                     </label>
-                    <input
+                    <input id="org-settings-content-general-organizationname"
                       type="text"
                       value={orgSettings.general.organizationName}
                       onChange={(e) => handleInputChange("general", "organizationName", e.target.value)}
@@ -415,10 +415,10 @@ export default function OrgSettingsContent() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="org-settings-content-general-shortname" className="block text-sm font-medium text-gray-700 mb-2">
                       {t('settings.shortName')}
                     </label>
-                    <input
+                    <input id="org-settings-content-general-shortname"
                       type="text"
                       value={orgSettings.general.shortName}
                       onChange={(e) => handleInputChange("general", "shortName", e.target.value)}
@@ -427,10 +427,10 @@ export default function OrgSettingsContent() {
                   </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label htmlFor="org-settings-content-general-region" className="block text-sm font-medium text-gray-700 mb-2">
                     {t('settings.region')}
                   </label>
-                  <select
+                  <select id="org-settings-content-general-region"
                     value={orgSettings.general.region}
                     onChange={(e) => handleInputChange("general", "region", e.target.value)}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
@@ -441,10 +441,10 @@ export default function OrgSettingsContent() {
                     />
                   </select>
                 </div>                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="org-settings-content-general-timezone" className="block text-sm font-medium text-gray-700 mb-2">
                       Timezone
                     </label>
-                    <select
+                    <select id="org-settings-content-general-timezone"
                       value={orgSettings.general.timezone}
                       onChange={(e) => handleInputChange("general", "timezone", e.target.value)}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
@@ -457,10 +457,10 @@ export default function OrgSettingsContent() {
                   </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label htmlFor="org-settings-content-general-language" className="block text-sm font-medium text-gray-700 mb-2">
                     {t('settings.language')}
                   </label>
-                  <select
+                  <select id="org-settings-content-general-language"
                     value={orgSettings.general.language}
                     onChange={(e) => handleInputChange("general", "language", e.target.value)}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
@@ -473,10 +473,10 @@ export default function OrgSettingsContent() {
                 </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="org-settings-content-general-fiscalyearstart" className="block text-sm font-medium text-gray-700 mb-2">
                       {t('settings.fiscalYearStart')}
                     </label>
-                    <select
+                    <select id="org-settings-content-general-fiscalyearstart"
                       value={orgSettings.general.fiscalYearStart}
                       onChange={(e) => handleInputChange("general", "fiscalYearStart", e.target.value)}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"

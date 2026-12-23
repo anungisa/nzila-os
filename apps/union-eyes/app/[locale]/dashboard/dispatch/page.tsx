@@ -287,8 +287,8 @@ export default function DispatchPage() {
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium">{t('jobTitleLabel')}</label>
-                <input
+                <label htmlFor="dispatch-form-jobtitle" className="mb-1 block text-sm font-medium">{t('jobTitleLabel')}</label>
+                <input id="dispatch-form-jobtitle"
                   type="text"
                   value={form.jobTitle}
                   onChange={(e) => setForm({ ...form, jobTitle: e.target.value })}
@@ -297,10 +297,10 @@ export default function DispatchPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium">
+                <label htmlFor="dispatch-form-requiredskills" className="mb-1 block text-sm font-medium">
                   {t('requiredSkillsLabel')}
                 </label>
-                <input
+                <input id="dispatch-form-requiredskills"
                   type="text"
                   value={form.requiredSkills}
                   onChange={(e) => setForm({ ...form, requiredSkills: e.target.value })}
@@ -308,8 +308,8 @@ export default function DispatchPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium">{t('workersNeededLabel')}</label>
-                <input
+                <label htmlFor="dispatch-form-requestedworkers" className="mb-1 block text-sm font-medium">{t('workersNeededLabel')}</label>
+                <input id="dispatch-form-requestedworkers"
                   type="number"
                   min={1}
                   value={form.requestedWorkers}

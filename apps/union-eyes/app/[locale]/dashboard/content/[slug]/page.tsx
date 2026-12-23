@@ -39,14 +39,14 @@ function FieldRenderer({
         {field.required && <span className="text-destructive ml-1">*</span>}
       </label>
       {field.type === 'textarea' ? (
-        <textarea
+        <textarea aria-label={field.label}
           className={`${inputClass} min-h-20 resize-none`}
           placeholder={field.placeholder}
           readOnly
           rows={3}
         />
       ) : field.type === 'select' ? (
-        <select className={inputClass} disabled>
+        <select aria-label={field.label} className={inputClass} disabled>
           <option value="">{selectPlaceholder}</option>
           {field.options?.map((opt) => (
             <option key={opt} value={opt}>
@@ -59,7 +59,7 @@ function FieldRenderer({
           {signatureFieldLabel}
         </div>
       ) : (
-        <input
+        <input aria-label={field.label}
           className={inputClass}
           type={field.type === 'email' ? 'email' : field.type === 'date' ? 'date' : field.type === 'time' ? 'time' : 'text'}
           placeholder={field.placeholder}

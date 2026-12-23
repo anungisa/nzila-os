@@ -170,9 +170,9 @@ export default function JobClassificationManagement({
         <CardContent className="pt-6">
           <div className="flex gap-4 items-center">
             <div className="flex-1">
-              <label className="text-sm font-medium">Filter</label>
+              <label htmlFor="jobclassificationmanagement-active-all" className="text-sm font-medium">Filter</label>
               <Select value={activeOnly ? "active" : "all"} onValueChange={(v) => setActiveOnly(v === "active")}>
-                <SelectTrigger>
+                <SelectTrigger id="jobclassificationmanagement-active-all">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

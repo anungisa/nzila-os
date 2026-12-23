@@ -198,8 +198,8 @@ export function DocumentSearchAdvanced({
                 {/* Date Range */}
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <Label>From Date</Label>
-                    <Input
+                    <Label htmlFor="document-search-advanced-from-date">From Date</Label>
+                    <Input id="document-search-advanced-from-date"
                       type="date"
                       onChange={(e) =>
                         setFilters({
@@ -210,8 +210,8 @@ export function DocumentSearchAdvanced({
                     />
                   </div>
                   <div>
-                    <Label>To Date</Label>
-                    <Input
+                    <Label htmlFor="document-search-advanced-to-date">To Date</Label>
+                    <Input id="document-search-advanced-to-date"
                       type="date"
                       onChange={(e) =>
                         setFilters({
@@ -226,7 +226,7 @@ export function DocumentSearchAdvanced({
                 {/* Owners */}
                 {owners.length > 0 && (
                   <div>
-                    <Label>Owner</Label>
+                    <Label htmlFor="document-search-advanced-owner">Owner</Label>
                     <Select
                       onValueChange={(value) =>
                         setFilters({
@@ -235,7 +235,7 @@ export function DocumentSearchAdvanced({
                         })
                       }
                     >
-                      <SelectTrigger>
+                      <SelectTrigger id="document-search-advanced-owner">
                         <SelectValue placeholder="Any owner..." />
                       </SelectTrigger>
                       <SelectContent>
