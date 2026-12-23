@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
-import type { Client } from 'pg'
+import type { OwnedFixtureClient } from '../../scripts/runtime/owned-fixture-client'
 import { assertPhysicalRestoreCustody, readRetainedProducerLineage } from './producer-lineage-contract'
 export function assertPrivateProducerDirectory(file: string) {
   const stat = lstatSync(file)
@@ -29,7 +29,7 @@ export function readPrivateProducerEvidence(file: string) {
   const bytes = readFileSync(file)
   return { value: JSON.parse(bytes.toString()) as unknown, sha256: createHash('sha256').update(bytes).digest('hex') }
 }
-export async function assertCurrentProducerHost(client: Client, origin: { databaseFingerprint: string; containerId: string }, current: {
+export async function assertCurrentProducerHost(client: OwnedFixtureClient, origin: { databaseFingerprint: string; containerId: string }, current: {
   candidate: string; sourcePlanSha256: string; databaseFingerprint: string; containerId: string;
   producerFileSha256: string; cloneCustody?: { path: string; sha256: string }
 }) {

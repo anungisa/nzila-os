@@ -1,4 +1,6 @@
 import deliveryPolicyDeparse from './privacy-notice-delivery-policy-deparse.json'
+import { BUSINESS_SESSION_CATALOG_PREDICATE, BUSINESS_SESSION_POLICY } from './business-session-policy'
+import { EXIT_CATALOGUE_READER, EXIT_CLOSURE_EXECUTOR, withoutExitSourceFreeze } from './institution-exit-composition'
 import type { PhysicalGuardContract } from './physical-guard-catalog'
 import { RETENTION_DECISION_LOCK_PREFIX } from './retention-decision-fence'
 import { RETENTION_POLICY_VALIDATION_SQL } from './retention-current-policy-guard'
@@ -139,10 +141,25 @@ export const PRIVACY_NOTICE_DELIVERY_CATALOG_QUERY=`SELECT 'function' AS facet,t
  ) x`
 const deliveryFunctionBody=compilePrivacyNoticeDeliveryAuthoritySql().match(/AS \$guard\$([\s\S]*?)\$guard\$/)![1]
 const normalized=(value:unknown)=>typeof value==='string'?value.replace(/\s+/g,' ').trim():value
+/** Policies other current-source programmes install on this store. Their expressions are pinned by the
+ * complete policy source; here only their exact name, role, command and permissiveness are admitted. */
+const composedDeliveryPolicies:Record<string,readonly [role:string,command:string,permissive:boolean]>={
+ ue_v2_select:['union_eyes_runtime','r',true],ue_v2_insert:['union_eyes_runtime','a',true],ue_v2_update:['union_eyes_runtime','w',true],
+ [BUSINESS_SESSION_POLICY]:['union_eyes_runtime','*',false],
+ ue_exit_catalogue_scope:[EXIT_CATALOGUE_READER,'r',true],ue_exit_closure_notice_receipts:[EXIT_CLOSURE_EXECUTOR,'r',true],
+}
+const composedDeliveryPolicy=(p:Record<string,unknown>)=>{
+ const expected=composedDeliveryPolicies[String(p.name)]
+ return expected!==undefined&&JSON.stringify([p.roles,p.polcmd,p.polpermissive])===JSON.stringify([[expected[0]],expected[1],expected[2]])
+  &&(p.name!==BUSINESS_SESSION_POLICY||(normalized(p.using)===BUSINESS_SESSION_CATALOG_PREDICATE&&normalized(p.check)===BUSINESS_SESSION_CATALOG_PREDICATE))
+}
 export function privacyNoticeDeliveryViolations(rows:readonly Record<string,unknown>[]):string[] {
  const facet=(name:string)=>rows.filter(r=>r.facet===name).map(r=>r.value as Record<string,unknown>)
- if(rows.some(r=>!['function','trigger','policy','table'].includes(String(r.facet))||!r.value||typeof r.value!=='object')||rows.length!==5)return ['Privacy delivery catalogue family differs']
- const [f]=facet('function'),[t]=facet('trigger'),[table]=facet('table'),policies=facet('policy')
+ if(rows.some(r=>!['function','trigger','policy','table'].includes(String(r.facet))||!r.value||typeof r.value!=='object'))return ['Privacy delivery catalogue family differs']
+ const functions=facet('function'),triggers=withoutExitSourceFreeze(facet('trigger')),tables=facet('table')
+ const policies=facet('policy').filter(p=>!composedDeliveryPolicy(p))
+ if(functions.length!==1||triggers.length!==1||tables.length!==1||policies.length!==2)return ['Privacy delivery catalogue family differs']
+ const [f]=functions,[t]=triggers,[table]=tables
  if(!f||f.name!=='ue_privacy_delivery_guard'||f.body!==deliveryFunctionBody||f.owner!=='ue_v2_owner'||f.args!==''||f.returns!=='trigger'||f.language!=='plpgsql'||f.prosecdef!==false||f.provolatile!=='v'||f.proleakproof!==false||f.proretset!==false||f.proisstrict!==false||f.proparallel!=='u'||f.prokind!=='f'||Number(f.procost)!==100||Number(f.prorows)!==0||f.provariadic!=='0'||f.prosupport!=='-'||f.pronargdefaults!==0||f.defaults!==null||f.proargnames!==null||f.proargmodes!==null||JSON.stringify(f.proconfig)!==JSON.stringify(['search_path=pg_catalog'])||JSON.stringify(f.callers)!==JSON.stringify(['ue_v2_owner'])||f.owner_only!==true)return ['Privacy delivery exact function/owner/ACL differs']
  if(!t||t.name!=='ue_privacy_delivery_guard'||t.function_schema!=='public'||t.function_name!=='ue_privacy_delivery_guard'||Number(t.tgtype)!==31||t.tgenabled!=='O'||t.tgdeferrable!==false||t.tginitdeferred!==false||t.unconditional!==true||t.columns!==''||t.args!==''||t.old_table!==null||t.new_table!==null)return ['Privacy delivery exact trigger differs']
  if(!table||table.owner!=='ue_v2_owner'||table.relkind!=='r'||table.relrowsecurity!==true||table.relforcerowsecurity!==true||table.no_system!==true||table.no_runtime_delete!==true)return ['Privacy delivery table custody differs']

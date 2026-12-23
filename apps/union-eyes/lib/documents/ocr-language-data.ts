@@ -3,11 +3,13 @@
  * cwd cache participates in document processing.
  */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-const require = createRequire(import.meta.url)
+// webpack follows an imported `createRequire` and then tries to parse the gzip
+// models as JavaScript modules. Resolve through Node itself so the installed
+// packages stay runtime files, which the standalone copier ships and verifies.
+const require = process.getBuiltinModule('node:module').createRequire(import.meta.url)
 export const DOCUMENT_OCR_MODELS = ['eng', 'fra'] as const
 export const DOCUMENT_OCR_LANGUAGE = 'en+fr'
 export function documentOcrLanguageData() {

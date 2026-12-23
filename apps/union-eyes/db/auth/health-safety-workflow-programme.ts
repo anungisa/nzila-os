@@ -1,4 +1,5 @@
 /** Preserving0084 and additive current producers have distinct, source-bound installation phases. */
+import {originalHelperProfiles} from './retention-primary-helper-profiles'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {isDeepStrictEqual} from 'node:util'
@@ -63,7 +64,8 @@ export async function compileHealthSafetyWorkflowForwardProgrammeSql(){
  if(creates.length!==1||!creates[0].startsWith('CREATE FUNCTION public.ue_hs_case_authorized('))throw Error('Exact qualified final H&S case producer required')
  const replacement=creates[0].replace(/^CREATE FUNCTION /,'CREATE OR REPLACE FUNCTION ')+';'
  const handoff=preservingSchemaCreateHandoff(CASE_AUTHORITY_READER_ROLE,'ue.hsworkflow_forward.install_topology')
- const shared=final.filter(fn=>!HS_FUNCTIONS.some(own=>own.name===fn.name)&&!fn.name.startsWith('ue_hs_'))
+ // Scoped0084 runs before the additive closed executors exist, so it admits the original shared callers.
+ const shared=originalHelperProfiles(final).filter(fn=>!HS_FUNCTIONS.some(own=>own.name===fn.name)&&!fn.name.startsWith('ue_hs_'))
  if(shared.length!==6)throw Error('Complete final H&S shared helper profiles required')
  return `-- Scoped0084: exact old0081 profiles, final117 helpers, preserving case-body replacement, then new workflow installation.
  ${currentFunctionProfileSql(old.profiles,'hs_workflow_old_profiles')}

@@ -1,3 +1,4 @@
+import { withoutExitSourceFreeze } from './institution-exit-composition'
 import {DOCUMENT_COPY_CUSTODIAN} from './document-copy-roles'
 import {DOCUMENT_COPY_CUSTODY_FUNCTIONS,DOCUMENT_COPY_CUSTODY_SCOPE} from './document-copy-custody'
 import policyDeparse from './document-copy-policy-deparse.json'
@@ -68,7 +69,10 @@ export function documentCopyCustodyViolations(rows:readonly Record<string,unknow
   {relation:'document_intakes',name:'ue_document_copy_bind',fn:'ue_document_copy_bind',type:17,deferred:false},
   {relation:'document_versions',name:'ue_document_copy_version_guard',fn:'ue_document_copy_version_guard',type:27,deferred:false},
   ...['document_links','case_documents'].map(relation=>({relation,name:'aa_ue_document_copy_link_fence',fn:'ue_document_copy_link_fence',type:31,deferred:false}))]
- if(get('trigger').length!==triggers.length||triggers.some(e=>!get('trigger').some(t=>t.relation===e.relation&&t.name===e.name&&t.function_name===e.fn&&t.function_schema==='public'&&Number(t.tgtype)===e.type&&t.tgenabled==='O'&&t.tgdeferrable===e.deferred&&t.tginitdeferred===e.deferred&&t.unconditional===true&&t.columns===''&&t.args===''&&t.old_table===null&&t.new_table===null)))return ['Document copy exact trigger family differs']
+ // The exit freeze is expected only on this programme's own stores; elsewhere the query selects owned triggers.
+ const ownStores=['ue_document_copy_custody','ue_document_copy_bindings']
+ const installed=withoutExitSourceFreeze(get('trigger').filter(t=>ownStores.includes(String(t.relation))),'relation').concat(get('trigger').filter(t=>!ownStores.includes(String(t.relation))))
+ if(installed.length!==triggers.length||triggers.some(e=>!installed.some(t=>t.relation===e.relation&&t.name===e.name&&t.function_name===e.fn&&t.function_schema==='public'&&Number(t.tgtype)===e.type&&t.tgenabled==='O'&&t.tgdeferrable===e.deferred&&t.tginitdeferred===e.deferred&&t.unconditional===true&&t.columns===''&&t.args===''&&t.old_table===null&&t.new_table===null)))return ['Document copy exact trigger family differs']
  const roles=get('role'),tables=get('receipt_table')
  const calls=[...DOCUMENT_COPY_CUSTODY_FUNCTIONS.map(f=>'public.'+f.name+'('+f.types.split(',').filter(Boolean).join(', ')+')'),
  'public.ue_adopted_critical_instrument_current(uuid, uuid, text)','public.ue_case_domain_row_current(xid)',

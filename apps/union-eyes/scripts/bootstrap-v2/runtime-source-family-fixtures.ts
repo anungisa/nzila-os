@@ -16,6 +16,7 @@ import { GOVERNED_MATTER_RUNTIME_TABLES, prepareGovernedMatterRuntimeFixtures, g
 import { INGESTION_RUNTIME_TABLES, prepareIngestionRuntimeFixtures, ingestionRuntimeReportComplete } from './runtime-ingestion-fixtures'
 import { EMERGENCY_SUPPORT_RUNTIME_TABLES, prepareEmergencySupportRuntimeFixtures, emergencySupportRuntimeReportComplete } from './runtime-emergency-support-fixtures'
 import { RETENTION_PRIVACY_RUNTIME_TABLES, prepareRetentionPrivacyRuntimeFixtures, retentionPrivacyRuntimeReportComplete } from './runtime-retention-privacy-fixtures'
+import { SYSTEM_AUTHORITY_TABLES, isSystemAuthorityTable, qualifySystemAuthorityTable, systemAuthorityReportComplete } from './runtime-system-authority-fixtures'
 import { TENANT_EXIT_RUNTIME_TABLES, prepareTenantExitRuntimeFixtures, tenantExitRuntimeReportComplete } from './runtime-tenant-exit-fixtures'
 
 export const SOURCE_FAMILY_RUNTIME_TABLES = [...MEMBER_RUNTIME_TABLES,...OPERATIONAL_RUNTIME_TABLES,
@@ -24,7 +25,7 @@ export const SOURCE_FAMILY_RUNTIME_TABLES = [...MEMBER_RUNTIME_TABLES,...OPERATI
   ...GOVERNED_MATTER_RUNTIME_TABLES,...INGESTION_RUNTIME_TABLES,...EMERGENCY_SUPPORT_RUNTIME_TABLES,
   ...RETENTION_PRIVACY_RUNTIME_TABLES,...TENANT_EXIT_RUNTIME_TABLES] as const
 export const SOURCE_FAMILY_SYSTEM_TABLES = ['document_intakes','deadline_reminders',
-  'deadline_reminder_executions','deadline_reassignment_convergence'] as const
+  'deadline_reminder_executions','deadline_reassignment_convergence',...SYSTEM_AUTHORITY_TABLES] as const
 export const isSourceFamilyRuntimeTable = (table:string) => SOURCE_FAMILY_RUNTIME_TABLES.some(value=>value===table)
 export const isSourceFamilySystemTable = (table:string) => SOURCE_FAMILY_SYSTEM_TABLES.some(value=>value===table)
 export function sourceFamilyRuntimeReportComplete(report:ColumnTableReport):boolean {
@@ -37,7 +38,7 @@ export function sourceFamilyRuntimeReportComplete(report:ColumnTableReport):bool
 }
 
 export function sourceFamilySystemReportComplete(report:ColumnTableReport):boolean {
-  return documentSystemReportComplete(report)||deadlineSystemReportComplete(report)
+  return documentSystemReportComplete(report)||deadlineSystemReportComplete(report)||systemAuthorityReportComplete(report)
 }
 
 type Rows = Partial<Record<string,[Record<string,unknown>,Record<string,unknown>]>>
@@ -148,7 +149,10 @@ export async function prepareSourceFamilyRuntimeFixtures(input:WorkflowRuntimeIn
     const tenantExit=own(await prepareTenantExitRuntimeFixtures(input))
     for(const table of TENANT_EXIT_RUNTIME_TABLES)await record(table,()=>tenantExit.qualifyTable(table))
     for(const table of SOURCE_FAMILY_SYSTEM_TABLES)if(table!=='document_intakes')
-      await system(table,contract=>deadlines.qualifySystemTable(table,contract))
+      await system(table,contract=>isSystemAuthorityTable(table)
+        ?qualifySystemAuthorityTable({operator:input.operator,runtime:input.runtime,system:input.system,
+          organizationId:input.guarded.parties![0].party.organizationId},table,contract)
+        :deadlines.qualifySystemTable(table,contract))
     for(const value of [member,operational,sensitive,procedure,documents,deadlines,packets,arbitration,
       governedMatters,ingestion,emergencySupport,retentionPrivacy,tenantExit])merge(value.seedRows)
     provenance.procedureCommands=procedure.provenance()

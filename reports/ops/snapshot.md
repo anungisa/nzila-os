@@ -1,6 +1,6 @@
 # Operational Evidence Snapshot
 
-> Generated: 2026-12-08T13:53:44.217Z
+> Generated: 2026-12-23T06:24:08.902Z
 > Policy: fields without measurable evidence remain null and include source_needed.
 
 ## Metrics (30-day window unless noted)
@@ -22,17 +22,17 @@
 
 ## Missing Source Wiring
 
-- deploy_frequency_30d: Historical or invalid DORA export (2026-08-25T20:47:21.481Z); excluded from current 30-day values.
+- deploy_frequency_30d: Input observation is stale; collect a current export.
 - build_success_rate_30d: No completed ci.yml workflow runs found for the last 30 days.
 - median_build_minutes: No completed ci.yml workflow runs found for the last 30 days.
-- change_failure_rate_30d: Historical or invalid DORA export (2026-08-25T20:47:21.481Z); excluded from current 30-day values.
-- mttr_minutes: Historical or invalid DORA export (2026-08-25T20:47:21.481Z); excluded from current 30-day values.
+- change_failure_rate_30d: Input observation is stale; collect a current export.
+- mttr_minutes: Input observation is stale; collect a current export.
 - uptime_30d: No committed uptime export in repository. Wire Azure Monitor export to ops/outputs/uptime.json.
 - p50_latency_ms: No committed route latency export found. Publish p50/p95 rollup to ops/outputs/latency.json.
 - p95_latency_ms: No committed route latency export found. Publish p50/p95 rollup to ops/outputs/latency.json.
 - auth_success_rate: No auth rollup artifact found. Add monthly auth success export to ops/outputs/auth-metrics.json.
 - error_rate: No error-rate rollup artifact found. Add monthly app error export to ops/outputs/error-rate.json.
-- monthly_infra_cost_estimate: Historical or invalid cost export (2026-08-25T20:47:41.069Z); excluded from current 30-day values.
+- monthly_infra_cost_estimate: Input observation is stale; collect a current export.
 - incidents_last_30d: No incident registry artifact found in repository for 30d count.
 
 ## Inputs Used

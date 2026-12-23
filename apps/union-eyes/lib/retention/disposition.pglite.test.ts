@@ -40,7 +40,7 @@ beforeAll(async () => {
   const tables = [
     ...RETENTION_DECISION_FENCE.tables, 'ue_retention_dispositions', 'ue_privacy_incident_notices',
     'ue_ingestion_historical_artefacts', 'ue_integration_mapping_adoptions', 'ue_integration_quarantine_resolutions',
-    'ue_integration_source_credentials',
+    'ue_integration_source_credentials', 'ue_branch_reporting_snapshots',
   ].map(name => ({ name }))
   const fence = currentEnterpriseWorkflowGuards(tables).find(contract => contract === RETENTION_DECISION_FENCE)
   if (!fence) throw new Error('Canonical retention decision fence not registered')

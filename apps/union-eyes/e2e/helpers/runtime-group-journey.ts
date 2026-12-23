@@ -1,7 +1,7 @@
 /** Demo02 uses real member preparation, governed assignment and private readback.
  * Fixture membership is not case authority; every authority mutation uses HTTP. */
 import {randomUUID} from 'node:crypto'
-import pg from 'pg'
+import {ownedRuntimeOperatorClient} from '../../scripts/runtime/owned-fixture-client'
 import {expect,type APIRequestContext} from '@playwright/test'
 import {DEFAULT_ISSUANCE_TEMPLATES} from '../../lib/authority/issuance'
 import {ownedRuntimeOperatorUrl,readRuntimeFixtureAuth} from '../../scripts/runtime/fixture-auth'
@@ -16,7 +16,7 @@ export async function prepareRuntimeGroupJourney(){
  expect(process.env.QA_TEST_ENV).toBe('true');expect(process.env.UE_ENVIRONMENT).toBe('local');expect(process.env.UE_CANONICAL_BOOTSTRAP_V2).toBe('1')
  const operator=ownedRuntimeOperatorUrl(),fixture=readRuntimeFixtureAuth(operator),candidateSha=process.env.UE_RUNTIME_CANDIDATE_SHA
  if(!fixture||!candidateSha||! /^[0-9a-f]{40}$/.test(candidateSha))throw Error('Actual current candidate and private canonical fixture required')
- const db=new pg.Client({connectionString:operator})
+ const db=ownedRuntimeOperatorClient()
  try{await db.connect();await db.query('BEGIN READ ONLY');expect((await db.query("SELECT current_setting('transaction_read_only') AS mode")).rows[0].mode).toBe('on')}
  catch(error){try{await db.end()}catch(closeError){throw new AggregateError([error,closeError],'Demo02 observer initialization and close failed')}throw error}
  const runId=randomUUID(),contexts=new Map<Who,APIRequestContext>(),ownedRules:string[]=[],ownedMandates:string[]=[]

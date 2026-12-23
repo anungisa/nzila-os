@@ -1,3 +1,4 @@
+import { EXIT_LIFECYCLE_TABLE } from '../../db/auth/institution-exit-lifecycle'
 import { compileCurrentReviewVisibilitySql } from '../../db/auth/review-visibility-current'
 import { foreignKeyTuplePredicate, groupedForeignKeys } from './foreign-key-groups'
 import { ENFORCEMENT_GEOMETRY_OVERRIDES } from '../rls-enforcement/enforcement-geometry-overrides'
@@ -238,6 +239,17 @@ export function compileSecurity(plan: V2Plan) {
         // Trigger-only recording is a guarded capability, not direct caller event authority.
         ...(event ? { systemInsertColumns: [...names], source: authority.reason + ' History INSERT requires the owned recording trigger.' } : {}),
       })
+      continue
+    }
+    if (table.name === EXIT_LIFECYCLE_TABLE) {
+      if (table.source !== 'apps/union-eyes/db/schema/institution-exit-lifecycle-schema.ts' || classification !== 'TENANT_RLS_REQUIRED'
+        || authority?.dbExecutionPrincipal !== 'MIXED' || authority.requiredRuntimePrivileges.length !== 0 || authority.requiredSystemPrivileges.length !== 0)
+        throw new Error('UE_V2_CANONICAL_EXIT_LIFECYCLE_STORAGE_REQUIRED')
+      // The registered exit companion installs these two table grants with its own boundary, session policy and guard.
+      statements.push(`ALTER TABLE ${ref(table.name)} ENABLE ROW LEVEL SECURITY;`, `ALTER TABLE ${ref(table.name)} FORCE ROW LEVEL SECURITY;`,
+        `REVOKE ALL ON TABLE ${ref(table.name)} FROM PUBLIC, union_eyes_runtime, union_eyes_system;`)
+      rules.push({ table: table.name, classification, status: 'COMPLETE', source: authority.reason,
+        predicate: null, writePredicate: null, checkPredicate: null, runtimePrivileges: ['SELECT', 'INSERT'], systemPrivileges: [] })
       continue
     }
     let predicate: string | null = null

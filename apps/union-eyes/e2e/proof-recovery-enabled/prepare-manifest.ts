@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {readFileSync,writeFileSync} from 'node:fs'
 import path from 'node:path'
-import pg from 'pg'
+import {ownedRuntimeOperatorClient} from '../../scripts/runtime/owned-fixture-client'
 import {z} from 'zod'
 import {ownedRuntimeOperatorUrl,readRuntimeFixtureAuth} from '../../scripts/runtime/fixture-auth'
 import {assertCurrentSourceCommitments} from '../../scripts/bootstrap-v2/source'
@@ -41,7 +41,7 @@ async function main(){
  const expectedArtifact=process.env.UE_PROOF_RECOVERY_EXPECTED_ARTIFACT_ID
  assert.ok(expectedArtifact&&expectedArtifact!=='unknown','QUALIFIED_HOST_FROZEN_ARTIFACT_ID_REQUIRED')
  assert.equal(identity.artifactId,expectedArtifact,'LIVE_METADATA_CANNOT_DEFINE_ITS_OWN_EXPECTED_ARTIFACT')
- const db=new pg.Client({connectionString:operator});await db.connect()
+ const db=ownedRuntimeOperatorClient();await db.connect()
  try{
   await db.query('BEGIN READ ONLY')
   const number=Number((await db.query('SHOW server_version_num')).rows[0].server_version_num);assert.ok(number>=160000&&number<170000)

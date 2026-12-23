@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:7c7cd17e-3e30-4ff0-b051-35f2d2f1a141",
+  "serialNumber": "urn:uuid:5df558ae-0038-48b1-bdda-94731fa678ad",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-08T10:45:36Z",
+    "timestamp": "2026-12-23T06:44:26Z",
     "tools": [
       {
         "vendor": "nzila",
@@ -20,11 +20,11 @@
     "properties": [
       {
         "name": "nzila:lockfile-sha256",
-        "value": "35dc55b8602181d970f6772ae72452077d69a4be4af529081e27172bdc5e5043"
+        "value": "8f6c529e2f976d588cb14e98febe66c193aad1f56b0e26542e2f490949a7fdd5"
       },
       {
         "name": "nzila:registry-metadata-sha256",
-        "value": "f54983c3362449fce1a92d4528b1b1e4d873b91fc8d377d1896fd1f2408cabae"
+        "value": "5c34af37434ff1539f6c2e567fc5f691316570d25e8bfbe739c6cb43e08b3bdd"
       }
     ]
   },
@@ -4915,635 +4915,6 @@
     },
     {
       "type": "library",
-      "name": "@babel/plugin-syntax-async-generators",
-      "version": "7.8.4",
-      "purl": "pkg:npm/%40babel/plugin-syntax-async-generators@7.8.4",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "b727266719067d96b184c45b5e53d7b95169756957a62af65b800c85226044ace4fde0e52173a16f62c75a82e90c5ed3107ca5579ccd872917e8a0201c999337"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40babel%2Fplugin-syntax-async-generators/7.8.4"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@babel/plugin-syntax-bigint",
-      "version": "7.8.3",
-      "purl": "pkg:npm/%40babel/plugin-syntax-bigint@7.8.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "c274e71651be631426def0f1a46139ecf8f4b2b454e2c1c4fe60e4b75aafd9824949e50079cda66b858b52750f78a8f2adf9ed5707bf37a7425e953eccbdcda6"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40babel%2Fplugin-syntax-bigint/7.8.3"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@babel/plugin-syntax-class-properties",
-      "version": "7.12.13",
-      "purl": "pkg:npm/%40babel/plugin-syntax-class-properties@7.12.13",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "7e6e227632a56b461a85436014d2c2074ab249db283e264fde2404deb932d26054b4c676df20c9f5225d83a7574d20e7ba5395aa21771e0afd9db5ef5d341960"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40babel%2Fplugin-syntax-class-properties/7.12.13"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@babel/plugin-syntax-class-static-block",
-      "version": "7.14.5",
-      "purl": "pkg:npm/%40babel/plugin-syntax-class-static-block@7.14.5",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "6fe6323e6afa95dc8d9cceaca9878c584f9b809709a4eeb24b8403ef29b1807df81813cd0ccfd31c187c8ae9f2bca219ced8b02c7e02259d11c5393d7a68298f"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40babel%2Fplugin-syntax-class-static-block/7.14.5"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@babel/plugin-syntax-import-attributes",
-      "version": "7.28.6",
-      "purl": "pkg:npm/%40babel/plugin-syntax-import-attributes@7.28.6",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "8e22c2d266bd5e4413dd3289f6e62f95a926eba3da9b2c28faac0bfa82fc1c93af73a4d67595d57e1a89afc082cdb4865006c33b39461c90b553ebd17cb403bf"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40babel%2Fplugin-syntax-import-attributes/7.28.6"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@babel/plugin-syntax-import-meta",
-      "version": "7.10.4",
-      "purl": "pkg:npm/%40babel/plugin-syntax-import-meta@7.10.4",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "62a7e6f970f1d3e3eb8775527844023d4f35c82f89599da90cf1524b865da5f661a7832414c6830b552ab1ea2f10ac125299c82fbfaf2be0a5a7b6df874883ee"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40babel%2Fplugin-syntax-import-meta/7.10.4"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@babel/plugin-syntax-json-strings",
-      "version": "7.8.3",
-      "purl": "pkg:npm/%40babel/plugin-syntax-json-strings@7.8.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "958ea4746a561ef8e87b6be4e16ac06a912e051ebd10cc5997e46819186b14635854af2638f016f157db4ff660ac56d794336289ac509c0b6054267a8efdf410"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40babel%2Fplugin-syntax-json-strings/7.8.3"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@babel/plugin-syntax-jsx",
-      "version": "7.28.6",
-      "purl": "pkg:npm/%40babel/plugin-syntax-jsx@7.28.6",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "c20126af4e86eac229aabf180f00367524531376c9f95d087e9cdf498dcb7e077b61639a01d97292f262d7764a06df1c6477e01f521737e08beb9e96dee51ae3"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40babel%2Fplugin-syntax-jsx/7.28.6"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@babel/plugin-syntax-logical-assignment-operators",
-      "version": "7.10.4",
-      "purl": "pkg:npm/%40babel/plugin-syntax-logical-assignment-operators@7.10.4",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "77cc1a4a19691438a743932dbc653dc4300ecca1f8efe145a277b2d9b68522832bf79da128e2e9d4747b56cce866f3ac57fe3e451b33358ec3d7b6dad2d7b48a"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40babel%2Fplugin-syntax-logical-assignment-operators/7.10.4"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@babel/plugin-syntax-nullish-coalescing-operator",
-      "version": "7.8.3",
-      "purl": "pkg:npm/%40babel/plugin-syntax-nullish-coalescing-operator@7.8.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "6927dfe333c8235bb6403ef2f85f280eccf5f5ec3820610983d4955be6eac29c2d7c595e8900cc77303f47e525583cdf9c7142c7195e153d0f308ad1dfa5cb35"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40babel%2Fplugin-syntax-nullish-coalescing-operator/7.8.3"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@babel/plugin-syntax-numeric-separator",
-      "version": "7.10.4",
-      "purl": "pkg:npm/%40babel/plugin-syntax-numeric-separator@7.10.4",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "f47e9875f91c2bfb8e9d8fcaeff680db1a73680824427dfbcb35943112bb39a3cea8ea464b5fa7d07e61c53f40530f44b128cf5bc495c8c270611b56b375f7ba"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40babel%2Fplugin-syntax-numeric-separator/7.10.4"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@babel/plugin-syntax-object-rest-spread",
-      "version": "7.8.3",
-      "purl": "pkg:npm/%40babel/plugin-syntax-object-rest-spread@7.8.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "5e8a8c8a31996fdcb7cb65ec90df8fd70506895c16679266a03470c79fb71a612994dc95336b360e0f082c5426f2b58ce3ca2b1b2e58a48e4197c535cbbc9d94"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40babel%2Fplugin-syntax-object-rest-spread/7.8.3"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@babel/plugin-syntax-optional-catch-binding",
-      "version": "7.8.3",
-      "purl": "pkg:npm/%40babel/plugin-syntax-optional-catch-binding@7.8.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "e953c3d0f7359694eac3468aa1e45332207e916840a13db83c0fa4b16481ac5b65e52211569665c0ddcd34f4237a103613ff75155dd18cb5a855382559c495dd"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40babel%2Fplugin-syntax-optional-catch-binding/7.8.3"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@babel/plugin-syntax-optional-chaining",
-      "version": "7.8.3",
-      "purl": "pkg:npm/%40babel/plugin-syntax-optional-chaining@7.8.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "2a82bd12b1f53019423f15745403645d6dbf770e2f95b183ac5833f1b994b0119890545c6d1c0c87a70826e6dd3eb931470b8676d0a4d2fff03d329b42006392"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40babel%2Fplugin-syntax-optional-chaining/7.8.3"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@babel/plugin-syntax-private-property-in-object",
-      "version": "7.14.5",
-      "purl": "pkg:npm/%40babel/plugin-syntax-private-property-in-object@7.14.5",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "d30567a7d77127bd995090d5dbb65f6d28fa8872e8cad6199a1deb15cc4d9efb0917792d9332c364fcbf980d7b1c6b1a413dff0d0b16617d5fd50196902a1552"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40babel%2Fplugin-syntax-private-property-in-object/7.14.5"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@babel/plugin-syntax-top-level-await",
-      "version": "7.14.5",
-      "purl": "pkg:npm/%40babel/plugin-syntax-top-level-await@7.14.5",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "871fbeba92efe54d6b8187f07b5c41414851994e35344be952fae9f2392b48276f1929cce7fa9d44cb72949e8f1b938590168791b4c02939dddff63211244717"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40babel%2Fplugin-syntax-top-level-await/7.14.5"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@babel/plugin-syntax-typescript",
-      "version": "7.28.6",
-      "purl": "pkg:npm/%40babel/plugin-syntax-typescript@7.28.6",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "fa70cd990c9eee7967bae1c36e83db1a6d3456a837a0ef2789144bdbbff82d81d4b07621d33275c563b3d2e47034598cd40bf393cc196dceab762621a26ceffc"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40babel%2Fplugin-syntax-typescript/7.28.6"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "@babel/plugin-transform-react-jsx-self",
       "version": "7.27.1",
       "purl": "pkg:npm/%40babel/plugin-transform-react-jsx-self@7.27.1",
@@ -5938,43 +5309,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/%40babel%2Ftypes/7.29.8"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@bcoe/v8-coverage",
-      "version": "0.2.3",
-      "purl": "pkg:npm/%40bcoe/v8-coverage@0.2.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "d21610f120780dbe73bd90786b174c1c6c046908e467316342237d2d562f2050769d25075bdb58a715ab88fad60c0488c626976b1f3744470bc6e49d9c63d9b7"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40bcoe%2Fv8-coverage/0.2.3"
         },
         {
           "name": "nzila:license-field",
@@ -12162,598 +11496,6 @@
         {
           "name": "nzila:license-declaration",
           "value": "{\"license\":\"BlueOak-1.0.0\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@istanbuljs/load-nyc-config",
-      "version": "1.1.0",
-      "purl": "pkg:npm/%40istanbuljs/load-nyc-config@1.1.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "ISC"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "5637874a5233a6ffcdc83dcdd18b877d738f0c88b1700d6ad9957df30b0ca9c6253e6bf69f761bda560ff5730496768555783903b60b4de2eee95f38b900e399"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40istanbuljs%2Fload-nyc-config/1.1.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"ISC\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@istanbuljs/schema",
-      "version": "0.1.6",
-      "purl": "pkg:npm/%40istanbuljs/schema@0.1.6",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "f9283a18247fc32d684a640316ae0b4030219b71132a7a2bc4dfb2e676cb50b391dcfd1cd787f65aeaf38f7ff1a8f5ed6ac2c57c7779891150ec026de0a1f673"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40istanbuljs%2Fschema/0.1.6"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@jest/console",
-      "version": "29.7.0",
-      "purl": "pkg:npm/%40jest/console@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "e4d8b8094ed71d08b7d88277f7c1043f846b07c795d3db173f644ea83e1b92c1eb9d3ade7b9d8fb31bd7f2da4bf0bbd3677a45cd7c8f6cd411792378d420213a"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40jest%2Fconsole/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@jest/core",
-      "version": "29.7.0",
-      "purl": "pkg:npm/%40jest/core@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "9fb69e5d628c9c6b43038f32f132d624f2662e6999eb8d827a8efc718584a620fb1730e098d0d5fc6095468acf0017572c967ff70cf38190251e35e3c431c6b2"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40jest%2Fcore/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@jest/environment",
-      "version": "29.7.0",
-      "purl": "pkg:npm/%40jest/environment@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "69021f1c3ab7dc4c6c3788cfd4d5865e1c6043fc22c6ceb480388a3be5d531df0c9f43563d681cdf86500d36f68ca694590eccbb0a22b5702c3765d55cd32903"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40jest%2Fenvironment/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@jest/expect-utils",
-      "version": "29.7.0",
-      "purl": "pkg:npm/%40jest/expect-utils@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "1a5b0d0568854050958bd4154b1edfe4080c78bc5ef58082b393ee3f63b62dd8c3000f0987d797ee503526aff1757c3759bde1caf94535f6487dc45eb52cd870"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40jest%2Fexpect-utils/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@jest/expect",
-      "version": "29.7.0",
-      "purl": "pkg:npm/%40jest/expect@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "f2e31e00cc9cb6da6f6b73f59411c1f157224bd5745c0af71b298fa62a5dc905db05cba190b40e49ef04fe9f7647201d4e84ba643d6d1645fe0a486810213475"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40jest%2Fexpect/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@jest/fake-timers",
-      "version": "29.7.0",
-      "purl": "pkg:npm/%40jest/fake-timers@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "ab80c7d476b84d314f7712eca835cad5ddfe8a848bef22f9a023096600d89ba8bee82ca05b9139c55aff0f51ddb06c63b7565649f500b3d3b1481fc135e956ad"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40jest%2Ffake-timers/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@jest/globals",
-      "version": "29.7.0",
-      "purl": "pkg:npm/%40jest/globals@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "9a98b3dddbad2db916d8c345b9b50650454b9131a2a96eb22d54c0f896cfe9f23a27988bf58d0d960f24f79a5c17c72d2b0092ed6571b5e06cdbd8617c0a2dcd"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40jest%2Fglobals/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@jest/reporters",
-      "version": "29.7.0",
-      "purl": "pkg:npm/%40jest/reporters@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "0c0a6ad0a25b24e1330056231c00cd371004dca6e1c50075cb92a995be566aac3acd56ee59ab529cc8c4e60b3c1548043e636c9d90373425a5f4d1b489ad383e"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40jest%2Freporters/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@jest/schemas",
-      "version": "29.6.3",
-      "purl": "pkg:npm/%40jest/schemas@29.6.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "9a8e63e57fa321998942f78129e4bf72502e7a2a55eca8225f5bcc802c5a9b544d622a84d70eb69f4fed2499c7b635bc647710728e6063ce630379a2d0bfa748"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40jest%2Fschemas/29.6.3"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@jest/source-map",
-      "version": "29.6.3",
-      "purl": "pkg:npm/%40jest/source-map@29.6.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "3078d3f7942e8a970fae92ccfbc24c4b3171e9e1e9e419bee177850c9970b2f5418e628d88802f6ac18ad9fc73d966c64659efa9e8456e1d3b30c6bb9f76099f"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40jest%2Fsource-map/29.6.3"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@jest/test-result",
-      "version": "29.7.0",
-      "purl": "pkg:npm/%40jest/test-result@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "15dc7eb6feb1d7396424f7165e6303006d87067691f573d277968359056c7eb6662d54f7954d5cc32c4b81199747dcabab8341a049bd04cb1f805cd34006c960"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40jest%2Ftest-result/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@jest/test-sequencer",
-      "version": "29.7.0",
-      "purl": "pkg:npm/%40jest/test-sequencer@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "190c09e56655aca9ce26e898880179d94354257813671d4d1e3152101d2a10c99264a02474ca08cf0fc28fac7a345e00bd5db7014a83a45cd090dfde602613c7"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40jest%2Ftest-sequencer/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@jest/transform",
-      "version": "29.7.0",
-      "purl": "pkg:npm/%40jest/transform@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "a24fc14cf17314a54cc0ee5e38746bbe70551dd472f48aecad6d46a4c690f4c0a78a534b5d02a6017f2cd585c315a6a2f7126969cdb24b357461e451102af657"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40jest%2Ftransform/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@jest/types",
-      "version": "29.6.3",
-      "purl": "pkg:npm/%40jest/types@29.6.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "bb750fb088a558a38cdc5f425edac6f0b10998dc70a02402fd7563e082985efbe9c7b4088bf2a0d4b239b83983a4a95a73ad8d52d5fb78b8d187e8d565c2cecf"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40jest%2Ftypes/29.6.3"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
         }
       ]
     },
@@ -26745,117 +25487,6 @@
     },
     {
       "type": "library",
-      "name": "@sinclair/typebox",
-      "version": "0.27.10",
-      "purl": "pkg:npm/%40sinclair/typebox@0.27.10",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "313064ff78c62cd076b55c6feae2e5161d62bbae2260e4363db74e48adcd5bc259b2695a3a1daaeac76d2a8c0185fc3c4052e660dcd35b8fe82b8b804c88ba64"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40sinclair%2Ftypebox/0.27.10"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@sinonjs/commons",
-      "version": "3.0.1",
-      "purl": "pkg:npm/%40sinonjs/commons@3.0.1",
-      "licenses": [
-        {
-          "license": {
-            "name": "BSD-3-Clause"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "2b79821ca43db1587ca350bd731930c5a3a65e800c943c42d666321eb8ea39611c06362befab7deb32f6ce58f9754199dc74b0db8d17d6a807dcc8dfd72256a5"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40sinonjs%2Fcommons/3.0.1"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"BSD-3-Clause\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@sinonjs/fake-timers",
-      "version": "10.3.0",
-      "purl": "pkg:npm/%40sinonjs/fake-timers@10.3.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "BSD-3-Clause"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "578046d3b92e6125244c24811c6f06f1336133e175f635c55a742dce3fb07bc0eb92948109e7bd67732cf328867abfdd96685edf9fd7760ca8dffd2b40a83b60"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40sinonjs%2Ffake-timers/10.3.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"BSD-3-Clause\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "@smithy/config-resolver",
       "version": "4.4.13",
       "purl": "pkg:npm/%40smithy/config-resolver@4.4.13",
@@ -31555,6 +30186,80 @@
     },
     {
       "type": "library",
+      "name": "@tesseract.js-data/eng",
+      "version": "1.0.0",
+      "purl": "pkg:npm/%40tesseract.js-data/eng@1.0.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "99b4ee9a6e8a40f507cb34cf41a17739b5d89f1d12aaa7d5da769ba855500700fa2a5ecf84648b4b33a57c54d6cb43f7063821692280d96f46075f4993e65c4e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "nzila:hash-subject",
+          "value": "upstream-registry-tarball"
+        },
+        {
+          "name": "nzila:license-source",
+          "value": "https://registry.npmjs.org/%40tesseract.js-data%2Feng/1.0.0"
+        },
+        {
+          "name": "nzila:license-field",
+          "value": "license"
+        },
+        {
+          "name": "nzila:license-declaration",
+          "value": "{\"license\":\"MIT\"}"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@tesseract.js-data/fra",
+      "version": "1.0.0",
+      "purl": "pkg:npm/%40tesseract.js-data/fra@1.0.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a69e7c80c6a8ca27680412dde72e6b9dfd165b4635f7de10ac6a99ad86ad213a8853f01179424cca40fe618dc90e0be79a0cfbb80c755268638eec84995f0910"
+        }
+      ],
+      "properties": [
+        {
+          "name": "nzila:hash-subject",
+          "value": "upstream-registry-tarball"
+        },
+        {
+          "name": "nzila:license-source",
+          "value": "https://registry.npmjs.org/%40tesseract.js-data%2Ffra/1.0.0"
+        },
+        {
+          "name": "nzila:license-field",
+          "value": "license"
+        },
+        {
+          "name": "nzila:license-declaration",
+          "value": "{\"license\":\"MIT\"}"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "@testing-library/dom",
       "version": "10.4.1",
       "purl": "pkg:npm/%40testing-library/dom@10.4.1",
@@ -33331,43 +32036,6 @@
     },
     {
       "type": "library",
-      "name": "@types/graceful-fs",
-      "version": "4.1.9",
-      "purl": "pkg:npm/%40types/graceful-fs@4.1.9",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "a253f7b1dd6a3847b97574d2685bd01bed3655d45771dcad58b019b00ab53de714f2ea9002192b9db962ec36a08ed5ca5bf065ed825b52c6bc30f72e73c2c711"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40types%2Fgraceful-fs/4.1.9"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "@types/hast",
       "version": "3.0.4",
       "purl": "pkg:npm/%40types/hast@3.0.4",
@@ -33429,117 +32097,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/%40types%2Fhttp-errors/2.0.5"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@types/istanbul-lib-coverage",
-      "version": "2.0.6",
-      "purl": "pkg:npm/%40types/istanbul-lib-coverage@2.0.6",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "d9017fb7f6ae5a6d25b32f17b4a54f1b5f6fdec48e42525efd81d981f8dbfca0411ce19257e276abf4baef5adcabdb9306b2c05e6669a8989a41b313fb3354d7"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40types%2Fistanbul-lib-coverage/2.0.6"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@types/istanbul-lib-report",
-      "version": "3.0.3",
-      "purl": "pkg:npm/%40types/istanbul-lib-report@3.0.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "3509fb00742793f4522cec6b05b1b224cfda550fa98e3e470a06ac1717342bf2a1a004df43fe3b032525d79236c815298a18e66acf9af952413aa79cac51feb8"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40types%2Fistanbul-lib-report/3.0.3"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@types/istanbul-reports",
-      "version": "3.0.4",
-      "purl": "pkg:npm/%40types/istanbul-reports@3.0.4",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "a64d81d4d59a945f6da0246eea08c1cd1ebdb321633f839df164405fed2699ff6502309189c2ce59cf99af1647c7fd17463a2d82417db7a89a309f9a5dc39d65"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40types%2Fistanbul-reports/3.0.4"
         },
         {
           "name": "nzila:license-field",
@@ -35255,43 +33812,6 @@
     },
     {
       "type": "library",
-      "name": "@types/stack-utils",
-      "version": "2.0.3",
-      "purl": "pkg:npm/%40types/stack-utils@2.0.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "f5a11b619dd36d83339cf75c76bdd2988acb5f00bf00a65741e09ff4f81aa3908a6fc0b21ee117e63cd63d392fade82f85124772944ee81168196f7271a3a463"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40types%2Fstack-utils/2.0.3"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "@types/superagent",
       "version": "8.1.9",
       "purl": "pkg:npm/%40types/superagent@8.1.9",
@@ -35760,80 +34280,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/%40types%2Fws/8.18.1"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@types/yargs-parser",
-      "version": "21.0.3",
-      "purl": "pkg:npm/%40types/yargs-parser@21.0.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "238abd414f4c42fe2810ecf8b401c9b4dcf5730b8bc67d85df171cda257959da8b3e95278f7d1a52ec6dd660316131bea1ef0264c57ffbaad4e12e20443ceab5"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40types%2Fyargs-parser/21.0.3"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "@types/yargs",
-      "version": "17.0.35",
-      "purl": "pkg:npm/%40types/yargs@17.0.35",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "a941e4782c9017131783bf7041f4ed7e77440be37d65983be8725fb43269faa1f6b55ec68f83898bb97e3e25b027ea56b56f06c129aab038ffa329a1ad35978e"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/%40types%2Fyargs/17.0.35"
         },
         {
           "name": "nzila:license-field",
@@ -39473,43 +37919,6 @@
     },
     {
       "type": "library",
-      "name": "ansi-escapes",
-      "version": "4.3.2",
-      "purl": "pkg:npm/ansi-escapes@4.3.2",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "80a5e3e402eb29640bb181bd8e54d1991ff12a5bb11d5f99f501303488027ccd7fbb03cc0aecd55678799b04ddf8eb8165cc1220c6eab2c356466d65139d5069"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/ansi-escapes/4.3.2"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "ansi-regex",
       "version": "5.0.1",
       "purl": "pkg:npm/ansi-regex@5.0.1",
@@ -39653,43 +38062,6 @@
         {
           "name": "nzila:license-declaration",
           "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "anymatch",
-      "version": "3.1.3",
-      "purl": "pkg:npm/anymatch@3.1.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "ISC"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "28c45e154af4078b7e0fe381923477298aafa1ca765da4b33b9e54701ea681031ddca6dc13e9964f2bd557b0ffcec7446cd9d5e9a71952eb64887417bd3af547"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/anymatch/3.1.3"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"ISC\"}"
         }
       ]
     },
@@ -41176,8 +39548,8 @@
     {
       "type": "library",
       "name": "axios",
-      "version": "1.20.0",
-      "purl": "pkg:npm/axios@1.20.0",
+      "version": "1.23.0",
+      "purl": "pkg:npm/axios@1.23.0",
       "licenses": [
         {
           "license": {
@@ -41188,7 +39560,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "afc68e87c8fd7062a981002aa73ad41e748873a6b9f58dd77ff72ff2ccb50eb1c29191f340612ea2ad6d01193aa92c8376d4064838296fd90596bbb33efae0c2"
+          "content": "4bf7063dff806e0530177254d3fa0630471808a21c3bbb2b1e11cdf98ef683570fff7a64fd2d1aee317ca651178dcf9de10c664ec8662b79bbb6f4989c462e09"
         }
       ],
       "properties": [
@@ -41198,7 +39570,7 @@
         },
         {
           "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/axios/1.20.0"
+          "value": "https://registry.npmjs.org/axios/1.23.0"
         },
         {
           "name": "nzila:license-field",
@@ -41286,117 +39658,6 @@
     },
     {
       "type": "library",
-      "name": "babel-jest",
-      "version": "29.7.0",
-      "purl": "pkg:npm/babel-jest@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "06bbc6637c594b011c0b32af2ac0a2d86807a83aac62438fe3f6f2e710a023019743120487ef1ec37826ac4d72ed7451e8b1d9223eb22d89d48bf9a6d8a5ca06"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/babel-jest/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "babel-plugin-istanbul",
-      "version": "6.1.1",
-      "purl": "pkg:npm/babel-plugin-istanbul@6.1.1",
-      "licenses": [
-        {
-          "license": {
-            "name": "BSD-3-Clause"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "635210a24f7cdb5702f689c2c79a2d8057d19bb2e6f88fb0c313b1ef7f0cfd62cf67d438da6e081b95b414d5fc58b2f6818319a37264b97207d833a958cfaac0"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/babel-plugin-istanbul/6.1.1"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"BSD-3-Clause\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "babel-plugin-jest-hoist",
-      "version": "29.6.3",
-      "purl": "pkg:npm/babel-plugin-jest-hoist@29.6.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "11201cfd126f193144cd1c0e4d3e3e94d0e4fc634732429b373b2f4f4a8a45f0f2c984ec931079ae75369e3203615c570811c7108d5cd18c07a1bdd6698ba33a"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/babel-plugin-jest-hoist/29.6.3"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "babel-plugin-react-compiler",
       "version": "1.0.0",
       "purl": "pkg:npm/babel-plugin-react-compiler@1.0.0",
@@ -41421,80 +39682,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/babel-plugin-react-compiler/1.0.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "babel-preset-current-node-syntax",
-      "version": "1.2.0",
-      "purl": "pkg:npm/babel-preset-current-node-syntax@1.2.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "13f565004cd1aec2c46f6f9dbfcca9ddba38b1ca1fde5f6747896b95df88cb937256a8156142670c09ae9e484f322b11237d907388918b3e36e5df2f33efb67e"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/babel-preset-current-node-syntax/1.2.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "babel-preset-jest",
-      "version": "29.6.3",
-      "purl": "pkg:npm/babel-preset-jest@29.6.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "d01ddb87147ab27597259b51fd19621d30cf4609f5b0d1ce474c95b6afc8890172b8e563152fb0ba2a3f478812364c9898a989078c0666fd8d65a9e62a64e734"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/babel-preset-jest/29.6.3"
         },
         {
           "name": "nzila:license-field",
@@ -42138,43 +40325,6 @@
     {
       "type": "library",
       "name": "bluebird",
-      "version": "3.4.7",
-      "purl": "pkg:npm/bluebird@3.4.7",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "883dfcf7c491eec5954476e242ffac1d4b479ccbc2d68de75b9ac072a9eadee3a7d3b0d2029a596149081ac943cfa8170bb1dfba73deed85418281090123dc1c"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/bluebird/3.4.7"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "bluebird",
       "version": "3.7.2",
       "purl": "pkg:npm/bluebird@3.7.2",
       "licenses": [
@@ -42539,43 +40689,6 @@
         {
           "name": "nzila:license-declaration",
           "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "bser",
-      "version": "2.1.1",
-      "purl": "pkg:npm/bser@2.1.1",
-      "licenses": [
-        {
-          "license": {
-            "name": "Apache-2.0"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "810c53344fc601f208ae61cb504de8272a7914ee874417e18e7c38ff032603add91832675819a063f972401a670d490698085b49edfdb71d9dfe24ce01f825c1"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/bser/2.1.1"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"Apache-2.0\"}"
         }
       ]
     },
@@ -43173,43 +41286,6 @@
     },
     {
       "type": "library",
-      "name": "camelcase",
-      "version": "6.3.0",
-      "purl": "pkg:npm/camelcase@6.3.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "1a6cba161625098eee3849595126f1a365020c7f28c0493df7a8246eba6c806b6b24b33727b8c6c65f4873b430c23e22bce13901665644c79c0dd17b86a1a314"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/camelcase/6.3.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "caniuse-lite",
       "version": "1.0.30001819",
       "purl": "pkg:npm/caniuse-lite@1.0.30001819",
@@ -43456,43 +41532,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/chalk/5.6.2"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "char-regex",
-      "version": "1.0.2",
-      "purl": "pkg:npm/char-regex@1.0.2",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "916597cedbd9e5205057e79180a15e87cab9b0bb99636fbc5942339715954e0fa81b0635e2aca5c7529b2b31ddf0fe99624020d31c880d4f4930787224c6758f"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/char-regex/1.0.2"
         },
         {
           "name": "nzila:license-field",
@@ -43789,43 +41828,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/chrome-trace-event/1.0.4"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "ci-info",
-      "version": "3.9.0",
-      "purl": "pkg:npm/ci-info@3.9.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "348c45e7986fe274aa42cc2401e88e8b5afcdf1cbc26574e1434d68ae839e4a06ef499db96771dd94e958879988077f4d533d94bbecd24184130a7568fd1d031"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/ci-info/3.9.0"
         },
         {
           "name": "nzila:license-field",
@@ -44357,43 +42359,6 @@
     },
     {
       "type": "library",
-      "name": "co",
-      "version": "4.6.0",
-      "purl": "pkg:npm/co@4.6.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "4156f474ce47bc6fae6b18ad9bcc0e365ee396dc7c76a85f537dc372ab4e65c2d25482920c32c38bbfb42db00a8b223c843f6ee369b66315d290c1964e169e71"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/co/4.6.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "code-block-writer",
       "version": "13.0.3",
       "purl": "pkg:npm/code-block-writer@13.0.3",
@@ -44418,43 +42383,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/code-block-writer/13.0.3"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "collect-v8-coverage",
-      "version": "1.0.3",
-      "purl": "pkg:npm/collect-v8-coverage@1.0.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "d4be5aa889303df8a875a32042e9e4175cd184daa27c7066b5b6dbc5cafac95c71067962c384c3396e8dc693bc0c92e0275e8e4fe638ced66a3faa7f16d5e703"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/collect-v8-coverage/1.0.3"
         },
         {
           "name": "nzila:license-field",
@@ -45861,43 +43789,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/crc32-stream/6.0.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "create-jest",
-      "version": "29.7.0",
-      "purl": "pkg:npm/create-jest@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "01dcf66dd1f456adc5e772843093a87ed405bad582ba49ba276e306cf5913b893590c63b812eddb3fba826436e57cc030ad5969eec06709c2959c8a1fb3116d5"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/create-jest/29.7.0"
         },
         {
           "name": "nzila:license-field",
@@ -47539,43 +45430,6 @@
     },
     {
       "type": "library",
-      "name": "dedent",
-      "version": "1.7.2",
-      "purl": "pkg:npm/dedent@1.7.2",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "5b3331de65bdf1237ece7de181e99fe0ecdd9b23618612b3e40cb4a547d088c4377b583ec664c95a9fe929dc0a55785d4a4004188233a9eb96acbde657f0176c"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/dedent/1.7.2"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "deep-equal",
       "version": "2.2.3",
       "purl": "pkg:npm/deep-equal@2.2.3",
@@ -48242,43 +46096,6 @@
     },
     {
       "type": "library",
-      "name": "detect-newline",
-      "version": "3.1.0",
-      "purl": "pkg:npm/detect-newline@3.1.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "4cbcfec7fbc45e6fd8ecfef09f510914d2f1629503e1380ca2cc58e9f0152549c931bba91c13a7731c96506f4ea53687f44043eee148e4b7c482630e739e03b0"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/detect-newline/3.1.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "detect-node-es",
       "version": "1.1.0",
       "purl": "pkg:npm/detect-node-es@1.1.0",
@@ -48451,43 +46268,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/dfa/1.2.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "diff-sequences",
-      "version": "29.6.3",
-      "purl": "pkg:npm/diff-sequences@29.6.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "12378f2b5b2b0f73f4f28da3e1fd04c67ca5a91b3907db498dca7db7592b1f6a918bc08276c61fc1ef498122eeac5056c2ae2e3a58a9cdf9397c736fc052abf1"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/diff-sequences/29.6.3"
         },
         {
           "name": "nzila:license-field",
@@ -48761,8 +46541,8 @@
     {
       "type": "library",
       "name": "dom-serializer",
-      "version": "3.1.1",
-      "purl": "pkg:npm/dom-serializer@3.1.1",
+      "version": "3.2.0",
+      "purl": "pkg:npm/dom-serializer@3.2.0",
       "licenses": [
         {
           "license": {
@@ -48773,7 +46553,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "e0c11adfcfd07b10686fa805370bbe106756be127538ab8dc1d618dd8dcdc9e58341f9c67836105037c84735aee41e60b2fd37b28d94c5ddbc602eb3aecc772f"
+          "content": "a92c32db00480c011c12502b748be8d9321aadf589bb22abb663453d0e3797700378476f5f14dc9a314a6fe5f0fb5af2a250133102c2b1e7159f2a539c57872a"
         }
       ],
       "properties": [
@@ -48783,7 +46563,7 @@
         },
         {
           "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/dom-serializer/3.1.1"
+          "value": "https://registry.npmjs.org/dom-serializer/3.2.0"
         },
         {
           "name": "nzila:license-field",
@@ -48983,8 +46763,8 @@
     {
       "type": "library",
       "name": "domutils",
-      "version": "3.2.2",
-      "purl": "pkg:npm/domutils@3.2.2",
+      "version": "4.1.2",
+      "purl": "pkg:npm/domutils@4.1.2",
       "licenses": [
         {
           "license": {
@@ -48995,7 +46775,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "ea464ac946a3943baa9472955f5c3b832b258fd30f217cc8162cffac6bb7e6e0b5c0c8be90c850c06865e25b7dba70bd55bf4836763d677fd9037f8584048b6b"
+          "content": "a1282b2a1f4a686cb102c2524e1424b268001310b51fea67b3a8e247adca62c8663883bde8be66b7bed1c1c8ec553f52c911ff0328cb395a8e44ae3d1d0f9702"
         }
       ],
       "properties": [
@@ -49005,44 +46785,7 @@
         },
         {
           "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/domutils/3.2.2"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"BSD-2-Clause\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "domutils",
-      "version": "4.0.2",
-      "purl": "pkg:npm/domutils@4.0.2",
-      "licenses": [
-        {
-          "license": {
-            "name": "BSD-2-Clause"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "a88e092d12a74b3a85aabee10254b9c500eeb010a3292106e2de3eeda36b21030705cb02d9318486ec8004975892049ec0be7b3cd2d812289b63688f2a12a968"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/domutils/4.0.2"
+          "value": "https://registry.npmjs.org/domutils/4.1.2"
         },
         {
           "name": "nzila:license-field",
@@ -49685,43 +47428,6 @@
     },
     {
       "type": "library",
-      "name": "emittery",
-      "version": "0.13.1",
-      "purl": "pkg:npm/emittery@0.13.1",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "0de5b06b093aaf9c91f631609c3298b78b0b4b42e61c9262dd93a76f9fc975b6308f79d6f85c509c72238412b3f182c2ee844d3d533d350e3b237095c77e1ea9"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/emittery/0.13.1"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "emoji-regex-xs",
       "version": "1.0.0",
       "purl": "pkg:npm/emoji-regex-xs@1.0.0",
@@ -50204,43 +47910,6 @@
     {
       "type": "library",
       "name": "entities",
-      "version": "6.0.1",
-      "purl": "pkg:npm/entities@6.0.1",
-      "licenses": [
-        {
-          "license": {
-            "name": "BSD-2-Clause"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "68df7b357585e805814da85f54e22b07f352864ce2e47ec5f6bd6cf660f77038f82a8e5fdaa86156860c89b5c5ec694bbde6ff0f68a859acbc97123ded57a7de"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/entities/6.0.1"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"BSD-2-Clause\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "entities",
       "version": "7.0.1",
       "purl": "pkg:npm/entities@7.0.1",
       "licenses": [
@@ -50314,6 +47983,43 @@
     },
     {
       "type": "library",
+      "name": "entities",
+      "version": "9.0.0",
+      "purl": "pkg:npm/entities@9.0.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-2-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a0914d0c98379133f0003d5c367dbe5a652ae30168a34f67a5cdd875fd43ec40f8b264625abb0a9da2f1ca4ad35a0c8611cbac73cecfe5dc650257a897d92992"
+        }
+      ],
+      "properties": [
+        {
+          "name": "nzila:hash-subject",
+          "value": "upstream-registry-tarball"
+        },
+        {
+          "name": "nzila:license-source",
+          "value": "https://registry.npmjs.org/entities/9.0.0"
+        },
+        {
+          "name": "nzila:license-field",
+          "value": "license"
+        },
+        {
+          "name": "nzila:license-declaration",
+          "value": "{\"license\":\"BSD-2-Clause\"}"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "env-paths",
       "version": "3.0.0",
       "purl": "pkg:npm/env-paths@3.0.0",
@@ -50338,43 +48044,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/env-paths/3.0.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "error-ex",
-      "version": "1.3.4",
-      "purl": "pkg:npm/error-ex@1.3.4",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "b2a41a9809d1d785600abd40eb5f00dec1abca07292be1c46de9c0fc7884024914c1c648201fed816a871715a03b20e1e270782424629a1efd751e58c1cf4c0d"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/error-ex/1.3.4"
         },
         {
           "name": "nzila:license-field",
@@ -50796,8 +48465,8 @@
     {
       "type": "library",
       "name": "es-toolkit",
-      "version": "1.45.0",
-      "purl": "pkg:npm/es-toolkit@1.45.0",
+      "version": "1.54.0",
+      "purl": "pkg:npm/es-toolkit@1.54.0",
       "licenses": [
         {
           "license": {
@@ -50808,7 +48477,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "440ac25fe65e6b5ebe4758e0e261f6db767ca7f8af6c98c8914de80ba95dd9b7547e60f18829056128bdccb391d9a9ee716254787e038e7ce07748a6d270f777"
+          "content": "1491a2ddba115a3dfbc8f5e48cbc52267cf4359a03ac165b996173d4406ee1b8b9ee87a23ae6d4aee70fc26e13105e33e46e1121f0f6f2eb6a32b5dafdebd335"
         }
       ],
       "properties": [
@@ -50818,7 +48487,7 @@
         },
         {
           "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/es-toolkit/1.45.0"
+          "value": "https://registry.npmjs.org/es-toolkit/1.54.0"
         },
         {
           "name": "nzila:license-field",
@@ -51041,43 +48710,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/escape-html/1.0.3"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "escape-string-regexp",
-      "version": "2.0.0",
-      "purl": "pkg:npm/escape-string-regexp@2.0.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "529cdc2c25e895459c36ee47b5530761d5c98c0ae3b05f42d1a367aae658638b96fd5bb49a2cb96285af6d5df8e476ae56f700527a51ba130c72a4dc18e636fb"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/escape-string-regexp/2.0.0"
         },
         {
           "name": "nzila:license-field",
@@ -52312,80 +49944,6 @@
     },
     {
       "type": "library",
-      "name": "execa",
-      "version": "5.1.1",
-      "purl": "pkg:npm/execa@5.1.1",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "f2e4a9659a1c01944100f20420d263dcba3d1f21a2b6595ccdcdbb121e586288e3305327f321cc0cc6941c4d89a9fab4e43ff0b9cc08e091944725edd6f721ca"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/execa/5.1.1"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "exit",
-      "version": "0.1.2",
-      "purl": "pkg:npm/exit@0.1.2",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "664fde34a576cdb8e92b3aec43e9f51baa6855b12b4312742c13895da299d445622f31fe86b2eef5c757238cf0f5d05026c970044a5b4363f5a12ee70f1b3a8d"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/exit/0.1.2"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "licenses[0].type"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"licenses\":[{\"url\":\"https://github.com/cowboy/node-exit/blob/master/LICENSE-MIT\",\"type\":\"MIT\"}]}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "expand-template",
       "version": "2.0.3",
       "purl": "pkg:npm/expand-template@2.0.3",
@@ -52455,43 +50013,6 @@
         {
           "name": "nzila:license-declaration",
           "value": "{\"license\":\"Apache-2.0\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "expect",
-      "version": "29.7.0",
-      "purl": "pkg:npm/expect@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "d9992cd217f554b15823591b8742398cfdca1c7c821e991fc87073b125d116097f060f665987cc5bca03f8f74c3e5130cb91cdb11f49bad632ea931e3a1eb59f"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/expect/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
         }
       ]
     },
@@ -53520,43 +51041,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/faye-websocket/0.11.4"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"Apache-2.0\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "fb-watchman",
-      "version": "2.0.2",
-      "purl": "pkg:npm/fb-watchman@2.0.2",
-      "licenses": [
-        {
-          "license": {
-            "name": "Apache-2.0"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "a79d7ad41a9bb826929c1f2321bcd01ce96982c3e62b9ac95437c328ef75031b39342d6ebb71d1426eb0b7d71df7ff86b504083b9dc97465d7a320e94c0b2060"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/fb-watchman/2.0.2"
         },
         {
           "name": "nzila:license-field",
@@ -55494,43 +52978,6 @@
     },
     {
       "type": "library",
-      "name": "get-package-type",
-      "version": "0.1.0",
-      "purl": "pkg:npm/get-package-type@0.1.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "a63cee2ad63ae0661f5a2ccd009d1fafd56ab6d6643622b6892e37d0bb481f38c112be9b5fc026db39b8b16e11a39c23596e5c02544bd6a00c4dc5db8cd00ed9"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/get-package-type/0.1.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "get-proto",
       "version": "1.0.1",
       "purl": "pkg:npm/get-proto@1.0.1",
@@ -55555,43 +53002,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/get-proto/1.0.1"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "get-stream",
-      "version": "6.0.1",
-      "purl": "pkg:npm/get-stream@6.0.1",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "b6ce968beda3de3423aa2ef4c3902537c0c59e44b00be32a9b113374400b076a976585775ff6f50937e03cb18934c7805b174f7d4f053b59acdcd51f68708f62"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/get-stream/6.0.1"
         },
         {
           "name": "nzila:license-field",
@@ -55902,8 +53312,8 @@
     {
       "type": "library",
       "name": "glob",
-      "version": "14.0.3",
-      "purl": "pkg:npm/glob@14.0.3",
+      "version": "14.0.6",
+      "purl": "pkg:npm/glob@14.0.6",
       "licenses": [
         {
           "license": {
@@ -55914,7 +53324,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "035be32300b7aa9742b28e39230d76ee09e9eec3e1aa063c9544210eb02b22cf866e67da6953c5ba8cb2ed6c8b4fd10f642459ee3eda2ddc1485098759eb04a3"
+          "content": "3b05e354fdacbd8e44c8b63be557a4f7a0bca8ae3782aaede31b19faa4882dd9da12224f5e477ada671f512371fd3404ad045dbb9b8ce6417aeec7ce36b6a02b"
         }
       ],
       "properties": [
@@ -55924,7 +53334,7 @@
         },
         {
           "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/glob/14.0.3"
+          "value": "https://registry.npmjs.org/glob/14.0.6"
         },
         {
           "name": "nzila:license-field",
@@ -58306,43 +55716,6 @@
     },
     {
       "type": "library",
-      "name": "human-signals",
-      "version": "2.1.0",
-      "purl": "pkg:npm/human-signals@2.1.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "Apache-2.0"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "07814567aabf4f68e1864b2091b116dc706f5887c35bce6c9e44206b0b74ed2ec9e505d393a064355fb4c80799acce50a4c01d625a1c1a89639f4b09fd642417"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/human-signals/2.1.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"Apache-2.0\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "husky",
       "version": "9.1.7",
       "purl": "pkg:npm/husky@9.1.7",
@@ -58967,43 +56340,6 @@
         {
           "name": "nzila:license-declaration",
           "value": "{\"license\":\"Apache-2.0\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "import-local",
-      "version": "3.2.0",
-      "purl": "pkg:npm/import-local@3.2.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "d923e5ba7d4950f5a833ab77174770d0590217f8d663c92db5c6387f9f7d18b4d28e1d8e0aeba175390942c11c67306a6d764628c2b63aa5b5a19b23b5ffe040"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/import-local/3.2.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
         }
       ]
     },
@@ -59713,43 +57049,6 @@
     {
       "type": "library",
       "name": "is-arrayish",
-      "version": "0.2.1",
-      "purl": "pkg:npm/is-arrayish@0.2.1",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "cf3d3a4bcb74a33a035cc1beb9b7b6eb37824cd5dc2883c96498bc841ac5e227422e6b38086f50b4aeea065d5ba22e4e0f31698ecc1be493e61c26cca63698ce"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/is-arrayish/0.2.1"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "is-arrayish",
       "version": "0.3.4",
       "purl": "pkg:npm/is-arrayish@0.3.4",
       "licenses": [
@@ -60254,43 +57553,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/is-fullwidth-code-point/3.0.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "is-generator-fn",
-      "version": "2.1.0",
-      "purl": "pkg:npm/is-generator-fn@2.1.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "713201e323d82ff1abc3411a4b3012ce0e9b072f60a82a1fbd637ca244e1018231289642fae7654409866ccd172de9e21094acf2e1201cf1ae1d27b55ec38b49"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/is-generator-fn/2.1.0"
         },
         {
           "name": "nzila:license-field",
@@ -61636,228 +58898,6 @@
     },
     {
       "type": "library",
-      "name": "istanbul-lib-coverage",
-      "version": "3.2.2",
-      "purl": "pkg:npm/istanbul-lib-coverage@3.2.2",
-      "licenses": [
-        {
-          "license": {
-            "name": "BSD-3-Clause"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "3bc769b05fabd1657ff0c35129f9e6aed09686e2a3c6bab6c3e8e9cc12f95192938b62de5569d63a6591c4595eb0938d99cfb02c01af29064439a9e4a342c54e"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/istanbul-lib-coverage/3.2.2"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"BSD-3-Clause\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "istanbul-lib-instrument",
-      "version": "5.2.1",
-      "purl": "pkg:npm/istanbul-lib-instrument@5.2.1",
-      "licenses": [
-        {
-          "license": {
-            "name": "BSD-3-Clause"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "a73aada77d672effd714ecd71aebe109bf2a863993568e6f8d5935f571380919525b3d0aa1e2776f0f57b00ee73a9f5805fe2a1e3c01c640f329c304fc9dbd62"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/istanbul-lib-instrument/5.2.1"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"BSD-3-Clause\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "istanbul-lib-instrument",
-      "version": "6.0.3",
-      "purl": "pkg:npm/istanbul-lib-instrument@6.0.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "BSD-3-Clause"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "56d824ecbfd1d891f2c865b4eeca6816507cfe5a6388e2d38cc766b3a00532b698b7705a25aba877f346adf9d51bfcb8231d4912e3113c33c48f6b9afb3cf5fd"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/istanbul-lib-instrument/6.0.3"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"BSD-3-Clause\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "istanbul-lib-report",
-      "version": "3.0.1",
-      "purl": "pkg:npm/istanbul-lib-report@3.0.1",
-      "licenses": [
-        {
-          "license": {
-            "name": "BSD-3-Clause"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "1827c4d66b6c1c63842c253c7bf67b616ce99b26ebc7ff9d4937cbaef63ca9199a63acd74ca5a7e964088da005c34ebd89c9ba19530d920bb437323888f65437"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/istanbul-lib-report/3.0.1"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"BSD-3-Clause\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "istanbul-lib-source-maps",
-      "version": "4.0.1",
-      "purl": "pkg:npm/istanbul-lib-source-maps@4.0.1",
-      "licenses": [
-        {
-          "license": {
-            "name": "BSD-3-Clause"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "9f7b3c13091d1482421b704f28162fb248171a8cbcf00473bde8248ad93ad0dc5177096d2ce4da1fb09488c457bf0628ae5d10ef5da212371607e7cafccad657"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/istanbul-lib-source-maps/4.0.1"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"BSD-3-Clause\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "istanbul-reports",
-      "version": "3.2.0",
-      "purl": "pkg:npm/istanbul-reports@3.2.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "BSD-3-Clause"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "1c6616592fde86a4d5df1375d22db7b643e4a47e3a30b08830534269a28d6af0174c5d5192ac5ac043ed9e39c667a5ca4889c12a488e03904a4be699898dc0bc"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/istanbul-reports/3.2.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"BSD-3-Clause\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "iterator.prototype",
       "version": "1.1.5",
       "purl": "pkg:npm/iterator.prototype@1.1.5",
@@ -61932,894 +58972,6 @@
     },
     {
       "type": "library",
-      "name": "jest-changed-files",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest-changed-files@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "7c402b162c1fd41a50fb86d74a9adc0dcdffc781d2ccbe1a976b68cf05690c5a6cc402e32d87728882b87b9573eba1902486d727cdbedf93edcaca1fa6d357db"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-changed-files/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-circus",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest-circus@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "dc4d6708c822a5c4e40a8705c0cf745d741a6fd6d2f8632c8dda663eb95e95ac700fddc077c8951235ffbef1cf74b3e715ff8be34bbee7e8aeb51740d4df66cb"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-circus/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-cli",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest-cli@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "3955686f0d88b9b37f19262cc444e2fa039eeca6b9f4414c47fb70394dc96f61a728a78c189079486514ac4cf7485566240494759533cbcdec2cd350da066c96"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-cli/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-config",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest-config@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "b976e97de43b47a4d906a237fd3c42538ab8b6d937bb43c9782f84d336df4a84a3aba6c9edbb813f1cd03cbd227eb918e0336ee0951d9342269415188bce3479"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-config/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-diff",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest-diff@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "2cc220888ae18a098faecd37247a71521db22122b7bcb14f900a1d3dea34f81b85ef003616841b904835bbc8016014e19dcbbb7b5a040d47c85d5b93a8b4548f"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-diff/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-docblock",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest-docblock@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "abad7b02ec3703ad7682ec9a160b1b15e62934fe6dd9aa1434bc0151b73fd240f5478b7d8b10dbc854c77759e89387a9a15169afb3e67961eb86fb95dd7689e2"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-docblock/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-each",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest-each@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "827b3e12bd78f99ac4a02e5f84e7d8098d4b3871ebd1323ead0507652f13b70da5ee097ef3478773f8057f62ad930d3e4880020d3796be915cbf7074e157a66d"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-each/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-environment-node",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest-environment-node@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "0ce4b0091a978ab4ceca178cfb87796193ab59c76ed0b359f3b7b0528cb06dc6f65d1e302a0aa21bcbcd798c218c531b1247e3bbbc31d86607d0fda07af1af17"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-environment-node/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-get-type",
-      "version": "29.6.3",
-      "purl": "pkg:npm/jest-get-type@29.6.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "cebb5e5e7a98c5f421ee5e451f22f7f232f7f5d8bc1fcac7a1e70b1f724dc47dc1c0eac1b0d79a6dd6a9e5ed08db7943e071c8f16e5514166a1b811aab92cd73"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-get-type/29.6.3"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-haste-map",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest-haste-map@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "7cff2eda9c9fab1d0ad6b1a7d51f69c84d3f2939fe1bb3f192d5a274e053a853cb617d1bf64b1a3059212b9beb4b70d5ba7d3da5c90b765c7dd10b61956ec098"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-haste-map/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-leak-detector",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest-leak-detector@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "91803c20971262d493d8163d23e48c0b7da70e9053dc9d8dbd6271f3e242b82765fc247523810a50944e88ff17b42731aa04d304624d75b07503c5d129b4deb7"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-leak-detector/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-matcher-utils",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest-matcher-utils@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "b01903f978bd0ed70286c2372f7bb4f8dd28a603d89c244fb4671062b817991fa19adfdf61f5802f4c515d853c79639d7ee2e005ed18096dc016d9d12da82afe"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-matcher-utils/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-message-util",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest-message-util@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "181115e064400de3feaad076fbabbad6cb5e6bc98670e4f8982b6b608499c1fbbdfc8487149ff9cce31761ba4113d46c4b9f866fadc35b81609a7289efd29feb"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-message-util/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-mock",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest-mock@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "21338c667f949184b864587cdf16003b3592b65a0dcc914edacf035ab138961b460fe028ae09db92228445ee3041507274818fc74e7d83aae25b906da7a2e59f"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-mock/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-pnp-resolver",
-      "version": "1.2.3",
-      "purl": "pkg:npm/jest-pnp-resolver@1.2.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "fb7369c10127468201b71e1fca16e54033e0248d07d48108917ed284b5233c603b4ed513bc8d6888a8b7491e28051d21421411f349785807b946b5c1c16300f3"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-pnp-resolver/1.2.3"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-regex-util",
-      "version": "29.6.3",
-      "purl": "pkg:npm/jest-regex-util@29.6.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "289241b110b2c8b35608d04ebd9c910e70087d489127cbfe84e0506069fc803c85dd47a0c223f8830451dff4836b8da0d586d5c9c4e2754177aca8f22c50d66e"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-regex-util/29.6.3"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-resolve-dependencies",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest-resolve-dependencies@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "ba7d330ffeaac49f92d1eb7b5b1788dc7e5749ef654c1051edb3870875e4291ea5b86e66c030e5233550d15e5c642ba84e011d71dc334e085891359fb9b8be9c"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-resolve-dependencies/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-resolve",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest-resolve@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "20e561652ae0f94bd502c843483b47c8508205497f43700026ff2267a6639d9ef8c73bf0bb32d789df482083e04e763ad922637eeba930a66c65046c0afc4480"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-resolve/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-runner",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest-runner@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "7ec73837a70f0806a1c9b1817d345cab9c0547a7e92f39cc838eec639683a6ca1e8ce7156056f4ec01ee4a747496231c3d3801b00dd924bea414e8cf768362a5"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-runner/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-runtime",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest-runtime@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "8149cb8e0c1d1aa5bb0782ef38891b2acf5619b9fe40ba91410f63b82e879dd78389ecc8c210cffa684cc0758211c7d0e515176ba38f9c517c049879c5e830c1"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-runtime/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-snapshot",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest-snapshot@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "466d01316b7105c8a81ebd7f397e5808ff14a2fe2b887bca3e49ce1acf34e1983d2466609880646ed971242ffb6789ac29855b209b5f53eb4a6fcc6560d7dd93"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-snapshot/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-util",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest-util@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "cfa11b29a8c8a6a18a539eb2e4a054832d5db758a18502605b352564702b03ff97d9a77b09be6217e00ad445952ff068ed1cfdbaeae9ab0e9288109e7d46c218"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-util/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-validate",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest-validate@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "641ef01ea691195c3ff61493fceb85511786eccf2f29eab4fc9d9e80818b76f8c70a662a180461cd79ad822fa055e679b97145db5f5a39cdcbb36c8b836eed93"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-validate/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-watcher",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest-watcher@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "e3d160ed65e4537565da1e8b6cbb4c43f1f207aad74885fb4aabc12d09acb1104637d2343cdbcf980982592398e923afae3848fc5eff6c602ff51b67b0f034de"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-watcher/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "jest-worker",
       "version": "27.5.1",
       "purl": "pkg:npm/jest-worker@27.5.1",
@@ -62844,80 +58996,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/jest-worker/27.5.1"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest-worker",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest-worker@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "788cf69ac2ff1332fd5054c5171ee305391e65f92ed32500c99659989f771f64d8122ae8231d8f42311773062d625f335c2c5bf8f02603684b22dffa64490f1f"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest-worker/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "jest",
-      "version": "29.7.0",
-      "purl": "pkg:npm/jest@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "348cb7a00169f6c85d6b5f61cb81cad0745358ab4f26619d9efcb0bb4d673aa342daf660f99f9fbc90f1a4c400f3c79bd88f4471a7dc763620b03b619d84ef1b"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/jest/29.7.0"
         },
         {
           "name": "nzila:license-field",
@@ -64929,43 +61007,6 @@
     },
     {
       "type": "library",
-      "name": "leven",
-      "version": "3.1.0",
-      "purl": "pkg:npm/leven@3.1.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "aac75af87f234da51a37fc79bf35b6af373ef11c384c043fe0a8c1e3a2302b9547f8895579e7a37bf128651a625ef22a8c580af3841f7ea3f3b462375412c6d4"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/leven/3.1.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "levn",
       "version": "0.4.1",
       "purl": "pkg:npm/levn@0.4.1",
@@ -65619,43 +61660,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/linebreak/1.1.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "lines-and-columns",
-      "version": "1.2.4",
-      "purl": "pkg:npm/lines-and-columns@1.2.4",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "ef297295eb1943f3d5dbd8e110397751f8e8e995fb802a89af917b3caaea73ddefedfcd2ca6b75069c0453c9c0517b3cab3cefaa16e384ae50660e8cb7f1e406"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/lines-and-columns/1.2.4"
         },
         {
           "name": "nzila:license-field",
@@ -67630,83 +63634,9 @@
     },
     {
       "type": "library",
-      "name": "make-dir",
-      "version": "4.0.0",
-      "purl": "pkg:npm/make-dir@4.0.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "8577544d960854eb75131fff8c0422fb04d9669529c018ffd10b0ecea7a06f7ac630c78989212ee712c79d87c1ad1578447dbe38248e3bde48b3fef1d562786f"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/make-dir/4.0.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "makeerror",
-      "version": "1.0.12",
-      "purl": "pkg:npm/makeerror@1.0.12",
-      "licenses": [
-        {
-          "license": {
-            "name": "BSD-3-Clause"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "266a82bd4866b78de669d9691731b8050cc6d99de6eadbd00cd29d0a56673b755b22e749626c6c4f414d24c7a2076f894d295341349b53c41d7ac566c097262e"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/makeerror/1.0.12"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"BSD-3-Clause\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "mammoth",
-      "version": "1.12.0",
-      "purl": "pkg:npm/mammoth@1.12.0",
+      "version": "1.13.1",
+      "purl": "pkg:npm/mammoth@1.13.1",
       "licenses": [
         {
           "license": {
@@ -67717,7 +63647,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "7309cad5121c45d0cc8b61d1c76117198971a88121d0ea376cb868ae09ec5498b65246d7d7e8cac6e04d47d3c2e7e25a5fb124989c453e6a3a9a32e9a92848db"
+          "content": "0df11462023754fe2726d63ccdc5bed3ebb5c870b696d8657cb6153c3407421212c0622a1d9881a88bdd30134eb250036f43c78a9246ec8be115eeac9d9940bb"
         }
       ],
       "properties": [
@@ -67727,7 +63657,7 @@
         },
         {
           "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/mammoth/1.12.0"
+          "value": "https://registry.npmjs.org/mammoth/1.13.1"
         },
         {
           "name": "nzila:license-field",
@@ -70257,43 +66187,6 @@
     },
     {
       "type": "library",
-      "name": "mimic-fn",
-      "version": "2.1.0",
-      "purl": "pkg:npm/mimic-fn@2.1.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "3aa6ce939a0441e019f165d6c9d96ef47263cfd59574422f6a63027179aea946234e49c7fecaac5af850def830285451d47a63bcd04a437ee76c9818cc6a8672"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/mimic-fn/2.1.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "mimic-function",
       "version": "5.0.1",
       "purl": "pkg:npm/mimic-function@5.0.1",
@@ -70406,8 +66299,8 @@
     {
       "type": "library",
       "name": "minimatch",
-      "version": "11.0.9",
-      "purl": "pkg:npm/minimatch@11.0.9",
+      "version": "11.0.13",
+      "purl": "pkg:npm/minimatch@11.0.13",
       "licenses": [
         {
           "license": {
@@ -70418,7 +66311,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "2821647f28ea7ab3654acb6396120635720a64603fe8ee15e1196167e0ecafadb548f3f0d26ce5ca913d0fd64ea0f89579f1c80fe8fbfd7b8c325a9f0ff17ad1"
+          "content": "4d67009649a1da8c273691891f8efa4070083e0e0e39ffeda7546c192eb1b2f75cf719ab851bc898e65a9aa4eb716eb3db67bf0c0b8c9c6c063d2d25a0813cf3"
         }
       ],
       "properties": [
@@ -70428,7 +66321,7 @@
         },
         {
           "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/minimatch/11.0.9"
+          "value": "https://registry.npmjs.org/minimatch/11.0.13"
         },
         {
           "name": "nzila:license-field",
@@ -71812,8 +67705,8 @@
     {
       "type": "library",
       "name": "node-forge",
-      "version": "1.4.3",
-      "purl": "pkg:npm/node-forge@1.4.3",
+      "version": "1.4.5",
+      "purl": "pkg:npm/node-forge@1.4.5",
       "licenses": [
         {
           "license": {
@@ -71824,7 +67717,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "3fac337e1eadef46af995f05ad510077fdfab0e3c943e864689557d4b69aa7d27fefb9bb3347b2a330ef73c4b09c37f83fb30ff788306c0028d2b8376155d3fa"
+          "content": "cf905f3badc5d795435c7d896a2745082942c882cf3482a8cb521ec014cb5de70099018db1219b7a9411fa33a96a6dd05efb3de2f8f554fea3ea2e10b4ea2398"
         }
       ],
       "properties": [
@@ -71834,7 +67727,7 @@
         },
         {
           "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/node-forge/1.4.3"
+          "value": "https://registry.npmjs.org/node-forge/1.4.5"
         },
         {
           "name": "nzila:license-field",
@@ -72168,43 +68061,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/normalize-svg-path/1.1.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "npm-run-path",
-      "version": "4.0.1",
-      "purl": "pkg:npm/npm-run-path@4.0.1",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "4b8f16cd95bbefbce1348ae7ee0c4e94848d02a8bd642fee4059d175b7881e1661080e94aa990e4fc4f51bb06f7dd80fe04afc805e2c51b692d22ed0bc87c25b"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/npm-run-path/4.0.1"
         },
         {
           "name": "nzila:license-field",
@@ -72908,43 +68764,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/one-time/1.0.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "onetime",
-      "version": "5.1.2",
-      "purl": "pkg:npm/onetime@5.1.2",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "91ba5a4921894d674063928f55e30e2974ab3edafc0bc0bbc287496dcb1de758d19e60fe199bbc63456853a0e6e59e2f5abd0883fd4d2ae59129fee3e5a6984a"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/onetime/5.1.2"
         },
         {
           "name": "nzila:license-field",
@@ -73773,8 +69592,8 @@
     {
       "type": "library",
       "name": "papaparse",
-      "version": "5.7.0",
-      "purl": "pkg:npm/papaparse@5.7.0",
+      "version": "5.7.2",
+      "purl": "pkg:npm/papaparse@5.7.2",
       "licenses": [
         {
           "license": {
@@ -73785,7 +69604,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "a811b183fed0dca97d59f86bcf667be149ef9c74d72cd1ba8e628915e06f3f6fb2e2557b4a8fbb491eb6f99778ec9bddac2917fa70dc9ebd0e6cfcde93ffba44"
+          "content": "c913d2a0a7aebe775ac48c8aed8601434640f4ebc5ec3903207e0f601e51a3b9548b79c1f21421a842c7949d43c32ad36b6e63391ca1ca21b43ac37545b05d84"
         }
       ],
       "properties": [
@@ -73795,7 +69614,7 @@
         },
         {
           "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/papaparse/5.7.0"
+          "value": "https://registry.npmjs.org/papaparse/5.7.2"
         },
         {
           "name": "nzila:license-field",
@@ -73870,43 +69689,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/parse-entities/4.0.2"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "parse-json",
-      "version": "5.2.0",
-      "purl": "pkg:npm/parse-json@5.2.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "6b208abe6fe98421b13a461148233cda20f072df3f1289d2120092c56c43eef7ba8c7820b059787d955004f44d810a0a8ae57fa1d845ac6cd05d9c1b89f0bc46"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/parse-json/5.2.0"
         },
         {
           "name": "nzila:license-field",
@@ -73995,8 +69777,8 @@
     {
       "type": "library",
       "name": "parse5",
-      "version": "7.3.0",
-      "purl": "pkg:npm/parse5@7.3.0",
+      "version": "8.1.1",
+      "purl": "pkg:npm/parse5@8.1.1",
       "licenses": [
         {
           "license": {
@@ -74007,7 +69789,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "2089ef53b7da6e5df8aa68bd818f17395c61632332b87db150da5bdaaf3f63eef9e762a57a3911beabc3d7d9cca145bfb901866ea36903a4ee7eee452f905983"
+          "content": "11c47fe960dc53b6f6377bd04b12802c293d9571ad50c4315e2a34d3c38430113491abeeffb24b7c111e14fce2e379cca950d26c49f74022be04c09cf733bfff"
         }
       ],
       "properties": [
@@ -74017,44 +69799,7 @@
         },
         {
           "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/parse5/7.3.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "parse5",
-      "version": "8.0.0",
-      "purl": "pkg:npm/parse5@8.0.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "f66e26e464a05e32f8023ba62b3ab51607e9dd9f2bb2f8d135b9e45707eed88991a84e43d0b9d8d907c37a7d7c15263d0b9ef7614e57c526a97476536765a894"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/parse5/8.0.0"
+          "value": "https://registry.npmjs.org/parse5/8.1.1"
         },
         {
           "name": "nzila:license-field",
@@ -75334,80 +71079,6 @@
     },
     {
       "type": "library",
-      "name": "pirates",
-      "version": "4.0.7",
-      "purl": "pkg:npm/pirates@4.0.7",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "4dfc92aecff99e6f1f4090dc043b949e0dd53942ac77b4beceabdb3938865c77f15f8c0adf56ab77e86836ebe489c33fd981739690e000139ebca4ac0781bf14"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/pirates/4.0.7"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "pkg-dir",
-      "version": "4.2.0",
-      "purl": "pkg:npm/pkg-dir@4.2.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "1d10f36da2a30be00e5955f1014ff1e7808e19e22ff5e6fee82903490a0d4ede17c96a0826fb8fb178b3c6efc5af6dc489e91bb59c2687521c206fe5fdad7419"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/pkg-dir/4.2.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "pkg-types",
       "version": "2.3.0",
       "purl": "pkg:npm/pkg-types@2.3.0",
@@ -76333,43 +72004,6 @@
     },
     {
       "type": "library",
-      "name": "pretty-format",
-      "version": "29.7.0",
-      "purl": "pkg:npm/pretty-format@29.7.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "3dd970fe83f137e69776633d474d09542f56545a022d3289bc354b82627ea807df04cc6c57ce65fcbbbbb0dc78cd2ccfca82f67ae226b84c0784e5dd12034565"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/pretty-format/29.7.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "prismjs",
       "version": "1.30.0",
       "purl": "pkg:npm/prismjs@1.30.0",
@@ -76815,8 +72449,8 @@
     {
       "type": "library",
       "name": "protobufjs",
-      "version": "8.6.6",
-      "purl": "pkg:npm/protobufjs@8.6.6",
+      "version": "8.8.1",
+      "purl": "pkg:npm/protobufjs@8.8.1",
       "licenses": [
         {
           "license": {
@@ -76827,7 +72461,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "4642c8844f9375cd8aa6ad45e14c3a3a7a405cf71aec1f86483a2ffc6a860aa341a55c83b2443dc917997e033e0bbc70f40022c7cef78906576c15978fa37361"
+          "content": "77d7bdd7bf5b8d7489769277f91f5f3fc8735ec9ca2f2c538c72c6d5d5338def1adbba4fc9709ee8fadc46d831dab8e8337219cc7776bc0b3ee89fc1b0ed64ed"
         }
       ],
       "properties": [
@@ -76837,44 +72471,7 @@
         },
         {
           "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/protobufjs/8.6.6"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"BSD-3-Clause\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "protobufjs",
-      "version": "8.8.0",
-      "purl": "pkg:npm/protobufjs@8.8.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "BSD-3-Clause"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "377c61439cb2071def42ae20b9b05f012cd884918dcde0db8ea069bbad60ed457296c37fab27df53de932960f719b6cb38a17cd9518d44dbefd7e045804df512"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/protobufjs/8.8.0"
+          "value": "https://registry.npmjs.org/protobufjs/8.8.1"
         },
         {
           "name": "nzila:license-field",
@@ -76949,43 +72546,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/proxy-from-env/1.1.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "proxy-from-env",
-      "version": "2.1.0",
-      "purl": "pkg:npm/proxy-from-env@2.1.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "709fa81d35b554011af1c26c96099466b73eb2344a8002a5dd9cac7baf8f577f2165efd5e99d784db0ae5dc6a7f45f60865cf842b16bd9cf764cd17cd949181c"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/proxy-from-env/2.1.0"
         },
         {
           "name": "nzila:license-field",
@@ -77097,43 +72657,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/punycode/2.3.1"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "pure-rand",
-      "version": "6.1.0",
-      "purl": "pkg:npm/pure-rand@6.1.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "6d559ac2fa19a01629a7ac88a10b505c76639b3df94525479d439379f97c55c8ebf2c9d33d8d709e948f3167a4705c1bc48ea0b664fbad260f16fcfbd6576238"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/pure-rand/6.1.0"
         },
         {
           "name": "nzila:license-field",
@@ -79256,43 +74779,6 @@
     },
     {
       "type": "library",
-      "name": "resolve-cwd",
-      "version": "3.0.0",
-      "purl": "pkg:npm/resolve-cwd@3.0.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "3ab65a5f631bfab242a47ffa0a94aab7dc4556937efb1d355e737689ef60e8fe7fdf17a52c0917595003a5dcf52070ff2857c45f213a574534d4e43750edab12"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/resolve-cwd/3.0.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "resolve-from",
       "version": "4.0.0",
       "purl": "pkg:npm/resolve-from@4.0.0",
@@ -79391,80 +74877,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/resolve-pkg-maps/1.0.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "resolve.exports",
-      "version": "2.0.3",
-      "purl": "pkg:npm/resolve.exports@2.0.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "39c5e332c19d84be179db4a12a901c4aa3cccd0a18918ca16c469e4a4a38ecc8d13fd35f1103216645cbd43a0596df4b5909f862db6b76757a5f63a2cb3062f8"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/resolve.exports/2.0.3"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "resolve",
-      "version": "1.22.12",
-      "purl": "pkg:npm/resolve@1.22.12",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "4f2789d7389fe7704f7c7a28b411b03d1613d5152dea8196b1a42bf14c995bf7809bd6caa228edbebb920c49991e6f760b04bd9e3eff7d6b6da8f0a0cdea7c08"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/resolve/1.22.12"
         },
         {
           "name": "nzila:license-field",
@@ -80959,8 +76371,8 @@
     {
       "type": "library",
       "name": "semver",
-      "version": "6.3.1",
-      "purl": "pkg:npm/semver@6.3.1",
+      "version": "6.3.2",
+      "purl": "pkg:npm/semver@6.3.2",
       "licenses": [
         {
           "license": {
@@ -80971,7 +76383,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "051ed5bc30951cefaadb10445ac9314ba0c9135a919dbec3c7352ba206fbd425a849f89c07162c88019df8a9749a6abf329ac6f7202b464cab4314cee978cccc"
+          "content": "198ac2003c29bbac95e4e02f721910dbb679c3033158010c83934d5a3c8787fe436e8145a9b75bbd8348bd9a2e429c57c9e30fa133a1d2f74f60a95fd19b3075"
         }
       ],
       "properties": [
@@ -80981,7 +76393,7 @@
         },
         {
           "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/semver/6.3.1"
+          "value": "https://registry.npmjs.org/semver/6.3.2"
         },
         {
           "name": "nzila:license-field",
@@ -80996,8 +76408,8 @@
     {
       "type": "library",
       "name": "semver",
-      "version": "7.7.4",
-      "purl": "pkg:npm/semver@7.7.4",
+      "version": "7.8.6",
+      "purl": "pkg:npm/semver@7.8.6",
       "licenses": [
         {
           "license": {
@@ -81008,7 +76420,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "bc5282d8812d427561a53efc875629f30cf0adff0233e33328c1c62597c1b738593727111675ec1e4e84e53c4892432c80d4bb99d5f700607bc7640cd9d8b894"
+          "content": "f65a52494e0c972de6aedaeec0bb3578b2bafa0cdbcea78117044d8c88c4fbd2ee0e959d61cb6b4254377a3d489608bb8249e9b134673e82cff03a421ea1c827"
         }
       ],
       "properties": [
@@ -81018,44 +76430,7 @@
         },
         {
           "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/semver/7.7.4"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"ISC\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "semver",
-      "version": "7.8.5",
-      "purl": "pkg:npm/semver@7.8.5",
-      "licenses": [
-        {
-          "license": {
-            "name": "ISC"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "63bfca0ec6fc2e3a28669c1aa86cae94ee8342592c8029dc7211c693eb19218e1206f52870c044147e54af57c8e1d57e26f974c3a723bee71a222e34a6e462a0"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/semver/7.8.5"
+          "value": "https://registry.npmjs.org/semver/7.8.6"
         },
         {
           "name": "nzila:license-field",
@@ -82328,43 +77703,6 @@
     {
       "type": "library",
       "name": "source-map-support",
-      "version": "0.5.13",
-      "purl": "pkg:npm/source-map-support@0.5.13",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "48748a14769d8d5039a11e0f3ea86d01575c056c1161577a83a7005e721b4622307361213eb4ee29405d48bbe510ac883f71827fcf5f96dbdc6623fd30c140d7"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/source-map-support/0.5.13"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "source-map-support",
       "version": "0.5.21",
       "purl": "pkg:npm/source-map-support@0.5.21",
       "licenses": [
@@ -82721,43 +78059,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/stack-trace/0.0.10"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "stack-utils",
-      "version": "2.0.6",
-      "purl": "pkg:npm/stack-utils@2.0.6",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "5e5916bdf226e919ac5ad349c7ebaab4a2d2f1ea856f1520d19ccb5ea63471a132f65ee1aee5fc2298839e3b0b6afa0182a08247bd53a963bc31a5d885e27745"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/stack-utils/2.0.6"
         },
         {
           "name": "nzila:license-field",
@@ -83202,43 +78503,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/streamx/2.23.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "string-length",
-      "version": "4.0.2",
-      "purl": "pkg:npm/string-length@4.0.2",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "fa5eab34de5f607361659cb8d515ec629b428c0d88826ab8106ee4640605408d44d554d76abafa64f5c183a7aaed8e9e2b8144858e80265cae1486ffbff4b455"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/string-length/4.0.2"
         },
         {
           "name": "nzila:license-field",
@@ -83831,80 +79095,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/strip-bom/3.0.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "strip-bom",
-      "version": "4.0.0",
-      "purl": "pkg:npm/strip-bom@4.0.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "df1bab16fe6d1208a2df7662f09b69e79c042082d1f5e877e05016d343d97fe2674ac4e657f8a87b04a0425f7b247be08e8446c0f4a1b169be21daf1077e5dd3"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/strip-bom/4.0.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "strip-final-newline",
-      "version": "2.0.0",
-      "purl": "pkg:npm/strip-final-newline@2.0.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "06ba6f7cd004ddd72fabb965df156e9b38ca8d9439b48d6c11420aaf752892cd17525e394addc595ab55a9e7fda6b9388d10f3856e96660fb76e4f77cbaa4b8c"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/strip-final-newline/2.0.0"
         },
         {
           "name": "nzila:license-field",
@@ -85362,8 +80552,8 @@
     {
       "type": "library",
       "name": "terser",
-      "version": "5.51.2",
-      "purl": "pkg:npm/terser@5.51.2",
+      "version": "5.51.4",
+      "purl": "pkg:npm/terser@5.51.4",
       "licenses": [
         {
           "license": {
@@ -85374,7 +80564,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "6d69e348db1c9ae23e189cdee99ba99c73fc1bf71372c245f9b5c279092793648742c81b3499cbaea887f636765b84933d55c7da60ca2915f78b03e173d0a7fd"
+          "content": "54f8b50a40ef0962c6515213a1cb4d046f8d7476d25f038f8c7267437a5d0745e49da95d9c8efac1290014e1b157665d93338fe5dea0a50e5ce7c5ef0e0851bf"
         }
       ],
       "properties": [
@@ -85384,7 +80574,7 @@
         },
         {
           "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/terser/5.51.2"
+          "value": "https://registry.npmjs.org/terser/5.51.4"
         },
         {
           "name": "nzila:license-field",
@@ -85467,43 +80657,6 @@
         {
           "name": "nzila:license-declaration",
           "value": "{\"license\":\"Apache-2.0\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "test-exclude",
-      "version": "6.0.0",
-      "purl": "pkg:npm/test-exclude@6.0.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "ISC"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "7001963c8c8e1d4eb396683cf23c26ed54725e730dee257af0e1806d80e4fcc87fc42fe9cd53e542d63a9e0a081ffe7fb5c8ae8467ef11253c1ab1eb7310f9eb"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/test-exclude/6.0.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"ISC\"}"
         }
       ]
     },
@@ -86207,43 +81360,6 @@
         {
           "name": "nzila:license-declaration",
           "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "tmpl",
-      "version": "1.0.5",
-      "purl": "pkg:npm/tmpl@1.0.5",
-      "licenses": [
-        {
-          "license": {
-            "name": "BSD-3-Clause"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "ddfd2e384010c08a86b965b6315cd883c7d5fd036773f229b89346f37eeb2ee73301a2d51ec9561d9423e081a2125e47b379246e1c0bf406fb1ebb26ba3f929b"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/tmpl/1.0.5"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"BSD-3-Clause\"}"
         }
       ]
     },
@@ -87132,80 +82248,6 @@
         {
           "name": "nzila:license-declaration",
           "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "type-detect",
-      "version": "4.0.8",
-      "purl": "pkg:npm/type-detect@4.0.8",
-      "licenses": [
-        {
-          "license": {
-            "name": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "d1faff9881f57653bec7b4e570ccbe6c80ea28fb30ffbd2d5727875bbf3b828423866a9a65ed74bb02ee8ee6caf6af4b83a162868d4a50a0d8cf467b93b839fe"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/type-detect/4.0.8"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "type-fest",
-      "version": "0.21.3",
-      "purl": "pkg:npm/type-fest@0.21.3",
-      "licenses": [
-        {
-          "license": {
-            "name": "(MIT OR CC0-1.0)"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "b74af306af3b9b77d571db870d41612a6cb25fef5ea3a5908d9bdfe7511afccd10efe4f7ef8269d5a522c9497418ac69f0cfce113547483be69323e0bd7f97db"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/type-fest/0.21.3"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"(MIT OR CC0-1.0)\"}"
         }
       ]
     },
@@ -88470,8 +83512,8 @@
     {
       "type": "library",
       "name": "unzipper",
-      "version": "0.12.4",
-      "purl": "pkg:npm/unzipper@0.12.4",
+      "version": "0.12.5",
+      "purl": "pkg:npm/unzipper@0.12.5",
       "licenses": [
         {
           "license": {
@@ -88482,7 +83524,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "24af40a9235f44783efae189344b05a28bd6d32855159d20048b951482de336e7fb3b191e93abe22e2cc9bc4153478de67ca4ca3d66502224cb012873dbe36ee"
+          "content": "b5760e8bd479ed48ffd99db948eb394514b3abcf3a301423da063c74f2fec65fe4bfab3a4af072a0a7c0b6f7d5784ba19ed583823776a3da7695be1354f033d0"
         }
       ],
       "properties": [
@@ -88492,7 +83534,7 @@
         },
         {
           "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/unzipper/0.12.4"
+          "value": "https://registry.npmjs.org/unzipper/0.12.5"
         },
         {
           "name": "nzila:license-field",
@@ -89024,43 +84066,6 @@
     },
     {
       "type": "library",
-      "name": "v8-to-istanbul",
-      "version": "9.3.0",
-      "purl": "pkg:npm/v8-to-istanbul@9.3.0",
-      "licenses": [
-        {
-          "license": {
-            "name": "ISC"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "9221946a558dfab80127fd4e1d9b01b54e2b5d939f8ffeeb290c542ca948cf0cd04af3095143603f0244121ee053ac445710b46a1a0e06f376608f061fa14d80"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/v8-to-istanbul/9.3.0"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"ISC\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "vary",
       "version": "1.1.2",
       "purl": "pkg:npm/vary@1.1.2",
@@ -89247,8 +84252,8 @@
     {
       "type": "library",
       "name": "vite",
-      "version": "7.3.7",
-      "purl": "pkg:npm/vite@7.3.7",
+      "version": "7.3.8",
+      "purl": "pkg:npm/vite@7.3.8",
       "licenses": [
         {
           "license": {
@@ -89259,7 +84264,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "0071334ce44c6e2effeda5e9ef0eca679f8309475278bb09cf482b63cc47a5cf431dd61bd2f42ee83a897e6dad3b0de00c4c4d80f8272535f133ab326051da08"
+          "content": "ded4e2efc3002a1564f61f986555cc43c3ce9a7789b84f7b4143c05ad260847ce11fb040ca2a90382d8a661d4358eb2efd4481d9c4578739cf07269a6ef6177f"
         }
       ],
       "properties": [
@@ -89269,7 +84274,7 @@
         },
         {
           "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/vite/7.3.7"
+          "value": "https://registry.npmjs.org/vite/7.3.8"
         },
         {
           "name": "nzila:license-field",
@@ -89352,43 +84357,6 @@
         {
           "name": "nzila:license-declaration",
           "value": "{\"license\":\"MIT\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "walker",
-      "version": "1.0.8",
-      "purl": "pkg:npm/walker@1.0.8",
-      "licenses": [
-        {
-          "license": {
-            "name": "Apache-2.0"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "b6cffc13c9796fb918d2f9562dec0e9035cc98f74b7155781a63902f2c6e4acc0826cc1e78566d02c305ee4d4db33cfe4d8050ae56119b33a7af7f7ccb525e99"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/walker/1.0.8"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"Apache-2.0\"}"
         }
       ]
     },
@@ -90639,43 +85607,6 @@
         {
           "name": "nzila:license-source",
           "value": "https://registry.npmjs.org/wrappy/1.0.2"
-        },
-        {
-          "name": "nzila:license-field",
-          "value": "license"
-        },
-        {
-          "name": "nzila:license-declaration",
-          "value": "{\"license\":\"ISC\"}"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "write-file-atomic",
-      "version": "4.0.2",
-      "purl": "pkg:npm/write-file-atomic@4.0.2",
-      "licenses": [
-        {
-          "license": {
-            "name": "ISC"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "ecac5ab947419927569e6a5a18583ea69363285f2e34baf2f0bcb38dab900ce54e35f14b34aacabd03b167f56e4c8712fe081efd835a85fe512084164d26ab96"
-        }
-      ],
-      "properties": [
-        {
-          "name": "nzila:hash-subject",
-          "value": "upstream-registry-tarball"
-        },
-        {
-          "name": "nzila:license-source",
-          "value": "https://registry.npmjs.org/write-file-atomic/4.0.2"
         },
         {
           "name": "nzila:license-field",

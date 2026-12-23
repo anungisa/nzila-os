@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { PGlite } from '@electric-sql/pglite'
-import type { Database } from '@nzila/db/client'
+import type { Database } from '@nzila/db'
 import { AUTH_EXECUTION_ROLES, authContextSettings, authExecutionRole, compileAuthBootstrapSql, type AuthExecutionContext } from '@nzila/db/auth-storage-authority'
 import { compileMinimumRoleProvisioningSql } from '../../scripts/bootstrap-v2/minimum-installer'
 import { compileSyntheticAuthFixtureSql } from '../../scripts/bootstrap-v2/auth-fixture'

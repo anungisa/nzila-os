@@ -113,8 +113,12 @@ export async function qualifyNativePrivileges(client: pg.Client, plan: V2Plan, o
     ])
       await qualifyPhysicalContract(contract)
   }
-  const companionVerification = plan.authExecution
-    ? await qualifyRegisteredSecurityCompanions(plan.tables, async sql => (await client.query(sql)).rows, undefined, await currentSecurityProjection(plan, options))
+  const projection = plan.authExecution ? await currentSecurityProjection(plan, options) : undefined
+  // A view has no plan relation rule. Its only authority is the exact grant parsed from current source programmes.
+  const sourceViewGrant = (kind: string, relation: string, role: string, privilege: string) => kind === 'v' &&
+    Boolean(projection?.tableGrants.some(grant => grant.schema === 'public' && grant.table === relation && grant.role === role && grant.privileges.includes(privilege)))
+  const companionVerification = projection
+    ? await qualifyRegisteredSecurityCompanions(plan.tables, async sql => (await client.query(sql)).rows, undefined, projection)
     : { failures: [], verifiedFunctions: new Map() }
   mismatches.push(...companionVerification.failures)
   if (plan.authExecution && plan.tables.some(table => table.name === 'recognition_awards'))
@@ -159,12 +163,13 @@ export async function qualifyNativePrivileges(client: pg.Client, plan: V2Plan, o
   const tables = await client.query<{
     schema: string
     table: string
+    kind: string
     role: string
     privilege: string
     allowed: boolean
     columnAllowed: boolean
   }>(`
-    SELECT n.nspname AS schema,c.relname AS table,actor.role,permission.privilege,
+    SELECT n.nspname AS schema,c.relname AS table,c.relkind::text AS kind,actor.role,permission.privilege,
       has_table_privilege(actor.role,c.oid,permission.privilege) AS allowed,
       CASE WHEN permission.privilege IN ('SELECT','INSERT','UPDATE','REFERENCES')
         THEN has_any_column_privilege(actor.role,c.oid,permission.privilege) ELSE false END AS "columnAllowed"
@@ -181,12 +186,13 @@ export async function qualifyNativePrivileges(client: pg.Client, plan: V2Plan, o
           ? rule.runtimePrivileges
           : rule.systemPrivileges
         ).includes(entry.privilege)
-      : false
+      : entry.schema === 'public' && sourceViewGrant(entry.kind, entry.table, entry.role, entry.privilege)
     // Auth adapter grants have their own producer and independent auth-native qualification.
     if (entry.schema === 'user_management') continue
     const predicateColumns = Boolean(rule && (entry.role === 'union_eyes_runtime'
       ? rule.runtimeColumnPrivileges?.some(contract => contract.privilege === entry.privilege && contract.columns.length)
       : (entry.privilege === 'SELECT' && rule.systemSelectColumns?.length) ||
+        (entry.privilege === 'INSERT' && rule.systemInsertColumns?.length) ||
         (entry.privilege === 'UPDATE' && rule.systemUpdateColumns?.length)))
     if (
       entry.allowed !== Boolean(declared) ||
@@ -198,12 +204,13 @@ export async function qualifyNativePrivileges(client: pg.Client, plan: V2Plan, o
   }
   const columns = await client.query<{
     table: string
+    kind: string
     column: string
     role: string
     privilege: string
     allowed: boolean
   }>(`
-    SELECT c.relname AS table,a.attname AS column,actor.role,permission.privilege,
+    SELECT c.relname AS table,c.relkind::text AS kind,a.attname AS column,actor.role,permission.privilege,
       has_column_privilege(actor.role,c.oid,a.attnum,permission.privilege) AS allowed
     FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid
     CROSS JOIN (VALUES ('union_eyes_runtime'),('union_eyes_system')) actor(role)
@@ -214,13 +221,14 @@ export async function qualifyNativePrivileges(client: pg.Client, plan: V2Plan, o
   `)
   for (const entry of columns.rows) {
     const rule = rules.find((rule) => rule.table === entry.table)
-    const declared = Boolean(
+    const declared = sourceViewGrant(entry.kind, entry.table, entry.role, entry.privilege) || Boolean(
       rule &&
       ((entry.role === 'union_eyes_runtime'
         ? rule.runtimePrivileges
         : rule.systemPrivileges
       ).includes(entry.privilege) ||
         (entry.role === 'union_eyes_system' && entry.privilege === 'SELECT' && rule.systemSelectColumns?.includes(entry.column)) ||
+        (entry.role === 'union_eyes_system' && entry.privilege === 'INSERT' && rule.systemInsertColumns?.includes(entry.column)) ||
         (entry.role === 'union_eyes_system' && entry.privilege === 'UPDATE' && rule.systemUpdateColumns?.includes(entry.column)) ||
         (entry.role === 'union_eyes_runtime' && rule.runtimeColumnPrivileges?.some(contract =>
           contract.privilege === entry.privilege && contract.columns.includes(entry.column)))),

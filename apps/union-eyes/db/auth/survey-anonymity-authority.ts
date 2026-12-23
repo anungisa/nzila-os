@@ -3,6 +3,7 @@
  * for this claim (so the survey is not sent again), re-keys the row so no earlier record of the survey id leads back to the
  * member, and reduces its timestamps to the month. The closed case-authority reader owns the trigger function and may only
  * insert the member's own "responded" record in the bound organization; no caller receives a new capability. */
+import { withoutExitSourceFreeze } from './institution-exit-composition'
 import { CASE_AUTHORITY_READER_ROLE, CASE_AUTHORITY_READER_SCHEMA_QUERY_FIELDS, compileCaseAuthorityReaderSchemaSql, hasBoundedCaseAuthorityReaderSchema } from './case-authority-reader-schema'
 
 const owner = CASE_AUTHORITY_READER_ROLE
@@ -100,7 +101,7 @@ export function surveyAnonymityViolations(rows: Record<string, unknown>[]): stri
   const expected = { schema: 'public', table_name: 'satisfaction_surveys', table_owner: 'ue_v2_owner', name: SURVEY_ANONYMITY_TRIGGER,
     function_schema: 'public', function_name: SURVEY_ANONYMITY_FUNCTION, tgtype: 23, tgenabled: 'O', tgdeferrable: false, tginitdeferred: false,
     is_constraint: false, has_condition: false, columns: '', args_hex: '', old_table: null, new_table: null, tgisinternal: false }
-  const triggers = facet(1)
+  const triggers = withoutExitSourceFreeze(facet(1))
   if (triggers.length !== 1 || Object.keys(expected).length !== Object.keys(triggers[0]).length
     || Object.entries(expected).some(([key, value]) => triggers[0][key] !== value))
     violations.push('survey anonymity trigger differs from exact source')

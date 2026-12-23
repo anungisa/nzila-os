@@ -7,7 +7,7 @@
  */
 import {randomUUID} from 'node:crypto'
 import {setTimeout as delay} from 'node:timers/promises'
-import pg from 'pg'
+import {ownedDisposableClient,type OwnedFixtureClient} from '../../../scripts/runtime/owned-fixture-client'
 import {afterAll,afterEach,beforeEach,describe,expect,it,vi} from 'vitest'
 import type {CaseDomainDb} from '../../../db/__tests__/case-primary-domain-testkit'
 import type {SqlExecutor} from '../../authority/store/executor'
@@ -23,7 +23,7 @@ const {proposeProofRecovery,admitProofRecovery}=await import('../decision-proof-
 const {processDecisionProofRecovery}=await import('../decision-proof-recovery-worker')
 type Fixture=Awaited<ReturnType<typeof recoveryFixture>>
 let f:Fixture|undefined
-const connections:pg.Client[]=[]
+const connections:OwnedFixtureClient[]=[]
 beforeEach(()=>{if(enabled)vi.stubEnv('UE_CANONICAL_BOOTSTRAP_V2','1')})
 afterEach(async()=>{
  await Promise.allSettled(connections.splice(0).map(client=>client.end()))
@@ -40,7 +40,7 @@ async function setup(){
  f=await recoveryFixture(async db=>{await db.exec(compileProofRecoveryStorageSql())},{attempts:2})
  const x=f,owned=x.db as unknown as CaseDomainDb
  if(!owned.client||!owned.connect)throw Error('Refusing a non-native recovery fixture')
- const config=(owned.client as unknown as {connectionParameters:pg.ClientConfig}).connectionParameters
+ const config=(owned.client as unknown as {connectionParameters:{host?:string;port?:number;database?:string}}).connectionParameters
  if(!['127.0.0.1','localhost','::1'].includes(String(config.host)))throw Error('Owned loopback native fixture required')
  expect(Number((await owned.client.query('SHOW server_version_num')).rows[0].server_version_num)).toBeGreaterThanOrEqual(160000)
  const suffix=randomUUID().replaceAll('-',''),runtimeLogin=`cr25_runtime_${suffix}`,systemLogin=`cr25_worker_${suffix}`
@@ -53,7 +53,7 @@ async function setup(){
  })
  async function connection(kind:'runtime'|'system'){
   const user=kind==='runtime'?runtimeLogin:systemLogin,password=kind==='runtime'?runtimePassword:systemPassword
-  const client=new pg.Client({host:config.host,port:config.port,database:config.database,user,password,ssl:false})
+  const client=ownedDisposableClient({host:config.host,port:config.port,database:config.database,user,password})
   await client.connect();connections.push(client)
   const principal=(await client.query(`SELECT session_user AS name,rolsuper,rolbypassrls,rolcreatedb,rolcreaterole,rolinherit,
    (SELECT array_agg(parent.rolname ORDER BY parent.rolname) FROM pg_auth_members m JOIN pg_roles parent ON parent.oid=m.roleid WHERE m.member=r.oid) AS memberships
@@ -65,12 +65,12 @@ async function setup(){
  }
  const token=await canonicalAuditFixtureSession(x.db,x.actor.userId,x.org)
  if(!token)throw Error('Canonical fixture session required; no controlled authorization fallback')
- async function runtime(client:pg.Client,work:(tx:SqlExecutor)=>Promise<unknown>){
+ async function runtime(client:OwnedFixtureClient,work:(tx:SqlExecutor)=>Promise<unknown>){
   await client.query('SET ROLE union_eyes_runtime')
   return runAuthorityTransaction({query:(text,params)=>client.query(text,params)},
    {organizationId:x.org,userId:x.actor.userId,sessionToken:token},work)
  }
- const system=(client:pg.Client):Transaction=>async work=>{
+ const system=(client:OwnedFixtureClient):Transaction=>async work=>{
   await client.query('BEGIN');await client.query('SET LOCAL ROLE union_eyes_system')
   await client.query("SET LOCAL statement_timeout='15s'")
   try{const value=await work({query:(text,params)=>client.query(text,params)});await client.query('COMMIT');return value}

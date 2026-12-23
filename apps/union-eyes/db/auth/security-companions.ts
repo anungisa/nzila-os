@@ -5,6 +5,7 @@ import { compileDocumentCopyCustodyAuthoritySql } from './document-copy-custody'
 import { DOCUMENT_COPY_CUSTODY_CATALOG_QUERY, DOCUMENT_COPY_PUBLIC_SCOPE, documentCopyCustodyViolations } from './document-copy-inspector'
 import { compileRetentionPrimaryAuthoritySql, compileRetentionPrimaryForTables, inspectRetentionPrimaryForTables, RETENTION_PRIMARY_SCOPE, RETENTION_PRIMARY_CATALOG_QUERY, retentionPrimaryAuthorityViolations } from './retention-primary-disposition'
 import { compileAdoptedCriticalInstrumentSql, ADOPTED_CRITICAL_INSTRUMENT_CATALOG_QUERY, adoptedCriticalInstrumentViolations } from './adopted-critical-instrument-authority'
+import { exitCatalogueColumns } from './institution-exit-composition'
 import { INSTITUTION_EXIT_COMPANION } from './institution-exit-companion'
 import { compilePrivacyNoticeDeliveryAuthoritySql, PRIVACY_NOTICE_DELIVERY_SCOPE, PRIVACY_NOTICE_DELIVERY_CATALOG_QUERY, privacyNoticeDeliveryViolations } from './privacy-notice-delivery'
 import { compileNarSigningCurrentAuthoritySql, NAR_SIGNING_CURRENT_READER_COLUMNS, NAR_SIGNING_CURRENT_CATALOG_QUERY, narSigningCurrentAuthorityViolations } from './nar-signing-current-authority'
@@ -129,14 +130,17 @@ export const SECURITY_COMPANIONS: readonly SecurityCompanion[] = [
   {id:'canonical-audit-hash-head',source:source('canonical-audit-head-authority'),kind:'FUNCTIONS',compile:compileCanonicalAuditFamilySql,catalogQuery:CANONICAL_AUDIT_FAMILY_CATALOG_QUERY,inspect:canonicalAuditFamilyViolations,requiredTables:['audit_logs'],policyTables:['public.audit_logs']},
 ]
 export function registeredSecurityCompanions(tables?: readonly SecurityCompanionSourceTable[]): readonly SecurityCompanion[] {
+  const exitColumns = tables && exitCatalogueColumns(tables)
   return SECURITY_COMPANIONS.filter(companion => !tables || companion.requiredTables?.every(name => tables.some(table => table.name===name)) !== false).map(original=>{
     const companion = tables ? { ...original,
       ...(original.inspectForTables ? { inspect: (rows: Record<string, unknown>[]) => original.inspectForTables!(rows,tables) } : {}),
       ...(original.compileForTables ? { compile: () => original.compileForTables!(tables) } : {}),
       ...(original.policyTablesForTables ? { policyTables: original.policyTablesForTables(tables) } : {}),
     } : original
+    if(companion.id==='institution-exit-storage') return {...companion,inspect:(rows,context)=>institutionExitStorageViolations(rows,context,exitColumns)}
     if(!tables || !PROOF_RECOVERY_TABLES.every(name=>tables.some(table=>table.name===name))) return companion
-    if(companion.id==='decision-proof-obligations') return {...companion,inspect:(rows:Record<string,unknown>[])=>decisionProofObligationStorageViolations(rows,true)}
+    if(companion.id==='decision-proof-obligations') return {...companion,inspect:(rows:Record<string,unknown>[])=>decisionProofObligationStorageViolations(rows,true,exitColumns)}
+    if(companion.id==='proof-recovery-storage') return {...companion,inspect:(rows,context)=>proofRecoveryStorageViolations(rows,context,exitColumns)}
     if(companion.id==='case-decision-json') return {...companion,inspect:(rows:Record<string,unknown>[])=>caseDecisionJsonViolations(rows,true)}
     return companion
   })

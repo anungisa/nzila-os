@@ -10,6 +10,7 @@ import {AUDIT_AUTHOR_GUARDS} from '../auth/audit-author-guards'
 import {applyPhysicalGuards,inspectPhysicalGuards,planPhysicalGuards} from '../auth/physical-guard-catalog'
 import {currentCanonicalIncidentTableSql,currentCanonicalHealthSafetyPolicySql,HS_EXISTING_SOURCE_POLICIES_QUERY,assertCurrentCanonicalHealthSafetyPolicies} from './health-safety-source-policy-testkit'
 import {immutableHealthSafetyCoreReference} from '../auth/health-safety-workflow-programme'
+import {restoreOriginalHelperCallers} from './helper-caller-epoch-testkit'
 import {currentFunctionViolations} from '../../lib/operations/catalog-admission-core.mjs'
 export async function healthSafetyIncidentFixture(options:{databaseOwner?:'ue_v2_owner';corePhase?:'immutable-forward-preimage';beforeAuthorityInstall?:(fixture:Awaited<ReturnType<typeof caseDomainFixture>>)=>Promise<void>}={}){
 
@@ -56,6 +57,8 @@ export async function healthSafetyIncidentFixture(options:{databaseOwner?:'ue_v2
  const immutable=await immutableHealthSafetyCoreReference()
  const authorityProgramme=options.corePhase?immutable.programme:compileHealthSafetyIncidentAuthoritySql()
  const effectiveAuthorityProgrammes=Object.freeze([authorityProgramme,f.canonicalAuditHeadProgramme])
+ // The forward preimage stays in the era in which both 0081 and 0084 run.
+ if(options.corePhase)await restoreOriginalHelperCallers(sql=>f.db.exec(sql))
  await f.db.exec('BEGIN')
  try{await f.db.exec(authorityProgramme);await f.db.exec('COMMIT')}catch(error){await f.db.exec('ROLLBACK');throw error}
  const observed=(await f.db.query(HS_AUTHORITY_CATALOG_QUERY)).rows

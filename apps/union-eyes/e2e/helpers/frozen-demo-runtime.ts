@@ -1,7 +1,7 @@
 /** Candidate-bound synthetic demonstrations: all writes use real supported APIs;
  * the independent PostgreSQL observer is read-only for its entire transaction. */
 import {randomUUID} from 'node:crypto'
-import pg from 'pg'
+import {ownedRuntimeOperatorClient} from '../../scripts/runtime/owned-fixture-client'
 import {expect,type APIRequestContext,type Page,type TestInfo} from '@playwright/test'
 import {runtimeRequestAs,loginRuntimePage} from './runtime-auth'
 import {registerOptionalCookieRejection} from './auth'
@@ -27,7 +27,7 @@ export async function prepareFrozenDemo(info:TestInfo){
  expect(process.env.QA_TEST_ENV).toBe('true');expect(process.env.UE_ENVIRONMENT).toBe('local');expect(process.env.UE_CANONICAL_BOOTSTRAP_V2).toBe('1')
  const candidateSha=process.env.UE_RUNTIME_CANDIDATE_SHA;if(!candidateSha||! /^[0-9a-f]{40}$/.test(candidateSha))throw Error('Exact candidate required')
  const operator=ownedRuntimeOperatorUrl(),fixture=readRuntimeFixtureAuth(operator);if(!fixture)throw Error('Private canonical fixture provenance required')
- const db=new pg.Client({connectionString:operator});await db.connect();await db.query('BEGIN READ ONLY')
+ const db=ownedRuntimeOperatorClient();await db.connect();await db.query('BEGIN READ ONLY')
  expect((await db.query("SELECT current_setting('transaction_read_only') AS mode")).rows[0].mode).toBe('on')
  const clients:APIRequestContext[]=[]
  const api=async(user:{userId:string;orgId:string})=>{const context=await runtimeRequestAs(user.userId,user.orgId);clients.push(context);return context}

@@ -7,6 +7,7 @@ import {operationalControlsFixture} from './operational-controls-testkit'
 import {compileSecurity} from '../../scripts/bootstrap-v2/security'
 import type {V2Plan} from '../../scripts/bootstrap-v2/source'
 import {compileSupportGrantAuthoritySql,supportGrantObjectViolations,SUPPORT_GRANT_AUTHORITY_CATALOG_QUERY,SUPPORT_GRANT_OWNER_TOPOLOGY_SQL,type SupportGrantOwnerTopology} from '../auth/support-grant-authority'
+import {withOriginalHelperCallers} from './helper-caller-epoch-testkit'
 import {compileSupportGrantCurrentSql} from '../auth/support-grant-current-programme'
 import {AUDIT_AUTHOR_GUARDS} from '../auth/audit-author-guards'
 import {applyPhysicalGuards,inspectPhysicalGuards,planPhysicalGuards} from '../auth/physical-guard-catalog'
@@ -33,9 +34,11 @@ export async function supportGrantAuthorityFixture(options:{databaseOwner?:'ue_v
   const identities=(await f.db.query("SELECT 'function' AS kind,p.oid::text AS oid FROM pg_proc p WHERE p.oid IN('public.ue_support_grant_write_lock()'::regprocedure,'public.ue_support_diagnostic_snapshot(uuid,uuid)'::regprocedure) UNION ALL SELECT 'trigger',oid::text FROM pg_trigger WHERE tgrelid='ue_support_access_grants'::regclass AND tgname='ue_support_grant_write_lock' ORDER BY kind,oid")).rows
   const migration=readFileSync(resolve(__dirname,'../migrations-platform/0115_support_grant_authority_closure.sql'),'utf8'),begin='-- BEGIN SUPPORT_GRANT_AUTHORITY_PROGRAM',end='-- END SUPPORT_GRANT_AUTHORITY_PROGRAM'
   if(migration.split(begin).length!==2||migration.split(end).length!==2||migration.slice(migration.indexOf(begin)+begin.length,migration.indexOf(end)).trim()!==compileSupportGrantAuthoritySql().trim())throw new Error('Exact current0115 full constructor and source programme differ')
-  if(options.beforeAuthorityInstall)await options.beforeAuthorityInstall(f)
-  await f.db.exec('BEGIN')
-  try{await f.db.exec(migration);await f.db.exec('COMMIT')}catch(error){await f.db.exec('ROLLBACK');throw error}
+  await withOriginalHelperCallers(sql=>f.db.exec(sql),async()=>{
+   if(options.beforeAuthorityInstall)await options.beforeAuthorityInstall(f)
+   await f.db.exec('BEGIN')
+   try{await f.db.exec(migration);await f.db.exec('COMMIT')}catch(error){await f.db.exec('ROLLBACK');throw error}
+  })
   const after=(await f.db.query("SELECT id,md5((to_jsonb(g)-'authority_protocol_version')::text) AS hash FROM ue_support_access_grants g ORDER BY id")).rows
   if(JSON.stringify(before)!==JSON.stringify(after))throw new Error('0115 rewrote retained grant evidence')
   const afterIdentities=(await f.db.query("SELECT 'function' AS kind,p.oid::text AS oid FROM pg_proc p WHERE p.oid IN('public.ue_support_grant_write_lock()'::regprocedure,'public.ue_support_diagnostic_snapshot(uuid,uuid)'::regprocedure) UNION ALL SELECT 'trigger',oid::text FROM pg_trigger WHERE tgrelid='ue_support_access_grants'::regclass AND tgname='ue_support_grant_write_lock' ORDER BY kind,oid")).rows

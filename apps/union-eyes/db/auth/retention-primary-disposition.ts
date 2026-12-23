@@ -1,3 +1,4 @@
+import { withoutExitSourceFreeze } from './institution-exit-composition'
 import {RETENTION_PRIMARY_EXECUTOR} from './retention-primary-roles'
 import {RETENTION_POLICY_VALIDATION_SQL} from './retention-current-policy-guard'
 import {RETENTION_DECISION_LOCK_PREFIX} from './retention-decision-fence'
@@ -256,7 +257,10 @@ export function retentionPrimaryAuthorityViolationsForProfile(rows:readonly Reco
   ...['message_thread_lifecycle','message_retention_policies'].map(relation=>({relation,name:'aa_ue_primary_retention_message_fence',function_name:'ue_retention_primary_message_fence',type:23,deferred:false})),
   {relation:'ue_retention_primary_dispositions',name:'ue_primary_retention_receipt',function_name:'ue_retention_primary_receipt_guard',type:31,deferred:false},
   {relation:'ue_retention_primary_dispositions',name:'ue_primary_retention_audit',function_name:'ue_retention_primary_audit_guard',type:5,deferred:true}]
- if(get('trigger').length!==triggers.length||triggers.some(e=>!get('trigger').some(t=>t.relation===e.relation&&t.name===e.name&&t.function_name===e.function_name&&t.function_schema==='public'&&Number(t.tgtype)===e.type&&t.tgenabled==='O'&&t.tgdeferrable===e.deferred&&t.tginitdeferred===e.deferred&&t.unconditional===true&&t.columns===''&&t.args===''&&t.old_table===null&&t.new_table===null)))return ['Primary retention exact trigger differs']
+ // The exit freeze is expected only on this programme's own stores; elsewhere the query selects owned triggers.
+ const ownStores=['ue_retention_primary_dispositions']
+ const installed=withoutExitSourceFreeze(get('trigger').filter(t=>ownStores.includes(String(t.relation))),'relation').concat(get('trigger').filter(t=>!ownStores.includes(String(t.relation))))
+ if(installed.length!==triggers.length||triggers.some(e=>!installed.some(t=>t.relation===e.relation&&t.name===e.name&&t.function_name===e.function_name&&t.function_schema==='public'&&Number(t.tgtype)===e.type&&t.tgenabled==='O'&&t.tgdeferrable===e.deferred&&t.tginitdeferred===e.deferred&&t.unconditional===true&&t.columns===''&&t.args===''&&t.old_table===null&&t.new_table===null)))return ['Primary retention exact trigger differs']
  const roleRow=get('role'),table=get('receipt_table')
  const calls=[...expectedFunctions.map(f=>'public.'+f.name+'('+f.types.split(',').filter(Boolean).join(', ')+')'),
   'public.ue_adopted_critical_instrument_current(uuid, uuid, text)','public.ue_private_governance_current(uuid, text, uuid, text, text)','public.ue_case_domain_row_current(xid)',

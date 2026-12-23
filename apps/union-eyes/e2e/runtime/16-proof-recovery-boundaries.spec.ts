@@ -3,7 +3,7 @@
  * positive authorized recovery, provider settlement or institutional approval.
  */
 import { randomUUID } from 'node:crypto'
-import pg from 'pg'
+import {ownedRuntimeOperatorClient} from '../../scripts/runtime/owned-fixture-client'
 import { expect, test } from '@playwright/test'
 import { runtimeRequestAs, loginRuntimePage } from '../helpers/runtime-auth'
 import { registerOptionalCookieRejection } from '../helpers/auth'
@@ -17,7 +17,7 @@ const labels={ en:{title:'Governed proof recovery',open:'Review proof obligation
 for(const locale of ['en','fr'] as const)test(`proof-recovery-boundary ${locale}: actual administrator session grants no recovery power and default-off leaves proofs unchanged`,async({page})=>{
  expect(process.env.QA_TEST_ENV).toBe('true');expect(process.env.UE_ENVIRONMENT).toBe('local');expect(process.env.UE_CANONICAL_BOOTSTRAP_V2).toBe('1')
  const operator=ownedRuntimeOperatorUrl();expect(readRuntimeFixtureAuth(operator)).toBeTruthy()
- const db=new pg.Client({connectionString:operator});await db.connect()
+ const db=ownedRuntimeOperatorClient();await db.connect()
  const http=await runtimeRequestAs(actor.userId,org,{'x-ue-expected-organization':org})
  const snapshot=async()=>{
   const results=[]

@@ -3,7 +3,7 @@
 import {createHash,randomUUID} from 'node:crypto'
 import {readFileSync,statSync} from 'node:fs'
 import path from 'node:path'
-import pg from 'pg'
+import {ownedRuntimeOperatorClient} from '../../scripts/runtime/owned-fixture-client'
 import {expect,request,type Browser,type APIRequestContext,type TestInfo} from '@playwright/test'
 import {computeTotp} from '@nzila/platform-auth/mfa'
 import {ownedRuntimeOperatorUrl,readRuntimeFixtureAuth} from '../../scripts/runtime/fixture-auth'
@@ -19,7 +19,7 @@ export async function completeRuntimeMemberTransfer(input:{journey:RuntimePacket
  const {journey,packet,locale,browser,viewport,info}=input,source=journey.organizationId,destination=UE_TEST_ORGS.proceduralRefusal.id
  const operator=ownedRuntimeOperatorUrl(),fixture=readRuntimeFixtureAuth(operator),directory=process.env.UE_RUNTIME_STATE_DIR
  if(!fixture||!directory||!path.isAbsolute(directory))throw Error('Private current canonical fixture required')
- const db=new pg.Client({connectionString:operator}),clients:APIRequestContext[]=[],failures:unknown[]=[]
+ const db=ownedRuntimeOperatorClient(),clients:APIRequestContext[]=[],failures:unknown[]=[]
  let connected=false,originalFailure:unknown
  try{
   await db.connect();connected=true;await db.query('BEGIN READ ONLY');expect((await db.query("SELECT current_setting('transaction_read_only') AS mode")).rows[0].mode).toBe('on')

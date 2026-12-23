@@ -191,7 +191,91 @@
     },
     {
       "identity": "companion:case-domain",
-      "sha256": "d97af0f3e3b787489bf173db3c7c0402bd90d25ad2dcc0372a2c00ffc844798e"
+      "sha256": "d8e6673aed899e71b34736081a27898c55443a83ee4de09fc3b9c07c363ca970"
+    },
+    {
+      "identity": "companion:decision-proof-obligations",
+      "sha256": "d89631e9e32ee6a8fd9cf03d85f18183c9628668cc4d08fbe986063340797191"
+    },
+    {
+      "identity": "companion:proof-recovery-authority",
+      "sha256": "d16678d7bd41677c20ef01acf8c9d8e6046df67fdbd3b21dd80bc30303fd7960"
+    },
+    {
+      "identity": "companion:proof-recovery-storage",
+      "sha256": "7868cb08db975ccb2390b6c9af49f5f36ce52d466c8f66106fbfd9933941dd44"
+    },
+    {
+      "identity": "companion:instrument-current-approval",
+      "sha256": "28d24871d662a81e3719efbbedab187c41e7c1dfbb3a0103191362de1949a61d"
+    },
+    {
+      "identity": "companion:adopted-critical-instrument",
+      "sha256": "985dc9064be53092a1a38be47c280e3cbc3045181b8178b5716eff1a2a35fc82"
+    },
+    {
+      "identity": "companion:trusteeship-current-approval",
+      "sha256": "e00dcef786af489625415e70052bc56f83d22024c3e662aaa25e700c56291398"
+    },
+    {
+      "identity": "companion:exit-portability-privacy",
+      "sha256": "0ad38836fcee9a6c70d0750cb5b64e58f10bf5ab08eefa6a998aa1a284199f8c"
+    },
+    {
+      "identity": "companion:privacy-notice-delivery",
+      "sha256": "282ae0f5c865ff77d31bcdb98054e7b0087d713a1b5b01a06c9a6922352faa25"
+    },
+    {
+      "identity": "companion:privacy-notice-parent",
+      "sha256": "4064fe840a6b58fb3ac23a655b8756902ab2d0a8579f7fd5652502013e2498db"
+    },
+    {
+      "identity": "companion:privacy-notice-audit",
+      "sha256": "93e7a3a893704f9d2b30a1a0e931e90695df490faeeeac3c0f79eae3f36d1caa"
+    },
+    {
+      "identity": "companion:nar-signing-current",
+      "sha256": "3579e8e8dc94bd1e8b3cd60c0fd4eefe62d89e347118a1d761209ac168da0a60"
+    },
+    {
+      "identity": "companion:tenant-exit-current",
+      "sha256": "aa433d761d5c4163968cefb6642932cfd19da5e188f3d41a3c1f1b5078f5979f"
+    },
+    {
+      "identity": "companion:institution-exit-lifecycle",
+      "sha256": "91c14afdebd45377c385b98a7cbd6d8ab99a24cab91fd5ad3223c1601283cbf0"
+    },
+    {
+      "identity": "companion:branch-reporting",
+      "sha256": "fe5702098d94da524b86c2c042326269b03cc044e492d7cc365bc2adb4d99ad1"
+    },
+    {
+      "identity": "companion:sso-provider-current",
+      "sha256": "a7c7a8c3a40aa9715019e37e7a261705d0651b9ac7daac1102e6ef50770064d1"
+    },
+    {
+      "identity": "companion:sso-session-current",
+      "sha256": "4502244ab4c2700742ea1fe14eaf7fe0d5999164f21ec69ee9b61fc225495cf9"
+    },
+    {
+      "identity": "companion:document-copy-custody",
+      "sha256": "712bf4dfbfb4ed8a812192688a777af240de051be0c3767897bc0376036c05df"
+    },
+    {
+      "identity": "companion:retention-primary-disposition",
+      "sha256": "90cb64c63205b2453938c38345b76007c3c7b5bcdc2291b9941e531529da5f3a"
+    },
+    {
+      "identity": "companion:private-author-transition",
+      "sha256": "88472d3ac2158b5a700660375268ac0e659102c4ad6773a7a6c914130f8450ad"
+    },
+    {
+      "identity": "companion:private-governance",
+      "sha256": "d1fe6536ddb69615dd773e1a5a6328130213f04a2bada24871a2dcc9e5a440a1"
+    },
+    {
+      "identity": "companion:privacy-assessment-current",
+      "sha256": "9d0b17b8e65e81b4742ddf440dba0992d142272604f471de64e7397a38a10cfc"
     },
     {
       "identity": "companion:case-person-review",
@@ -342,12 +426,76 @@
       "sha256": "57a0fc6577df65e9ebbb5998bdd80daf511555e4fb6d059171a9aab35c68d552"
     },
     {
+      "identity": "physical:apps/union-eyes/db/auth/branch-reporting-authority.ts:ue_branch_reporting_snapshots,ue_governance_instrument_versions:tables",
+      "sha256": "91cdaad7205ffc56a820d7618cc1c3ac2be45eceb444e30b4bb8dac009e1489d"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/branch-reporting-authority.ts:ue_branch_reporting_snapshots,ue_governance_instrument_versions:functions",
+      "sha256": "9727eee391bc8c8febd9637cfa19876b8c9e816c5efd09308de3888b85b5c1bd"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/branch-reporting-authority.ts:ue_branch_reporting_snapshots,ue_governance_instrument_versions:constraints",
+      "sha256": "2de3dc57ef417f0ec4c34b86c1a657e47724b0f6291b5391d02d6531c1c466f5"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/branch-reporting-authority.ts:ue_branch_reporting_snapshots,ue_governance_instrument_versions:triggers",
+      "sha256": "9287616643ae2f5e7c87851ac4b7ac398ad7fb003a6768518283e1381467e011"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/sso-provider-current-authority.ts:sso_providers:tables",
+      "sha256": "5d74f64b0f93e6db9e8f26867f6f789f8dd03eb087b09e0e60e6dad76e557f5a"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/sso-provider-current-authority.ts:sso_providers:functions",
+      "sha256": "0bb4d95ebc271336e0fd30ae287d944b817a8f765e7088ac5c1882ffd18bce5b"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/sso-provider-current-authority.ts:sso_providers:constraints",
+      "sha256": "938f3468c057129682c9405c347757725d32e42789b3117baaf8d688cd228168"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/sso-provider-current-authority.ts:sso_providers:triggers",
+      "sha256": "6a6fa0df7191d98e37a3eff1dfebd2b5bb20027c50402c734d2265afbd865fd7"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_governance_instrument_versions:tables",
+      "sha256": "daa6dfb2f6ef318ff0a04b3f2ae85d54bdd6ca3257eac20d9ce7a54f494ba80f"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/instrument-approval-authority.ts:ue_governance_instrument_versions:functions",
+      "sha256": "c8d23d77177009f2f742f57bc88cfaae4f25e08575b081236b50887089773086"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_governance_instrument_versions:constraints",
+      "sha256": "c803ce694edc5773939145e33a6c764502270e8c42d330fbe1f6b884002f4277"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_governance_instrument_versions:triggers",
+      "sha256": "7ae740ee76fb73a3c949616323e615a528be0de81c256731d04d01ff91207722"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/retention-current-policy-guard.ts:ue_integration_inbound_deliveries,ue_ingestion_reconciliation_items:tables",
+      "sha256": "909a7799903fe77462ceecf5e8a23e30042e5d42fdc789d8f842f217379414fe"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/retention-current-policy-guard.ts:ue_integration_inbound_deliveries,ue_ingestion_reconciliation_items:functions",
+      "sha256": "b93dfbccfb971d04e62aaee8380e8bfffcb59352c074ea21c03631d1a3170669"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/retention-current-policy-guard.ts:ue_integration_inbound_deliveries,ue_ingestion_reconciliation_items:constraints",
+      "sha256": "8c19058e238ddd24d6b1a4577b900c5cfcd3f97967549434dfcc1e4560590937"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/retention-current-policy-guard.ts:ue_integration_inbound_deliveries,ue_ingestion_reconciliation_items:triggers",
+      "sha256": "8e069e4654b3c4bbc38e75f81b08091a3b5178ea7c0de3218c4d6c1e720a039b"
+    },
+    {
       "identity": "physical:apps/union-eyes/db/auth/operational-controls-authority.ts:ue_operational_incidents:tables",
       "sha256": "3c929020f881926db1b4c61a6dc34d3ec6694aac06780f977fedb7de4e520b15"
     },
     {
-      "identity": "physical:apps/union-eyes/db/auth/operational-controls-authority.ts:ue_operational_incidents:functions",
-      "sha256": "7428d27ae4fc4a01f6881f32715b1aa09637a5cccd2108a2fb5ea4f9615c9d58"
+      "identity": "physical:apps/union-eyes/db/auth/privacy-notice-delivery.ts:ue_operational_incidents:functions",
+      "sha256": "8d07ab8ee683a37a6dbfbc0e22d0074988e13266d5214c979986146d4ce3908e"
     },
     {
       "identity": "physical:apps/union-eyes/db/auth/operational-controls-authority.ts:ue_operational_incidents:constraints",
@@ -355,6 +503,70 @@
     },
     {
       "identity": "physical:apps/union-eyes/db/auth/operational-controls-authority.ts:ue_operational_incidents:triggers",
+      "sha256": "5aacbd7ddeef10717a2ef5991d3c5f7e0b05cbcefccf5383ee5e2045801066ef"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/instrument-approval-authority.ts:ue_governance_instrument_versions:tables",
+      "sha256": "daa6dfb2f6ef318ff0a04b3f2ae85d54bdd6ca3257eac20d9ce7a54f494ba80f"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/private-author-transition.ts:ue_governance_instrument_versions:functions",
+      "sha256": "a5de701fd058ff9cb4163e26bf4669ec8d0e9fe7620b8a93357173d363a0fab1"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/instrument-approval-authority.ts:ue_governance_instrument_versions:constraints",
+      "sha256": "c803ce694edc5773939145e33a6c764502270e8c42d330fbe1f6b884002f4277"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/instrument-approval-authority.ts:ue_governance_instrument_versions:triggers",
+      "sha256": "7ae740ee76fb73a3c949616323e615a528be0de81c256731d04d01ff91207722"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/private-author-transition.ts:ue_governance_instrument_versions:tables",
+      "sha256": "daa6dfb2f6ef318ff0a04b3f2ae85d54bdd6ca3257eac20d9ce7a54f494ba80f"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/tenant-exit-closure-policy-guard.ts:ue_governance_instrument_versions:functions",
+      "sha256": "c2f96e7647e4282d508b78ca3b761578c8720686e7e74935437917ac52aa477f"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/private-author-transition.ts:ue_governance_instrument_versions:constraints",
+      "sha256": "c803ce694edc5773939145e33a6c764502270e8c42d330fbe1f6b884002f4277"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/private-author-transition.ts:ue_governance_instrument_versions:triggers",
+      "sha256": "7ae740ee76fb73a3c949616323e615a528be0de81c256731d04d01ff91207722"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/retention-decision-fence.ts:ue_legal_holds,ue_governance_instrument_versions,ue_integration_inbound_deliveries,ue_ingestion_reconciliation_items:tables",
+      "sha256": "fc1d1f3d7559b936134f3ed3ffd4b89a71e36f2f6e9a18ee5fb66a123141497a"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/retention-decision-fence.ts:ue_legal_holds,ue_governance_instrument_versions,ue_integration_inbound_deliveries,ue_ingestion_reconciliation_items:functions",
+      "sha256": "46c145ca16b4dc5bf3610041838208dcbb547f0c51a902564bfbf24f9f5e0b19"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/retention-decision-fence.ts:ue_legal_holds,ue_governance_instrument_versions,ue_integration_inbound_deliveries,ue_ingestion_reconciliation_items:constraints",
+      "sha256": "5d420cd1149e2d479e20c5035667e984d962cfeb667cc7315cfe2e1676b1cbf6"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/retention-decision-fence.ts:ue_legal_holds,ue_governance_instrument_versions,ue_integration_inbound_deliveries,ue_ingestion_reconciliation_items:triggers",
+      "sha256": "94fc67bd6e680072188e28bfd172402e68125a1f0dd99c812bd95e47d37f1669"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_operational_incidents:tables",
+      "sha256": "3c929020f881926db1b4c61a6dc34d3ec6694aac06780f977fedb7de4e520b15"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/operational-controls-authority.ts:ue_operational_incidents:functions",
+      "sha256": "7428d27ae4fc4a01f6881f32715b1aa09637a5cccd2108a2fb5ea4f9615c9d58"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_operational_incidents:constraints",
+      "sha256": "c0cc4017d54bb321328201b34c7edbe0cfbd9978763dc3e6dfdbeb0cc890c778"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_operational_incidents:triggers",
       "sha256": "5aacbd7ddeef10717a2ef5991d3c5f7e0b05cbcefccf5383ee5e2045801066ef"
     },
     {
@@ -436,6 +648,54 @@
     {
       "identity": "physical:apps/union-eyes/db/auth/case-person-review-guards.ts:ue_authority_requests:triggers",
       "sha256": "ba0e42ff30b1c1f47cfbf3053a2a251f773ec7e80c4bc76778998d9ff1e41b8e"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/decision-proof-obligation-guards.ts:ue_decision_proof_obligations:tables",
+      "sha256": "84cc5c75f0159035772373dfb29cd8cdb4fbf81895ba69e51d2d1ddb60749033"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/decision-proof-obligation-guards.ts:ue_decision_proof_obligations:functions",
+      "sha256": "0fac287c777de9dd613c17c6ecbb52777b8c851774e2ca94913ea87aca7a36fa"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/decision-proof-obligation-guards.ts:ue_decision_proof_obligations:constraints",
+      "sha256": "627ca3d12c9e8577cc7eed7c2c8191dc7a551ef102748d1d47ba887493061e5b"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/decision-proof-obligation-guards.ts:ue_decision_proof_obligations:triggers",
+      "sha256": "44a7e17f744053d70a2e94de0c866f085ec5ea2315a853640e2f3a959c447153"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/historical-proof-census-guards.ts:ue_historical_proof_census_state,ue_historical_proof_observations:tables",
+      "sha256": "05cd1bf9226933a0bde35e6216535371355999bb969b96758ceaf3360e2cf180"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/historical-proof-census-guards.ts:ue_historical_proof_census_state,ue_historical_proof_observations:functions",
+      "sha256": "ef54cd846e156199a302718a9f571aeaa0af5f15513e24ee77d96f22c37a7466"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/historical-proof-census-guards.ts:ue_historical_proof_census_state,ue_historical_proof_observations:constraints",
+      "sha256": "023e16bdd19110dd96d499c7dfcf47b0f1d4782b1a1747cf5620ff5f299c07da"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/historical-proof-census-guards.ts:ue_historical_proof_census_state,ue_historical_proof_observations:triggers",
+      "sha256": "6a8055acca2e83fe86a5a906b6458e28e7988a7077c1cdfc3c80663ede2a8a4a"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/decision-proof-recovery-guards.ts:ue_decision_proof_recovery_requests,ue_decision_proof_recovery_attempts,ue_decision_proof_attempt_events:tables",
+      "sha256": "c63bbfb8576953b211af2ccf3486af113d407eec0483a6ec341564ce39e136b3"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/decision-proof-recovery-guards.ts:ue_decision_proof_recovery_requests,ue_decision_proof_recovery_attempts,ue_decision_proof_attempt_events:functions",
+      "sha256": "a5bf5c850b3578e44990f0b4d0f5b78eb30465a8781ba1c1d83b1b65336ee68b"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/decision-proof-recovery-guards.ts:ue_decision_proof_recovery_requests,ue_decision_proof_recovery_attempts,ue_decision_proof_attempt_events:constraints",
+      "sha256": "afced6b857362e3475f3547470babd5a87e5cc2078490e1570ac7961f643c86d"
+    },
+    {
+      "identity": "physical:apps/union-eyes/db/auth/decision-proof-recovery-guards.ts:ue_decision_proof_recovery_requests,ue_decision_proof_recovery_attempts,ue_decision_proof_attempt_events:triggers",
+      "sha256": "f1c11a9a38ecda777c6e7890d300a9ea4ff8831dcdee2df5d78109dfcf7a4d9a"
     },
     {
       "identity": "physical:apps/union-eyes/db/auth/institution-exit-guards.ts:ue_institution_exit_requests,ue_institution_exit_receipts:tables",
@@ -694,7 +954,7 @@
       "sha256": "056d43d688a7e4676e1e8dde78cbc915ddde3e6cbf40ccd9d9644706e4fb40e5"
     },
     {
-      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_governance_instrument_versions:tables",
+      "identity": "physical:apps/union-eyes/db/auth/tenant-exit-closure-policy-guard.ts:ue_governance_instrument_versions:tables",
       "sha256": "daa6dfb2f6ef318ff0a04b3f2ae85d54bdd6ca3257eac20d9ce7a54f494ba80f"
     },
     {
@@ -702,11 +962,11 @@
       "sha256": "f31cb07a10ac39d282ea97fe1ccf502e400ff5273fe6e1ca44e5ca9d41c315e9"
     },
     {
-      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_governance_instrument_versions:constraints",
+      "identity": "physical:apps/union-eyes/db/auth/tenant-exit-closure-policy-guard.ts:ue_governance_instrument_versions:constraints",
       "sha256": "c803ce694edc5773939145e33a6c764502270e8c42d330fbe1f6b884002f4277"
     },
     {
-      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_governance_instrument_versions:triggers",
+      "identity": "physical:apps/union-eyes/db/auth/tenant-exit-closure-policy-guard.ts:ue_governance_instrument_versions:triggers",
       "sha256": "7ae740ee76fb73a3c949616323e615a528be0de81c256731d04d01ff91207722"
     },
     {
@@ -774,7 +1034,7 @@
       "sha256": "50a11c2722f800cc61d4f1b3a1edfbe78f7a92f40058c1398907c7edfe18e841"
     },
     {
-      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_operational_incidents:tables",
+      "identity": "physical:apps/union-eyes/db/auth/privacy-notice-delivery.ts:ue_operational_incidents:tables",
       "sha256": "3c929020f881926db1b4c61a6dc34d3ec6694aac06780f977fedb7de4e520b15"
     },
     {
@@ -782,11 +1042,11 @@
       "sha256": "a91bb9261fd69b3363f0ef818aed6d03c64e9878caf998f7a0c9315a60cda1a4"
     },
     {
-      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_operational_incidents:constraints",
+      "identity": "physical:apps/union-eyes/db/auth/privacy-notice-delivery.ts:ue_operational_incidents:constraints",
       "sha256": "c0cc4017d54bb321328201b34c7edbe0cfbd9978763dc3e6dfdbeb0cc890c778"
     },
     {
-      "identity": "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_operational_incidents:triggers",
+      "identity": "physical:apps/union-eyes/db/auth/privacy-notice-delivery.ts:ue_operational_incidents:triggers",
       "sha256": "5aacbd7ddeef10717a2ef5991d3c5f7e0b05cbcefccf5383ee5e2045801066ef"
     },
     {
@@ -839,20 +1099,82 @@
     },
     {
       "identity": "complete-companion-source-geometry",
-      "sha256": "0ea338613002fc13f39f16677730643a8b20fab9185e9e31a57a054352e1b41c"
+      "sha256": "932b2eff716eeeb1f035c567037527454b28f4d9cde3301a99064317fb005327"
     }
   ],
-  "previousContractSha256": "abcb17f72dc0d6da467ef223e3de03f1da7c774fa2bab6cba4d962eaad9ea4e1",
+  "previousContractSha256": "384218910de6290873cd570d8beb893ab8a9755eb53ef32c01849f6e240fef5e",
   "reviewedDelta": {
-    "priorReads": 195,
-    "currentReads": 199,
+    "priorReads": 199,
+    "currentReads": 264,
     "addedReadIdentities": [
-      "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_tenant_exit_export_parts,ue_tenant_exit_programmes:tables",
-      "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_tenant_exit_export_parts,ue_tenant_exit_programmes:functions",
-      "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_tenant_exit_export_parts,ue_tenant_exit_programmes:constraints",
-      "physical:apps/union-eyes/db/auth/enterprise-workflow-guards.ts:ue_tenant_exit_export_parts,ue_tenant_exit_programmes:triggers"
+      "companion:decision-proof-obligations",
+      "companion:proof-recovery-authority",
+      "companion:proof-recovery-storage",
+      "companion:instrument-current-approval",
+      "companion:adopted-critical-instrument",
+      "companion:trusteeship-current-approval",
+      "companion:exit-portability-privacy",
+      "companion:privacy-notice-delivery",
+      "companion:privacy-notice-parent",
+      "companion:privacy-notice-audit",
+      "companion:nar-signing-current",
+      "companion:tenant-exit-current",
+      "companion:institution-exit-lifecycle",
+      "companion:branch-reporting",
+      "companion:sso-provider-current",
+      "companion:sso-session-current",
+      "companion:document-copy-custody",
+      "companion:retention-primary-disposition",
+      "companion:private-author-transition",
+      "companion:private-governance",
+      "companion:privacy-assessment-current",
+      "physical:apps/union-eyes/db/auth/branch-reporting-authority.ts:ue_branch_reporting_snapshots,ue_governance_instrument_versions:tables",
+      "physical:apps/union-eyes/db/auth/branch-reporting-authority.ts:ue_branch_reporting_snapshots,ue_governance_instrument_versions:functions",
+      "physical:apps/union-eyes/db/auth/branch-reporting-authority.ts:ue_branch_reporting_snapshots,ue_governance_instrument_versions:constraints",
+      "physical:apps/union-eyes/db/auth/branch-reporting-authority.ts:ue_branch_reporting_snapshots,ue_governance_instrument_versions:triggers",
+      "physical:apps/union-eyes/db/auth/sso-provider-current-authority.ts:sso_providers:tables",
+      "physical:apps/union-eyes/db/auth/sso-provider-current-authority.ts:sso_providers:functions",
+      "physical:apps/union-eyes/db/auth/sso-provider-current-authority.ts:sso_providers:constraints",
+      "physical:apps/union-eyes/db/auth/sso-provider-current-authority.ts:sso_providers:triggers",
+      "physical:apps/union-eyes/db/auth/instrument-approval-authority.ts:ue_governance_instrument_versions:functions",
+      "physical:apps/union-eyes/db/auth/retention-current-policy-guard.ts:ue_integration_inbound_deliveries,ue_ingestion_reconciliation_items:tables",
+      "physical:apps/union-eyes/db/auth/retention-current-policy-guard.ts:ue_integration_inbound_deliveries,ue_ingestion_reconciliation_items:functions",
+      "physical:apps/union-eyes/db/auth/retention-current-policy-guard.ts:ue_integration_inbound_deliveries,ue_ingestion_reconciliation_items:constraints",
+      "physical:apps/union-eyes/db/auth/retention-current-policy-guard.ts:ue_integration_inbound_deliveries,ue_ingestion_reconciliation_items:triggers",
+      "physical:apps/union-eyes/db/auth/privacy-notice-delivery.ts:ue_operational_incidents:functions",
+      "physical:apps/union-eyes/db/auth/instrument-approval-authority.ts:ue_governance_instrument_versions:tables",
+      "physical:apps/union-eyes/db/auth/private-author-transition.ts:ue_governance_instrument_versions:functions",
+      "physical:apps/union-eyes/db/auth/instrument-approval-authority.ts:ue_governance_instrument_versions:constraints",
+      "physical:apps/union-eyes/db/auth/instrument-approval-authority.ts:ue_governance_instrument_versions:triggers",
+      "physical:apps/union-eyes/db/auth/private-author-transition.ts:ue_governance_instrument_versions:tables",
+      "physical:apps/union-eyes/db/auth/tenant-exit-closure-policy-guard.ts:ue_governance_instrument_versions:functions",
+      "physical:apps/union-eyes/db/auth/private-author-transition.ts:ue_governance_instrument_versions:constraints",
+      "physical:apps/union-eyes/db/auth/private-author-transition.ts:ue_governance_instrument_versions:triggers",
+      "physical:apps/union-eyes/db/auth/retention-decision-fence.ts:ue_legal_holds,ue_governance_instrument_versions,ue_integration_inbound_deliveries,ue_ingestion_reconciliation_items:tables",
+      "physical:apps/union-eyes/db/auth/retention-decision-fence.ts:ue_legal_holds,ue_governance_instrument_versions,ue_integration_inbound_deliveries,ue_ingestion_reconciliation_items:functions",
+      "physical:apps/union-eyes/db/auth/retention-decision-fence.ts:ue_legal_holds,ue_governance_instrument_versions,ue_integration_inbound_deliveries,ue_ingestion_reconciliation_items:constraints",
+      "physical:apps/union-eyes/db/auth/retention-decision-fence.ts:ue_legal_holds,ue_governance_instrument_versions,ue_integration_inbound_deliveries,ue_ingestion_reconciliation_items:triggers",
+      "physical:apps/union-eyes/db/auth/decision-proof-obligation-guards.ts:ue_decision_proof_obligations:tables",
+      "physical:apps/union-eyes/db/auth/decision-proof-obligation-guards.ts:ue_decision_proof_obligations:functions",
+      "physical:apps/union-eyes/db/auth/decision-proof-obligation-guards.ts:ue_decision_proof_obligations:constraints",
+      "physical:apps/union-eyes/db/auth/decision-proof-obligation-guards.ts:ue_decision_proof_obligations:triggers",
+      "physical:apps/union-eyes/db/auth/historical-proof-census-guards.ts:ue_historical_proof_census_state,ue_historical_proof_observations:tables",
+      "physical:apps/union-eyes/db/auth/historical-proof-census-guards.ts:ue_historical_proof_census_state,ue_historical_proof_observations:functions",
+      "physical:apps/union-eyes/db/auth/historical-proof-census-guards.ts:ue_historical_proof_census_state,ue_historical_proof_observations:constraints",
+      "physical:apps/union-eyes/db/auth/historical-proof-census-guards.ts:ue_historical_proof_census_state,ue_historical_proof_observations:triggers",
+      "physical:apps/union-eyes/db/auth/decision-proof-recovery-guards.ts:ue_decision_proof_recovery_requests,ue_decision_proof_recovery_attempts,ue_decision_proof_attempt_events:tables",
+      "physical:apps/union-eyes/db/auth/decision-proof-recovery-guards.ts:ue_decision_proof_recovery_requests,ue_decision_proof_recovery_attempts,ue_decision_proof_attempt_events:functions",
+      "physical:apps/union-eyes/db/auth/decision-proof-recovery-guards.ts:ue_decision_proof_recovery_requests,ue_decision_proof_recovery_attempts,ue_decision_proof_attempt_events:constraints",
+      "physical:apps/union-eyes/db/auth/decision-proof-recovery-guards.ts:ue_decision_proof_recovery_requests,ue_decision_proof_recovery_attempts,ue_decision_proof_attempt_events:triggers",
+      "physical:apps/union-eyes/db/auth/tenant-exit-closure-policy-guard.ts:ue_governance_instrument_versions:tables",
+      "physical:apps/union-eyes/db/auth/tenant-exit-closure-policy-guard.ts:ue_governance_instrument_versions:constraints",
+      "physical:apps/union-eyes/db/auth/tenant-exit-closure-policy-guard.ts:ue_governance_instrument_versions:triggers",
+      "physical:apps/union-eyes/db/auth/privacy-notice-delivery.ts:ue_operational_incidents:tables",
+      "physical:apps/union-eyes/db/auth/privacy-notice-delivery.ts:ue_operational_incidents:constraints",
+      "physical:apps/union-eyes/db/auth/privacy-notice-delivery.ts:ue_operational_incidents:triggers"
     ],
     "replacedReadIdentities": [
+      "companion:case-domain",
       "complete-companion-source-geometry"
     ],
     "removedReadIdentities": [],

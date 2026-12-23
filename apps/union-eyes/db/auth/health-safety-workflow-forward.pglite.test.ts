@@ -6,6 +6,7 @@ import {declareHealthSafetyWorkflowStores} from '../__tests__/health-safety-work
 import {INSTALLER_OWNER_CONTEXT_QUERY,type InstallerOwnerContext} from './installer-owner-context'
 import {compileHealthSafetyWorkflowForwardSql,immutableHealthSafetyCoreReference} from './health-safety-workflow-programme'
 import {healthSafetyWorkflowCurrentFunctions,healthSafetyWorkflowExecutionAttributes,healthSafetyWorkflowFunctionCatalogueQuery,healthSafetyWorkflowTriggerViolations} from './health-safety-workflow-current-contract'
+import {originalHelperProfiles} from './retention-primary-helper-profiles'
 import {currentFunctionViolations} from '../../lib/operations/catalog-admission-core.mjs'
 import {compileCanonicalMembershipGrant} from '../../../../packages/db/src/auth-storage-authority/membership-semantics'
 import {INSTALLER_FUNCTION_OWNER_ROLES} from '../../scripts/bootstrap-v2/execution-roles'
@@ -52,7 +53,7 @@ describe('entire scoped0084 preserving source constructor',()=>{
     try{
      await f.db.exec(raw)
      const rows=(await f.db.query(healthSafetyWorkflowFunctionCatalogueQuery())).rows
-     expect(currentFunctionViolations(await healthSafetyWorkflowCurrentFunctions(),rows)).toEqual([])
+     expect(currentFunctionViolations(originalHelperProfiles(await healthSafetyWorkflowCurrentFunctions()),rows)).toEqual([])
      for(const expected of await healthSafetyWorkflowExecutionAttributes()){
       const actual=rows.find(row=>row.signature===expected.signature)
       expect(actual).toBeTruthy();for(const [key,value] of Object.entries(expected))expect(actual?.[key]).toEqual(value)

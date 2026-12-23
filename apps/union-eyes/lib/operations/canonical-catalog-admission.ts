@@ -184,7 +184,8 @@ export async function inspectCanonicalAuthCatalog(execute: Execute, options: { p
   )
   for (const contract of physicalContracts)
     violations.push(...await physicalGuardViolations(contract, execute))
-  for (const companion of registeredSecurityCompanions())
+  // Relation-scoped companions must be inspected against the same source tables that installed them.
+  for (const companion of registeredSecurityCompanions(current.completeCompanionSource?.tables))
     violations.push(...await companion.inspect(await execute(companion.catalogQuery), {
       functions: current.currentFunctions,
       executionAttributes: current.currentFunctionExecutionAttributes,

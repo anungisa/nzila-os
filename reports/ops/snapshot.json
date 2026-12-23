@@ -1,17 +1,32 @@
 {
   "_meta": {
     "schema_version": "2.0.0",
-    "generated_at": "2026-12-08T13:53:44.217Z",
+    "generated_at": "2026-12-23T06:24:08.902Z",
     "generator": "tooling/scripts/generate-ops-evidence.mjs",
     "freshness_days": 7,
     "window_days": 30,
-    "source_qualification": "GitHub Actions API. Historical or invalid DORA export (2026-08-25T20:47:21.481Z); excluded from current 30-day values. Historical or invalid cost export (2026-08-25T20:47:41.069Z); excluded from current 30-day values."
+    "repository": "anungisa/nzila-os",
+    "input_qualification": {
+      "dora": {
+        "collectedAt": "2026-08-25T20:47:21.481Z",
+        "sourceRepository": null,
+        "accepted": false,
+        "reason": "Input observation is stale; collect a current export."
+      },
+      "cost": {
+        "collectedAt": "2026-08-25T20:47:41.069Z",
+        "sourceRepository": null,
+        "accepted": false,
+        "reason": "Input observation is stale; collect a current export."
+      }
+    },
+    "source_qualification": "GitHub Actions API. Input observation is stale; collect a current export. Input observation is stale; collect a current export."
   },
   "metrics": {
     "deploy_frequency_30d": {
       "value": null,
       "source": "ops/outputs/dora-metrics.json",
-      "source_needed": "Historical or invalid DORA export (2026-08-25T20:47:21.481Z); excluded from current 30-day values."
+      "source_needed": "Input observation is stale; collect a current export."
     },
     "build_success_rate_30d": {
       "value": null,
@@ -26,12 +41,12 @@
     "change_failure_rate_30d": {
       "value": null,
       "source": "ops/outputs/dora-metrics.json",
-      "source_needed": "Historical or invalid DORA export (2026-08-25T20:47:21.481Z); excluded from current 30-day values."
+      "source_needed": "Input observation is stale; collect a current export."
     },
     "mttr_minutes": {
       "value": null,
       "source": "ops/outputs/dora-metrics.json",
-      "source_needed": "Historical or invalid DORA export (2026-08-25T20:47:21.481Z); excluded from current 30-day values."
+      "source_needed": "Input observation is stale; collect a current export."
     },
     "uptime_30d": {
       "value": null,
@@ -61,7 +76,7 @@
     "monthly_infra_cost_estimate": {
       "value": null,
       "source": "ops/outputs/cost-allocation.json",
-      "source_needed": "Historical or invalid cost export (2026-08-25T20:47:41.069Z); excluded from current 30-day values."
+      "source_needed": "Input observation is stale; collect a current export."
     },
     "incidents_last_30d": {
       "value": null,

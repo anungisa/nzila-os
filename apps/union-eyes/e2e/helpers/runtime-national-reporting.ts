@@ -3,7 +3,7 @@
 import {createHash,randomUUID} from 'node:crypto'
 import {existsSync,readFileSync,renameSync,statSync,writeFileSync} from 'node:fs'
 import path from 'node:path'
-import pg from 'pg'
+import {ownedRuntimeOperatorClient} from '../../scripts/runtime/owned-fixture-client'
 import {expect,type APIRequestContext} from '@playwright/test'
 import {z} from 'zod'
 import {ownedRuntimeOperatorUrl,readRuntimeFixtureAuth} from '../../scripts/runtime/fixture-auth'
@@ -22,7 +22,7 @@ export async function prepareRuntimeNationalReporting(){
  const fixtureFile=path.join(directory,'national-reporting-fixture.json');expect(statSync(fixtureFile).mode&0o077).toBe(0)
  const fixtureBytes=readFileSync(fixtureFile),fixture=packetObject(JSON.parse(fixtureBytes.toString()))
  expect(fixture).toMatchObject({schema:plan.schema,candidateSha,datasetSha256:plan.datasetSha256,databaseFingerprint:auth.databaseFingerprint,authorityInstalled:false,branches:plan.branches,nationalOrganizationId:plan.nationalOrganizationId,caseCount:plan.cases.length})
- const db=new pg.Client({connectionString:operator});await db.connect();await db.query('BEGIN READ ONLY')
+ const db=ownedRuntimeOperatorClient();await db.connect();await db.query('BEGIN READ ONLY')
  expect((await db.query("SELECT current_setting('transaction_read_only') AS mode")).rows[0].mode).toBe('on')
  const clients:APIRequestContext[]=[],file=path.join(directory,'served-national-publication.json')
  const api=async(who:keyof typeof A,org:string)=>{const context=await runtimeRequestInOrganization(A[who].userId,org);clients.push(context);return context}

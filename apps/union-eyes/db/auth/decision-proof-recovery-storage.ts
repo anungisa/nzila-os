@@ -1,3 +1,4 @@
+import { EXIT_CATALOGUE_READER, type ExitCatalogueColumns } from './institution-exit-composition'
 import { getTableConfig } from 'drizzle-orm/pg-core'
 import { decisionProofRecoveryRequests, decisionProofRecoveryAttempts, decisionProofAttemptEvents } from '../schema/decision-proof-recovery-schema'
 import { PROOF_RECOVERY_READER, PROOF_RECOVERY_READER_COLUMNS } from './decision-proof-recovery-authority'
@@ -90,7 +91,7 @@ export const PROOF_RECOVERY_STORAGE_CATALOG_QUERY = `SELECT c.relname,pg_get_use
   FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'
   AND c.relname IN ('ue_decision_proof_recovery_requests','ue_decision_proof_recovery_attempts','ue_decision_proof_attempt_events','ue_decision_proof_recovery_inventory') ORDER BY c.relname`
 const sortedAcl = (values: unknown[]) => JSON.stringify(values.map(value=>JSON.stringify(value)).sort())
-export function proofRecoveryStorageViolations(rows: Record<string,unknown>[], context?: SecurityCompanionInspectionContext): string[] {
+export function proofRecoveryStorageViolations(rows: Record<string,unknown>[], context?: SecurityCompanionInspectionContext, exitColumns?: ExitCatalogueColumns): string[] {
   const names=[...PROOF_RECOVERY_TABLES,'ue_decision_proof_recovery_inventory'],failures:string[]=[],policies:CurrentPolicyDescriptor[]=[]
   if(rows.length!==names.length || new Set(rows.map(row=>row.relname)).size!==names.length || rows.some(row=>!names.includes(row.relname as typeof names[number])))
     return ['exact recovery stores and redacted inventory view required']
@@ -107,6 +108,7 @@ export function proofRecoveryStorageViolations(rows: Record<string,unknown>[], c
       ...(table==='ue_decision_proof_attempt_events'?column('union_eyes_system','INSERT',columns):[]),
       ...(table==='ue_decision_proof_recovery_attempts'?column('union_eyes_system','UPDATE',PROOF_RECOVERY_SYSTEM_TRANSITIONS):[]),
       ...(PROOF_RECOVERY_READER_COLUMNS[table]?column(PROOF_RECOVERY_READER,'SELECT',PROOF_RECOVERY_READER_COLUMNS[table]):[]),
+      ...(exitColumns?column(EXIT_CATALOGUE_READER,'SELECT',exitColumns(table)):[]),
     ]
     if(!Array.isArray(row.column_acl)||sortedAcl(row.column_acl)!==sortedAcl(expectedColumns)) failures.push('exact recovery column ACL required: '+table)
     if(view) {

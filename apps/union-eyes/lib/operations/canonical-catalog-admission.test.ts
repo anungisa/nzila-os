@@ -83,9 +83,15 @@ describe('canonical catalog admission', () => {
     // commercial_contracts: the system role has no privilege at all (native matrix asserts 42501 for
     // every statement); the runtime reads exactly four module-admission columns.
     const contracts = canonical.payload.entries.find(entry => entry.table === 'commercial_contracts')!
+    const plan = JSON.parse(readFileSync(path.join(__dirname, '../../../../docs/union-eyes/bootstrap-v2/UE_CANONICAL_SCHEMA_V2_SOURCE_PLAN.json'), 'utf8')) as V2Plan
+    const contractPlan = plan.tables.find(table => table.name === 'commercial_contracts')!
     expect(contracts.system).toEqual([])
     expect(contracts.runtime).not.toContain('SELECT')
     expect(canonical.payload.approvedColumnGrants.filter(grant => grant.table === 'commercial_contracts')).toEqual([
+      // The closed institution-exit custodian reads every column of organization-owned relations to
+      // account for them. It is not a service role and no other grantee may appear here.
+      expect.objectContaining({ role: 'nzila_auth_exit_catalogue_reader', privilege: 'SELECT', grantable: false,
+        columns: contractPlan.columns.map(column => column.name).sort() }),
       expect.objectContaining({ role: 'union_eyes_runtime', privilege: 'SELECT', columns: ['expiration_date', 'id', 'organization_id', 'status'], grantable: false }),
     ])
     // external_data_sync_log: the sync worker reads the thirteen overview fields by exact column grant;

@@ -9,7 +9,7 @@ import {promisify} from 'node:util'
 import {createHash,randomUUID} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import path from 'node:path'
-import pg from 'pg'
+import {ownedRuntimeOperatorClient,ownedRuntimeRestrictedClient} from '../../scripts/runtime/owned-fixture-client'
 import {z} from 'zod'
 import {type APIRequestContext} from '@playwright/test'
 import {runtimeRequestAs} from '../helpers/runtime-auth'
@@ -70,7 +70,7 @@ export async function openEnabledProofFixture(){
  const health=await fetch(origin.origin+'/api/health',{redirect:'manual',cache:'no-store'});assert.equal(health.status,200)
  const healthy=record(await health.json());assert.equal(healthy.ok,true)
  for(const key of ['database','auth','catalogAuthority'])assert.equal(record(record(healthy.checks)[key]).status,'ok')
- const db=new pg.Client({connectionString:operator});await db.connect()
+ const db=ownedRuntimeOperatorClient();await db.connect()
  const clients=new Map<Person,APIRequestContext>(),mandates:string[]=[],rules:string[]=[]
  const rows=async<T=Row>(sql:string,params:unknown[]=[]) => (await db.query(sql,params)).rows as T[]
  const api=async(who:Person)=>{let client=clients.get(who);if(!client){const actor=PEOPLE[who];client=await runtimeRequestAs(actor.userId,actor.orgId,{'x-ue-expected-organization':actor.orgId});clients.set(who,client)}return client}
@@ -89,7 +89,7 @@ export async function openEnabledProofFixture(){
   await db.query('BEGIN READ ONLY');assert.equal((await rows("SELECT current_setting('transaction_read_only') AS mode"))[0].mode,'on')
   for(const[name,key]of Object.entries(applicationTransportKeys)){
    const binding=RUNTIME_LOGIN_BINDINGS.find(value=>value.key===key);assert.ok(binding)
-   const restricted=new pg.Client({connectionString:process.env[name]});await restricted.connect()
+   const restricted=ownedRuntimeRestrictedClient(process.env[name]);await restricted.connect()
    try{
     await restricted.query('BEGIN READ ONLY')
     assert.deepEqual((await restricted.query('SELECT session_user AS name,rolcanlogin,rolsuper,rolbypassrls,rolinherit,rolcreatedb,rolcreaterole,rolreplication FROM pg_roles WHERE rolname=session_user')).rows,

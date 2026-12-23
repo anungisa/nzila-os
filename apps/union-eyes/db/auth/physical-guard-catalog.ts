@@ -1,5 +1,6 @@
 /** Source-owned additive physical protections. No released migration or supplied SQL is executed. */
 import { createHash } from 'node:crypto'
+import { withoutExitSourceFreeze } from './institution-exit-composition'
 import { canonicalAndChains, canonicalDumpExpression } from '../../scripts/bootstrap-v2/catalog-normalization'
 export type Row = Record<string, unknown>
 export type Execute = (sql: string) => Promise<Row[]>
@@ -147,7 +148,7 @@ export function planPhysicalGuards(contract: PhysicalGuardContract, snapshot: Ph
     )
       throw new Error(`Bounded owner and forced RLS required: ${String(row.table_name)}`)
   const statements: string[] = []
-  if (contract.exclusiveTriggers && snapshot.triggers.some(row => !contract.triggers.some(spec =>
+  if (contract.exclusiveTriggers && withoutExitSourceFreeze(snapshot.triggers, 'table_name').some(row => !contract.triggers.some(spec =>
     spec.table_name === row.table_name && spec.name === row.name)))
     throw new Error('Unexpected trigger on exclusively protected current relation')
   for (const fn of contract.functions) {

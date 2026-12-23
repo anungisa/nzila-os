@@ -84,9 +84,15 @@ describe('complete current trigger source projection', () => {
       expect(identities.has(`public.${trigger.table}|${trigger.name}`),trigger.name).toBe(true)
     expect(triggers.filter(trigger=>trigger.schema==='user_management').map(trigger=>`${trigger.table_name}|${trigger.name}`).sort())
       .toEqual([
+        // Institution-exit freeze/closed-scope and SSO session-tag guards extend the auth relations.
+        'org_auth_policies|zz_ue_exit_source_freeze',
+        'organization_users|aa_ue_exit_closed_scope',
         'organization_users|auth_revoke_invites_on_membership_change',
         'organization_users|ue_lock_queued_mail_authority',
+        'organization_users|zz_ue_exit_source_freeze',
+        'user_sessions|aa_ue_exit_closed_scope',
         'user_sessions|ue_lock_queued_mail_authority',
+        'user_sessions|ue_sso_session_tag_immutable',
         'users|auth_revoke_invites_on_user_change',
         'users|ue_lock_queued_mail_authority',
       ])

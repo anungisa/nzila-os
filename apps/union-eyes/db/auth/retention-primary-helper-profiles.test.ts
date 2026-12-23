@@ -4,7 +4,7 @@ import { projectCurrentCompilerSecurity } from '../../../../tooling/scripts/lib/
 import { compileCaseDomainSupportSql } from './case-primary-domain-guards'
 import { DOCUMENT_COPY_CUSTODIAN } from './document-copy-roles'
 import { EXIT_CLOSURE_EXECUTOR } from './institution-exit-roles'
-import { retentionPrimaryHelperProfiles } from './retention-primary-helper-profiles'
+import { originalHelperProfiles, retentionPrimaryHelperProfiles } from './retention-primary-helper-profiles'
 import { RETENTION_PRIMARY_EXECUTOR } from './retention-primary-roles'
 import { SUPPORT_GRANT_OLD_FUNCTIONS, supportGrantProfileCheck } from './support-grant-authority'
 
@@ -67,3 +67,10 @@ it('admits the actual compiled helper and rejects missing, unknown, grantable or
     await db.close()
   }
 }, 60000)
+
+it('recovers exactly the original callers for frozen forward migrations and leaves any undeclared caller visible', () => {
+  const current = retentionPrimaryHelperProfiles(SUPPORT_GRANT_OLD_FUNCTIONS)
+  expect(originalHelperProfiles(current).map(normalized)).toEqual(SUPPORT_GRANT_OLD_FUNCTIONS.map(normalized))
+  const widened = { ...expected(), executeAcl: [...expected().executeAcl, { role: 'undeclared_caller', grantable: false }] }
+  expect(originalHelperProfiles([widened])[0].executeAcl.map(entry => entry.role)).toContain('undeclared_caller')
+})

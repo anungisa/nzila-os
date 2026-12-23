@@ -15,3 +15,12 @@ export function retentionPrimaryHelperProfiles(profiles: readonly CurrentFunctio
     return { ...profile, executeAcl: [...profile.executeAcl, { role: RETENTION_PRIMARY_EXECUTOR, grantable: false },...extra].sort((a,b)=>a.role.localeCompare(b.role)) }
   })
 }
+/** The same profiles as a frozen forward migration must admit them: before any additive closed executor exists. */
+export function originalHelperProfiles(profiles: readonly CurrentFunctionDescriptor[]): CurrentFunctionDescriptor[] {
+  return profiles.map(profile => {
+    if (!names.has(`${profile.schema}.${profile.name}`)) return profile
+    const bare = { ...profile, executeAcl: [] }
+    const additive = new Set(retentionPrimaryHelperProfiles([bare])[0].executeAcl.map(entry => entry.role))
+    return { ...profile, executeAcl: profile.executeAcl.filter(entry => !additive.has(entry.role)) }
+  })
+}

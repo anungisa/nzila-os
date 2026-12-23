@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
-import pg from 'pg'
+import {ownedRuntimeOperatorClient} from '../../scripts/runtime/owned-fixture-client'
 import { expect, test } from '@playwright/test'
 import { runtimeRequestAs } from '../helpers/runtime-auth'
 import { packetObject } from '../helpers/runtime-packet-journey'
@@ -27,7 +27,7 @@ test('Demo09 linked source recipe: revoked routing, tenant substitution, absent 
  const issuer=await runtimeRequestAs(U.executivePrimary.userId,org),coordinator=await runtimeRequestAs(U.officerPrimary.userId,org)
  const member=await runtimeRequestAs(U.memberPrimary.userId,org),swapped=await runtimeRequestAs(U.memberPrimary.userId,UE_TEST_ORGS.secondary.id)
  const counsel=await runtimeRequestAs(U.externalCounsel.userId,U.externalCounsel.orgId)
- const db=new pg.Client({connectionString:operator});await db.connect()
+ const db=ownedRuntimeOperatorClient();await db.connect()
  try{
   await db.query('BEGIN READ ONLY');expect((await db.query("SELECT current_setting('transaction_read_only') AS mode")).rows[0].mode).toBe('on')
   const grant=(await db.query('SELECT principal_user_id,scope,powers,status,revoked_at FROM ue_authority_mandates WHERE organization_id=$1 AND id=$2',[org,source.supervisionId])).rows[0]

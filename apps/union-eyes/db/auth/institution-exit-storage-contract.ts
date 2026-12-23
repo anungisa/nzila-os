@@ -2,6 +2,7 @@
  * from the complete independently bound source context, never the target. */
 import type { CurrentPolicyDescriptor } from '../../../../tooling/scripts/lib/union-eyes-current-security-contract'
 import { completePolicySourceViolations } from '../../../../tooling/scripts/lib/union-eyes-policy-source-contract'
+import { EXIT_CATALOGUE_READER, type ExitCatalogueColumns } from './institution-exit-composition'
 import type { SecurityCompanionInspectionContext } from './security-companions'
 export { compileInstitutionExitStorageSql } from '../../lib/institution-exit/storage-policy'
 export const INSTITUTION_EXIT_STORAGE_SCOPE = [
@@ -31,9 +32,15 @@ const normalize = (values: unknown[]) =>
       })
       .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
   )
+const columnGrants = (values: readonly unknown[]) =>
+  JSON.stringify(values.map((value) => {
+    const row = value as { column?: unknown; acl?: unknown } | null
+    return JSON.stringify([row?.column, row?.acl])
+  }).sort())
 export function institutionExitStorageViolations(
   rows: Record<string, unknown>[],
   context?: SecurityCompanionInspectionContext,
+  exitColumns?: ExitCatalogueColumns,
 ): string[] {
   const failures: string[] = [],
     names = INSTITUTION_EXIT_STORAGE_SCOPE.map((name) => name.slice('public.'.length))
@@ -70,7 +77,8 @@ export function institutionExitStorageViolations(
       !Array.isArray(row.acl) ||
       normalize(row.acl) !== normalize(expected) ||
       !Array.isArray(row.columnAcl) ||
-      row.columnAcl.length !== 0
+      columnGrants(row.columnAcl) !==
+        columnGrants((exitColumns?.(name) ?? []).map((column) => ({ column, acl: `{${EXIT_CATALOGUE_READER}=r/ue_v2_owner}` })))
     )
       failures.push('institution-exit exact requester-only table/column grants differ: ' + name)
     if (!Array.isArray(row.policies) || row.policies.some((p) => !p || typeof p !== 'object'))

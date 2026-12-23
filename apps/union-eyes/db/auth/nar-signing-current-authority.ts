@@ -162,8 +162,8 @@ export function narSigningCurrentAuthorityViolations(rows:Record<string,unknown>
  * Only their reviewed names are admitted here; a new permissive reader/PUBLIC policy cannot hide beside NAR's two policies.
  */
 const knownAuthReaderPolicies:Record<string,readonly string[]>={
- users:['auth_v2_invite_reader_users','auth_v2_org_reader_users','ue_case_domain_reader','ue_mail_reader_users'],
- organization_users:['auth_v2_invite_reader_memberships','auth_v2_org_reader_memberships','ue_case_domain_reader','ue_mail_reader_memberships'],
+ users:['auth_v2_invite_reader_users','auth_v2_org_reader_users','ue_case_domain_reader','ue_deadline_reader_user','ue_mail_reader_users'],
+ organization_users:['auth_v2_invite_reader_memberships','auth_v2_org_reader_memberships','ue_case_domain_reader','ue_deadline_reader_membership','ue_mail_reader_memberships'],
 }
 export function narSigningAuthPolicyViolations(row:Record<string,unknown>):string[]{
  const invalid=['NAR signing auth table/policy authority differs from exact source']

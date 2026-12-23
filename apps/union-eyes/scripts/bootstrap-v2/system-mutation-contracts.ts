@@ -93,6 +93,10 @@ const callers = {
   pilot_contact_verifications: 'app/api/pilot/apply/route.ts',
   pilot_evidence_assessments: 'app/api/pilot/apply/[id]/evidence-assessments/route.ts',
   sso_oidc_attempts: 'lib/sso/oidc-runtime.ts',
+  // Guarded relations proved by runtime-system-authority-fixtures.ts, never by a synthetic row.
+  ue_historical_proof_census_state: 'lib/audit/historical-proof-census.ts',
+  ue_historical_proof_observations: 'lib/audit/historical-proof-census.ts',
+  ue_sso_session_authorizations: 'lib/sso/oidc-runtime.ts',
   workbook_checkout_intents: 'app/api/workbook/checkout/route.ts',
 } as const
 
@@ -180,7 +184,8 @@ export function systemMutationContracts(plan: V2Plan): SystemMutationContract[] 
     const committed = plan.sourceCommitments[`apps/union-eyes/${caller}`]
     if (committed)
       assert.equal(callerDigest, committed, `UE_V2_SYSTEM_MUTATION_CALLER_SOURCE_DRIFT:${caller}`)
-    const selector = rule.table === 'external_data_sync_log' ? 'sync_id' : 'id'
+    const selectors: Record<string, string> = { external_data_sync_log: 'sync_id', ue_sso_session_authorizations: 'session_id' }
+    const selector = selectors[rule.table] ?? 'id'
     assert(table.columns.some((column) => column.name === selector))
     // Returning shapes are SQL component projections, not proof that every caller was invoked.
     const insertReturning = rule.systemPrivileges.includes('SELECT') ? ['*'] : []
@@ -206,6 +211,8 @@ export function systemMutationContracts(plan: V2Plan): SystemMutationContract[] 
       pilot_evidence_assessments: ['superseded_at', '2026-10-13T12:00:00.000Z'],
       rbac_audit_log: ['review_notes', 'synthetic-system-update'],
       sso_oidc_attempts: ['claimed_at', '2026-10-13T12:00:00.000Z'],
+      ue_historical_proof_census_state: ['lease_id', 'exact-live-lease-only'],
+      ue_sso_session_authorizations: ['revoked_at', 'exact-statement-time-only'],
     }
     const updateColumn =
       updateColumns[rule.table] ??

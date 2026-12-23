@@ -1,4 +1,5 @@
 import { DECISION_PROOF_OBLIGATION_COLUMNS as columns, DECISION_PROOF_OBLIGATION_TABLE as table } from '../rls-storage-authority/decision-proof-obligations'
+import { EXIT_CATALOGUE_READER, EXIT_CLOSURE_EXECUTOR, EXIT_CLOSURE_PROOF_CENSUS_COLUMNS, type ExitCatalogueColumns } from './institution-exit-composition'
 import { compileBusinessSessionPolicy } from './business-session-policy'
 import { PROOF_RECOVERY_ORIGINAL_METADATA_COLUMNS, PROOF_RECOVERY_ORIGINAL_SYSTEM_COLUMNS } from './decision-proof-recovery-storage'
 import { PROOF_RECOVERY_READER, PROOF_RECOVERY_READER_COLUMNS } from './decision-proof-recovery-authority'
@@ -42,7 +43,7 @@ export const DECISION_PROOF_OBLIGATION_CATALOG_QUERY = `SELECT
   FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
   WHERE n.nspname='public' AND c.relname='${table}' AND c.relkind='r'`
 
-export function decisionProofObligationStorageViolations(rows: Record<string, unknown>[], recovery = false): string[] {
+export function decisionProofObligationStorageViolations(rows: Record<string, unknown>[], recovery = false, exitColumns?: ExitCatalogueColumns): string[] {
   const row = rows[0]
   if (rows.length !== 1 || row.owner !== 'ue_v2_owner' || row.forced !== true)
     return ['Bounded decision proof store and forced RLS required']
@@ -56,6 +57,10 @@ export function decisionProofObligationStorageViolations(rows: Record<string, un
       ...grant('union_eyes_runtime', 'SELECT', PROOF_RECOVERY_ORIGINAL_METADATA_COLUMNS),
       ...grant('union_eyes_system', 'SELECT', PROOF_RECOVERY_ORIGINAL_SYSTEM_COLUMNS),
       ...grant(PROOF_RECOVERY_READER, 'SELECT', PROOF_RECOVERY_READER_COLUMNS[table]),
+    ] : []),
+    ...(exitColumns ? [
+      ...grant(EXIT_CATALOGUE_READER, 'SELECT', exitColumns(table)),
+      ...grant(EXIT_CLOSURE_EXECUTOR, 'SELECT', EXIT_CLOSURE_PROOF_CENSUS_COLUMNS),
     ] : []),
   ]
   const sorted = (values: unknown[]) => values.map(value => JSON.stringify(value)).sort()
