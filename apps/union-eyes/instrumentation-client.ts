@@ -3,6 +3,7 @@
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
 
 import * as Sentry from "@sentry/nextjs";
+import { withoutPrivateReportValues } from "@/lib/observability-privacy";
 const clientDsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 const sentryEnabled = process.env.NEXT_PUBLIC_SENTRY_ENABLED !== 'false';
 const allowSentryOnDemoHosts = process.env.NEXT_PUBLIC_SENTRY_ENABLE_ON_DEMO === 'true';
@@ -34,6 +35,8 @@ if (clientDsn && sentryEnabled && (!isDemoLikeHost || allowSentryOnDemoHosts)) {
     // Enable sending user PII (Personally Identifiable Information)
     // https://docs.sentry.io/platforms/javascript/guides/nextjs/configuration/options/#sendDefaultPii
     sendDefaultPii: process.env.NODE_ENV !== 'production',
+    beforeSend: withoutPrivateReportValues,
+    beforeSendLog: withoutPrivateReportValues,
   });
 }
 

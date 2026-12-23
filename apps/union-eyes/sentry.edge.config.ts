@@ -4,6 +4,7 @@
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
 
 import * as Sentry from "@sentry/nextjs";
+import { withoutPrivateReportValues } from "@/lib/observability-privacy";
 
 // Only initialise Sentry when the DSN is explicitly provided via env var.
 // The build currently disables withSentryConfig, so hard-coding a DSN here
@@ -16,5 +17,7 @@ if (process.env.SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN) {
     tracesSampleRate: isProduction ? 0.1 : 1,
     enableLogs: true,
     sendDefaultPii: !isProduction,
+    beforeSend: withoutPrivateReportValues,
+    beforeSendLog: withoutPrivateReportValues,
   });
 }

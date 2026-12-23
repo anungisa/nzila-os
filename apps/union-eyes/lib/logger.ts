@@ -11,6 +11,8 @@
  * Note: Sentry is imported lazily to prevent bundling during build phase
  */
 
+import { withoutPrivateValues } from './observability-privacy';
+
 // Lazy-load Sentry to avoid bundling during Next.js build phase
 let Sentry: typeof import('@sentry/nextjs') | null = null;
 let sentryLoaderOverride: (() => Promise<typeof import('@sentry/nextjs') | null>) | null = null;
@@ -163,8 +165,8 @@ class Logger {
   private log(level: LogLevel, message: string, context?: LogContext): void {
     const entry: LogEntry = {
       level,
-      message,
-      context: context ? this.redactSensitiveData(context) : undefined,
+      message: withoutPrivateValues(message) as string,
+      context: context ? withoutPrivateValues(this.redactSensitiveData(context)) as LogContext : undefined,
       timestamp: new Date().toISOString(),
       correlationId: this.correlationId,
     };
@@ -193,7 +195,7 @@ class Logger {
       getSentry().then(S => {
         if (!S) return;
         if (level === 'error') {
-          S.captureException(new Error(message), {
+          S.captureException(new Error(entry.message), {
             level: 'error',
             extra: entry.context,
             tags: {
@@ -201,7 +203,7 @@ class Logger {
             },
           });
         } else if (level === 'warn') {
-          S.captureMessage(message, {
+          S.captureMessage(entry.message, {
             level: 'warning',
             extra: entry.context,
             tags: {
@@ -298,7 +300,7 @@ class Logger {
       getSentry().then(S => {
         if (!S) return;
         S.captureException(effectiveError, {
-          extra: effectiveContext,
+          extra: effectiveContext ? withoutPrivateValues(this.redactSensitiveData(effectiveContext)) as LogContext : undefined,
           tags: {
             correlationId: this.correlationId,
           },
