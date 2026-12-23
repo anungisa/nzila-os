@@ -5,10 +5,12 @@ import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { defaultLocale, locales } from '@/i18n/config';
 import { localeOfPath, postJson, UNEXPECTED_MESSAGE } from './auth-client';
+import { useHydrated } from '@/lib/client/use-hydrated';
 
 export function SignupForm() {
   const router = useRouter();
   const pathname = usePathname();
+  const hydrated = useHydrated();
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
@@ -47,7 +49,8 @@ export function SignupForm() {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} data-hydrated={hydrated ? 'true' : 'false'}>
+        <fieldset disabled={!hydrated} className="space-y-4">
         {error && (
           <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-red-700">
             {error}
@@ -127,7 +130,7 @@ export function SignupForm() {
         >
           {loading ? 'Creating account…' : 'Create account'}
         </button>
-      </form>
+      </fieldset></form>
 
       <p className="text-center text-sm text-gray-500">
         Already have an account?{' '}

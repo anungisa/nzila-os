@@ -32,7 +32,20 @@ export async function invitationAuthoritySnapshot(email:string){
  assert.ok(snapshot,'ACTUAL_INVITATION_AUTHORITY_SNAPSHOT_REQUIRED');return snapshot
 }
 
+/** Every page request holds a 30-second organization binding and closes it when it answers. Let the ones a page the
+ * journey has left behind finish, so the comparison below sees only what the refused request did. Sign-in sessions are untouched. */
+async function pageRequestsSettled(email:string){
+ for(let attempt=0;attempt<60;attempt++){
+  const [open]=await queryOwnedRuntime<{count:number}>(`SELECT count(*)::int AS count FROM user_management.user_sessions s
+   JOIN user_management.users u ON u.user_id=s.user_id WHERE lower(u.email)=$1 AND s.is_active AND s.device_info->>'purpose'='business-org-binding'`,[email.toLowerCase()])
+  if(open.count===0)return
+  await new Promise(resolve=>setTimeout(resolve,250))
+ }
+ assert.fail('PAGE_REQUESTS_DID_NOT_SETTLE')
+}
+
 export async function refuseInvalidInvitation(context:APIRequestContext,email:string,data:{token:string|undefined;firstName?:string;lastName?:string}){
+ await pageRequestsSettled(email)
  const before=await invitationAuthoritySnapshot(email)
  const response=await context.post('/api/auth/invite/accept',{data})
  assert.equal(response.status(),400,'INVALID_INVITATION_MUST_RETURN_BUSINESS_REFUSAL')

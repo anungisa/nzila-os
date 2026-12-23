@@ -67,6 +67,7 @@ for(const locale of ['en-CA','fr-CA'] as const)test(`invitation forms to first s
   expect(rows).toEqual([{member_id:acceptance.user.id,organization_id:org,title}])
   const memberships=await queryOwnedRuntime('SELECT organization_id::text FROM user_management.organization_users WHERE user_id=$1 AND is_active',[acceptance.user.id]);expect(memberships).toEqual([{organization_id:org}])
   await memberPage.goto(`/${locale}/dashboard/claims/${caseId}`);await expect(memberPage.getByRole('heading',{level:1})).toBeVisible()
+  await memberPage.close()
   const replay=await refuseInvalidInvitation(guest.request,email,{token:invitationToken,firstName:'Replay'})
   const outsider=await runtimeRequestAs(U.memberSecondary.userId,UE_TEST_ORGS.secondary.id)
   try{expect((await outsider.get(`/api/cases/${caseId}`)).status()).toBe(404)}finally{await outsider.dispose()}

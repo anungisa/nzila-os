@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { apiErrorMessageFor, isRecord } from '@/lib/client/api-envelope';
 import { invitationCopy, invitationLocale, frenchInvitationErrors, type InvitationLocale } from './invitation-copy';
+import { useHydrated } from '@/lib/client/use-hydrated';
 
 export default function InviteAcceptPage() {
   const router = useRouter();
@@ -33,6 +34,7 @@ export default function InviteAcceptPage() {
     document.cookie = `NEXT_LOCALE=${value}; Path=/; Max-Age=31536000; SameSite=Lax${window.location.protocol === 'https:' ? '; Secure' : ''}`;
   }
 
+  const hydrated = useHydrated();
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -109,7 +111,8 @@ export default function InviteAcceptPage() {
           </div>
         )}
 
-        <form onSubmit={submit} className="space-y-4">
+        <form onSubmit={submit} data-hydrated={hydrated ? 'true' : 'false'}>
+        <fieldset disabled={!hydrated} className="space-y-4">
           {challengeToken ? <div className="space-y-3">
             <label className="block" htmlFor="invite-mfa-code">{useRecovery ? t.recovery : t.authenticator}</label>
             <input id="invite-mfa-code" value={code} onChange={event => setCode(event.target.value)} autoComplete="one-time-code" required className="w-full rounded border p-2" />
@@ -156,7 +159,7 @@ export default function InviteAcceptPage() {
           >
             {loading ? t.working : challengeToken ? t.verify : t.accept}
           </button>
-        </form>
+        </fieldset></form>
       </div>
     </main>
   );

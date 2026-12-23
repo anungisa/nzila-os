@@ -17,6 +17,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Mail, CheckCircle2, AlertCircle } from 'lucide-react';
 import { logger } from '@/lib/logger';
 import { TurnstileWidget, isTurnstileConfigured } from '@/components/icra/TurnstileWidget';
+import { useHydrated } from '@/lib/client/use-hydrated';
 
 interface FormData {
   firstName: string;
@@ -38,6 +39,7 @@ export function ContactForm() {
     inquiryType: '',
     message: '',
   });
+  const hydrated = useHydrated();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error'>('idle');
   // When a Turnstile site key is configured the server requires a token; an unconfigured environment reports an empty one.
@@ -105,7 +107,8 @@ export function ContactForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} data-hydrated={hydrated ? 'true' : 'false'}>
+        <fieldset disabled={!hydrated} className="space-y-6">
       {submitStatus === 'error' && (
         <div className="flex items-center gap-2 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
           <AlertCircle className="h-5 w-5 shrink-0" />
@@ -236,6 +239,6 @@ export function ContactForm() {
         <Link href="/legal/privacy" className="underline hover:text-slate-700">Privacy Policy</Link>.
         We&apos;ll never share your information with third parties.
       </p>
-    </form>
+    </fieldset></form>
   );
 }
