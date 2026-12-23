@@ -1,0 +1,40 @@
+name: Preserve verified UE source pair ba834dd2
+on:
+  push:
+    branches: ['chore/ue-s2-artifact-transfer-ba834dd2']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  preserve:
+    if: github.repository == 'anungisa/nzila-os' && github.actor == 'anungisa'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ba834dd29742685b9a05b50615a2648da9cbcb4c
+          sparse-checkout: |
+            apps/union-eyes/lib/operations
+            docs/union-eyes/bootstrap-v2
+      - name: Retrieve the pinned Actions output
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/anungisa/nzila-os/actions/artifacts/17626703437/zip > "$RUNNER_TEMP/source.zip"
+          echo "08b7067f7e6f19953973d3b8cb404f1a26c063b99b33bd33c685e140b36f2e91  $RUNNER_TEMP/source.zip" | sha256sum -c -
+      - name: Preserve only the verified plan and catalog on a separate new ref
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = ba834dd29742685b9a05b50615a2648da9cbcb4c
+          test "$(git rev-parse HEAD^{tree})" = 77e0190d44f64271d3ee55075c755b3d6f60a7a3
+          for p in apps/union-eyes/lib/operations/catalog-v2-decisions.json docs/union-eyes/bootstrap-v2/UE_CANONICAL_SCHEMA_V2_SOURCE_PLAN.json; do
+            unzip -p "$RUNNER_TEMP/source.zip" "files/$p" > "$p"
+            git add -- "$p"
+          done
+          test "$(git rev-parse :apps/union-eyes/lib/operations/catalog-v2-decisions.json)" = 19495bf1061d842c07663d5857d9fd688162155c
+          test "$(git rev-parse :docs/union-eyes/bootstrap-v2/UE_CANONICAL_SCHEMA_V2_SOURCE_PLAN.json)" = d9104e9fd4bd506ae592a870f72edbd619ce923e
+          test "$(git diff --cached --name-only | wc -l)" = 2
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "chore(union-eyes): preserve verified generated source pair from run 51248425809"
+          git push origin HEAD:refs/heads/preservation/ue-s2-generated-ba834dd2
