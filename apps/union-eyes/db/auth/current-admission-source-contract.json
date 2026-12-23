@@ -630,10 +630,10 @@
       "user_management.user_sessions",
       "user_management.users"
     ],
-    "programmesSha256": "167877a74f54a90b702785145cae90c7f5b4bef59f5b1fa9455d9879338b4e77",
-    "sourceSha256": "42a6291ec9d1217f0d162e2c06670885b7d474f69c559596cdb59463c7a24ffd",
+    "programmesSha256": "63d4a774edb263443e6fc3c91684dce2e63ecbf0e8931c2ae8a35ee80202357c",
+    "sourceSha256": "a2ae2ba90ae9deb09d19a8935db0767410d2289cae56efa854a5fc64499b58f8",
     "schemaTypesSha256": "0740bb768056f786a09802a0bddcc29a5aff91cd88f8083f42b720cdc31fab4c",
-    "physicalSourceSha256": "2de08605330a3bfcee9fab3b7116eac7113ca99817b4e14a7931a77aa2ad9e0a"
+    "physicalSourceSha256": "99e0773de9cf9de106d16e6928adae9db401c9a6cdc3f82683b252d3f636dcfc"
   },
   "scope": {
     "tables": [
@@ -1393,6 +1393,7 @@
       "public.ue_exit_closure_policy_guard()",
       "public.ue_exit_complete_institution_closure(uuid,uuid,uuid,uuid)",
       "public.ue_exit_document_material(uuid,uuid,uuid,text,uuid)",
+      "public.ue_exit_grievance_in_scope(uuid)",
       "public.ue_exit_lifecycle_audit()",
       "public.ue_exit_lifecycle_guard()",
       "public.ue_exit_portability_kernel_link()",
@@ -237947,6 +237948,19 @@
     },
     {
       "kind": "function",
+      "id": "ue_exit_grievance_in_scope(uuid)",
+      "definition": {
+        "acl": "{nzila_auth_exit_catalogue_reader=X/nzila_auth_exit_catalogue_reader}",
+        "owner": "nzila_auth_exit_catalogue_reader",
+        "config": [
+          "search_path=pg_catalog"
+        ],
+        "definer": true,
+        "definition": "CREATE OR REPLACE FUNCTION public.ue_exit_grievance_in_scope(target_grievance uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n RETURN EXISTS(SELECT 1 FROM public.grievances parent WHERE parent.id=target_grievance AND parent.organization_id=NULLIF(current_setting('ue.exit_catalogue_org',true),'')::uuid);\nEND;$function$\n"
+      }
+    },
+    {
+      "kind": "function",
       "id": "ue_exit_lifecycle_audit()",
       "definition": {
         "acl": "{ue_v2_owner=X/ue_v2_owner}",
@@ -285761,7 +285775,7 @@
         "roles": [
           "nzila_auth_exit_catalogue_reader"
         ],
-        "using": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['grievance_deadlines'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM grievances exit_parent_0\n  WHERE ((exit_parent_0.id = grievance_deadlines.grievance_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
+        "using": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['grievance_deadlines'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR ue_exit_grievance_in_scope(grievance_id)))",
         "command": "SELECT",
         "permissive": "PERMISSIVE"
       }
@@ -379000,6 +379014,18 @@
           ]
         },
         {
+          "table_name": "employer_reports",
+          "polname": "ue_exit_catalogue_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['employer_reports'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM employers exit_parent_0\n  WHERE ((exit_parent_0.id = employer_reports.employer_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_exit_catalogue_reader"
+          ]
+        },
+        {
           "table_name": "auth_user",
           "polname": "ue_framework_admin",
           "polcmd": "*",
@@ -390100,18 +390126,6 @@
           ]
         },
         {
-          "table_name": "ue_authority_events",
-          "polname": "ue_private_governance_event_reader",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "(((organization_id)::text = NULLIF(current_setting('ue.private_governance_org'::text, true), ''::text)) AND ((id)::text = NULLIF(current_setting('ue.private_governance_event'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_org_authority_reader"
-          ]
-        },
-        {
           "table_name": "integration_webhooks",
           "polname": "ue_v2_select",
           "polcmd": "r",
@@ -390577,6 +390591,18 @@
           "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
           "roles": [
             "union_eyes_runtime"
+          ]
+        },
+        {
+          "table_name": "ue_authority_events",
+          "polname": "ue_private_governance_event_reader",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "(((organization_id)::text = NULLIF(current_setting('ue.private_governance_org'::text, true), ''::text)) AND ((id)::text = NULLIF(current_setting('ue.private_governance_event'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_org_authority_reader"
           ]
         },
         {
@@ -402448,12 +402474,12 @@
           ]
         },
         {
-          "table_name": "claim_deadlines",
+          "table_name": "chargeback_statements",
           "polname": "ue_exit_catalogue_scope",
           "polcmd": "r",
           "polpermissive": true,
           "public_role": false,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['claim_deadlines'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['chargeback_statements'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -402604,12 +402630,12 @@
           ]
         },
         {
-          "table_name": "chargeback_statements",
+          "table_name": "chart_of_accounts",
           "polname": "ue_exit_catalogue_scope",
           "polcmd": "r",
           "polpermissive": true,
           "public_role": false,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['chargeback_statements'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['chart_of_accounts'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -402841,6 +402867,18 @@
           "with_check": null,
           "roles": [
             "nzila_auth_org_authority_reader"
+          ]
+        },
+        {
+          "table_name": "chat_messages",
+          "polname": "ue_exit_catalogue_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['chat_messages'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM chat_sessions exit_parent_0\n  WHERE ((exit_parent_0.id = chat_messages.session_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_exit_catalogue_reader"
           ]
         },
         {
@@ -403420,12 +403458,12 @@
           ]
         },
         {
-          "table_name": "chart_of_accounts",
+          "table_name": "claim_deadlines",
           "polname": "ue_exit_catalogue_scope",
           "polcmd": "r",
           "polpermissive": true,
           "public_role": false,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['chart_of_accounts'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['claim_deadlines'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -403504,15 +403542,15 @@
           ]
         },
         {
-          "table_name": "chat_messages",
-          "polname": "ue_exit_catalogue_scope",
+          "table_name": "joint_hs_committees",
+          "polname": "ue_hs_context_committee_metadata",
           "polcmd": "r",
           "polpermissive": true,
           "public_role": false,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['chat_messages'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM chat_sessions exit_parent_0\n  WHERE ((exit_parent_0.id = chat_messages.session_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
+          "qual": "(((organization_id)::text = NULLIF(current_setting('ue.hscommittee.org'::text, true), ''::text)) AND ((NULLIF(current_setting('ue.hscommittee.id'::text, true), ''::text) IS NULL) OR ((id)::text = current_setting('ue.hscommittee.id'::text, true))))",
           "with_check": null,
           "roles": [
-            "nzila_auth_exit_catalogue_reader"
+            "nzila_auth_org_authority_reader"
           ]
         },
         {
@@ -403720,6 +403758,18 @@
           ]
         },
         {
+          "table_name": "ue_hs_intake_followups",
+          "polname": "ue_hs_followup_completion_reader",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "(((organization_id)::text = NULLIF(current_setting('ue.hsworkflow.org'::text, true), ''::text)) AND ((incident_id)::text = NULLIF(current_setting('ue.hsworkflow.incident'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_org_authority_reader"
+          ]
+        },
+        {
           "table_name": "claim_status_transitions",
           "polname": "ue_exit_catalogue_scope",
           "polcmd": "r",
@@ -403825,18 +403875,6 @@
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
-          ]
-        },
-        {
-          "table_name": "joint_hs_committees",
-          "polname": "ue_hs_context_committee_metadata",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "(((organization_id)::text = NULLIF(current_setting('ue.hscommittee.org'::text, true), ''::text)) AND ((NULLIF(current_setting('ue.hscommittee.id'::text, true), ''::text) IS NULL) OR ((id)::text = current_setting('ue.hscommittee.id'::text, true))))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_org_authority_reader"
           ]
         },
         {
@@ -404149,18 +404187,6 @@
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
-          ]
-        },
-        {
-          "table_name": "ue_hs_intake_followups",
-          "polname": "ue_hs_followup_completion_reader",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "(((organization_id)::text = NULLIF(current_setting('ue.hsworkflow.org'::text, true), ''::text)) AND ((incident_id)::text = NULLIF(current_setting('ue.hsworkflow.incident'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_org_authority_reader"
           ]
         },
         {
@@ -404668,6 +404694,18 @@
           ]
         },
         {
+          "table_name": "employer_execution_profiles",
+          "polname": "ue_exit_catalogue_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['employer_execution_profiles'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_exit_catalogue_reader"
+          ]
+        },
+        {
           "table_name": "duplicate_group_members",
           "polname": "ue_exit_catalogue_scope",
           "polcmd": "r",
@@ -404746,18 +404784,6 @@
           "polpermissive": true,
           "public_role": false,
           "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['employer_execution_evidence_links'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_exit_catalogue_reader"
-          ]
-        },
-        {
-          "table_name": "employer_execution_profiles",
-          "polname": "ue_exit_catalogue_scope",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['employer_execution_profiles'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -404860,30 +404886,6 @@
           ]
         },
         {
-          "table_name": "employer_reports",
-          "polname": "ue_exit_catalogue_scope",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['employer_reports'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM employers exit_parent_0\n  WHERE ((exit_parent_0.id = employer_reports.employer_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_exit_catalogue_reader"
-          ]
-        },
-        {
-          "table_name": "equity_purpose_consents",
-          "polname": "ue_exit_catalogue_scope",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['equity_purpose_consents'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_exit_catalogue_reader"
-          ]
-        },
-        {
           "table_name": "employer_responses",
           "polname": "ue_exit_catalogue_scope",
           "polcmd": "r",
@@ -404974,6 +404976,18 @@
           "polpermissive": true,
           "public_role": false,
           "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['equity_disclosure_grants'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_exit_catalogue_reader"
+          ]
+        },
+        {
+          "table_name": "equity_purpose_consents",
+          "polname": "ue_exit_catalogue_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['equity_purpose_consents'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -405513,7 +405527,7 @@
           "polcmd": "r",
           "polpermissive": true,
           "public_role": false,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['grievance_deadlines'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM grievances exit_parent_0\n  WHERE ((exit_parent_0.id = grievance_deadlines.grievance_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['grievance_deadlines'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR ue_exit_grievance_in_scope(grievance_id)))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -406396,30 +406410,6 @@
           ]
         },
         {
-          "table_name": "message_threads",
-          "polname": "ue_exit_catalogue_scope",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['message_notifications'::text, 'message_participants'::text, 'message_read_receipts'::text, 'message_threads'::text, 'messages'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_exit_catalogue_reader"
-          ]
-        },
-        {
-          "table_name": "messages",
-          "polname": "ue_exit_catalogue_scope",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['message_notifications'::text, 'message_read_receipts'::text, 'messages'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM message_threads exit_parent_0\n  WHERE ((exit_parent_0.id = messages.thread_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_exit_catalogue_reader"
-          ]
-        },
-        {
           "table_name": "message_participants",
           "polname": "ue_exit_catalogue_scope",
           "polcmd": "r",
@@ -406498,6 +406488,30 @@
           "polpermissive": true,
           "public_role": false,
           "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['message_thread_reads'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_exit_catalogue_reader"
+          ]
+        },
+        {
+          "table_name": "message_threads",
+          "polname": "ue_exit_catalogue_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['message_notifications'::text, 'message_participants'::text, 'message_read_receipts'::text, 'message_threads'::text, 'messages'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_exit_catalogue_reader"
+          ]
+        },
+        {
+          "table_name": "messages",
+          "polname": "ue_exit_catalogue_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['message_notifications'::text, 'message_read_receipts'::text, 'messages'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM message_threads exit_parent_0\n  WHERE ((exit_parent_0.id = messages.thread_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -406612,12 +406626,12 @@
           ]
         },
         {
-          "table_name": "notification_bounces",
+          "table_name": "notification_history",
           "polname": "ue_exit_catalogue_scope",
           "polcmd": "r",
           "polpermissive": true,
           "public_role": false,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['notification_bounces'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['notification_history'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -406708,24 +406722,12 @@
           ]
         },
         {
-          "table_name": "ticket_comments",
+          "table_name": "notification_bounces",
           "polname": "ue_exit_catalogue_scope",
           "polcmd": "r",
           "polpermissive": true,
           "public_role": false,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['ticket_comments'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM support_tickets exit_parent_0\n  WHERE ((exit_parent_0.id = ticket_comments.ticket_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_exit_catalogue_reader"
-          ]
-        },
-        {
-          "table_name": "ticket_history",
-          "polname": "ue_exit_catalogue_scope",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['ticket_history'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM support_tickets exit_parent_0\n  WHERE ((exit_parent_0.id = ticket_history.ticket_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['notification_bounces'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -406738,18 +406740,6 @@
           "polpermissive": true,
           "public_role": false,
           "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['notification_delivery_log'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_exit_catalogue_reader"
-          ]
-        },
-        {
-          "table_name": "notification_history",
-          "polname": "ue_exit_catalogue_scope",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['notification_history'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -406822,18 +406812,6 @@
           "polpermissive": true,
           "public_role": false,
           "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['org_configurations'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_exit_catalogue_reader"
-          ]
-        },
-        {
-          "table_name": "voting_notifications",
-          "polname": "ue_exit_catalogue_scope",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['voting_notifications'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM voting_sessions exit_parent_0\n  WHERE ((exit_parent_0.id = voting_notifications.session_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -406930,18 +406908,6 @@
           "polpermissive": true,
           "public_role": false,
           "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['organization_users'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_exit_catalogue_reader"
-          ]
-        },
-        {
-          "table_name": "voting_options",
-          "polname": "ue_exit_catalogue_scope",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['voting_options'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM voting_sessions exit_parent_0\n  WHERE ((exit_parent_0.id = voting_options.session_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -408616,6 +408582,30 @@
           ]
         },
         {
+          "table_name": "ticket_comments",
+          "polname": "ue_exit_catalogue_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['ticket_comments'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM support_tickets exit_parent_0\n  WHERE ((exit_parent_0.id = ticket_comments.ticket_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_exit_catalogue_reader"
+          ]
+        },
+        {
+          "table_name": "ticket_history",
+          "polname": "ue_exit_catalogue_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['ticket_history'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM support_tickets exit_parent_0\n  WHERE ((exit_parent_0.id = ticket_history.ticket_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_exit_catalogue_reader"
+          ]
+        },
+        {
           "table_name": "training_courses",
           "polname": "ue_exit_catalogue_scope",
           "polcmd": "r",
@@ -409678,6 +409668,30 @@
           "polpermissive": true,
           "public_role": false,
           "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['voting_audit_log'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM voting_sessions exit_parent_0\n  WHERE ((exit_parent_0.id = voting_audit_log.session_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_exit_catalogue_reader"
+          ]
+        },
+        {
+          "table_name": "voting_notifications",
+          "polname": "ue_exit_catalogue_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['voting_notifications'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM voting_sessions exit_parent_0\n  WHERE ((exit_parent_0.id = voting_notifications.session_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_exit_catalogue_reader"
+          ]
+        },
+        {
+          "table_name": "voting_options",
+          "polname": "ue_exit_catalogue_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['voting_options'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM voting_sessions exit_parent_0\n  WHERE ((exit_parent_0.id = voting_options.session_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -411784,6 +411798,18 @@
           ]
         },
         {
+          "table_name": "ue_governance_instrument_versions",
+          "polname": "ue_inbound_expiry_policy",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (instrument_kind = 'policy'::text) AND (instrument_key = ANY (ARRAY['retention'::text, 'retention-execution-plan'::text])) AND (approved_at IS NOT NULL))",
+          "with_check": null,
+          "roles": [
+            "ue_inbound_expiry_owner"
+          ]
+        },
+        {
           "table_name": "grievance_procedure_bindings",
           "polname": "ue_packet_source_read_grievance_procedure_bindings",
           "polcmd": "r",
@@ -412240,6 +412266,30 @@
           ]
         },
         {
+          "table_name": "ue_governance_instrument_versions",
+          "polname": "ue_inbound_expiry_due",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((current_setting('ue.inbound_expiry_due'::text, true) = 'on'::text) AND (instrument_kind = 'policy'::text) AND (instrument_key = 'retention-execution-plan'::text) AND (approved_at IS NOT NULL))",
+          "with_check": null,
+          "roles": [
+            "ue_inbound_expiry_owner"
+          ]
+        },
+        {
+          "table_name": "ue_authority_approval_requests",
+          "polname": "ue_inbound_expiry_plan_requests",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (subject_type = 'instrument_version'::text) AND (EXISTS ( SELECT 1\n   FROM ue_governance_instrument_versions v\n  WHERE ((v.organization_id = ue_authority_approval_requests.organization_id) AND (v.id = ue_authority_approval_requests.subject_id) AND (v.approval_request_id = ue_authority_approval_requests.id) AND (v.instrument_kind = 'policy'::text) AND (v.instrument_key = 'retention-execution-plan'::text) AND (v.approved_at IS NOT NULL)))))",
+          "with_check": null,
+          "roles": [
+            "ue_inbound_expiry_owner"
+          ]
+        },
+        {
           "table_name": "ue_authority_requests",
           "polname": "ue_packet_recipient_code_own_list",
           "polcmd": "r",
@@ -412325,18 +412375,6 @@
           ]
         },
         {
-          "table_name": "external_matter_access_grants",
-          "polname": "ue_external_reader",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "((organization_id)::text = NULLIF(current_setting('ue.external_read_org'::text, true), ''::text))",
-          "with_check": null,
-          "roles": [
-            "ue_external_read_reader"
-          ]
-        },
-        {
           "table_name": "audit_logs",
           "polname": "ue_canonical_audit_chain_head_reader",
           "polcmd": "r",
@@ -412346,42 +412384,6 @@
           "with_check": null,
           "roles": [
             "nzila_auth_org_authority_reader"
-          ]
-        },
-        {
-          "table_name": "ue_governance_instrument_versions",
-          "polname": "ue_inbound_expiry_policy",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (instrument_kind = 'policy'::text) AND (instrument_key = ANY (ARRAY['retention'::text, 'retention-execution-plan'::text])) AND (approved_at IS NOT NULL))",
-          "with_check": null,
-          "roles": [
-            "ue_inbound_expiry_owner"
-          ]
-        },
-        {
-          "table_name": "ue_governance_instrument_versions",
-          "polname": "ue_inbound_expiry_due",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "((current_setting('ue.inbound_expiry_due'::text, true) = 'on'::text) AND (instrument_kind = 'policy'::text) AND (instrument_key = 'retention-execution-plan'::text) AND (approved_at IS NOT NULL))",
-          "with_check": null,
-          "roles": [
-            "ue_inbound_expiry_owner"
-          ]
-        },
-        {
-          "table_name": "ue_authority_approval_requests",
-          "polname": "ue_inbound_expiry_plan_requests",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (subject_type = 'instrument_version'::text) AND (EXISTS ( SELECT 1\n   FROM ue_governance_instrument_versions v\n  WHERE ((v.organization_id = ue_authority_approval_requests.organization_id) AND (v.id = ue_authority_approval_requests.subject_id) AND (v.approval_request_id = ue_authority_approval_requests.id) AND (v.instrument_kind = 'policy'::text) AND (v.instrument_key = 'retention-execution-plan'::text) AND (v.approved_at IS NOT NULL)))))",
-          "with_check": null,
-          "roles": [
-            "ue_inbound_expiry_owner"
           ]
         },
         {
@@ -412542,6 +412544,18 @@
         },
         {
           "table_name": "representation_authorities",
+          "polname": "ue_external_reader",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((organization_id)::text = NULLIF(current_setting('ue.external_read_org'::text, true), ''::text))",
+          "with_check": null,
+          "roles": [
+            "ue_external_read_reader"
+          ]
+        },
+        {
+          "table_name": "external_matter_access_grants",
           "polname": "ue_external_reader",
           "polcmd": "r",
           "polpermissive": true,
@@ -413029,7 +413043,7 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_handoff_packet_lifecycle_integrity_v1",
+          "proname": "ue_handoff_packet_runtime_read_v1",
           "owner": "nzila_auth_org_authority_reader",
           "proconfig": [
             "search_path=pg_catalog"
@@ -413041,6 +413055,17 @@
         {
           "nspname": "public",
           "proname": "ue_case_person_review_context_v1",
+          "owner": "nzila_auth_org_authority_reader",
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "runtime_execute": true,
+          "system_execute": false,
+          "public_execute": false
+        },
+        {
+          "nspname": "public",
+          "proname": "ue_handoff_packet_metadata_v1",
           "owner": "nzila_auth_org_authority_reader",
           "proconfig": [
             "search_path=pg_catalog"
@@ -413117,7 +413142,7 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_handoff_packet_runtime_read_v1",
+          "proname": "ue_handoff_packet_lifecycle_integrity_v1",
           "owner": "nzila_auth_org_authority_reader",
           "proconfig": [
             "search_path=pg_catalog"
@@ -413129,17 +413154,6 @@
         {
           "nspname": "public",
           "proname": "ue_support_diagnostic_snapshot",
-          "owner": "nzila_auth_org_authority_reader",
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "runtime_execute": true,
-          "system_execute": false,
-          "public_execute": false
-        },
-        {
-          "nspname": "public",
-          "proname": "ue_handoff_packet_metadata_v1",
           "owner": "nzila_auth_org_authority_reader",
           "proconfig": [
             "search_path=pg_catalog"
@@ -413392,7 +413406,7 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_external_recipient_link_list_v1",
+          "proname": "ue_external_recipient_context_v1",
           "owner": "ue_external_packet_reader",
           "proconfig": [
             "search_path=pg_catalog"
@@ -413403,7 +413417,7 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_external_recipient_code_revoke_v1",
+          "proname": "ue_external_recipient_link_list_v1",
           "owner": "ue_external_packet_reader",
           "proconfig": [
             "search_path=pg_catalog"
@@ -413469,7 +413483,7 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_external_recipient_context_v1",
+          "proname": "ue_external_recipient_code_revoke_v1",
           "owner": "ue_external_packet_reader",
           "proconfig": [
             "search_path=pg_catalog"
@@ -413546,18 +413560,7 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_exit_readback_closure",
-          "owner": "nzila_auth_exit_closure_executor",
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "runtime_execute": true,
-          "system_execute": false,
-          "public_execute": false
-        },
-        {
-          "nspname": "public",
-          "proname": "ue_exit_closure_audit_head",
+          "proname": "ue_exit_prepare_closure",
           "owner": "nzila_auth_exit_closure_executor",
           "proconfig": [
             "search_path=pg_catalog"
@@ -413590,7 +413593,7 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_exit_closure_append_audit",
+          "proname": "ue_exit_readback_closure",
           "owner": "nzila_auth_exit_closure_executor",
           "proconfig": [
             "search_path=pg_catalog"
@@ -413601,7 +413604,18 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_exit_prepare_closure",
+          "proname": "ue_exit_closure_audit_head",
+          "owner": "nzila_auth_exit_closure_executor",
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "runtime_execute": true,
+          "system_execute": false,
+          "public_execute": false
+        },
+        {
+          "nspname": "public",
+          "proname": "ue_exit_closure_append_audit",
           "owner": "nzila_auth_exit_closure_executor",
           "proconfig": [
             "search_path=pg_catalog"
@@ -413623,7 +413637,7 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_retention_primary_document_anchor",
+          "proname": "ue_retention_primary_dispose",
           "owner": "nzila_auth_retention_primary_executor",
           "proconfig": [
             "search_path=pg_catalog"
@@ -413634,7 +413648,7 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_retention_primary_dispose",
+          "proname": "ue_retention_primary_document_anchor",
           "owner": "nzila_auth_retention_primary_executor",
           "proconfig": [
             "search_path=pg_catalog"
@@ -418745,6 +418759,44 @@
               "role": "union_eyes_runtime",
               "grantable": false
             },
+            {
+              "role": "nzila_auth_exit_catalogue_reader",
+              "grantable": false
+            }
+          ]
+        },
+        {
+          "schema": "public",
+          "name": "ue_exit_grievance_in_scope",
+          "signature": "public.ue_exit_grievance_in_scope(uuid)",
+          "owner": "nzila_auth_exit_catalogue_reader",
+          "body": "\nBEGIN\n RETURN EXISTS(SELECT 1 FROM public.grievances parent WHERE parent.id=target_grievance AND parent.organization_id=NULLIF(current_setting('ue.exit_catalogue_org',true),'')::uuid);\nEND;",
+          "language": "plpgsql",
+          "volatility": "v",
+          "definer": true,
+          "strict": false,
+          "leakproof": false,
+          "functionKind": "f",
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "variadic": null,
+          "support": null,
+          "returns": "boolean",
+          "returnsSet": false,
+          "argumentNames": [
+            "target_grievance"
+          ],
+          "argumentModes": null,
+          "allArgumentTypes": [
+            "uuid"
+          ],
+          "defaultCount": 0,
+          "defaults": null,
+          "config": [
+            "search_path=pg_catalog"
+          ],
+          "executeAcl": [
             {
               "role": "nzila_auth_exit_catalogue_reader",
               "grantable": false
@@ -739667,6 +739719,18 @@
           ]
         },
         {
+          "schema_name": "public",
+          "table_name": "employer_reports",
+          "polname": "ue_exit_catalogue_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['employer_reports'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM employers exit_parent_0\n  WHERE ((exit_parent_0.id = employer_reports.employer_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_exit_catalogue_reader"
+          ]
+        },
+        {
           "schema_name": "user_management",
           "table_name": "users",
           "polname": "auth_v2_nzila_auth_provider_reader_select",
@@ -751044,18 +751108,6 @@
         },
         {
           "schema_name": "public",
-          "table_name": "ue_authority_events",
-          "polname": "ue_private_governance_event_reader",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "(((organization_id)::text = NULLIF(current_setting('ue.private_governance_org'::text, true), ''::text)) AND ((id)::text = NULLIF(current_setting('ue.private_governance_event'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_org_authority_reader"
-          ]
-        },
-        {
-          "schema_name": "public",
           "table_name": "integration_webhooks",
           "polname": "ue_v2_select",
           "polcmd": "r",
@@ -751520,6 +751572,18 @@
           "with_check": "( SELECT user_management.auth_business_org_authorized((NULLIF(current_setting('app.current_org_id'::text, true), ''::text))::uuid, NULL::text[]) AS auth_business_org_authorized)",
           "roles": [
             "union_eyes_runtime"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_authority_events",
+          "polname": "ue_private_governance_event_reader",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "(((organization_id)::text = NULLIF(current_setting('ue.private_governance_org'::text, true), ''::text)) AND ((id)::text = NULLIF(current_setting('ue.private_governance_event'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_org_authority_reader"
           ]
         },
         {
@@ -763392,11 +763456,11 @@
         },
         {
           "schema_name": "public",
-          "table_name": "claim_deadlines",
+          "table_name": "chargeback_statements",
           "polname": "ue_exit_catalogue_scope",
           "polcmd": "r",
           "polpermissive": true,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['claim_deadlines'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['chargeback_statements'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -763572,11 +763636,11 @@
         },
         {
           "schema_name": "public",
-          "table_name": "chargeback_statements",
+          "table_name": "chart_of_accounts",
           "polname": "ue_exit_catalogue_scope",
           "polcmd": "r",
           "polpermissive": true,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['chargeback_statements'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['chart_of_accounts'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -763832,6 +763896,18 @@
           "with_check": null,
           "roles": [
             "nzila_auth_org_authority_reader"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "chat_messages",
+          "polname": "ue_exit_catalogue_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['chat_messages'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM chat_sessions exit_parent_0\n  WHERE ((exit_parent_0.id = chat_messages.session_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_exit_catalogue_reader"
           ]
         },
         {
@@ -764424,11 +764500,11 @@
         },
         {
           "schema_name": "public",
-          "table_name": "chart_of_accounts",
+          "table_name": "claim_deadlines",
           "polname": "ue_exit_catalogue_scope",
           "polcmd": "r",
           "polpermissive": true,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['chart_of_accounts'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['claim_deadlines'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -764508,14 +764584,14 @@
         },
         {
           "schema_name": "public",
-          "table_name": "chat_messages",
-          "polname": "ue_exit_catalogue_scope",
+          "table_name": "joint_hs_committees",
+          "polname": "ue_hs_context_committee_metadata",
           "polcmd": "r",
           "polpermissive": true,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['chat_messages'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM chat_sessions exit_parent_0\n  WHERE ((exit_parent_0.id = chat_messages.session_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
+          "qual": "(((organization_id)::text = NULLIF(current_setting('ue.hscommittee.org'::text, true), ''::text)) AND ((NULLIF(current_setting('ue.hscommittee.id'::text, true), ''::text) IS NULL) OR ((id)::text = current_setting('ue.hscommittee.id'::text, true))))",
           "with_check": null,
           "roles": [
-            "nzila_auth_exit_catalogue_reader"
+            "nzila_auth_org_authority_reader"
           ]
         },
         {
@@ -764724,6 +764800,18 @@
         },
         {
           "schema_name": "public",
+          "table_name": "ue_hs_intake_followups",
+          "polname": "ue_hs_followup_completion_reader",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "(((organization_id)::text = NULLIF(current_setting('ue.hsworkflow.org'::text, true), ''::text)) AND ((incident_id)::text = NULLIF(current_setting('ue.hsworkflow.incident'::text, true), ''::text)))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_org_authority_reader"
+          ]
+        },
+        {
+          "schema_name": "public",
           "table_name": "claim_status_transitions",
           "polname": "ue_exit_catalogue_scope",
           "polcmd": "r",
@@ -764828,18 +764916,6 @@
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "joint_hs_committees",
-          "polname": "ue_hs_context_committee_metadata",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "(((organization_id)::text = NULLIF(current_setting('ue.hscommittee.org'::text, true), ''::text)) AND ((NULLIF(current_setting('ue.hscommittee.id'::text, true), ''::text) IS NULL) OR ((id)::text = current_setting('ue.hscommittee.id'::text, true))))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_org_authority_reader"
           ]
         },
         {
@@ -765152,18 +765228,6 @@
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_hs_intake_followups",
-          "polname": "ue_hs_followup_completion_reader",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "(((organization_id)::text = NULLIF(current_setting('ue.hsworkflow.org'::text, true), ''::text)) AND ((incident_id)::text = NULLIF(current_setting('ue.hsworkflow.incident'::text, true), ''::text)))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_org_authority_reader"
           ]
         },
         {
@@ -765672,6 +765736,18 @@
         },
         {
           "schema_name": "public",
+          "table_name": "employer_execution_profiles",
+          "polname": "ue_exit_catalogue_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['employer_execution_profiles'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_exit_catalogue_reader"
+          ]
+        },
+        {
+          "schema_name": "public",
           "table_name": "duplicate_group_members",
           "polname": "ue_exit_catalogue_scope",
           "polcmd": "r",
@@ -765749,18 +765825,6 @@
           "polcmd": "r",
           "polpermissive": true,
           "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['employer_execution_evidence_links'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_exit_catalogue_reader"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "employer_execution_profiles",
-          "polname": "ue_exit_catalogue_scope",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['employer_execution_profiles'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -765864,30 +765928,6 @@
         },
         {
           "schema_name": "public",
-          "table_name": "employer_reports",
-          "polname": "ue_exit_catalogue_scope",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['employer_reports'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM employers exit_parent_0\n  WHERE ((exit_parent_0.id = employer_reports.employer_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_exit_catalogue_reader"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "equity_purpose_consents",
-          "polname": "ue_exit_catalogue_scope",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['equity_purpose_consents'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_exit_catalogue_reader"
-          ]
-        },
-        {
-          "schema_name": "public",
           "table_name": "employer_responses",
           "polname": "ue_exit_catalogue_scope",
           "polcmd": "r",
@@ -765977,6 +766017,18 @@
           "polcmd": "r",
           "polpermissive": true,
           "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['equity_disclosure_grants'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_exit_catalogue_reader"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "equity_purpose_consents",
+          "polname": "ue_exit_catalogue_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['equity_purpose_consents'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -766516,7 +766568,7 @@
           "polname": "ue_exit_catalogue_scope",
           "polcmd": "r",
           "polpermissive": true,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['grievance_deadlines'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM grievances exit_parent_0\n  WHERE ((exit_parent_0.id = grievance_deadlines.grievance_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['grievance_deadlines'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR ue_exit_grievance_in_scope(grievance_id)))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -767400,30 +767452,6 @@
         },
         {
           "schema_name": "public",
-          "table_name": "message_threads",
-          "polname": "ue_exit_catalogue_scope",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['message_notifications'::text, 'message_participants'::text, 'message_read_receipts'::text, 'message_threads'::text, 'messages'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_exit_catalogue_reader"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "messages",
-          "polname": "ue_exit_catalogue_scope",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['message_notifications'::text, 'message_read_receipts'::text, 'messages'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM message_threads exit_parent_0\n  WHERE ((exit_parent_0.id = messages.thread_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_exit_catalogue_reader"
-          ]
-        },
-        {
-          "schema_name": "public",
           "table_name": "message_participants",
           "polname": "ue_exit_catalogue_scope",
           "polcmd": "r",
@@ -767501,6 +767529,30 @@
           "polcmd": "r",
           "polpermissive": true,
           "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['message_thread_reads'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_exit_catalogue_reader"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "message_threads",
+          "polname": "ue_exit_catalogue_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['message_notifications'::text, 'message_participants'::text, 'message_read_receipts'::text, 'message_threads'::text, 'messages'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_exit_catalogue_reader"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "messages",
+          "polname": "ue_exit_catalogue_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['message_notifications'::text, 'message_read_receipts'::text, 'messages'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM message_threads exit_parent_0\n  WHERE ((exit_parent_0.id = messages.thread_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -767616,11 +767668,11 @@
         },
         {
           "schema_name": "public",
-          "table_name": "notification_bounces",
+          "table_name": "notification_history",
           "polname": "ue_exit_catalogue_scope",
           "polcmd": "r",
           "polpermissive": true,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['notification_bounces'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['notification_history'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -767712,23 +767764,11 @@
         },
         {
           "schema_name": "public",
-          "table_name": "ticket_comments",
+          "table_name": "notification_bounces",
           "polname": "ue_exit_catalogue_scope",
           "polcmd": "r",
           "polpermissive": true,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['ticket_comments'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM support_tickets exit_parent_0\n  WHERE ((exit_parent_0.id = ticket_comments.ticket_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_exit_catalogue_reader"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ticket_history",
-          "polname": "ue_exit_catalogue_scope",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['ticket_history'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM support_tickets exit_parent_0\n  WHERE ((exit_parent_0.id = ticket_history.ticket_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['notification_bounces'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -767741,18 +767781,6 @@
           "polcmd": "r",
           "polpermissive": true,
           "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['notification_delivery_log'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_exit_catalogue_reader"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "notification_history",
-          "polname": "ue_exit_catalogue_scope",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['notification_history'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -767825,18 +767853,6 @@
           "polcmd": "r",
           "polpermissive": true,
           "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['org_configurations'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_exit_catalogue_reader"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "voting_notifications",
-          "polname": "ue_exit_catalogue_scope",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['voting_notifications'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM voting_sessions exit_parent_0\n  WHERE ((exit_parent_0.id = voting_notifications.session_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -767933,18 +767949,6 @@
           "polcmd": "r",
           "polpermissive": true,
           "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['organization_users'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid)))",
-          "with_check": null,
-          "roles": [
-            "nzila_auth_exit_catalogue_reader"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "voting_options",
-          "polname": "ue_exit_catalogue_scope",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['voting_options'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM voting_sessions exit_parent_0\n  WHERE ((exit_parent_0.id = voting_options.session_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -769620,6 +769624,30 @@
         },
         {
           "schema_name": "public",
+          "table_name": "ticket_comments",
+          "polname": "ue_exit_catalogue_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['ticket_comments'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM support_tickets exit_parent_0\n  WHERE ((exit_parent_0.id = ticket_comments.ticket_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_exit_catalogue_reader"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ticket_history",
+          "polname": "ue_exit_catalogue_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['ticket_history'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM support_tickets exit_parent_0\n  WHERE ((exit_parent_0.id = ticket_history.ticket_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_exit_catalogue_reader"
+          ]
+        },
+        {
+          "schema_name": "public",
           "table_name": "training_courses",
           "polname": "ue_exit_catalogue_scope",
           "polcmd": "r",
@@ -770681,6 +770709,30 @@
           "polcmd": "r",
           "polpermissive": true,
           "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['voting_audit_log'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM voting_sessions exit_parent_0\n  WHERE ((exit_parent_0.id = voting_audit_log.session_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_exit_catalogue_reader"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "voting_notifications",
+          "polname": "ue_exit_catalogue_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['voting_notifications'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM voting_sessions exit_parent_0\n  WHERE ((exit_parent_0.id = voting_notifications.session_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
+          "with_check": null,
+          "roles": [
+            "nzila_auth_exit_catalogue_reader"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "voting_options",
+          "polname": "ue_exit_catalogue_scope",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['voting_options'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM voting_sessions exit_parent_0\n  WHERE ((exit_parent_0.id = voting_options.session_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
           "with_check": null,
           "roles": [
             "nzila_auth_exit_catalogue_reader"
@@ -772944,6 +772996,18 @@
         },
         {
           "schema_name": "public",
+          "table_name": "ue_governance_instrument_versions",
+          "polname": "ue_inbound_expiry_policy",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (instrument_kind = 'policy'::text) AND (instrument_key = ANY (ARRAY['retention'::text, 'retention-execution-plan'::text])) AND (approved_at IS NOT NULL))",
+          "with_check": null,
+          "roles": [
+            "ue_inbound_expiry_owner"
+          ]
+        },
+        {
+          "schema_name": "public",
           "table_name": "grievance_procedure_bindings",
           "polname": "ue_packet_source_read_grievance_procedure_bindings",
           "polcmd": "r",
@@ -773400,6 +773464,30 @@
         },
         {
           "schema_name": "public",
+          "table_name": "ue_governance_instrument_versions",
+          "polname": "ue_inbound_expiry_due",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "((current_setting('ue.inbound_expiry_due'::text, true) = 'on'::text) AND (instrument_kind = 'policy'::text) AND (instrument_key = 'retention-execution-plan'::text) AND (approved_at IS NOT NULL))",
+          "with_check": null,
+          "roles": [
+            "ue_inbound_expiry_owner"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_authority_approval_requests",
+          "polname": "ue_inbound_expiry_plan_requests",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (subject_type = 'instrument_version'::text) AND (EXISTS ( SELECT 1\n   FROM ue_governance_instrument_versions v\n  WHERE ((v.organization_id = ue_authority_approval_requests.organization_id) AND (v.id = ue_authority_approval_requests.subject_id) AND (v.approval_request_id = ue_authority_approval_requests.id) AND (v.instrument_kind = 'policy'::text) AND (v.instrument_key = 'retention-execution-plan'::text) AND (v.approved_at IS NOT NULL)))))",
+          "with_check": null,
+          "roles": [
+            "ue_inbound_expiry_owner"
+          ]
+        },
+        {
+          "schema_name": "public",
           "table_name": "ue_authority_requests",
           "polname": "ue_packet_recipient_code_own_list",
           "polcmd": "r",
@@ -773485,18 +773573,6 @@
         },
         {
           "schema_name": "public",
-          "table_name": "external_matter_access_grants",
-          "polname": "ue_external_reader",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "((organization_id)::text = NULLIF(current_setting('ue.external_read_org'::text, true), ''::text))",
-          "with_check": null,
-          "roles": [
-            "ue_external_read_reader"
-          ]
-        },
-        {
-          "schema_name": "public",
           "table_name": "audit_logs",
           "polname": "ue_canonical_audit_chain_head_reader",
           "polcmd": "r",
@@ -773505,42 +773581,6 @@
           "with_check": null,
           "roles": [
             "nzila_auth_org_authority_reader"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_governance_instrument_versions",
-          "polname": "ue_inbound_expiry_policy",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (instrument_kind = 'policy'::text) AND (instrument_key = ANY (ARRAY['retention'::text, 'retention-execution-plan'::text])) AND (approved_at IS NOT NULL))",
-          "with_check": null,
-          "roles": [
-            "ue_inbound_expiry_owner"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_governance_instrument_versions",
-          "polname": "ue_inbound_expiry_due",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "((current_setting('ue.inbound_expiry_due'::text, true) = 'on'::text) AND (instrument_kind = 'policy'::text) AND (instrument_key = 'retention-execution-plan'::text) AND (approved_at IS NOT NULL))",
-          "with_check": null,
-          "roles": [
-            "ue_inbound_expiry_owner"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_authority_approval_requests",
-          "polname": "ue_inbound_expiry_plan_requests",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (subject_type = 'instrument_version'::text) AND (EXISTS ( SELECT 1\n   FROM ue_governance_instrument_versions v\n  WHERE ((v.organization_id = ue_authority_approval_requests.organization_id) AND (v.id = ue_authority_approval_requests.subject_id) AND (v.approval_request_id = ue_authority_approval_requests.id) AND (v.instrument_kind = 'policy'::text) AND (v.instrument_key = 'retention-execution-plan'::text) AND (v.approved_at IS NOT NULL)))))",
-          "with_check": null,
-          "roles": [
-            "ue_inbound_expiry_owner"
           ]
         },
         {
@@ -773702,6 +773742,18 @@
         {
           "schema_name": "public",
           "table_name": "representation_authorities",
+          "polname": "ue_external_reader",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "((organization_id)::text = NULLIF(current_setting('ue.external_read_org'::text, true), ''::text))",
+          "with_check": null,
+          "roles": [
+            "ue_external_read_reader"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "external_matter_access_grants",
           "polname": "ue_external_reader",
           "polcmd": "r",
           "polpermissive": true,

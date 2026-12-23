@@ -243,7 +243,7 @@
     },
     {
       "identity": "companion:institution-exit-lifecycle",
-      "sha256": "91c14afdebd45377c385b98a7cbd6d8ab99a24cab91fd5ad3223c1601283cbf0"
+      "sha256": "7e7950ea785f1338c007c95344742b866909953be9acc4f3a89313e3ff94a936"
     },
     {
       "identity": "companion:branch-reporting",

@@ -287,11 +287,15 @@ async function provisionNarLogin(){
   }catch(error){await operator.query('ROLLBACK');throw error}finally{await operator.end()}
 }
 
+// The server closes an idle connection after 5 s, and build verification blocks this process for longer than that. A probe
+// that keeps its connection would hand the next request a dead one.
+const PROBE_HEADERS = { connection: 'close' }
+
 async function healthy(timeoutMs) {
   const until = Date.now() + timeoutMs
   while (Date.now() < until) {
     try {
-      const response = await fetch(`http://127.0.0.1:${PORT_APP}/api/health`, { signal: AbortSignal.timeout(120_000) })
+      const response = await fetch(`http://127.0.0.1:${PORT_APP}/api/health`, { headers: PROBE_HEADERS, signal: AbortSignal.timeout(120_000) })
       const body = await response.json().catch(() => ({}))
       if (response.ok && body.ok === true) return body
     } catch {
@@ -461,7 +465,7 @@ async function up() {
 }
 
 async function requireFieldEncryptionReady() {
-  const response = await fetch(`http://127.0.0.1:${PORT_APP}/api/ready`, { signal: AbortSignal.timeout(120_000) })
+  const response = await fetch(`http://127.0.0.1:${PORT_APP}/api/ready`, { headers: PROBE_HEADERS, signal: AbortSignal.timeout(120_000) })
   const body = await response.json().catch(() => ({}))
   if (body?.checks?.fieldEncryption !== 'ok') {
     throw new Error(`production-mode runtime is healthy but field encryption is not ready (fieldEncryption=${body?.checks?.fieldEncryption ?? 'absent'})`)

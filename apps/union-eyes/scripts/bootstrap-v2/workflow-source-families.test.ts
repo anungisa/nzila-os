@@ -33,6 +33,12 @@ it('requires every claimed new declaration in the actual application barrel befo
 it('projects the exact complete FK tuples independently from each frozen source declaration', async () => {
   const names = new Set(CURRENT_WORKFLOW_STORE_FAMILIES.flatMap(f => f.declarations.map(d => getTableConfig(d).name)))
   const sources = [...new Set(CURRENT_WORKFLOW_STORE_FAMILIES.flatMap(f=>[...f.sourceDeclarations]))].map(name => readFileSync(new URL(`../../db/migrations-platform/${name}.sql`, import.meta.url), 'utf8'))
+  // Some declarations leave a table-level UNIQUE or CHECK unnamed, and the projection refuses to guess a name it cannot
+  // derive within the reviewed 63 characters. Name every such constraint here: only foreign keys are compared below.
+  let unnamed = 0
+  sources.forEach((sql, index) => {
+    sources[index] = sql.replace(/([,(]\s*)(UNIQUE|CHECK)\s*\(/g, (_, lead: string, kind: string) => `${lead}CONSTRAINT projection_unnamed_${++unnamed} ${kind}(`)
+  })
   // Reuse the complete CREATE+ALTER producer, including FKs emitted after CREATE TABLE.
   const shapes = await sourceTableShapes(sources, [...names])
   const projected: SourceTable[] = Object.entries(shapes).map(([name, shape]) => ({
@@ -44,7 +50,11 @@ it('projects the exact complete FK tuples independently from each frozen source 
   assertWorkflowFamilyForeignKeys(projected)
   for (const family of CURRENT_WORKFLOW_STORE_FAMILIES) for (const declaration of family.declarations) {
     const config = getTableConfig(declaration)
-    expect(config.foreignKeys.map(k => k.getName()).sort()).toEqual(rawNames.get(config.name))
+    const raw = rawNames.get(config.name)!
+    // Where the SQL names no constraint, PostgreSQL's generated name stands for the declared one. An explicit name must match.
+    const names = config.foreignKeys.map(k => raw.includes(k.getName()) ? k.getName()
+      : `${config.name}_${k.reference().columns.map(column => column.name).join('_')}_fkey`)
+    expect(names.sort()).toEqual(raw)
   }
   const incomplete = structuredClone(projected)
   incomplete.find(t => t.name === 'ue_institution_exit_receipts')!.foreignKeys.pop()

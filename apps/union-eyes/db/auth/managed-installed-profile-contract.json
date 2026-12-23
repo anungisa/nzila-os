@@ -630,12 +630,12 @@
       "user_management.user_sessions",
       "user_management.users"
     ],
-    "programmesSha256": "167877a74f54a90b702785145cae90c7f5b4bef59f5b1fa9455d9879338b4e77",
-    "sourceSha256": "42a6291ec9d1217f0d162e2c06670885b7d474f69c559596cdb59463c7a24ffd",
+    "programmesSha256": "63d4a774edb263443e6fc3c91684dce2e63ecbf0e8931c2ae8a35ee80202357c",
+    "sourceSha256": "a2ae2ba90ae9deb09d19a8935db0767410d2289cae56efa854a5fc64499b58f8",
     "schemaTypesSha256": "0740bb768056f786a09802a0bddcc29a5aff91cd88f8083f42b720cdc31fab4c",
-    "physicalSourceSha256": "2de08605330a3bfcee9fab3b7116eac7113ca99817b4e14a7931a77aa2ad9e0a"
+    "physicalSourceSha256": "99e0773de9cf9de106d16e6928adae9db401c9a6cdc3f82683b252d3f636dcfc"
   },
-  "freshGeometryArtifactSha256": "573f9c49a7725d11337818a632d5f41e1ccc3fa426b915feee612c17a7419d90",
+  "freshGeometryArtifactSha256": "2f519979840a69c5b1e7feca10e75d693d67087eda929c070b1daeb695ae5732",
   "predecessorGeometryArtifactSha256": "cdfa2164a7f183adb2706a9e4ac0583aa8eaeb24953393260f034ed486c20535",
   "geometryInputs": {
     "baseline": {
@@ -105263,6 +105263,16 @@
       },
       {
         "phase": "function",
+        "object": "ue_exit_grievance_in_scope(uuid)",
+        "sqlSha256": "ac236ee04c1a90325e55398a35fd209cbfefedd13cbf6130c4f9479dd2c8e21c"
+      },
+      {
+        "phase": "function",
+        "object": "ue_exit_grievance_in_scope(uuid)",
+        "sqlSha256": "c88106118cb3a999bfb8b3ef2d1a39a77f35800f9d451ba9ae7eedea1aa7ec24"
+      },
+      {
+        "phase": "function",
         "object": "ue_exit_lifecycle_audit()",
         "sqlSha256": "3cecdd2e0acb68b2b05e59061b2a07906768445eb7fbb24f826984f3352af633"
       },
@@ -126663,7 +126673,7 @@
       {
         "phase": "policy",
         "object": "public.grievance_deadlines.ue_exit_catalogue_scope",
-        "sqlSha256": "b5c22bb3dfa9987647ab2487a9b3718a9cd04e30448db7c49b058fc7f6a11d8a"
+        "sqlSha256": "28236fca7493100f7ccb0343e9a7661031a72fd3b159d6a8cd667ce220ef4500"
       },
       {
         "phase": "policy",
@@ -141255,6 +141265,12 @@
       },
       {
         "phase": "reset-function-acl",
+        "object": "ue_exit_grievance_in_scope(uuid)",
+        "sqlSha256": "c8d828d7c3b0a3f566eb42a1ae5328b405594bf8395b2882659b2f561579f73b",
+        "role": "nzila_auth_exit_catalogue_reader"
+      },
+      {
+        "phase": "reset-function-acl",
         "object": "ue_exit_lifecycle_audit()",
         "sqlSha256": "4100c4635284267bfd90d38bf9cec9a2638574e35c40a542804a4c53a11f6754",
         "role": "ue_v2_owner"
@@ -144195,6 +144211,12 @@
         "phase": "target-acl",
         "object": "public.FUNCTION ue_exit_document_material(row_org uuid, programme uuid, classification uuid, classification_digest text, target_version uuid)",
         "sqlSha256": "089711cc4fe058c57c3816505b7cca5f3bbfc6d323204150c0e20ce23181e142",
+        "role": "nzila_auth_exit_catalogue_reader"
+      },
+      {
+        "phase": "target-acl",
+        "object": "public.FUNCTION ue_exit_grievance_in_scope(target_grievance uuid)",
+        "sqlSha256": "2b373b0266452e269f42f8e7aa8d4ebef15bdf9b0baeab400125651a2c5dacc0",
         "role": "nzila_auth_exit_catalogue_reader"
       },
       {
@@ -219186,7 +219208,7 @@
       }
     ]
   },
-  "managedGeometryArtifactSha256": "cbee7ab633c209e21962b8f26d8e7b8c048f8621e7b318686b677021c1cffaf6",
+  "managedGeometryArtifactSha256": "651eb3ffc767214ea102edb8851601b9dfe4e94db1303dee9d0ae9b2c1f7c041",
   "originalMetadata": {
     "receiptDigest": "d52fb15ed7b7312cf90c093b7d6bf585b4e8e11cfab1208544d72cf9327b6903",
     "metadataDigest": "dc87163c33687fe9083721978b7edb98dccc3920e2e9e29dc6e8c2d277e0a8d3",

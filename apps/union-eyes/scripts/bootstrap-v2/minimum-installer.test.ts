@@ -13,6 +13,7 @@ import { RETENTION_PRIMARY_EXECUTOR } from '../../db/auth/retention-primary-role
 import { DOCUMENT_COPY_CUSTODIAN } from '../../db/auth/document-copy-roles'
 import { BRANCH_REPORTING_CUSTODIAN } from '../../db/auth/branch-reporting-roles'
 import { SSO_SESSION_CUSTODIAN } from '../../db/auth/sso-session-roles'
+import { SCHEDULED_INBOUND_OWNER } from '../../db/auth/scheduled-inbound-expiry-routine'
 
 describe('bounded minimum installer prerequisites', () => {
   it('independently rejects missing, extra, duplicate, administrative and execution-principal delegations', () => {
@@ -66,7 +67,7 @@ describe('bounded minimum installer prerequisites', () => {
     )
     expect(sql).not.toContain('WITH ADMIN TRUE')
   })
-  it('limits installation-owner delegation to the ten exact non-login function owners', () => {
+  it('limits installation-owner delegation to the eleven exact non-login function owners', () => {
     expect(INSTALLER_FUNCTION_OWNER_ROLES).toEqual([
       AUTH_EXECUTION_ROLES.riskReader,
       AUTH_EXECUTION_ROLES.providerReader,
@@ -78,6 +79,7 @@ describe('bounded minimum installer prerequisites', () => {
       DOCUMENT_COPY_CUSTODIAN,
       BRANCH_REPORTING_CUSTODIAN,
       SSO_SESSION_CUSTODIAN,
+      SCHEDULED_INBOUND_OWNER,
     ])
     const sql = compileMinimumRoleProvisioningSql()
     const inherited = sql

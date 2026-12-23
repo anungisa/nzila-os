@@ -1,7 +1,7 @@
 {
   "version": "UE_COMPLETE_SOURCE_POLICIES_PG16/1",
   "postgresMajor": 16,
-  "sourceSha256": "42a6291ec9d1217f0d162e2c06670885b7d474f69c559596cdb59463c7a24ffd",
+  "sourceSha256": "a2ae2ba90ae9deb09d19a8935db0767410d2289cae56efa854a5fc64499b58f8",
   "schemaTypesSha256": "0740bb768056f786a09802a0bddcc29a5aff91cd88f8083f42b720cdc31fab4c",
   "policies": [
     {
@@ -10585,7 +10585,7 @@
       "roles": [
         "nzila_auth_exit_catalogue_reader"
       ],
-      "using": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['grievance_deadlines'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR (EXISTS ( SELECT 1\n   FROM grievances exit_parent_0\n  WHERE ((exit_parent_0.id = grievance_deadlines.grievance_id) AND (exit_parent_0.organization_id = (NULLIF(current_setting('ue.exit_catalogue_org'::text, true), ''::text))::uuid))))))",
+      "using": "((NULLIF(current_setting('ue.exit_catalogue_relation'::text, true), ''::text) = ANY (ARRAY['grievance_deadlines'::text])) AND ((current_setting('ue.exit_freeze_lookup'::text, true) = 'true'::text) OR ue_exit_grievance_in_scope(grievance_id)))",
       "check": null
     },
     {

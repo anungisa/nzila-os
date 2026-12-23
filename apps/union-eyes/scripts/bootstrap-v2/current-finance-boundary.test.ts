@@ -10,6 +10,7 @@ import { compileSecurity } from './security'
 import { currentSecurityProjection } from '../../../../tooling/scripts/lib/union-eyes-current-security-programs'
 import type { CurrentModel, V2Plan } from './source'
 import { CURRENT_REWARDS_TABLES } from './rewards-storage-contract'
+import { EXIT_CATALOGUE_READER } from '../../db/auth/institution-exit-roles'
 import { AUTHORITY_PHYSICAL_GUARDS } from '../../db/auth/authority-physical-guards'
 import { sourcePhysicalTriggers } from '../../db/auth/physical-guard-catalog'
 
@@ -122,7 +123,11 @@ describe('prospective base-release billing storage boundary', () => {
       classification: 'CONTAINED_NO_AUTHORITY', runtimePrivileges: [], systemPrivileges: [], status: 'COMPLETE',
     })
     expect(complete.tableGrants.filter(grant => grant.schema === 'public' && names.has(grant.table) && grant.privileges.length)).toEqual([])
-    expect(complete.columnGrants.filter(grant => grant.schema === 'public' && names.has(grant.table) && grant.columns.length)).toEqual([])
+    // The governed institution export must be able to read an institution's own financial rows. That closed reader gets
+    // read-only, non-grantable columns; no other role gets any column of this family.
+    const columnGrants = complete.columnGrants.filter(grant => grant.schema === 'public' && names.has(grant.table) && grant.columns.length)
+    expect(columnGrants.length).toBeGreaterThan(0)
+    expect(columnGrants.filter(grant => grant.role !== EXIT_CATALOGUE_READER || grant.privilege !== 'SELECT' || grant.grantable)).toEqual([])
     for (const name of names) {
       expect(security.statements).toContain(`ALTER TABLE public."${name}" ENABLE ROW LEVEL SECURITY;`)
       expect(security.statements).toContain(`ALTER TABLE public."${name}" FORCE ROW LEVEL SECURITY;`)
@@ -161,7 +166,7 @@ exec(compile(ast.Module(body=nodes,type_ignores=[]),sys.argv[1],'exec'),scope)
 router=scope['CanonicalDatabaseRouter']()
 def route(app,table):return router.db_for_read(types.SimpleNamespace(_meta=types.SimpleNamespace(app_label=app,db_table=table)))
 print(json.dumps({'chart':route('billing','clc_chart_of_accounts'),'payments':route('billing','payments'),'login':route('core','failed_login_attempts'),'rate':route('core','rate_limit_events'),'auth':route('auth','auth_user'),'tables':sorted(scope['PLATFORM_METADATA_TABLES'])}))`
-    const result = JSON.parse(execFileSync('python', ['-c', script, path.join(root, 'apps/union-eyes/backend/auth_core/canonical_context.py')], { encoding: 'utf8' }))
+    const result = JSON.parse(execFileSync(process.env.PYTHON ?? 'python3', ['-c', script, path.join(root, 'apps/union-eyes/backend/auth_core/canonical_context.py')], { encoding: 'utf8' }))
     expect(result).toEqual({ chart: 'default', payments: 'default', login: 'ue_framework_request', rate: 'ue_framework_request',
       auth: 'ue_framework_request', tables: ['failed_login_attempts', 'rate_limit_events'] })
   })

@@ -107,6 +107,9 @@ jobs:
           apps/union-eyes/scripts/bootstrap-v2/bootstrap-v2.test.ts
           apps/union-eyes/scripts/bootstrap-v2/catalog-normalization.test.ts
           apps/union-eyes/scripts/bootstrap-v2/enum-types.test.ts
+          apps/union-eyes/scripts/bootstrap-v2/minimum-installer.test.ts
+          apps/union-eyes/scripts/bootstrap-v2/current-finance-boundary.test.ts
+          apps/union-eyes/scripts/bootstrap-v2/workflow-source-families.test.ts
 
       # audit-chain-native verifies the chain with the backend's own rule (stdlib only) through `python`.
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0

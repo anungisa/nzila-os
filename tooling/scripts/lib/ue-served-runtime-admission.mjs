@@ -363,7 +363,7 @@ export async function writeOwnedServedRuntimeAdmission({ prepared, pid, origin }
   assert.equal(measured.servingDigest, artifact.manifest.servingDigest, 'Serving build changed')
   const child = actualProcess(root, pid, origin)
   const nativeAdmission = actualNative(root, stateDirectory, owner.runtimeId, context.operatorUrl)
-  const version = await fetch(new URL('/api/version', origin), { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(10_000) })
+  const version = await fetch(new URL('/api/version', origin), { headers: { connection: 'close' }, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(10_000) })
   const identity = await version.json()
   assert.ok(version.ok && identity.app === 'union-eyes' && identity.gitSha === source.sourceSha)
   assert.equal(identity.artifactId, 'ue-next-' + prepared.runtimeArtifact.buildArtifactDigest)
