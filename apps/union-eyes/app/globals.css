@@ -35,7 +35,7 @@
   --muted-foreground: 213 17% 36%;
   --accent: 210 40% 96%;
   --accent-foreground: 222 47% 9%;
-  --destructive: 0 84% 60%;
+  --destructive: 0 72% 45%; /* 4.5:1 with its foreground at rest and on hover, and as text on the page */
   --destructive-foreground: 0 0% 98%;
   --border: 210 21% 86%;
   --input: 210 21% 86%;

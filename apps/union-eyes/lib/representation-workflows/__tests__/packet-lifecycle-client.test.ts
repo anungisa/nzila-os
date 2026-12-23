@@ -73,3 +73,13 @@ it('binds actual named recipient receipt to the exact attestation, digest, actor
   expect(await retryPacketLifecycle(command, transport)).toMatchObject({ confirmed: true })
   expect(JSON.parse(String(transport.mock.calls.find(c => c[1]?.method === 'POST')![1]!.body))).toEqual(command.command)
 })
+it('reads an accepted answer to its end, so the connection it came on is released', async () => {
+  const view = packetLifecycleView(), command = pending(), answers: Response[] = []
+  const transport = vi.fn(async (_url: string, init?: RequestInit) => {
+    if (init?.method !== 'POST') return packetEnvelope(view)
+    recordPacketAttestation(view, command.command.operationId)
+    const answer = new Response('{"success":true}', { status: 201 }); answers.push(answer); return answer
+  })
+  expect(await retryPacketLifecycle(command, transport)).toMatchObject({ confirmed: true })
+  expect(answers.map(answer => answer.bodyUsed)).toEqual([true])
+})

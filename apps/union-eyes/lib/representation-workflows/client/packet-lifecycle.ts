@@ -46,8 +46,10 @@ export async function retryPacketLifecycle(pending: PacketLifecyclePending, fetc
     const response = await fetchImpl(packetLifecycleUrl(pending.caseId, pending.packetId) + '/' + pending.kind, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pending.command), signal,
     })
+    // Read every answer to its end, whatever it says: an answer left unread keeps its connection open.
+    const answer = await response.text()
     if ([400, 403, 404, 409, 422].includes(response.status)) {
-      const body: unknown = await response.json()
+      const body: unknown = JSON.parse(answer)
       rejected = isRecord(body) && body.success === false && isRecord(body.error)
         && typeof body.error.code === 'string' && typeof body.error.message === 'string'
     }
