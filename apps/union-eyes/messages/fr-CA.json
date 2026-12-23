@@ -8214,7 +8214,9 @@
       "status": "Statut",
       "contact": "Contact",
       "requestPilot": "Faire le bilan",
-      "signIn": "Se connecter"
+      "signIn": "Se connecter",
+      "mainNavigation": "Navigation principale",
+      "toggleMenu": "Ouvrir ou fermer le menu"
     },
     "home": {
       "badge": "Bilan de préparation organisationnelle",
@@ -14843,11 +14845,6 @@
       "stepIndex": "Étape {index}",
       "howAdoptionRemainsCalmAndGovernable": "Comment l’adoption demeure calme et encadrée",
       "phaseIndex": "Phase {index}"
-    },
-    "localeSiteNavigation": {
-      "unioneyes": "UnionEyes",
-      "toggleMenu": "Ouvrir ou fermer le menu",
-      "mainNavigation": "Navigation principale"
     },
     "organizationalContinuityPage": {
       "canonicalDeploymentPathwayForGovernedAdoption": "Parcours de déploiement de référence pour une adoption encadrée",

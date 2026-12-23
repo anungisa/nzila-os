@@ -184,7 +184,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Providers>
             <OrganizationProvider>
               <LayoutWrapper>
-                <DemoModeOverlay />
+                <DemoModeOverlay messages={(messages.screens as unknown as { demoModeOverlay: { demoMode: string; seededPilotDataIsActive: string } }).demoModeOverlay} />
                 {children}
               </LayoutWrapper>
               <CookieConsentProvider messages={messages.experiencePrivacy as Record<string, string>} />
