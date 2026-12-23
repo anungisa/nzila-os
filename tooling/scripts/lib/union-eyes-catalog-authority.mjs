@@ -259,6 +259,7 @@ export function readCurrentCatalogContract(repoRoot) {
     ...structuredClone(base.payload),
     entries: overlay.entries.map(({ decision: _decision, ...entry }) => entry),
     nonPublic: current.nonPublic,
+    approvedViews: current.approvedViews ?? [],
     runtimeSchemaUsage: current.runtimeSchemaUsage,
     systemSchemaUsage: current.systemSchemaUsage,
     approvedColumnGrants: current.approvedColumnGrants,

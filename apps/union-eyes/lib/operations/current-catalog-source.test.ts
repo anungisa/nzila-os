@@ -106,6 +106,19 @@ describe('source-declared catalog functions and privileges', () => {
       expect(report.violations).toContain('public.unregistered_view is unclassified')
     }
   })
+
+  it('admits only the source-declared recovery view with its exact read-only privileges',()=>{
+    const approvedViews=canonicalCatalogContract().payload.approvedViews
+    expect(approvedViews).toEqual([{schema:'public',table:'ue_decision_proof_recovery_inventory',runtime:['SELECT'],system:['SELECT']}])
+    const payload={...contract().payload,approvedViews},source={payload,digest:catalogContractDigest(payload)}
+    const view={schema_name:'public',table_name:'ue_decision_proof_recovery_inventory',relkind:'v',runtime:['SELECT'],system:['SELECT']}
+    const assess=(relation:CatalogRow,declared=source)=>assessCatalogAdmission(declared,{...snapshot(),relations:[relation]})
+    expect(assess(view).violations).toEqual([])
+    for(const changed of [{runtime:['SELECT','INSERT']},{system:[]},{relkind:'m'},{table_name:'ue_decision_proof_recovery_inventory_copy'},{schema_name:'audit_security'}])
+      expect(assess({...view,...changed}).ok).toBe(false)
+    // The unchanged historical contract never learned this permission.
+    expect(assess(view,contract()).ok).toBe(false)
+  })
 })
 
 // This isolates the existing effective dedicated-table privilege assessor. It

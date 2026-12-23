@@ -19,6 +19,7 @@ export type CurrentOverlay = {
     approvedColumnGrants: { schema: string; table: string; role: string; privilege: string; columns: string[]; grantable: boolean }[]
     dedicatedRolePrivileges: { schema: string; table: string; role: string; privileges: string[] }[]
     nonPublic: { schema: string; table: string; runtime: string[]; system: string[] }[]
+    approvedViews?: { schema: string; table: string; runtime: string[]; system: string[] }[]
     runtimeSchemaUsage: string[]; systemSchemaUsage: string[]
     requiredSessionPolicy: { name: string; command: string; permissive: boolean; roles: string[]; predicate: string }
     requiredContainedParentPolicies: ContainedParentPolicy[]
@@ -47,6 +48,7 @@ export function canonicalCatalogContractFromOverlay(base: typeof baseContract, o
     ...historical,
     entries: overlay.entries.map(({ decision: _decision, ...entry }) => entry),
     nonPublic: current.nonPublic,
+    approvedViews: current.approvedViews ?? [],
     runtimeSchemaUsage: current.runtimeSchemaUsage,
     systemSchemaUsage: current.systemSchemaUsage,
     approvedColumnGrants: current.approvedColumnGrants,

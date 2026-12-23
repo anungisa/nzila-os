@@ -46,11 +46,16 @@ const obligations = pgCore.pgTable('ue_decision_proof_obligations', { decisionId
 const schema = compile(source('apps/union-eyes/db/schema/decision-proof-recovery-schema.ts'), 'schema.ts', {
   './decision-proof-obligations-schema': { decisionProofObligations: obligations },
 })
+const exitRoles = compile(source('apps/union-eyes/db/auth/institution-exit-roles.ts'), 'exit-roles.ts')
+const exitComposition = compile(source('apps/union-eyes/db/auth/institution-exit-composition.ts'), 'exit-composition.ts', {
+  './institution-exit-roles': exitRoles,
+})
 const storageSource = source('apps/union-eyes/db/auth/decision-proof-recovery-storage.ts')
 const storage = compile(storageSource, 'storage.ts', {
   '../schema/decision-proof-recovery-schema': schema,
   './decision-proof-recovery-authority': authority,
   './business-session-policy': session,
+  './institution-exit-composition': exitComposition,
   '../../../../tooling/scripts/lib/union-eyes-policy-source-contract': {
     completePolicySourceViolations() { throw Error('Independent policy admission is outside this owner/ACL regression') },
   },
