@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import type { CaseProjectionAction } from '@/lib/authority/store/enforce';
 
 const TEST_ORG_ID = '00000000-0000-0000-0000-000000000001';
 const TEST_USER_ID = 'user_test_001';
@@ -28,7 +29,7 @@ const m = vi.hoisted(() => {
     state,
     requireEntitlement: vi.fn(),
     hasMinRole: vi.fn(),
-    getEffectiveCaseAccess: vi.fn(),
+    decideBatch: vi.fn(),
     isDocumentVisibleByPolicy: vi.fn(),
     authorizeDocs: vi.fn(),
     normalizeDocumentTitle: vi.fn(),
@@ -54,7 +55,8 @@ vi.mock('@/lib/organization-middleware', () => ({
 }));
 vi.mock('@/services/platform-economics/entitlement-guard', () => ({ requireEntitlement: m.requireEntitlement }));
 vi.mock('@/lib/api-auth-guard', () => ({ hasMinRole: m.hasMinRole }));
-vi.mock('@/lib/services/case-access-service', () => ({ getEffectiveCaseAccess: m.getEffectiveCaseAccess }));
+vi.mock('@/lib/authority/store/route-adapter', () => ({ decideCaseCapabilitiesBatch: m.decideBatch }));
+vi.mock('@/lib/db/with-rls-context', () => ({ withRLSContext: async (_context: unknown, run: (tx: unknown) => Promise<unknown>) => run({}) }));
 // Document hits are decided by the canonical document read decision (proven in its own suites).
 vi.mock('@/lib/services/document-authorization-service', () => ({ authorizeDocumentsForActor: m.authorizeDocs }));
 vi.mock('@/lib/services/document-governance-service', () => ({
@@ -62,6 +64,10 @@ vi.mock('@/lib/services/document-governance-service', () => ({
   normalizeDocumentTitle: m.normalizeDocumentTitle,
   toGovernanceLabel: m.toGovernanceLabel,
 }));
+
+/** `case:read` is allowed throughout: only the internal read may put a case or its notes in the results. */
+const decided = (caseIds: string[], internal: (id: string) => 'allow' | 'deny') =>
+  new Map(caseIds.map((id) => [id, { 'case:read': { effect: 'allow' }, 'case:read_internal': { effect: internal(id) } } satisfies Partial<Record<CaseProjectionAction, unknown>>]));
 
 async function loadRoute() {
   return import('../search/universal/route');
@@ -73,7 +79,7 @@ describe('search/universal route', () => {
     m.resetQueues();
     m.requireEntitlement.mockResolvedValue(undefined);
     m.hasMinRole.mockResolvedValue(true);
-    m.getEffectiveCaseAccess.mockResolvedValue({ isPrimaryOwner: true, canViewCase: true, canViewPrivateDocuments: true });
+    m.decideBatch.mockImplementation(async (_tx: unknown, { caseIds }: { caseIds: string[] }) => decided(caseIds, () => 'allow'));
     m.isDocumentVisibleByPolicy.mockReturnValue(true);
     m.normalizeDocumentTitle.mockImplementation((row: { title?: string; filename?: string }) => row.title ?? row.filename ?? 'Untitled');
     m.toGovernanceLabel.mockReturnValue('team_confidential');
@@ -141,7 +147,6 @@ describe('search/universal route', () => {
   it('filters governance-denied documents out of search results', async () => {
     const { GET } = await loadRoute();
     m.hasMinRole.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
-    m.getEffectiveCaseAccess.mockResolvedValue({ isPrimaryOwner: false, canViewCase: true, canViewPrivateDocuments: false });
     m.authorizeDocs.mockImplementation(async ({ documents }: { documents: Array<{ id: string }> }) =>
       documents.map((document) => ({ document, allowed: false, reason: 'document_not_authorized' })));
 
@@ -170,6 +175,28 @@ describe('search/universal route', () => {
     expect(response.status).toBe(200);
     expect(payload.data.groups.documents).toEqual([]);
     expect(payload.data.totals.documents).toBe(0);
+  });
+  it('lists only cases and notes the caller may read internally, deciding each set in one batch', async () => {
+    const { GET } = await loadRoute();
+    const row = (id: string) => ({ id, grievanceNumber: `GRV-${id}`, title: `Case ${id}`, status: 'filed', priority: 'high', updatedAt: new Date().toISOString() });
+    const note = (id: string, grievanceId: string) => ({ id, grievanceId, eventType: 'note_added', notes: 'Case note', createdAt: new Date().toISOString() });
+    m.queueSelect([row('mine'), row('other')], [], [], [], [note('n1', 'mine'), note('n2', 'other'), note('n3', 'mine')]);
+    m.decideBatch.mockImplementation(async (_tx: unknown, { caseIds }: { caseIds: string[] }) => decided(caseIds, (id) => (id === 'mine' ? 'allow' : 'deny')));
+    const { groups, totals } = (await (await GET(new NextRequest('http://localhost/api/search/universal?q=case'))).json()).data;
+    expect(groups.cases.map((c: { id: string }) => c.id)).toEqual(['mine']);
+    expect(groups.tasksAndNotes.map((n: { id: string }) => n.id)).toEqual(['n1', 'n3']);
+    expect(totals).toMatchObject({ cases: 1, tasksAndNotes: 2 });
+    expect(m.decideBatch).toHaveBeenCalledTimes(2);
+    expect(m.decideBatch.mock.calls.map((call) => call[1])).toEqual([
+      { userId: TEST_USER_ID, organizationId: TEST_ORG_ID, caseIds: ['mine', 'other'] },
+      { userId: TEST_USER_ID, organizationId: TEST_ORG_ID, caseIds: ['mine', 'other', 'mine'] },
+    ]);
+  });
+  it('reports a failed decision instead of an empty result', async () => {
+    const { GET } = await loadRoute();
+    m.queueSelect([{ id: 'mine', grievanceNumber: 'GRV-1', title: 'Case', status: 'filed', priority: 'high', updatedAt: new Date().toISOString() }]);
+    m.decideBatch.mockRejectedValue(new Error('database unavailable'));
+    await expect(GET(new NextRequest('http://localhost/api/search/universal?q=case'))).rejects.toThrow('database unavailable');
   });
   it('lists a document reached through several links once, and only as the canonical decision allows', async () => {
     const {GET} = await loadRoute();

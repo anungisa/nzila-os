@@ -8,6 +8,15 @@ import {C01_ROOT,hash,qualifiedPhase,readPrivateQualifiedRun,requirePrivateC01Re
 import {frozenDemoAttachmentContract,frozenDemoBrowserObservationContract} from '../../../../tooling/scripts/lib/ue-frozen-demo-evidence.mjs'
 const statuses=new Set(['passed','failed','timedOut','skipped','interrupted']),number=value=>Number.isFinite(value)&&value>=0?value:0
 const withheld={message:'PRIVATE_QUALIFIED_DIAGNOSTICS_WITHHELD'}
+/** A skip counts only where the phase allows it, off desktop, and beside the same assertion passed on desktop. */
+export function qualifiedEntriesPassed(entries,phase){
+ const once=e=>e.results.length===1&&e.results[0].retry===0&&e.repeatEachIndex===0
+ const passed=e=>once(e)&&e.expectedStatus==='passed'&&e.outcome==='expected'&&e.results[0].status==='passed'
+ const key=e=>JSON.stringify([e.identity.file,e.identity.titlePath])
+ const desktop=new Set(entries.filter(e=>e.identity.project==='desktop'&&passed(e)).map(key))
+ return entries.length===phase.expectedInstances&&entries.some(passed)&&entries.every(e=>passed(e)||
+  phase.allowDeclaredSkips===true&&once(e)&&e.expectedStatus==='skipped'&&e.outcome==='skipped'&&e.results[0].status==='skipped'&&e.identity.project!=='desktop'&&desktop.has(key(e)))
+}
 export default class QualifiedPrivateReporter{
  constructor(){this.entries=new Map();this.proofs=[];this.globalErrors=0;this.globalError=false;this.beginValidated=false;this.privateDiagnosticBytes=0;this.privateDiagnosticHash=createHash('sha256');this.privateDiagnosticIdentity=null}
  printsToStdio(){return true}
@@ -44,6 +53,8 @@ export default class QualifiedPrivateReporter{
   this.recordDiagnostic('TEST_ERRORS',{errors:result.errors??[]})
   const entry=this.entries.get(test.id);if(!entry){this.globalError=true;return}
   const status=statuses.has(result.status)?result.status:'failed'
+  // test.skip() inside a running test is known only now; at collection every such test still expects to pass.
+  if(status==='skipped'&&test.expectedStatus==='skipped')entry.expectedStatus='skipped'
   entry.results.push({status,duration:number(result.duration),workerIndex:number(result.workerIndex),parallelIndex:number(result.parallelIndex),retry:number(result.retry),
    errors:status==='passed'?[]:[withheld],attachments:[],stdout:[],stderr:[]})
   entry.outcome=['expected','unexpected','flaky','skipped'].includes(test.outcome())?test.outcome():'unexpected'
@@ -73,7 +84,7 @@ export default class QualifiedPrivateReporter{
    try{const stat=fstatSync(fd);assert.ok(stat.isFile()&&stat.nlink===1&&!(stat.mode&0o077)&&stat.uid===process.getuid?.()&&stat.size===privateEvents.bytes&&stat.dev===this.privateDiagnosticIdentity?.dev&&stat.ino===this.privateDiagnosticIdentity?.ino&&privateEvents.bytes>0&&hash(readFileSync(fd))===privateEvents.sha256)}finally{closeSync(fd)}
   }catch{this.globalError=true;this.globalErrors++}}
   const expected=entries.filter(e=>e.outcome==='expected').length,unexpected=entries.filter(e=>e.outcome==='unexpected').length,flaky=entries.filter(e=>e.outcome==='flaky').length,skipped=entries.filter(e=>e.outcome==='skipped').length
-  const actualPassed=entries.length===phase.expectedInstances&&entries.some(e=>e.outcome==='expected')&&entries.every(e=>e.results.length===1&&e.results[0].retry===0&&e.repeatEachIndex===0&&(e.expectedStatus==='passed'&&e.outcome==='expected'&&e.results[0].status==='passed'||phase.allowDeclaredSkips===true&&e.expectedStatus==='skipped'&&e.outcome==='skipped'&&e.results[0].status==='skipped'))
+  const actualPassed=qualifiedEntriesPassed(entries,phase)
   const passed=this.beginValidated&&!this.globalError&&result.status==='passed'&&(collection||actualPassed)&&(run.phaseId!=='message-class-c01'||collection||this.proofs.length===1)
   const suites=entries.map(entry=>{
    const spec={file:entry.identity.file,title:entry.identity.titlePath.at(-1),ok:entry.outcome==='expected',tests:[{projectName:entry.identity.project,expectedStatus:entry.expectedStatus,repeatEachIndex:entry.repeatEachIndex,status:entry.outcome,results:entry.results}]}

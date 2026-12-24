@@ -17,27 +17,34 @@ import { folder, type V2Plan } from './source'
 import { compileCorrespondenceAttributionUpgradeSql, correspondenceAttributionPolicyExpressions } from './correspondence-attribution-compat'
 import { sealCorrespondenceEmail, type UnsignedEmailIntent } from '../../lib/correspondence/email-intent'
 
-const h = vi.hoisted(()=>({system:null as null | ((fn:(tx:RLSTx)=>Promise<unknown>)=>Promise<unknown>),send:vi.fn()}))
+const h = vi.hoisted(()=>({system:null as null | ((fn:(tx:RLSTx)=>Promise<unknown>)=>Promise<unknown>),send:vi.fn(),refuseProof:false}))
 vi.mock('@/db',async()=>{
   const {getActiveTenantDb}=await import('../../db/tenant-context-storage')
   return {db:new Proxy({}, {get(_target,field){const tx=getActiveTenantDb(); if (!tx) throw new Error('Native tenant transaction required');
     const value=Reflect.get(tx,field);return typeof value === 'function'?value.bind(tx):value}})}
 })
 vi.mock('@/lib/db/with-rls-context',async()=>{
-  const {getActiveTenantDb}=await import('../../db/tenant-context-storage')
+  const {getActiveTenantDb,tenantContextStorage}=await import('../../db/tenant-context-storage')
   return {withRLSContext:async (context:unknown,maybeFn?:(tx:RLSTx)=>Promise<unknown>)=>{
     const fn=(typeof context==='function'?context:maybeFn) as (tx:RLSTx)=>Promise<unknown>;
-    const tx=getActiveTenantDb();if(!tx)throw new Error('Native tenant transaction required');return fn(tx)},
+    const tx=getActiveTenantDb();if(!tx)throw new Error('Native tenant transaction required')
+    // As nestedCanonicalTenantScope does: a savepoint, so work that throws is undone even when the route answers the error.
+    return tx.transaction(async nested=>tenantContextStorage.run(nested as never,()=>fn(nested as never)))},
     withSystemContext:async (fn:(tx:RLSTx)=>Promise<unknown>)=>h.system!(fn)}
 })
 vi.mock('@/lib/email-service',()=>({getFromEmail:()=> 'sender@example.invalid',sendResendEmail:h.send}))
 vi.mock('@/lib/api/framework',()=>({withApi:(_config:unknown,handler:unknown)=>handler}))
-vi.mock('@nzila/decision-core',async importOriginal=>({
-  ...(await importOriginal<typeof import('@nzila/decision-core')>()),
-  evaluateDecision:()=>({allowed:true,decision:{id:'synthetic-native-evaluation'}}),
-  enforceDecision:async()=>({allowed:true,decision:{id:'synthetic-native-proof'}}),
-}))
-vi.mock('@nzila/nar',async load=>({...await load<typeof import('@nzila/nar')>(),createNarProofAdapter:()=>({}),getNarSigningSecret:()=> 'synthetic-native-proof-key'}))
+vi.mock('@nzila/decision-core',async importOriginal=>{
+  const actual=await importOriginal<typeof import('@nzila/decision-core')>()
+  return {...actual,
+    evaluateDecision:()=>({allowed:true,decision:{id:'synthetic-native-evaluation'}}),
+    // Escalation is decided, signed and read back for real; only its proof can be withheld here.
+    enforceDecision:async(request:Parameters<typeof actual.enforceDecision>[0])=>request.decisionType!=='union.case.escalated'
+      ?{allowed:true,decision:{id:'synthetic-native-proof'}}
+      :actual.enforceDecision(h.refuseProof?{...request,proofAdapter:undefined}:request),
+  }
+})
+vi.mock('@nzila/nar',async load=>({...await load<typeof import('@nzila/nar')>(),createNarProofAdapter:()=>({})}))
 vi.mock('@nzila/db/platform',()=>({platformDb:{}}))
 import { createClaim } from '../../db/queries/claims-queries'
 import { updateClaimStatus } from '../../lib/workflow-engine'
@@ -75,6 +82,7 @@ native('member directory and letter outbox on actual canonical PostgreSQL roles'
     email:`${userId}@example.invalid`,firstName:'Synthetic',lastName:'Member',isSystemAdmin:false})
   beforeAll(async()=>{
     process.env.UE_CANONICAL_BOOTSTRAP_V2='1';process.env.EVIDENCE_SEAL_KEY='synthetic-native-correspondence-key-123456789'
+    vi.stubEnv('NAR_SIGNING_SECRET','synthetic-native-proof-key-123456789')
     const plan:V2Plan=JSON.parse(readFileSync(path.join(folder,'UE_CANONICAL_SCHEMA_V2_SOURCE_PLAN.json'),'utf8'))
     fixture=await openNativeRuntimeFixture(plan)
     runtime=postgres(fixture.runtimeUrl,{max:5});system=postgres(fixture.systemUrl,{max:2})
@@ -441,12 +449,30 @@ native('member directory and letter outbox on actual canonical PostgreSQL roles'
     await fixture.seed.query("INSERT INTO user_management.organization_users(user_id,organization_id,role) VALUES ($1,$2,'member')",[subject,org])
     const claim=await assignedClaim(subject);await mature(claim.claimId)
     const results=await Promise.all([escalateClaim(claim.claimId),escalateClaim(claim.claimId)])
-    expect(results.filter(v=>!(v instanceof Response))).toHaveLength(1)
+    // One request escalates; the other is answered with that same escalation and its verified receipt, not a second one.
+    const answers=results.map(v=>{expect(v).not.toBeInstanceOf(Response);return v as {replayed?:boolean;grievance:{id:string};escalationReceipt?:unknown}})
+    expect(answers.filter(v=>!v.replayed)).toHaveLength(1);expect(answers.filter(v=>v.replayed&&v.escalationReceipt)).toHaveLength(1)
+    expect(answers.map(v=>v.grievance.id)).toEqual([claim.claimId,claim.claimId])
     const rows=(await fixture.seed.query('SELECT id,represented_member_user_id,grievant_id,created_by FROM public.grievances WHERE id=$1',[claim.claimId])).rows
     expect(rows).toEqual([{id:claim.claimId,represented_member_user_id:subject,grievant_id:null,created_by:staff}])
     const binding=(await fixture.seed.query('SELECT claim_id,grievance_id,grievance_mirror_id FROM public.case_authority_scopes WHERE case_id=$1',[claim.claimId])).rows[0]
     expect(binding).toEqual({claim_id:claim.claimId,grievance_id:null,grievance_mirror_id:claim.claimId})
     expect((await fixture.seed.query("SELECT count(*)::int AS n FROM public.audit_logs WHERE action='case.escalate_to_grievance' AND resource_id=$1",[claim.claimId])).rows[0].n).toBe(1)
+  })
+  it('leaves nothing behind when the escalation proof is refused, then escalates once it is available',async()=>{
+    const claim=await assignedClaim();await mature(claim.claimId)
+    const kept=async()=>(await fixture.seed.query(`SELECT c.status,c.resolution_outcome,c.metadata->>'escalatedGrievanceId' AS linked,
+      (SELECT count(*)::int FROM public.grievances g WHERE g.id=c.claim_id) AS grievances,
+      (SELECT count(*)::int FROM public.case_authority_scopes s WHERE s.case_id=c.claim_id) AS scopes,
+      (SELECT count(*)::int FROM public.audit_logs a WHERE a.resource_id=c.claim_id::text AND a.action IN ('case.escalate_to_grievance','grievance.status_change','nar.decision.proof')) AS audits
+      FROM public.claims c WHERE c.claim_id=$1`,[claim.claimId])).rows[0]
+    const before=await kept()
+    h.refuseProof=true
+    try{const refused=await escalateClaim(claim.claimId);expect(refused).toBeInstanceOf(Response);expect((refused as Response).status).toBe(422)}
+    finally{h.refuseProof=false}
+    expect(await kept()).toEqual(before);expect(before).toMatchObject({status:'investigation',grievances:0,scopes:0,audits:0})
+    expect(await escalateClaim(claim.claimId)).not.toBeInstanceOf(Response)
+    expect(await kept()).toMatchObject({resolution_outcome:'escalated_to_grievance',grievances:1,scopes:1})
   })
   it('refuses a pre-existing conflicting same-ID grievance without changing its subject, provenance or the claim',async()=>{
     const claim=await assignedClaim();await mature(claim.claimId)

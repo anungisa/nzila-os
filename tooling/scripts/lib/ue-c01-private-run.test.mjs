@@ -5,7 +5,7 @@ import {mkdtempSync,readFileSync,realpathSync,statSync,rmSync,existsSync,writeFi
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {createRequire} from 'node:module'
-import Reporter from '../../../apps/union-eyes/e2e/helpers/qualified-private-reporter.mjs'
+import Reporter,{qualifiedEntriesPassed} from '../../../apps/union-eyes/e2e/helpers/qualified-private-reporter.mjs'
 import {C01_REPORTER,C01_ROOT,hash,assertPrivateQualifiedCleanup,capturePrivateC01Child,createPrivateQualifiedRun,qualifiedPhase,requirePrivateC01Environment,requirePrivateQualifiedHook,writePrivateRunFile} from './ue-c01-private-run.mjs'
 const require=createRequire(import.meta.url),candidate='a'.repeat(40),canary='opaque-live-bearer-ICM01-never-public'
 const temporary=()=>realpathSync(mkdtempSync(path.join(tmpdir(),'ue-qualified-private-contract-')))
@@ -54,6 +54,21 @@ test('a bearer-bearing failed assertion preserves exact frozen identity and fail
  assert.equal(report.status,'failed');assert.equal(report.stats.unexpected,1);assert.ok(report.errors.length>0)
  const findSpec=suites=>{for(const suite of suites){if(suite.specs?.length)return suite.specs[0];const nested=findSpec(suite.suites??[]);if(nested)return nested}};const entry=findSpec(report.suites);assert.equal(entry.title,qualifiedPhase('authority-session').assertions[0].titlePath.at(-1))
  assert.equal(entry.tests[0].results[0].status,'failed');assert.ok(entry.tests[0].results[0].errors.length>0);assert.deepEqual(entry.tests[0].results[0].attachments,[])
+})
+test('a self-skipped screen size counts only beside the same assertion passed on desktop',()=>{
+ const entry=(project,status,title='journey')=>({identity:{project,file:'e2e/runtime/example.spec.ts',titlePath:[title]},expectedStatus:status,outcome:status==='passed'?'expected':'skipped',repeatEachIndex:0,results:[{status,retry:0}]})
+ const phase={expectedInstances:3,allowDeclaredSkips:true},once=[entry('desktop','passed'),entry('tablet','skipped'),entry('mobile','skipped')]
+ assert.equal(qualifiedEntriesPassed(once,phase),true)
+ assert.equal(qualifiedEntriesPassed(once,{expectedInstances:3}),false)
+ assert.equal(qualifiedEntriesPassed([entry('desktop','skipped'),entry('tablet','passed'),entry('mobile','passed')],phase),false)
+ assert.equal(qualifiedEntriesPassed([entry('desktop','passed','another'),entry('tablet','skipped'),entry('mobile','passed')],phase),false)
+ assert.equal(qualifiedEntriesPassed([entry('desktop','passed'),{...entry('tablet','skipped'),expectedStatus:'passed'},entry('mobile','passed')],phase),false)
+ assert.equal(qualifiedEntriesPassed(once.slice(0,2),phase),false)
+})
+test('the reporter learns a self-skip when the test ends, not at collection',()=>{
+ const report=reporterFixture(({reporter,t,config})=>{reporter.onBegin(config,{allTests:()=>[t]});t.expectedStatus='skipped';t.outcome=()=>'skipped'
+  reporter.onTestEnd(t,{status:'skipped',duration:0,retry:0,workerIndex:0,parallelIndex:0,errors:[],attachments:[]});reporter.onEnd({status:'passed'})})
+ assert.equal(JSON.stringify(report.suites).includes('"expectedStatus":"skipped"'),true);assert.equal(report.status,'failed')
 })
 test('zero collection and global setup errors cannot turn into a passing closed report',()=>{
  const report=reporterFixture(({reporter,config})=>{assert.throws(()=>reporter.onBegin(config,{allTests:()=>[]}));reporter.onEnd({status:'passed'})},'COLLECT')

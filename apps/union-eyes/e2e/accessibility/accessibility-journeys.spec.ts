@@ -75,6 +75,8 @@ function trackData(page: Page): () => boolean {
   const done = (request: Request) => { if (pending.delete(request)) quietSince = Date.now(); };
   page.on('requestfinished', done);
   page.on('requestfailed', done);
+  // A refusal whose body the page never reads is answered but never reported as finished.
+  page.on('response', response => { if (!response.ok()) done(response.request()); });
   return () => pending.size === 0 && Date.now() - quietSince >= 500;
 }
 

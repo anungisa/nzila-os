@@ -46,7 +46,9 @@ function getClient() {
     // Test environments: 1 connection (single-threaded)
     // Development: 20 connections (default)
     // Production: 50-100 connections (configurable via DB_POOL_MAX)
-    const maxConnections = (process.env.CI || process.env.PLAYWRIGHT_TEST_AUTH)
+    // Both flags are strings: 'false' means off, not "set".
+    const automatedTest = [process.env.CI, process.env.PLAYWRIGHT_TEST_AUTH].some((flag) => ['1', 'true'].includes((flag ?? '').toLowerCase()));
+    const maxConnections = automatedTest
       ? 5
       : (process.env.NODE_ENV === "test" || process.env.VITEST)
       ? 1
@@ -54,7 +56,7 @@ function getClient() {
 
     // Configure timeouts based on environment
     // CI/E2E: shorter idle timeout to release connections faster
-    const idleTimeout = (process.env.CI || process.env.PLAYWRIGHT_TEST_AUTH)
+    const idleTimeout = automatedTest
       ? 5  // 5 second idle timeout in CI to aggressively release connections
       : parseInt(process.env.DB_IDLE_TIMEOUT || '30');
     const connectTimeout = parseInt(process.env.DB_CONNECTION_TIMEOUT || '10');

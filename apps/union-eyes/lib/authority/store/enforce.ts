@@ -183,7 +183,7 @@ export function assertAllowed(decision: Decision): Decision {
 }
 
 export const CASE_PROJECTION_ACTIONS = [
-  'case:read', 'case:assign', 'case:comment', 'case:write_notes',
+  'case:read', 'case:read_internal', 'case:assign', 'case:comment', 'case:write_notes',
   'case:transition', 'case:close', 'case:export_sealed_evidence',
 ] as const
 export type CaseProjectionAction = typeof CASE_PROJECTION_ACTIONS[number]
