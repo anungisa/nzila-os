@@ -7,6 +7,11 @@ and controlled-human research grants. It does not amend those grants.
 General runtime, production deployment, real institutional data and Slice 3 remain
 unauthorized. No proof is rerun for this reconciliation.
 
+A later owner-authorized C1 amendment records scoped development permission for
+`apps/civic/product-shell` and the named SAGE paths. That permission does not
+authorize unrestricted runtime, private fictional demonstration, product release,
+or public launch. The frozen kernel and terminated proof tree remain locked.
+
 The [path manifest](CIVIC_PORTFOLIO_PATH_MANIFEST.json) classifies durable source,
 historical evidence, mandatory generated inventory and packaging changes. Frozen
 fingerprints bind the original proof source, doctrine contract and decision

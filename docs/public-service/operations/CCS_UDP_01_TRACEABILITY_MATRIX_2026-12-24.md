@@ -274,7 +274,7 @@ Historical SAGE proof-run 005 and existing SAGE source on `main` are inventory, 
 | XC-KERNEL | Frozen kernel | kernel.ts unchanged | UNMAPPED | C1–C4 | NOT_STARTED | DESIGNED |
 | XC-FIRSTTOUCH | First-touch surfaces | Pages remain feedback-only | UNMAPPED | C1 onward | NOT_STARTED | DESIGNED |
 | XC-DATA | Data class | `FICTIONAL_SYNTHETIC_ONLY` inventory | UNMAPPED | C1–C4 | NOT_STARTED | DESIGNED |
-| XC-MACHINE | Doctrine machine gate | `authorized = false`; product-shell machine block | Current flag false | C1 | NOT_STARTED | DESIGNED |
+| XC-MACHINE | Doctrine machine gate | `authorized = false`; scoped `c1ProductShell` | Contract tests; kernel locked; public NO_GO | C1 | Machine permission implemented; product-shell UI not started | IMPLEMENTED for machine permission |
 | C1-DEV | Protected-shell development | Owner grant recorded; machine block remains | Machine flag still false | C1 | OWNER_ACCEPTED development grant | DESIGNED |
 | C1-DEMO | Private fictional demonstration | Later gate; not admitted by C1 | UNMAPPED | later demo gate | NOT_STARTED | DESIGNED |
 | C1-REL | Product release | Not granted; public launch NO_GO | UNMAPPED | C6 | NOT_STARTED | DESIGNED |
@@ -435,7 +435,7 @@ Historical SAGE proof-run 005 and existing SAGE source on `main` are inventory, 
 | Dedicated SAGE staging | C2, C4, D27, B-001–B-005, OPS-*, G11–G13 | NOT_STARTED; B-005 open | UNMAPPED; Phase 0 live state unverified |
 | Commercial collateral / OCI ladder (read-only prices) | D05, D32, COM-*, C04 | NOT_STARTED | UNMAPPED |
 | `apps/union-eyes` | XC-UE, D30, C03 | Out of scope; no CCS-UDP-01 writes | N/A |
-| Doctrine contract | C1 machine expression; XC-MACHINE | Amendment proposed; not implemented; this matrix does not change it. Product-shell work remains machine-blocked | Current `authorized = false` |
+| Doctrine contract | C1 machine expression; XC-MACHINE | Scoped `c1ProductShell` implemented; `authorized` remains `false`; product-shell UI not started | Current `authorized = false`; kernel locked; public `NO_GO` |
 
 ---
 

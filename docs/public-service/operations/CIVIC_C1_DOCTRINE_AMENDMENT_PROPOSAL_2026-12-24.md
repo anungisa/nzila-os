@@ -4,11 +4,13 @@
 **Programme:** CCS-UDP-01  
 **Date:** 2026-12-24  
 **Owner grant recorded:** `ACCEPT_C1_AS_SCOPED` / `C1_GRANTED_AS_SCOPED`  
-**Proposal status:** `PROPOSAL_ONLY` — not an implemented machine change  
+**Proposal status:** `IMPLEMENTED` — owner-authorized bounded machine amendment applied  
+**Owner implementation authorization:** `AUTHORIZE_C1_DOCTRINE_AMENDMENT` 2026-12-24  
 **Machine authority now:** `runtimeAuthorization.authorized = false`  
+**Scoped C1 machine permission:** `runtimeAuthorization.c1ProductShell`  
 **Public runtime now:** `CIVIC_PRODUCT_GO_LIVE = NO_GO`
 
-This proposal describes a bounded amendment of `governance/foundations/civic-oci-doctrine.contract.json` and its validator. It is required because the current machine contract cannot safely express scoped C1. This document does not implement that amendment, does not flip `authorized` to `true`, and does not authorize product-shell code by itself.
+This record originally proposed a bounded amendment of `governance/foundations/civic-oci-doctrine.contract.json` and its validator. The owner authorized that amendment on 2026-12-24. The implemented machine permission keeps `authorized` `false`, names `apps/civic/product-shell` separately from the frozen kernel, and does not admit demonstration, release, production, or public runtime. Product-shell UI is not added by this amendment pass.
 
 Companion records:
 
@@ -107,9 +109,9 @@ If any of those properties cannot be preserved, the amendment must stop.
 
 ---
 
-## 3. Proposed bounded contract shape
+## 3. Implemented bounded contract shape
 
-The following shape is a proposal for a later owner-authorized amendment. It is not applied by this document.
+The following shape was proposed for a later owner-authorized amendment and is now applied. The implemented object also binds `effectiveAt`, `expiresAt`, `revokedAt`, `authorizedPaths`, and `permittedActions` so the permission is enforceable rather than a second boolean.
 
 Keep the existing general flag closed:
 
@@ -157,7 +159,7 @@ SAGE development paths (`packages/sage-core`, `apps/platform-admin` SAGE surface
 
 ## 4. Proposed validator and archive changes
 
-A later implementation, if the owner authorizes it, would need all of the following. None of these changes are made by this proposal.
+The owner-authorized implementation applies the following.
 
 ### 4.1 Contract and validator
 
@@ -222,14 +224,15 @@ This proposal does not:
 
 ---
 
-## 6. Blocker for later product-shell work
+## 6. Machine gate after implementation
 
-Later `apps/civic` product-shell work remains blocked at the machine gate until the owner authorizes and a later pass implements this bounded amendment.
+The owner authorized this bounded amendment on 2026-12-24. After implementation:
 
-Until then:
+- `runtimeAuthorization.authorized` remains `false`;
+- `runtimeAuthorization.c1ProductShell` is the scoped development permission;
+- files under `apps/civic/product-shell` are machine-permitted only while that grant remains exact, effective, unrevoked, and in scope;
+- unnamed `apps/civic` paths, including `apps/civic/app` and `apps/civic/src`, remain fail-closed;
+- the frozen kernel stays locked; historical slices stay terminated; public CIVIC launch stays `NO_GO`;
+- private fictional demonstration, product release, C4, C5, and C6 remain later gates.
 
-- the owner grant is recorded as development authorization;
-- machine enforcement continues to keep general runtime closed, the frozen kernel locked, historical slices terminated, and public CIVIC launch `NO_GO`;
-- starting product-shell files under `apps/civic` would fail archive review and runtime scanning.
-
-The next executable governance action is an owner decision on this amendment proposal. Implementation of the amendment is a separate later change, with tests that still fail closed for the frozen kernel and public runtime.
+This amendment does not add product-shell UI. Later product-shell work may proceed only under the named path and the C1 bounds.

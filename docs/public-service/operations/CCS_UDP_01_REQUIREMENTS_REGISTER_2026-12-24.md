@@ -157,7 +157,7 @@ Conflict IDs `C01`–`C08` are distinct from acceptance stages `C0`–`C6`.
 
 C1 grants development of the protected product shell under synthetic/fictional bounds. Private fictional demonstration and product release remain later gates.
 
-Machine doctrine still cannot express that grant. `runtimeAuthorization.authorized` remains `false`. Until an owner-authorized doctrine amendment names the product-shell path separately from the frozen kernel, machine enforcement continues to fail-close new `apps/civic` runtime. That product-shell machine block is XC-MACHINE.
+Machine doctrine now expresses that grant as scoped `c1ProductShell`. `runtimeAuthorization.authorized` remains `false`. Named `apps/civic/product-shell` development is machine-permitted under C1 bounds. Unnamed `apps/civic` runtime remains fail-closed. The frozen kernel stays locked. Public runtime stays `NO_GO`. XC-MACHINE records that machine permission.
 
 ---
 
@@ -534,7 +534,7 @@ Historical proof-run 005 recorded automated axe PASS and locale-key parity on ex
 | XC-HUMAN | D18; doctrine `humanAuthority`; OCI method §4 | LANE-C | Decisions | K4 | Human adoption required; drafts/AI never authoritative institutional findings | R4 / T3 proofs | LOCAL_PROVEN locally for additive K4. Drafts/AI/facilitator notes remain non-authoritative; adoption requires K1 human mandate. Not C3, not deployed. |
 | XC-FICTION | C1 packet §6; adversarial §1; O11 | LANE-H / LANE-G | All CCS-UDP-01 data | C1 | Fictional/synthetic data only; labelled simulated; no real institutional, personal, privileged, or clinical data | Data-boundary inventory | DESIGNED |
 | XC-DATA | C1 owner grant §3; C1 packet §6 | LANE-H | Data class | C1 | Permitted data class is exactly `FICTIONAL_SYNTHETIC_ONLY`, including P01, R01, S01 and one synthetic professional-services accountability chain, all labelled simulated/fictional | Data-class inventory | DESIGNED |
-| XC-MACHINE | C1 owner grant §6; doctrine amendment proposal §§1 and 6; doctrine contract | OWNER / INT | Machine runtime gate | C1, XC-KERNEL | `runtimeAuthorization.authorized` remains `false`. Product-shell work remains blocked at the machine gate until an owner-authorized doctrine amendment names the product-shell path separately, keeps the frozen kernel locked, and keeps public runtime closed. A boolean flip of `authorized` is not a safe expression of scoped C1 | Doctrine read proving `authorized = false`; amendment remains unimplemented | DESIGNED |
+| XC-MACHINE | C1 owner grant §6; doctrine amendment proposal §§1 and 6; doctrine contract | OWNER / INT | Machine runtime gate | C1, XC-KERNEL | `runtimeAuthorization.authorized` remains `false`. Scoped C1 is expressed only by `c1ProductShell`, bound to the owner grant, `apps/civic/product-shell`, named SAGE paths, fictional data, local/dedicated staging, and development-only actions. Frozen kernel locked. Public runtime closed. A boolean flip of `authorized` is not a safe expression of scoped C1 | Doctrine contract tests proving `authorized = false` and fail-closed C1 admission | IMPLEMENTED for the machine permission; product-shell UI not started |
 | XC-UE | D29, D30, C03; AGENTS.md UE rules | INT | Isolation | K8 | No `apps/union-eyes` edits; no UE runtime/authority import; no CIVIC runtime hidden in UE; independent environment/release/recovery | Path inventory showing UE untouched | DESIGNED |
 | XC-KERNEL | Ceiling §13; C1 packet §5 | LANE-D / INT | `apps/civic/src/kernel.ts` | C1 | Frozen synthetic kernel; do not strip `syntheticOnly` or `assertRuntimeAuthorization()`; do not promote or copy into production; product shell remains distinct | Kernel blob unchanged | DESIGNED |
 | XC-FIRSTTOUCH | C01; alignment §3; doctrine `frontDoor` | OWNER / LANE-D | First-touch CIVIC surfaces | C01 | First-touch remains feedback-only; no disguised pilot; no commercial terms/demos on first-touch | First-touch pages unchanged | DESIGNED |
@@ -862,7 +862,7 @@ No created ID introduces a persona, scenario, gate, or journey absent from sourc
 
 ### 17.4 Remaining items that are not missing source IDs
 
-- C1 owner grant is recorded as `ACCEPT_C1_AS_SCOPED`. Machine doctrine remains `authorized = false`. Product-shell work remains machine-blocked. The doctrine-amendment proposal is not implemented.
+- C1 owner grant is recorded as `ACCEPT_C1_AS_SCOPED`. Machine doctrine remains `authorized = false`. Scoped `c1ProductShell` is implemented. Product-shell UI is not started.
 - Historical SAGE PASS gates are not re-proven on the current SHA.
 - ICM has no located canonical repository file.
 - Implementation remains `NOT_STARTED`. No requirement is claimed `IMPLEMENTED` or `PROVEN`.

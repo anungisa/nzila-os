@@ -148,6 +148,51 @@ const SLICE2_ARCHIVED_FILES: Readonly<Record<string, string>> = {
   'apps/civic/tests/slice2/performance.test.ts':
     '0d3961e1a741ad3b32604adcfc6d907923210d1bbbcddab14c415108de559a88',
 }
+export const CIVIC_C1_OWNER_GRANT =
+  'docs/public-service/operations/CIVIC_C1_OWNER_GRANT_2026-12-24.md'
+export const CIVIC_C1_PRODUCT_SHELL_ROOT = 'apps/civic/product-shell'
+export const CIVIC_C1_APPROVAL = {
+  enabled: true,
+  scope: 'c1-protected-product-shell-development',
+  decisionArtifact: CIVIC_C1_OWNER_GRANT,
+  ownerDecision: 'ACCEPT_C1_AS_SCOPED',
+  status: 'C1_GRANTED_AS_SCOPED',
+  developmentAuthorized: true,
+  privateFictionalDemonstrationAuthorized: false,
+  productReleaseAuthorized: false,
+  publicRuntimeAuthorized: false,
+  frozenKernelPath: 'apps/civic/src/kernel.ts',
+  frozenKernelMutable: false,
+  productShellRoot: CIVIC_C1_PRODUCT_SHELL_ROOT,
+  dataBoundary: 'FICTIONAL_SYNTHETIC_ONLY',
+  environment: 'DEDICATED_SAGE_STAGING_OR_LOCAL_SYNTHETIC',
+  production: false,
+  deployment: false,
+  personas: 'FICTIONAL_DEMONSTRATION_OPERATORS_ONLY',
+  reuseHistoricalSlices: false,
+  slice3: false,
+  effectiveAt: '2026-12-24T00:00:00Z',
+  expiresAt: null,
+  revokedAt: null,
+  authorizedPaths: [
+    'apps/civic/product-shell',
+    'packages/sage-core',
+    'apps/platform-admin/lib/sage',
+    'apps/platform-admin/app/sage',
+    'apps/platform-admin/app/api/sage',
+  ],
+  permittedActions: [
+    'develop-protected-product-shell',
+    'develop-additive-sage-core',
+    'develop-platform-admin-sage-surfaces',
+  ],
+} as const
+const CIVIC_C1_GRANT_MARKERS = [
+  '**Owner decision:** `ACCEPT_C1_AS_SCOPED`',
+  '**Status:** `C1_GRANTED_AS_SCOPED` (development authorization only)',
+  '**Permitted data class:** `FICTIONAL_SYNTHETIC_ONLY`.',
+  '`apps/civic/src/kernel.ts` | Frozen. Must remain unchanged.',
+] as const
 
 export interface DoctrineFinding {
   id: string
@@ -211,6 +256,7 @@ interface DoctrineContract {
     slice0?: unknown
     slice1?: unknown
     slice2?: unknown
+    c1ProductShell?: unknown
   }
   historicalScope: {
     excluded: string[]
@@ -626,6 +672,9 @@ function validateContract(contract: DoctrineContract, findings: DoctrineFinding[
         contract.runtimeAuthorization?.authorized,
       ),
     )
+  }
+  if (contract.runtimeAuthorization?.c1ProductShell !== undefined) {
+    validateCivicC1GrantShape(contract, findings)
   }
   if (stable(contract.historicalScope?.excluded) !== stable(['docs/oci/superseded/**'])) {
     findings.push(
@@ -1126,8 +1175,11 @@ function slice0Allowed(
           'slice0',
           'slice1',
           'slice2',
+          'c1ProductShell',
         ].includes(key),
     ) ||
+    (contract.runtimeAuthorization.c1ProductShell !== undefined &&
+      stable(contract.runtimeAuthorization.c1ProductShell) !== stable(CIVIC_C1_APPROVAL)) ||
     stable(grant) !== stable(CIVIC_SLICE0_APPROVAL)
   )
     return deny('approval shape/value mismatch or revocation')
@@ -1247,6 +1299,200 @@ function slice0Allowed(
   return true
 }
 
+function isCivicC1ProductShellArtifact(artifact: string): boolean {
+  const normalized = artifact.replace(/\\/g, '/')
+  return (
+    normalized === CIVIC_C1_PRODUCT_SHELL_ROOT ||
+    normalized.startsWith(`${CIVIC_C1_PRODUCT_SHELL_ROOT}/`)
+  )
+}
+
+function civicC1GrantShapeValid(contract: DoctrineContract): boolean {
+  const grant = contract.runtimeAuthorization.c1ProductShell
+  if (!grant || typeof grant !== 'object' || Array.isArray(grant)) return false
+  const record = grant as Record<string, unknown>
+  const allowed = Object.keys(CIVIC_C1_APPROVAL)
+  if (Object.keys(record).some((key) => !allowed.includes(key))) return false
+  if (allowed.some((key) => !(key in record))) return false
+  return (
+    contract.runtimeAuthorization.authorized === false &&
+    contract.runtimeAuthorization.applicationRoot === 'apps/civic' &&
+    stable(grant) === stable(CIVIC_C1_APPROVAL) &&
+    record.productShellRoot === CIVIC_C1_PRODUCT_SHELL_ROOT &&
+    record.frozenKernelPath === 'apps/civic/src/kernel.ts' &&
+    record.frozenKernelMutable === false &&
+    record.developmentAuthorized === true &&
+    record.privateFictionalDemonstrationAuthorized === false &&
+    record.productReleaseAuthorized === false &&
+    record.publicRuntimeAuthorized === false &&
+    record.production === false &&
+    record.deployment === false &&
+    record.reuseHistoricalSlices === false &&
+    record.slice3 === false &&
+    record.dataBoundary === 'FICTIONAL_SYNTHETIC_ONLY' &&
+    record.environment === 'DEDICATED_SAGE_STAGING_OR_LOCAL_SYNTHETIC' &&
+    record.personas === 'FICTIONAL_DEMONSTRATION_OPERATORS_ONLY' &&
+    Array.isArray(record.authorizedPaths) &&
+    Array.isArray(record.permittedActions) &&
+    !(record.authorizedPaths as unknown[]).includes('apps/civic') &&
+    !(record.authorizedPaths as unknown[]).includes('apps/civic/src') &&
+    !(record.authorizedPaths as unknown[]).includes('apps/civic/src/kernel.ts')
+  )
+}
+
+function validateCivicC1GrantShape(
+  contract: DoctrineContract,
+  findings: DoctrineFinding[],
+): void {
+  if (civicC1GrantShapeValid(contract)) return
+  findings.push(
+    finding(
+      'CIVIC_C1_AUTHORIZATION_INVALID',
+      CIVIC_OCI_CONTRACT_PATH,
+      CIVIC_C1_OWNER_GRANT,
+      CIVIC_C1_APPROVAL,
+      contract.runtimeAuthorization.c1ProductShell ?? 'missing or malformed C1 grant',
+    ),
+  )
+}
+
+export function validateCivicC1Admission(
+  root: string,
+  context?: CivicDoctrineValidationContext,
+): DoctrineFinding[] {
+  const findings: DoctrineFinding[] = []
+  const contract = loadContract(root, findings)
+  if (!contract) return findings
+  const deny = (observed: unknown) => {
+    findings.push(
+      finding(
+        'CIVIC_C1_AUTHORIZATION_INVALID',
+        CIVIC_OCI_CONTRACT_PATH,
+        CIVIC_C1_OWNER_GRANT,
+        'exact owner-granted scoped C1 development permission; unrestricted runtime remains closed',
+        observed,
+      ),
+    )
+  }
+  if (contract.runtimeAuthorization.authorized !== false)
+    deny('unrestricted runtimeAuthorization.authorized must remain false')
+  if (contract.runtimeAuthorization.c1ProductShell === undefined) {
+    deny('scoped C1 grant missing')
+    return findings
+  }
+  validateCivicC1GrantShape(contract, findings)
+  if (!civicC1GrantShapeValid(contract)) return findings
+  const grantText = readText(root, CIVIC_C1_OWNER_GRANT)?.replace(/\r/g, '')
+  if (
+    !grantText ||
+    CIVIC_C1_GRANT_MARKERS.some((marker) => !grantText.includes(marker)) ||
+    grantText.includes('**Owner decision:** `PENDING')
+  )
+    deny('owner grant missing, pending or inconsistent')
+  const grantPath = join(root, CIVIC_C1_OWNER_GRANT)
+  if (
+    !existsSync(grantPath) ||
+    !lstatSync(grantPath).isFile() ||
+    lstatSync(grantPath).isSymbolicLink()
+  )
+    deny('owner grant must be a regular file')
+  if (
+    stable(contract.runtimeAuthorization.slice0) !== stable(CIVIC_SLICE0_APPROVAL) ||
+    stable(contract.runtimeAuthorization.slice1) !== stable(CIVIC_SLICE1_APPROVAL) ||
+    stable(contract.runtimeAuthorization.slice2) !==
+      stable({ ...CIVIC_SLICE2_APPROVAL, revokedAt: CIVIC_SLICE2_TERMINATED_AT }) ||
+    valueAt(contract, 'runtimeAuthorization.slice3') !== undefined
+  )
+    deny('historical slices must remain terminated; Slice 3 remains unauthorized')
+  for (const slice of [0, 1, 2]) {
+    const proof = readText(
+      root,
+      `docs/public-service/operations/CIVIC_RUNTIME_SLICE_${slice}_PROOF.md`,
+    )
+    if (!proof?.includes('**Authorization terminated:** YES'))
+      deny(`Slice ${slice} authorization must remain terminated`)
+  }
+  const kernelPath = join(root, 'apps/civic/src/kernel.ts')
+  if (!existsSync(kernelPath) || !lstatSync(kernelPath).isFile()) deny('frozen kernel missing')
+  else {
+    const kernelDigest = createHash('sha256')
+      .update(readFileSync(kernelPath, 'utf8').replace(/\r\n/g, '\n'))
+      .digest('hex')
+    if (kernelDigest !== SLICE0_ARCHIVED_FILES['apps/civic/src/kernel.ts'])
+      deny('frozen kernel fingerprint changed')
+  }
+  const now = (context?.now ?? new Date()).getTime()
+  const expiresAt = CIVIC_C1_APPROVAL.expiresAt
+  if (
+    !Number.isFinite(now) ||
+    now < Date.parse(CIVIC_C1_APPROVAL.effectiveAt) ||
+    (expiresAt !== null && now >= Date.parse(expiresAt)) ||
+    CIVIC_C1_APPROVAL.revokedAt !== null
+  )
+    deny('C1 permission ineffective, expired or revoked')
+  const liveGrant = contract.runtimeAuthorization.c1ProductShell as Record<string, unknown>
+  if (liveGrant.revokedAt !== null) deny('C1 permission revoked')
+  if (typeof liveGrant.expiresAt === 'string' && now >= Date.parse(liveGrant.expiresAt))
+    deny('C1 permission expired')
+  if (liveGrant.expiresAt !== null && typeof liveGrant.expiresAt !== 'string')
+    deny('C1 expiry malformed')
+  return findings
+}
+
+export function civicC1DevelopmentAuthorized(
+  root: string,
+  context?: CivicDoctrineValidationContext,
+): boolean {
+  return validateCivicC1Admission(root, context).length === 0
+}
+
+export function assertCivicC1DevelopmentAuthorized(root: string): void {
+  if (process.env.NODE_ENV === 'production')
+    throw new Error('CIVIC C1 development authorization denied: production execution prohibited')
+  const findings = validateCivicC1Admission(root)
+  if (findings.length)
+    throw new Error(
+      `CIVIC C1 development authorization denied: ${findings.map((item) => item.observed).join('; ')}`,
+    )
+}
+
+function scanCivicC1ProductShellFile(
+  root: string,
+  artifact: string,
+  findings: DoctrineFinding[],
+): void {
+  const path = join(root, artifact)
+  if (lstatSync(path).isSymbolicLink()) {
+    findings.push(
+      finding(
+        'CIVIC_C1_SURFACE_INVALID',
+        artifact,
+        CIVIC_C1_OWNER_GRANT,
+        'regular product-shell source under the named C1 path',
+        'symlink',
+      ),
+    )
+    return
+  }
+  if (!RUNTIME_EXTENSIONS.has(extname(path).toLowerCase())) return
+  const source = readFileSync(path, 'utf8')
+  if (
+    /apps\/civic\/src\/kernel(?:\.ts)?/.test(source) ||
+    /from ['"][^'"]*\/kernel(?:\.ts)?['"]/.test(source) ||
+    /apps\/union-eyes/.test(source) ||
+    /syntheticOnly\s*[:=]\s*false/.test(source)
+  )
+    findings.push(
+      finding(
+        'CIVIC_C1_SURFACE_INVALID',
+        artifact,
+        CIVIC_C1_OWNER_GRANT,
+        'product-shell development separate from the frozen kernel, Union Eyes runtime and real data',
+        'prohibited kernel, Union Eyes or non-synthetic import/surface',
+      ),
+    )
+}
+
 function validateArchivedSlice0(
   root: string,
   findings: DoctrineFinding[],
@@ -1288,8 +1534,13 @@ function validateArchivedSlice0(
       .digest('hex')
     if (observed !== expected) deny(artifact, 'archived contents changed')
   }
+  const c1ProductShellAllowed = civicC1DevelopmentAuthorized(root)
   for (const file of walkFiles(join(root, 'apps/civic'))) {
     const artifact = relative(root, file).replace(/\\/g, '/')
+    if (c1ProductShellAllowed && isCivicC1ProductShellArtifact(artifact)) {
+      scanCivicC1ProductShellFile(root, artifact, findings)
+      continue
+    }
     if (
       !(artifact in archived) &&
       artifact !== 'apps/civic/README.md' &&
@@ -1527,6 +1778,7 @@ function humanValidationDocumentationReviewAllowed(
     'slice0',
     'slice1',
     'slice2',
+    'c1ProductShell',
   ]
   if (
     contract.runtimeAuthorization.authorized !== false ||
@@ -1535,7 +1787,9 @@ function humanValidationDocumentationReviewAllowed(
     stable(contract.runtimeAuthorization.slice0) !== stable(CIVIC_SLICE0_APPROVAL) ||
     stable(contract.runtimeAuthorization.slice1) !== stable(CIVIC_SLICE1_APPROVAL) ||
     stable(contract.runtimeAuthorization.slice2) !==
-      stable({ ...CIVIC_SLICE2_APPROVAL, revokedAt: CIVIC_SLICE2_TERMINATED_AT })
+      stable({ ...CIVIC_SLICE2_APPROVAL, revokedAt: CIVIC_SLICE2_TERMINATED_AT }) ||
+    (contract.runtimeAuthorization.c1ProductShell !== undefined &&
+      stable(contract.runtimeAuthorization.c1ProductShell) !== stable(CIVIC_C1_APPROVAL))
   )
     return deny(
       'closed grants required; no additional runtime, session, outreach or data authority',
@@ -2620,9 +2874,14 @@ function validateRuntime(
     }
   }
 
+  const c1ProductShellAllowed = civicC1DevelopmentAuthorized(root)
   for (const file of walkFiles(appRoot)) {
     const artifact = relative(root, file).replace(/\\/g, '/')
     const name = file.split(/[\\/]/).pop() ?? ''
+    if (c1ProductShellAllowed && isCivicC1ProductShellArtifact(artifact)) {
+      scanCivicC1ProductShellFile(root, artifact, findings)
+      continue
+    }
     if (slice2 && slice2Surface(artifact)) {
       if (lstatSync(file).isSymbolicLink())
         findings.push(
@@ -2830,7 +3089,7 @@ export const CIVIC_ARCHIVE_PATH_MANIFEST =
   'docs/public-service/operations/civic-archive/CIVIC_PORTFOLIO_PATH_MANIFEST.json'
 // Packaging fingerprint only. It grants neither runtime nor human admission.
 const ARCHIVE_PATH_MANIFEST_SHA256 =
-  'b94a05c7852c131f6e9d42a724762a4bdcc87d669fd89035e2db0a8a25d8d02f'
+  'f2f10cd0e3c223cf328bb4632c869f0c6704132da9af9e78ea155506f114172b'
 
 /**
  * Portable review of terminated proofs. Execution and human research continue
@@ -2847,6 +3106,19 @@ export function validateCivicArchiveReview(root: string): DoctrineFinding[] {
   validateMethodStructure(root, contract, findings)
   validateFrontDoor(root, contract, findings)
   validateRuntimeAliases(root, contract, findings)
+  if (contract.runtimeAuthorization.c1ProductShell !== undefined) {
+    findings.push(...validateCivicC1Admission(root))
+  } else {
+    findings.push(
+      finding(
+        'CIVIC_C1_AUTHORIZATION_INVALID',
+        CIVIC_OCI_CONTRACT_PATH,
+        CIVIC_C1_OWNER_GRANT,
+        'exact owner-granted scoped C1 development permission',
+        'scoped C1 grant missing',
+      ),
+    )
+  }
   validateArchivedSlice0(root, findings, true, true)
   try {
     const text = readRegularArchivalArtifact(root, CIVIC_ARCHIVE_PATH_MANIFEST)

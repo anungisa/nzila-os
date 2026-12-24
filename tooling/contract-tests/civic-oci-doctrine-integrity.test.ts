@@ -59,6 +59,12 @@ import {
   isCivicArchivedProofCli,
   CIVIC_ARCHIVE_PATH_MANIFEST,
   validateCivicArchiveReview,
+  CIVIC_C1_APPROVAL,
+  CIVIC_C1_OWNER_GRANT,
+  CIVIC_C1_PRODUCT_SHELL_ROOT,
+  validateCivicC1Admission,
+  civicC1DevelopmentAuthorized,
+  assertCivicC1DevelopmentAuthorized,
 } from '../../scripts/lib/civic-oci-doctrine'
 
 const ROOT = join(__dirname, '..', '..')
@@ -83,6 +89,7 @@ const FIXTURE_PATHS = [
   'docs/public-service/forwardable/civic-one-page-brief-executive.md',
   'docs/public-service/human-review-and-evidence-principles.md',
   'governance/portfolio/product-catalog.json',
+  CIVIC_C1_OWNER_GRANT,
 ]
 
 const fixtures: string[] = []
@@ -110,6 +117,7 @@ function createFixture(): string {
   mutateContract(root, (contract) => {
     delete contract.runtimeAuthorization.slice1
     delete contract.runtimeAuthorization.slice2
+    delete contract.runtimeAuthorization.c1ProductShell
   })
   for (const directory of [
     'apps/civic/src/slice1',
@@ -187,6 +195,7 @@ function createSlice1Fixture(): string {
   cpSync(join(ROOT, CIVIC_OCI_CONTRACT_PATH), join(root, CIVIC_OCI_CONTRACT_PATH))
   mutateContract(root, (contract) => {
     delete contract.runtimeAuthorization.slice2
+    delete contract.runtimeAuthorization.c1ProductShell
   })
   cpSync(join(ROOT, CIVIC_SLICE1_REVIEW_PACKET), join(root, CIVIC_SLICE1_REVIEW_PACKET))
   mutateText(root, CIVIC_SLICE1_REVIEW_PACKET, (text) =>
@@ -270,6 +279,9 @@ function createActiveSlice2Fixture(): string {
     'docs/public-service/operations/CIVIC_RUNTIME_SLICE_1_PROOF.md',
   ])
     cpSync(join(ROOT, artifact), join(root, artifact))
+  mutateContract(root, (contract) => {
+    delete contract.runtimeAuthorization.c1ProductShell
+  })
   for (const artifact of [
     'apps/civic/src/slice2',
     'apps/civic/tests/slice2',
@@ -441,6 +453,157 @@ describe('portable CIVIC archive review without execution admission', () => {
     expect(validateCivicArchiveReview(root).map((finding) => finding.id)).toContain(
       'CIVIC_SLICE0_ARCHIVE_INVALID',
     )
+  })
+
+  it('allows a named C1 product-shell file while keeping unnamed apps/civic runtime closed', () => {
+    const root = createPortableArchiveFixture()
+    mkdirSync(join(root, CIVIC_C1_PRODUCT_SHELL_ROOT), { recursive: true })
+    writeFileSync(
+      join(root, CIVIC_C1_PRODUCT_SHELL_ROOT, 'index.ts'),
+      'export const fictionalShell = true\n',
+    )
+    expect(validateCivicArchiveReview(root)).toEqual([])
+    mkdirSync(join(root, 'apps/civic/app'), { recursive: true })
+    writeFileSync(join(root, 'apps/civic/app/page.tsx'), 'export default function Page() { return null }\n')
+    expect(validateCivicArchiveReview(root).map((finding) => finding.id)).toContain(
+      'CIVIC_SLICE0_ARCHIVE_INVALID',
+    )
+  })
+})
+
+describe('scoped C1 development permission', () => {
+  it('keeps unrestricted authorized false and admits only the fully scoped C1 grant', () => {
+    const contract = JSON.parse(readFileSync(join(ROOT, CIVIC_OCI_CONTRACT_PATH), 'utf8'))
+    expect(contract.runtimeAuthorization.authorized).toBe(false)
+    expect(contract.runtimeAuthorization.c1ProductShell).toEqual(CIVIC_C1_APPROVAL)
+    expect(validateCivicArchiveReview(ROOT)).toEqual([])
+    expect(validateCivicC1Admission(ROOT)).toEqual([])
+    expect(civicC1DevelopmentAuthorized(ROOT)).toBe(true)
+    expect(() => assertCivicC1DevelopmentAuthorized(ROOT)).not.toThrow()
+    expect(() => assertCivicSlice0Authorized(ROOT)).toThrow('authorization terminated')
+    expect(() => assertCivicSlice1Authorized(ROOT)).toThrow('authorization terminated')
+    expect(() => assertCivicSlice2Authorized(ROOT)).toThrow('authorization terminated')
+    expect(contract.runtimeAuthorization.slice3).toBeUndefined()
+    expect(readFileSync(join(ROOT, 'apps/civic/README.md'), 'utf8')).toContain(
+      'CIVIC_PRODUCT_GO_LIVE = NO_GO',
+    )
+  })
+
+  it.each([
+    ['missing-grant', (contract: Record<string, any>) => delete contract.runtimeAuthorization.c1ProductShell],
+    ['boolean-only', (contract: Record<string, any>) => {
+      contract.runtimeAuthorization.c1ProductShell = { developmentAuthorized: true }
+    }],
+    ['demo-admission', (contract: Record<string, any>) => {
+      contract.runtimeAuthorization.c1ProductShell.privateFictionalDemonstrationAuthorized = true
+    }],
+    ['product-release', (contract: Record<string, any>) => {
+      contract.runtimeAuthorization.c1ProductShell.productReleaseAuthorized = true
+    }],
+    ['public-runtime', (contract: Record<string, any>) => {
+      contract.runtimeAuthorization.c1ProductShell.publicRuntimeAuthorized = true
+    }],
+    ['production', (contract: Record<string, any>) => {
+      contract.runtimeAuthorization.c1ProductShell.production = true
+    }],
+    ['deployment', (contract: Record<string, any>) => {
+      contract.runtimeAuthorization.c1ProductShell.deployment = true
+    }],
+    ['real-data', (contract: Record<string, any>) => {
+      contract.runtimeAuthorization.c1ProductShell.dataBoundary = 'REAL_INSTITUTIONAL_DATA'
+    }],
+    ['kernel-root', (contract: Record<string, any>) => {
+      contract.runtimeAuthorization.c1ProductShell.productShellRoot = 'apps/civic/src'
+    }],
+    ['whole-app-root', (contract: Record<string, any>) => {
+      contract.runtimeAuthorization.c1ProductShell.authorizedPaths = ['apps/civic']
+    }],
+    ['expired', (contract: Record<string, any>) => {
+      contract.runtimeAuthorization.c1ProductShell.expiresAt = '2026-12-23T00:00:00Z'
+    }],
+    ['revoked', (contract: Record<string, any>) => {
+      contract.runtimeAuthorization.c1ProductShell.revokedAt = '2026-12-24T12:00:00Z'
+    }],
+    ['reuse-slices', (contract: Record<string, any>) => {
+      contract.runtimeAuthorization.c1ProductShell.reuseHistoricalSlices = true
+    }],
+    ['slice3', (contract: Record<string, any>) => {
+      contract.runtimeAuthorization.c1ProductShell.slice3 = true
+    }],
+    ['unknown-field', (contract: Record<string, any>) => {
+      contract.runtimeAuthorization.c1ProductShell.extra = true
+    }],
+  ])('rejects malformed, expired, revoked or out-of-scope C1 permission: %s', (_label, mutate) => {
+    const root = createPortableArchiveFixture()
+    mutateContract(root, mutate)
+    expect(validateCivicC1Admission(root).map((item) => item.id)).toContain(
+      'CIVIC_C1_AUTHORIZATION_INVALID',
+    )
+    expect(civicC1DevelopmentAuthorized(root)).toBe(false)
+    expect(validateCivicArchiveReview(root).length).toBeGreaterThan(0)
+    const live = JSON.parse(readFileSync(join(root, CIVIC_OCI_CONTRACT_PATH), 'utf8'))
+    expect(live.runtimeAuthorization.authorized).toBe(false)
+  })
+
+  it('rejects unrestricted authorized true even alongside a scoped C1 grant', () => {
+    const root = createPortableArchiveFixture()
+    mutateContract(root, (contract) => {
+      contract.runtimeAuthorization.authorized = true
+    })
+    expect(validateCivicArchiveReview(root).map((item) => item.id)).toContain(
+      'CIVIC_RUNTIME_UNAUTHORIZED',
+    )
+    expect(civicC1DevelopmentAuthorized(root)).toBe(false)
+  })
+
+  it('rejects C1 before effectiveness and keeps historical slices terminated', () => {
+    const root = createPortableArchiveFixture()
+    expect(
+      validateCivicC1Admission(root, {
+        now: new Date('2026-12-23T23:59:59Z'),
+        branch: 'feat/ccs-udp-01',
+        worktree: ROOT,
+        descendsFromApprovedSha: true,
+        changedPaths: [],
+      }).map((item) => item.id),
+    ).toContain('CIVIC_C1_AUTHORIZATION_INVALID')
+    expect(() => assertCivicSlice0Authorized(root)).toThrow('authorization terminated')
+    expect(() => assertCivicSlice1Authorized(root)).toThrow('authorization terminated')
+    expect(() => assertCivicSlice2Authorized(root)).toThrow('authorization terminated')
+  })
+
+  it('rejects a mutated owner grant, kernel change, or product-shell kernel import', () => {
+    const root = createPortableArchiveFixture()
+    mutateText(root, CIVIC_C1_OWNER_GRANT, (text) =>
+      text.replace('**Owner decision:** `ACCEPT_C1_AS_SCOPED`', '**Owner decision:** `PENDING`'),
+    )
+    expect(validateCivicC1Admission(root).map((item) => item.id)).toContain(
+      'CIVIC_C1_AUTHORIZATION_INVALID',
+    )
+    const kernelRoot = createPortableArchiveFixture()
+    mutateText(kernelRoot, 'apps/civic/src/kernel.ts', (text) => text + '\nexport const unlocked = true\n')
+    expect(validateCivicArchiveReview(kernelRoot).length).toBeGreaterThan(0)
+    expect(civicC1DevelopmentAuthorized(kernelRoot)).toBe(false)
+    const shellRoot = createPortableArchiveFixture()
+    mkdirSync(join(shellRoot, CIVIC_C1_PRODUCT_SHELL_ROOT), { recursive: true })
+    writeFileSync(
+      join(shellRoot, CIVIC_C1_PRODUCT_SHELL_ROOT, 'index.ts'),
+      "import { CivicKernel } from '../src/kernel'\nexport const shell = CivicKernel\n",
+    )
+    expect(validateCivicArchiveReview(shellRoot).map((item) => item.id)).toContain(
+      'CIVIC_C1_SURFACE_INVALID',
+    )
+  })
+
+  it('denies C1 development assertion under production environment', () => {
+    const previous = process.env.NODE_ENV
+    process.env.NODE_ENV = 'production'
+    try {
+      expect(() => assertCivicC1DevelopmentAuthorized(ROOT)).toThrow('production execution prohibited')
+    } finally {
+      if (previous === undefined) delete process.env.NODE_ENV
+      else process.env.NODE_ENV = previous
+    }
   })
 })
 

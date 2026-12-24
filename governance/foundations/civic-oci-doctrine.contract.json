@@ -197,7 +197,43 @@
         "@nzila/platform-contracts/audit-event"
       ]
     },
-    "rationale": "A dedicated boolean is required because no existing machine authority distinguishes an intentional app placeholder from authorization to add product runtime code."
+    "c1ProductShell": {
+      "enabled": true,
+      "scope": "c1-protected-product-shell-development",
+      "decisionArtifact": "docs/public-service/operations/CIVIC_C1_OWNER_GRANT_2026-12-24.md",
+      "ownerDecision": "ACCEPT_C1_AS_SCOPED",
+      "status": "C1_GRANTED_AS_SCOPED",
+      "developmentAuthorized": true,
+      "privateFictionalDemonstrationAuthorized": false,
+      "productReleaseAuthorized": false,
+      "publicRuntimeAuthorized": false,
+      "frozenKernelPath": "apps/civic/src/kernel.ts",
+      "frozenKernelMutable": false,
+      "productShellRoot": "apps/civic/product-shell",
+      "dataBoundary": "FICTIONAL_SYNTHETIC_ONLY",
+      "environment": "DEDICATED_SAGE_STAGING_OR_LOCAL_SYNTHETIC",
+      "production": false,
+      "deployment": false,
+      "personas": "FICTIONAL_DEMONSTRATION_OPERATORS_ONLY",
+      "reuseHistoricalSlices": false,
+      "slice3": false,
+      "effectiveAt": "2026-12-24T00:00:00Z",
+      "expiresAt": null,
+      "revokedAt": null,
+      "authorizedPaths": [
+        "apps/civic/product-shell",
+        "packages/sage-core",
+        "apps/platform-admin/lib/sage",
+        "apps/platform-admin/app/sage",
+        "apps/platform-admin/app/api/sage"
+      ],
+      "permittedActions": [
+        "develop-protected-product-shell",
+        "develop-additive-sage-core",
+        "develop-platform-admin-sage-surfaces"
+      ]
+    },
+    "rationale": "A dedicated boolean is required because no existing machine authority distinguishes an intentional app placeholder from authorization to add product runtime code. Scoped C1 development is expressed only by c1ProductShell and does not set authorized to true."
   },
   "historicalScope": {
     "excluded": [

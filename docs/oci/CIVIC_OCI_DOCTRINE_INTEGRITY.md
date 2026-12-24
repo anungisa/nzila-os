@@ -504,3 +504,38 @@ Stop before actual sending. The next action is human-controlled participant
 selection and outreach drafting, not another synthetic runtime mission.
 
 `ROUND_1_READY_FOR_PARTICIPANT_SELECTION_AND_OUTREACH_DRAFTING`
+
+## C1 scoped product-shell development amendment
+
+**Amendment:** `C1_SCOPED_DEVELOPMENT_PERMISSION`
+
+**Maintainer:** Aubert Nungisa
+
+**Decision date:** 2026-12-24
+
+**Owner authorization:** `AUTHORIZE_C1_DOCTRINE_AMENDMENT`
+
+**Owner grant:** `docs/public-service/operations/CIVIC_C1_OWNER_GRANT_2026-12-24.md`
+
+**Runtime execution:** `NOT_AUTHORIZED`
+
+**Private fictional demonstration:** `NOT_AUTHORIZED`
+
+**Product release:** `NOT_AUTHORIZED`
+
+This amendment adds `runtimeAuthorization.c1ProductShell` as an independently
+scoped development permission. It does not set `runtimeAuthorization.authorized`
+to `true`. Unrestricted CIVIC runtime, public launch, production, deployment,
+real institutional data, Slice 3, and reuse of terminated Slice 0/1/2 grants
+remain closed.
+
+The permission is bound to the owner grant, the named product-shell root
+`apps/civic/product-shell`, additive SAGE development paths, fictional/synthetic
+data only, local or dedicated SAGE staging, and fictional demonstration
+operators. `apps/civic/src/kernel.ts` remains frozen. Archive review continues
+to reject unnamed `apps/civic` files, including `apps/civic/app`. Product-shell
+files may exist only under the named root and must not import the frozen kernel
+or Union Eyes runtime.
+
+Malformed, expired, revoked, or out-of-scope C1 objects fail closed. Historical
+slice assertion functions continue to refuse execution.

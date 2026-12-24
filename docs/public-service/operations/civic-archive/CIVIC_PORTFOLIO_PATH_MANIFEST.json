@@ -206,7 +206,7 @@
       "path": "docs/oci/CIVIC_OCI_DOCTRINE_INTEGRITY.md",
       "category": "DURABLE_ARCHIVAL_EVIDENCE",
       "reason": "Preserve historical decisions and proof dispositions without renewing their authority.",
-      "normalizedLfSha256": "087ba56b48378371ea43923c2eff3116c538a9135ce707c69767d0f63c148c3d"
+      "normalizedLfSha256": "a7fb03fe99d91d9a1b5ccb2f1d68024269c0b99ad3f7e4ca5aff7c5a82b23586"
     },
     {
       "path": "docs/public-service/operations/CIVIC_CONTROLLED_HUMAN_VALIDATION_PLAN.md",
@@ -271,8 +271,8 @@
     {
       "path": "governance/foundations/civic-oci-doctrine.contract.json",
       "category": "DURABLE_SOURCE",
-      "reason": "Retain bounded proof source and fail-closed governance enforcement; no runtime activation.",
-      "normalizedLfSha256": "c2194ca8f5f00116f96de040f96f4778b37d2adfb8cb61ea0efd43368be7085f"
+      "reason": "Retain bounded proof source and fail-closed governance enforcement; scoped C1 development permission does not set unrestricted runtime authorized.",
+      "normalizedLfSha256": "395a98ee6ecaab2f87235feccbd9b88535c818aebc9c846bdb1cba5e52a6f998"
     },
     {
       "path": "scripts/lib/civic-oci-doctrine.ts",
@@ -354,6 +354,12 @@
       "category": "DURABLE_ARCHIVAL_EVIDENCE",
       "reason": "Public synthetic inventory metadata only; original raw payloads and custody anchors remain outside Git.",
       "normalizedLfSha256": "1baeb6dc8fa890e58770799b03a77195eaf96950626bf759d8a920f36300ccd3"
+    },
+    {
+      "path": "docs/public-service/operations/CIVIC_C1_OWNER_GRANT_2026-12-24.md",
+      "category": "DURABLE_ARCHIVAL_EVIDENCE",
+      "reason": "Owner grant bound to the scoped C1 development permission; not a runtime, demonstration or release grant.",
+      "normalizedLfSha256": "a453ddb7c774bcc3a8c520a472bed8c5b59088cdaf30743c484b7d8d3f6e7788"
     },
     {
       "path": "docs/public-service/operations/civic-archive/CIVIC_PORTFOLIO_PATH_MANIFEST.json",
