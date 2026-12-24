@@ -5,7 +5,9 @@
 **This is the one canonical programme status for CCS-UDP-01.**  
 **Worktree:** `C:\APPS\nzila-os.worktrees\civic-ccs-phase0`  
 **Canonical baseline:** `https://github.com/anungisa/nzila-os` `main`  
-**Verified HEAD:** `30a11767d8b8c61f191faeb8429724884b77faa4`  
+**Verified baseline HEAD:** `30a11767d8b8c61f191faeb8429724884b77faa4`  
+**Dedicated development branch:** `feat/ccs-udp-01`  
+**Checkpoint commit:** `11701bf948ad3e935c072bac9c439fc41ba54edf`  
 **Status date:** 2026-12-24  
 
 Companion records:
@@ -123,7 +125,7 @@ Allowed development paths under the C1 grant, when machine authorization can saf
 
 ## 6. Machine and product controls still in force
 
-Read from this worktree on 2026-12-24 at HEAD `30a11767d8b8c61f191faeb8429724884b77faa4`:
+Read from this worktree on 2026-12-24 at baseline HEAD `30a11767d8b8c61f191faeb8429724884b77faa4`. The doctrine flag remains `false` on checkpoint commit `11701bf948ad3e935c072bac9c439fc41ba54edf`:
 
 | Control | Value |
 |---|---|
@@ -145,7 +147,7 @@ Product-shell work remains blocked at the machine gate. `runtimeAuthorization.au
 | Family | Current CCS-UDP-01 evidence |
 |---|---|
 | Requirements register | DESIGNED; `FROZEN_INITIAL_REGISTER`. Actor-classification defect (C05/X05 page pass-through) updated to `LOCAL_PROVEN` after local tests. K1–K3 additive modules `LOCAL_PROVEN` locally. K4–K5 and CLEAR method objects `LOCAL_PROVEN` locally. K6–K8 additive modules `LOCAL_PROVEN` locally. Remaining requirements `NOT_STARTED` or `DESIGNED`. |
-| SAGE actor classification (C05/X05) | `LOCAL_PROVEN` on this worktree at HEAD `30a11767d8b8c61f191faeb8429724884b77faa4` plus uncommitted source. Tests: `pnpm --filter @nzila/platform-admin exec vitest run lib/sage/__tests__ lib/__tests__/org-scope-guard.test.ts` — 24 files, 212 tests passed. Not `DEPLOYED_PROVEN`. |
+| SAGE actor classification (C05/X05) | `LOCAL_PROVEN` on this worktree. Baseline `main` HEAD `30a11767d8b8c61f191faeb8429724884b77faa4`. Checkpoint commit `11701bf948ad3e935c072bac9c439fc41ba54edf` on `feat/ccs-udp-01`. Tests: `pnpm --filter @nzila/platform-admin exec vitest run lib/sage/__tests__ lib/__tests__/org-scope-guard.test.ts` — 24 files, 212 tests passed. Not `DEPLOYED_PROVEN`. |
 | SAGE K1–K8 operator surfaces | `LOCAL_PROVEN` locally for focused route/service tests covering same-org authorized mandate allow, missing mandate deny, missing classification deny, cross-org 404, CLEAR score reject, acting/succession, missing/conflict sources, claim challenge/unresolved, decision decline/defer/challenge, accountability commitment/spend/measures, CLEAR pillar findings, configuration revert, consent withdrawal, mandate revoke, source custody transfer, CLEAR escalate/finalize, accountability deliverable/closeout, and the previously library-only journeys: `mintMandate`, `evaluateHistoricalMandate`, `verifyPin`, interpretive `supersede`, decision `propose`/`review`/`supersede`, accountability `attachInterpretation`/`markStaleEvidence`/`setReview`/`executiveBrief`, and exit `grantRecipient`/`revokeGrant`/`restrictSource`. Distinct unauthenticated fictional drafter registration is exposed so the signed-in session actor can adopt or decline another actor’s draft; same-actor adopt still fail-closes; missing `actorKind` is not defaulted to human; no second login was faked. Platform-admin SAGE tests: 24 files, 212 tests passed. `packages/sage-core` tests: 31 files passed, 466 tests passed, 11 skipped. Browser UI was not exercised. Local `DATABASE_URL` and `AUTH_SECRET` remain unset; Entra login was not faked. Migration 0050 unapplied. Not `DEPLOYED_PROVEN`. Not C2/C3. Remaining unexposed public library methods are listed in the K1–K8 register rows. |
 | A/E/T/O tests | Specifications; NOT_STARTED |
 | Four fictional journeys | DESIGNED; K1–K3 parity fixtures added and labelled fictional. P01 and PS01 accountability fixtures `LOCAL_PROVEN` locally for additive K4/K5. Journey product acceptance NOT_STARTED. |
@@ -165,7 +167,27 @@ No CCS-UDP-01 capability is `DEPLOYED_PROVEN`, `CLIENT_ACCEPTED`, or `RELEASE_AU
 - Doctrine contract not edited
 - `C:\APPS\nzila-os` not used and not modified
 - OCI PRs #6–#25 not merged or checked out
-- No commit, push, deploy, Azure, or DNS change
+- No deploy, Azure, or DNS change
+- `main` was not updated
+
+## 8a. Git checkpoint record
+
+Owner authorization on 2026-12-24 permitted scoped Git commits and a remote checkpoint on a dedicated CCS development branch. This pass preserved the working tree. It did not apply the doctrine amendment, start CIVIC product-shell work, or deploy infrastructure.
+
+| Item | Value |
+|---|---|
+| Worktree | `C:\APPS\nzila-os.worktrees\civic-ccs-phase0` |
+| Remote | `https://github.com/anungisa/nzila-os.git` |
+| Baseline `main` | `30a11767d8b8c61f191faeb8429724884b77faa4` |
+| Dedicated branch | `feat/ccs-udp-01` |
+| Checkpoint commit | `11701bf948ad3e935c072bac9c439fc41ba54edf` |
+| Checkpoint message | `checkpoint(ccs-udp-01): preserve Phase 0 records and SAGE K1-K8 work` |
+| Remote recoverability | `git ls-remote origin refs/heads/feat/ccs-udp-01` matched `11701bf948ad3e935c072bac9c439fc41ba54edf` |
+| `origin/main` after checkpoint push | `30a11767d8b8c61f191faeb8429724884b77faa4` |
+| Doctrine amendment | Not applied in this pass |
+| Merge to `main` | Not performed |
+
+The checkpoint commit preserves Phase 0 records, the C1 grant, the frozen requirements register, and the completed local SAGE K1–K8 implementation. A later commit on this same branch records this status update.
 
 ---
 
