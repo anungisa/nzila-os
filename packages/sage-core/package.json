@@ -23,7 +23,19 @@
     "./postgres-repository": "./src/postgres-repository.ts",
     "./synthesis-context": "./src/synthesis-context.ts",
     "./claim-chain": "./src/claim-chain.ts",
-    "./institutional-context": "./src/institutional-context.ts"
+    "./institutional-context": "./src/institutional-context.ts",
+    "./institutional-authority": "./src/institutional-authority.ts",
+    "./source-attestation": "./src/source-attestation.ts",
+    "./interpretive-chain": "./src/interpretive-chain.ts",
+    "./institutional-journey-fixtures": "./src/institutional-journey-fixtures.ts",
+    "./clear-method": "./src/clear-method.ts",
+    "./decision-adoption": "./src/decision-adoption.ts",
+    "./accountability-chain": "./src/accountability-chain.ts",
+    "./institution-configuration": "./src/institution-configuration.ts",
+    "./institution-configuration-fixtures": "./src/institution-configuration-fixtures.ts",
+    "./export-and-exit": "./src/export-and-exit.ts",
+    "./canonical-method": "./src/canonical-method.ts",
+    "./institutional-contract-store": "./src/institutional-contract-store.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

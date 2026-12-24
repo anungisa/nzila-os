@@ -57,6 +57,34 @@ function idem(key = 'key-1') {
   return { idempotencyKey: key, cache }
 }
 
+describe('workspace-service — fail-closed actor classification', () => {
+  it('accepts a trusted interactive_user scope', async () => {
+    const list = await listSageWorkspacesForScope(admin())
+    expect(list.workspaces).toEqual([])
+  })
+
+  it('rejects a scope with missing classification and never defaults to human', async () => {
+    await expect(
+      listSageWorkspacesForScope({
+        actorId: 'admin-1',
+        orgId: 'org-1',
+        orgRole: 'org_admin',
+      }),
+    ).rejects.toThrow(/actor kind is required/i)
+  })
+
+  it('rejects an unknown authentication type', async () => {
+    await expect(
+      listSageWorkspacesForScope({
+        actorId: 'admin-1',
+        orgId: 'org-1',
+        orgRole: 'org_admin',
+        authenticationType: 'phished' as never,
+      }),
+    ).rejects.toThrow(/missing or unknown/i)
+  })
+})
+
 describe('workspace-service — create', () => {
   it('derives the boundary profile server-side and emits a workspace-created audit', async () => {
     const { response, replayed } = await createSageWorkspaceForScope(admin(), input, idem())

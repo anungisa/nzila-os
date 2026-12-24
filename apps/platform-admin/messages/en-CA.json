@@ -146,6 +146,9 @@
     },
     "exports": {
       "tab": "Controlled Exports"
+    },
+    "institutional": {
+      "tab": "Institutional contracts"
     }
   },
   "sageEvidence": {
@@ -335,6 +338,166 @@
       "requestFailed": "The export request could not be submitted.",
       "decisionFailed": "The decision could not be recorded.",
       "generateFailed": "The package could not be generated."
+    }
+  },
+  "sageInstitutional": {
+    "pageTitle": "Institutional contracts",
+    "pageDescription": "Operator surface for fictional K1–K8 institutional contracts. Authentication and admin role cannot substitute for an attested mandate. CLEAR does not score.",
+    "fictionalBanner": "FICTIONAL / SYNTHETIC ONLY",
+    "authorityHelp": "Consequential actions require a registered actor and an effective attested mandate.",
+    "mandateHelp": "Seed a customer-attested fictional mandate. Tenant admin or platform role cannot mint authority.",
+    "actingHelp": "Acting mandates require a predecessor instrument, a delegate mandate, and cannot outlive or exceed the predecessor.",
+    "successionHelp": "Succession records only the rights explicitly adopted on the successor instrument.",
+    "revokeHelp": "Revocation is append-only and requires a grant_authority mandate. Tenant admin cannot revoke by role.",
+    "distinctActorHelp": "Register a distinct fictional actor record. This is not a second login. The distinct actor is unauthenticated and cannot adopt or decline.",
+    "draftDecisionHelp": "Leave the drafter blank to draft as the signed-in actor. A07 still refuses same-actor adopt or decline of that draft. Enter a registered distinct drafter so the signed-in mandated human can adopt or decline.",
+    "adoptDecisionHelp": "Adopt and decline stay bound to the signed-in session actor. A distinct reviewer is not impersonated.",
+    "missingHelp": "A missing source stays missing. Locator, owner, and narrative are not invented.",
+    "custodyHelp": "Custody transfer requires a transfer_custody mandate and a successor instrument. History stays on the custody trail.",
+    "commitmentHelp": "A commitment ceiling is not actual spend.",
+    "spendHelp": "Leave amount blank to record missing spend. Within-budget is not inferred from the ceiling.",
+    "deliverableHelp": "Received without acceptance stays an open evidence task. Missing deliverables are not invented as complete.",
+    "closeoutHelp": "Closeout requires a ratify mandate and named closeout evidence. Counts alone cannot close the chain.",
+    "escalateHelp": "CLEAR tier escalation must move upward, versions the question, and leaves the package unfinalized.",
+    "packageHelp": "Record one required package element at a time. CLEAR still adds no score.",
+    "finalizeHelp": "Finalization requires the tier package and findings for all five pillars. Incomplete packages are refused.",
+    "withdrawHelp": "Withdrawal stops collection, places a hold, and produces an authorized fictional exit package.",
+    "mintHelp": "Minting requires a registered human actor and an effective grant_authority mandate. Tenant admin or authentication cannot mint authority.",
+    "historicalHelp": "Historical evaluation reports whether a recorded mandate was valid at a past instant. Later expiry or revocation does not rewrite that history.",
+    "pinHelp": "Pin verification compares the recorded version and optional digest. A mismatch marks the source uncertain. A missing source cannot be verified.",
+    "supersedeClaimHelp": "Claim supersession requires an adopt_interpretation mandate and a recorded successor claim. Prior history is retained.",
+    "reviewDecisionHelp": "Review requires a human actor. Review is not adoption.",
+    "supersedeDecisionHelp": "Supersession requires a later adopted or declined human decision and an adopt mandate. Prior history is retained.",
+    "attachHelp": "Attached interpretations remain non-authoritative contest on the accountability chain.",
+    "staleHelp": "A currently attested source is not stale. Missing or unattested evidence is marked unresolved and is not promoted to verified.",
+    "briefHelp": "An executive brief must answer mandate, resources, outcomes, contest, and next decision. Counts alone are refused. The brief does not authorize.",
+    "restrictHelp": "Restriction is recorded for later exit-package access recheck. It does not invent source content.",
+    "principalId": "Mapped fictional principal",
+    "noScore": "CLEAR organizes evidence for human review. It does not score, rank, certify, or bind the institution.",
+    "missingNarrative": "missing; narrative not invented",
+    "conflictOpen": "conflict remains open",
+    "pillarFindings": "pillar findings",
+    "deliverables": "accepted deliverables",
+    "sections": {
+      "authority": "Authority and mandate",
+      "sources": "Source attestation",
+      "interpretations": "Interpretive chain",
+      "decisions": "Decision adoption",
+      "accountability": "Accountability chain",
+      "clear": "CLEAR method",
+      "configuration": "Institution configuration",
+      "exit": "Export and exit",
+      "method": "Canonical method status",
+      "actions": "Operator actions"
+    },
+    "actor": {
+      "sessionBound": "session-bound authenticated actor",
+      "unauthenticatedRecord": "unauthenticated fictional record"
+    },
+    "mandate": {
+      "revoked": "revoked"
+    },
+    "chain": {
+      "open": "open",
+      "closed": "closed"
+    },
+    "clear": {
+      "open": "unfinalized",
+      "finalized": "finalized"
+    },
+    "empty": {
+      "actors": "No fictional institutional actors recorded.",
+      "mandates": "No fictional mandates recorded.",
+      "sources": "No fictional sources registered.",
+      "conflicts": "No conflicting source statements recorded.",
+      "claims": "No interpretive claims recorded.",
+      "decisions": "No institutional decisions recorded.",
+      "chains": "No accountability chains recorded.",
+      "questions": "No CLEAR questions recorded.",
+      "configuration": "No active institution configuration.",
+      "exitPackages": "No exit packages materialized.",
+      "recipientGrants": "No fictional recipient grants recorded.",
+      "sourceRestrictions": "No fictional source restrictions recorded."
+    },
+    "grant": {
+      "revoked": "revoked"
+    },
+    "consent": {
+      "active": "Consent is active.",
+      "absent": "No active consent recorded.",
+      "withdrawn": "Consent is withdrawn. Collection is stopped."
+    },
+    "method": {
+      "ociVersion": "OCI method version",
+      "clearScore": "CLEAR score",
+      "noScore": "None. CLEAR adds no score."
+    },
+    "fields": {
+      "positionId": "Institution position ID",
+      "claimKey": "Optional conflict claim key",
+      "statement": "Optional source statement",
+      "amountCad": "Observed spend CAD, blank if missing",
+      "observedValue": "Observed value, blank if missing",
+      "draftedByPrincipalId": "Optional distinct drafter principal",
+      "received": "Received",
+      "accepted": "Accepted",
+      "expectedDigest": "Optional expected digest",
+      "nextDecisionId": "Optional next decision ID"
+    },
+    "actions": {
+      "registerActor": "Register fictional actor",
+      "registerDistinctActor": "Register distinct fictional actor",
+      "seedMandate": "Attest seed mandate",
+      "actingMandate": "Record acting mandate",
+      "successionMandate": "Record succession mandate",
+      "revokeMandate": "Revoke mandate",
+      "registerSource": "Register source reference",
+      "recordMissingSource": "Record missing source",
+      "attestSource": "Attest source",
+      "transferCustody": "Transfer source custody",
+      "draftClaim": "Draft interpretive claim",
+      "challengeClaim": "Challenge interpretive claim",
+      "markUnresolved": "Mark claim unresolved",
+      "adoptClaim": "Adopt interpretive claim",
+      "draftDecision": "Draft institutional decision",
+      "adoptDecision": "Adopt institutional decision",
+      "declineDecision": "Decline institutional decision",
+      "deferDecision": "Defer institutional decision",
+      "challengeDecision": "Challenge institutional decision",
+      "openAccountability": "Open accountability chain",
+      "recordCommitment": "Record commitment",
+      "recordSpend": "Record spend",
+      "recordExpectedMeasure": "Record expected measure",
+      "recordObservedMeasure": "Record observed measure",
+      "recordDeliverable": "Record deliverable",
+      "closeoutAccountability": "Close out accountability chain",
+      "openClear": "Open CLEAR question",
+      "recordPillarFinding": "Record CLEAR pillar finding",
+      "escalateClear": "Escalate CLEAR tier",
+      "recordClearPackageElement": "Record CLEAR package element",
+      "finalizeClear": "Finalize CLEAR package",
+      "applyConfiguration": "Apply institution configuration",
+      "revertConfiguration": "Revert institution configuration",
+      "recordConsent": "Record exit consent",
+      "materializeExit": "Materialize exit package",
+      "withdrawConsent": "Withdraw consent",
+      "mintMandate": "Mint mandate",
+      "evaluateHistoricalMandate": "Evaluate historical mandate",
+      "verifyPin": "Verify source pin",
+      "supersedeClaim": "Supersede interpretive claim",
+      "proposeDecision": "Propose institutional decision",
+      "reviewDecision": "Review institutional decision",
+      "supersedeDecision": "Supersede institutional decision",
+      "attachInterpretation": "Attach interpretation",
+      "markStaleEvidence": "Mark stale evidence",
+      "setReview": "Set accountability review",
+      "executiveBrief": "Produce executive brief",
+      "grantRecipient": "Grant recipient access",
+      "revokeGrant": "Revoke recipient grant",
+      "restrictSource": "Restrict source"
+    },
+    "error": {
+      "actionFailed": "The institutional action could not be completed."
     }
   }
 }

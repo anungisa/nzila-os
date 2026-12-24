@@ -1,6 +1,6 @@
 {
   "description": "SHA-256 lock for released root migrations. A released migration may only change with an explicit `override` entry documenting why (see 0040).",
-  "lockedThrough": "0049_union_eyes_deadline_convergence_tasks.sql",
+  "lockedThrough": "0050_sage_ccs_udp_01_institutional_contracts.sql",
   "migrations": [
     {
       "file": "0023_trustcore_risk_register.sql",
@@ -90,6 +90,10 @@
     {
       "file": "0049_union_eyes_deadline_convergence_tasks.sql",
       "sha256": "adbdd1b05265c4f3b71a10c1a76eab695f29fefa2db3306dadc7088f7beaf453"
+    },
+    {
+      "file": "0050_sage_ccs_udp_01_institutional_contracts.sql",
+      "sha256": "470aa54c48e9ceeb9e2a4fcd953dfdbac1e00aca2f262fbf2cb3db2dd96e0fb5"
     }
   ]
 }

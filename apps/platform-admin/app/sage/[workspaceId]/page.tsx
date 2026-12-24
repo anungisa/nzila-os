@@ -77,11 +77,8 @@ export default async function SageWorkspaceOverviewPage({
     return <ForbiddenPanel orgId={result.orgId} />
   }
 
-  const scope = {
-    actorId: result.context.actorId,
-    orgId: result.context.orgId,
-    orgRole: result.context.orgRole,
-  }
+  // Pass the full trusted page context, including authenticationType.
+  const scope = result.context
   const [detail, summary] = await Promise.all([
     getSageWorkspaceForScope(scope, workspaceId),
     getSageWorkspaceSummaryForScope(scope, workspaceId),
@@ -115,6 +112,12 @@ export default async function SageWorkspaceOverviewPage({
             className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-700"
           >
             {t('exports.tab')} →
+          </Link>
+          <Link
+            href={`/sage/${workspaceId}/institutional`}
+            className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-700"
+          >
+            {t('institutional.tab')} →
           </Link>
         </div>
       </div>

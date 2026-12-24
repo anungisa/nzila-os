@@ -32,6 +32,7 @@ paths = [
   '''auth_core/tests_clerk_webhooks\.py$''',  # Test file with synthetic webhook secret
   '''__tests__/.*\.test\.ts$''',       # Unit tests with mock env values
   '''__tests__/.*fixtures.*\.ts$''',   # Test fixtures (e.g. self-signed PKI keys for unit tests)
+  '''packages/sage-core/src/.*fixtures.*\.ts$''',  # SAGE fictional journey/configuration fixtures; claimKey values are not secrets
   '''\.test\.ts$''',                   # Test files with mock values
   '''\.spec\.ts$''',                   # Spec files with mock values
   '''playwright\.config\.ts$''',       # Playwright configs use local test DB defaults + test secrets

@@ -50,11 +50,10 @@ export default async function SageWorkspaceIndexPage({
   }
 
   const { orgId, orgName, orgRole } = result.context
-  const { workspaces } = await listSageWorkspacesForScope({
-    actorId: result.context.actorId,
-    orgId,
-    orgRole,
-  })
+  // Pass the full trusted page context, including authenticationType.
+  // Reconstructing { actorId, orgId, orgRole } would drop classification and
+  // fail-close at createSageServiceContext.
+  const { workspaces } = await listSageWorkspacesForScope(result.context)
   const writable = canWrite(orgRole)
 
   return (

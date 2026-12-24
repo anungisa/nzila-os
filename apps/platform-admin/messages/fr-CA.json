@@ -146,6 +146,9 @@
     },
     "exports": {
       "tab": "Exportations contrôlées"
+    },
+    "institutional": {
+      "tab": "Contrats institutionnels"
     }
   },
   "sageEvidence": {
@@ -335,6 +338,166 @@
       "requestFailed": "La demande d’exportation n’a pas pu être soumise.",
       "decisionFailed": "La décision n’a pas pu être enregistrée.",
       "generateFailed": "La trousse n’a pas pu être générée."
+    }
+  },
+  "sageInstitutional": {
+    "pageTitle": "Contrats institutionnels",
+    "pageDescription": "Surface opérateur pour les contrats institutionnels fictifs K1–K8. L’authentification et le rôle d’administrateur ne peuvent pas remplacer un mandat attesté. CLEAR n’attribue aucun score.",
+    "fictionalBanner": "FICTIF / SYNTHÉTIQUE SEULEMENT",
+    "authorityHelp": "Les actions importantes exigent un acteur enregistré et un mandat attesté en vigueur.",
+    "mandateHelp": "Attester un mandat fictif validé par l’institution. Un administrateur de locataire ou un rôle de plateforme ne peut pas créer l’autorité.",
+    "actingHelp": "Un mandat d’intérim exige un instrument prédécesseur, un mandat de délégation, et ne peut ni survivre ni dépasser le prédécesseur.",
+    "successionHelp": "La succession n’enregistre que les droits explicitement adoptés sur l’instrument du successeur.",
+    "revokeHelp": "La révocation est en ajout seulement et exige un mandat grant_authority. Un administrateur de locataire ne peut pas révoquer par rôle.",
+    "distinctActorHelp": "Enregistrer un acteur fictif distinct. Ceci n’est pas une seconde connexion. L’acteur distinct n’est pas authentifié et ne peut ni adopter ni refuser.",
+    "draftDecisionHelp": "Laisser le rédacteur vide pour rédiger comme l’acteur connecté. A07 refuse encore l’adoption ou le refus par le même acteur. Indiquer un rédacteur distinct enregistré pour que l’humain mandaté connecté puisse adopter ou refuser.",
+    "adoptDecisionHelp": "L’adoption et le refus restent liés à l’acteur de session connecté. Un examinateur distinct n’est pas usurpé.",
+    "missingHelp": "Une source manquante reste manquante. Le localisateur, le propriétaire et le récit ne sont pas inventés.",
+    "custodyHelp": "Le transfert de garde exige un mandat transfer_custody et un instrument successeur. L’historique demeure sur la piste de garde.",
+    "commitmentHelp": "Un plafond d’engagement n’est pas une dépense réelle.",
+    "spendHelp": "Laisser le montant vide pour enregistrer une dépense manquante. Le respect du budget n’est pas déduit du plafond.",
+    "deliverableHelp": "Un livrable reçu sans acceptation demeure une tâche de preuve ouverte. Un livrable manquant n’est pas inventé comme complet.",
+    "closeoutHelp": "La clôture exige un mandat de ratification et une preuve de clôture nommée. Un décompte seul ne peut pas clore la chaîne.",
+    "escalateHelp": "L’escalade de palier CLEAR doit monter, versionne la question et laisse la trousse non finalisée.",
+    "packageHelp": "Enregistrer un élément de trousse requis à la fois. CLEAR n’ajoute toujours aucun score.",
+    "finalizeHelp": "La finalisation exige la trousse du palier et les constats des cinq piliers. Une trousse incomplète est refusée.",
+    "withdrawHelp": "Le retrait arrête la collecte, place une conservation et produit une trousse de sortie fictive autorisée.",
+    "mintHelp": "La création d’un mandat exige un acteur humain enregistré et un mandat grant_authority en vigueur. Un administrateur de locataire ou l’authentification ne peut pas créer l’autorité.",
+    "historicalHelp": "L’évaluation historique indique si un mandat enregistré était valide à un instant passé. Une expiration ou une révocation ultérieure ne réécrit pas cet historique.",
+    "pinHelp": "La vérification d’épingle compare la version enregistrée et l’empreinte facultative. Un écart marque la source comme incertaine. Une source manquante ne peut pas être vérifiée.",
+    "supersedeClaimHelp": "Le remplacement d’une affirmation exige un mandat adopt_interpretation et une affirmation successeur enregistrée. L’historique antérieur est conservé.",
+    "reviewDecisionHelp": "L’examen exige un acteur humain. L’examen n’est pas une adoption.",
+    "supersedeDecisionHelp": "Le remplacement exige une décision humaine ultérieure adoptée ou refusée et un mandat d’adoption. L’historique antérieur est conservé.",
+    "attachHelp": "Les interprétations jointes demeurent une contestation non autoritative sur la chaîne de responsabilité.",
+    "staleHelp": "Une source actuellement attestée n’est pas périmée. Une preuve manquante ou non attestée est marquée non résolue et n’est pas promue comme vérifiée.",
+    "briefHelp": "Une note de direction doit répondre au mandat, aux ressources, aux résultats, à la contestation et à la prochaine décision. Un décompte seul est refusé. La note n’autorise rien.",
+    "restrictHelp": "La restriction est enregistrée pour un nouveau contrôle d’accès ultérieur à la trousse de sortie. Elle n’invente pas le contenu de la source.",
+    "principalId": "Mandant fictif correspondant",
+    "noScore": "CLEAR organise les preuves pour un examen humain. Il n’attribue aucun score, classement, certification, et ne lie pas l’institution.",
+    "missingNarrative": "manquante; récit non inventé",
+    "conflictOpen": "le conflit demeure ouvert",
+    "pillarFindings": "constats de pilier",
+    "deliverables": "livrables acceptés",
+    "sections": {
+      "authority": "Autorité et mandat",
+      "sources": "Attestation des sources",
+      "interpretations": "Chaîne interprétative",
+      "decisions": "Adoption des décisions",
+      "accountability": "Chaîne de responsabilité",
+      "clear": "Méthode CLEAR",
+      "configuration": "Configuration de l’institution",
+      "exit": "Exportation et sortie",
+      "method": "État de la méthode canonique",
+      "actions": "Actions de l’opérateur"
+    },
+    "actor": {
+      "sessionBound": "acteur authentifié lié à la session",
+      "unauthenticatedRecord": "fiche fictive non authentifiée"
+    },
+    "mandate": {
+      "revoked": "révoqué"
+    },
+    "chain": {
+      "open": "ouverte",
+      "closed": "close"
+    },
+    "clear": {
+      "open": "non finalisée",
+      "finalized": "finalisée"
+    },
+    "empty": {
+      "actors": "Aucun acteur institutionnel fictif enregistré.",
+      "mandates": "Aucun mandat fictif enregistré.",
+      "sources": "Aucune source fictive enregistrée.",
+      "conflicts": "Aucun énoncé de source contradictoire enregistré.",
+      "claims": "Aucune affirmation interprétative enregistrée.",
+      "decisions": "Aucune décision institutionnelle enregistrée.",
+      "chains": "Aucune chaîne de responsabilité enregistrée.",
+      "questions": "Aucune question CLEAR enregistrée.",
+      "configuration": "Aucune configuration institutionnelle active.",
+      "exitPackages": "Aucune trousse de sortie matérialisée.",
+      "recipientGrants": "Aucune autorisation de destinataire fictive enregistrée.",
+      "sourceRestrictions": "Aucune restriction de source fictive enregistrée."
+    },
+    "grant": {
+      "revoked": "révoquée"
+    },
+    "consent": {
+      "active": "Le consentement est actif.",
+      "absent": "Aucun consentement actif enregistré.",
+      "withdrawn": "Le consentement est retiré. La collecte est arrêtée."
+    },
+    "method": {
+      "ociVersion": "Version de la méthode OCI",
+      "clearScore": "Score CLEAR",
+      "noScore": "Aucun. CLEAR n’ajoute aucun score."
+    },
+    "fields": {
+      "positionId": "Identifiant du poste institutionnel",
+      "claimKey": "Clé de conflit facultative",
+      "statement": "Énoncé de source facultatif",
+      "amountCad": "Dépense observée en CAD, vide si manquante",
+      "observedValue": "Valeur observée, vide si manquante",
+      "draftedByPrincipalId": "Mandant rédacteur distinct facultatif",
+      "received": "Reçu",
+      "accepted": "Accepté",
+      "expectedDigest": "Empreinte attendue facultative",
+      "nextDecisionId": "Identifiant de décision suivante facultatif"
+    },
+    "actions": {
+      "registerActor": "Enregistrer l’acteur fictif",
+      "registerDistinctActor": "Enregistrer un acteur fictif distinct",
+      "seedMandate": "Attester le mandat initial",
+      "actingMandate": "Enregistrer un mandat d’intérim",
+      "successionMandate": "Enregistrer un mandat de succession",
+      "revokeMandate": "Révoquer le mandat",
+      "registerSource": "Enregistrer la référence de source",
+      "recordMissingSource": "Enregistrer une source manquante",
+      "attestSource": "Attester la source",
+      "transferCustody": "Transférer la garde de la source",
+      "draftClaim": "Rédiger une affirmation interprétative",
+      "challengeClaim": "Contester une affirmation interprétative",
+      "markUnresolved": "Marquer l’affirmation comme non résolue",
+      "adoptClaim": "Adopter une affirmation interprétative",
+      "draftDecision": "Rédiger une décision institutionnelle",
+      "adoptDecision": "Adopter une décision institutionnelle",
+      "declineDecision": "Refuser une décision institutionnelle",
+      "deferDecision": "Reporter une décision institutionnelle",
+      "challengeDecision": "Contester une décision institutionnelle",
+      "openAccountability": "Ouvrir une chaîne de responsabilité",
+      "recordCommitment": "Enregistrer un engagement",
+      "recordSpend": "Enregistrer une dépense",
+      "recordExpectedMeasure": "Enregistrer une mesure attendue",
+      "recordObservedMeasure": "Enregistrer une mesure observée",
+      "recordDeliverable": "Enregistrer un livrable",
+      "closeoutAccountability": "Clôturer la chaîne de responsabilité",
+      "openClear": "Ouvrir une question CLEAR",
+      "recordPillarFinding": "Enregistrer un constat de pilier CLEAR",
+      "escalateClear": "Escalader le palier CLEAR",
+      "recordClearPackageElement": "Enregistrer un élément de trousse CLEAR",
+      "finalizeClear": "Finaliser la trousse CLEAR",
+      "applyConfiguration": "Appliquer la configuration institutionnelle",
+      "revertConfiguration": "Rétablir la configuration institutionnelle",
+      "recordConsent": "Enregistrer le consentement de sortie",
+      "materializeExit": "Matérialiser la trousse de sortie",
+      "withdrawConsent": "Retirer le consentement",
+      "mintMandate": "Créer un mandat",
+      "evaluateHistoricalMandate": "Évaluer le mandat historique",
+      "verifyPin": "Vérifier l’épingle de source",
+      "supersedeClaim": "Remplacer l’affirmation interprétative",
+      "proposeDecision": "Proposer une décision institutionnelle",
+      "reviewDecision": "Examiner une décision institutionnelle",
+      "supersedeDecision": "Remplacer une décision institutionnelle",
+      "attachInterpretation": "Joindre une interprétation",
+      "markStaleEvidence": "Marquer une preuve périmée",
+      "setReview": "Fixer l’examen de responsabilité",
+      "executiveBrief": "Produire la note de direction",
+      "grantRecipient": "Accorder l’accès au destinataire",
+      "revokeGrant": "Révoquer l’autorisation du destinataire",
+      "restrictSource": "Restreindre la source"
+    },
+    "error": {
+      "actionFailed": "L’action institutionnelle n’a pas pu être exécutée."
     }
   }
 }

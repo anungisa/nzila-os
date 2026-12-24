@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-11-27T00:00:00.000Z",
+  "generatedAt": "2026-12-24T00:00:00.000Z",
   "appCount": 28,
   "packageCount": 225,
   "workspacePackageCount": 260,
   "workflowCount": 77,
   "contractTestCount": 309,
-  "tsTestFileCount": 3871,
+  "tsTestFileCount": 3885,
   "pythonTestFileCount": 54,
   "apps": [
     {
@@ -546,7 +546,7 @@
         "ui"
       ],
       "purpose": "Internal admin console for managing platform services — events, knowledge, ontology, and more.",
-      "codeFileCount": 191
+      "codeFileCount": 251
     },
     {
       "name": "test-scaffold-gp",

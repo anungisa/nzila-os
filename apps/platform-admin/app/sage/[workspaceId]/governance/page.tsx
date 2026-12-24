@@ -88,11 +88,8 @@ export default async function SageGovernancePage({
     return <ForbiddenPanel orgId={result.orgId} />
   }
 
-  const scope = {
-    actorId: result.context.actorId,
-    orgId: result.context.orgId,
-    orgRole: result.context.orgRole,
-  }
+  // Pass the full trusted page context, including authenticationType.
+  const scope = result.context
 
   const detail = await getSageWorkspaceForScope(scope, workspaceId)
   if (!detail) notFound()
