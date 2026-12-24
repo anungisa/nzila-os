@@ -447,6 +447,10 @@ async function up() {
   }
   // Idempotent; also brings a reused platform database up to the linear-chain guard.
   psqlFile(PLATFORM_DB, join(ROOT, 'migrations/platform/20261210_nar_chain_linearity.sql'))
+  // Every ledger read selects the columns the last of these adds, so a ledger without them refuses all settlement. Each installs once.
+  const platformHas = (table) => out('docker', ['exec', CONTAINER, 'psql', '-U', RUNTIME_OPERATOR, '-d', PLATFORM_DB, '-tAc', `SELECT to_regclass('public.${table}') IS NOT NULL`]) === 't'
+  for (const [table, file] of [['audit_nar_chain_slots', '20261211_nar_chain_slots.sql'], ['audit_nar_prepared_settlements', '20261216_nar_prepared_settlement.sql']])
+    if (!platformHas(table)) psqlFile(PLATFORM_DB, join(ROOT, 'migrations/platform', file))
 
   await provisionNarLogin()
 
