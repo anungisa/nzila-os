@@ -25,8 +25,10 @@ const arg = (name: string) => {
   return path.resolve(process.argv[i + 1])
 }
 const hash = (v: string | Buffer) => createHash('sha256').update(v).digest('hex')
+// Bounds one committed file; the canonical catalog overlay alone exceeds 50 MiB.
+const SOURCE_READ_LIMIT = 128 * 1024 * 1024
 const git = (args: string[]) =>
-  execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }).trim()
+  execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: SOURCE_READ_LIMIT }).trim()
 const assertSpace=()=>{const stat=fs.statfsSync(root);assert(Number(stat.bavail)*Number(stat.bsize)>=3*1024**3,'UE_UPGRADE_THREE_GIB_FREE_REQUIRED')}
 async function main() {
   assertSpace()
@@ -80,7 +82,7 @@ async function main() {
     )
     const original = execFileSync('git', ['show', `${applicationSourceSha}:${source}`], {
       cwd: root,
-      maxBuffer: 32 * 1024 * 1024,
+      maxBuffer: SOURCE_READ_LIMIT,
     })
     assert.equal(hash(original), expected, `UE_UPGRADE_APPLICATION_SOURCE_NOT_EQUIVALENT:${source}`)
   }
@@ -168,7 +170,7 @@ async function main() {
     const absolute=path.resolve(root,name),relative=path.relative(root,absolute)
     if(relative.startsWith('..')||path.isAbsolute(relative)||relative.split(path.sep).includes('node_modules'))continue
     operatorSourceRelativePath(relative);assert(fs.lstatSync(absolute).isFile()&&!fs.lstatSync(absolute).isSymbolicLink())
-    const bytes=fs.readFileSync(absolute),admitted=execFileSync('git',['show',applicationSourceSha+':'+relative],{cwd:root,maxBuffer:128*1024*1024}) // The canonical catalog overlay alone exceeds 50 MiB.
+    const bytes=fs.readFileSync(absolute),admitted=execFileSync('git',['show',applicationSourceSha+':'+relative],{cwd:root,maxBuffer:SOURCE_READ_LIMIT})
     assert.equal(hash(bytes),hash(admitted),'UE_UPGRADE_BUNDLED_MODULE_NOT_EXACT_ADMITTED_SOURCE:'+relative)
     const file=path.join(sourceFolder,relative)
     if(!fs.existsSync(file)){fs.mkdirSync(path.dirname(file),{recursive:true,mode:0o700});fs.writeFileSync(file,bytes,{flag:'wx',mode:0o600})}
