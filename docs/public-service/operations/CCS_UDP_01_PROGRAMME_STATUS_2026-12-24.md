@@ -9,6 +9,7 @@
 **Dedicated development branch:** `feat/ccs-udp-01`  
 **Checkpoint commit:** `11701bf948ad3e935c072bac9c439fc41ba54edf`  
 **Status-record commit:** `99545a8e567e16fcfddc43208a66f1cebffe367b`  
+**Hash-list commit:** `d199a64aaa8499767c5b8389a8bda52219b67f3c`  
 **Status date:** 2026-12-24  
 
 Companion records:
@@ -185,12 +186,14 @@ Owner authorization on 2026-12-24 permitted scoped Git commits and a remote chec
 | Checkpoint message | `checkpoint(ccs-udp-01): preserve Phase 0 records and SAGE K1-K8 work` |
 | Status-record commit | `99545a8e567e16fcfddc43208a66f1cebffe367b` |
 | Status-record message | `docs(ccs-udp-01): record recoverable checkpoint commit hash` |
-| Remote recoverability | After the checkpoint push, `git ls-remote origin refs/heads/feat/ccs-udp-01` matched `11701bf948ad3e935c072bac9c439fc41ba54edf`. After the status-record push, the same ref matched `99545a8e567e16fcfddc43208a66f1cebffe367b`. Recover the current tip with `git ls-remote origin refs/heads/feat/ccs-udp-01`. |
+| Hash-list commit | `d199a64aaa8499767c5b8389a8bda52219b67f3c` |
+| Hash-list message | `docs(ccs-udp-01): record status-record commit hash` |
+| Remote recoverability | After the checkpoint push, `git ls-remote origin refs/heads/feat/ccs-udp-01` matched `11701bf948ad3e935c072bac9c439fc41ba54edf`. After the status-record push, the same ref matched `99545a8e567e16fcfddc43208a66f1cebffe367b`. After the hash-list push, the same ref matched `d199a64aaa8499767c5b8389a8bda52219b67f3c`. Recover the current tip with `git ls-remote origin refs/heads/feat/ccs-udp-01`. |
 | `origin/main` after checkpoint push | `30a11767d8b8c61f191faeb8429724884b77faa4` |
 | Doctrine amendment | Not applied in this pass |
 | Merge to `main` | Not performed |
 
-The checkpoint commit preserves Phase 0 records, the C1 grant, the frozen requirements register, and the completed local SAGE K1–K8 implementation. The status-record commit writes those hashes into this file. A later commit on this same branch records the status-record hash.
+The checkpoint commit preserves Phase 0 records, the C1 grant, the frozen requirements register, and the completed local SAGE K1–K8 implementation. Later commits on this same branch record those hashes in this file. Recover the current branch tip with `git ls-remote origin refs/heads/feat/ccs-udp-01`.
 
 ---
 
