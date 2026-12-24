@@ -1,6 +1,7 @@
 /** The missing frozen12 cells. Every cell executes its own real ceremony.
  * Native observer is read-only; no fixture outcome, role, clock or audit is rewritten.
  * Private reporter/runner owns source admission, execution identity and encrypted custody. */
+import {waitForVisualReadiness} from '../helpers/visual-acceptance'
 import {requirePrivateQualifiedTest} from '../../../../tooling/scripts/lib/ue-c01-private-run.cjs'
 import {randomUUID} from 'node:crypto'
 import {test,expect,type APIResponse,type Page,type TestInfo} from '@playwright/test'
@@ -46,6 +47,8 @@ async function record(page:Page,info:TestInfo,d:Demo,demoId:RehearsalDemo,locale
 async function observePage(page:Page){
  // Auto-waiting lets the optional cookie notice, a modal dialog, be declined before the page itself is measured.
  await expect(page.getByRole('main')).toBeVisible()
+ // Measure the finished page: contrast sampled during the entry fade is not the contrast anyone reads.
+ await waitForVisualReadiness(page)
  const axe=await runAxe(page),blocking=blockingViolations(axe.violations);expect(blocking).toEqual([])
  const stops=await walkTabOrder(page),trap=findKeyboardTrap(stops),missingVisibleFocus=stops.filter(s=>!s.visibleIndicator).map(s=>({tag:s.tag,name:s.name}))
  expect(stops.length).toBeGreaterThan(0);expect(trap).toBeNull();expect(missingVisibleFocus).toEqual([])
