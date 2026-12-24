@@ -1,6 +1,9 @@
 import { redirect } from 'next/navigation'
 import { CapabilityUnavailable } from '@/components/system/capability-unavailable'
 import { requireUser, hasMinRole, isCongressOrg } from '@/lib/api-auth-guard'
+import { titled } from '@/lib/page-title'
+
+export const generateMetadata = titled('finance')
 
 /**
  * Finance routes layout — blocks congress-type organizations.

@@ -5,6 +5,9 @@ import { redirect } from 'next/navigation';
 import { caseSurfaceForRoles } from '@/lib/cases/case-role-access';
 import { canAccessDashboardPath, getDashboardExperience } from '@/lib/dashboard/role-experience';
 import { NewClaimForm } from '@/components/claims/new-claim-form';
+import { titled } from '@/lib/page-title';
+
+export const generateMetadata = titled('claimNew');
 
 /**
  * /dashboard/claims/new — case intake.

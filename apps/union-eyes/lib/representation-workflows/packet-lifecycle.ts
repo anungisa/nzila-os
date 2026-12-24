@@ -11,6 +11,7 @@ import { withRLSContext, type RLSTx } from '@/lib/db/with-rls-context'
 import { loadProcedureParentIn } from '@/lib/procedural-rules/case-source'
 import { EXECUTIVE_OFFICES, type RepresentationActor } from './service'
 import { buildHandoffPacketIn } from './handoff-packet'
+import { signingDelegationRefusalIn } from './signing-delegation'
 import { verifyHandoffArchiveSource,verifyHandoffPacketIntegrityProjection } from './handoff-archive-contract'
 import { packetSourceFingerprint as sourceDigest } from './packet-lifecycle-source'
 import { PacketAttestationCommandSchema, PacketReceiptCommandSchema, type PacketAttestationCommand, type PacketReceiptCommand, type PacketAttestation } from './packet-lifecycle-contract'
@@ -54,6 +55,18 @@ async function packetContextIn(tx: RLSTx, actor: RepresentationActor, caseId: st
   if (!row.handoff_record_id || source.manifest.contentPolicy.purpose !== 'final_level_handoff'
     || source.manifest.contentPolicy.mode !== 'internal') throw ApiError.conflict('Only an internal final-level handoff packet can be signed or acknowledged.')
   return { row, source, exec }
+}
+/**
+ * The union signs a packet under the same explicit signing delegation as its handoff: the signatory of the handoff signs, and that
+ * delegation must still be live, accepted and held from a current executive office. An executive title alone signs nothing.
+ */
+async function signingDelegationIn(tx: RLSTx, actor: RepresentationActor, row: PacketRow): Promise<string | null> {
+  const handoff = (await drizzleExecutor(tx).query<{ recorded_by: string; delegation: string | null }>(`SELECT recorded_by,
+    payload->>'signingDelegationId' delegation FROM public.grievance_representation_records WHERE organization_id=$1::uuid
+    AND grievance_id=$2::uuid AND case_kind='grievance' AND record_kind='final_level_handoff' AND id=$3::uuid`,
+  [actor.organizationId, row.grievance_id, row.handoff_record_id])).rows[0]
+  if (!handoff?.delegation || handoff.recorded_by !== actor.userId) return null
+  return await signingDelegationRefusalIn(tx, actor, handoff.delegation) === null ? handoff.delegation : null
 }
 async function lifecycleRecordsIn(tx: RLSTx, org: string, caseId: string, packetId: string) {
   return (await drizzleExecutor(tx).query<RecordRow>(`SELECT id::text,record_kind,parent_record_id::text,recorded_by,payload
@@ -138,6 +151,8 @@ export async function attestPacketIn(tx: RLSTx, actor: RepresentationActor, case
     throw ApiError.forbidden('Current case handoff authority is required.')
   const office = await liveMembershipRoleIn(tx, actor.organizationId, actor.userId)
   if (!office || !(EXECUTIVE_OFFICES as readonly string[]).includes(office)) throw ApiError.forbidden('A current executive office holder must sign.')
+  const signingDelegationId = await signingDelegationIn(tx, actor, row)
+  if (!signingDelegationId) throw ApiError.forbidden('Only the signatory of this handoff may sign its packet, under their own live, accepted signing delegation.')
   const current = await buildHandoffPacketIn(tx, actor, caseId,
     { recipientUserId: row.recipient_user_id, handoffRecordId: row.handoff_record_id }, row.id)
   const sourceSha256 = source.sourceSha256
@@ -153,7 +168,7 @@ export async function attestPacketIn(tx: RLSTx, actor: RepresentationActor, case
   const value = sealPacketAttestation({ purpose: 'ue-packet-executive-attestation/1', organizationId: actor.organizationId,
     caseKind: 'grievance', caseId, packetId, packetSha256: row.packet_sha256, recipientUserId: row.recipient_user_id,
     handoffRecordId: row.handoff_record_id!, operationId: command.operationId, sourceSha256,
-    signedBy: actor.userId, executiveOffice: office, signedAt: await nowIn(tx), signatureId: command.signatureId,
+    signedBy: actor.userId, executiveOffice: office, signingDelegationId, signedAt: await nowIn(tx), signatureId: command.signatureId,
     imageHash: profile.image_hash, displayName: profile.display_name, displayTitle: profile.display_title })
   const result = await appendIn(tx, actor, caseId, 'packet_executive_attestation', row.handoff_record_id!, office, value)
   // Source locks serialize writers, but expiry continues while mandatory audit may wait.
@@ -161,6 +176,7 @@ export async function attestPacketIn(tx: RLSTx, actor: RepresentationActor, case
     { recipientUserId: row.recipient_user_id, handoffRecordId: row.handoff_record_id }, row.id)
   const finalDecisions = await caseDocumentReadDecisionsIn(tx, actor, source.manifest.documents.included.map(x => x.documentId))
   if ((await liveMembershipRoleIn(tx, actor.organizationId, actor.userId)) !== office
+    || await signingDelegationIn(tx, actor, row) !== signingDelegationId
     || (await decideCase(tx, { ...actor, caseId, action: 'case:transition' })).effect !== 'allow'
     || sourceSha256 !== sourceDigest(verifyHandoffArchiveSource({ ...row, manifest: finalCurrent.manifest,
       content: finalCurrent.content, assembled_by: actor.userId, packet_sha256: finalCurrent.manifest.packetSha256 }))
@@ -256,6 +272,7 @@ export async function readPacketLifecycleIn(tx: RLSTx, actor: RepresentationActo
     const canSign = !!office && (EXECUTIVE_OFFICES as readonly string[]).includes(office) && actor.userId !== row.recipient_user_id
       && (await decideCase(tx, { ...actor, caseId, action: 'case:transition' })).effect === 'allow'
       && (await decideCase(tx, { ...actor, caseId, action: 'case:export_sealed_evidence' })).effect === 'allow'
+      && await signingDelegationIn(tx, actor, row) !== null
     const signedRecord = records.find(r => r.kind === 'packet_executive_attestation')
     let canAcknowledge = actor.userId === row.recipient_user_id && !!signedRecord &&
       (await drizzleExecutor(tx).query<{ allowed: boolean }>('SELECT public.ue_packet_receipt_authorized($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::text) allowed',

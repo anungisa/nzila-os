@@ -252,10 +252,10 @@ export default function MembersConsole() {
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium">{tx('search')}</label>
+              <label htmlFor="members-console-search" className="text-sm font-medium">{tx('search')}</label>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
+                <Input id="members-console-search"
                   placeholder={tx('searchMembers')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}

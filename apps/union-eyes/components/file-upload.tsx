@@ -10,7 +10,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { CASE_SUBMISSION_MIME_TYPES } from '@/lib/documents/case-submission-contract';
 import { uploadCaseSubmission } from '@/lib/documents/case-submission-client';
 import { requestAuthorizedDownload } from '@/lib/documents/document-repository-client';
-import { apiErrorMessageFor, failureText } from '@/lib/client/api-envelope';
+import { ScreenFailure, apiFailureFrom, failureLanguage, userFailureText } from '@/lib/client/api-envelope';
 
 interface AttachmentMetadata {
   url: string;
@@ -111,30 +111,30 @@ export function FileUpload({
       if (!scope.active || scope !== currentScope.current || operation.signal.aborted) return;
       toast({
         title: tx('uploadFailed'),
-        description: failureText(error, tx('failedToUploadFile')),
+        description: userFailureText(error, tx('failedToUploadFile'), failureLanguage(uiLocale)),
         variant: 'destructive',
       });
     } finally {
       operations.current.delete(operation);
       if (scope.active && scope === currentScope.current && operations.current.size === 0) setUploadingCaseId(null);
     }
-  }, [attachments.length, maxFiles, claimId, toast, onUploadComplete, setAttachments]);
+  }, [attachments.length, maxFiles, claimId, toast, onUploadComplete, setAttachments, uiLocale]);
 
   const handleView = async (attachment: AttachmentMetadata) => {
     const scope = currentScope.current;
     try {
       const result = attachment.documentId ? await requestAuthorizedDownload(attachment.documentId) : { downloadUrl: attachment.url };
       if (!scope.active || scope !== currentScope.current) return;
-      if (!result.downloadUrl) throw new Error(tx('theFileCouldNotBe'));
+      if (!result.downloadUrl) throw new ScreenFailure(tx('theFileCouldNotBe'));
       // A governed document opens only through the application's own audited, actor-bound byte route; never a storage address.
       const target = new URL(result.downloadUrl, window.location.origin);
       const governed = attachment.documentId
         ? target.origin === window.location.origin && !target.username && !target.password
           && target.pathname.startsWith(`/api/documents/${attachment.documentId}/`)
         : target.protocol === 'https:';
-      if (!governed) throw new Error(tx('theFileLinkIsUnavailable'));
+      if (!governed) throw new ScreenFailure(tx('theFileLinkIsUnavailable'));
       window.open(attachment.documentId ? `${target.pathname}${target.search}` : target.href, '_blank', 'noopener,noreferrer');
-    } catch (error) { if (scope.active && scope === currentScope.current) toast({ title: tx('fileUnavailable'), description: failureText(error, tx('theFileCouldNotBe')), variant: 'destructive' }); }
+    } catch (error) { if (scope.active && scope === currentScope.current) toast({ title: tx('fileUnavailable'), description: userFailureText(error, tx('theFileCouldNotBe'), failureLanguage(uiLocale)), variant: 'destructive' }); }
   };
 
   const handleDelete = async (attachment: AttachmentMetadata) => {
@@ -148,7 +148,7 @@ export function FileUpload({
       const data = await response.json().catch(() => null);
 
       if (!response.ok) {
-        throw new Error(apiErrorMessageFor(response.status, data, tx('deleteFailed')));
+        throw apiFailureFrom(response.status, data, tx('deleteFailed'));
       }
 
       if (!scope.active || scope !== currentScope.current) return;
@@ -164,7 +164,7 @@ export function FileUpload({
       if (!scope.active || scope !== currentScope.current) return;
       toast({
         title: tx('deleteFailed'),
-        description: failureText(error, tx('failedToDeleteFile')),
+        description: userFailureText(error, tx('failedToDeleteFile'), failureLanguage(uiLocale)),
         variant: 'destructive',
       });
     }
@@ -211,21 +211,21 @@ export function FileUpload({
     <div className="space-y-4">
       {/* Upload Area */}
       <Card
-        className={`p-8 border-2 border-dashed transition-all ${
+        className={`relative p-8 border-2 border-dashed transition-all focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 ${
           dragActive
             ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/20'
             : 'border-gray-300 dark:border-gray-700'
-        } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:border-gray-400'}`}
+        } ${disabled ? 'opacity-50 cursor-not-allowed' : 'hover:border-gray-400'}`}
         onDragEnter={handleDrag}
         onDragLeave={handleDrag}
         onDragOver={handleDrag}
         onDrop={handleDrop}
-        onClick={() => !disabled && fileInputRef.current?.click()}
       >
+        {/* The field itself covers the card, so the whole area is one control: a click, or Tab then Enter or Space, opens the picker. */}
         <input
           ref={fileInputRef}
           type="file"
-          className="hidden"
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
           onChange={handleFileInputChange}
           disabled={disabled || uploading}
           accept={CASE_SUBMISSION_MIME_TYPES.join(',')}
@@ -296,9 +296,10 @@ export function FileUpload({
                           variant="ghost"
                           size="sm"
                           onClick={() => handleDelete(attachment)}
+                          aria-label={tx('removeName', { name: attachment.fileName })}
                           className="text-red-600 hover:text-red-700 hover:bg-red-50"
                         >
-                          <X className="w-4 h-4" />
+                          <X className="w-4 h-4" aria-hidden="true" />
                         </Button>
                       )}
                     </div>

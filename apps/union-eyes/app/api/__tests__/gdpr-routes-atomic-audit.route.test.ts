@@ -8,8 +8,7 @@ const m = vi.hoisted(() => ({
   updateRequestStatus: vi.fn(),
   notifyDataAccessRequest: vi.fn(),
   saveCookieConsent: vi.fn(),
-  getReportQueue: vi.fn(),
-  queueAdd: vi.fn(),
+  getUserRequests: vi.fn(),
   persistAtomicAudit: vi.fn(),
   guardPublicIntake: vi.fn(),
   orgRows: [] as unknown[],
@@ -36,11 +35,10 @@ vi.mock('@/lib/gdpr/consent-manager', () => {
       createDataAccessRequest: m.createDataAccessRequest,
       updateRequestStatus: m.updateRequestStatus,
       notifyDataAccessRequest: m.notifyDataAccessRequest,
-      getUserRequests: vi.fn(),
+      getUserRequests: m.getUserRequests,
     },
   };
 });
-vi.mock('@/lib/job-queue', () => ({ getReportQueue: m.getReportQueue }));
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock('@/db/schema', async () => ({ ...(await vi.importActual<Record<string, unknown>>('@/db/schema')), organizations: { id: 'id' } }));
 vi.mock('drizzle-orm', async (importOriginal) => ({ ...(await importOriginal<typeof import('drizzle-orm')>()), eq: vi.fn(() => 'eq') }));
@@ -56,103 +54,46 @@ const post = (path: string, body: unknown) =>
     body: JSON.stringify(body),
   });
 
-describe('gdpr/data-export POST', () => {
+describe('gdpr/data-export', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     m.getCurrentUser.mockResolvedValue({ id: 'u1' });
     m.getOrganizationIdForUser.mockResolvedValue(ORG);
-    m.createDataAccessRequest.mockResolvedValue({ id: 'req1' });
-    m.updateRequestStatus.mockResolvedValue({ id: 'req1' });
-    m.notifyDataAccessRequest.mockResolvedValue(undefined);
     m.persistAtomicAudit.mockResolvedValue(undefined);
-    m.queueAdd.mockResolvedValue(undefined);
-    m.getReportQueue.mockReturnValue({ add: m.queueAdd });
   });
 
-  it('files the request for the caller\u2019s own data: request, status and audit on one transaction, then the notification and the queue', async () => {
+  it('answers 501 and files, audits and notifies nothing: nothing here would ever process the request', async () => {
     const { POST } = await import('../gdpr/data-export/route');
     const response = await POST(post('data-export', { organizationId: ORG }));
 
-    expect(response.status).toBe(200);
-    expect(m.createDataAccessRequest).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u1', organizationId: ORG }), m.tx);
-    expect(m.persistAtomicAudit).toHaveBeenCalledWith(
-      m.tx,
-      expect.objectContaining({ organizationId: ORG, userId: 'u1', action: 'gdpr.data_export.request', resourceId: 'req1' }),
-    );
-    expect(m.notifyDataAccessRequest).toHaveBeenCalled();
-    expect(m.queueAdd).toHaveBeenCalledWith('gdpr-export', expect.objectContaining({ userId: 'u1', organizationId: ORG }), expect.anything());
-  });
-
-  it('refuses a request for an organization other than the caller\u2019s active one', async () => {
-    const { POST } = await import('../gdpr/data-export/route');
-    const response = await POST(post('data-export', { organizationId: OTHER_ORG }));
-
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(501);
+    expect(JSON.stringify(await response.json())).toContain('/api/privacy/dsar');
     expect(m.createDataAccessRequest).not.toHaveBeenCalled();
-    expect(m.queueAdd).not.toHaveBeenCalled();
-  });
-
-  it('resolves the active organization from the caller\u2019s own membership, rather than trusting the body', async () => {
-    const { POST } = await import('../gdpr/data-export/route');
-    const response = await POST(post('data-export', { organizationId: OTHER_ORG }));
-
-    expect(response.status).toBe(403);
-    expect(m.getOrganizationIdForUser).toHaveBeenCalledWith('u1');
-    expect(m.createDataAccessRequest).not.toHaveBeenCalled();
-  });
-
-  it('files nothing for a caller with no active organization, whatever the body names', async () => {
-    const { POST } = await import('../gdpr/data-export/route');
-    m.getOrganizationIdForUser.mockResolvedValue(null);
-
-    const response = await POST(post('data-export', { organizationId: ORG }));
-
-    expect(response.status).toBe(403);
-    expect(m.createDataAccessRequest).not.toHaveBeenCalled();
+    expect(m.updateRequestStatus).not.toHaveBeenCalled();
+    expect(m.notifyDataAccessRequest).not.toHaveBeenCalled();
     expect(m.persistAtomicAudit).not.toHaveBeenCalled();
   });
 
-  it('files nothing for a caller who is not signed in', async () => {
+  it('is refused to a caller who is not signed in', async () => {
     const { POST } = await import('../gdpr/data-export/route');
     m.getCurrentUser.mockResolvedValue(null);
-
-    const response = await POST(post('data-export', { organizationId: ORG }));
-
-    expect(response.status).toBe(401);
-    expect(m.createDataAccessRequest).not.toHaveBeenCalled();
-    expect(m.queueAdd).not.toHaveBeenCalled();
+    expect((await POST(post('data-export', { organizationId: ORG }))).status).toBe(401);
   });
 
-  it('files nothing and queues nothing when the audit cannot be written', async () => {
-    const { POST } = await import('../gdpr/data-export/route');
-    m.persistAtomicAudit.mockRejectedValueOnce(new Error('audit unavailable'));
-
-    const response = await POST(post('data-export', { organizationId: ORG }));
-
-    expect(response.status).toBe(500);
-    expect(m.queueAdd).not.toHaveBeenCalled();
-    expect(m.notifyDataAccessRequest).not.toHaveBeenCalled();
-  });
-
-  it('rejects the request, with its own audit record, when the export service is unavailable', async () => {
-    const { POST } = await import('../gdpr/data-export/route');
-    m.getReportQueue.mockReturnValue(null);
-
-    const response = await POST(post('data-export', { organizationId: ORG }));
-
-    expect(response.status).toBe(500);
-    expect(m.updateRequestStatus).toHaveBeenCalledWith('req1', ORG, 'rejected', expect.anything(), m.tx);
-    expect(m.persistAtomicAudit).toHaveBeenCalledWith(m.tx, expect.objectContaining({ action: 'gdpr.data_export.reject' }));
-  });
-
-  it('rejects the request, with its own audit record, when the job cannot be queued', async () => {
-    const { POST } = await import('../gdpr/data-export/route');
-    m.queueAdd.mockRejectedValueOnce(new Error('redis down'));
-
-    const response = await POST(post('data-export', { organizationId: ORG }));
-
-    expect(response.status).toBe(500);
-    expect(m.persistAtomicAudit).toHaveBeenCalledWith(m.tx, expect.objectContaining({ action: 'gdpr.data_export.reject' }));
+  it.each([
+    ['rejected', /was rejected/],
+    ['cancelled', /was cancelled/],
+    ['pending', /has not been processed/],
+    ['in_progress', /was not completed/],
+  ])('reports an earlier %s request as what it is, never as still being processed', async (status, words) => {
+    m.getUserRequests.mockResolvedValue([{ id: 'req1', status }]);
+    const { GET } = await import('../gdpr/data-export/route');
+    const response = await GET(new NextRequest('http://localhost/api/gdpr/data-export?requestId=req1'));
+    const text = JSON.stringify(await response.json());
+    expect(response.status).toBe(200);
+    expect(text).toContain(`"status":"${status}"`);
+    expect(text).toMatch(words);
+    expect(text).not.toMatch(/still being processed/);
   });
 });
 

@@ -144,7 +144,5 @@ negotiable on enterprise contracts.
 
 ## What if you find a vulnerability?
 
-Email [security@unioneyes.app](mailto:security@unioneyes.app). We
-acknowledge within 24 hours and target 72-hour patch for critical
-issues. Coordinated disclosure preferred. Full policy:
+Email [security@unioneyes.app](mailto:security@unioneyes.app). Coordinated disclosure preferred. Full policy:
 [SECURITY.md](https://github.com/anungis437/nzila-os/blob/main/SECURITY.md).

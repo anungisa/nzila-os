@@ -8,34 +8,8 @@ import "@testing-library/jest-dom/vitest";
 
 import { WorkspaceShell } from "../workspace-shell";
 
-const messages: Record<string, string> = {
-  title: "Espace de travail",
-  intro: "Chaque section répond à une seule question opérationnelle.",
-  tabsLabel: "Sections de l'espace de travail",
-  unknownRoleBanner: "Ce rôle ne figure pas sur la carte.",
-  "availability.available": "Dans le rôle",
-  "availability.stub": "Ébauche",
-  "availability.unavailable": "Indisponible",
-  "tabs.overview.label": "Aperçu",
-  "tabs.case-operations.label": "Opérations de dossiers",
-  "tabs.members.label": "Membres",
-  "tabs.governance.label": "Gouvernance",
-  "tabs.continuity.label": "Continuité",
-  "tabs.financial.label": "Finances",
-  "tabs.documents.label": "Documents",
-  stubPanel: "Cette section est visible pour l'orientation seulement.",
-  unavailablePanel: "Cette section n'est pas disponible pour votre rôle.",
-  "deepWork.unavailable": "Indisponible",
-  "deepWork.unknownRole": "Rôle non reconnu.",
-  "deepWork.stubSection": "Non disponible depuis une section ébauche.",
-  "deepWork.unavailableSection": "Non disponible pour votre rôle.",
-  "deepWork.outOfRole": "Hors de votre rôle.",
-};
-
-vi.mock("next-intl", () => ({
-  useLocale: () => "fr",
-  useTranslations: () => (key: string) => messages[key] ?? key,
-}));
+// The real catalogs: a message the hub asks for and no catalog has throws.
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl(() => 'fr'));
 
 vi.mock("next/link", () => ({
   default: ({
@@ -73,5 +47,16 @@ describe("WorkspaceShell locale", () => {
     expect(screen.getByRole("tab", { name: /Aperçu/i })).toHaveTextContent("Dans le rôle");
     expect(screen.getByRole("tab", { name: /Finances/i })).toHaveTextContent("Ébauche");
     expect(screen.queryByRole("tab", { name: /^Overview/ })).not.toBeInTheDocument();
+  });
+
+  it("asks its question, names its signals and its links in French", () => {
+    render(<WorkspaceShell role="governance" />);
+
+    const panel = screen.getByTestId("workspace-panel-overview");
+    expect(panel).toHaveTextContent("Comment se porte le syndicat aujourd’hui?");
+    expect(panel).toHaveTextContent("Cette page ne lit pas ces données.");
+    expect(panel).toHaveTextContent("Griefs actifs");
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(expect.arrayContaining([expect.stringContaining("Gouvernance")]));
+    expect(document.body.textContent).not.toMatch(/How healthy|Awaiting|Open cases|Unavailable|Current State/);
   });
 });

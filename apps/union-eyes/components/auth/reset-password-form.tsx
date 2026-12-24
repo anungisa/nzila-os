@@ -40,7 +40,7 @@ export function ResetPasswordForm() {
     try {
       const answer = await postJson('/api/auth/reset-password', { token, newPassword: password }, t('resetFailed'));
       if (!answer.ok) {
-        setError(localize(answer.message));
+        setError(localize(answer));
         return;
       }
       // The route confirms with { message: "Password has been reset..." }; an answer without it is not a reset.

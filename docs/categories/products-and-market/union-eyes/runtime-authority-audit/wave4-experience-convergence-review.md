@@ -1,5 +1,10 @@
 # Wave 4 — Experience Convergence Review
 
+> **Status note (2026-12-24).** This page is a dated record. Its verdicts are not the current position of Union Eyes. The gate
+> `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO`: see [the programme page](../../../../union-eyes/README.md). Do not quote a GO, READY or production
+> verdict from this page as current.
+
+
 > Wave 4 is the *embodiment* phase of the runtime authority audit. Where
 > Wave 3 deleted runtime surface, Wave 4 makes the remaining surface *feel*
 > singular, calm, and institutionally inevitable. This review records the

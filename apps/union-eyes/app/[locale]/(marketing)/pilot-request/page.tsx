@@ -310,7 +310,7 @@ export default function LocalePilotRequestPage() {
               <h2 className="text-2xl font-bold text-gray-900">{t('step1.heading')}</h2>
 
               <Field label={t('step1.orgNameLabel')}>
-                <input
+                <input aria-label={t('step1.orgNamePlaceholder')}
                   type="text"
                   value={formData.organizationName ?? ''}
                   onChange={(e) => set('organizationName', e.target.value)}
@@ -368,7 +368,7 @@ export default function LocalePilotRequestPage() {
               </Field>
 
               <Field label={t('step1.memberCountLabel')} hint={t('step1.memberCountHint')}>
-                <input
+                <input aria-label={resultsCopy.memberCountPlaceholder}
                   type="number"
                   value={formData.memberCount ?? ''}
                   onChange={(e) => set('memberCount', parseInt(e.target.value))}
@@ -417,7 +417,7 @@ export default function LocalePilotRequestPage() {
               </Field>
 
               <Field label={t('step2.currentSystemLabel')}>
-                <input
+                <input aria-label={t('step2.currentSystemPlaceholder')}
                   type="text"
                   value={formData.currentSystem ?? ''}
                   onChange={(e) => set('currentSystem', e.target.value)}
@@ -478,7 +478,7 @@ export default function LocalePilotRequestPage() {
               </Field>
 
               <Field label={t('step3.additionalNotesLabel')}>
-                <textarea
+                <textarea aria-label={t('step3.additionalNotesPlaceholder')}
                   value={(formData.responses as Record<string, string>)?.additionalNotes ?? ''}
                   onChange={(e) =>
                     setFormData((prev) => ({

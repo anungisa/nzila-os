@@ -94,7 +94,7 @@ beforeEach(() => {
       }
       if (url.endsWith(`/mandates/${MANDATE}/state`)) {
         if (body.change === 'revoke') return refused(403, 'NO_ACTIVE_ISSUANCE_RULE', 'executive_office/revoke denied: NO_ACTIVE_ISSUANCE_RULE')
-        if (!ignoreSuspend) mandate = { ...mandate, status: 'suspended', effective: false, reasons: ['MANDATE_SUSPENDED'] }
+        if (!ignoreSuspend) mandate = { ...mandate, status: 'suspended', effective: false, reasons: ['INSTRUMENT_EXPIRED_OR_REVOKED'] }
         return ok({ mandateId: MANDATE, change: body.change })
       }
       throw new Error('Unexpected write ' + url)
@@ -103,6 +103,8 @@ beforeEach(() => {
       ? [mandate, { ...mandate, id: ISSUED, holderUserId: 'officer-d', powers: issuedPowers }]
       : [mandate])
     if (url.startsWith('/api/governance/authority/dormant?')) return ok(dormant)
+    if (url === '/api/governed-matters?matterType=office_vacancy')
+      return ok([{ id: RULE, title: 'Vacant treasurer office', closed: false }, { id: REQUEST, title: 'Filled last year', closed: true }])
     if (url === '/api/governance/authority/approvals') return ok([approval])
     if (url === '/api/governance/authority/rules') return ok([{
       id: RULE, domain: 'executive_office', operation: 'issue', version: 1, status: 'draft', issuerCapacities: ['executive'],
@@ -233,16 +235,16 @@ describe('governance authority console', () => {
   it('shows the register and records an approval decision that is read back', async () => {
     mount()
     const instruments = await section(/My mandates and delegations/)
-    expect(instruments.getByText('executive office')).toBeInTheDocument()
+    expect(instruments.getByText('Executive office')).toBeInTheDocument()
     expect(instruments.getByText('In force')).toBeInTheDocument()
     const rules = await section(/Issuance rules/)
-    expect(rules.getByText(/adoption open/)).toBeInTheDocument()
+    expect(rules.getByText(/adoption Open/)).toBeInTheDocument()
     const queue = await section(/Approval queue/)
     fireEvent.change(queue.getByLabelText('Decision'), { target: { value: 'approved' } })
     fireEvent.click(queue.getByRole('button', { name: 'Record decision' }))
     await screen.findByText('Saved and read back from the server.')
     expect(calls).toEqual([{ url: `/api/governance/authority/approvals/${REQUEST}/decisions`, body: { decision: 'approved' } }])
-    expect((await section(/Approval queue/)).getByText(/Your decision/)).toHaveTextContent('approved')
+    expect((await section(/Approval queue/)).getByText(/Your decision/)).toHaveTextContent('Approved')
   })
 
   it('shows the kernel refusal and its code, and claims nothing', async () => {
@@ -271,7 +273,7 @@ describe('governance authority console', () => {
     fireEvent.click((await section(/My mandates and delegations/)).getByRole('button', { name: 'Suspend' }))
     await screen.findByText('Saved and read back from the server.')
     const instruments = await section(/My mandates and delegations/)
-    expect(instruments.getByText(/MANDATE_SUSPENDED/)).toBeInTheDocument()
+    expect(instruments.getByText(/not in its period, or withdrawn/)).toBeInTheDocument()
     expect(instruments.getByRole('button', { name: 'Resume' })).toBeInTheDocument()
   })
 

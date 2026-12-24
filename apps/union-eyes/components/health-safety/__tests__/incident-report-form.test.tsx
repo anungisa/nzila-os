@@ -14,6 +14,7 @@ const toast = vi.hoisted(() => vi.fn());
 vi.mock('@/components/ui/use-toast', () => ({ useToast: () => ({ toast }) }));
 
 import { IncidentReportForm, type IncidentFormData } from '../IncidentReportForm';
+import { ApiFailure } from '@/lib/client/api-envelope';
 
 const valid: Partial<IncidentFormData> = {
   incidentDate: new Date(2026, 2, 4),
@@ -86,7 +87,7 @@ describe('IncidentReportForm', () => {
   it('shows the host’s refusal, and stays editable, when saving fails', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn(async () => {
-      throw new Error("Requires at least 'health_safety_rep' role");
+      throw new ApiFailure(403, "Requires at least 'health_safety_rep' role");
     });
     render(<IncidentReportForm initialData={valid} onSubmit={onSubmit} />);
     await user.click(screen.getByRole('button', { name: 'Submit Report' }));

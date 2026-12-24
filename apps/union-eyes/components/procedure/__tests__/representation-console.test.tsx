@@ -13,7 +13,7 @@ const m = vi.hoisted(() => ({
   org: '11111111-1111-4111-8111-111111111111',
   fetch: vi.fn(),
 }))
-vi.mock('next-intl', () => ({ useLocale: () => m.locale }))
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl(() => m.locale))
 vi.mock('@/lib/hooks/use-organization', () => ({ useOrganizationId: () => m.org,
   useOrganization: () => ({ userMemberships: [{ organizationId: m.org, userId: 'actual-actor-fixture' }] }) }))
 // This controlled transport suite does not establish a framework-authenticated browser session.

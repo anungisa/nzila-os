@@ -8,9 +8,9 @@
 export const dynamic = 'force-dynamic';
 import { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useOrganization } from "@/lib/hooks/use-organization";
-import { readApiError } from "@/lib/client/api-envelope";
+import { ScreenFailure, failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 import {
   ArrowLeft,
   Save,
@@ -33,6 +33,9 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { OrganizationBreadcrumb } from "@/components/organization/organization-breadcrumb";
 import type { Organization, OrganizationType, LabourSector, CAJurisdiction } from "@/types/organization";
+import { titled } from "@/lib/page-title";
+
+export const generateMetadata = titled("organizationNew");
 
 const sectors: LabourSector[] = [
   "healthcare",
@@ -91,6 +94,7 @@ export default function NewOrganizationPage() {
   const searchParams = useSearchParams();
   const { organizationId } = useOrganization();
   const t = useTranslations("adminOrganizationsNewPage");
+  const locale = useLocale();
   
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -163,15 +167,15 @@ export default function NewOrganizationPage() {
       });
 
       if (!response.ok) {
-        throw new Error(await readApiError(response, t("failedToCreateOrganization")));
+        throw await readApiFailure(response, t("failedToCreateOrganization"));
       }
 
       const result = (await response.json()) as { data?: { id?: string } };
       const createdId = result.data?.id;
-      if (!createdId) throw new Error(t("failedToCreateOrganization"));
+      if (!createdId) throw new ScreenFailure(t("failedToCreateOrganization"));
       router.push(`/dashboard/admin/organizations/${createdId}`);
     } catch (error) {
-      setError(error instanceof Error ? error.message : t("error"));
+      setError(userFailureText(error, t("error"), failureLanguage(locale)));
       setIsSubmitting(false);
     }
   };
@@ -185,6 +189,7 @@ export default function NewOrganizationPage() {
           <Button
             variant="ghost"
             size="icon"
+            aria-label={t("back")}
             onClick={() => router.back()}
           >
             <ArrowLeft className="w-4 h-4" />

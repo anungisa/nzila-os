@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { buildPlan, loadCanonical, PLAN_FILES, scopeNodes, STEP1_BASELINE_SHA, supportingImplementationWitnesses } from './lib/ue-step2-plan-model.mjs'
+import { buildPlan, filedServingObservation, loadCanonical, PLAN_FILES, scopeNodes, STEP1_BASELINE_SHA, supportingImplementationWitnesses } from './lib/ue-step2-plan-model.mjs'
 
 const root = process.cwd()
 const markdown = [
@@ -45,8 +45,23 @@ function validate() {
   if (register.fullReadiness !== 'NOT_YET_PROVEN') fail(errors, 'fullReadiness moved')
   if (register.step1.baselineSha !== STEP1_BASELINE_SHA) fail(errors, 'Step 1 baseline SHA drifted')
   if (register.step1.merged !== false || register.step1.deployed !== false) fail(errors, 'Step 1 is recorded as merged or deployed')
-  if (register.servingIdentity.freshObservation !== 'UNEXECUTED') fail(errors, 'a fresh serving observation was claimed')
-  if (register.servingIdentity.resolution !== 'CONFLICTED_HISTORICAL') fail(errors, 'serving conflict was resolved without a fresh observation')
+  // The committed files are what the model says today, so a changed model or source record cannot leave them behind.
+  const model = buildPlan(root)
+  for (const [key, committed] of Object.entries({ register, matrix, work })) {
+    if (JSON.stringify(committed) !== JSON.stringify(model[key])) fail(errors, `${PLAN_FILES[key]} differs from the plan model`)
+  }
+  // The register and the plan state the serving identity and the open blocker exactly as the filed preimage does.
+  const filed = filedServingObservation(root)
+  const { servingIdentity } = register
+  if (servingIdentity.observation?.revision !== filed.revision || servingIdentity.observation?.image !== filed.image) fail(errors, 'the serving identity differs from the filed preimage')
+  if (servingIdentity.preimageComplete !== filed.preimageComplete || servingIdentity.legacyGate !== filed.legacyGate) fail(errors, 'the preimage flags differ from the filed review')
+  if (filed.preimageComplete !== 'YES' && servingIdentity.openBlocker?.id !== 'B1') fail(errors, 'the open preimage has no named blocker')
+  if (!read(filed.review).includes(filed.revision) || !read(filed.review).includes('**B1. Installer receipt not observed.**')) fail(errors, 'the filed review does not name the revision and blocker B1')
+  for (const path of markdown.slice(0, 2)) {
+    for (const token of [filed.revision, filed.image.split('@')[1], `S2.02_PREIMAGE_COMPLETE = ${filed.preimageComplete}`, 'B1']) {
+      if (!read(path).includes(token)) fail(errors, `${path} lacks ${token}`)
+    }
+  }
   if (register.legacyInstaller.step2Applicability !== 'APPLICABLE_UNTIL_DISPROVEN') fail(errors, 'legacy gate was waived')
   if (register.legacyInstaller.notPasses !== true) fail(errors, 'legacy cases were called passes')
   if (register.deploymentCandidatePin.applicationSourceSha !== '6a60c95c9de17e9343e0414bb51766afbc190054') {
@@ -189,7 +204,7 @@ function validate() {
     'UE_SAAS_OPERATIONAL_READINESS = NO_GO',
     'fullReadiness = NOT_YET_PROVEN',
     'APPLICABLE_UNTIL_DISPROVEN',
-    'CONFLICTED_HISTORICAL',
+    'S2.02_PREIMAGE_COMPLETE = NO',
     'O09',
     'O10',
     STEP1_BASELINE_SHA,

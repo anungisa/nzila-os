@@ -45,13 +45,13 @@ function getCategoryLabel(name: string, locale: string) {
   if (locale !== 'fr-CA') return name;
 
   const labels: Record<string, string> = {
-    'Organizational Continuity': 'Continuite organisationnelle',
+    'Organizational Continuity': 'Continuité organisationnelle',
     'Governance Modernization': 'Modernisation de la gouvernance',
     'Explainable Governance Reasoning': 'Raisonnement de gouvernance explicable',
-    'Labour-Safe AI': 'IA sure pour le travail',
-    'Organizational Memory': 'Memoire organisationnelle',
-    'Governance Resilience': 'Resilience de gouvernance',
-    'Operational Fragility': 'Fragilite operationnelle',
+    'Labour-Safe AI': 'IA sûre pour le travail',
+    'Organizational Memory': 'Mémoire organisationnelle',
+    'Governance Resilience': 'Résilience de gouvernance',
+    'Operational Fragility': 'Fragilité opérationnelle',
   };
 
   return labels[name] ?? name;
@@ -61,13 +61,13 @@ function getCategoryDescription(slug: string, fallback: string, locale: string) 
   if (locale !== 'fr-CA') return fallback;
 
   const descriptions: Record<string, string> = {
-    'institutional-continuity': 'Comment les organisations renforcent la memoire organisationnelle, traversent les transitions de leadership et stabilisent la continuite.',
-    'governance-modernization': 'Comment moderniser les operations de gouvernance avec une intelligence explicable et des controles de revue clairs.',
-    'explainable-intelligence': 'Pourquoi l explicabilite est indispensable et comment l operationnaliser.',
+    'institutional-continuity': 'Comment les organisations renforcent la mémoire organisationnelle, traversent les transitions de leadership et stabilisent la continuité.',
+    'governance-modernization': 'Comment moderniser les opérations de gouvernance avec une intelligence explicable et des contrôles de revue clairs.',
+    'explainable-intelligence': 'Pourquoi l’explicabilité est indispensable et comment l’opérationnaliser.',
     'labour-safe-ai': 'Principes, pratiques et garde-fous de gouvernance pour une IA responsable.',
-    'organizational-memory': 'Preserver la memoire organisationnelle et la rendre utilisable a travers les transitions.',
-    'governance-resilience': 'Renforcer des structures de gouvernance capables de resister aux transitions et a la pression de modernisation.',
-    'operational-fragility': 'Reperer et reduire les ruptures de coordination qui affaiblissent l organisation.',
+    'organizational-memory': 'Préserver la mémoire organisationnelle et la rendre utilisable à travers les transitions.',
+    'governance-resilience': 'Renforcer des structures de gouvernance capables de résister aux transitions et à la pression de modernisation.',
+    'operational-fragility': 'Repérer et réduire les ruptures de coordination qui affaiblissent l’organisation.',
   };
 
   return descriptions[slug] ?? fallback;
@@ -84,18 +84,18 @@ export async function generateMetadata({ params }: InsightCategoryPageProps): Pr
 
   if (!category) {
     return {
-      title: isFr ? 'Categorie introuvable | Perspectives | UnionEyes' : 'Category Not Found | Insights | UnionEyes',
+      title: isFr ? 'Catégorie introuvable | Perspectives' : 'Category Not Found | Insights',
       description: isFr
-        ? 'La categorie de perspectives demandee est introuvable.'
+        ? 'La catégorie de perspectives demandée est introuvable.'
         : 'The requested insight category could not be found.',
       alternates: buildLocaleAlternates(locale, `/insights/category/${slug}`),
     };
   }
 
   return {
-    title: `${getCategoryLabel(category.name, locale)} | ${isFr ? 'Perspectives' : 'Insights'} | UnionEyes`,
+    title: `${getCategoryLabel(category.name, locale)} | ${isFr ? 'Perspectives' : 'Insights'}`,
     description: isFr
-      ? 'Parcourez les publications de cette categorie avec une lecture orientee gouvernance, continuite et confiance operationnelle.'
+      ? 'Parcourez les publications de cette catégorie avec une lecture orientée gouvernance, continuité et confiance opérationnelle.'
       : category.description,
     alternates: buildLocaleAlternates(locale, `/insights/category/${slug}`),
   };
@@ -131,12 +131,12 @@ export default async function InsightCategoryPage({ params, searchParams }: Insi
 
   const pageCopy = isFr
     ? {
-        roleCategory: 'Categorie',
+        roleCategory: 'Catégorie',
         framing: 'cadrage',
-        articlesHeading: 'Articles de cette categorie',
-        noArticles: 'Aucun article publie pour cette categorie pour le moment.',
+        articlesHeading: 'Articles de cette catégorie',
+        noArticles: 'Aucun article publié pour cette catégorie pour le moment.',
         readLabel: 'de lecture',
-        browseHeading: 'Parcourir toutes les categories',
+        browseHeading: 'Parcourir toutes les catégories',
         articleCountLabel: 'articles',
       }
     : {

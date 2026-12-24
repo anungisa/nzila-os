@@ -61,6 +61,8 @@ import {
   type UserRole,
 } from '@/lib/api-auth-guard';
 import { UserRole as CanonicalUserRole } from '@/lib/auth/roles';
+import { officesSuspended } from '@/lib/auth/office-standing';
+import type { RLSTx } from '@/lib/db/with-rls-context';
 import {
   checkRateLimit,
   createRateLimitHeaders,
@@ -527,16 +529,17 @@ export function withApi<
 
       // ── 4a. Office suspension (excluded-management appointment) ─────────
       // A title gate above membership is closed to a member whose offices are suspended; measured in their own tenant
-      // transaction, and a check that cannot run refuses rather than admits.
+      // transaction, and a check that cannot run refuses rather than admits. A route open to every member still serves them,
+      // as a member (step 8), so a handler that compares titles itself sees no office either.
       const titleGated = (minRoleLevel !== null && minRoleLevel > ROLE_HIERARCHY.member)
         || (allowedRoles?.some((role) => role !== 'member') ?? false);
-      if (user && titleGated && resolvedOrganizationId && currentStateContextEnabled() && user.isSystemAdmin !== true) {
+      const titled = user && resolvedOrganizationId
+        ? { userId: user.id, organizationId: resolvedOrganizationId, role: user.role, isSystemAdmin: user.isSystemAdmin }
+        : null;
+      if (titled && titleGated) {
         let suspended: boolean;
         try {
-          const { withRLSContext } = await import('@/lib/db/with-rls-context');
-          const { officeSuspendedIn } = await import('@/lib/governed-matters/office-suspension');
-          const organizationId = resolvedOrganizationId;
-          suspended = await withRLSContext({ organizationId }, (tx) => officeSuspendedIn(tx, organizationId, user.id));
+          suspended = await officesSuspended(titled);
         } catch {
           return standardErrorResponse(ErrorCode.SERVICE_UNAVAILABLE, 'Office standing could not be verified', undefined, traceId);
         }
@@ -748,7 +751,15 @@ export function withApi<
         machine,
       };
 
-      const runHandler = async () => handler(ctx);
+      // Asked inside the handler's own tenant transaction where it has one.
+      const runHandler = async (tx?: RLSTx) => {
+        if (titled && !titleGated) {
+          const suspended = await officesSuspended(titled, tx).catch(() => null);
+          if (suspended === null) throw new ApiError(ErrorCode.SERVICE_UNAVAILABLE, 'Office standing could not be verified');
+          if (suspended) ctx.user = { ...ctx.user!, role: 'member' };
+        }
+        return handler(ctx);
+      };
       const result = await (async () => {
         // Opt-in: run org-scoped handlers inside a transaction-local RLS
         // context so the handler's own DB work is visible to the

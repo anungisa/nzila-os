@@ -10,6 +10,7 @@ import { bilingualLine, bilingualText, escapeNotificationHtml, notificationTextT
 import type { NotificationCategory, StoredNotificationPreferences } from '@/lib/notifications/preference-policy';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
 import {
+  COMMUNICATION_CLASS_NAMES,
   COMMUNICATION_POLICY_KEY,
   communicationClassOf,
   decideCommunication,
@@ -399,15 +400,18 @@ async function escalateObligation(
     if (claimed) await settleQueueItem(payload.organizationId, id, "failed", null, database, "mandatory communication: no permitted channel and no responsible actor");
     return [];
   }
-  const label = (outcome.communicationClass ?? "required").replace(/_/g, " ");
+  const [english, french] = COMMUNICATION_CLASS_NAMES[outcome.communicationClass ?? "mandatory_institutional"];
   await database.insert(inAppNotifications).values(actors.map((userId) => ({
     userId,
     organizationId: payload.organizationId,
-    title: "Required notice not delivered",
-    message: `A ${label} communication for a member could not be delivered through any channel the organization's policy permits. Reach the member directly and record how they were notified.`,
+    title: bilingualLine("Required notice not delivered", "Avis obligatoire non remis"),
+    message: bilingualText(
+      `A communication for a member (${english}) could not be delivered through any channel the organization's policy permits. Reach the member directly and record how they were notified.`,
+      `Une communication destinée à un membre (${french}) n’a pu être remise par aucun des canaux que permet la politique de l’organisation. Joignez le membre directement et consignez la façon dont il a été avisé.`,
+    ),
     type: "warning",
     actionUrl: sameSiteActionPath(payload.actionUrl),
-    actionLabel: sameSiteActionPath(payload.actionUrl) ? "Open" : null,
+    actionLabel: sameSiteActionPath(payload.actionUrl) ? bilingualLine("Open", "Ouvrir") : null,
     data: { origin: "notification-service:escalation", dedupeKey: `escalation:${id}`, notificationId: id, memberId: payload.recipientId ?? null, communicationClass: outcome.communicationClass },
   }))).onConflictDoNothing();
   await recordDeliveryEvent({ organizationId: payload.organizationId, notificationId: id, event: "escalated", errorMessage: decision.reason, details }, database);
@@ -1695,7 +1699,7 @@ export async function processDueDigests(batchSize: number = 200): Promise<{ dige
         communicationClass: communicationClassOf(payload.category, payload.communicationClass),
         confidential: payload.confidential,
       });
-      return `- ${neutral ? 'A new notice' : payload.title ?? payload.subject ?? 'An update'}`;
+      return `- ${neutral ? bilingualLine('A new notice', 'Un nouvel avis') : payload.title ?? payload.subject ?? bilingualLine('An update', 'Une mise à jour')}`;
     });
     try {
       const response = await notificationService.send({
@@ -1708,9 +1712,13 @@ export async function processDueDigests(batchSize: number = 200): Promise<{ dige
         communicationClass: 'general_activity',
         digestDelivery: true,
         confidential: group.some(({ payload }) => payload.confidential === true) || undefined,
-        subject: `Your Union Eyes digest (${group.length})`,
-        title: `Your Union Eyes digest (${group.length})`,
-        body: [`${group.length} update(s) since your last digest:`, ...lines, '', 'Sign in to Union Eyes to read them.'].join('\n'),
+        subject: bilingualLine(`Your Union Eyes digest (${group.length})`, `Votre sommaire Union Eyes (${group.length})`),
+        title: bilingualLine(`Your Union Eyes digest (${group.length})`, `Votre sommaire Union Eyes (${group.length})`),
+        body: [
+          bilingualLine(`Updates since your last digest: ${group.length}`, `Mises à jour depuis votre dernier sommaire : ${group.length}`),
+          ...lines, '',
+          bilingualLine('Sign in to Union Eyes to read them.', 'Connectez-vous à Union Eyes pour les lire.'),
+        ].join('\n'),
         idempotencyKey: digestKey,
       }, { systemSteps: true });
       await withSystemContext(async (tx) => {
@@ -1735,11 +1743,39 @@ export async function processDueDigests(batchSize: number = 200): Promise<{ dige
   return { digests, items, failed };
 }
 
-/** One queue run: due deferred and queued items, then due digests. */
-export async function runNotificationQueue(): Promise<{ pending: { processed: number; succeeded: number; failed: number }; digests: { digests: number; items: number; failed: number } }> {
+/**
+ * Sends the queued case-status and correspondence e-mails. Each keeps its own claim, lease and provider idempotency key, so
+ * a run that overlaps the base operations monitor, or that is cut off, sends nothing twice. A queue that cannot be worked
+ * does not stop the other one, but the run then fails: a silent failure would leave members without their notices.
+ */
+export async function drainMailQueues() {
+  // Loaded here because the correspondence worker imports services that import this module.
+  const [{ processCaseStatusEmails }, { processCorrespondenceEmails }] = await Promise.all([
+    import('@/lib/workflow/case-status-delivery'),
+    import('@/lib/correspondence/email-delivery'),
+  ]);
+  const failures: unknown[] = [];
+  const work = async <T>(queue: string, run: () => Promise<T>): Promise<T | null> => {
+    try {
+      return await run();
+    } catch (error) {
+      logger.error('A mail queue could not be worked', { error, queue });
+      failures.push(error);
+      return null;
+    }
+  };
+  const caseStatus = await work('case-status', () => processCaseStatusEmails());
+  const correspondence = await work('correspondence', () => processCorrespondenceEmails());
+  return { caseStatus, correspondence, failures };
+}
+
+/** One queue run: due deferred and queued items, then due digests, then the queued case-status and correspondence e-mails. */
+export async function runNotificationQueue() {
   const pending = await processPendingNotifications(50);
   const digests = await processDueDigests(200);
-  return { pending, digests };
+  const { failures, ...mail } = await drainMailQueues();
+  if (failures.length) throw new AggregateError(failures, 'A mail queue could not be worked');
+  return { pending, digests, mail };
 }
 
 /**

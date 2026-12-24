@@ -16,7 +16,8 @@ import { readClaimRow, type ClaimRow } from '@/components/claims/claim-row';
 import { MemberCaseList } from '@/components/claims/member-case-list';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ApiFailure, apiErrorMessageFor, envelopeRows, failureLanguage, userFailureText } from '@/lib/client/api-envelope';
+import { MayOpen } from '@/components/dashboard/dashboard-role';
+import { ApiFailure, envelopeRows, failureLanguage, userFailureText, apiFailureFrom } from '@/lib/client/api-envelope';
 import { AlertCircle, Plus, RefreshCw } from 'lucide-react';
 
 type ClaimsConsoleProps = {
@@ -40,7 +41,7 @@ export function ClaimsConsole({ view = 'staff' }: ClaimsConsoleProps) {
     try {
       const response = await fetch('/api/cases');
       const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new ApiFailure(response.status, apiErrorMessageFor(response.status, body, ''));
+      if (!response.ok) throw new ApiFailure(response.status, userFailureText(apiFailureFrom(response.status, body), '', failureLanguage(locale)));
       // The route's { data: rows } is what the framework wraps as { success, data, timestamp }.
       setClaims(envelopeRows(body).map(readClaimRow));
     } catch (failure) {
@@ -91,9 +92,11 @@ export function ClaimsConsole({ view = 'staff' }: ClaimsConsoleProps) {
           </p>
         </div>
         <div className="flex w-full flex-col gap-2 sm:w-auto">
-        <Button className="w-full sm:w-auto" variant="outline" onClick={() => router.push(view === 'member' ? `/${locale}/dashboard/claims/workaid` : `/${locale}/dashboard/workbench/workaid`)}>
-          {workAid('openJourney')}
-        </Button>
+        <MayOpen page={view === 'member' ? '/dashboard/claims/workaid' : '/dashboard/workbench/workaid'}>
+          <Button className="w-full sm:w-auto" variant="outline" onClick={() => router.push(view === 'member' ? `/${locale}/dashboard/claims/workaid` : `/${locale}/dashboard/workbench/workaid`)}>
+            {workAid('openJourney')}
+          </Button>
+        </MayOpen>
         <Button className="w-full sm:w-auto" onClick={() => router.push(`/${locale}/dashboard/claims/new`)}>
           <Plus className="mr-2 h-4 w-4" />
           {t(`${copy}NewAction`)}

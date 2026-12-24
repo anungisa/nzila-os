@@ -84,6 +84,8 @@ export const declareRecusalBody = z.object({
 
 export const successionBody = z.object({
   outgoingUserId: zPrincipal,
+  /** Required when the outgoing person holds no current office: the declared vacancy matter the successor was nominated in. */
+  vacancyMatterId: z.guid().optional(),
   incoming: z.object({
     id: z.guid().optional(),
     holderUserId: zPrincipal,

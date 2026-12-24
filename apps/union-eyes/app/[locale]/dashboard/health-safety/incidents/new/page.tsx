@@ -25,7 +25,7 @@ import { incidentFormCopy, localizedIncidentFailure } from "@/components/health-
 import { toIncidentRequest } from "@/components/health-safety/incident-payload";
 import { IncidentCaseContext, incidentBoundaryCopy } from "@/components/health-safety/IncidentCaseContext";
 import type { IncidentCaseBinding } from "@/lib/health-safety/incident-authority";
-import { envelopeData, isRecord, readApiError } from "@/lib/client/api-envelope";
+import { envelopeData, isRecord, failureLanguage, readUserFailure, ScreenFailure } from "@/lib/client/api-envelope";
 import { toast } from "sonner";
 import { logger } from '@/lib/logger';
 
@@ -57,23 +57,23 @@ export default function NewIncidentPage() {
 
       if(activeOrganization.current!==organizationId)return;
       if (!res.ok) {
-        throw new Error(localizedIncidentFailure(res.status, locale, await readApiError(res, t("errors.submitFailed"))));
+        throw new ScreenFailure(localizedIncidentFailure(res.status, locale, await readUserFailure(res, t("errors.submitFailed"), failureLanguage(locale))));
       }
       let payload: ReturnType<typeof envelopeData>;
       try { payload = envelopeData(await res.json()); }
-      catch { throw new Error(incidentCopy.noReceipt); }
+      catch { throw new ScreenFailure(incidentCopy.noReceipt); }
       if (payload.scope !== 'submission_receipt' || !isRecord(payload.receipt) || payload.receipt.submitted !== true || typeof payload.receipt.incidentNumber !== 'string' || typeof payload.receipt.caseBound !== 'boolean' || !organizationId) {
-        throw new Error(incidentCopy.noReceipt);
+        throw new ScreenFailure(incidentCopy.noReceipt);
       }
-      if(payload.receipt.caseBound!==Boolean(caseBinding))throw new Error(incidentCopy.caseMismatch);
+      if(payload.receipt.caseBound!==Boolean(caseBinding))throw new ScreenFailure(incidentCopy.caseMismatch);
       const followup=payload.receipt.followup;
-      if(!caseBinding&&(!isRecord(followup)||typeof followup.id!=='string'||followup.authorityState!=='authority_pending'||followup.ownerAssigned!==false||followup.acknowledged!==false))throw new Error(incidentCopy.noFollowup);
+      if(!caseBinding&&(!isRecord(followup)||typeof followup.id!=='string'||followup.authorityState!=='authority_pending'||followup.ownerAssigned!==false||followup.acknowledged!==false))throw new ScreenFailure(incidentCopy.noFollowup);
       if(activeOrganization.current!==organizationId)return;
       setReceipt({ organizationId, incidentNumber: payload.receipt.incidentNumber, caseBound: payload.receipt.caseBound });
     } catch (error) {
       logger.error("Failed to submit incident report:", error);
       // The form shows this, and stays open with what was typed.
-      if (error instanceof TypeError) throw new Error(incidentCopy.responseLost);
+      if (error instanceof TypeError) throw new ScreenFailure(incidentCopy.responseLost);
       throw error;
     }
 

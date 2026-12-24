@@ -1,5 +1,10 @@
 # Union Eyes — Runtime Evidence Pack
 
+> **Status note (2026-12-24).** This page is a dated record. Its verdicts are not the current position of Union Eyes. The gate
+> `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO`: see [the programme page](../README.md). Do not quote a GO, READY or production
+> verdict from this page as current.
+
+
 **Status:** Section A ✅ COMPLETE (code-verified) / Section B ✅ VERIFIED 2026-05-21 (live Azure proof captured)  
 **Last updated:** 2026-05-21  
 **Source of truth:** `reports/runtime/platform-runtime-truth-latest.json` (code/config posture) + `reports/runtime/live-captures/2026-05-20/live-evidence-manifest.2026-05-20.json` (live operational proof)  

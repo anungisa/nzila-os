@@ -54,16 +54,17 @@ export function WorkspaceTabPanel({
   deepWork,
 }: WorkspaceTabPanelProps) {
   const tx = useTranslations('screens.workspaceTabPanel');
+  const t = useTranslations('workspaceNav');
   const orientationOnly = availability !== "available";
 
   return (
     <section
-      aria-label={tab.label}
+      aria-label={t(tab.label)}
       className="space-y-6"
       data-testid={`workspace-panel-${tab.id}`}
       data-availability={availability}
     >
-      <p className="text-base text-muted-foreground">{tab.question}</p>
+      <p className="text-base text-muted-foreground">{t(tab.question)}</p>
 
       {orientationOnly ? (
         <div role="status" data-testid="workspace-persona-state">
@@ -79,16 +80,16 @@ export function WorkspaceTabPanel({
           {orientationOnly ? (
             <WorkspaceEmptyState message={personaMessage} />
           ) : (
-            <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {tab.currentState.map((signal) => (
-                <div key={signal.label} className="space-y-1">
-                  <dt className="text-sm font-medium text-foreground">{signal.label}</dt>
-                  <dd>
-                    <WorkspaceEmptyState message={signal.emptyState} />
-                  </dd>
-                </div>
+            <div className="space-y-3">
+              {[...new Set(tab.currentState.map((signal) => signal.emptyState))].map((state) => (
+                <WorkspaceEmptyState key={state} message={t(state)} />
               ))}
-            </dl>
+              <ul className="grid list-disc gap-2 pl-5 text-sm text-foreground sm:grid-cols-2 lg:grid-cols-3">
+                {tab.currentState.map((signal) => (
+                  <li key={signal.label}>{t(signal.label)}</li>
+                ))}
+              </ul>
+            </div>
           )}
         </CardContent>
       </Card>
@@ -99,7 +100,7 @@ export function WorkspaceTabPanel({
         </CardHeader>
         <CardContent>
           <WorkspaceEmptyState
-            message={orientationOnly ? personaMessage : tab.requiredActions.emptyState}
+            message={orientationOnly ? personaMessage : t(tab.requiredActions.emptyState)}
           />
         </CardContent>
       </Card>

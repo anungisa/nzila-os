@@ -8,13 +8,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLocale } from "next-intl";
 import { logger } from "@/lib/logger";
+import { useProcedureWords } from "@/components/procedure/controls";
 import { Building2, MapPin, Users, ChevronRight } from "lucide-react";
+import { failureLanguage, userFailureText } from "@/lib/client/api-envelope";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  failureText,
   loadEmployers,
   loadUnits,
   loadWorksites,
@@ -34,6 +36,8 @@ interface Structure {
 }
 
 export function StructureGraph({ organizationId }: StructureGraphProps) {
+  const locale = useLocale();
+  const t = useProcedureWords();
   const [structure, setStructure] = useState<Structure | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -50,13 +54,13 @@ export function StructureGraph({ organizationId }: StructureGraphProps) {
         logger.error("Failed to fetch structure data", error);
         if (!current) return;
         setStructure(null);
-        setLoadError(failureText(error, "Unknown error"));
+        setLoadError(userFailureText(error, null, failureLanguage(locale)));
       },
     );
     return () => {
       current = false;
     };
-  }, [organizationId, reloadKey]);
+  }, [organizationId, reloadKey, locale]);
 
   const retry = () => {
     setLoadError(null);
@@ -68,10 +72,10 @@ export function StructureGraph({ organizationId }: StructureGraphProps) {
     return (
       <div className="flex flex-col items-center gap-3 py-12">
         <p role="alert" className="text-sm text-destructive">
-          Failed to load the organizational structure: {loadError}
+          {t("Failed to load the organizational structure:", "Impossible de charger la structure de l’organisation :")} {loadError}
         </p>
         <Button variant="outline" onClick={retry}>
-          Retry
+          {t('Retry', 'Réessayer')}
         </Button>
       </div>
     );
@@ -80,7 +84,7 @@ export function StructureGraph({ organizationId }: StructureGraphProps) {
   if (structure === null) {
     return (
       <div className="text-center py-12 text-muted-foreground">
-        Loading organizational structure...
+        {t('Loading organizational structure...', 'Chargement de la structure…')}
       </div>
     );
   }
@@ -91,8 +95,8 @@ export function StructureGraph({ organizationId }: StructureGraphProps) {
     return (
       <div className="text-center py-12 text-muted-foreground">
         <Building2 className="h-12 w-12 mx-auto mb-4 opacity-50" />
-        <p>No organizational structure data yet</p>
-        <p className="text-sm">Add employers and worksites to see the hierarchy</p>
+        <p>{t('No organizational structure data yet', 'Aucune donnée de structure pour l’instant')}</p>
+        <p className="text-sm">{t('Add employers and worksites to see the hierarchy', 'Ajoutez des employeurs et des lieux de travail pour voir la hiérarchie')}</p>
       </div>
     );
   }
@@ -119,19 +123,19 @@ export function StructureGraph({ organizationId }: StructureGraphProps) {
                   <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground">
                     <div className="flex items-center gap-1">
                       <MapPin className="h-4 w-4" />
-                      <span>{worksiteCount} {worksiteCount === 1 ? "worksite" : "worksites"}</span>
+                      <span>{worksiteCount} {worksiteCount === 1 ? t('worksite', 'lieu de travail') : t('worksites', 'lieux de travail')}</span>
                     </div>
 
                     <ChevronRight className="h-4 w-4" />
 
                     <div className="flex items-center gap-1">
                       <Users className="h-4 w-4" />
-                      <span>{unitCount} {unitCount === 1 ? "bargaining unit" : "bargaining units"}</span>
+                      <span>{unitCount} {unitCount === 1 ? t('bargaining unit', 'unité de négociation') : t('bargaining units', 'unités de négociation')}</span>
                     </div>
                   </div>
                 </div>
 
-                <Badge variant="secondary">Employer</Badge>
+                <Badge variant="secondary">{t('Employer', 'Employeur')}</Badge>
               </div>
             </Card>
           );
@@ -139,7 +143,7 @@ export function StructureGraph({ organizationId }: StructureGraphProps) {
       </div>
 
       <div className="text-sm text-muted-foreground text-center pt-4">
-        <p>Worksites and bargaining units of each employer. Archived records are not counted.</p>
+        <p>{t('Worksites and bargaining units of each employer. Archived records are not counted.', 'Lieux de travail et unités de négociation de chaque employeur. Les éléments archivés ne sont pas comptés.')}</p>
       </div>
     </div>
   );

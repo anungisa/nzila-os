@@ -629,7 +629,7 @@ describe.skipIf(!URL)('the grievance routes on the combined schema, as the real 
 
   describe('POST and GET /api/grievances/import', () => {
     const rows = (suffix: string) => [
-      { type: 'individual', title: `Imported ${suffix} one`, description: 'The schedule change was not posted in time', createOfficialCase: true },
+      { type: 'individual', title: `Imported ${suffix} one`, description: 'The schedule change was not posted in time', filedDate: '2024-03-08', createOfficialCase: true },
       { type: 'individual', title: 'Bad', description: 'short' },
     ]
     const importRequest = (payload: unknown, extra: Record<string, unknown> = {}) =>
@@ -652,6 +652,33 @@ describe.skipIf(!URL)('the grievance routes on the combined schema, as the real 
       expect(actions).toContain('grievance.import_batch')
     })
 
+    it('keeps the filed date and the member of the source, and refuses what it cannot keep', async () => {
+      const directoryRecord = async (organizationId: string, userId: string) => (await admin.query(`INSERT INTO organization_members
+        (organization_id,user_id,role,status,is_primary,exempt_from_per_capita,name,email,created_at,updated_at)
+        VALUES ($1,$2::text,'member','active',false,false,$2::text,$3,now(),now()) RETURNING id::text AS id`, [organizationId, userId, `${userId}@example.test`])).rows[0].id as string
+      const directory = await directoryRecord(ORG_A, officerA)
+      const row = { ...rows('kept')[0], memberId: directory, filedDate: '2019-04-02' }
+      const kept = (await json(await run(imports!.POST, asOfficerA, { request: importRequest([row]) }))).data as Row
+      expect(kept).toMatchObject({ importedRows: 1, failedRows: 0 })
+      const id = (kept.imported as Array<{ grievanceId: string }>)[0].grievanceId
+      expect((await admin.query(`SELECT filed_date, grievant_id::text AS grievant_id, represented_member_user_id FROM grievances WHERE id = $1`, [id])).rows)
+        .toEqual([{ filed_date: new Date('2019-04-02T12:00:00.000Z'), grievant_id: directory, represented_member_user_id: officerA }])
+
+      // A member of another organization, a missing filed date and an unknown type are each one failed row and no case.
+      const foreign = await directoryRecord(ORG_B, officerB)
+      const titles = ['foreign', 'undated', 'untyped'].map((name) => `Refused ${name} ${tag}`)
+      const refused = (await json(await run(imports!.POST, asOfficerA, { request: importRequest([
+        { ...row, title: titles[0], memberId: foreign }, { ...row, title: titles[1], filedDate: undefined }, { ...row, title: titles[2], type: 'mobbing' },
+      ]) }))).data as Row
+      expect(refused).toMatchObject({ importedRows: 0, failedRows: 3 })
+      expect((await admin.query(`SELECT count(*)::int AS n FROM grievances WHERE title = ANY($1)`, [titles])).rows[0].n).toBe(0)
+
+      // A column the import does not know stops the whole file before a session is opened.
+      const source = `native-unknown-${tag}`
+      expect((await run(imports!.POST, asOfficerA, { request: importRequest([{ ...row, arbitration_award: 'x' }], { sourceSystem: source }) })).status).toBe(400)
+      expect((await admin.query(`SELECT count(*)::int AS n FROM ingestion_batches WHERE source_system = $1`, [source])).rows[0].n).toBe(0)
+    })
+
     it('skips a duplicate of a row already imported, and resumes a session without repeating what succeeded', async () => {
       const first = (await json(await run(imports!.POST, asOfficerA, { request: importRequest([rows('dup')[0]]) }))).data as Row
       const again = (await json(await run(imports!.POST, asOfficerA, { request: importRequest([rows('dup')[0]]) }))).data as Row
@@ -663,7 +690,7 @@ describe.skipIf(!URL)('the grievance routes on the combined schema, as the real 
     it('keeps the session and closes it as failed when a row cannot be audited, and imports nothing of that row', async () => {
       const title = `Unaudited ${tag}`
       harness.failNextAudit()
-      const error = await rejection(run(imports!.POST, asOfficerA, { request: importRequest([{ type: 'individual', title, description: 'The grievance cannot be audited', createOfficialCase: true }]) }))
+      const error = await rejection(run(imports!.POST, asOfficerA, { request: importRequest([{ type: 'individual', title, description: 'The grievance cannot be audited', filedDate: '2024-03-08', createOfficialCase: true }]) }))
       expect((error as Error).message).toBe('audit sink unavailable')
       expect((await admin.query(`SELECT count(*)::int AS n FROM grievances WHERE organization_id = $1 AND title = $2`, [ORG_A, title])).rows[0].n).toBe(0)
       const sessions = (await admin.query(`SELECT status FROM ingestion_batches WHERE organization_id = $1 AND source_system = $2 AND status = 'failed'`, [ORG_A, `native-${tag}`])).rows

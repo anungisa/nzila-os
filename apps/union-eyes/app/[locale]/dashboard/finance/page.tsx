@@ -8,6 +8,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,8 +36,9 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
-import { ApiShapeError, envelopeData, isRecord, readApiError } from '@/lib/client/api-envelope';
+import { ApiShapeError, envelopeData, isRecord, failureLanguage, readApiFailure, userFailureText } from '@/lib/client/api-envelope';
 import { formatDay } from '@/lib/client/day';
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 // What GET /api/finance/dashboard answers inside { success, data, timestamp }. The ledger summary is null unless the request names a billing
 // period, and this page does not, so it is unknown here and never shown as zero.
@@ -80,6 +82,7 @@ interface DashboardData {
 
 export default function FinanceDashboardPage() {
   const t = useTranslations('financeDashboardPage');
+  const code = useCodeLabel();
   const router = useRouter();
   const locale = useParams<{ locale: string }>().locale ?? 'en';
   const [data, setData] = useState<DashboardData | null>(null);
@@ -91,18 +94,18 @@ export default function FinanceDashboardPage() {
     setError(null);
     try {
       const res = await fetch('/api/finance/dashboard');
-      if (!res.ok) throw new Error(await readApiError(res, 'Failed to load dashboard'));
+      if (!res.ok) throw await readApiFailure(res, 'Failed to load dashboard');
       const payload = envelopeData(await res.json());
       if (!Array.isArray(payload.recentInvoices) || !Array.isArray(payload.recentChargebacks)) throw new ApiShapeError('no invoice or chargeback list');
       if (!isRecord(payload.duesAlignment) || !Array.isArray(payload.duesAlignment.anomalies)) throw new ApiShapeError('no dues alignment');
       setData(payload as unknown as DashboardData);
     } catch (err) {
       setData(null);
-      setError(err instanceof Error ? err.message : 'Unknown error');
+      setError(userFailureText(err, null, failureLanguage(locale)));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [locale]);
 
   useEffect(() => {
     fetchDashboard();
@@ -265,7 +268,9 @@ export default function FinanceDashboardPage() {
                   className="cursor-pointer hover:bg-muted/50"
                   onClick={() => router.push(`/${locale}/dashboard/finance/invoices/${inv.id}`)}
                 >
-                  <TableCell className="font-medium">{inv.invoiceNumber}</TableCell>
+                  <TableCell className="font-medium">
+                    <Link href={`/${locale}/dashboard/finance/invoices/${inv.id}`} className="hover:underline" onClick={(event) => event.stopPropagation()}>{inv.invoiceNumber}</Link>
+                  </TableCell>
                   <TableCell>{formatCurrency(Number(inv.totalAmount))}</TableCell>
                   <TableCell>
                     <Badge variant={statusColor(inv.status)}>{inv.status}</Badge>
@@ -317,7 +322,7 @@ export default function FinanceDashboardPage() {
                   <TableCell className="font-mono text-xs">{cb.localId}</TableCell>
                   <TableCell>{formatCurrency(Number(cb.totalAmount))}</TableCell>
                   <TableCell>
-                    <Badge variant={statusColor(cb.status)}>{cb.status}</Badge>
+                    <Badge variant={statusColor(cb.status)}>{code('chargebackStatus', cb.status)}</Badge>
                   </TableCell>
                 </TableRow>
               ))}
@@ -333,8 +338,8 @@ export default function FinanceDashboardPage() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {Object.entries(data.ledgerSummary.byCostType).map(([type, amount]) => (
               <div key={type} className="border rounded-md p-3">
-                <p className="text-xs text-muted-foreground capitalize">
-                  {type.replace(/_/g, ' ')}
+                <p className="text-xs text-muted-foreground">
+                  {code('costType', type)}
                 </p>
                 <p className="text-sm font-semibold">{formatCurrency(Number(amount))}</p>
               </div>

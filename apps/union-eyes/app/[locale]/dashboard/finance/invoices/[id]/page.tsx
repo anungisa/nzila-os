@@ -41,7 +41,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
-import { ApiShapeError, envelopeData, isRecord, readApiError } from '@/lib/client/api-envelope';
+import { ApiShapeError, envelopeData, isRecord, failureLanguage, readApiFailure, userFailureText } from '@/lib/client/api-envelope';
 import { formatDay } from '@/lib/client/day';
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -145,28 +145,28 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
         fetch(`/api/finance/invoices/${id}/payments`),
       ]);
       // The server's own refusal or "not found" is what the page states; a failure is not an invoice that does not exist.
-      if (!invRes.ok) throw new Error(await readApiError(invRes, t('failedToLoadInvoice')));
+      if (!invRes.ok) throw await readApiFailure(invRes, t('failedToLoadInvoice'));
       const invoicePayload = envelopeData(await invRes.json());
       if (!Array.isArray(invoicePayload.lineItems)) throw new ApiShapeError('no line items');
       setInvoice(invoicePayload as unknown as InvoiceDetail);
 
       // The payments are a separate read: a failure of it is shown where the payments go, never as "no payments recorded".
       try {
-        if (!pmtRes.ok) throw new Error(await readApiError(pmtRes, 'Failed to load payments'));
+        if (!pmtRes.ok) throw await readApiFailure(pmtRes, t('failedToLoadPayments'));
         const pmtBody: unknown = await pmtRes.json();
         if (!isRecord(pmtBody) || !Array.isArray(pmtBody.data)) throw new ApiShapeError('no payment list');
         setPayments(pmtBody.data as Payment[]);
       } catch (paymentsFailure) {
         setPayments([]);
-        setPaymentsError(paymentsFailure instanceof Error ? paymentsFailure.message : 'Failed to load payments');
+        setPaymentsError(userFailureText(paymentsFailure, t('failedToLoadPayments'), failureLanguage(uiLocale)));
       }
     } catch (err) {
       setInvoice(null);
-      setError(err instanceof Error ? err.message : t('failedToLoadInvoice'));
+      setError(userFailureText(err, t('failedToLoadInvoice'), failureLanguage(uiLocale)));
     } finally {
       setLoading(false);
     }
-  }, [id, t]);
+  }, [id, t, uiLocale]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -185,13 +185,13 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
         }),
       });
       if (!res.ok) {
-        throw new Error(await readApiError(res, t('failedToRecordPayment')));
+        throw await readApiFailure(res, t('failedToRecordPayment'));
       }
       setShowPayForm(false);
       setPayForm({ amount: '', method: 'eft', externalReference: '' });
       await load();
     } catch (err) {
-      setPayError(err instanceof Error ? err.message : t('errorLabel'));
+      setPayError(userFailureText(err, t('errorLabel'), failureLanguage(uiLocale)));
     } finally {
       setPaying(false);
     }
@@ -342,7 +342,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
               </div>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-xl">
-              <Input
+              <Input aria-label={t('amountPlaceholder', { max: balance.toFixed(2) })}
                 type="number"
                 min="0.01"
                 step="0.01"
@@ -364,7 +364,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                   <SelectItem value="other">{t('paymentMethod.other')}</SelectItem>
                 </SelectContent>
               </Select>
-              <Input
+              <Input aria-label={t('referencePlaceholder')}
                 placeholder={t('referencePlaceholder')}
                 value={payForm.externalReference}
                 onChange={(e) => setPayForm((f) => ({ ...f, externalReference: e.target.value }))}

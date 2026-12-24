@@ -14,6 +14,7 @@
 import { createHash } from 'crypto';
 import { toLifecycleState } from '@/lib/workflow/state-bridge';
 import type { LifecycleState } from '@/lib/workflow/case-lifecycle';
+import { SOURCE_DATE_FORM, sourceInstant } from './source-date';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -366,9 +367,9 @@ function validateRecord(record: IngestionGrievanceRecord, idx: number, mapping?:
   for (const dateField of ['incident_date', 'filed_date'] as const) {
     const val = record[dateField];
     if (val) {
-      const parsed = new Date(val);
-      if (isNaN(parsed.getTime())) {
-        issues.push({ index: idx, field: dateField, severity: 'error', message: `Invalid date format: '${val}'` });
+      const parsed = sourceInstant(val);
+      if (!parsed) {
+        issues.push({ index: idx, field: dateField, severity: 'error', message: `Invalid date format: '${val}'. Give ${SOURCE_DATE_FORM}` });
       } else if (parsed.getTime() > Date.now() + 86_400_000) {
         issues.push({ index: idx, field: dateField, severity: 'warning', message: `Date '${val}' is in the future` });
       }
@@ -383,9 +384,8 @@ function validateRecord(record: IngestionGrievanceRecord, idx: number, mapping?:
       if (!ev.date?.trim()) {
         issues.push({ index: idx, field: `timeline[${ti}].date`, severity: 'error', message: 'Timeline event missing date. The import date is never substituted for a historical date' });
       } else {
-        const parsed = new Date(ev.date);
-        if (isNaN(parsed.getTime())) {
-          issues.push({ index: idx, field: `timeline[${ti}].date`, severity: 'error', message: `Invalid timeline date: '${ev.date}'` });
+        if (!sourceInstant(ev.date)) {
+          issues.push({ index: idx, field: `timeline[${ti}].date`, severity: 'error', message: `Invalid timeline date: '${ev.date}'. Give ${SOURCE_DATE_FORM}` });
         }
       }
       if (!ev.action?.trim()) {

@@ -75,11 +75,12 @@ export function ConversationPanel({
         const unmark = () => {
           marked.current = false;
         };
-        void fetch(`${base}/read`, { method: 'POST' }).then((response) => {
+        void fetch(`${base}/read`, { method: 'POST' }).then(async (response) => {
           if (!response.ok) unmark();
-          // Read to the end: an unread body keeps the browser's request open and its connection occupied.
-          return response.text();
-        }).catch(unmark);
+          // Read to the end: an unread body keeps the browser's request open and its connection occupied. The status has already
+          // decided whether the marker was recorded, so a body that cannot be read changes nothing.
+          await response.text().catch(() => '');
+        }, unmark);
       }
     } catch (err) {
       logger.error('Failed to load the conversation', err);

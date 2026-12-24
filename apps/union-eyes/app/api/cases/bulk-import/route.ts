@@ -4,13 +4,16 @@
  * Accepts an array of case records, processes each with per-record error tracking,
  * uses idempotency hashing to prevent duplicates on retry.
  *
+ * It opens NEW cases for members of the caller's organization. A field it does not know (a filed date, a stage, a decision) is
+ * refused, not dropped: a case with history is imported through the migration workspace, which keeps that history.
+ *
  * PR-020: Pre-deployment hardening — critical blocker resolution
  */
 
 import { NextResponse } from 'next/server';
 import { auth } from '@nzila/platform-auth/entra/server';
 import { z } from 'zod';
-import { claims } from '@/db/schema/claims-schema';
+import { claims, claimTypeEnum } from '@/db/schema/claims-schema';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { createClaim } from '@/db/queries/claims-queries';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
@@ -20,35 +23,13 @@ import { requireCaseFilingCapacity } from '@/lib/cases/case-authorization';
 import { eq, and, inArray } from 'drizzle-orm';
 import { getOrganizationIdForUser } from '@/lib/organization-utils';
 import { incidentInstant } from '@/lib/cases/incident-instant';
+import { drizzleExecutor } from '@/lib/authority/store/route-adapter';
+import { resolveInboundCanonicalMember } from '@/lib/authority/store/inbound-member-identity';
 import {
   bulkImportIdempotencyHash, bulkImportPayloadHash, legacyBulkImportIdempotencyHash, lockClaimIdempotency,
 } from '@/lib/cases/claim-idempotency';
 
 export const dynamic = 'force-dynamic';
-
-const bulkCaseSchema = z.object({
-  memberId: z.string().min(1),
-  caseType: z.string().min(1),
-  title: z.string().min(3).max(500),
-  description: z.string().min(5),
-  incidentDate: z.string().datetime({ offset: true }).or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)),
-  priority: z.enum(['low', 'medium', 'high', 'critical']).optional().default('medium'),
-  location: z.string().optional(),
-  desiredOutcome: z.string().optional(),
-  externalSourceId: z.string().optional(),
-});
-
-const bulkImportSchema = z.object({
-  cases: z.array(bulkCaseSchema).min(1).max(100),
-});
-
-type ImportResult = {
-  index: number;
-  status: 'created' | 'duplicate' | 'error';
-  claimId?: string;
-  claimNumber?: string;
-  error?: string;
-};
 
 const CLAIM_TYPE_MAP: Record<string, string> = {
   discipline: 'grievance_discipline',
@@ -61,6 +42,37 @@ const CLAIM_TYPE_MAP: Record<string, string> = {
   contracting: 'contract_dispute',
   dues: 'grievance_pay',
   other: 'other',
+};
+const CASE_TYPES = new Set<string>([...Object.keys(CLAIM_TYPE_MAP), ...claimTypeEnum.enumValues]);
+
+const bulkCaseSchema = z.object({
+  /** The member's directory record in the caller's organization. */
+  memberId: z.guid(),
+  caseType: z.string().refine((value) => CASE_TYPES.has(value), 'Unknown case type'),
+  title: z.string().min(3).max(500),
+  description: z.string().min(5),
+  incidentDate: z.iso.datetime({ offset: true }).or(z.iso.date()),
+  priority: z.enum(['low', 'medium', 'high', 'critical']).optional().default('medium'),
+  location: z.string().optional(),
+  desiredOutcome: z.string().optional(),
+  externalSourceId: z.string().optional(),
+}).strict();
+
+const bulkImportSchema = z.object({
+  cases: z.array(bulkCaseSchema).min(1).max(100),
+});
+
+/** What a refused row is told. The database's own message can quote the row, so it is neither returned nor logged. */
+class RowRefusal extends Error {
+  constructor(readonly reason: 'MEMBER_NOT_FOUND') { super(reason); }
+}
+
+type ImportResult = {
+  index: number;
+  status: 'created' | 'duplicate' | 'error';
+  claimId?: string;
+  claimNumber?: string;
+  error?: string;
 };
 
 export async function POST(request: Request) {
@@ -146,10 +158,13 @@ export async function POST(request: Request) {
             && (legacy.desiredOutcome ?? '') === (record.desiredOutcome ?? '')) {
             return { duplicate: true as const, claim: legacy };
           }
+          // The case is the member's own: it is filed under the one active account their directory record identifies.
+          const member = await resolveInboundCanonicalMember(drizzleExecutor(tx), orgId, record.memberId);
+          if (!member) throw new RowRefusal('MEMBER_NOT_FOUND');
           const created = await createClaim(
             {
               organizationId: orgId,
-              memberId: record.memberId,
+              memberId: member,
               claimType,
               priority: record.priority as 'low' | 'medium' | 'high' | 'critical',
               description: record.description,
@@ -211,12 +226,13 @@ export async function POST(request: Request) {
           claimNumber: claim.claimNumber ?? undefined,
         });
       } catch (err) {
-        logger.error('Bulk import: record failed', err as Error, { index: i, record });
-        results.push({
-          index: i,
-          status: 'error',
-          error: err instanceof Error ? err.message : 'Unknown error',
+        const reason = err instanceof RowRefusal ? err.reason : 'IMPORT_FAILED';
+        const cause = (err as { cause?: { code?: unknown } } | null)?.cause?.code ?? (err as { code?: unknown } | null)?.code;
+        logger.error('Bulk import: record failed', undefined, {
+          index: i, reason, kind: err instanceof Error ? err.name : 'unknown',
+          databaseCode: typeof cause === 'string' && /^[0-9A-Z]{5}$/.test(cause) ? cause : null,
         });
+        results.push({ index: i, status: 'error', error: reason });
       }
     }
 

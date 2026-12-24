@@ -22,3 +22,11 @@ export function catalogNextIntl(locale: () => string = () => 'en-CA') {
     },
   }
 }
+
+const CODE_NAMESPACES = new Set(['codeLabels', 'claimTypes', 'priority', 'status'])
+
+/** `useTranslations` for a test that shows keys instead of sentences: the words of stored codes still come from the catalogs, because the screen asks whether a code has any. */
+export function withCodeLabels<T>(other: (namespace?: string) => T, locale: () => string = () => 'en-CA') {
+  const catalog = catalogNextIntl(locale)
+  return (namespace?: string) => (namespace !== undefined && CODE_NAMESPACES.has(namespace) ? catalog.useTranslations(namespace) as T : other(namespace))
+}

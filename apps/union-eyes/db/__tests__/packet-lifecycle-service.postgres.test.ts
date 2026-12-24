@@ -27,9 +27,6 @@ import { serializeRawDates } from '@/db/driver-dates'
 const state = vi.hoisted(() => ({ failAudit: false, reads: 0, corrupt: false, bytes: new Map<string, Buffer>(),
   gateAction: 'grievance_handoff_packet.packet_executive_attestation',
   waitAfterDownloadAudit: null as Promise<void> | null, onDownloadAudited: null as (() => void) | null }))
-// The union signature's kernel check (a live, accepted case:sign_on_behalf delegation from a current executive office) is
-// proven against the real kernel in governance-authority-routes.postgres.test.ts; packets only need a signed handoff here.
-vi.mock('@/lib/representation-workflows/signing-delegation', () => ({ signingDelegationRefusalIn: async () => null }))
 vi.mock('@/lib/documents/intake-storage', () => ({ blobIntakeStorage: {
   read: async (key: string, maximum: number) => {
     state.reads++; const bytes = state.bytes.get(key)
@@ -96,6 +93,7 @@ import {
   adoptGuardedIssuanceRule,
   type GuardedWithin,
 } from '@/scripts/bootstrap-v2/runtime-guarded-case-fixtures'
+import { delegateSigning, endSigning, installSigningOffice } from './native-signing-delegation'
 import { ensureOwnDirectoryProfile } from '@/lib/members/own-directory-profile'
 import { UserRole } from '@/lib/auth/roles'
 import { saveUserSignature } from '@/lib/services/correspondence-service'
@@ -143,7 +141,7 @@ const roles = {
 }
 type Who = keyof typeof people
 const actor = (who: Who) => ({ userId: people[who], organizationId: who === 'outsider' ? FOREIGN : ORG })
-let operator: pg.Client, runtime: ReturnType<typeof postgres>, recipientRelationship: string, primaryRelationship: string, signatureId: string, otherSignatureId: string
+let operator: pg.Client, runtime: ReturnType<typeof postgres>, recipientRelationship: string, primaryRelationship: string, signatureId: string, otherSignatureId: string, signingDelegationId: string
 const as = async <T>(who: Who, fn: (tx: RLSTx) => Promise<T>) =>
   withNativeCanonicalActor(people[who], actor(who).organizationId, (binding) =>
     drizzle(runtime).transaction(async (transaction) => {
@@ -154,6 +152,8 @@ const as = async <T>(who: Who, fn: (tx: RLSTx) => Promise<T>) =>
     }),
   )
 const deps = { memberships: activeMembershipSource }
+const signingPeople = { issuer: people.president, approver: people.treasurer, delegator: people.vice, signatory: people.president }
+const byUser = <T,>(userId: string, fn: (tx: RLSTx) => Promise<T>) => as((Object.keys(people) as Who[]).find((w) => people[w] === userId)!, fn)
 beforeAll(async () => {
   vi.stubEnv('EVIDENCE_SEAL_KEY', 'owned-native-packet-evidence-secret-20261201')
   vi.stubEnv('NAR_SIGNING_SECRET', 'owned-native-packet-signing-secret-20261201')
@@ -273,6 +273,9 @@ beforeAll(async () => {
     )!
     await adoptGuardedIssuanceRule(within, party, template)
   }
+  const signingEnds = new Date(Date.now() + 3600000)
+  await installSigningOffice(byUser, within, party, signingPeople, signingEnds)
+  signingDelegationId = await delegateSigning(byUser, ORG, signingPeople, signingEnds)
   const grant = {
     id: randomUUID(),
     organizationId: ORG,
@@ -357,7 +360,7 @@ afterAll(async () => {
 })
 const source = async () => {
   const handoff = await as('president', () => recordRepresentation(actor('president'), CASE, 'final_level_handoff', {
-    signedOnDay: '2026-11-30', signingDelegationId: '7a1f0c2e-5b3d-4e8f-9a6b-1c2d3e4f5a6b', receivingComponentRef: 'Synthetic component reference; no delivery or institutional adoption',
+    signedOnDay: '2026-11-30', signingDelegationId, receivingComponentRef: 'Synthetic component reference; no delivery or institutional adoption',
     packetDocumentRefs: ['Synthetic documentary source only'], summary: 'Synthetic executive documentary handoff evidence',
   }, null))
   return as('president', () => assembleHandoffPacket(actor('president'), CASE, {
@@ -390,7 +393,7 @@ it('constructs the full packet through the actual executive session and signs th
   const value = verifiedPacketAttestation(result.value)
   expect(value).toMatchObject({ organizationId:ORG, caseKind:'grievance',caseId:CASE,packetId:packet.packetId,
     packetSha256:packet.manifest.packetSha256,signedBy:people.president,recipientUserId:people.recipient,
-    signatureId,executiveOffice:'president',operationId:command.operationId })
+    signatureId,executiveOffice:'president',operationId:command.operationId,signingDelegationId })
   expect(value.sourceSha256).toMatch(/^[a-f0-9]{64}$/)
   expect((await as('president',()=>readPacketLifecycle(actor('president'),CASE,packet.packetId))).records)
     .toContainEqual({recordId:result.recordId,kind:'packet_executive_attestation',value})
@@ -409,6 +412,34 @@ it('rejects foreign tenant, a title without this case authority, another actor p
   await expect(sign(packet,{...signCommand(packet),signatureId:otherSignatureId})).rejects.toMatchObject({code:'FORBIDDEN'})
   await expect(as('recipient',()=>attestPacket(actor('recipient'),CASE,packet.packetId,signCommand(packet)))).rejects.toMatchObject({code:'FORBIDDEN'})
   expect(await count(packet.packetId)).toBe(0)
+})
+it('signs nothing on executive title and case authority alone: the handoff signatory needs their own live signing delegation', async () => {
+  const canSign=async(packet:Packet)=>(await as('president',()=>readPacketLifecycle(actor('president'),CASE,packet.packetId))).permissions.canSign
+  const packet=await source()
+  expect(await canSign(packet)).toBe(true)
+  // A handoff another executive signed, and one recorded before a delegation was required, give the president nothing to sign under.
+  const foreign=async(recordedBy:string,delegation:string|null)=>{
+    const id=randomUUID()
+    await operator.query(`INSERT INTO grievance_representation_records(id,organization_id,grievance_id,case_kind,record_kind,actor_office,payload,recorded_by)
+      SELECT $1::uuid,organization_id,grievance_id,case_kind,record_kind,actor_office,
+        (payload-'signingDelegationId')||CASE WHEN $3::text IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('signingDelegationId',$3::text) END,$2
+      FROM grievance_representation_records WHERE id=$4::uuid`,[id,recordedBy,delegation,packet.manifest.handoffRecordId??(await operator.query('SELECT handoff_record_id id FROM grievance_handoff_packets WHERE id=$1',[packet.packetId])).rows[0].id])
+    return as('president',()=>assembleHandoffPacket(actor('president'),CASE,{recipientUserId:people.recipient,handoffRecordId:id}))
+  }
+  for(const other of [await foreign(people.vice,signingDelegationId),await foreign(people.president,null)]){
+    expect(await canSign(other)).toBe(false)
+    await expect(sign(other)).rejects.toMatchObject({code:'FORBIDDEN'})
+    expect(await count(other.packetId)).toBe(0)
+  }
+  // Revoking the delegation stops the signature of a handoff that was validly signed under it.
+  await endSigning(byUser,ORG,people.vice,signingDelegationId)
+  expect(await canSign(packet)).toBe(false)
+  await expect(sign(packet)).rejects.toMatchObject({code:'FORBIDDEN'})
+  expect(await count(packet.packetId)).toBe(0);expect(await auditCount(packet.packetId)).toBe(0)
+  signingDelegationId=await delegateSigning(byUser,ORG,signingPeople,new Date(Date.now()+3600000))
+  // A new delegation does not revive the old handoff; a handoff signed under it does carry a packet signature.
+  await expect(sign(packet)).rejects.toMatchObject({code:'FORBIDDEN'})
+  expect(verifiedPacketAttestation((await sign(await source())).value).signingDelegationId).toBe(signingDelegationId)
 })
 it('refuses a packet whose relevant case source changed after construction, preserving the original immutable packet', async () => {
   const packet=await source()

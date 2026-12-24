@@ -99,7 +99,7 @@ export function CaseIntelligencePanel(props: { caseId: string }) {
           </div>
         )}
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-          <input
+          <input aria-label={t("filterByReason")}
             value={reasonFilter}
             onChange={(event) => setReasonFilter(event.target.value)}
             placeholder={t("filterByReason")}

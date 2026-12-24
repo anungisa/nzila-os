@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Loader2 } from "lucide-react";
 import { useState, useEffect, useCallback } from "react";
 import StrategicPlanningBoard, { type StrategicGoalRecord } from "./StrategicPlanningBoard";
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 interface ExecutiveDashboardProps {
   organizationId: string;
@@ -39,6 +40,7 @@ const money = (n: number, currency: string) =>
  */
 export default function ExecutiveDashboard({ userRole }: ExecutiveDashboardProps) {
   const tx = useTranslations('screens.executiveDashboard');
+  const code = useCodeLabel();
   const uiLocale = useLocale();
   const [state, setState] = useState<LoadState>({ status: "loading" });
 
@@ -100,7 +102,7 @@ export default function ExecutiveDashboard({ userRole }: ExecutiveDashboardProps
           <p className="text-muted-foreground mt-1">{tx('organizationScopedAggregates')}{metrics.provenance?.generatedAt ? tx('generatedGeneratedat', { generatedAt: metrics.provenance.generatedAt }) : ""}
           </p>
         </div>
-        <Badge variant="outline" className="text-sm">{userRole.replace(/_/g, " ").toUpperCase()}</Badge>
+        <Badge variant="outline" className="text-sm">{code('role', userRole)}</Badge>
       </div>
 
       <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

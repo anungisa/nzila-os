@@ -47,7 +47,7 @@ Only the integration branch edits `apps/union-eyes/lib/authority/`, the Union Ey
 - S2.01-INTEGRATE: PR #1309 is still the reviewed draft, its head is still the accepted SHA or the difference is reread, and founder merge approval is recorded.
 - S2.01-REQUALIFY: required checks are read on the merge SHA. The `b00a362` runs are not reused. Required workflows are CI, Union Eyes Full Regression, E2E, CUPE Pilot Readiness Gates, Native PostgreSQL Acceptance, Disposable HTTP and Browser Acceptance, Security Regression, Security Design Review, Secret Scan, CodeQL, Bootstrap V2 Provenance and Publish required checks.
 - S2.01-BIND: source-plan digest is compared with `6ec71d4631810207ffad4e5b78046be219528d27608a3da13170f3bb96c41161`. A change requires a reviewed regeneration. A silent SQL drift stops the bind.
-- S2.02-PREIMAGE: commands are read-only. The receipt replaces `CONFLICTED_HISTORICAL`.
+- S2.02-PREIMAGE: commands are read-only. The filed preimage of 2026-11-28 records the serving revision and image. `S2.02_PREIMAGE_COMPLETE = NO` until the installer receipt is read (B1): set `UE_V2_STAGING_CATALOG_RECIPIENT` again, run one founder-authorized Plane B session, assemble offline, and compare the receipt with the source-plan digest.
 - S2.02-LEGACY-GATE: applicability `APPLICABLE_UNTIL_DISPROVEN` is decided from that preimage.
 - S2.03-WHATIF: the deploy workflow refuses deletes, and the apply-time what-if matches the reviewed fingerprint.
 - Every Lane B and Lane C package: the serving revision, image digest and source SHA match the bound candidate.

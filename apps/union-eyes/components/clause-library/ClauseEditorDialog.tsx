@@ -7,7 +7,8 @@
  * refuses, and that message is shown here. A new clause is private to the organization until the sharing controls say otherwise.
  */
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { CLAUSE_TYPES } from "@/components/clause-library/clause-types";
-import { readApiError } from "@/lib/client/api-envelope";
+import { failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 
 export interface EditableClause {
   id: string;
@@ -37,6 +38,8 @@ interface ClauseEditorDialogProps {
 
 export function ClauseEditorDialog({ open, onOpenChange, clause, onSaved }: ClauseEditorDialogProps) {
   const tx = useTranslations('screens.clauseEditorDialog');
+  const code = useCodeLabel();
+  const locale = useLocale();
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [type, setType] = useState<string>("other");
@@ -67,13 +70,13 @@ export function ClauseEditorDialog({ open, onOpenChange, clause, onSaved }: Clau
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ clauseTitle: title.trim(), clauseText: text.trim(), clauseType: type, clauseNumber: number.trim() || null }),
       });
-      if (!response.ok) throw new Error(await readApiError(response, tx('theClauseCouldNotBeSaved2')));
+      if (!response.ok) throw await readApiFailure(response, tx('theClauseCouldNotBeSaved2'));
       const body: unknown = await response.json().catch(() => null);
       const saved = (body as { data?: { clause?: { id?: unknown } } } | null)?.data?.clause?.id;
       onSaved(typeof saved === "string" ? saved : (clause?.id ?? null));
       onOpenChange(false);
     } catch (failure) {
-      setError(failure instanceof TypeError ? tx('theClauseCouldNotBeSaved') : failure instanceof Error ? failure.message : tx('theClauseCouldNotBeSaved2'));
+      setError(failure instanceof TypeError ? tx('theClauseCouldNotBeSaved') : userFailureText(failure, tx('theClauseCouldNotBeSaved2'), failureLanguage(locale)));
     } finally {
       setSaving(false);
     }
@@ -105,8 +108,8 @@ export function ClauseEditorDialog({ open, onOpenChange, clause, onSaved }: Clau
                 className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
               >
                 {CLAUSE_TYPES.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
+                  <option key={option} value={option}>
+                    {code('clauseType', option)}
                   </option>
                 ))}
               </select>

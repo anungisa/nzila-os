@@ -103,11 +103,11 @@ export function CalendarView({
             {selectedDate.toLocaleDateString(uiLocale, view === 'month' ? { month: 'long', year: 'numeric' } : { dateStyle: 'long' })}
           </h2>
           <div className="flex space-x-2">
-            <Button variant="outline" size="sm" onClick={handlePrevious}>
+            <Button variant="outline" size="sm" aria-label={tx('previousPeriod')} onClick={handlePrevious}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <Button variant="outline" size="sm" onClick={handleToday}>{tx('today')}</Button>
-            <Button variant="outline" size="sm" onClick={handleNext}>
+            <Button variant="outline" size="sm" aria-label={tx('nextPeriod')} onClick={handleNext}>
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
@@ -197,6 +197,7 @@ function MonthView({
   onCreateEvent?: (date: Date) => void;
 }) {
   const tx = useTranslations('screens.calendarView');
+  const uiLocale = useLocale();
   const monthStart = startOfMonth(date);
   const monthEnd = endOfMonth(date);
   const calendarStart = startOfWeek(monthStart);
@@ -229,6 +230,10 @@ function MonthView({
         const dayEvents = getEventsForDay(day);
         const isCurrentMonth = day.getMonth() === date.getMonth();
         const isToday = isSameDay(day, new Date());
+        const openDay = () => {
+          onDateClick?.(day);
+          if (dayEvents.length === 0) onCreateEvent?.(day);
+        };
 
         return (
           <div
@@ -238,26 +243,32 @@ function MonthView({
               !isCurrentMonth && 'bg-muted/20 text-muted-foreground',
               isToday && 'border-primary border-2'
             )}
-            onClick={() => {
-              onDateClick?.(day);
-              if (dayEvents.length === 0) {
-                onCreateEvent?.(day);
-              }
-            }}
+            onClick={openDay}
           >
-            <div className="text-sm font-medium mb-1">{format(day, 'd')}</div>
+            <button
+              type="button"
+              className="text-sm font-medium mb-1"
+              aria-label={tx('openDay', { date: day.toLocaleDateString(uiLocale, { dateStyle: 'full' }), count: dayEvents.length })}
+              onClick={(e) => {
+                e.stopPropagation();
+                openDay();
+              }}
+            >
+              {format(day, 'd')}
+            </button>
             <div className="space-y-1">
               {dayEvents.slice(0, 3).map(event => (
-                <div
+                <button
+                  type="button"
                   key={event.id}
-                  className="text-xs p-1 rounded bg-primary/10 hover:bg-primary/20 cursor-pointer truncate"
+                  className="block w-full text-left text-xs p-1 rounded bg-primary/10 hover:bg-primary/20 cursor-pointer truncate"
                   onClick={(e) => {
                     e.stopPropagation();
                     onEventClick?.(event);
                   }}
                 >
                   {event.title}
-                </div>
+                </button>
               ))}
               {dayEvents.length > 3 && (
                 <div className="text-xs text-muted-foreground">{tx('countMore', { count: dayEvents.length - 3 })}</div>
@@ -329,16 +340,17 @@ function WeekView({
                 }}
               >
                 {dayEvents.map(event => (
-                  <div
+                  <button
+                    type="button"
                     key={event.id}
-                    className="text-xs p-1 mb-1 rounded bg-primary text-primary-foreground cursor-pointer"
+                    className="block w-full text-left text-xs p-1 mb-1 rounded bg-primary text-primary-foreground cursor-pointer"
                     onClick={(e) => {
                       e.stopPropagation();
                       onEventClick?.(event);
                     }}
                   >
                     {event.title}
-                  </div>
+                  </button>
                 ))}
               </div>
             );
@@ -392,9 +404,10 @@ function DayView({
               }}
             >
               {hourEvents.map(event => (
-                <div
+                <button
+                  type="button"
                   key={event.id}
-                  className="p-2 mb-2 rounded-lg bg-primary text-primary-foreground cursor-pointer hover:bg-primary/90"
+                  className="block w-full text-left p-2 mb-2 rounded-lg bg-primary text-primary-foreground cursor-pointer hover:bg-primary/90"
                   onClick={(e) => {
                     e.stopPropagation();
                     onEventClick?.(event);
@@ -408,7 +421,7 @@ function DayView({
                   {event.location && (
                     <div className="text-xs opacity-80 mt-1">{event.location}</div>
                   )}
-                </div>
+                </button>
               ))}
             </div>
           </div>
@@ -463,7 +476,9 @@ function AgendaView({
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
-                      <h4 className="font-semibold">{event.title}</h4>
+                      <h4 className="font-semibold">
+                        <button type="button" className="text-left hover:underline" onClick={(e) => { e.stopPropagation(); onEventClick?.(event); }}>{event.title}</button>
+                      </h4>
                       <div className="text-sm text-muted-foreground mt-1">
                         {event.isAllDay ? (
                           tx('allDay')

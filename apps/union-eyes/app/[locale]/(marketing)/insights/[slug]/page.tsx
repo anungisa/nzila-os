@@ -42,9 +42,9 @@ export async function generateMetadata({ params }: InsightArticlePageProps): Pro
 
   if (slug === 'doctrine') {
     return {
-      title: isFr ? 'Doctrine | Perspectives | UnionEyes' : 'Doctrine | Insights | UnionEyes',
+      title: isFr ? 'Doctrine | Perspectives' : 'Doctrine | Insights',
       description: isFr
-        ? 'Normes editoriales et architecture narrative pour les perspectives de continuite organisationnelle.'
+        ? 'Normes éditoriales et architecture narrative pour les perspectives de continuité organisationnelle.'
         : 'Editorial standards and narrative architecture for organizational continuity insights.',
       alternates: buildLocaleAlternates(locale, '/insights/doctrine'),
     };
@@ -52,9 +52,9 @@ export async function generateMetadata({ params }: InsightArticlePageProps): Pro
 
   if (slug === 'methodology') {
     return {
-      title: isFr ? 'Methodologie | Perspectives | UnionEyes' : 'Methodology | Insights | UnionEyes',
+      title: isFr ? 'Méthodologie | Perspectives' : 'Methodology | Insights',
       description: isFr
-        ? 'Cadres canoniques et visualisation de continuite pour la modernisation organisationnelle.'
+        ? 'Cadres canoniques et visualisation de continuité pour la modernisation organisationnelle.'
         : 'Canonical frameworks and continuity visualization for organizational modernization.',
       alternates: buildLocaleAlternates(locale, '/insights/methodology'),
     };
@@ -62,9 +62,9 @@ export async function generateMetadata({ params }: InsightArticlePageProps): Pro
 
   if (slug === 'resonance') {
     return {
-      title: isFr ? 'Resonance | Perspectives | UnionEyes' : 'Resonance | Insights | UnionEyes',
+      title: isFr ? 'Résonance | Perspectives' : 'Resonance | Insights',
       description: isFr
-        ? 'Resonance emotionnelle executive, ancrages memoire de conference et symbolique de continuite.'
+        ? 'Résonance émotionnelle exécutive, ancrages mémoire de conférence et symbolique de continuité.'
         : 'Executive emotional resonance, conference memory anchors, and continuity symbolism.',
       alternates: buildLocaleAlternates(locale, '/insights/resonance'),
     };
@@ -72,28 +72,28 @@ export async function generateMetadata({ params }: InsightArticlePageProps): Pro
 
   if (slug === 'categories') {
     return {
-      title: isFr ? 'Categories | Perspectives | UnionEyes' : 'Categories | Insights | UnionEyes',
+      title: isFr ? 'Catégories | Perspectives' : 'Categories | Insights',
       description: isFr
-        ? 'Parcourez les domaines de gouvernance et les parcours thematiques du systeme Perspectives UnionEyes.'
+        ? 'Parcourez les domaines de gouvernance et les parcours thématiques du système Perspectives UnionEyes.'
         : 'Browse the governance domains and topic pathways in the UnionEyes Insights system.',
       alternates: buildLocaleAlternates(locale, '/insights/categories'),
     };
   }
 
-  const article = getInsightBySlug(slug);
+  const article = getInsightBySlug(slug, locale);
 
   if (!article) {
     return {
-      title: isFr ? 'Perspective introuvable | UnionEyes' : 'Insight Not Found | UnionEyes',
+      title: isFr ? 'Perspective introuvable' : 'Insight Not Found',
       description: isFr
-        ? 'La perspective demandee est introuvable.'
+        ? 'La perspective demandée est introuvable.'
         : 'The requested insight article could not be found.',
       alternates: buildLocaleAlternates(locale, `/insights/${slug}`),
     };
   }
 
   return {
-    title: `${article.title} | ${isFr ? 'Perspectives' : 'Insights'} | UnionEyes`,
+    title: `${article.title} | ${isFr ? 'Perspectives' : 'Insights'}`,
     description: article.excerpt,
     alternates: buildLocaleAlternates(locale, `/insights/${slug}`),
   };

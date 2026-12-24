@@ -82,7 +82,6 @@ Optional add-ons for Local Plan customers:
 - Email support (next business day)
 - Bilingual interface (EN/FR)
 - Canadian hosting (Azure Canada Central)
-- SOC 2 Type II certification (on completion, included in subscription)
 - Data export on exit (no lock-in)
 
 ---

@@ -7,6 +7,9 @@
  */
 
 import WorkbookStartClient from './WorkbookStartClient';
+import { titled } from '@/lib/page-title';
+
+export const generateMetadata = titled('workbookStart');
 
 export const dynamic = 'force-dynamic';
 

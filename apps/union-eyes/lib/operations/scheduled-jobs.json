@@ -99,7 +99,8 @@
       "timeoutSeconds": 300,
       "environments": [
         "staging"
-      ]
+      ],
+      "environmentsReason": "Production has no daily seal yet. Whether to schedule it there is an open owner decision, and the route answers 503 outside the union-eyes-v2-base readiness profile. The seal is a checkpoint over the audit chain; the chain itself is written in every environment."
     },
     {
       "code": "basops",
@@ -108,7 +109,8 @@
       "timeoutSeconds": 300,
       "environments": [
         "staging"
-      ]
+      ],
+      "environmentsReason": "Measures the Azure resources of the staging base release. It also works the mail queues, but no queue depends on it: process-notifications works them in every environment."
     }
   ]
 }

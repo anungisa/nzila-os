@@ -15,6 +15,7 @@
  * only to ue_ingestion_historical_artefacts, which no deadline, consent, signature or authority reader consults.
  */
 import { createHash } from 'crypto';
+import { sourceInstant } from './source-date';
 import {
   canonicalImportJson,
   unsupportedRecordElements,
@@ -66,9 +67,7 @@ export function elementDigest(value: unknown): string {
 }
 
 function sourceDate(raw: unknown): string | null {
-  if (typeof raw !== 'string' || !raw.trim()) return null;
-  const parsed = new Date(raw);
-  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+  return sourceInstant(raw)?.toISOString() ?? null;
 }
 
 function artefact(family: HistoricalArtefact['family'], value: Record<string, unknown>, occurredAt: string | null): HistoricalArtefact {

@@ -6,6 +6,7 @@
  */
 
 import { useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { useState, useEffect } from "react";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { Search, Filter, X } from "lucide-react";
@@ -41,6 +42,7 @@ interface ClauseLibrarySearchProps {
 
 export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: ClauseLibrarySearchProps) {
   const tx = useTranslations('screens.clauseLibrarySearch');
+  const code = useCodeLabel();
   const sectorOptions = [
     { value: "public", label: tx('publicSector') },
     { value: "private", label: tx('privateSector') },
@@ -150,7 +152,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
       <div className="flex gap-2">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
+          <Input aria-label={tx('searchClausesByTitleTextOr')}
             placeholder={tx('searchClausesByTitleTextOr')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -181,17 +183,17 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
                 <Label className="text-base font-semibold">{tx('clauseTypes')}</Label>
                 <div className="space-y-2">
                   {CLAUSE_TYPES.map((type) => (
-                    <div key={type.value} className="flex items-center space-x-2">
+                    <div key={type} className="flex items-center space-x-2">
                       <Checkbox
-                        id={`type-${type.value}`}
-                        checked={selectedClauseTypes.includes(type.value)}
-                        onCheckedChange={() => toggleClauseType(type.value)}
+                        id={`type-${type}`}
+                        checked={selectedClauseTypes.includes(type)}
+                        onCheckedChange={() => toggleClauseType(type)}
                       />
                       <label
-                        htmlFor={`type-${type.value}`}
+                        htmlFor={`type-${type}`}
                         className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
                       >
-                        {type.label}
+                        {code('clauseType', type)}
                       </label>
                     </div>
                   ))}
@@ -310,7 +312,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
         <div className="flex flex-wrap gap-2">
           {selectedClauseTypes.map((type) => (
             <Badge key={type} variant="secondary" className="gap-1">
-              {CLAUSE_TYPES.find((t) => t.value === type)?.label}
+              {code('clauseType', type)}
               <X
                 className="h-3 w-3 cursor-pointer"
                 onClick={() => toggleClauseType(type)}

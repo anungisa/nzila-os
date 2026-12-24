@@ -13,7 +13,7 @@
 
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { readApiError } from '@/lib/client/api-envelope';
+import { failureLanguage, readApiFailure, userFailureText } from '@/lib/client/api-envelope';
 import type { Answer, ConsentRecord, Question, SectionId } from '@/lib/icra/types';
 import type { MetadataQuestion } from '@/lib/icra/questions';
 import {
@@ -93,7 +93,9 @@ function emitTelemetry(
     })
       // Read to the end: an unread body keeps the browser's request open and its connection occupied.
       .then((response) => response.text())
-      .catch(() => undefined);
+      .catch(() => {
+        // Telemetry is lost, never the assessment: the person's answers are saved by another request.
+      });
   } catch {
     // Telemetry must never break the flow.
   }
@@ -521,7 +523,7 @@ export function ICRAAssessmentFlow({ locale = 'en-CA' }: { locale?: string }) {
         });
 
         if (!res.ok) {
-          throw new Error(await readApiError(res, `Submission failed (${res.status})`));
+          throw await readApiFailure(res);
         }
 
         const data = (await res.json()) as { assessmentId: string };
@@ -533,7 +535,7 @@ export function ICRAAssessmentFlow({ locale = 'en-CA' }: { locale?: string }) {
         }
         router.push(`/${locale}/continuity-assessment/results/${data.assessmentId}`);
       } catch (err) {
-        setError(err instanceof Error ? err.message : copy.submissionFailed);
+        setError(userFailureText(err, copy.submissionFailed, failureLanguage(locale)));
         setSubmitting(false);
         setStep(8);
       }
@@ -859,7 +861,7 @@ function OrgContextForm({ questions, onSubmit, copy, locale }: OrgContextFormPro
               </select>
             ) : (
               <div className="space-y-1">
-                <textarea
+                <textarea aria-label={copy.optionalPlaceholder}
                   value={values[q.id] ?? ''}
                   onChange={(e) => {
                     const next = e.target.value.slice(0, CTX_PRIMARY_CHALLENGE_MAX_LENGTH);

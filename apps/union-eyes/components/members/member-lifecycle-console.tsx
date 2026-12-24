@@ -429,12 +429,13 @@ function LifecycleWorkspace({
     </section>
   )
 }
-export function MembershipTransferConsole(props: { memberId?: string; memberUserId?: string }) {
+/** `own`: the signed-in person's own moves, which they may dispute or appeal; no administrator control is offered, whoever they are. */
+export function MembershipTransferConsole(props: { memberId?: string; memberUserId?: string; own?: boolean }) {
   const org = useOrganizationId()
   if (!org) return null
   return (
     <TransferWorkspace
-      key={`${org}:${props.memberId ?? 'inbox'}`}
+      key={`${org}:${props.own ? 'own' : props.memberId ?? 'inbox'}`}
       organizationId={org}
       {...props}
     />
@@ -444,10 +445,12 @@ function TransferWorkspace({
   organizationId,
   memberId,
   memberUserId,
+  own = false,
 }: {
   organizationId: string
   memberId?: string
   memberUserId?: string
+  own?: boolean
 }) {
   const locale = useLocale(),
     fr = locale.startsWith('fr'),
@@ -463,7 +466,7 @@ function TransferWorkspace({
   useEffect(() => {
     const task = new AbortController()
     controller.current = task
-    void readTransfers(organizationId, task.signal)
+    void readTransfers(organizationId, task.signal, 1, own)
       .then((v) => {
         if (!task.signal.aborted) setView(v)
       })
@@ -486,7 +489,8 @@ function TransferWorkspace({
       task.abort()
       controller.current?.abort()
     }
-  }, [organizationId, memberId, refresh])
+  }, [organizationId, memberId, refresh, own])
+  const canManage = !own && view?.canManage === true
   const execute = async (command: PendingMembershipCommand) => {
     if (busy) return
     const schema =
@@ -506,7 +510,7 @@ function TransferWorkspace({
         command,
         task.signal,
         async () => {
-          const v = await readTransfers(organizationId, task.signal)
+          const v = await readTransfers(organizationId, task.signal, 1, own)
           if (!task.signal.aborted) setView(v)
           return v.events
         },
@@ -532,7 +536,7 @@ function TransferWorkspace({
   }
   const request = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (!memberId || !view?.canManage || pending || busy) return
+    if (!memberId || !canManage || pending || busy) return
     const f = new FormData(e.currentTarget)
     try {
       void execute({
@@ -590,7 +594,7 @@ function TransferWorkspace({
           'Les dossiers et les preuves conservées restent dans l’organisation d’origine. L’adhésion à destination doit être acceptée séparément; les fonctions et affectations à l’origine exigent leur propre examen. Ce parcours ne modifie pas l’accès au portail.',
         )}
       </p>
-      {view?.canManage && (
+      {canManage && (
         <p>
           <Link href={`/${locale}/dashboard/admin/members`} className="underline">
             {t(
@@ -616,7 +620,7 @@ function TransferWorkspace({
           {t('Retry verification', 'Réessayer la vérification')}
         </Button>
       )}
-      {memberId && view?.canManage && (
+      {memberId && canManage && (
         <form onSubmit={request}>
           <fieldset disabled={busy || pending !== null} className="space-y-2">
             <h4 className="font-semibold">
@@ -678,10 +682,10 @@ function TransferWorkspace({
       )}
       {heads.map((x) => {
         const actions = ['completed', 'cancelled'].includes(x.action)
-          ? view?.canManage || x.memberUserId === view?.actorUserId
+          ? canManage || x.memberUserId === view?.actorUserId
             ? ['disputed', 'appealed']
             : []
-          : view?.canManage
+          : canManage
             ? organizationId === x.sourceOrganizationId
               ? ['source_reviewed', 'resolved', 'cancelled', 'disputed', 'appealed']
               : ['destination_confirmed', 'completed', 'disputed', 'appealed']
@@ -747,7 +751,7 @@ function TransferWorkspace({
             onClick={() => {
               const task = new AbortController()
               controller.current = task
-              void readTransfers(organizationId, task.signal, page - 1)
+              void readTransfers(organizationId, task.signal, page - 1, own)
                 .then((v) => {
                   if (!task.signal.aborted) {
                     setView(v)
@@ -764,7 +768,7 @@ function TransferWorkspace({
             onClick={() => {
               const task = new AbortController()
               controller.current = task
-              void readTransfers(organizationId, task.signal, page + 1)
+              void readTransfers(organizationId, task.signal, page + 1, own)
                 .then((v) => {
                   if (!task.signal.aborted) {
                     setView(v)

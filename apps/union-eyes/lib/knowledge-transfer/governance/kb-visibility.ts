@@ -1,5 +1,6 @@
 import { and, eq, or, sql, type SQL } from 'drizzle-orm';
 import { knowledgeBase } from '@/db/schema';
+import { governedSourceCondition } from '@/lib/ai/knowledge-source-governance';
 
 /**
  * Which knowledge-base rows an organization may read. Its own rows are its own. A parent organization's row is visible only when that
@@ -13,7 +14,7 @@ export function knowledgeBaseOrganizationCondition(orgId: string, parentId: stri
 }
 
 /**
- * The parent's rows that were shared with the organization, and only those: public, or naming the organization in the allowed list. A row made from
+ * The parent's governed rows (licensed and not revoked) that were shared with the organization, and only those: public, or naming the organization in the allowed list. A row made from
  * an exit interview is never one of them: an interview's copy stays with the organization that owns the interview.
  *
  * Row-level security shows a tenant only its own organization's rows, so a child reads these through a gated system read (the knowledge suite
@@ -24,6 +25,7 @@ export function knowledgeBaseParentSharedCondition(orgId: string, parentId: stri
     eq(knowledgeBase.organizationId, parentId),
     or(eq(knowledgeBase.isPublic, true), sql`${knowledgeBase.allowedOrganizations} @> ${JSON.stringify([orgId])}::jsonb`),
     sql`coalesce(${knowledgeBase.sourceType}, '') <> 'exit_interview'`,
+    governedSourceCondition(),
   )!;
 }
 

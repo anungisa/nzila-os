@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { User, Star, MapPin, Briefcase, Loader2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { ApiShapeError, isRecord, readApiError } from "@/lib/client/api-envelope";
+import { ApiShapeError, isRecord, failureLanguage, readUserFailure } from "@/lib/client/api-envelope";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -98,7 +98,7 @@ export function StewardRecommendations({
         body: JSON.stringify({}),
       });
       if (!res.ok) {
-        setError(await readApiError(res, t("failedToGet")));
+        setError(await readUserFailure(res, t("failedToGet"), failureLanguage(locale)));
         return;
       }
       const body: unknown = await res.json();
@@ -122,7 +122,7 @@ export function StewardRecommendations({
       if (res.ok) {
         onAssign?.(stewardId ?? 'automatic');
       } else {
-        setError(await readApiError(res, copy.assignFailed));
+        setError(await readUserFailure(res, copy.assignFailed, failureLanguage(locale)));
       }
     } catch {
       setError(t("networkError"));

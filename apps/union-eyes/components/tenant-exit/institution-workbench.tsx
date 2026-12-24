@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
 import {z} from 'zod'
 import {Button} from '@/components/ui/button'
+import {MayOpen} from '@/components/dashboard/dashboard-role'
 import {envelopeData,readApiFailure,userFailureText} from '@/lib/client/api-envelope'
 import {institutionWorkbenchSchema,type InstitutionWorkbench} from '@/lib/tenant-exit/institution-workbench-contract'
 import {institutionClassificationSchema,type InstitutionClassification} from '@/lib/tenant-exit/institution-catalogue-contract'
@@ -41,7 +42,7 @@ export function InstitutionWorkbench({programmeId,organizationId,locale}:{progra
  {view&&<><p>{view.catalogue.relations.length} · {view.catalogue.catalogueSha256}</p>{!view.inventory&&<p>{t.noInventory}</p>}
  {current&&<dl className="break-all"><dt>{t.adopted}</dt><dd>{current.version.id} · {current.version.contentSha256}</dd><dt>{t.quorum}</dt><dd>{current.version.liveQuorum?t.true:t.false}</dd><dt>{t.recipient}</dt><dd>{current.content.recipientId}</dd><dt>{t.destination}</dt><dd>{current.content.destinationId}</dd><dt>{t.operation}</dt><dd>{current.content.transferOperationId}</dd><dt>{t.fingerprint}</dt><dd>{current.content.recipientEncryption.sha256}</dd></dl>}
  {!!view.pending.length&&<p>{t.pending}: {view.pending.map(p=>p.approvalRequestId).join(', ')}</p>}
- <Link href={'/'+locale+'/dashboard/governance/authority'}>{t.governance}</Link>
+ <MayOpen page="/dashboard/governance/authority"><Link href={'/'+locale+'/dashboard/governance/authority'}>{t.governance}</Link></MayOpen>
  {['authorized','exported'].includes(view.phase)&&<fieldset className="space-y-3" disabled={busy}><legend>{t.rsa}</legend>
  <label className="block">{t.rsa}<textarea className={textInput} value={rsa} onChange={e=>setRsa(e.target.value)} autoComplete="off"/></label>
  <label className="block">{t.approvers}<input className={textInput} value={approvers} onChange={e=>setApprovers(e.target.value)}/></label>

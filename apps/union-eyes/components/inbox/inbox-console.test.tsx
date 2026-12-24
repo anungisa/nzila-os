@@ -84,7 +84,7 @@ describe('inbox console', () => {
     stubFetch((url) => (url.pathname === '/api/cases' ? { body: claimsList([claim()]) } : { body: notificationsBody([notification()]) }))
     const user = userEvent.setup()
     renderInbox()
-    expect(await screen.findByText(/grievance discipline: Suspended without notice/)).toBeInTheDocument()
+    expect(await screen.findByText(/Grievance – Discipline: Suspended without notice/)).toBeInTheDocument()
     expect(screen.getByText('Conversation assigned')).toBeInTheDocument()
 
     const reviewCase = screen.getByRole('button', { name: /Review case/ })
@@ -97,7 +97,7 @@ describe('inbox console', () => {
   it('does not offer a "Convert" that only opens a blank claim form', async () => {
     stubFetch((url) => (url.pathname === '/api/cases' ? { body: claimsList([claim()]) } : { body: notificationsBody([]) }))
     renderInbox()
-    await screen.findByText(/grievance discipline: Suspended without notice/)
+    await screen.findByText(/Grievance – Discipline: Suspended without notice/)
     expect(screen.queryByRole('button', { name: 'Convert' })).not.toBeInTheDocument()
   })
 
@@ -108,10 +108,10 @@ describe('inbox console', () => {
         : { body: notificationsBody([]) },
     )
     renderInbox()
-    expect(await screen.findByText(/grievance discipline: Suspended without notice/)).toBeInTheDocument()
+    expect(await screen.findByText(/Grievance – Discipline: Suspended without notice/)).toBeInTheDocument()
     expect(screen.queryByText(/An old closed matter/)).not.toBeInTheDocument()
     // The urgency filter chip is also labelled "Critical": the badge is the one on the signal.
-    const signal = screen.getByText(/grievance discipline: Suspended without notice/).closest('[class*="border-l-4"]') as HTMLElement
+    const signal = screen.getByText(/Grievance – Discipline: Suspended without notice/).closest('[class*="border-l-4"]') as HTMLElement
     expect(within(signal).getByText('Critical')).toBeInTheDocument()
   })
 
@@ -130,7 +130,7 @@ describe('inbox console', () => {
     expect(document.body).not.toHaveTextContent('The claims register is unavailable');
     expect(screen.getByText('Conversation assigned')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Retry' }))
-    expect(await screen.findByText(/grievance discipline: Suspended without notice/)).toBeInTheDocument()
+    expect(await screen.findByText(/Grievance – Discipline: Suspended without notice/)).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
   })
 
@@ -164,7 +164,7 @@ describe('inbox console', () => {
 it('uses the canonical case read and keeps triage metadata free of narrative and case links',async()=>{
  const request=stubFetch(url=>url.pathname==='/api/cases'?{body:claimsList([claim({triageOnly:true,description:'PRIVATE TRIAGE NARRATIVE',formalGrievanceId:'private-formal',memberName:'PRIVATE MEMBER'})])}:{body:notificationsBody([])})
  renderInbox()
- expect(await screen.findByText(/grievance discipline:/)).toBeInTheDocument()
+ expect(await screen.findByText(/Grievance – Discipline:/)).toBeInTheDocument()
  expect(screen.queryByText(/PRIVATE/)).not.toBeInTheDocument()
  expect(screen.queryByRole('button',{name:/Review case/})).not.toBeInTheDocument()
  expect(request).toHaveBeenCalledWith('/api/cases?status=submitted')

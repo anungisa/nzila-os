@@ -41,6 +41,7 @@ import {
   Loader2,
   ArrowUpDown,
 } from "lucide-react";
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 type GrievanceStatus = "intake" | "filed" | "step-1" | "step-2" | "step-3" | "arbitration" | "resolved" | "withdrawn" | "other";
 type GrievancePriority = "low" | "medium" | "high" | "urgent";
@@ -212,6 +213,7 @@ export function GrievancesConsole() {
   const [fetchError, setFetchError] = useState<string | null>(null);
 
   const t = useTranslations();
+  const code = useCodeLabel();
   const locale = useLocale();
   const language = locale.toLowerCase().startsWith("fr") ? "fr" : "en";
   const copy = COPY[language];
@@ -482,8 +484,8 @@ export function GrievancesConsole() {
                         </select>
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">{t('grievances.form.cbaArticleOptional')}</label>
-                        <input name="cbaArticle" maxLength={100} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500" placeholder={t('grievances.form.cbaArticlePlaceholder')} />
+                        <label htmlFor="grievances-console-cba-article-optional" className="block text-sm font-medium text-gray-700 mb-1">{t('grievances.form.cbaArticleOptional')}</label>
+                        <input id="grievances-console-cba-article-optional" name="cbaArticle" maxLength={100} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500" placeholder={t('grievances.form.cbaArticlePlaceholder')} />
                       </div>
                     </div>
                     <div className="flex gap-3 pt-2">
@@ -608,7 +610,7 @@ export function GrievancesConsole() {
                 {/* Search */}
                 <div className="flex-1 relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                  <input
+                  <input aria-label={t('grievances.searchPlaceholder')}
                     type="text"
                     placeholder={t('grievances.searchPlaceholder')}
                     value={searchQuery}
@@ -775,6 +777,9 @@ export function GrievancesConsole() {
                           {grievance.description && <p className="text-sm text-gray-600">{grievance.description}</p>}
                         </div>
                         <button
+                          type="button"
+                          aria-expanded={expandedGrievance === grievance.id}
+                          aria-label={t(expandedGrievance === grievance.id ? 'grievances.hideDetails' : 'grievances.showDetails', { number: grievance.number })}
                           onClick={() => setExpandedGrievance(expandedGrievance === grievance.id ? null : grievance.id)}
                           className="ml-4 p-2 hover:bg-gray-100 rounded-lg transition-colors"
                         >
@@ -794,7 +799,7 @@ export function GrievancesConsole() {
                         </div>
                         <div>
                           <p className="text-xs text-gray-600 mb-1">{t('grievances.labels.currentStep')}</p>
-                          <p className="text-sm font-medium text-gray-900">{grievance.currentStep ? grievance.currentStep.replace(/_/g, " ") : copy.none}</p>
+                          <p className="text-sm font-medium text-gray-900">{grievance.currentStep ? code('grievanceStep', grievance.currentStep) : copy.none}</p>
                         </div>
                         <div>
                           <p className="text-xs text-gray-600 mb-1">{t('grievances.labels.filedDate')}</p>

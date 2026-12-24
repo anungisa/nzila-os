@@ -26,8 +26,12 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => searchParams.current,
   useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
 }));
+vi.mock('@/i18n/navigation', () => ({ Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('@/lib/hooks/use-organization', () => ({ useOrganizationId: () => 'org-1' }));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
+// The incidents page takes its two parts from their own files, so that a phone does not load every safety screen.
+vi.mock('@/components/health-safety/IncidentListTable', async () => import('@/components/health-safety'));
+vi.mock('@/components/health-safety/IncidentTrendChart', async () => import('@/components/health-safety'));
 vi.mock('@/components/health-safety', () => {
   const HazardsList = (props: Record<string, unknown>) => {
     seen.hazardsList.push(props);
@@ -305,7 +309,7 @@ describe('incidents page', () => {
   it('refuses incident figures without the current restricted-case scope instead of displaying them', async () => {
     routes.set(INCIDENT_STATS, () => ok({ ...stats, scope: undefined }));
     render(<IncidentsPage />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('authorized case scope');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The statistics could not be loaded');
     expect(screen.getAllByText('—')).toHaveLength(4);
     expect(screen.queryByText('6.5')).toBeNull();
   });
@@ -353,14 +357,14 @@ describe('incidents page', () => {
     await waitFor(() => expect(seen.trendPeriods).toContain('7d'));
   });
 
-  it('has one selector, the period that really applies, and no search or filters that filter nothing, and no way to open an incident', async () => {
+  it('has one selector, the period that really applies, and no search or filters that filter nothing, and opens each incident on its own page', async () => {
     routes.set(INCIDENT_STATS, () => ok(stats));
     render(<IncidentsPage />);
     expect(await screen.findByTestId('incident-list-table')).toBeInTheDocument();
     expect(screen.getAllByRole('combobox')).toHaveLength(1);
     expect(screen.queryByPlaceholderText('searchPlaceholder')).toBeNull();
     expect(screen.queryByRole('button', { name: /exportButton/ })).toBeNull();
-    for (const props of seen.incidentList) expect(props.onViewDetails).toBeUndefined();
+    for (const props of seen.incidentList) expect((props.recordHref as (id: string) => string)('inc-1')).toBe('/dashboard/health-safety/incidents/inc-1');
   });
 
   it('keeps incident reporting', async () => {

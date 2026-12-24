@@ -147,7 +147,7 @@ describe('GrievancesConsole: what the list shows', () => {
     expect(screen.getByText(enCA.grievances.statusFiled, { selector: 'span' })).toBeInTheDocument();
     expect(screen.getByText(enCA.grievances.priorityHigh, { selector: 'span' })).toBeInTheDocument();
     expect(screen.getByText('Discipline', { selector: 'p' })).toBeInTheDocument();
-    expect(screen.getByText('step 1')).toBeInTheDocument();
+    expect(screen.getByText('Step 1')).toBeInTheDocument();
     expect(screen.getByText(new Date('2026-03-01T12:00:00Z').toLocaleDateString('en-CA'))).toBeInTheDocument();
     expect(callsTo('/api/grievances', 'GET').map(([url]) => url)).toEqual(['/api/grievances']);
   });

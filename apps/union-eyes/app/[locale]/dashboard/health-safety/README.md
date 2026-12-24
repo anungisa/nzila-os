@@ -1,5 +1,10 @@
 # Health & Safety Dashboard Pages
 
+> **Status note (2026-12-24).** This page is a dated record. Its verdicts are not the current position of Union Eyes. The gate
+> `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO`: see [the programme page](../../../../../../docs/union-eyes/README.md). Do not quote a GO, READY or production
+> verdict from this page as current.
+
+
 Production-ready Next.js pages for the Health & Safety module in the UnionEyes application.
 
 ## 📁 File Structure
@@ -56,7 +61,8 @@ app/[locale]/dashboard/health-safety/
 
 **Navigation:**
 - Back to main H&S dashboard
-- Incident reporting (there is no incident detail page, so listed incidents cannot be opened)
+- Incident reporting
+- `incidents/[id]` opens one incident linked to a case of the reader: read, correct, close. The list and this page open only to people who handle cases (`lib/dashboard/role-experience.ts`); the database decides which incidents they see
 
 ---
 

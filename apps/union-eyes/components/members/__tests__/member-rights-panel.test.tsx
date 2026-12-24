@@ -37,7 +37,7 @@ describe('member rights panel', () => {
     render(<MemberRightsPanel memberId={MEMBER} />)
     expect(await screen.findByText('Version de la politique 2 · Synthetic bylaw')).toBeInTheDocument()
     expect(screen.getByText('Exige l’examen d’une personne')).toBeInTheDocument()
-    expect(screen.getByText('FACT_MISSING:standing')).toBeInTheDocument()
+    expect(screen.getByText('Pas encore consigné : situation de membre en règle.')).toBeInTheDocument()
   })
 
   it('reports a refused read without inventing a determination', async () => {

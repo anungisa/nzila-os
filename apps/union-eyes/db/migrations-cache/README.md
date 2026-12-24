@@ -13,7 +13,7 @@ execution and acceptance evidence is recorded.
 
 Only migrations generated from the scoped barrel
 `apps/union-eyes/db/schema-cache/cache.ts`. Per
-[`docs/architecture/orm-governance/drizzle-scope-reconstruction.md`](../../../../docs/architecture/orm-governance/drizzle-scope-reconstruction.md),
+the `drizzle-scope-reconstruction` governance note (not kept in this repository),
 that means:
 
 - cache tables (`ue_cache.*` and similar non-authoritative projections)
@@ -27,7 +27,7 @@ that means:
 - Canonical business entities (Django-owned).
 - Anything that already exists in `../migrations/` (the frozen lineage).
 - Schema additions that have not been recorded in
-  [`docs/architecture/orm-governance/canonical-schema-topology.md`](../../../../docs/architecture/orm-governance/canonical-schema-topology.md).
+  the `canonical-schema-topology` governance note (not kept in this repository).
 
 ## How migrations are created
 
@@ -38,7 +38,7 @@ pnpm --filter @nzila/union-eyes db:bootstrap  # extensions + scoped migrate + re
 
 `db:bootstrap` is the only legitimate entrypoint to materialize a Union
 Eyes database from scratch. It refuses to replay the frozen lineage. See
-[`docs/architecture/orm-governance/migration-execution-governance.md`](../../../../docs/architecture/orm-governance/migration-execution-governance.md).
+the `migration-execution-governance` governance note (not kept in this repository).
 
 
 ## Current forward registrations

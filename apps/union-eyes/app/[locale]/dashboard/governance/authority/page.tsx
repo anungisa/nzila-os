@@ -1,16 +1,13 @@
-import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { getLocale } from 'next-intl/server'
 import { PageHeading } from '@/components/dashboard/page-heading'
 import { AuthorityConsole } from '@/components/governance/authority-console'
 import { requireUser } from '@/lib/api-auth-guard'
+import { titled } from '@/lib/page-title'
+
+export const generateMetadata = titled('governanceAuthority')
 
 export const dynamic = 'force-dynamic'
-
-export const metadata: Metadata = {
-  title: 'Governance authority | UnionEyes',
-  description: 'Issuance rules, mandates, approvals, delegations, recusals, succession, trusteeships, policies and steward appointments.',
-}
 
 /**
  * The page decides nothing: it mounts the console for the authenticated principal in their bound organization, and every

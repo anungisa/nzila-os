@@ -20,6 +20,8 @@ import {
   sameSiteActionPath,
   workbenchUrl,
 } from '../links';
+import { conversationAssigneeEligible } from '@/lib/authority/capacity';
+import { ADMINISTRATORS } from '../communication-policy';
 import { inboxPathFor, localizedActionHref } from '../inbox-links';
 
 const CLAIM = '8d3f6a52-1b0c-4a47-9f0e-0c5a3b7d1e01';
@@ -165,11 +167,21 @@ describe('the page that shows a person their inbox', () => {
     expect(judgeLink(`/en-CA${target}`, pages, locales), `${role} -> ${target}`).toBe('OK');
   });
 
-  it('is none for a role the dashboard sends away from the inbox, never a link it would bounce', () => {
-    for (const role of ['admin', 'system_admin', 'president', 'officer', 'compliance_manager']) {
-      expect(canAccessDashboardPath('/dashboard/notifications', getDashboardExperience(role), false), role).toBe(false);
-      expect(inboxPathFor(role), role).toBeNull();
+  it('is the notifications page for every role above membership: officers are assigned conversations and administrators receive undeliverable mandatory notices', () => {
+    for (const role of ['admin', 'system_admin', 'president', 'officer', 'compliance_manager']) expect(inboxPathFor(role), role).toBe('/dashboard/notifications');
+  });
+
+  it('opens the staff conversation page and the notices to every role that may be assigned a member conversation', () => {
+    const assignable = Object.values(UserRole).filter((role) => conversationAssigneeEligible(role));
+    expect(assignable).toEqual(expect.arrayContaining(['steward', 'chief_steward', 'officer', 'president', 'vice_president', 'secretary_treasurer']));
+    for (const role of assignable) {
+      expect(canAccessDashboardPath('/dashboard/messages/staff', getDashboardExperience(role), false, role), role).toBe(true);
+      expect(inboxPathFor(role), role).toBe('/dashboard/notifications');
     }
+  });
+
+  it('shows every role a mandatory notice escalates to where that notice is', () => {
+    for (const role of ADMINISTRATORS) expect(inboxPathFor(role), role).toBe('/dashboard/notifications');
   });
 });
 

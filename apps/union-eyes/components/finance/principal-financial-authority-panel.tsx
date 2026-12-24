@@ -1,8 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { useTranslations } from 'next-intl'
-import { apiErrorMessage, envelopeRows, isRecord } from '@/lib/client/api-envelope'
+import { useLocale, useTranslations } from 'next-intl'
+import { envelopeRows, isRecord, failureLanguage, userFailureText, apiFailureFrom, failureDetail } from '@/lib/client/api-envelope'
 
 interface RemittanceRow {
   id: string
@@ -30,6 +30,7 @@ const KNOWN_DENIALS = new Set(['FINANCIAL_MANDATES_NOT_ISSUED', 'DUTY_NOT_HELD',
 
 export function PrincipalFinancialAuthorityPanel() {
   const t = useTranslations('financialAuthorityPage')
+  const locale = useLocale();
   const tErrors = useTranslations('errors')
   const [state, setState] = useState<PanelState>({ kind: 'loading' })
 
@@ -43,7 +44,7 @@ export function PrincipalFinancialAuthorityPanel() {
         const body: unknown = await response.json().catch(() => null)
         const details = isRecord(body) && isRecord(body.details) ? body.details : null
         const code = typeof details?.code === 'string' ? details.code : isRecord(body) && typeof body.code === 'string' ? body.code : 'denied'
-        const message = apiErrorMessage(body, '') || null
+        const message = failureDetail(apiFailureFrom(response.status, body), failureLanguage(locale))
         if (!isCancelled()) setState({ kind: 'denied', code, message })
         return
       }
@@ -51,9 +52,9 @@ export function PrincipalFinancialAuthorityPanel() {
       const rows = envelopeRows(await response.json()) as RemittanceRow[]
       if (!isCancelled()) setState(rows.length === 0 ? { kind: 'empty' } : { kind: 'rows', rows })
     } catch (error) {
-      if (!isCancelled()) setState({ kind: 'failed', message: error instanceof Error ? error.message : tErrors('loadingError') })
+      if (!isCancelled()) setState({ kind: 'failed', message: userFailureText(error, tErrors('loadingError'), failureLanguage(locale))})
     }
-  }, [tErrors])
+  }, [tErrors, locale])
 
   useEffect(() => {
     let cancelled = false

@@ -27,11 +27,11 @@ export async function generateMetadata({
   const { locale } = await params;
   const copy = locale === 'fr-CA'
     ? {
-        title: 'Categories | Perspectives | UnionEyes',
-        description: 'Parcourez les domaines de gouvernance et les parcours thematiques du systeme Perspectives UnionEyes.',
+        title: 'Catégories | Perspectives',
+        description: 'Parcourez les domaines de gouvernance et les parcours thématiques du système Perspectives UnionEyes.',
       }
     : {
-        title: 'Categories | Insights | UnionEyes',
+        title: 'Categories | Insights',
         description: 'Browse the governance domains and topic pathways in the UnionEyes Insights system.',
       };
 

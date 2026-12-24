@@ -28,6 +28,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { useMayOpen } from "@/components/dashboard/dashboard-role";
 
 // ─── Types ────────────────────────────────────────────────────
 
@@ -106,7 +107,7 @@ const DEFAULT_CHECKLIST: Omit<ChecklistItem, "completed">[] = [
     description: "Import or create employer records and their contact information.",
     icon: Briefcase,
     actionLabel: "Manage employers",
-    actionHref: "/employers",
+    actionHref: "/dashboard/structure",
   },
   {
     id: "integrations_configured",
@@ -122,9 +123,20 @@ const DEFAULT_CHECKLIST: Omit<ChecklistItem, "completed">[] = [
     description: "Test that grievance evidence packs export correctly for arbitration use.",
     icon: Download,
     actionLabel: "Test export",
-    actionHref: "/grievances",
+    actionHref: "/dashboard/grievances",
   },
 ];
+
+/** The default steps in French, by step. */
+const DEFAULT_CHECKLIST_FR: Record<string, { label: string; description: string; actionLabel: string }> = {
+  org_seeded: { label: 'Organisation créée', description: 'Votre organisation a été créée et configurée dans UnionEyes.', actionLabel: 'Paramètres de l’organisation' },
+  users_invited: { label: 'Invitations enregistrées', description: 'Créez une invitation pour un membre ou un collègue de cette organisation. La réception du courriel est vérifiée séparément.', actionLabel: 'Inviter des utilisateurs' },
+  roles_assigned: { label: 'Invitation du personnel acceptée', description: 'Un collègue a accepté une invitation avec un rôle du personnel. Cette étape ne certifie pas ses accès actuels.', actionLabel: 'Gérer les rôles' },
+  contracts_uploaded: { label: 'Conventions collectives téléversées', description: 'Téléversez vos conventions collectives pour consulter leurs clauses et y faire référence.', actionLabel: 'Téléverser des conventions' },
+  employers_imported: { label: 'Employeurs importés', description: 'Importez ou créez les fiches des employeurs et leurs coordonnées.', actionLabel: 'Gérer les employeurs' },
+  integrations_configured: { label: 'Intégrations configurées', description: 'Connectez la messagerie, le calendrier ou d’autres systèmes externes, au besoin.', actionLabel: 'Configurer les intégrations' },
+  export_verified: { label: 'Exportation de la preuve vérifiée', description: 'Vérifiez que les dossiers de preuve des griefs s’exportent correctement pour l’arbitrage.', actionLabel: 'Tester l’exportation' },
+};
 
 const API_ITEM_TO_CHECKLIST_ID: Record<string, string> = {
   "org-seeded": "org_seeded",
@@ -165,73 +177,74 @@ export function buildChecklistFromFlags(flags: PilotChecklistFlags): ChecklistIt
 
 // ─── Dynamic checklist builder ────────────────────────────────
 
-export function buildReadinessChecklist(data: PilotReadinessData): ChecklistItem[] {
+export function buildReadinessChecklist(data: PilotReadinessData, fr = false): ChecklistItem[] {
+  const say = (english: string, french: string) => (fr ? french : english);
   return [
     {
       id: "users",
-      label: "Users invited",
+      label: say("Users invited", "Utilisateurs invités"),
       description: data.users > 0
-        ? `${data.users} user${data.users !== 1 ? "s" : ""} registered.`
-        : "Invite stewards, staff, and administrators to join the platform.",
+        ? say(`${data.users} user${data.users !== 1 ? "s" : ""} registered.`, `${data.users} utilisateur${data.users > 1 ? "s" : ""} inscrit${data.users > 1 ? "s" : ""}.`)
+        : say("Invite stewards, staff, and administrators to join the platform.", "Invitez des délégués, du personnel et des administrateurs à se joindre à la plateforme."),
       icon: Users,
       completed: data.users > 0,
-      actionLabel: "Invite users",
+      actionLabel: say("Invite users", "Inviter des utilisateurs"),
       actionHref: "/dashboard/admin/members",
     },
     {
       id: "roles",
-      label: "Roles assigned",
+      label: say("Roles assigned", "Rôles attribués"),
       description: data.roles > 0
-        ? `${data.roles} role assignment${data.roles !== 1 ? "s" : ""} configured.`
-        : "Assign appropriate roles (admin, officer, steward, member) to each user.",
+        ? say(`${data.roles} role assignment${data.roles !== 1 ? "s" : ""} configured.`, `${data.roles} attribution${data.roles > 1 ? "s" : ""} de rôle configurée${data.roles > 1 ? "s" : ""}.`)
+        : say("Assign appropriate roles (admin, officer, steward, member) to each user.", "Attribuez à chaque utilisateur le rôle qui lui revient (administrateur, dirigeant, délégué, membre)."),
       icon: Shield,
       completed: data.roles > 0,
-      actionLabel: "Manage roles",
+      actionLabel: say("Manage roles", "Gérer les rôles"),
       actionHref: "/dashboard/admin/members",
     },
     {
       id: "contracts",
-      label: "Collective agreements uploaded",
+      label: say("Collective agreements uploaded", "Conventions collectives téléversées"),
       description: data.contracts > 0
-        ? `${data.contracts} agreement${data.contracts !== 1 ? "s" : ""} on file.`
-        : "Upload your collective bargaining agreements for clause lookup and reference.",
+        ? say(`${data.contracts} agreement${data.contracts !== 1 ? "s" : ""} on file.`, `${data.contracts} convention${data.contracts > 1 ? "s" : ""} au dossier.`)
+        : say("Upload your collective bargaining agreements for clause lookup and reference.", "Téléversez vos conventions collectives pour consulter leurs clauses et y faire référence."),
       icon: FileText,
       completed: data.contracts > 0,
-      actionLabel: "Upload agreements",
+      actionLabel: say("Upload agreements", "Téléverser des conventions"),
       actionHref: "/dashboard/bargaining",
     },
     {
       id: "employers",
-      label: "Employers imported",
+      label: say("Employers imported", "Employeurs importés"),
       description: data.employers > 0
-        ? `${data.employers} employer${data.employers !== 1 ? "s" : ""} imported.`
-        : "Import or create employer records and their contact information.",
+        ? say(`${data.employers} employer${data.employers !== 1 ? "s" : ""} imported.`, `${data.employers} employeur${data.employers > 1 ? "s" : ""} importé${data.employers > 1 ? "s" : ""}.`)
+        : say("Import or create employer records and their contact information.", "Importez ou créez les fiches des employeurs et leurs coordonnées."),
       icon: Briefcase,
       completed: data.employers > 0,
-      actionLabel: "Manage employers",
-      actionHref: "/employers",
+      actionLabel: say("Manage employers", "Gérer les employeurs"),
+      actionHref: "/dashboard/structure",
     },
     {
       id: "grievances",
-      label: "Grievance workflow tested",
+      label: say("Grievance workflow tested", "Traitement des griefs testé"),
       description: data.grievances > 0
-        ? `${data.grievances} grievance${data.grievances !== 1 ? "s" : ""} filed.`
-        : "File a test grievance to verify the intake and assignment workflow.",
+        ? say(`${data.grievances} grievance${data.grievances !== 1 ? "s" : ""} filed.`, `${data.grievances} grief${data.grievances > 1 ? "s" : ""} déposé${data.grievances > 1 ? "s" : ""}.`)
+        : say("File a test grievance to verify the intake and assignment workflow.", "Déposez un grief d’essai pour vérifier la réception et l’attribution."),
       icon: Building2,
       completed: data.grievances > 0,
-      actionLabel: "File test grievance",
-      actionHref: "/grievances/new",
+      actionLabel: say("File test grievance", "Déposer un grief d’essai"),
+      actionHref: "/dashboard/claims/new",
     },
     {
       id: "evidence_export",
-      label: "Evidence export verified",
+      label: say("Evidence export verified", "Exportation de la preuve vérifiée"),
       description: data.evidenceExport
-        ? "Evidence export is working correctly."
-        : "Test that grievance evidence packs export correctly for arbitration use.",
+        ? say("Evidence export is working correctly.", "L’exportation de la preuve fonctionne correctement.")
+        : say("Test that grievance evidence packs export correctly for arbitration use.", "Vérifiez que les dossiers de preuve des griefs s’exportent correctement pour l’arbitrage."),
       icon: Download,
       completed: data.evidenceExport,
-      actionLabel: "Test export",
-      actionHref: "/grievances",
+      actionLabel: say("Test export", "Tester l’exportation"),
+      actionHref: "/dashboard/grievances",
     },
   ];
 }
@@ -246,14 +259,12 @@ export function PilotReadinessChecklist({
   locale,
 }: PilotReadinessChecklistProps) {
   const fr = locale?.startsWith('fr') ?? false;
-  const french: Record<string, { label: string; description: string; actionLabel: string }> = {
-    org_seeded: { label: 'Organisation créée', description: 'Votre organisation a été créée et configurée dans UnionEyes.', actionLabel: 'Paramètres de l’organisation' },
-    users_invited: { label: 'Invitations enregistrées', description: 'Créez une invitation pour un membre ou un collègue de cette organisation. La réception du courriel est vérifiée séparément.', actionLabel: 'Inviter des utilisateurs' },
-    roles_assigned: { label: 'Invitation du personnel acceptée', description: 'Un collègue a accepté une invitation avec un rôle du personnel. Cette étape ne certifie pas ses accès actuels.', actionLabel: 'Gérer les rôles' },
-  };
+  const mayOpenPage = useMayOpen();
+  // The step's address carries the reader's locale; the policy is written without it.
+  const mayOpen = (href: string) => !href.startsWith('/') || mayOpenPage(href.replace(/^\/[a-z]{2}(?:-[A-Z]{2})?(?=\/)/, ''));
   const source = items
-    ?? (readinessData ? buildReadinessChecklist(readinessData) : DEFAULT_CHECKLIST.map((item) => ({ ...item, completed: false })));
-  const checklist = source.map(item => ({ ...item, ...(fr ? french[item.id] : {}),
+    ?? (readinessData ? buildReadinessChecklist(readinessData, fr) : DEFAULT_CHECKLIST.map((item) => ({ ...item, completed: false })));
+  const checklist = source.map(item => ({ ...item, ...(fr ? DEFAULT_CHECKLIST_FR[item.id] : {}),
     actionHref: locale && item.actionHref?.startsWith('/') ? `/${locale}${item.actionHref}` : item.actionHref }));
   const completedCount = checklist.filter((i) => i.completed).length;
   const totalCount = checklist.length;
@@ -319,7 +330,7 @@ export function PilotReadinessChecklist({
                   {item.description}
                 </p>
               </div>
-              {!item.completed && (item.actionHref || item.onAction) && (
+              {!item.completed && (item.actionHref ? mayOpen(item.actionHref) : item.onAction) && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -329,12 +340,12 @@ export function PilotReadinessChecklist({
                 >
                   {item.actionHref ? (
                     <a href={item.actionHref}>
-                      {item.actionLabel ?? "Go"}
+                      {item.actionLabel ?? (fr ? 'Ouvrir' : 'Go')}
                       <ChevronRight className="h-3 w-3 ml-0.5" />
                     </a>
                   ) : (
                     <>
-                      {item.actionLabel ?? "Complete"}
+                      {item.actionLabel ?? (fr ? 'Terminer' : 'Complete')}
                       <ChevronRight className="h-3 w-3 ml-0.5" />
                     </>
                   )}

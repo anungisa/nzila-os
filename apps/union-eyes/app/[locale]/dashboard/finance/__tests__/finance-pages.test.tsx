@@ -94,7 +94,10 @@ describe('finance dashboard page', () => {
     expect(nav.push).toHaveBeenLastCalledWith('/en-CA/dashboard/finance/exports')
     fireEvent.click(screen.getByRole('button', { name: new RegExp(enCA.financeDashboardPage.viewAll) }))
     expect(nav.push).toHaveBeenLastCalledWith('/en-CA/dashboard/finance/invoices')
-    fireEvent.click(screen.getByText('INV-2026-0007'))
+    // The number is a link the keyboard reaches; the rest of the row opens the same page for the mouse.
+    const number = screen.getByRole('link', { name: 'INV-2026-0007' })
+    expect(number).toHaveAttribute('href', `/en-CA/dashboard/finance/invoices/${invoice.id}`)
+    fireEvent.click(number.closest('tr')!)
     expect(nav.push).toHaveBeenLastCalledWith(`/en-CA/dashboard/finance/invoices/${invoice.id}`)
   })
 
@@ -109,7 +112,8 @@ describe('finance dashboard page', () => {
   it('shows an error, not a blank dashboard, when the body lacks the lists the page needs', async () => {
     stubFetch(() => reply(success({ billingAccount: null })))
     renderPage(<FinanceDashboardPage />)
-    expect(await screen.findByText(/Unexpected API response/)).toBeInTheDocument()
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('Unexpected API response')
   })
 })
 
@@ -133,14 +137,16 @@ describe('finance invoices page', () => {
   it('opens an invoice at the dashboard path of its page', async () => {
     stubFetch(() => reply(success(page(1))))
     renderPage(<InvoicesPage />)
-    fireEvent.click(await screen.findByText('INV-0'))
+    const number = await screen.findByRole('link', { name: 'INV-0' })
+    expect(number).toHaveAttribute('href', '/en-CA/dashboard/finance/invoices/00000000-0000-4000-8000-000000000000')
+    fireEvent.click(number.closest('tr')!)
     expect(nav.push).toHaveBeenCalledWith('/en-CA/dashboard/finance/invoices/00000000-0000-4000-8000-000000000000')
   })
 
   it('shows the route\'s message and a retry, never "no invoices", when the list cannot be read', async () => {
     stubFetch(() => reply(failure('INTERNAL_ERROR', 'Failed to fetch invoices'), 500))
     renderPage(<InvoicesPage />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load invoices')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The service is temporarily unavailable. Try again shortly.')
     expect(document.body).not.toHaveTextContent('Failed to fetch invoices');
     expect(screen.queryByText(enCA.financeInvoicesPage.empty)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: enCA.common.retry })).toBeInTheDocument()
@@ -155,7 +161,7 @@ describe('finance invoices page', () => {
   it('shows an error when the body has no list', async () => {
     stubFetch(() => reply(success({ invoices: [] })))
     renderPage(<InvoicesPage />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Unexpected API response')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load invoices')
   })
 })
 
@@ -183,7 +189,7 @@ describe('finance invoice detail page', () => {
     stubFetch((url) => (url.endsWith('/payments') ? reply(failure('INTERNAL_ERROR', 'Failed to fetch payments'), 500) : reply(success(detail))))
     await renderDetail()
     expect(await screen.findByText('INV-2026-0007')).toBeInTheDocument()
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load payments')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The service is temporarily unavailable. Try again shortly.')
     expect(document.body).not.toHaveTextContent('Failed to fetch payments');
     expect(screen.queryByText(enCA.financeInvoiceDetailPage.noPaymentsRecorded)).not.toBeInTheDocument()
   })
@@ -249,7 +255,7 @@ describe('finance allocation page', () => {
   it('shows the route\'s message and a retry, not "no rules", when the rules cannot be read', async () => {
     stubFetch(() => reply(failure('INTERNAL_ERROR', 'Failed to fetch allocation rules'), 500))
     renderPage(<AllocationPage />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load allocation rules')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The service is temporarily unavailable. Try again shortly.')
     expect(document.body).not.toHaveTextContent('Failed to fetch allocation rules');
     expect(screen.queryByText(enCA.financeAllocationPage.rules.empty)).not.toBeInTheDocument()
   })
@@ -259,7 +265,7 @@ describe('finance allocation page', () => {
     renderPage(<AllocationPage />)
     fireEvent.change(await screen.findByLabelText(enCA.financeAllocationPage.rules.billingPeriodId), { target: { value: periodId } })
     fireEvent.click(screen.getByRole('button', { name: new RegExp(enCA.financeAllocationPage.rules.simulate) }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Simulation failed')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The service is temporarily unavailable. Try again shortly.')
   })
 })
 
@@ -313,7 +319,7 @@ describe('finance billing page', () => {
   it('shows an error when the body is not an account', async () => {
     stubFetch(() => reply(success({ status: 'active' })))
     renderPage(<BillingPage />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Unexpected API response')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load billing account')
   })
 })
 
@@ -345,7 +351,8 @@ describe('finance exports page', () => {
     stubFetch(() => reply(success({ rows: [] })))
     renderPage(<ExportsPage />)
     fireEvent.click(screen.getByRole('button', { name: enCA.financeExportsPage.generate.generateButton }))
-    expect(await screen.findByText(/Unexpected API response/)).toBeInTheDocument()
+    expect(await screen.findByText(enCA.financeExportsPage.messages.exportFailed)).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('Unexpected API response')
     expect(screen.queryByText(/Exported 0 rows/)).not.toBeInTheDocument()
   })
 })

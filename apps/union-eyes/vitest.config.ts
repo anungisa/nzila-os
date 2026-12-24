@@ -16,18 +16,17 @@ export default defineProject({
     hookTimeout: 60_000,
     // Container and child-process suites run in the union-eyes-heavy project (vitest.heavy.config.ts).
     sequence: { groupOrder: 1 },
+    // Coverage measures the whole served source, not two files. tooling/ci/ue-coverage-baseline.mjs compares the totals of app, lib and db with
+    // the committed coverage-baseline.json and fails when one falls.
     coverage: {
       provider: "v8",
-      include: [
-        "app/api/auth_core/health/route.ts",
-        "app/api/version/route.ts",
-      ],
-      exclude: ["**/*.test.ts", "**/*.test.tsx"],
+      include: ["app/**/*.{ts,tsx}", "lib/**/*.{ts,tsx}", "db/**/*.ts"],
+      exclude: ["**/*.test.{ts,tsx}", "**/__tests__/**", "**/__mocks__/**", "**/*.d.ts"],
+      reporter: ["text-summary", "json-summary", "json"],
+      reportOnFailure: true,
       thresholds: {
-        lines: 99,
-        functions: 99,
-        branches: 99,
-        statements: 99,
+        "app/api/auth_core/health/route.ts": { lines: 99, functions: 99, branches: 99, statements: 99 },
+        "app/api/version/route.ts": { lines: 99, functions: 99, branches: 99, statements: 99 },
       },
     },
     exclude: [...sharedExclude, ...heavyTests, ...censusTests],

@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from "react";
 import { CommitteeManagement } from "@/components/union-structure/CommitteeManagement";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ type Recovery = { attempt: number } & ({ organizationId: string | null } | { err
 
 export function CommitteesPage({ userRole }: { userRole: string }) {
   const tx = useTranslations('screens.committeesPage');
+  const locale = useLocale();
   const { organizationId, organization, userOrganizations, isLoading, error, refreshOrganizations } = useOrganization();
   const [attempt, setAttempt] = useState(0);
   const [recovery, setRecovery] = useState<Recovery | null>(null);
@@ -36,13 +37,13 @@ export function CommitteesPage({ userRole }: { userRole: string }) {
       },
       (failure: unknown) => {
         logger.error("Failed to look up the organization of the signed-in user", failure);
-        if (!cancelled) setRecovery({ attempt, error: reasonOf(failure) });
+        if (!cancelled) setRecovery({ attempt, error: reasonOf(failure, locale) });
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [needsRecovery, attempt]);
+  }, [needsRecovery, attempt, locale]);
 
   const settled = recovery !== null && recovery.attempt === attempt ? recovery : null;
   const resolvedOrganizationId = contextOrganizationId ?? (settled !== null && "organizationId" in settled ? settled.organizationId : null);

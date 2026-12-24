@@ -72,7 +72,7 @@ describe('NegotiationDashboard', () => {
     fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ success: true, data: {}, timestamp: 'now' }) })
     renderDashboard()
 
-    expect(await screen.findByText('Failed to fetch negotiations')).toBeInTheDocument()
+    expect(await screen.findByText('The negotiations could not be loaded.')).toBeInTheDocument()
     expect(screen.queryByText('No negotiations yet')).not.toBeInTheDocument()
   })
 

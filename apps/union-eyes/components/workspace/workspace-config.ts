@@ -62,16 +62,20 @@ export const WORKSPACE_TELEMETRY_PAYLOAD_KEYS = [
 export type WorkspaceTelemetryPayloadKey =
   (typeof WORKSPACE_TELEMETRY_PAYLOAD_KEYS)[number];
 
-/** A single Current State signal. Renders an honest empty state until wired. */
+/**
+ * A single Current State signal. The words of a tab are message keys of the `workspaceNav` catalog, never text. This page reads no source for a signal, so
+ * its empty state says that and nothing about the records: "awaiting data" would be untrue for a union that has some.
+ */
 export interface WorkspaceStateSignal {
-  /** Human label for the signal (e.g. "Open cases"). */
+  /** Message key of what the signal is (`signals.openCases`). */
   label: string;
-  /** Honest empty state shown until a canonical data source is connected. */
+  /** Message key of what is shown while no source is read. */
   emptyState: string;
 }
 
 /** A Deep Work link to an existing legacy route. Stored WITHOUT locale prefix. */
 export interface WorkspaceDeepWorkLink {
+  /** Message key (`links.cases`). */
   label: string;
   /** Route path without locale prefix, e.g. "/dashboard/cases". */
   href: string;
@@ -79,9 +83,9 @@ export interface WorkspaceDeepWorkLink {
 
 export interface WorkspaceTabConfig {
   id: WorkspaceTabId;
-  /** Tab label shown in the tab strip. */
+  /** Message key of the tab label shown in the tab strip. */
   label: string;
-  /** The one operational question this tab answers. */
+  /** Message key of the one operational question this tab answers. */
   question: string;
   /** Current State signals (honest empty states until canonical sources exist). */
   currentState: WorkspaceStateSignal[];
@@ -94,156 +98,156 @@ export interface WorkspaceTabConfig {
 export const WORKSPACE_TABS: readonly WorkspaceTabConfig[] = [
   {
     id: "overview",
-    label: "Overview",
-    question: "How healthy is the union today?",
+    label: "tabs.overview.label",
+    question: "tabs.overview.question",
     currentState: [
-      { label: "Open cases", emptyState: "Awaiting first case data." },
-      { label: "Active grievances", emptyState: "Awaiting first grievance data." },
-      { label: "Outstanding actions", emptyState: "No outstanding actions connected yet." },
-      { label: "Upcoming governance events", emptyState: "No governance events connected yet." },
-      { label: "Continuity alerts", emptyState: "Awaiting continuity assessment." },
-      { label: "Recent document activity", emptyState: "No document activity connected yet." },
+      { label: "signals.openCases", emptyState: "notRead" },
+      { label: "signals.activeGrievances", emptyState: "notRead" },
+      { label: "signals.outstandingActions", emptyState: "notRead" },
+      { label: "signals.upcomingGovernanceEvents", emptyState: "notRead" },
+      { label: "signals.continuityAlerts", emptyState: "notRead" },
+      { label: "signals.recentDocumentActivity", emptyState: "notRead" },
     ],
     requiredActions: {
-      emptyState: "No cross-surface attention items connected yet.",
+      emptyState: "actionsNotRead",
     },
     // Overview invariant: Overview SUMMARIZES every tab but does not own any
     // deep workflow directly. Each link below points at a route already owned
     // by another tab (Cases→Case Operations, Members→Members,
     // Continuity→Continuity, Governance→Governance, Documents→Documents).
     deepWork: [
-      { label: "Cases", href: "/dashboard/cases" },
-      { label: "Members", href: "/dashboard/members" },
-      { label: "Continuity", href: "/organizational-continuity-risk" },
-      { label: "Governance", href: "/dashboard/governance" },
-      { label: "Documents", href: "/dashboard/documents" },
+      { label: "links.cases", href: "/dashboard/cases" },
+      { label: "links.members", href: "/dashboard/members" },
+      { label: "links.continuity", href: "/organizational-continuity-risk" },
+      { label: "links.governance", href: "/dashboard/governance" },
+      { label: "links.documents", href: "/dashboard/documents" },
     ],
   },
   {
     id: "case-operations",
-    label: "Case Operations",
-    question: "What representation work requires attention?",
+    label: "tabs.case-operations.label",
+    question: "tabs.case-operations.question",
     currentState: [
-      { label: "Open cases", emptyState: "Awaiting first case data." },
-      { label: "Active grievances", emptyState: "Awaiting first grievance data." },
-      { label: "Investigations", emptyState: "No investigations connected yet." },
-      { label: "Appeals", emptyState: "No appeals connected yet." },
+      { label: "signals.openCases", emptyState: "notRead" },
+      { label: "signals.activeGrievances", emptyState: "notRead" },
+      { label: "signals.investigations", emptyState: "notRead" },
+      { label: "signals.appeals", emptyState: "notRead" },
     ],
     requiredActions: {
-      emptyState: "No representation work flagged for attention yet.",
+      emptyState: "actionsNotRead",
     },
     deepWork: [
-      { label: "Cases", href: "/dashboard/cases" },
-      { label: "Claims", href: "/dashboard/claims" },
-      { label: "Grievances", href: "/dashboard/grievances" },
-      { label: "Intake Queue", href: "/dashboard/inbox?type=intake" },
-      { label: "Priorities", href: "/dashboard/priorities" },
+      { label: "links.cases", href: "/dashboard/cases" },
+      { label: "links.claims", href: "/dashboard/claims" },
+      { label: "links.grievances", href: "/dashboard/grievances" },
+      { label: "links.intakeQueue", href: "/dashboard/inbox?type=intake" },
+      { label: "links.priorities", href: "/dashboard/priorities" },
     ],
   },
   {
     id: "members",
-    label: "Members",
-    question: "What is the state of member service and representation?",
+    label: "tabs.members.label",
+    question: "tabs.members.question",
     currentState: [
-      { label: "Member roster", emptyState: "No member roster connected yet." },
-      { label: "Representation status", emptyState: "Awaiting representation data." },
-      { label: "Member service requests", emptyState: "No member service requests connected yet." },
+      { label: "signals.memberRoster", emptyState: "notRead" },
+      { label: "signals.representationStatus", emptyState: "notRead" },
+      { label: "signals.memberServiceRequests", emptyState: "notRead" },
     ],
     requiredActions: {
-      emptyState: "No member service items flagged for attention yet.",
+      emptyState: "actionsNotRead",
     },
     deepWork: [
-      { label: "Members roster", href: "/dashboard/members" },
-      { label: "Stewards", href: "/dashboard/stewards" },
-      { label: "Member requests (Inbox)", href: "/dashboard/inbox" },
+      { label: "links.membersRoster", href: "/dashboard/members" },
+      { label: "links.stewards", href: "/dashboard/stewards" },
+      { label: "links.inbox", href: "/dashboard/inbox" },
     ],
   },
   {
     id: "governance",
-    label: "Governance",
-    question: "Can leadership explain and defend institutional decisions?",
+    label: "tabs.governance.label",
+    question: "tabs.governance.question",
     currentState: [
-      { label: "Policies", emptyState: "No policies connected yet." },
-      { label: "Meetings & resolutions", emptyState: "No governance records connected yet." },
-      { label: "Compliance posture", emptyState: "Awaiting compliance data." },
-      { label: "Decision records", emptyState: "No decision records connected yet." },
+      { label: "signals.policies", emptyState: "notRead" },
+      { label: "signals.meetingsResolutions", emptyState: "notRead" },
+      { label: "signals.compliancePosture", emptyState: "notRead" },
+      { label: "signals.decisionRecords", emptyState: "notRead" },
     ],
     requiredActions: {
-      emptyState: "No governance items flagged for attention yet.",
+      emptyState: "actionsNotRead",
     },
     deepWork: [
-      { label: "Governance", href: "/dashboard/governance" },
-      { label: "Governance Center", href: "/dashboard/governance-center" },
-      { label: "Compliance", href: "/dashboard/compliance" },
-      { label: "Audits & Evidence", href: "/dashboard/audits" },
-      { label: "Committees", href: "/dashboard/committees" },
-      { label: "Elections", href: "/dashboard/elections" },
+      { label: "links.governance", href: "/dashboard/governance" },
+      { label: "links.governanceCenter", href: "/dashboard/governance-center" },
+      { label: "links.compliance", href: "/dashboard/compliance" },
+      { label: "links.audits", href: "/dashboard/audits" },
+      { label: "links.committees", href: "/dashboard/committees" },
+      { label: "links.elections", href: "/dashboard/elections" },
     ],
   },
   {
     id: "continuity",
-    label: "Continuity",
-    question: "Where is organizational continuity at risk?",
+    label: "tabs.continuity.label",
+    question: "tabs.continuity.question",
     currentState: [
-      { label: "Continuity risk profile", emptyState: "Awaiting continuity assessment." },
-      { label: "Officer transitions", emptyState: "No officer transitions connected yet." },
-      { label: "Institutional memory capture", emptyState: "No knowledge capture connected yet." },
-      { label: "Recommendations", emptyState: "No continuity recommendations connected yet." },
+      { label: "signals.continuityRiskProfile", emptyState: "notRead" },
+      { label: "signals.officerTransitions", emptyState: "notRead" },
+      { label: "signals.institutionalMemoryCapture", emptyState: "notRead" },
+      { label: "signals.recommendations", emptyState: "notRead" },
     ],
     requiredActions: {
-      emptyState: "No continuity risks flagged for attention yet.",
+      emptyState: "actionsNotRead",
     },
     deepWork: [
-      { label: "OCRA — Organizational Continuity Risk", href: "/organizational-continuity-risk" },
-      { label: "OCI — Institutional Continuity Risk", href: "/institutional-continuity-risk" },
-      { label: "Continuity Assessment", href: "/continuity-assessment/start" },
-      { label: "Continuity Intelligence", href: "/dashboard/continuity-intelligence" },
-      { label: "Continuity Planning", href: "/dashboard/continuity-planning" },
-      { label: "Institutional Memory", href: "/dashboard/institutional-memory" },
-      { label: "Knowledge Transfer", href: "/dashboard/knowledge-transfer" },
-      { label: "Leadership Continuity", href: "/dashboard/leadership" },
-      { label: "Governance Recommendations", href: "/dashboard/governance-recommendations" },
+      { label: "links.organizationalContinuityRisk", href: "/organizational-continuity-risk" },
+      { label: "links.institutionalContinuityRisk", href: "/institutional-continuity-risk" },
+      { label: "links.continuityAssessment", href: "/continuity-assessment/start" },
+      { label: "links.continuityIntelligence", href: "/dashboard/continuity-intelligence" },
+      { label: "links.continuityPlanning", href: "/dashboard/continuity-planning" },
+      { label: "links.institutionalMemory", href: "/dashboard/institutional-memory" },
+      { label: "links.knowledgeTransfer", href: "/dashboard/knowledge-transfer" },
+      { label: "links.leadership", href: "/dashboard/leadership" },
+      { label: "links.governanceRecommendations", href: "/dashboard/governance-recommendations" },
     ],
   },
   {
     id: "financial",
-    label: "Financial",
-    question: "What financial obligations and signals require attention?",
+    label: "tabs.financial.label",
+    question: "tabs.financial.question",
     currentState: [
-      { label: "Dues status", emptyState: "Awaiting dues data." },
-      { label: "Revenue & budgets", emptyState: "No financial data connected yet." },
-      { label: "Forecasts", emptyState: "No forecasts connected yet." },
-      { label: "Payment status", emptyState: "No payment data connected yet." },
+      { label: "signals.duesStatus", emptyState: "notRead" },
+      { label: "signals.revenueBudgets", emptyState: "notRead" },
+      { label: "signals.forecasts", emptyState: "notRead" },
+      { label: "signals.paymentStatus", emptyState: "notRead" },
     ],
     requiredActions: {
-      emptyState: "No financial obligations flagged for attention yet.",
+      emptyState: "actionsNotRead",
     },
     deepWork: [
-      { label: "Dues", href: "/dashboard/dues" },
-      { label: "Finance", href: "/dashboard/finance" },
-      { label: "Financial", href: "/dashboard/financial" },
-      { label: "Strike Fund", href: "/dashboard/strike-fund" },
-      { label: "Pension", href: "/dashboard/pension" },
+      { label: "links.dues", href: "/dashboard/dues" },
+      { label: "links.finance", href: "/dashboard/finance" },
+      { label: "links.financial", href: "/dashboard/financial" },
+      { label: "links.strikeFund", href: "/dashboard/strike-fund" },
+      { label: "links.pension", href: "/dashboard/pension" },
     ],
   },
   {
     id: "documents",
-    label: "Documents",
-    question: "Can critical organizational information be located and trusted?",
+    label: "tabs.documents.label",
+    question: "tabs.documents.question",
     currentState: [
-      { label: "Document repository", emptyState: "No documents connected yet." },
-      { label: "Collective agreements", emptyState: "No agreements connected yet." },
-      { label: "Templates & retention", emptyState: "No templates connected yet." },
-      { label: "Evidence files", emptyState: "No evidence files connected yet." },
+      { label: "signals.documentRepository", emptyState: "notRead" },
+      { label: "signals.collectiveAgreements", emptyState: "notRead" },
+      { label: "signals.templatesRetention", emptyState: "notRead" },
+      { label: "signals.evidenceFiles", emptyState: "notRead" },
     ],
     requiredActions: {
-      emptyState: "No document items flagged for attention yet.",
+      emptyState: "actionsNotRead",
     },
     deepWork: [
-      { label: "Documents", href: "/dashboard/documents" },
-      { label: "Clause Library", href: "/dashboard/clause-library" },
-      { label: "Knowledge Base", href: "/dashboard/knowledge-base" },
-      { label: "Precedents", href: "/dashboard/precedents" },
+      { label: "links.documents", href: "/dashboard/documents" },
+      { label: "links.clauseLibrary", href: "/dashboard/clause-library" },
+      { label: "links.knowledgeBase", href: "/dashboard/knowledge-base" },
+      { label: "links.precedents", href: "/dashboard/precedents" },
     ],
   },
 ] as const;

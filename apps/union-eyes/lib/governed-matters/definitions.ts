@@ -19,9 +19,29 @@ const instant = z.string().refine((v) => !Number.isNaN(new Date(v).getTime()), '
 const member = z.string().trim().min(1).max(255)
 const DAY_MS = 86_400_000
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS)
-const needs = (ctx: ActContext, name: string): number | string =>
-  typeof ctx.parameters[name] === 'number' ? ctx.parameters[name] : `the organization has not adopted ${name}`
+const needs = (ctx: ActContext, name: string): number | Words =>
+  typeof ctx.parameters[name] === 'number' ? ctx.parameters[name] : [`the organization has not adopted ${name}`, `l’organisation n’a pas adopté ${name}`]
 const recorded = (ctx: ActContext, act: string) => ctx.history.filter((h) => h.act === act)
+const lastIndex = (ctx: ActContext, act: string) => ctx.history.map((h) => h.act).lastIndexOf(act)
+/** A step that depends on how the earlier one was DECIDED, not merely that it was: the newest decision must be the favourable one. */
+const onlyAfter = (act: string, outcome: string, refusal: Words) => (ctx: ActContext): Words | null =>
+  recorded(ctx, act).at(-1)?.payload.outcome === outcome ? null : refusal
+/** The appeal still waiting for its decision, if any. */
+const openAppeal = (ctx: ActContext) => (lastIndex(ctx, 'appealed') > lastIndex(ctx, 'appeal_decided') ? recorded(ctx, 'appealed').at(-1)! : null)
+/** One decision per opening: after it, the way to change the result is an appeal, or a decision to reopen. */
+const decidedOnce = (ctx: ActContext): Words | null =>
+  lastIndex(ctx, 'decided') > lastIndex(ctx, 'reopened') ? ['this matter is already decided: appeal the decision or reopen the matter', 'ce dossier est déjà tranché : portez la décision en appel ou rouvrez le dossier'] : null
+const noOpenAppeal = (ctx: ActContext): Words | null => (openAppeal(ctx) ? ['an appeal is still waiting for its decision', 'un appel est toujours en attente de décision'] : null)
+export const isTimeZone = (value: string) => {
+  try {
+    return Boolean(new Intl.DateTimeFormat('en-CA', { timeZone: value }))
+  } catch {
+    return false
+  }
+}
+
+/** A refusal in English and in French: what failed, as the person recording the act reads it. */
+export type Words = readonly [en: string, fr: string]
 
 export interface ActDefinition {
   payload: z.ZodTypeAny
@@ -35,7 +55,7 @@ export interface ActDefinition {
   /** Only a designated handler (party role) may record it. */
   handlerOnly?: boolean
   /** A type-specific rule over the history, the opening and the organization's adopted parameters; a refusal names what failed. */
-  check?: (ctx: ActContext) => string | null
+  check?: (ctx: ActContext) => Words | null
 }
 
 export interface ActContext {
@@ -62,8 +82,8 @@ export interface MatterTypeDefinition {
   acts: Readonly<Record<string, ActDefinition>>
 }
 
-function termEnded(ctx: ActContext): string | null {
-  return ctx.now.toISOString().slice(0, 10) > String(ctx.opening.termEndsDay) ? 'the committee term has ended: its powers ended with it' : null
+function termEnded(ctx: ActContext): Words | null {
+  return ctx.now.toISOString().slice(0, 10) > String(ctx.opening.termEndsDay) ? ['the committee term has ended: its powers ended with it', 'le mandat du comité est terminé : ses pouvoirs ont pris fin avec lui'] : null
 }
 function resultAt(ctx: ActContext): number {
   const entry = [...ctx.history].reverse().find((h) => h.act === 'result_recorded')
@@ -83,16 +103,34 @@ const TYPES: MatterTypeDefinition[] = [
     label: { en: 'Jurisdiction dispute', fr: 'Conflit de compétence' },
     openerRole: 'handler',
     subjectRequired: false,
+    // Those who decided a dispute never hear its appeal.
+    separatedDecisions: [['decided', 'appeal_decided']],
     opening: z.object({ claimantComponentRef: ref, respondentComponentRef: ref, summary: text }).strict(),
     acts: {
-      decided: decided([], z.enum(['claimant', 'respondent', 'shared', 'dismissed'])),
-      appealed: { payload: z.object({ forum: z.enum(['board', 'convention']), grounds: text }).strict(), after: ['decided', 'appeal_decided'] },
+      decided: { ...decided([], z.enum(['claimant', 'respondent', 'shared', 'dismissed'])), check: decidedOnce },
+      appealed: {
+        payload: z.object({ forum: z.enum(['board', 'convention']), grounds: text }).strict(),
+        after: ['decided'],
+        // The board hears the first appeal and convention the second; convention's decision is final.
+        check: (ctx) => {
+          if (openAppeal(ctx)) return noOpenAppeal(ctx)
+          const heard = ctx.history.slice(lastIndex(ctx, 'decided')).filter((h) => h.act === 'appeal_decided').map((h) => h.payload.forum)
+          if (heard.includes('convention')) return ['convention has decided this dispute: its decision is final', 'le congrès a tranché ce conflit : sa décision est définitive']
+          if (ctx.payload.forum === 'convention') return heard.includes('board') ? null : ['the board hears an appeal before convention does', 'le conseil entend un appel avant le congrès']
+          return heard.includes('board') ? ['the board has already decided this appeal: the next appeal goes to convention', 'le conseil a déjà tranché cet appel : le prochain appel est porté au congrès'] : null
+        },
+      },
       appeal_decided: {
         payload: z.object({ forum: z.enum(['board', 'convention']), outcome: z.enum(['upheld', 'varied', 'overturned']), reasons: text }).strict(),
         after: ['appealed'],
         decision: true,
+        check: (ctx) => {
+          const appeal = openAppeal(ctx)
+          if (!appeal) return ['no appeal is waiting for a decision', 'aucun appel n’est en attente de décision']
+          return appeal.payload.forum === ctx.payload.forum ? null : ['the forum the appeal was made to decides it', 'l’instance saisie de l’appel est celle qui le tranche']
+        },
       },
-      closed: { payload: z.object({ finalDisposition: text }).strict(), after: ['decided'], terminal: true },
+      closed: { payload: z.object({ finalDisposition: text }).strict(), after: ['decided'], terminal: true, check: noOpenAppeal },
     },
   },
   {
@@ -105,10 +143,13 @@ const TYPES: MatterTypeDefinition[] = [
     acts: {
       hearing_scheduled: { payload: z.object({ hearingDay: day, bodyRef: ref }).strict() },
       hearing_held: { payload: z.object({ summary: text }).strict(), after: ['hearing_scheduled'], evidenceRequired: true },
-      decided: decided(['hearing_held'], z.enum(['dismissed', 'reprimand', 'suspension', 'expulsion', 'other'])),
-      appealed: { payload: z.object({ grounds: text }).strict(), after: ['decided'] },
-      appeal_decided: decided(['appealed'], z.enum(['upheld', 'varied', 'overturned'])),
-      closed: { payload: z.object({ finalDisposition: text }).strict(), after: ['decided'], terminal: true },
+      decided: { ...decided(['hearing_held'], z.enum(['dismissed', 'reprimand', 'suspension', 'expulsion', 'other'])), check: decidedOnce },
+      appealed: { payload: z.object({ grounds: text }).strict(), after: ['decided'], check: noOpenAppeal },
+      appeal_decided: {
+        ...decided(['appealed'], z.enum(['upheld', 'varied', 'overturned'])),
+        check: (ctx) => (openAppeal(ctx) ? null : ['no appeal is waiting for a decision', 'aucun appel n’est en attente de décision']),
+      },
+      closed: { payload: z.object({ finalDisposition: text }).strict(), after: ['decided'], terminal: true, check: noOpenAppeal },
     },
   },
   {
@@ -138,12 +179,19 @@ const TYPES: MatterTypeDefinition[] = [
       consultation_recorded: { payload: z.object({ summary: text }).strict(), after: ['constituency_recorded'], evidenceRequired: true },
       negotiation_recorded: { payload: z.object({ summary: text, draftVersionRef: ref }).strict(), after: ['consultation_recorded'] },
       national_review_decided: decided(['negotiation_recorded'], z.enum(['endorsed', 'returned'])),
-      ratification_received: { payload: z.object({ receivedDay: day }).strict(), after: ['national_review_decided'], evidenceRequired: true },
+      ratification_received: {
+        payload: z.object({ receivedDay: day }).strict(),
+        after: ['national_review_decided'],
+        evidenceRequired: true,
+        check: onlyAfter('national_review_decided', 'endorsed', ['the national review returned this agreement: it must be endorsed first', 'l’examen national a renvoyé cette entente : elle doit d’abord être approuvée']),
+      },
       version_effective: {
         payload: z.object({ agreementVersionRef: ref, effectiveDay: day }).strict(),
         after: ['ratification_received'],
         decision: true,
         terminal: true,
+        check: (ctx) => lastIndex(ctx, 'ratification_received') > lastIndex(ctx, 'national_review_decided')
+          ? null : ['the newest national review has no ratification receipt', 'le plus récent examen national n’a pas d’accusé de ratification'],
       },
     },
   },
@@ -271,7 +319,19 @@ const TYPES: MatterTypeDefinition[] = [
       consultation_recorded: { payload: z.object({ summary: text }).strict(), after: ['exhaustion_recorded'] },
       release_consented: { payload: z.object({ releasedMaterialRef: ref }).strict(), after: ['consultation_recorded'], evidenceRequired: true },
       referred: decided(['release_consented'], z.enum(['referred', 'not_referred'])),
-      receipt_recorded: { payload: z.object({ receivedDay: day }).strict(), after: ['referred'], evidenceRequired: true, terminal: true },
+      receipt_recorded: {
+        payload: z.object({ receivedDay: day }).strict(),
+        after: ['referred'],
+        evidenceRequired: true,
+        terminal: true,
+        check: onlyAfter('referred', 'referred', ['the matter was not referred: there is nothing for the parent to receive', 'le dossier n’a pas été renvoyé : l’organisation affiliée n’a rien à recevoir']),
+      },
+      closed: {
+        payload: none,
+        after: ['referred'],
+        terminal: true,
+        check: onlyAfter('referred', 'not_referred', ['a referral that was made ends with the parent’s receipt', 'un renvoi effectué se termine par l’accusé de réception de l’organisation affiliée']),
+      },
     },
   },
   {
@@ -283,8 +343,25 @@ const TYPES: MatterTypeDefinition[] = [
     opening: z.object({ parentRef: ref, caseRef: ref, scope: text }).strict(),
     acts: {
       exception_decided: decided([], z.enum(['approved', 'refused'])),
-      grant_recorded: { payload: z.object({ externalGrantRef: ref, expiresDay: day }).strict(), after: ['exception_decided'], evidenceRequired: true },
-      receipt_recorded: { payload: z.object({ receivedDay: day }).strict(), after: ['grant_recorded'], evidenceRequired: true, terminal: true },
+      grant_recorded: {
+        payload: z.object({ externalGrantRef: ref, expiresDay: day }).strict(),
+        after: ['exception_decided'],
+        evidenceRequired: true,
+        check: onlyAfter('exception_decided', 'approved', ['the exception was refused: no access is granted under it', 'l’exception a été refusée : elle n’ouvre aucun accès']),
+      },
+      receipt_recorded: {
+        payload: z.object({ receivedDay: day }).strict(),
+        after: ['grant_recorded'],
+        evidenceRequired: true,
+        terminal: true,
+        check: (ctx) => lastIndex(ctx, 'grant_recorded') > lastIndex(ctx, 'exception_decided') ? null : ['the newest decision has no grant', 'la plus récente décision n’a donné lieu à aucun octroi'],
+      },
+      closed: {
+        payload: none,
+        after: ['exception_decided'],
+        terminal: true,
+        check: onlyAfter('exception_decided', 'refused', ['an approved exception ends with the parent’s receipt', 'une exception approuvée se termine par l’accusé de réception de l’organisation affiliée']),
+      },
     },
   },
   {
@@ -299,18 +376,18 @@ const TYPES: MatterTypeDefinition[] = [
         payload: z.object({ present: count }).strict(),
         check: (ctx) => {
           const notice = needs(ctx, 'noticeDays')
-          if (typeof notice === 'string') return notice
-          if (daysBetween(String(ctx.opening.noticeGivenDay), String(ctx.opening.meetingDay)) < notice) return `notice was given less than ${notice} days before the meeting`
+          if (typeof notice !== 'number') return notice
+          if (daysBetween(String(ctx.opening.noticeGivenDay), String(ctx.opening.meetingDay)) < notice) return [`notice was given less than ${notice} days before the meeting`, `l’avis a été donné moins de ${notice} jours avant l’assemblée`]
           const quorum = needs(ctx, 'quorum')
-          if (typeof quorum === 'string') return quorum
-          return Number(ctx.payload.present) >= quorum ? null : `quorum of ${quorum} not present`
+          if (typeof quorum !== 'number') return quorum
+          return Number(ctx.payload.present) >= quorum ? null : [`quorum of ${quorum} not present`, `le quorum de ${quorum} n’est pas atteint`]
         },
       },
       motion_recorded: {
         payload: z.object({ agendaItem: ref, motion: text, outcome: z.enum(['carried', 'defeated', 'tabled']) }).strict(),
         after: ['quorum_recorded'],
         check: (ctx) => ctx.opening.meetingKind === 'special' && !(ctx.opening.agendaItems as string[]).includes(String(ctx.payload.agendaItem))
-          ? 'a special meeting is confined to its declared agenda' : null,
+          ? ['a special meeting is confined to its declared agenda', 'une assemblée extraordinaire se limite à son ordre du jour déclaré'] : null,
       },
       closed: { payload: z.object({ summary: text }).strict(), after: ['quorum_recorded'], evidenceRequired: true, terminal: true },
     },
@@ -328,17 +405,17 @@ const TYPES: MatterTypeDefinition[] = [
         payload: z.object({ delegateUserId: member, seat: z.enum(['delegate', 'alternate']), eligibilitySessionId: z.string().uuid() }).strict(),
         evidenceRequired: true,
         check: (ctx) => recorded(ctx, 'delegate_credentialed').some((h) => h.payload.delegateUserId === ctx.payload.delegateUserId)
-          ? 'this member is already credentialed' : null,
+          ? ['this member is already credentialed', 'ce membre est déjà accrédité'] : null,
       },
       committee_formed: { payload: z.object({ committee: ref, members: z.array(ref).min(1).max(50) }).strict() },
       resolution_submitted: {
         payload: z.object({ resolutionRef: ref, submittedDay: day, submittedByUserId: member, text }).strict(),
         check: (ctx) => {
           const deadline = needs(ctx, 'resolutionDeadlineDays')
-          if (typeof deadline === 'string') return deadline
-          if (daysBetween(String(ctx.payload.submittedDay), String(ctx.opening.conventionDay)) < deadline) return `resolutions close ${deadline} days before the convention`
+          if (typeof deadline !== 'number') return deadline
+          if (daysBetween(String(ctx.payload.submittedDay), String(ctx.opening.conventionDay)) < deadline) return [`resolutions close ${deadline} days before the convention`, `le dépôt des résolutions prend fin ${deadline} jours avant le congrès`]
           return recorded(ctx, 'delegate_credentialed').some((h) => h.payload.delegateUserId === ctx.payload.submittedByUserId)
-            ? null : 'only a credentialed delegate submits a resolution'
+            ? null : ['only a credentialed delegate submits a resolution', 'seule une personne déléguée accréditée présente une résolution']
         },
       },
       quorum_recorded: {
@@ -346,10 +423,10 @@ const TYPES: MatterTypeDefinition[] = [
         after: ['delegate_credentialed'],
         check: (ctx) => {
           const credentialed = recorded(ctx, 'delegate_credentialed').filter((h) => h.payload.seat === 'delegate').length
-          if (Number(ctx.payload.present) > credentialed) return 'more delegates present than credentialed'
+          if (Number(ctx.payload.present) > credentialed) return ['more delegates present than credentialed', 'plus de personnes déléguées présentes que d’accréditées']
           const quorum = needs(ctx, 'quorum')
-          if (typeof quorum === 'string') return quorum
-          return Number(ctx.payload.present) >= quorum ? null : `quorum of ${quorum} delegates not present`
+          if (typeof quorum !== 'number') return quorum
+          return Number(ctx.payload.present) >= quorum ? null : [`quorum of ${quorum} delegates not present`, `le quorum de ${quorum} personnes déléguées n’est pas atteint`]
         },
       },
       resolution_decided: {
@@ -357,7 +434,7 @@ const TYPES: MatterTypeDefinition[] = [
         after: ['quorum_recorded'],
         decision: true,
         check: (ctx) => recorded(ctx, 'resolution_submitted').some((h) => h.payload.resolutionRef === ctx.payload.resolutionRef)
-          ? null : 'no such resolution was submitted',
+          ? null : ['no such resolution was submitted', 'aucune résolution portant cette référence n’a été présentée'],
       },
       closed: { payload: z.object({ summary: text }).strict(), after: ['quorum_recorded'], evidenceRequired: true, terminal: true },
     },
@@ -375,7 +452,8 @@ const TYPES: MatterTypeDefinition[] = [
         payload: z.object({ officeHolderUserId: member, takenDay: day }).strict(),
         after: ['approved'],
         evidenceRequired: true,
-        check: (ctx) => ctx.opening.recordKind === 'oath_of_office' ? null : 'only an oath-of-office record carries an oath',
+        check: (ctx) => ctx.opening.recordKind !== 'oath_of_office' ? ['only an oath-of-office record carries an oath', 'seul un dossier de serment d’entrée en fonction comporte un serment']
+          : onlyAfter('approved', 'approved', ['the record was rejected: no oath is taken under it', 'le dossier a été rejeté : aucun serment n’est prêté en vertu de celui-ci'])(ctx),
       },
       closed: { payload: none, after: ['approved'], terminal: true },
     },
@@ -395,7 +473,8 @@ const TYPES: MatterTypeDefinition[] = [
       },
       member_appointed: { payload: z.object({ memberUserId: member }).strict(), check: (ctx) => termEnded(ctx) },
       power_delegated: {
-        // A committee confers kernel authority only through an explicit delegation, referenced here.
+        // A committee confers kernel authority only through an explicit delegation. The store verifies the one named here: live,
+        // accepted by a member of this committee, carrying these powers, and ending no later than the committee's term.
         payload: z.object({ delegationRef: z.string().uuid(), powers: z.array(ref).min(1).max(20) }).strict(),
         after: ['chair_appointed'],
         evidenceRequired: true,
@@ -411,12 +490,12 @@ const TYPES: MatterTypeDefinition[] = [
     label: { en: 'Election conduct', fr: 'Déroulement d’une élection' },
     openerRole: 'handler',
     subjectRequired: false,
-    opening: z.object({ office: ref, method: z.enum(['electronic', 'paper']), timeZone: ref, windowOpensAt: instant, windowClosesAt: instant }).strict()
+    opening: z.object({ office: ref, method: z.enum(['electronic', 'paper']), timeZone: ref.refine(isTimeZone, 'must be a recognized time zone, such as America/Toronto'), windowOpensAt: instant, windowClosesAt: instant }).strict()
       .refine((v) => Date.parse(v.windowClosesAt) > Date.parse(v.windowOpensAt), 'the voting window must close after it opens'),
     acts: {
       nomination_recorded: {
         payload: z.object({ nomineeUserId: member, nominatorRef: ref }).strict(),
-        check: (ctx) => recorded(ctx, 'nomination_recorded').some((h) => h.payload.nomineeUserId === ctx.payload.nomineeUserId) ? 'already nominated' : null,
+        check: (ctx) => recorded(ctx, 'nomination_recorded').some((h) => h.payload.nomineeUserId === ctx.payload.nomineeUserId) ? ['already nominated', 'cette personne est déjà candidate'] : null,
       },
       acclamation_declared: {
         payload: z.object({ electedUserId: member, reasons: text }).strict(),
@@ -425,7 +504,7 @@ const TYPES: MatterTypeDefinition[] = [
         terminal: true,
         check: (ctx) => {
           const nominees = recorded(ctx, 'nomination_recorded').map((h) => h.payload.nomineeUserId)
-          return nominees.length === 1 && nominees[0] === ctx.payload.electedUserId ? null : 'acclamation needs exactly one nominee'
+          return nominees.length === 1 && nominees[0] === ctx.payload.electedUserId ? null : ['acclamation needs exactly one nominee', 'l’acclamation exige une seule personne candidate']
         },
       },
       paper_count_recorded: {
@@ -433,9 +512,9 @@ const TYPES: MatterTypeDefinition[] = [
         after: ['nomination_recorded'],
         evidenceRequired: true,
         check: (ctx) => {
-          if (ctx.opening.method !== 'paper') return 'an electronic election takes no paper count: methods are never mixed'
+          if (ctx.opening.method !== 'paper') return ['an electronic election takes no paper count: methods are never mixed', 'une élection électronique ne comporte aucun dépouillement papier : les méthodes ne sont jamais combinées']
           const at = Date.parse(String(ctx.payload.countedAt))
-          return at < Date.parse(String(ctx.opening.windowClosesAt)) ? 'ballots are counted only after the voting window closes' : null
+          return at < Date.parse(String(ctx.opening.windowClosesAt)) ? ['ballots are counted only after the voting window closes', 'les bulletins ne sont dépouillés qu’après la clôture du scrutin'] : null
         },
       },
       result_recorded: {
@@ -443,8 +522,8 @@ const TYPES: MatterTypeDefinition[] = [
         after: ['nomination_recorded'],
         decision: true,
         check: (ctx) => {
-          if (ctx.now.getTime() < Date.parse(String(ctx.opening.windowClosesAt))) return 'the result is recorded only after the voting window closes'
-          return recorded(ctx, 'nomination_recorded').some((h) => h.payload.nomineeUserId === ctx.payload.electedUserId) ? null : 'the elected person was not nominated'
+          if (ctx.now.getTime() < Date.parse(String(ctx.opening.windowClosesAt))) return ['the result is recorded only after the voting window closes', 'le résultat n’est consigné qu’après la clôture du scrutin']
+          return recorded(ctx, 'nomination_recorded').some((h) => h.payload.nomineeUserId === ctx.payload.electedUserId) ? null : ['the elected person was not nominated', 'la personne élue n’avait pas été mise en candidature']
         },
       },
       appeal_recorded: {
@@ -452,8 +531,8 @@ const TYPES: MatterTypeDefinition[] = [
         after: ['result_recorded'],
         check: (ctx) => {
           const window = needs(ctx, 'appealDays')
-          if (typeof window === 'string') return window
-          return ctx.history.some((h) => h.act === 'result_recorded') && ctx.now.getTime() - resultAt(ctx) <= window * DAY_MS ? null : 'the appeal window has closed'
+          if (typeof window !== 'number') return window
+          return ctx.history.some((h) => h.act === 'result_recorded') && ctx.now.getTime() - resultAt(ctx) <= window * DAY_MS ? null : ['the appeal window has closed', 'le délai d’appel est expiré']
         },
       },
       closed: { payload: none, after: ['result_recorded', 'acclamation_declared'], terminal: true },
@@ -471,15 +550,16 @@ const TYPES: MatterTypeDefinition[] = [
       nomination_recorded: {
         payload: z.object({ nomineeUserId: member, nominatorRef: ref }).strict(),
         after: ['vacancy_declared'],
-        check: (ctx) => recorded(ctx, 'vacancy_declared').some((h) => h.payload.outcome === 'declared') ? null : 'the vacancy was not declared',
+        check: onlyAfter('vacancy_declared', 'declared', ['the vacancy was not declared', 'la vacance n’a pas été déclarée']),
       },
       successor_installed: {
-        // The succession itself is the kernel's office succession; this records its reference.
-        payload: z.object({ successorUserId: member, successionRef: ref }).strict(),
+        // The succession itself is the kernel's office succession. The store verifies that the mandate named here is the
+        // successor's own accepted office, issued after the vacancy was declared.
+        payload: z.object({ successorUserId: member, successionRef: z.string().uuid() }).strict(),
         after: ['nomination_recorded'],
         evidenceRequired: true,
         terminal: true,
-        check: (ctx) => recorded(ctx, 'nomination_recorded').some((h) => h.payload.nomineeUserId === ctx.payload.successorUserId) ? null : 'the successor was not nominated',
+        check: (ctx) => recorded(ctx, 'nomination_recorded').some((h) => h.payload.nomineeUserId === ctx.payload.successorUserId) ? null : ['the successor was not nominated', 'la personne successeure n’avait pas été mise en candidature'],
       },
     },
   },
@@ -493,20 +573,20 @@ const TYPES: MatterTypeDefinition[] = [
     openerRole: 'handler',
     subjectRequired: false,
     separatedDecisions: [['board_decided', 'executive_decided']],
-    opening: z.object({ responsibility: z.enum(['board', 'national_executive', 'equity_grant_review']), summary: text, equityGrantRef: ref.nullable() }).strict()
+    opening: z.object({ responsibility: z.enum(['board', 'national_executive', 'equity_grant_review']), summary: text, equityGrantRef: z.string().uuid().nullable() }).strict()
       .refine((o) => (o.responsibility === 'equity_grant_review') === (o.equityGrantRef !== null), 'an equity grant review names the grant, and only it does'),
     acts: {
       board_decided: {
         ...decided([], z.enum(['adopted', 'rejected', 'grant_continued', 'grant_revoked'])),
         check: (ctx) => {
-          if (ctx.opening.responsibility === 'national_executive') return 'a national-executive responsibility is not decided by the board'
+          if (ctx.opening.responsibility === 'national_executive') return ['a national-executive responsibility is not decided by the board', 'une responsabilité de l’exécutif national n’est pas tranchée par le conseil']
           const grantOutcome = ['grant_continued', 'grant_revoked'].includes(String(ctx.payload.outcome))
-          return grantOutcome === (ctx.opening.responsibility === 'equity_grant_review') ? null : 'the outcome does not fit this responsibility'
+          return grantOutcome === (ctx.opening.responsibility === 'equity_grant_review') ? null : ['the outcome does not fit this responsibility', 'le résultat ne correspond pas à cette responsabilité']
         },
       },
       executive_decided: {
         ...decided([], z.enum(['adopted', 'rejected'])),
-        check: (ctx) => ctx.opening.responsibility === 'national_executive' ? null : 'a board responsibility is not decided by the national executive',
+        check: (ctx) => ctx.opening.responsibility === 'national_executive' ? null : ['a board responsibility is not decided by the national executive', 'une responsabilité du conseil n’est pas tranchée par l’exécutif national'],
       },
       closed: { payload: none, after: ['board_decided', 'executive_decided'], terminal: true },
     },
@@ -526,7 +606,7 @@ const TYPES: MatterTypeDefinition[] = [
       offices_suspended: {
         payload: z.object({ officeMandateIds: z.array(z.string().uuid()).min(1).max(20), reasons: text }).strict(),
         decision: true,
-        check: (ctx) => recorded(ctx, 'offices_suspended').length ? 'the offices are already suspended' : null,
+        check: (ctx) => recorded(ctx, 'offices_suspended').length ? ['the offices are already suspended', 'les fonctions sont déjà suspendues'] : null,
       },
       reinstated: {
         payload: z.object({ reasons: text }).strict(),

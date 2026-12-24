@@ -13,8 +13,9 @@
  * This shows ORGANIZATIONAL COVERAGE GAPS, not individual performance.
  */
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
+import { failureLanguage, userFailureText } from '@/lib/client/api-envelope';
 
 interface ExpertiseDomain {
   domain: string;
@@ -216,6 +217,7 @@ export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
  */
 export function ContinuityHeatmapContainer() {
   const tx = useTranslations('screens.continuityHeatmap');
+  const locale = useLocale();
   const [domains, setDomains] = useState<ExpertiseDomain[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -231,13 +233,13 @@ export function ContinuityHeatmapContainer() {
         const payload = await res.json() as { data: { domains: ExpertiseDomain[] } };
         setDomains(payload.data.domains);
       } catch (e) {
-        setError(e instanceof Error ? e.message : tx('unknownError'));
+        setError(userFailureText(e, tx('unknownError'), failureLanguage(locale)));
       } finally {
         setLoading(false);
       }
     }
     void load();
-  }, []);
+  }, [locale]);
 
   if (loading) {
     return <div className="h-48 rounded-lg bg-muted/30 animate-pulse" />;

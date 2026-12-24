@@ -23,6 +23,9 @@ import {
   type WebhookEntry,
   type PartnerIntegration,
 } from '@/lib/dashboard-reads/integrations';
+import { titled } from '@/lib/page-title';
+
+export const generateMetadata = titled('integrations');
 
 // ── Types ──────────────────────────────────────────────────────────────────
 

@@ -19,7 +19,8 @@ import { motion } from "framer-motion";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
 import { CapabilityUnavailable } from "@/components/system/capability-unavailable";
-import { ApiFailure, ApiShapeError, apiErrorMessage, envelopeData, failureDetail, failureLanguage, isRecord, readApiFailure, type FailureLanguage } from "@/lib/client/api-envelope";
+import { useMayOpen } from "@/components/dashboard/dashboard-role";
+import { ApiShapeError, envelopeData, failureDetail, failureLanguage, isRecord, readApiFailure, type FailureLanguage, apiFailureFrom } from "@/lib/client/api-envelope";
 import {
   Users,
   Settings,
@@ -473,6 +474,7 @@ export default function AdminPage() {
   const t = useTranslations();
   const locale = useLocale();
   const copy = useCopy();
+  const mayOpen = useMayOpen();
   const language = failureLanguage(locale);
   const numberLocale = locale.toLowerCase().startsWith("fr") ? "fr-CA" : "en-CA";
   const [activeSection, setActiveSection] = useState<AdminSection>("overview");
@@ -543,7 +545,7 @@ export default function AdminPage() {
         toast.success(language === "en" && message ? message : copy.optimizeDone);
         setHealthReload((n) => n + 1);
       } else {
-        toast.error(`${copy.optimizeFailed}${reasonSuffix(new ApiFailure(response.status, message ?? apiErrorMessage(body, "")), language)}`);
+        toast.error(`${copy.optimizeFailed}${reasonSuffix(apiFailureFrom(response.status, body), language)}`);
       }
     } catch {
       toast.error(copy.optimizeFailed);
@@ -575,7 +577,7 @@ export default function AdminPage() {
   const searchBox = (placeholder: string, focus: string) => (
     <div className="relative mb-6">
       <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-      <input
+      <input aria-label={placeholder}
         type="text"
         placeholder={placeholder}
         value={searchQuery}
@@ -669,7 +671,7 @@ export default function AdminPage() {
               <h2 className="text-xl font-bold text-gray-900 mb-4">{copy.setupHubTitle}</h2>
               <p className="text-sm text-gray-600 mb-5">{copy.setupHubBody}</p>
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-                {copy.hub.map((entry) => (
+                {copy.hub.filter((entry) => mayOpen(entry.href)).map((entry) => (
                   <Link
                     key={entry.title}
                     href={`/${locale}${entry.href}`}

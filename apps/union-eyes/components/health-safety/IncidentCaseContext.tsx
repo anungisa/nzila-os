@@ -1,7 +1,7 @@
 'use client'
 import { useEffect,useState } from 'react'
 import { useLocale } from 'next-intl'
-import { envelopeData,isRecord,readApiError } from '@/lib/client/api-envelope'
+import { envelopeData, isRecord, ScreenFailure, failureLanguage, readApiFailure, userFailureText } from '@/lib/client/api-envelope'
 import type { IncidentCaseBinding } from '@/lib/health-safety/incident-authority'
 const copy={
  en:{noticePolicy:'Applicable reporting and notice requirements must be confirmed under the rules that govern your situation; no legal reporting deadline is calculated here.',intakeDescription:'Record a workplace incident. Intake returns a receipt; it does not assign a handler or send an external notice.',receiptDescription:'The report was stored. No safety-team notification or external delivery is confirmed by this receipt.',claim:'Claim',grievance:'Grievance',label:'Case handling link (optional)',unlinked:'Submit without a case link',help:'Only cases you currently have authority to handle are offered. A link is recorded only for a new attributed report. Anonymous reports must remain unlinked.',search:'Search case reference',loading:'Loading eligible cases…',error:'Case links could not be loaded. You may still submit without a link.',scope:'Incident lists and figures cover only case-linked reports you currently have authority to read. They exclude historical, unlinked and anonymous reports. A zero count does not establish that the workplace is incident-free.',receipt:'Report recorded',unboundReceipt:'This receipt confirms intake and operational follow-through while handling authority remains pending. It does not grant access to the report or assign a clinical handler.',boundReceipt:'The report was linked through your current case handling authority.'},
@@ -10,7 +10,7 @@ const copy={
 export const incidentBoundaryCopy=(locale:string)=>copy[locale.startsWith('fr')?'fr':'en']
 export function IncidentScopeNotice(){const text=incidentBoundaryCopy(useLocale());return <p role="note" className="text-sm text-muted-foreground">{text.scope}</p>}
 export function IncidentCaseContext({organizationId,value,onChange}:{organizationId:string;value?:IncidentCaseBinding;onChange:(binding:IncidentCaseBinding|undefined)=>void}){
- const text=incidentBoundaryCopy(useLocale()),[search,setSearch]=useState('')
+ const locale=useLocale(),text=incidentBoundaryCopy(locale),[search,setSearch]=useState('')
  const [state,setState]=useState<{key:string;cases:Array<IncidentCaseBinding&{reference:string}>;error?:string}|null>(null)
  const key=organizationId+'|'+search
  useEffect(()=>{
@@ -18,14 +18,14 @@ export function IncidentCaseContext({organizationId,value,onChange}:{organizatio
   void (async()=>{
    try{
     const response=await fetch('/api/health-safety/incidents/case-options?search='+encodeURIComponent(search),{signal:controller.signal,headers:{'x-ue-expected-organization':organizationId}})
-    if(!response.ok)throw new Error(await readApiError(response,text.error))
+    if(!response.ok)throw await readApiFailure(response, text.error)
     const payload=envelopeData(await response.json())
-    if(payload.scope!=='current_restricted_case_handling_authority'||!Array.isArray(payload.cases)||!payload.cases.every(row=>isRecord(row)&&['claim','grievance'].includes(String(row.kind))&&typeof row.id==='string'&&typeof row.reference==='string'))throw new Error(text.error)
+    if(payload.scope!=='current_restricted_case_handling_authority'||!Array.isArray(payload.cases)||!payload.cases.every(row=>isRecord(row)&&['claim','grievance'].includes(String(row.kind))&&typeof row.id==='string'&&typeof row.reference==='string'))throw new ScreenFailure(text.error)
     if(!controller.signal.aborted)setState({key,cases:payload.cases as Array<IncidentCaseBinding&{reference:string}>})
-   }catch(error){if(!controller.signal.aborted)setState({key,cases:[],error:error instanceof Error?error.message:text.error})}
+   }catch(error){if(!controller.signal.aborted)setState({key,cases:[],error:userFailureText(error, text.error, failureLanguage(locale))})}
   })()
   return()=>controller.abort()
- },[organizationId,search,key,text.error])
+ },[organizationId,search,key,text.error,locale])
  const current=state?.key===key?state:null
  return <fieldset className="space-y-2 rounded border p-4"><legend>{text.label}</legend><p className="text-sm text-muted-foreground">{text.help}</p>
   <label className="block">{text.search}<input className="block w-full rounded border p-2" value={search} onChange={event=>{onChange(undefined);setSearch(event.target.value)}}/></label>

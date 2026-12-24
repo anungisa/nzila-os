@@ -217,7 +217,7 @@ describe('PlatformSettingsContent: saving', () => {
     await user.click(screen.getByRole('checkbox', { name: 'SMS alerts' }));
     await user.click(saveButton());
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to fetch');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The settings were not saved.');
     expect(screen.getByText('You have unsaved changes')).toBeInTheDocument();
   });
 

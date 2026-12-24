@@ -6,6 +6,7 @@
  */
 
 import { useLocale, useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { Plus, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,7 @@ import { ClauseTagManager } from "@/components/clause-library/ClauseTagManager";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/use-toast";
-import { envelopeData, readApiError } from "@/lib/client/api-envelope";
+import { envelopeData, readApiFailure } from "@/lib/client/api-envelope";
 import type { ClauseDetailWire } from "@/lib/clause-library/clause-detail";
 import { ClauseEditorDialog } from "@/components/clause-library/ClauseEditorDialog";
 
@@ -59,7 +60,8 @@ interface ComparisonData {
 }
 
 export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: string }) {
-  const tx = useTranslations('screens.clauseLibraryConsole');
+  const tx = useTranslations('screens.clauseLibraryConsole')
+  const code = useCodeLabel();
   const uiLocale = useLocale();
   const { toast } = useToast();
   const [mounted, setMounted] = useState(false);
@@ -196,7 +198,7 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
   // The clause as the route sends it: the framework wraps what it returns as { success, data, timestamp }.
   const loadClause = async (clauseId: string): Promise<SelectedClause> => {
     const response = await fetch(`/api/clause-library/${clauseId}`);
-    if (!response.ok) throw new Error(await readApiError(response, "The clause could not be loaded"));
+    if (!response.ok) throw await readApiFailure(response, "The clause could not be loaded");
     return envelopeData(await response.json()) as unknown as SelectedClause;
   };
 
@@ -375,7 +377,7 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
             <>
               <div className="grid gap-4 md:grid-cols-2">
                 {clausesData?.clauses?.map((clause: ClauseListItem) => (
-                  <Card key={clause.id} className="cursor-pointer hover:shadow-md transition-shadow">
+                  <Card key={clause.id} className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleViewClause(clause.id)}>
                     <CardHeader>
                       <div className="flex items-start justify-between">
                         <div className="flex-1">
@@ -385,26 +387,27 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
                                 {clause.clauseNumber}
                               </span>
                             )}
-                            {clause.clauseTitle}
+                            <button type="button" className="text-left hover:underline" onClick={(e) => { e.stopPropagation(); void handleViewClause(clause.id); }}>{clause.clauseTitle}</button>
                           </CardTitle>
                           <CardDescription className="mt-1">
                             {clause.sourceOrganization?.organizationName}
                           </CardDescription>
                         </div>
                         <Checkbox
+                          aria-label={tx('compareClause', { title: clause.clauseTitle ?? '' })}
                           checked={selectedClauseIds.includes(clause.id)}
                           onCheckedChange={() => handleToggleCompare(clause.id)}
                           onClick={(e) => e.stopPropagation()}
                         />
                       </div>
                     </CardHeader>
-                    <CardContent onClick={() => handleViewClause(clause.id)}>
+                    <CardContent>
                       <div className="space-y-2">
                         <p className="text-sm text-muted-foreground line-clamp-2">
                           {clause.clauseText}
                         </p>
                         <div className="flex flex-wrap gap-2">
-                          <Badge variant="outline">{clause.clauseType}</Badge>
+                          {clause.clauseType && <Badge variant="outline">{code('clauseType', clause.clauseType)}</Badge>}
                           <Badge variant="secondary">{clause.sharingLevel}</Badge>
                           {clause.sector && <Badge variant="outline">{clause.sector}</Badge>}
                         </div>
@@ -557,7 +560,7 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(settings),
                   });
-                  if (!response.ok) throw new Error(await readApiError(response, tx('theSharingSettingsCouldNot')));
+                  if (!response.ok) throw await readApiFailure(response, tx('theSharingSettingsCouldNot'));
                   try {
                     await reloadClause(selectedClause.id);
                   } catch {
@@ -621,7 +624,7 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
                   report += `${index + 1}. ${clause.clauseTitle}\n`;
                   report += "-".repeat(80) + "\n";
                   report += tx('organizationName', { name: clause.sourceOrganization?.organizationName || tx('anonymized') }) + "\n";
-                  report += tx('typeValue', { value: clause.clauseType }) + "\n";
+                  report += tx('typeValue', { value: code('clauseType', clause.clauseType ?? 'other') }) + "\n";
                   report += tx('sharingLevelValue', { value: clause.sharingLevel }) + "\n";
                   if (clause.sector) report += tx('sectorValue', { value: clause.sector }) + "\n";
                   if (clause.province) report += tx('provinceValue', { value: clause.province }) + "\n";

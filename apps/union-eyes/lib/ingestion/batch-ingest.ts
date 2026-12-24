@@ -38,6 +38,7 @@ import {
 } from './validation-pipeline';
 import { resolveRecordPeople, type PersonResolution } from './person-identity';
 import { planIngestion, type DryRunPlan } from './dry-run';
+import { sourceInstant } from './source-date';
 import { accountRecord, isConfidentialCaseLabel, type RecordAccounting, type ReconciliationReason } from './historical-accounting';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
 import { encryptionService } from '@/lib/encryption';
@@ -88,11 +89,27 @@ const UNASSIGNED_LABEL = 'Unassigned';
 
 // A historical date is the source's or nothing: the import time is never written in its place (validation refuses such a record; this refuses it again).
 function toUTCIso(dateStr: string | undefined, field: string): string {
-  const d = dateStr?.trim() ? new Date(dateStr) : null;
-  if (!d || isNaN(d.getTime())) {
+  const d = sourceInstant(dateStr);
+  if (!d) {
     throw new Error(`${field} is missing or invalid; the import date is never substituted for a historical date`);
   }
   return d.toISOString();
+}
+
+/** A document as it stood before an import wrote it (ue_ingestion_record_provenance.prior_state.documents). */
+export interface PriorDocument {
+  id: string;
+  external_document_id: string;
+  import_batch_id: string | null;
+  name: string;
+  title: string | null;
+  file_url: string;
+  file_type: string;
+  document_type: string | null;
+  privacy_label: string | null;
+  contains_legal_privilege: boolean | null;
+  versioned: boolean;
+  linked: boolean;
 }
 
 /** A re-import that finds an imported document changed in the platform since its last import, or declaring different bytes. */
@@ -462,6 +479,29 @@ async function writeGrievanceRecord(
     }
   }
 
+  // The case's documents as they stand before this import writes them, so that a reversal can put each one back. A document this
+  // import changes may also belong to a case it creates.
+  const carried = (record.documents ?? []).map((doc) => doc.external_id?.trim()
+    || derivedDocumentId(externalId, doc.name?.trim() || 'Untitled Document', doc.file_url?.trim() ?? ''));
+  const priorDocuments = carried.length === 0 ? [] : (await tx.execute(sql`
+    SELECT d.id::text AS id, d.external_document_id, d.import_batch_id::text AS import_batch_id, d.name, d.title, d.file_url, d.file_type,
+      d.document_type, d.privacy_label, d.contains_legal_privilege,
+      EXISTS (SELECT 1 FROM document_versions v WHERE v.document_id = d.id) AS versioned,
+      EXISTS (SELECT 1 FROM document_links l WHERE l.document_id = d.id AND l.linked_entity_type = 'grievance' AND l.linked_entity_id = ${grievanceId}::uuid) AS linked
+    FROM documents d
+    WHERE d.organization_id = ${opts.organizationId}::uuid AND d.source_system = ${opts.sourceSystem}
+      AND d.external_document_id IN (${sql.join([...new Set(carried)].map((id) => sql`${id}`), sql`, `)})
+    ORDER BY d.id
+    FOR UPDATE OF d
+  `)) as unknown as PriorDocument[];
+  const priorState = prior || priorDocuments.length > 0
+    ? {
+        ...(prior && { status: prior.status, priority: prior.priority, title: prior.title, description: prior.description,
+          grievant_name: prior.grievant_name, grievant_email: prior.grievant_email, is_confidential: prior.is_confidential ?? false }),
+        ...(priorDocuments.length > 0 && { documents: priorDocuments }),
+      }
+    : null;
+
   // The import's own observation (when it saw the case, and the raw values it mapped) is provenance, kept apart from the
   // case's history: no synthetic event is written into the timeline, dated at the filed date or at any other time (MIG-03).
   await tx.execute(sql`
@@ -472,8 +512,7 @@ async function writeGrievanceRecord(
       ${opts.organizationId}::uuid, ${batchId}::uuid, ${grievanceId}::uuid, ${externalId}, ${fingerprint},
       ${record.status}, ${record.priority ?? null}, ${record.step ?? null}, ${grievanceStatus}, ${priority}, ${step},
       ${importTime.toISOString()}::timestamptz,
-      ${prior ? JSON.stringify({ status: prior.status, priority: prior.priority, title: prior.title, description: prior.description,
-        grievant_name: prior.grievant_name, grievant_email: prior.grievant_email, is_confidential: prior.is_confidential ?? false }) : null}::jsonb
+      ${priorState ? JSON.stringify(priorState) : null}::jsonb
     )
   `);
 

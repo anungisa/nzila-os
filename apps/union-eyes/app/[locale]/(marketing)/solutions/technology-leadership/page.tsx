@@ -52,7 +52,7 @@ const PAGE_COPY = {
     outcomesHeading: 'What technology leaders gain',
     outcomes: [
       { icon: ShieldCheck, title: 'Governance-safe AI', desc: 'AI that works within democratic governance structures, with explainable outputs and human oversight.' },
-      { icon: Lock, title: 'Security and residency', desc: 'Canadian data residency, SOC 2-aligned infrastructure, and audit support for compliance.' },
+      { icon: Lock, title: 'Security and residency', desc: 'Records stored in Canada, data separated by organization, and an audit trail. Optional AI features may process data in the United States.' },
       { icon: Eye, title: 'Clear explainability', desc: 'Every output links to source evidence. No opaque results in a labour setting.' },
       { icon: Cpu, title: 'Modular deployment', desc: 'Deploy the modules you need in the sequence that matches readiness.' },
       { icon: CheckCircle, title: 'No monitoring path', desc: 'The architecture cannot be repurposed for worker monitoring or conduct grading.' },
@@ -71,7 +71,7 @@ const PAGE_COPY = {
     principlesHeading: 'Principes techniques de base',
     principles: [
       { label: 'Résidence des données au Canada', sub: 'Hébergement et stockage au Canada ; l’IA facultative peut faire appel à un traitement aux États-Unis' },
-      { label: 'Aucune surveillance des travailleurs', sub: 'Intégrée à l architecture' },
+      { label: 'Aucune surveillance des travailleurs', sub: 'Intégrée à l’architecture' },
       { label: 'Surveillance humaine requise', sub: 'Intégrée par conception' },
       { label: 'Pistes d’audit complètes', sub: 'Chaque action est consignée' },
       { label: 'Résultats explicables seulement', sub: 'Les preuves sources restent traçables' },
@@ -80,10 +80,10 @@ const PAGE_COPY = {
     outcomesHeading: 'Ce que les responsables technologiques gagnent',
     outcomes: [
       { icon: ShieldCheck, title: 'IA sûre pour la gouvernance', desc: 'Des systèmes IA qui fonctionnent dans des structures démocratiques avec des résultats explicables et une supervision humaine.' },
-      { icon: Lock, title: 'Sécurité et résidence des données', desc: 'Résidence canadienne, infrastructure alignée SOC 2 et soutien d audit pour la conformité.' },
+      { icon: Lock, title: 'Sécurité et résidence des données', desc: 'Dossiers stockés au Canada, données séparées par organisation et piste d’audit. Les fonctions d’IA facultatives peuvent traiter des données aux États-Unis.' },
       { icon: Eye, title: 'Explicabilité claire', desc: 'Chaque résultat est relié aux preuves sources. Aucun résultat opaque dans un milieu syndical.' },
       { icon: Cpu, title: 'Déploiement modulaire', desc: 'Déployez les modules nécessaires selon votre niveau de préparation.' },
-      { icon: CheckCircle, title: 'Aucune voie de surveillance', desc: 'L architecture ne peut pas être réutilisée pour surveiller des personnes ou noter leur conduite.' },
+      { icon: CheckCircle, title: 'Aucune voie de surveillance', desc: 'L’architecture ne peut pas être réutilisée pour surveiller des personnes ou noter leur conduite.' },
     ],
     relatedHeading: 'Explorer les solutions connexes',
     finalHeading: 'Une IA à laquelle votre institution peut faire confiance',

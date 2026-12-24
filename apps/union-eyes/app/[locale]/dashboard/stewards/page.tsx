@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Users, FileText, TrendingUp, AlertCircle } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Union Representative Dashboard | UnionEyes",
+  title: "Union Representative Dashboard",
   description: "Union representative supervision and case management tools",
 };
 

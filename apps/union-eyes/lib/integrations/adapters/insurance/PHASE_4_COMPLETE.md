@@ -1,5 +1,10 @@
 ## Phase 4: Insurance & Benefits Integrations - COMPLETE ✅
 
+> **Status note (2026-12-24).** This page is a dated record. Its verdicts are not the current position of Union Eyes. The gate
+> `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO`: see [the programme page](../../../../../../docs/union-eyes/README.md). Do not quote a GO, READY or production
+> verdict from this page as current.
+
+
 **Completion Date:** February 12, 2026  
 **Integration Framework Phase:** Phase 4 of 5
 

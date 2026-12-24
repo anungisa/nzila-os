@@ -15,7 +15,7 @@ vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: 
 
 type Handler = (init?: RequestInit) => { status?: number; body?: unknown }
 type Routes = Record<string, Handler>
-const json = (status: number, body: unknown) => Promise.resolve({ ok: status >= 200 && status < 300, status, json: async () => body })
+const json = (status: number, body: unknown) => Promise.resolve({ ok: status >= 200 && status < 300, status, json: async () => body, text: async () => JSON.stringify(body) })
 
 function mockServer(routes: Routes) {
   const calls: Array<{ key: string; body: unknown }> = []

@@ -10,6 +10,7 @@ import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { createHash,randomUUID } from 'node:crypto';
 import { logger } from '@/lib/logger';
 import { SLA_MODEL_VERSION } from '@/lib/ml/sla-breach-score';
+import { bilingualLine, bilingualText } from '@/lib/services/bilingual-notification';
 
 interface AlertSignal {
   organizationId: string;
@@ -133,7 +134,7 @@ async function emitSignal(signal: AlertSignal, tx: RLSTx, at: Date, controlled?:
         id:randomUUID(),createdAt:new Date(startedAt),updatedAt:new Date(),read:false,readAt:null,
         userId: recipient.userId,
         organizationId: signal.organizationId,
-        title: controlled ? 'Controlled in-app alert test' : 'Realtime Alert',
+        title: controlled ? bilingualLine('Controlled in-app alert test', 'Essai contrôlé d’une alerte dans l’application') : bilingualLine('Realtime Alert', 'Alerte opérationnelle'),
         message: signal.message,
         type: signal.severity === 'critical' ? 'error' : 'warning',
         // No page lists these alerts (GET /api/alerts/realtime has no screen), so the notice carries no link: the alert is its message.
@@ -214,7 +215,7 @@ export async function runRealtimeObservabilitySweep(): Promise<EmitResult> {
         kind: 'sla_breach_imminent' as const,
         count: Number(r.count),
         severity: Number(r.count) >= 5 ? 'critical' as const : 'high' as const,
-        message: `${Number(r.count)} high-risk SLA breach predictions detected in the last 60 minutes.`,
+        message: bilingualText(`${Number(r.count)} high-risk SLA breach predictions detected in the last 60 minutes.`, `Prévisions de dépassement du délai de service à risque élevé au cours des 60 dernières minutes : ${Number(r.count)}.`),
       })),
     ...ingestionRows
       .filter((r) => Number(r.count) > 0)
@@ -223,7 +224,7 @@ export async function runRealtimeObservabilitySweep(): Promise<EmitResult> {
         kind: 'ingestion_failures' as const,
         count: Number(r.count),
         severity: Number(r.count) >= 3 ? 'critical' as const : 'high' as const,
-        message: `${Number(r.count)} ingestion batch failures detected in the last 60 minutes.`,
+        message: bilingualText(`${Number(r.count)} ingestion batch failures detected in the last 60 minutes.`, `Échecs d’importation par lots au cours des 60 dernières minutes : ${Number(r.count)}.`),
       })),
     ...paymentFailureRows
       .filter((r) => Number(r.count) > 0)
@@ -232,7 +233,7 @@ export async function runRealtimeObservabilitySweep(): Promise<EmitResult> {
         kind: 'payment_reconciliation_failures' as const,
         count: Number(r.count),
         severity: Number(r.count) >= 2 ? 'critical' as const : 'high' as const,
-        message: `${Number(r.count)} payment reconciliation failures detected in the last 60 minutes.`,
+        message: bilingualText(`${Number(r.count)} payment reconciliation failures detected in the last 60 minutes.`, `Échecs de rapprochement des paiements au cours des 60 dernières minutes : ${Number(r.count)}.`),
       })),
   ];
 
@@ -323,7 +324,7 @@ export async function runControlledInAppAlertTest(tx: RLSTx, actor: import('@/li
   const previous = await tx.select({id:alertExecutions.id}).from(alertExecutions).innerJoin(alertRules,eq(alertRules.id,alertExecutions.alertRuleId))
     .where(and(eq(alertRules.organizationId,actor.organizationId),sql`${alertExecutions.triggerData}->>'requestId'=${requestId}`,sql`${alertExecutions.triggerData}->>'actorId'=${actor.userId}`)).limit(1);
   if (!previous.length) await emitSignal({organizationId:actor.organizationId,kind:'controlled_test',count:1,severity:'high',
-    message:'Controlled test of the in-app operational alert path. This is a test signal, not a detected service incident.'},tx,new Date(),{userId:actor.userId,requestId});
+    message:bilingualText('Controlled test of the in-app operational alert path. This is a test signal, not a detected service incident.','Essai contrôlé du circuit d’alerte opérationnelle dans l’application. Il s’agit d’un signal d’essai et non d’un incident de service détecté.')},tx,new Date(),{userId:actor.userId,requestId});
   const [execution] = await tx.select({id:alertExecutions.id}).from(alertExecutions).innerJoin(alertRules,eq(alertRules.id,alertExecutions.alertRuleId))
     .where(and(eq(alertRules.organizationId,actor.organizationId),sql`${alertExecutions.triggerData}->>'requestId'=${requestId}`,sql`${alertExecutions.triggerData}->>'actorId'=${actor.userId}`)).limit(1);
   if (!execution) throw new Error('Alert test produced no authoritative execution receipt');

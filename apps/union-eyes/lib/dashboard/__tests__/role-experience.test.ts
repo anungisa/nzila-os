@@ -1,3 +1,4 @@
+import { isCaseHandlerRole } from '@/lib/cases/case-role-access';
 import { describe, expect, it } from 'vitest';
 import { UserRole, TENANT_LOCAL_ROLES } from '../../auth/roles';
 
@@ -74,12 +75,17 @@ describe('lib/dashboard/role-experience', () => {
   });
 
   describe('canAccessDashboardPath', () => {
-    it.each(Object.values(UserRole))('keeps exact incident intake reachable for %s without opening clinical routes', role => {
+    it.each(Object.values(UserRole))('keeps exact incident intake reachable for %s, and the incident list and record only to people who handle cases', role => {
       const experience = getDashboardExperience(role);
+      const record = '/dashboard/health-safety/incidents/11111111-1111-4111-8111-111111111111';
       for (const pilot of [false, true]) {
         expect(canAccessDashboardPath('/dashboard/health-safety/incidents/new', experience, pilot, role)).toBe(true);
-        for (const path of ['/dashboard/health-safety', '/dashboard/health-safety/incidents', '/dashboard/health-safety/incidents/new/manage', '/dashboard/health-safety/incidents/11111111-1111-4111-8111-111111111111', '/dashboard/health-safety/hazards/new']) {
+        for (const path of ['/dashboard/health-safety', '/dashboard/health-safety/incidents/new/manage', `${record}/manage`, '/dashboard/health-safety/hazards/new']) {
           expect(canAccessDashboardPath(path, experience, pilot, role), path).toBe(false);
+        }
+        // SVC-03: the designated handler opens the incidents linked to their cases. The database decides which; no other role is offered the page.
+        for (const path of ['/dashboard/health-safety/incidents', record]) {
+          expect(canAccessDashboardPath(path, experience, pilot, role), path).toBe(isCaseHandlerRole(role));
         }
       }
     });

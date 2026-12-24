@@ -7,6 +7,7 @@ import { messageThreadUrl } from '@/lib/notifications/links'
 import { hasLiveDesignation, liveDesignees } from '@/lib/triage/designations'
 import { staffMembershipLive } from '@/lib/messaging/staff-liveness'
 import { lockPrivacyThread } from '@/lib/messaging/thread-lock'
+import { bilingualLine, bilingualText } from '@/lib/services/bilingual-notification'
 
 /**
  * Staff assignment of member conversations.
@@ -84,8 +85,8 @@ export async function notifyTriagers(tx: RLSTx, organizationId: string, threadId
     recipients.map((userId) => ({
       userId,
       organizationId,
-      title: 'Conversation waiting for assignment',
-      message: 'A member conversation is waiting in the triage queue.',
+      title: bilingualLine('Conversation waiting for assignment', 'Conversation en attente d’attribution'),
+      message: bilingualText('A member conversation is waiting in the triage queue.', 'La conversation d’un membre est en attente dans la file de triage.'),
       type: 'info',
       data: { event: 'thread_triage_waiting', threadId },
     })),
@@ -178,10 +179,10 @@ export async function assignThread(tx: RLSTx, actor: MessageActor, input: Assign
     await tx.insert(inAppNotifications).values({
       userId: to,
       organizationId: actor.organizationId,
-      title: 'Conversation assigned to you',
-      message: 'A member conversation has been assigned to you.',
+      title: bilingualLine('Conversation assigned to you', 'Une conversation vous est attribuée'),
+      message: bilingualText('A member conversation has been assigned to you.', 'La conversation d’un membre vous a été attribuée.'),
       type: 'info',
-      actionLabel: 'Open conversation',
+      actionLabel: bilingualLine('Open conversation', 'Ouvrir la conversation'),
       actionUrl: messageThreadUrl(thread.id, 'staff', thread.category === 'privacy_request' ? 'privacy_request' : 'general'),
       data: { event: 'thread_assigned', threadId: thread.id },
     })

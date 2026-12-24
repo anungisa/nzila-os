@@ -1,7 +1,12 @@
 # Union Eyes — Security Buyer Pack
 
+> **Status note (2026-12-24).** This page is a dated record. Its verdicts are not the current position of Union Eyes. The gate
+> `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO`: see [the programme page](../README.md). Do not quote a GO, READY or production
+> verdict from this page as current.
+
+
 **Version:** 2.0 (2026-05-14 — post-hardening)  
-**Status:** CURRENT  
+**Status:** Dated record (see the status note)  
 **Last updated:** 2026-05-14  
 **Source of truth:** `apps/union-eyes/lib/db/with-rls-context.ts`, `scripts/check-ue-db-import-guard.ts`, `reports/runtime/platform-runtime-truth-latest.json`  
 **Supersedes:** Any version referencing EXC-001 open, DEGRADED status, or fail-open org isolation  

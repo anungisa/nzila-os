@@ -173,7 +173,7 @@ describe('CERT-PHASE-3 — Browser-Level Route Certification', () => {
     })
 
     it('dashboard e2e tests exist', () => {
-      const dashPath = join(UE, 'e2e', 'dashboard.spec.ts')
+      const dashPath = join(UE, 'e2e', 'dashboard-routes.spec.ts')
       expect(existsSync(dashPath)).toBe(true)
       const content = readFileSync(dashPath, 'utf-8')
       expect(content).toContain('dashboard')

@@ -1,5 +1,10 @@
 # Wave 3 — Runtime Consolidation Review
 
+> **Status note (2026-12-24).** This page is a dated record. Its verdicts are not the current position of Union Eyes. The gate
+> `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO`: see [the programme page](../../../../union-eyes/README.md). Do not quote a GO, READY or production
+> verdict from this page as current.
+
+
 > Authoritative record of the Wave 3 runtime reduction. This document is
 > generated from the live Wave 1 / Wave 2 / Wave 3 working set and reflects
 > *only* what is committed to the repository. Where Wave 3 reduced surface, the

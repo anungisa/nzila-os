@@ -1,6 +1,6 @@
 /** Browser contracts and form translation. Form controls describe source-backed decisions; no raw definition JSON. */
 import { z } from 'zod'
-import { envelopeData, readApiError } from '@/lib/client/api-envelope'
+import { envelopeData, readApiError, readApiFailure } from '@/lib/client/api-envelope'
 import {
   RuleSourceInputSchema,
   RuleDefinitionSchema,
@@ -12,6 +12,7 @@ import {
   type FactKind,
 } from '../definition-schema'
 import { RULE_LIFECYCLE_STATUSES, RULE_ORIGINS } from '../types'
+import { appendixRegisterFromForm } from './appendix-form'
 
 export const SourceView = RuleSourceInputSchema.safeExtend({ id: z.string().uuid() })
 export const RuleView = RuleDefinitionSchema.safeExtend({
@@ -261,6 +262,7 @@ export function ruleFromForm(
       transitions,
       requiredDeterminations: lines(text(form, 'determinations')),
       distinctDecisionMakerPerLevel: checked(form, 'distinct'),
+      ...appendixRegisterFromForm(form),
       ...(form.getAll('pauseKinds').length
         ? {
             pauseGovernance: {
@@ -310,7 +312,7 @@ export async function agreementChoices(organizationId: string, page: number, sig
     `/api/cbas?organizationId=${encodeURIComponent(organizationId)}&page=${page}&limit=50`,
     { signal, cache: 'no-store' },
   )
-  if (!response.ok) throw new Error(await readApiError(response, `HTTP ${response.status}`))
+  if (!response.ok) throw await readApiFailure(response)
   return AgreementChoices.parse(await response.json())
 }
 

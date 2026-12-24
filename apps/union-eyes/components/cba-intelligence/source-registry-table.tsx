@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
-import { ApiShapeError, apiErrorMessageFor, envelopeData, failureText } from "@/lib/client/api-envelope";
+import { ApiShapeError, envelopeData, apiFailureFrom, failureLanguage, userFailureText } from "@/lib/client/api-envelope";
 import {
   Card,
   CardContent,
@@ -38,6 +38,7 @@ import {
   HelpCircle,
   ExternalLink,
 } from "lucide-react";
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 // ---------------------------------------------------------------------------
 // Types (matching API response shape)
@@ -89,6 +90,7 @@ function formatDate(dateStr: string | null, locale: string): string | null {
 
 export function SourceRegistryTable() {
   const tx = useTranslations('screens.sourceRegistryTable');
+  const code = useCodeLabel();
   const healthConfig: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; icon: typeof CheckCircle2 }> = {
     healthy: { label: tx('healthy'), variant: "default", icon: CheckCircle2 },
     degraded: { label: tx('degraded'), variant: "secondary", icon: AlertTriangle },
@@ -102,6 +104,7 @@ export function SourceRegistryTable() {
     unverified: tx('unverified'),
   };
   const locale = useLocale();
+  const sourceName = (source: { nameEn: string; nameFr?: string | null }) => (locale.startsWith('fr') && source.nameFr) || source.nameEn;
   const [page, setPage] = useState(1);
   const [sourceTypeFilter, setSourceTypeFilter] = useState<string>("all");
   const [healthFilter, setHealthFilter] = useState<string>("all");
@@ -117,7 +120,7 @@ export function SourceRegistryTable() {
     queryFn: async () => {
       const response = await fetch(`/api/cba-intelligence/sources?${queryParams}`);
       const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(apiErrorMessageFor(response.status, body, tx('failedToLoadSources')));
+      if (!response.ok) throw apiFailureFrom(response.status, body, tx('failedToLoadSources'));
       const sources: SourcePage = envelopeData(body) as unknown as SourcePage;
       if (!Array.isArray(sources.items)) throw new ApiShapeError("no sources");
       return sources;
@@ -153,7 +156,7 @@ export function SourceRegistryTable() {
         <div className="flex gap-3 mb-4">
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
+            <Input aria-label={tx('searchSources')}
               placeholder={tx('searchSources')}
               className="pl-8"
               value={searchTerm}
@@ -211,7 +214,7 @@ export function SourceRegistryTable() {
               ) : error ? (
                 <TableRow>
                   <TableCell colSpan={8} role="alert" className="text-center py-8 text-red-500">
-                    {failureText(error, tx('failedToLoadSources'))}
+                    {userFailureText(error, tx('failedToLoadSources'), failureLanguage(locale))}
                   </TableCell>
                 </TableRow>
               ) : filtered.length === 0 ? (
@@ -226,7 +229,7 @@ export function SourceRegistryTable() {
                     <TableRow key={source.id}>
                       <TableCell>
                         <div>
-                          <div className="font-medium">{source.nameEn}</div>
+                          <div className="font-medium">{sourceName(source)}</div>
                           <div className="text-sm text-muted-foreground">
                             {source.jurisdictions?.join(", ") || "—"}
                           </div>
@@ -234,7 +237,7 @@ export function SourceRegistryTable() {
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline" className="text-xs">
-                          {source.sourceType.replace(/_/g, " ")}
+                          {code('sourceType', source.sourceType)}
                         </Badge>
                       </TableCell>
                       <TableCell>
@@ -269,6 +272,7 @@ export function SourceRegistryTable() {
                             href={source.baseUrl}
                             target="_blank"
                             rel="noopener noreferrer"
+                            aria-label={tx('openSource', { name: sourceName(source) })}
                             className="text-muted-foreground hover:text-foreground"
                           >
                             <ExternalLink className="h-4 w-4" />

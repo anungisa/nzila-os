@@ -88,13 +88,14 @@ export async function requestMemberTransferIn(tx: RLSTx, a: MemberActor, input: 
     operationId: c.data.operationId,
   })
 }
-export async function readMemberTransfersIn(tx: RLSTx, a: MemberActor, page = 1) {
+/** `ownOnly` keeps the caller's own moves: an administrator otherwise reads every move of the organization. */
+export async function readMemberTransfersIn(tx: RLSTx, a: MemberActor, page = 1, ownOnly = false) {
   if (!Number.isSafeInteger(page) || page < 1 || page > 100000)
     throw new MemberLifecycleError(400, 'Invalid transfer page')
   await ownContext(tx, a)
   const rows = resultRows<TransferEvent>(
     await tx.execute(
-      sql`SELECT ${cols} FROM public.ue_member_transfer_events WHERE ${a.organizationId}::uuid IN(source_organization_id,destination_organization_id) ORDER BY recorded_at DESC,id DESC LIMIT 101 OFFSET ${(page - 1) * 100}`,
+      sql`SELECT ${cols} FROM public.ue_member_transfer_events WHERE ${a.organizationId}::uuid IN(source_organization_id,destination_organization_id) AND (NOT ${ownOnly} OR member_user_id=${a.actorUserId}) ORDER BY recorded_at DESC,id DESC LIMIT 101 OFFSET ${(page - 1) * 100}`,
     ),
   )
   const allowed =

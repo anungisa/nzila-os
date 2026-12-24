@@ -35,8 +35,8 @@ export async function generateMetadata({
   const fr = isFrench(locale);
   return {
     title: fr
-      ? 'Cahier d\u2019entropie de gouvernance | UnionEyes'
-      : 'Governance Entropy Workbook | UnionEyes',
+      ? 'Cahier d\u2019entropie de gouvernance'
+      : 'Governance Entropy Workbook',
     description: fr
       ? 'Cartographiez les personnes qui portent votre institution. L\u2019instrument de cartographie de la continuit\u00e9 dans l\u2019\u00e9chelle OCI.'
       : 'Map the people who carry your institution. The continuity mapping instrument in the OCI ladder.',

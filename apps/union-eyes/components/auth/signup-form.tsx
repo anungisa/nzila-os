@@ -6,10 +6,12 @@ import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { defaultLocale, locales } from '@/i18n/config';
 import { localeOfPath, postJson, UNEXPECTED_MESSAGE } from './auth-client';
+import { useRecoveryMessage } from './recovery-messages';
 import { useHydrated } from '@/lib/client/use-hydrated';
 
 export function SignupForm() {
   const tx = useTranslations('screens.signupForm');
+  const localize = useRecoveryMessage();
   const router = useRouter();
   const pathname = usePathname();
   const hydrated = useHydrated();
@@ -28,12 +30,12 @@ export function SignupForm() {
     try {
       const answer = await postJson('/api/auth/signup', { email, password, firstName, lastName }, tx('signupFailed'));
       if (!answer.ok) {
-        setError(answer.message);
+        setError(localize(answer));
         return;
       }
       // The route answers 201 { user, message } and signs the new account in; an answer that names no user is not an account.
       if (typeof answer.data.user !== 'object' || answer.data.user === null) {
-        setError(UNEXPECTED_MESSAGE);
+        setError(localize({ ok: false, message: UNEXPECTED_MESSAGE, fallback: tx('signupFailed') }));
         return;
       }
       router.push(`/${localeOfPath(pathname, locales, defaultLocale)}/dashboard`);

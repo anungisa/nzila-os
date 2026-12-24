@@ -32,7 +32,7 @@ export async function generateMetadata({
 
 const PAGE_COPY = {
   'en-CA': {
-    metadataTitle: 'Governance & Continuity | UnionEyes',
+    metadataTitle: 'Governance & Continuity',
     metadataDescription:
       'Constitutional operations infrastructure for federated democratic organizations — resolutions, committees, mandates, and continuity of organizational memory across leadership transitions.',
     badge: 'Governance & Continuity',
@@ -92,7 +92,7 @@ const PAGE_COPY = {
     trustLink: 'Trust & Stewardship →',
   },
   'fr-CA': {
-    metadataTitle: 'Gouvernance et continuité | UnionEyes',
+    metadataTitle: 'Gouvernance et continuité',
     metadataDescription:
       'Infrastructure d’opérations constitutionnelles pour les organisations démocratiques fédérées : résolutions, comités, mandats et continuité de la mémoire organisationnelle pendant les transitions.',
     badge: 'Gouvernance et continuité',

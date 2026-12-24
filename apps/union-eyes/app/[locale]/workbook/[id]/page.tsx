@@ -14,6 +14,9 @@ import { isUuid } from '@/lib/page-data/uuid';
 import { withClaimedWorkbookAccess } from '@/lib/workbook/access-control';
 import { readWorkbookCapabilityCookie } from '@/lib/workbook/workbook-capability';
 import { WORKBOOK_COPY, isFrench, type Locale } from '@/lib/workbook/copy';
+import { titled } from '@/lib/page-title';
+
+export const generateMetadata = titled('workbook');
 
 export const dynamic = 'force-dynamic';
 

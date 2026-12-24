@@ -5,7 +5,7 @@
  * Displays AI-generated insights and recommendations
  */
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -23,8 +23,9 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { cn } from '@/lib/utils';
-import { readApiError } from '@/lib/client/api-envelope';
+import { failureLanguage, readApiFailure, userFailureText } from '@/lib/client/api-envelope';
 import type { Insight } from './analytics-readers';
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 interface InsightsPanelProps {
   insights: Insight[];
@@ -35,6 +36,8 @@ interface InsightsPanelProps {
 
 export function InsightsPanel({ insights, compact = false, onChanged }: InsightsPanelProps) {
   const tx = useTranslations('screens.insightsPanel');
+  const code = useCodeLabel();
+  const locale = useLocale();
   const [expandedInsight, setExpandedInsight] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [dismissalReasons, setDismissalReasons] = useState<Record<string, string>>({});
@@ -102,7 +105,7 @@ export function InsightsPanel({ insights, compact = false, onChanged }: Insights
         })
       });
 
-      if (!response.ok) throw new Error(await readApiError(response, tx('failedToUpdateInsight')));
+      if (!response.ok) throw await readApiFailure(response, tx('failedToUpdateInsight'));
 
       toast({
         title: tx('insightUpdated'),
@@ -112,7 +115,7 @@ export function InsightsPanel({ insights, compact = false, onChanged }: Insights
     } catch (error) {
       toast({
         title: tx('error'),
-        description: error instanceof Error ? error.message : tx('failedToUpdateInsight'),
+        description: userFailureText(error, tx('failedToUpdateInsight'), failureLanguage(locale)),
         variant: 'destructive'
       });
     }
@@ -167,10 +170,10 @@ export function InsightsPanel({ insights, compact = false, onChanged }: Insights
                   <div className="flex items-center gap-2 mb-1">
                     <CardTitle className="text-base">{insight.title}</CardTitle>
                     <Badge variant="outline" className={getPriorityColor(insight.priority)}>
-                      {insight.priority}
+                      {code('level', insight.priority)}
                     </Badge>
                     <Badge variant="outline" className={getStatusColor(insight.status)}>
-                      {insight.status.replace('_', ' ')}
+                      {code('insightStatus', insight.status)}
                     </Badge>
                   </div>
                   <CardDescription>{insight.description}</CardDescription>
@@ -200,7 +203,7 @@ export function InsightsPanel({ insights, compact = false, onChanged }: Insights
               {insight.status !== 'dismissed' && insight.status !== 'completed' && (
                 <div>
                   <label className="text-sm font-medium mb-2 block">{tx('addNotes')}</label>
-                  <Textarea
+                  <Textarea aria-label={tx('addNotes')}
                     placeholder={tx('addNotesAboutThisInsight')}
                     value={notes[insight.id] || ''}
                     onChange={(e) =>

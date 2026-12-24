@@ -19,7 +19,7 @@
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { ReportTierId } from '@/lib/icra/types';
-import { apiErrorMessageFor } from '@/lib/client/api-envelope';
+import { apiFailureFrom, failureLanguage, userFailureText } from '@/lib/client/api-envelope';
 import { COPY } from '@/lib/icra/copy';
 import { ICRA_PAID_REPORT_PRICES } from '@/lib/icra/pricing';
 import { TurnstileWidget, isTurnstileConfigured } from './TurnstileWidget';
@@ -103,7 +103,7 @@ export function ICRAReportGate({
         return;
       }
       if (!res.ok || !data.url) {
-        setError(apiErrorMessageFor(res.status, data, tx('couldNotOpenCheckoutPlease')));
+        setError(userFailureText(apiFailureFrom(res.status, data), tx('couldNotOpenCheckoutPlease'), failureLanguage(locale)));
         return;
       }
       window.location.href = data.url;

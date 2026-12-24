@@ -21,6 +21,7 @@ import { envelopeRow, envelopeRows, failureLanguage, readApiFailure, userFailure
 import { formatDay } from '@/lib/client/day';
 import type { ClaimAttachmentWire as ClaimAttachment, ClaimDetailWire } from '@/lib/cases/claim-detail-wire';
 import Link from 'next/link';
+import { MayOpen } from '@/components/dashboard/dashboard-role';
 
 interface CaseActivity {
   id: string;
@@ -184,9 +185,11 @@ setError(userFailureText(err, t('claims.loadDetailFailed'), failureLanguage(loca
             <p className="text-gray-600 mb-4">
               {unavailable ? t('claimsPage.notAvailableBody') : (error || t('claims.notFound'))}
             </p>
-            <Link href={`/${locale}/dashboard/claims`}>
-              <Button>{t('claims.backToClaims')}</Button>
-            </Link>
+            <MayOpen page="/dashboard/claims">
+              <Link href={`/${locale}/dashboard/claims`}>
+                <Button>{t('claims.backToClaims')}</Button>
+              </Link>
+            </MayOpen>
           </CardContent>
         </Card>
       </div>
@@ -207,12 +210,12 @@ setError(userFailureText(err, t('claims.loadDetailFailed'), failureLanguage(loca
           animate={{ opacity: 1, y: 0 }}
           className="mb-8"
         >
-          <Link href={`/${locale}/dashboard/claims`}>
-            <button className="flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-4 transition-colors">
-              <ArrowLeft size={20} />
+          <MayOpen page="/dashboard/claims">
+            <Link href={`/${locale}/dashboard/claims`} className="mb-4 flex min-h-11 items-center gap-2 text-gray-600 transition-colors hover:text-gray-900">
+              <ArrowLeft size={20} aria-hidden />
               {t('claims.backToClaims')}
-            </button>
-          </Link>
+            </Link>
+          </MayOpen>
           
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 basis-full sm:basis-auto sm:flex-1">

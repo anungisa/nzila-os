@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Request } from '@playwright/test';
 
 // EC-G03: desktop chrome landmark is "Role execution navigation", not "Primary navigation".
 const PRIMARY_SIDEBAR = 'aside[aria-label="Role execution navigation"]:not([role="dialog"])';
@@ -321,37 +321,38 @@ export async function assertRedirectOrDenied(
   targetPath: string,
   expectedLandingPath: string,
 ): Promise<void> {
-  await gotoWithTransientRetry(page, targetPath, { waitUntil: 'domcontentloaded', timeout: 30_000 })
-    .catch((error) => {
-      const message = error instanceof Error ? error.message : String(error);
-      if (!message.includes('net::ERR_ABORTED')) throw error;
-      // Fall through — always verify final settled state below.
-    });
+  void expectedLandingPath; // Every dashboard address contains the member landing, so the landing cannot prove a refusal.
+  const targetPathname = pathnameOf(targetPath, page.url());
+  // Without this, a navigation that never left the previous page would look like a redirect.
+  let requested = false;
+  const watch = (request: Request) => {
+    if (request.isNavigationRequest() && pathnameOf(request.url()) === targetPathname) requested = true;
+  };
+  page.on('request', watch);
+  try {
+    await gotoWithTransientRetry(page, targetPath, { waitUntil: 'domcontentloaded', timeout: 30_000 })
+      .catch((error) => {
+        const message = error instanceof Error ? error.message : String(error);
+        if (!message.includes('net::ERR_ABORTED')) throw error;
+        // Fall through — always verify final settled state below.
+      });
 
-  await page.waitForLoadState('domcontentloaded', { timeout: 15_000 }).catch(() => undefined);
-
-  await expect
-    .poll(
-      async () => {
-        const currentUrl = page.url();
-        const body = (await page.textContent('body')) ?? '';
-
-        if (currentUrl.includes(expectedLandingPath)) return 'redirected';
-
-        const isDenied = /403|404|forbidden|not found|access denied|unauthorized/i.test(body);
-        const isErrorPage =
-          /application error|internal server error|something went wrong/i.test(body);
-        const isChromeError = currentUrl.startsWith('chrome-error://');
-        const isAtDashboardRoot = /\/dashboard(?:$|[/?#])/.test(currentUrl);
-
-        if (isDenied) return 'denied';
-        if (isErrorPage || isChromeError) return 'error-blocked';
-        if (isAtDashboardRoot) return 'dashboard-root';
-        return false;
-      },
-      { timeout: 45_000 },
-    )
-    .toBeTruthy();
+    await expect
+      .poll(
+        async () => {
+          if (!requested) return 'never requested';
+          if (page.url().startsWith('chrome-error://')) return 'browser error page';
+          if (pathnameOf(page.url()) !== targetPathname) return 'blocked';
+          // Rendered text only: the script tags of every page mention "/404".
+          const text = await page.locator('body').innerText().catch(() => '');
+          return DENIED_TEXT.test(text) ? 'blocked' : 'the forbidden page is open';
+        },
+        { timeout: 45_000, message: `${targetPathname} must redirect away or show a refusal` },
+      )
+      .toBe('blocked');
+  } finally {
+    page.off('request', watch);
+  }
 
   // Persona must remain authenticated after denial (not leaked to sign-in).
   const finalUrl = page.url();
@@ -359,6 +360,16 @@ export async function assertRedirectOrDenied(
     finalUrl,
     `assertRedirectOrDenied: persona leaked to auth page after denial. URL: ${finalUrl}`,
   ).not.toMatch(/\/sign-in|\/login/);
+}
+
+const DENIED_TEXT = /\b40[34]\b|forbidden|page not found|could not be found|access denied|unauthorized/i;
+
+function pathnameOf(address: string, base?: string): string {
+  try {
+    return new URL(address, base && /^https?:/.test(base) ? base : 'http://localhost').pathname.replace(/\/+$/, '');
+  } catch {
+    return address;
+  }
 }
 
 export async function navigateFromSidebarOrGoto(page: Page, label: string, localizedPath: string): Promise<void> {

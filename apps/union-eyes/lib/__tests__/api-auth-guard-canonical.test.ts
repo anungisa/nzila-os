@@ -18,7 +18,12 @@ vi.mock('@nzila/platform-auth/entra/server', () => ({
   currentUser: mocks.provider,
 }))
 vi.mock('@/db/db', () => ({ db: {} }))
-vi.mock('@/lib/db/with-rls-context', () => ({ withSystemContext: vi.fn() }))
+vi.mock('@/lib/db/with-rls-context', () => ({
+  withSystemContext: vi.fn(),
+  withRLSContext: async (_context: unknown, operation: (tx: unknown) => Promise<unknown>) => operation({}),
+}))
+// Nobody here is suspended; lib/auth/__tests__/office-standing.test.ts covers what suspension does to these gates.
+vi.mock('@/lib/governed-matters/office-suspension', () => ({ officeSuspendedIn: async () => false }))
 vi.mock('@/lib/organization-utils', () => ({
   getOrganizationIdForUser: mocks.legacyOrganization,
 }))

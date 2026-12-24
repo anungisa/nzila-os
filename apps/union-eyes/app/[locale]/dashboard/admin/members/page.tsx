@@ -14,6 +14,7 @@ import MembersConsole from '@/components/admin/members-console'
 import OrganizationInvitations from '@/components/admin/organization-invitations'
 import { MembershipTransferConsole } from '@/components/members/member-lifecycle-console'
 import { Link } from '@/i18n/navigation'
+import { MayOpen } from '@/components/dashboard/dashboard-role'
 import {withRLSContext} from '@/lib/db/with-rls-context'
 import {organizationMemberAdminIn} from '@/lib/membership/lifecycle/service'
 import {MemberLifecycleError} from '@/lib/membership/lifecycle/errors'
@@ -46,7 +47,7 @@ export default async function AdminMembersPage({params}: PageProps) {
       <>
         <OrganizationInvitations />
         <MembershipTransferConsole />
-        <Link href="/dashboard/members" className="mr-2 inline-block rounded border px-4 py-2">{(await getTranslations({locale,namespace:'members'}))('directory')}</Link>
+        <MayOpen page="/dashboard/members"><Link href="/dashboard/members" className="mr-2 inline-block rounded border px-4 py-2">{(await getTranslations({locale,namespace:'members'}))('directory')}</Link></MayOpen>
         {canVerifyIdentity&&<Link href="/dashboard/admin/member-identity-reviews" className="inline-block rounded border px-4 py-2">{locale.startsWith('fr')?'Vérifier les liens d’identité proposés pour les dossiers':'Verify proposed case-person identity links'}</Link>}
       </>
     )

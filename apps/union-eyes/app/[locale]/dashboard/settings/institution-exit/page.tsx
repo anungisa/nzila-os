@@ -4,6 +4,9 @@ import { ApiError } from '@/lib/api/framework'
 import { requirePlatformStaffAuthority } from '@/lib/platform/platform-staff'
 import { PLATFORM_ORGANIZATION_ID } from '@/lib/authority/platform-organization'
 import { InstitutionExitPanel } from '@/components/institution-exit/institution-exit-panel'
+import { titled } from '@/lib/page-title'
+
+export const generateMetadata = titled('institutionExit')
 export const dynamic = 'force-dynamic'
 export default function InstitutionExitPage({ params }: { params: Promise<{ locale: string }> }) {
   return withCanonicalApiContext(async () => {
@@ -18,7 +21,7 @@ export default function InstitutionExitPage({ params }: { params: Promise<{ loca
       <InstitutionExitPanel
         identity={identity}
         platformMetadata={platformMetadata}
-        locale={locale === 'fr' ? 'fr' : 'en'}
+        locale={locale.startsWith('fr') ? 'fr' : 'en'}
       />
     )
   })

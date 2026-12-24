@@ -276,7 +276,7 @@ describe('CalendarPage: creating a calendar (jsdom, mocked server)', () => {
 
   it.each([
     [403, { code: 'INSUFFICIENT_PERMISSIONS', message: "Requires at least 'steward' role" }, "Requires at least 'steward' role"],
-    [500, {}, 'The calendar could not be created.'],
+    [500, {}, 'The service is temporarily unavailable. Try again shortly.'],
   ])('says why the calendar could not be created (%s) and keeps the dialog open with what was typed', async (status, answer, shown) => {
     const server = mockServer({ ...empty, 'POST /api/calendars': () => ({ status, body: answer }) });
     render(<CalendarPage />);

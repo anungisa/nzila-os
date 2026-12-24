@@ -2,6 +2,7 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
+import { failureLanguage, userFailureText } from '@/lib/client/api-envelope';
 
 interface RiskFlag {
   flag: string;
@@ -81,13 +82,13 @@ export function ContinuityHealthPanel() {
         if (!payload.data) throw new Error('Unexpected continuity report response');
         setReport(payload.data);
       } catch (e) {
-        setError(e instanceof Error ? e.message : tx('unknownError'));
+        setError(userFailureText(e, tx('unknownError'), failureLanguage(uiLocale)));
       } finally {
         setLoading(false);
       }
     }
     void fetchReport();
-  }, []);
+  }, [uiLocale]);
 
   if (loading) {
     return (

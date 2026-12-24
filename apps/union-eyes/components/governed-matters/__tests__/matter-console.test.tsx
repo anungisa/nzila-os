@@ -6,7 +6,7 @@ import '@testing-library/jest-dom/vitest'
 
 const language=vi.hoisted(()=>({locale:'en-CA'}))
 vi.mock('next-intl', () => ({ useLocale: () => language.locale }))
-import { GovernedMatterConsole } from '../matter-console'
+import { GovernedMatterConsole, valuesOf } from '../matter-console'
 
 const ORG = '11111111-1111-4111-8111-111111111111'
 const MATTER = '22222222-2222-4222-8222-222222222222'
@@ -40,6 +40,7 @@ beforeEach(() => {
     if (url === '/api/governed-matters') return ok([matter()])
     if (url === `/api/governed-matters/${MATTER}`) return ok(matter())
     if (url === '/api/governance/authority/mandates') return ok([])
+    if (url.startsWith('/api/governed-matters/report?matterType=')) return ok({ matterType: url.split('=')[1], total: 3, open: 2, closed: 1, byLastAct: { opened: 2, decided: 1 }, byOutcome: { approved: 1 } })
     throw new Error('Unexpected ' + url)
   }))
 })
@@ -56,6 +57,23 @@ const openMatter = async () => {
 }
 
 describe('governed matters console', () => {
+  it('offers a member only the request they make for themself, and no report', async () => {
+    render(<GovernedMatterConsole organizationId={ORG} userId="member-a" mayHandle={false} />)
+    const type = await screen.findByLabelText('Type')
+    expect(within(type).getAllByRole('option').map((o) => o.textContent)).toEqual(['Release from duty (union leave)'])
+    expect(screen.queryByRole('heading', { name: 'Report without names' })).toBeNull()
+  })
+
+  it('shows a handler the counts of the matters they handle, in words', async () => {
+    render(<GovernedMatterConsole organizationId={ORG} userId="officer-a" />)
+    fireEvent.change(await screen.findByLabelText('Kind of matter'), { target: { value: 'accommodation' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Show the report' }))
+    const report = await screen.findByTestId('matter-report')
+    expect(report).toHaveTextContent('Total : 3')
+    expect(report).toHaveTextContent('Decided : 1')
+    expect(report).toHaveTextContent('Approved : 1')
+  })
+
   it('offers only the acts the procedure allows next, with typed fields, and reads the recorded act back', async () => {
     const detail = await openMatter()
     const next = detail.getByLabelText('Next act') as HTMLSelectElement
@@ -107,5 +125,44 @@ describe('governed matters console', () => {
     expect(detail.getByText('retained-original-value')).toBeVisible()
     expect(section.querySelector(`time[datetime="${at}"]`)).toHaveTextContent(new Intl.DateTimeFormat(locale,{year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'}).format(new Date(at)))
     expect(posts,'displaying documentary committee history grants no authority and posts nothing').toEqual([])
+  })
+
+  it('reads a typed voting time in the zone the matter records, not the browser’s', () => {
+    const form = new FormData()
+    form.set('o.timeZone', 'America/Vancouver')
+    form.set('o.windowOpensAt', '2026-07-01T09:00')
+    expect(valuesOf([{ name: 'timeZone', kind: 'zone' }, { name: 'windowOpensAt', kind: 'instant' }], form, 'o.'))
+      .toEqual({ timeZone: 'America/Vancouver', windowOpensAt: '2026-07-01T16:00:00.000Z' })
+    const count = new FormData()
+    count.set('p.countedAt', '2026-07-03T18:00')
+    expect(valuesOf([{ name: 'countedAt', kind: 'instant' }], count, 'p.', 'America/St_Johns')).toEqual({ countedAt: '2026-07-03T20:30:00.000Z' })
+    // A time without a zone is not guessed.
+    expect(valuesOf([{ name: 'countedAt', kind: 'instant' }], count, 'p.')).toEqual({ countedAt: '' })
+  })
+
+  it('shows an election’s window in its own zone and its values in words', async () => {
+    matterType = 'election_conduct'
+    acts = [{ revision: 1, act: 'opened', payload: { office: 'President', method: 'paper', timeZone: 'America/Vancouver', windowOpensAt: '2026-07-01T16:00:00.000Z', windowClosesAt: '2026-07-02T16:00:00.000Z' },
+      evidenceRef: null, decisionMandateId: null, recordedBy: 'officer-a', recordedAt: '2026-05-01T00:00:00.000Z' }]
+    render(<GovernedMatterConsole organizationId={ORG} userId="officer-a" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Open' }))
+    const detail = within((await screen.findByRole('heading', { name: /Election conduct · / })).closest('section')!)
+    expect(detail.getAllByText(/9:00.*\(America\/Vancouver\)/, { selector: 'dd' })).toHaveLength(2)
+    expect(detail.getByText('Paper', { selector: 'dd' })).toBeVisible()
+  })
+
+  it('states a refusal in French on a French screen', async () => {
+    language.locale = 'fr-CA'
+    const serve = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => init?.method === 'POST'
+      ? new Response(JSON.stringify({ success: false, code: 'PRECONDITION_FAILED', message: 'The board hears an appeal before convention does.', messageFr: 'Le conseil entend un appel avant le congrès.' }), { status: 409 })
+      : serve(url, init)))
+    render(<GovernedMatterConsole organizationId={ORG} userId="officer-a" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Ouvrir' }))
+    const detail = within((await screen.findByRole('heading', { name: /Avis légal/ })).closest('section')!)
+    fireEvent.change(detail.getByLabelText('Acte suivant'), { target: { value: 'note_recorded' } })
+    fireEvent.change(detail.getByLabelText('Note'), { target: { value: 'Essai de note' } })
+    fireEvent.click(detail.getByRole('button', { name: 'Enregistrer' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Le conseil entend un appel avant le congrès.')
   })
 })

@@ -143,14 +143,14 @@ describe('CommitteesPage: an organization the context lacks', () => {
     profile = { status: 401, body: { error: 'Unauthorized' } };
     renderPage();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Your organization could not be loaded: Unauthorized');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your organization could not be loaded: Your session has ended. Sign in again to continue.');
   });
 
   it('reports a request that never reached the server', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
     renderPage();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Your organization could not be loaded: Failed to fetch');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your organization could not be loaded: Something went wrong. Try again.');
   });
 
   it.each([
@@ -163,7 +163,9 @@ describe('CommitteesPage: an organization the context lacks', () => {
     profile = ok(body);
     renderPage();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Something went wrong. Try again.');
+    expect(alert).not.toHaveTextContent(message);
     expect(screen.queryByText(/Select an organization/)).toBeNull();
     expect(screen.queryByTestId('committee-management')).toBeNull();
   });

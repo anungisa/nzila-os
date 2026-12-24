@@ -11,7 +11,7 @@ import { getWhitepaperBlocks } from '@/lib/whitepaper/continuity-gap';
 
 const WHITEPAPER_COPY = {
   'en-CA': {
-    title: 'UnionEyes Whitepaper | Organizational Continuity Infrastructure',
+    title: 'Whitepaper | Organizational Continuity Infrastructure',
     description:
       'The UnionEyes whitepaper outlines the Organizational Continuity Infrastructure (OCI) model, governance boundaries, deterministic AI doctrine, and deployment controls for labour organizations.',
     heading: 'UnionEyes Whitepaper',
@@ -49,21 +49,21 @@ const WHITEPAPER_COPY = {
     ],
   },
   'fr-CA': {
-    title: 'Livre blanc UnionEyes | Infrastructure de continuite organisationnelle',
+    title: 'Livre blanc | Infrastructure de continuité organisationnelle',
     description:
-      'Le livre blanc UnionEyes presente le modele d Infrastructure de continuite organisationnelle (OCI), les limites de gouvernance, la doctrine IA deterministe et les controles de deploiement pour les organisations syndicales.',
+      'Le livre blanc UnionEyes présente le modèle d’Infrastructure de continuité organisationnelle (OCI), les limites de gouvernance, la doctrine IA déterministe et les contrôles de déploiement pour les organisations syndicales.',
     heading: 'Livre blanc UnionEyes',
-    heroHeading: 'L’ecart de continuite',
+    heroHeading: 'L’écart de continuité',
     heroDescription:
-      'Une note technique executive sur l Infrastructure de continuite organisationnelle, les limites d IA gouvernee et les garanties operationnelles pour la direction syndicale.',
+      'Une note technique exécutive sur l’Infrastructure de continuité organisationnelle, les limites d’IA gouvernée et les garanties opérationnelles pour la direction syndicale.',
     subtitle: 'Article livre blanc',
-    ctaLabel: 'Consulter la bibliotheque Perspectives',
+    ctaLabel: 'Consulter la bibliothèque Perspectives',
     ctaHref: '/insights',
-    downloadLabel: 'Telecharger le PDF complet',
+    downloadLabel: 'Télécharger le PDF complet',
     tocLabel: 'Sommaire',
     quickActionsLabel: 'Actions rapides',
     startReadingLabel: 'Commencer la lecture',
-    backToLibrary: 'Retour a la bibliotheque de livres blancs',
+    backToLibrary: 'Retour à la bibliothèque de livres blancs',
     articleMeta: {
       format: 'Livre blanc renforce par preuves',
       version: 'v3.0',
@@ -73,17 +73,17 @@ const WHITEPAPER_COPY = {
     sourceLabel: 'Fichier source',
     sourceValue: 'infotech/The_Continuity_Gap_Master_Whitepaper_Evidence_Enhanced_v3.pdf',
     articleNotice:
-      'Cette page affiche le texte integral extrait du livre blanc et conserve l ordre original des sections.',
-    abstractLabel: 'Resume',
-    abstractReadingTime: 'Lecture d environ 25 minutes',
+      'Cette page affiche le texte intégral extrait du livre blanc et conserve l’ordre original des sections.',
+    abstractLabel: 'Résumé',
+    abstractReadingTime: 'Lecture d’environ 25 minutes',
     abstractBody:
-      'Les organisations syndicales canadiennes affrontent un ecart generationnel de continuite : 5,2 millions de baby-boomers ont deja quitte la population active, 2,7 millions supplementaires devraient partir d ici cinq ans, et le taux d activite devrait reculer de plus de deux points de pourcentage d ici 2030. La planification de la releve, la gestion des effectifs et la conservation documentaire ont ete concues pour une autre echelle de pertes et ne peuvent, a elles seules, preserver la memoire organisationnelle, la posture de gouvernance et la lignee des decisions sur lesquelles repose le mouvement syndical.',
+      'Les organisations syndicales canadiennes affrontent un écart générationnel de continuité : 5,2 millions de baby-boomers ont déjà quitté la population active, 2,7 millions supplémentaires devraient partir d’ici cinq ans, et le taux d’activité devrait reculer de plus de deux points de pourcentage d’ici 2030. La planification de la relève, la gestion des effectifs et la conservation documentaire ont été conçues pour une autre échelle de pertes et ne peuvent, à elles seules, préserver la mémoire organisationnelle, la posture de gouvernance et la lignée des décisions sur lesquelles repose le mouvement syndical.',
     abstractBodyTwo:
-      'Ce livre blanc introduit l infrastructure de continuite organisationnelle comme une discipline distincte. Il definit l Indice de continuite organisationnelle (OCI) et l Analyse de risque de continuite organisationnelle (OCRA), decrit la doctrine d IA deterministe et les limites de gouvernance qui permettent aux outils de continuite de resister a un examen syndical rigoureux, et expose les controles de deploiement, le modele de preuve et l alignement juridique qui permettent aux syndicats, federations et organisations democratiques d operationnaliser la continuite sans renoncer a leur autorite sur leur propre memoire organisationnelle.',
+      'Ce livre blanc introduit l’infrastructure de continuité organisationnelle comme une discipline distincte. Il définit l’Indice de continuité organisationnelle (OCI) et l’Analyse de risque de continuité organisationnelle (OCRA), décrit la doctrine d’IA déterministe et les limites de gouvernance qui permettent aux outils de continuité de résister à un examen syndical rigoureux, et expose les contrôles de déploiement, le modèle de preuve et l’alignement juridique qui permettent aux syndicats, fédérations et organisations démocratiques d’opérationnaliser la continuité sans renoncer à leur autorité sur leur propre mémoire organisationnelle.',
     abstractCallouts: [
-      'Definit OCI et OCRA comme primitives de continuite organisationnelle.',
-      'Enonce la doctrine d IA deterministe et les limites de gouvernance.',
-      'Cartographie le deploiement, la preuve et l alignement juridique pour les organisations syndicales.',
+      'Définit OCI et OCRA comme primitives de continuité organisationnelle.',
+      'Énonce la doctrine d’IA déterministe et les limites de gouvernance.',
+      'Cartographie le déploiement, la preuve et l’alignement juridique pour les organisations syndicales.',
     ],
   },
 } as const;
@@ -284,23 +284,23 @@ const KNOWN_TABLES: TableSpec[] = [
 ];
 
 // Curated stat highlights surfaced as a card grid above Section 2 body.
-const SECTION_STATS: Array<{ headingMatch: RegExp; stats: Array<{ value: string; label: string; cite?: string }> }> = [
+const SECTION_STATS: Array<{ headingMatch: RegExp; stats: Array<{ value: Record<'en' | 'fr', string>; label: Record<'en' | 'fr', string>; cite?: string }> }> = [
   {
     headingMatch: /^Section\s+2\b/i,
     stats: [
-      { value: '5.2M', label: 'Boomers already exited the Canadian labour force', cite: '1' },
-      { value: '2.7M', label: 'Aged 60–64 expected to exit within five years', cite: '1' },
-      { value: '184%', label: 'Growth in workers aged 55+ from 2000 to 2023', cite: '3' },
-      { value: '3.4', label: 'Working-age Canadians per senior in 2022 (down from 7.7 in 1966)', cite: '5' },
+      { value: { en: '5.2M', fr: '5,2 M' }, label: { en: 'Boomers already exited the Canadian labour force', fr: 'Baby-boomers ont déjà quitté la population active canadienne' }, cite: '1' },
+      { value: { en: '2.7M', fr: '2,7 M' }, label: { en: 'Aged 60–64 expected to exit within five years', fr: 'Personnes de 60 à 64 ans qui devraient partir d’ici cinq ans' }, cite: '1' },
+      { value: { en: '184%', fr: '184 %' }, label: { en: 'Growth in workers aged 55+ from 2000 to 2023', fr: 'Hausse du nombre de travailleurs de 55 ans et plus, de 2000 à 2023' }, cite: '3' },
+      { value: { en: '3.4', fr: '3,4' }, label: { en: 'Working-age Canadians per senior in 2022 (down from 7.7 in 1966)', fr: 'Canadiens en âge de travailler par personne âgée en 2022 (contre 7,7 en 1966)' }, cite: '5' },
     ],
   },
   {
     headingMatch: /^Section\s+4\b/i,
     stats: [
-      { value: '76%', label: 'Canadian SME owners planning to exit within a decade', cite: '6' },
-      { value: '$2T+', label: 'In business assets at stake from SME succession', cite: '6' },
-      { value: '9%', label: 'Of Canadian businesses with a formalized succession plan', cite: '6' },
-      { value: '$47M', label: 'Average annual productivity loss from inefficient knowledge sharing (large U.S. firms)', cite: '9' },
+      { value: { en: '76%', fr: '76 %' }, label: { en: 'Canadian SME owners planning to exit within a decade', fr: 'Propriétaires de PME canadiennes qui prévoient se retirer d’ici dix ans' }, cite: '6' },
+      { value: { en: '$2T+', fr: '2 000 G$ et plus' }, label: { en: 'In business assets at stake from SME succession', fr: 'Actifs d’entreprise en jeu dans la relève des PME' }, cite: '6' },
+      { value: { en: '9%', fr: '9 %' }, label: { en: 'Of Canadian businesses with a formalized succession plan', fr: 'Entreprises canadiennes dotées d’un plan de relève officiel' }, cite: '6' },
+      { value: { en: '$47M', fr: '47 M$ US' }, label: { en: 'Average annual productivity loss from inefficient knowledge sharing (large U.S. firms)', fr: 'Perte de productivité annuelle moyenne due au partage inefficace des connaissances (grandes entreprises américaines)' }, cite: '9' },
     ],
   },
 ];
@@ -337,8 +337,10 @@ const CURATED_SECTION_IMAGERY: Array<{ match: RegExp; imageUrl: string; alt: str
   { match: /^Final Thesis$/i, imageUrl: 'https://images.unsplash.com/photo-1661967927841-6c96df5ead5e?w=1920&q=80&auto=format', alt: 'Final thesis \u2014 library of preserved organizational knowledge' },
 ];
 
-const OPENING_PARAGRAPH =
-  'Modern organizations are losing continuity faster than they preserve it. The organizations that endure the next decade will not simply digitize faster; they will preserve organizational memory, governance lineage, operational trust, and continuity intelligence more deliberately. "Continuity is not nostalgia for how organizations used to work. It is the discipline of ensuring that what matters can survive the people who carried it."';
+const OPENING_PARAGRAPH = {
+  en: 'Modern organizations are losing continuity faster than they preserve it. The organizations that endure the next decade will not simply digitize faster; they will preserve organizational memory, governance lineage, operational trust, and continuity intelligence more deliberately. "Continuity is not nostalgia for how organizations used to work. It is the discipline of ensuring that what matters can survive the people who carried it."',
+  fr: 'Les organisations modernes perdent leur continuité plus vite qu’elles ne la préservent. Celles qui traverseront la prochaine décennie ne se contenteront pas de se numériser plus vite; elles préserveront de façon plus délibérée la mémoire organisationnelle, la lignée de gouvernance, la confiance opérationnelle et l’intelligence de la continuité. « La continuité n’est pas la nostalgie du fonctionnement passé des organisations. C’est la discipline qui fait en sorte que ce qui compte survive aux personnes qui le portaient. »',
+};
 
 function slugify(value: string): string {
   return value
@@ -871,7 +873,11 @@ type WhitepaperSection = {
   segments: ContentSegment[];
 };
 
-function buildWhitepaperSections(blocks: string[]): WhitepaperSection[] {
+/** The heading of the text that comes before the first one in the source. */
+const INTRO_HEADINGS = { en: 'The Continuity Gap', fr: 'Le déficit de continuité' };
+const isIntro = (heading: string): boolean => Object.values(INTRO_HEADINGS).includes(heading);
+
+function buildWhitepaperSections(blocks: string[], language: 'en' | 'fr'): WhitepaperSection[] {
   const sections: Array<{ heading: string; level: 2 | 3; bodyLines: string[] }> = [];
   let current: { heading: string; level: 2 | 3; bodyLines: string[] } | null = null;
   // True immediately after we created a heading and haven't yet seen body/blank.
@@ -941,7 +947,7 @@ function buildWhitepaperSections(blocks: string[]): WhitepaperSection[] {
 
       if (!current) {
         current = {
-          heading: 'The Continuity Gap',
+          heading: INTRO_HEADINGS[language],
           level: 2,
           bodyLines: [],
         };
@@ -1012,12 +1018,13 @@ export default async function LocaleWhitepaperPage({
 }) {
   const { locale } = await params;
   const copy = WHITEPAPER_COPY[locale as keyof typeof WHITEPAPER_COPY] ?? WHITEPAPER_COPY['en-CA'];
+  const language = locale.startsWith('fr') ? 'fr' : 'en';
   const whitepaperBlocks = getWhitepaperBlocks(locale)
     .map(normalizeBlock)
     .filter((block) => block.length > 0);
-  const sections = buildWhitepaperSections(whitepaperBlocks);
+  const sections = buildWhitepaperSections(whitepaperBlocks, language);
   const tocHeadings = sections
-    .filter((section) => section.level === 2 && !/^The Continuity Gap$/i.test(section.heading))
+    .filter((section) => section.level === 2 && !isIntro(section.heading))
     .map((section) => section.heading);
 
   return (
@@ -1209,8 +1216,8 @@ export default async function LocaleWhitepaperPage({
                 return null;
               }
 
-              const isIntroHeading = /^The Continuity Gap$/i.test(heading);
-              const body = isIntroHeading ? '' : index === 0 ? OPENING_PARAGRAPH : section.body;
+              const isIntroHeading = isIntro(heading);
+              const body = isIntroHeading ? '' : index === 0 ? OPENING_PARAGRAPH[language] : section.body;
               const isMajorSection = section.level === 2;
               const sectionImage = isMajorSection ? getSectionImage(heading) : null;
               const statSpec = isMajorSection
@@ -1245,7 +1252,7 @@ export default async function LocaleWhitepaperPage({
                       <div className="relative h-52 w-full">
                         <Image
                           src={sectionImage.imageUrl}
-                          alt={sectionImage.alt}
+                          alt={language === 'fr' ? stripSectionPrefix(heading) : sectionImage.alt}
                           fill
                           loading="eager"
                           sizes="(min-width: 1280px) 900px, 100vw"
@@ -1267,7 +1274,7 @@ export default async function LocaleWhitepaperPage({
                           className="rounded-xl border border-slate-200 bg-linear-to-br from-[#f4f9fc] to-white p-4"
                         >
                           <p className="text-2xl font-semibold tracking-tight text-[#1f5b84] sm:text-3xl">
-                            {stat.value}
+                            {stat.value[language]}
                             {stat.cite ? (
                               <sup className="ml-0.5 align-super text-[0.45em] font-medium text-[#1f5b84]">
                                 <a href={`#ref-${stat.cite}`} className="no-underline hover:underline">
@@ -1276,7 +1283,7 @@ export default async function LocaleWhitepaperPage({
                               </sup>
                             ) : null}
                           </p>
-                          <p className="mt-1 text-xs leading-5 text-slate-600">{renderInline(stat.label, `stat-${index}-${statIndex}`)}</p>
+                          <p className="mt-1 text-xs leading-5 text-slate-600">{renderInline(stat.label[language], `stat-${index}-${statIndex}`)}</p>
                         </div>
                       ))}
                     </div>

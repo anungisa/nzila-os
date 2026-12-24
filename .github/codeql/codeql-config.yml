@@ -1,0 +1,11 @@
+# CodeQL scope. Excluded paths hold no code that Nzila builds or runs: installed
+# dependencies, build output, archived documents and captured evidence.
+name: nzila-os-codeql
+paths-ignore:
+  - '**/node_modules/**'
+  - '**/.next/**'
+  - '**/dist/**'
+  - '**/coverage/**'
+  - 'artifacts/**'
+  - 'docs/**'
+  - 'reports/**'

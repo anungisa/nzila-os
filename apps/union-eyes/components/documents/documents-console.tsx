@@ -646,7 +646,7 @@ function DocumentsWorkspace({ organizationId }: { organizationId: string | null 
           </div>
 
           <div className="grid grid-cols-1 gap-2 md:grid-cols-4">
-            <input
+            <input aria-label={t('repository.searchPlaceholder')}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t('repository.searchPlaceholder')}

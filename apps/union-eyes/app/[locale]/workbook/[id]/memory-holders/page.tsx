@@ -16,6 +16,9 @@ import { readWorkbookCapabilityCookie } from '@/lib/workbook/workbook-capability
 import { projectHolder } from '@/lib/workbook/holder-notice';
 import { isFrench } from '@/lib/workbook/copy';
 import MemoryHoldersClient from './MemoryHoldersClient';
+import { titled } from '@/lib/page-title';
+
+export const generateMetadata = titled('memoryHolders');
 
 export const dynamic = 'force-dynamic';
 

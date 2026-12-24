@@ -41,7 +41,7 @@ export async function generateMetadata({params}: {params: Promise<{locale: strin
   const {locale} = await params;
   const isFr = locale === 'fr-CA';
   return {
-    title: isFr ? 'Continuité organisationnelle | UnionEyes' : 'Organizational Continuity | UnionEyes',
+    title: isFr ? 'Continuité organisationnelle' : 'Organizational Continuity',
     description: isFr
       ? 'Préservez la mémoire organisationnelle, renforcez la résilience organisationnelle et maintenez la continuité à travers les transitions de leadership.'
       : 'Preserve organizational memory, strengthen organizational resilience, and maintain continuity through leadership transitions with UnionEyes.',

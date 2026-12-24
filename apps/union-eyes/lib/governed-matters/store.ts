@@ -11,10 +11,16 @@ import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
 import { sqlIn } from '@/lib/db/sql-in'
 import { drizzleExecutor, kernelDeps } from '@/lib/authority/store/route-adapter'
 import { changeMandate } from '@/lib/authority/store/lifecycle'
+import { liveMembershipRoleIn } from '@/lib/authority/store/live-membership-role'
+import { getRoleLevel, UserRole } from '@/lib/auth/roles'
 import { readInstrumentHistory } from '@/lib/authority/store/governance-instruments'
 import { loadHolderMandates } from '@/lib/authority/store/facts'
 import { assessMandate } from '@/lib/authority/common'
 import { MATTER_TYPES, type MatterTypeDefinition } from './definitions'
+import {
+  committeeDelegationRefusal, committeePowersStillLive, endEquityGrant, equityGrantIsLive, installedSuccessorRefusal,
+} from './linked-records'
+import { refusalWords } from './refusal-words'
 import { activeMembershipSource } from '@/lib/authority/store/active-membership-source'
 import {
   admitAct,
@@ -35,9 +41,14 @@ export class GovernedMatterError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
-    message: string,
+    /** The condition that failed, in English and French, when the code alone does not say it. */
+    readonly detail?: string,
+    readonly detailFr?: string,
   ) {
-    super(message)
+    super(refusalWords(code, detail, detailFr).message)
+  }
+  get messageFr(): string {
+    return refusalWords(this.code, this.detail, this.detailFr).messageFr
   }
 }
 
@@ -95,7 +106,7 @@ async function audit(tx: RLSTx, actor: MatterActor, action: string, resourceId: 
 
 function typeOf(key: string): MatterTypeDefinition {
   const type = MATTER_TYPES[key]
-  if (!type) throw new GovernedMatterError(400, 'UNKNOWN_MATTER_TYPE', 'Unknown matter type.')
+  if (!type) throw new GovernedMatterError(400, 'UNKNOWN_MATTER_TYPE')
   return type
 }
 
@@ -159,7 +170,7 @@ async function readMatterRow(tx: RLSTx, actor: MatterActor, matterId: string) {
   const [row] = rows<Record<string, unknown>>(await tx.execute(sql`SELECT id,matter_type,title,subject_member_user_id,opened_by,opened_at
     FROM public.ue_governed_matters WHERE organization_id=${actor.organizationId}::uuid AND id=${matterId}::uuid`))
   // Not a party: indistinguishable from a matter that does not exist.
-  if (!row) throw new GovernedMatterError(404, 'MATTER_NOT_FOUND', 'Matter not found.')
+  if (!row) throw new GovernedMatterError(404, 'MATTER_NOT_FOUND')
   return row
 }
 
@@ -187,7 +198,7 @@ function summarize(row: Record<string, unknown>, acts: MatterActView[], actor: M
 export async function readMatterIn(tx: RLSTx, actor: MatterActor, matterId: string): Promise<MatterView> {
   const row = await readMatterRow(tx, actor, matterId)
   const acts = await readActs(tx, matterId)
-  if (acts.length === 0) throw new GovernedMatterError(404, 'MATTER_NOT_FOUND', 'Matter not found.')
+  if (acts.length === 0) throw new GovernedMatterError(404, 'MATTER_NOT_FOUND')
   return summarize(row, acts, actor)
 }
 
@@ -217,18 +228,24 @@ export interface OpenMatterInput {
 
 export async function openMatterIn(tx: RLSTx, actor: MatterActor, input: OpenMatterInput): Promise<MatterView> {
   const type = typeOf(input.matterType)
+  // Whoever opens a matter as its handler controls who sees it and what is recorded about its subject: that takes an office the member can exercise now.
+  if (type.openerRole === 'handler' && getRoleLevel((await liveMembershipRoleIn(tx, actor.organizationId, actor.userId)) as UserRole) < getRoleLevel(UserRole.STEWARD))
+    throw new GovernedMatterError(403, 'HANDLER_OFFICE_REQUIRED')
   const [prior] = rows<{ id: string; matter_type: string; title: string }>(await tx.execute(sql`SELECT id,matter_type,title FROM public.ue_governed_matters
     WHERE organization_id=${actor.organizationId}::uuid AND operation_id=${input.operationId}::uuid`))
   if (prior) {
     if (prior.matter_type !== type.key || prior.title !== input.title)
-      throw new GovernedMatterError(409, 'OPERATION_REUSED', 'This operation already opened a different matter.')
+      throw new GovernedMatterError(409, 'OPERATION_REUSED')
     return readMatterIn(tx, actor, prior.id)
   }
-  if (type.subjectRequired && !input.subjectMemberUserId) throw new GovernedMatterError(400, 'SUBJECT_REQUIRED', 'This matter concerns a named member.')
+  if (type.subjectRequired && !input.subjectMemberUserId) throw new GovernedMatterError(400, 'SUBJECT_REQUIRED')
   if (type.openerRole === 'subject' && input.subjectMemberUserId !== actor.userId)
-    throw new GovernedMatterError(403, 'OWN_REQUEST_ONLY', 'A member opens this request only for themself.')
+    throw new GovernedMatterError(403, 'OWN_REQUEST_ONLY')
   const opening = type.opening.safeParse(input.opening ?? {})
-  if (!opening.success) throw new GovernedMatterError(400, 'INVALID_OPENING', opening.error.issues.map((i) => i.message).join('; '))
+  if (!opening.success) throw new GovernedMatterError(400, 'INVALID_OPENING')
+  const grantRef = (opening.data as { equityGrantRef?: string | null }).equityGrantRef
+  if (grantRef && !(await equityGrantIsLive(drizzleExecutor(tx), actor.organizationId, grantRef)))
+    throw new GovernedMatterError(409, 'EQUITY_GRANT_NOT_LIVE')
   const id = randomUUID()
   await tx.execute(sql`INSERT INTO public.ue_governed_matters(id,organization_id,matter_type,subject_member_user_id,title,opened_by,operation_id)
     VALUES(${id}::uuid,${actor.organizationId}::uuid,${type.key},${input.subjectMemberUserId},${input.title},${actor.userId},${input.operationId}::uuid)`)
@@ -262,19 +279,21 @@ async function requireNamedMembers(tx: RLSTx, actor: MatterActor, payload: Recor
   for (const id of named) {
     const mine = rowsFound.filter((m) => m.userId === id && m.organizationId === actor.organizationId)
     if (mine.length !== 1 || mine[0].status !== 'active')
-      throw new GovernedMatterError(409, 'NOT_AN_ACTIVE_MEMBER', 'A person named here is not an active member of this organization.')
+      throw new GovernedMatterError(409, 'NOT_AN_ACTIVE_MEMBER')
   }
 }
 
 /** A delegate is selected from an eligibility snapshot: they must be recorded eligible in that session of this organization. */
 async function requireSnapshotEligible(tx: RLSTx, actor: MatterActor, sessionId: string, delegateUserId: string) {
-  const [row] = rows<{ eligible: boolean }>(await tx.execute(sql`SELECT EXISTS(SELECT FROM public.voter_eligibility ve
+  // The newest entry answers: a voter resolved after the snapshot has a later one.
+  const [row] = rows<{ eligible: boolean | null }>(await tx.execute(sql`SELECT ve.is_eligible AS eligible FROM public.voter_eligibility ve
       JOIN public.voting_sessions vs ON vs.id = ve.session_id
       JOIN public.organization_members om ON om.id = ve.member_id AND om.organization_id = vs.organization_id
      WHERE vs.organization_id = ${actor.organizationId}::uuid AND ve.session_id = ${sessionId}::uuid
-       AND om.user_id = ${delegateUserId} AND ve.is_eligible IS TRUE) AS eligible`))
+       AND om.user_id = ${delegateUserId}
+     ORDER BY ve.created_at DESC, ve.id DESC LIMIT 1`))
   if (row?.eligible !== true)
-    throw new GovernedMatterError(409, 'NOT_IN_ELIGIBILITY_SNAPSHOT', 'The delegate is not recorded eligible in that eligibility snapshot.')
+    throw new GovernedMatterError(409, 'NOT_IN_ELIGIBILITY_SNAPSHOT')
 }
 
 export interface MatterReport {
@@ -306,14 +325,14 @@ export async function reportMattersIn(tx: RLSTx, actor: MatterActor, matterType:
 
 async function requireDecisionMandate(tx: RLSTx, actor: MatterActor, matter: MatterView, mandateId: string, authority: { mandateKind: string; power: string }) {
   if (matter.subjectMemberUserId === actor.userId || matter.myRole === 'subject')
-    throw new GovernedMatterError(403, 'SELF_DECISION', 'The member a matter concerns cannot decide it.')
+    throw new GovernedMatterError(403, 'SELF_DECISION')
   const mandates = await loadHolderMandates(drizzleExecutor(tx), actor.organizationId, actor.userId)
   const now = new Date()
   const held = mandates.find((m) => m.id === mandateId && m.kind === authority.mandateKind && m.powers.includes(authority.power)
     // A mandate bound to specific resources decides this matter if it names the matter, or names the organization as a whole.
     && (!m.scope.resourceIds?.length || m.scope.resourceIds.includes(matter.id) || m.scope.resourceIds.includes(actor.organizationId))
     && assessMandate(m, actor.organizationId, now).effective)
-  if (!held) throw new GovernedMatterError(403, 'DECISION_MANDATE_NOT_HELD', 'A current, accepted mandate with the adopted decision power is required.')
+  if (!held) throw new GovernedMatterError(403, 'DECISION_MANDATE_NOT_HELD')
 }
 
 export async function recordActIn(tx: RLSTx, actor: MatterActor, matterId: string, input: RecordActInput): Promise<MatterView> {
@@ -321,12 +340,12 @@ export async function recordActIn(tx: RLSTx, actor: MatterActor, matterId: strin
     WHERE organization_id=${actor.organizationId}::uuid AND operation_id=${input.operationId}::uuid`))
   if (prior) {
     if (prior.matter_id !== matterId || prior.act !== input.act)
-      throw new GovernedMatterError(409, 'OPERATION_REUSED', 'This operation already recorded a different act.')
+      throw new GovernedMatterError(409, 'OPERATION_REUSED')
     return readMatterIn(tx, actor, matterId)
   }
   const matter = await readMatterIn(tx, actor, matterId)
   if (matter.revision !== input.expectedRevision)
-    throw new GovernedMatterError(409, 'MATTER_CHANGED', 'The matter changed; reload before recording.')
+    throw new GovernedMatterError(409, 'MATTER_CHANGED')
   const type = typeOf(matter.matterType)
   const opened = matter.acts.find((a) => a.act === 'opened')?.payload ?? {}
   const admission = admitAct({
@@ -343,26 +362,27 @@ export async function recordActIn(tx: RLSTx, actor: MatterActor, matterId: strin
   })
   if (!admission.ok)
     throw new GovernedMatterError(admission.refusal === 'HANDLER_REQUIRED' || admission.refusal === 'DECISION_MANDATE_REQUIRED' ? 403 : 409,
-      admission.refusal, admission.detail ?? admission.refusal)
+      admission.refusal, admission.detail, admission.detailFr)
   await requireNamedMembers(tx, actor, admission.payload)
   if (typeof admission.payload.eligibilitySessionId === 'string')
     await requireSnapshotEligible(tx, actor, admission.payload.eligibilitySessionId, String(admission.payload.delegateUserId))
   if (admission.decision) await requireDecisionMandate(tx, actor, matter, input.decisionMandateId!, admission.decision)
+  await requireLinkedRecords(tx, actor, matter, opened, input.act, admission.payload)
   const roster = input.act === 'party_granted' || input.act === 'party_revoked'
   const principal = roster ? String(admission.payload.principalUserId) : ''
   const role = roster ? String(admission.payload.role) : ''
   if (roster) {
     const current = rosterOf(matter.acts).get(principal)
     if (input.act === 'party_revoked' && role === 'subject' && type.subjectPermanent)
-      throw new GovernedMatterError(409, 'SUBJECT_IS_PERMANENT', 'The member this matter concerns stays on its roster.')
+      throw new GovernedMatterError(409, 'SUBJECT_IS_PERMANENT')
     if (input.act === 'party_revoked' && principal === actor.userId)
-      throw new GovernedMatterError(409, 'SELF_REVOCATION', 'Another handler ends your role on this matter.')
+      throw new GovernedMatterError(409, 'SELF_REVOCATION')
     if (input.act === 'party_revoked' && current !== role)
-      throw new GovernedMatterError(409, 'NOT_A_PARTY', 'That principal does not hold that role on this matter.')
+      throw new GovernedMatterError(409, 'NOT_A_PARTY')
     if (input.act === 'party_granted' && current)
-      throw new GovernedMatterError(409, 'ALREADY_A_PARTY', 'That principal is already a party; revoke the current role first.')
+      throw new GovernedMatterError(409, 'ALREADY_A_PARTY')
     if (input.act === 'party_granted' && role === 'subject' && matter.subjectMemberUserId !== principal)
-      throw new GovernedMatterError(409, 'SUBJECT_IS_FIXED', 'Only the member the matter concerns is its subject.')
+      throw new GovernedMatterError(409, 'SUBJECT_IS_FIXED')
   }
   const revision = matter.revision + 1
   await insertAct(tx, actor, matterId, revision, input.act, admission.payload, input.evidenceRef,
@@ -370,7 +390,47 @@ export async function recordActIn(tx: RLSTx, actor: MatterActor, matterId: strin
   if (roster)
     await insertParty(tx, actor, matterId, revision, principal, role, input.act === 'party_granted' ? 'granted' : 'revoked', input.operationId)
   if (type.key === 'excluded_management_appointment') await applyOfficeSuspension(tx, actor, matter, input.act, admission.payload)
+  if (type.key === 'board_resolution' && input.act === 'board_decided' && admission.payload.outcome === 'grant_revoked')
+    await applyGrantRevocation(tx, actor, matter, String(opened.equityGrantRef), input.decisionMandateId!)
   return readMatterIn(tx, actor, matterId)
+}
+
+/** An act that names a record outside the matter is refused unless that record holds, read in this same transaction. */
+async function requireLinkedRecords(tx: RLSTx, actor: MatterActor, matter: MatterView, opened: Record<string, unknown>, act: string, payload: Record<string, unknown>) {
+  const exec = drizzleExecutor(tx)
+  const refuse = (refusal: string | null) => {
+    if (refusal) throw new GovernedMatterError(409, refusal)
+  }
+  const named = (name: string, key: string) => matter.acts.filter((a) => a.act === name).map((a) => String(a.payload[key]))
+  if (matter.matterType === 'committee' && act === 'power_delegated')
+    refuse(await committeeDelegationRefusal(exec, actor.organizationId, {
+      delegationId: String(payload.delegationRef),
+      powers: payload.powers as string[],
+      committeeUserIds: [...named('chair_appointed', 'chairUserId').slice(-1), ...named('member_appointed', 'memberUserId')],
+      termEndsDay: String(opened.termEndsDay),
+    }))
+  if (matter.matterType === 'committee' && act === 'closed' && (await committeePowersStillLive(exec, actor.organizationId, named('power_delegated', 'delegationRef'))))
+    refuse('COMMITTEE_POWERS_STILL_LIVE')
+  if (matter.matterType === 'office_vacancy' && act === 'successor_installed')
+    refuse(await installedSuccessorRefusal(exec, actor.organizationId, {
+      mandateId: String(payload.successionRef),
+      successorUserId: String(payload.successorUserId),
+      declaredAt: matter.acts.filter((a) => a.act === 'vacancy_declared' && a.payload.outcome === 'declared').at(-1)!.recordedAt,
+    }))
+}
+
+/** A board decision that revokes a monitoring grant ends the grant in the same transaction: its holder reads nothing afterwards. */
+async function applyGrantRevocation(tx: RLSTx, actor: MatterActor, matter: MatterView, grantId: string, decisionMandateId: string) {
+  const granteeUserId = await endEquityGrant(drizzleExecutor(tx), actor.organizationId, grantId)
+  if (!granteeUserId) return
+  await persistAtomicAudit(tx, {
+    organizationId: actor.organizationId,
+    userId: actor.userId,
+    action: 'equity.disclosure_grant.revoked',
+    resourceType: 'equity_disclosure_grants',
+    resourceId: grantId,
+    details: { granteeUserId, purpose: 'equity_aggregate_monitoring', governedMatterId: matter.id, authorityMandateId: decisionMandateId },
+  })
 }
 
 /**
@@ -385,17 +445,17 @@ async function applyOfficeSuspension(tx: RLSTx, actor: MatterActor, matter: Matt
       : []
   if (!ids.length) return
   if (!ids.every((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)))
-    throw new GovernedMatterError(409, 'NOT_AN_OFFICE_OF_THE_SUBJECT', 'A mandate named here is not a mandate id.')
+    throw new GovernedMatterError(409, 'NOT_AN_OFFICE_OF_THE_SUBJECT')
   const exec = drizzleExecutor(tx)
   const named = rows<{ id: string; kind: string; status: string; principal_user_id: string }>(await tx.execute(sql`SELECT id::text, kind, status, principal_user_id
       FROM public.ue_authority_mandates WHERE organization_id = ${actor.organizationId}::uuid AND ${sqlIn(sql`id`, [...new Set(ids)])} AND revoked_at IS NULL`))
   for (const id of new Set(ids)) {
     const mandate = named.find((m) => m.id === id && m.principal_user_id === matter.subjectMemberUserId)
     if (!mandate || mandate.kind === 'emergency_access')
-      throw new GovernedMatterError(409, 'NOT_AN_OFFICE_OF_THE_SUBJECT', 'Each mandate named must be an office the member this matter concerns holds.')
+      throw new GovernedMatterError(409, 'NOT_AN_OFFICE_OF_THE_SUBJECT')
     const change = act === 'offices_suspended' ? 'suspend' : 'resume'
     if (change === 'suspend' ? mandate.status !== 'active' : mandate.status !== 'suspended')
-      throw new GovernedMatterError(409, 'OFFICE_STATE_CHANGED', `An office named here is no longer ${change === 'suspend' ? 'active' : 'suspended'}.`)
+      throw new GovernedMatterError(409, 'OFFICE_STATE_CHANGED')
     await changeMandate(exec, kernelDeps, { organizationId: actor.organizationId, issuerUserId: actor.userId, mandateId: id, change })
   }
 }

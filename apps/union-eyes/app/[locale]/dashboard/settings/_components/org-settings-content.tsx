@@ -8,7 +8,7 @@ import { PageHeading } from '@/components/dashboard/page-heading';
 import { Card } from "@/components/ui/card";
 import { Settings as SettingsIcon, Palette, Users, Link2, Bell, Shield, CreditCard, Upload, Save, AlertCircle, Mail, MessageSquare, Database, Calendar, Info, Loader2 } from "lucide-react";
 import { logger } from "@/lib/logger";
-import { isRecord, readApiError } from "@/lib/client/api-envelope";
+import { isRecord, ScreenFailure, failureLanguage, readApiFailure, userFailureText, apiFailureFrom } from "@/lib/client/api-envelope";
 import { ApiShapeError } from "@/lib/client/row-fields";
 
 type OrgSettingsSection = "general" | "branding" | "members" | "integrations" | "notifications" | "security" | "billing";
@@ -116,12 +116,12 @@ export default function OrgSettingsContent() {
     setLoadError(null);
     try {
       const res = await fetch('/api/settings/organization');
-      if (!res.ok) throw new Error(await readApiError(res, `Request failed with status ${res.status}`));
+      if (!res.ok) throw await readApiFailure(res);
       const json: unknown = await res.json();
       // withApi's envelope: { success, data: { organization, notEnforced } }. No organization selected is { organization: null }.
       const data = isRecord(json) && isRecord(json.data) ? json.data : null;
       if (data === null) throw new ApiShapeError('no data');
-      if (data.organization === null) throw new Error(tx('noOrganizationIsSelectedSo'));
+      if (data.organization === null) throw new ScreenFailure(tx('noOrganizationIsSelectedSo'));
       if (!isRecord(data.organization)) throw new ApiShapeError('no organization');
       setNotEnforced(entriesOf(data.notEnforced));
       const org = data.organization;
@@ -190,11 +190,11 @@ export default function OrgSettingsContent() {
       setDirty(new Set());
     } catch (failure) {
       logger.error('Failed to load the organization settings', failure);
-      setLoadError(failure instanceof Error && failure.message ? failure.message : tx('theSettingsCouldNotBeLoaded'));
+      setLoadError(userFailureText(failure, tx('theSettingsCouldNotBeLoaded'), failureLanguage(locale)));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [locale]);
 
   useEffect(() => { loadSettings(); }, [loadSettings]);
 
@@ -290,11 +290,11 @@ export default function OrgSettingsContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-      if (!res.ok) throw new Error(await readApiError(res, `Request failed with status ${res.status}`));
+      if (!res.ok) throw await readApiFailure(res);
       const json: unknown = await res.json();
       const data = isRecord(json) && isRecord(json.data) ? json.data : null;
       if (data === null || data.updated !== true) {
-        throw new Error(isRecord(data) && typeof data.message === 'string' ? data.message : tx('theServerDidNotConfirm'));
+        throw apiFailureFrom(res.status, data, tx('theServerDidNotConfirm'));
       }
       // A successful write does not imply these settings are enforced by the platform.
       setNotEnforced(entriesOf(data.notEnforced));
@@ -303,7 +303,7 @@ export default function OrgSettingsContent() {
     } catch (failure) {
       logger.error('Failed to save the organization settings', failure);
       // Never display a false save-success state or clear unsaved edits after a failed request.
-      setSaveError(failure instanceof Error && failure.message ? failure.message : tx('theSettingsWereNotSaved'));
+      setSaveError(userFailureText(failure, tx('theSettingsWereNotSaved'), failureLanguage(locale)));
     } finally {
       setSaving(false);
     }
@@ -546,10 +546,10 @@ export default function OrgSettingsContent() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="org-settings-content-custom-domain" className="block text-sm font-medium text-gray-700 mb-2">
                       {t('settings.customDomain')}
                     </label>
-                    <input
+                    <input id="org-settings-content-custom-domain"
                       type="text"
                       value={orgSettings.branding.customDomain}
                       onChange={(e) => handleInputChange("branding", "customDomain", e.target.value)}
@@ -654,10 +654,10 @@ export default function OrgSettingsContent() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="org-settings-content-member-id-prefix" className="block text-sm font-medium text-gray-700 mb-2">
                       {t('settings.memberIdPrefix')}
                     </label>
-                    <input
+                    <input id="org-settings-content-member-id-prefix"
                       type="text"
                       value={orgSettings.members.memberIdPrefix}
                       onChange={(e) => handleInputChange("members", "memberIdPrefix", e.target.value)}

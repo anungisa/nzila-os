@@ -127,7 +127,7 @@ export function DocumentSearchAdvanced({
         <div className="flex gap-2">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-            <Input
+            <Input aria-label={tx('searchDocuments')}
               placeholder={tx('searchDocuments')}
               value={filters.query}
               onChange={(e) => {
@@ -139,6 +139,8 @@ export function DocumentSearchAdvanced({
             />
             {filters.query && (
               <button
+                type="button"
+                aria-label={tx('clearSearch')}
                 onClick={() => setFilters({ ...filters, query: "" })}
                 className="absolute right-3 top-1/2 -translate-y-1/2"
               >

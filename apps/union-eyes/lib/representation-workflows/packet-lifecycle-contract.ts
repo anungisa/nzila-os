@@ -22,6 +22,8 @@ export const PacketAttestationSchema = z.object({
   purpose: z.literal('ue-packet-executive-attestation/1'), ...binding,
   operationId: z.string().uuid(), sourceSha256: digest,
   signedBy: principal, executiveOffice: z.string().min(1), signedAt: z.string().datetime(),
+  // The delegation the signature was given under. Absent only on attestations recorded before it was required.
+  signingDelegationId: z.string().uuid().optional(),
   signatureId: z.string().uuid(), imageHash: digest, displayName: z.string().min(1).max(255), displayTitle: z.string().max(255).nullable(),
   seal: digest,
 }).strict()

@@ -5,10 +5,14 @@ import {
   type PendingRepositoryDocumentFile,
   type RepositoryDocumentFileResult,
 } from '@/lib/documents/document-repository-client'
+import type { z } from 'zod'
 import {
   AgreementDocumentVersionsSchema,
-  AgreementSourceAnswerSchema,
+  AgreementSourceViewSchema,
+  AgreementSourceWriteViewSchema,
+  SourceDiscrepancyWriteViewSchema,
   type AgreementSourceView,
+  type SourceDiscrepancyAction,
 } from '@/lib/documents/agreement-source-contract'
 
 export interface SourceAgreement {
@@ -48,21 +52,18 @@ export async function requestSourceJson(url: string, init: RequestInit, failure:
     throw new AgreementSourceRequestError(response.status, await readApiError(response, failure))
   return (await response.json()) as unknown
 }
-export function sourceView(body: unknown, agreementId: string, failure: string): SourceAttachment {
-  const parsed = AgreementSourceAnswerSchema.safeParse(envelopeRow(body))
+function answer<T extends { agreementId: string }>(schema: z.ZodType<T>, body: unknown, agreementId: string, failure: string): T {
+  const parsed = schema.safeParse(envelopeRow(body))
   if (!parsed.success || parsed.data.agreementId !== agreementId) throw new Error(failure)
-  return {
-    agreementId: parsed.data.agreementId,
-    agreementVersion: parsed.data.agreementVersion,
-    source: parsed.data.source,
-  }
+  return parsed.data
 }
 export async function readAgreementSourceClient(
   agreementId: string,
   signal: AbortSignal,
   failure: string,
 ) {
-  return sourceView(
+  return answer(
+    AgreementSourceViewSchema,
     await requestSourceJson(
       `/api/cbas/${agreementId}/source-document`,
       { signal, cache: 'no-store' },
@@ -174,7 +175,8 @@ export async function attachAndReadAgreementSource(
   signal: AbortSignal,
   failure: string,
 ) {
-  const written = sourceView(
+  const written = answer(
+    AgreementSourceWriteViewSchema,
     await requestSourceJson(
       `/api/cbas/${pending.agreementId}/source-document`,
       {
@@ -194,12 +196,38 @@ export async function attachAndReadAgreementSource(
   )
   const readback = await readAgreementSourceClient(pending.agreementId, signal, failure)
   if (
-    !written.source ||
     !readback.source ||
     readback.agreementVersion !== written.agreementVersion ||
     readback.source.versionId !== pending.versionId ||
     readback.source.documentId !== pending.documentId ||
     readback.source.contentHash !== written.source.contentHash
+  )
+    throw new Error(failure)
+  return readback
+}
+
+/** Records or resolves a difference between the rendered source and its extracted text; the answer is confirmed by an independent source readback. */
+export async function changeSourceDiscrepancy(
+  agreementId: string,
+  action: SourceDiscrepancyAction,
+  signal: AbortSignal,
+  failure: string,
+): Promise<SourceAttachment> {
+  const written = answer(
+    SourceDiscrepancyWriteViewSchema,
+    await requestSourceJson(
+      `/api/cbas/${agreementId}/source-document`,
+      { method: 'PATCH', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify(action) },
+      failure,
+    ),
+    agreementId,
+    failure,
+  )
+  const readback = await readAgreementSourceClient(agreementId, signal, failure)
+  if (
+    readback.agreementVersion !== written.agreementVersion ||
+    readback.discrepancy?.state !== written.discrepancy.state ||
+    readback.discrepancy.recordedAt !== written.discrepancy.recordedAt
   )
     throw new Error(failure)
   return readback

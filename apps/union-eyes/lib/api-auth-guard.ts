@@ -68,6 +68,7 @@ import { currentStateContextEnabled } from '@/lib/auth/canonical-bootstrap';
 import { getCanonicalOrganizationContext, getCanonicalPasswordActor } from '@/lib/auth/canonical-context';
 import { AuthOrgBindingError } from '@nzila/platform-auth/org-binding';
 import { currentCanonicalRequest } from '@/lib/auth/canonical-request-scope';
+import { exercisableRole, officesSuspended } from '@/lib/auth/office-standing';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -740,11 +741,12 @@ function isUuid(value: unknown): value is string {
 export async function getUserContext(): Promise<UnifiedUserContext | null> {
   if (currentStateContextEnabled()) {
     const context = await getCanonicalOrganizationContext();
+    const role = await exercisableRole(context);
     return {
       userId: context.userId,
       organizationId: context.organizationId,
-      roles: [context.role],
-      permissions: getPermissionsForRole(context.role),
+      roles: [role],
+      permissions: getPermissionsForRole(role),
       memberId: `auth-org:${context.organizationId}`,
     };
   }
@@ -882,11 +884,12 @@ export async function getUserContextForOrganization(
       organizationId,
       expectedActorUserId: userIdOverride,
     });
+    const role = await exercisableRole(context);
     return {
       userId: context.userId,
       organizationId: context.organizationId,
-      roles: [context.role],
-      permissions: getPermissionsForRole(context.role),
+      roles: [role],
+      permissions: getPermissionsForRole(role),
       memberId: `auth-org:${context.organizationId}`,
     };
   }
@@ -1062,10 +1065,10 @@ export async function requireRole(role: string): Promise<UnifiedUserContext> {
  */
 async function getUserRoleFromDatabase(userId: string, organizationId?: string | null): Promise<string> {
   if (currentStateContextEnabled())
-    return normalizeRole((await getCanonicalOrganizationContext({
+    return normalizeRole(await exercisableRole(await getCanonicalOrganizationContext({
       organizationId,
       expectedActorUserId: userId,
-    })).role);
+    })));
   // Membership tables are tenant-RLS org-scoped and this runs before any organization context exists: resolve under system authority
   // (every lookup still binds the person's own userId, and organizationId where one is named).
   return withSystemContext(async (tx) => {
@@ -1190,14 +1193,17 @@ export async function requireApiAuth(options: RequireApiAuthOptions = {}) {
       logger.warn('[Auth] Canonical API organization required', { userId: user.id });
       throw new Error('Forbidden: Organization context unavailable');
     }
-    if (options.roles?.length && (!user.role || !options.roles.includes(user.role))) {
+    const role = options.roles?.length && user.role
+      ? await exercisableRole({ userId: user.id, organizationId: user.organizationId, role: user.role, isSystemAdmin: user.isSystemAdmin })
+      : user.role;
+    if (options.roles?.length && (!role || !options.roles.includes(role))) {
       logger.warn('[Auth] Canonical API role denied', { userId: user.id, role: user.role });
       throw new Error(`Forbidden: Requires one of roles: ${options.roles.join(', ')}`);
     }
     return {
       userId: user.id,
       organizationId: options.orgScoped ? user.organizationId : null,
-      role: options.roles?.length ? user.role : null,
+      role: options.roles?.length ? role : null,
     };
   }
   const { userId } = await auth();
@@ -1300,8 +1306,11 @@ export async function hasRole(requiredRole: string): Promise<boolean> {
   
   const userRoleLevel = ROLE_HIERARCHY[normalizedUserRole] || 0;
   const requiredRoleLevel = ROLE_HIERARCHY[normalizedRequiredRole] || 0;
-  
-  return userRoleLevel >= requiredRoleLevel;
+  if (userRoleLevel < requiredRoleLevel) return false;
+
+  // A requirement above membership is met by an office, and a suspended office meets nothing.
+  return requiredRoleLevel <= ROLE_HIERARCHY.member
+    || !(await officesSuspended({ userId: user.id, organizationId: user.organizationId, role: user.role, isSystemAdmin: user.isSystemAdmin }));
 }
 
 /**
@@ -1321,7 +1330,9 @@ export async function hasRoleInOrganization(
       // The canonical binder rejects a different auth() principal. This comparison
       // also fails closed if a context is returned for someone else.
       if (expectedUserId && context.userId !== expectedUserId) return false;
-      return ROLE_HIERARCHY[normalizeRole(context.role)] >= ROLE_HIERARCHY[normalizeRole(requiredRole)];
+      const required = ROLE_HIERARCHY[normalizeRole(requiredRole)];
+      return ROLE_HIERARCHY[normalizeRole(context.role)] >= required
+        && (required <= ROLE_HIERARCHY.member || !(await officesSuspended(context)));
     }
     const actorUserId = expectedUserId ?? (await getCurrentUser())?.id;
     if (!actorUserId) return false;
@@ -1367,10 +1378,10 @@ export async function getUserRole(
   organizationId: string
 ): Promise<UserRole | null> {
   if (currentStateContextEnabled())
-    return normalizeRole((await getCanonicalOrganizationContext({
+    return normalizeRole(await exercisableRole(await getCanonicalOrganizationContext({
       organizationId,
       expectedActorUserId: userId,
-    })).role);
+    })));
   // With the auth provider, org IDs are UUIDs directly — no legacy tenants table needed.
   // Delegate to hasRoleInOrganization which queries organizationMembers correctly.
   try {
@@ -1510,7 +1521,9 @@ export function withRoleAuth<TContext extends Record<string, unknown> = BaseAuth
     // Governance audit for admin/officer-tier deprecated routes. Canonical V2 awaits it inside
     // the active tenant transaction (a detached write would outlive that transaction and its
     // failure must roll the protected operation back); legacy mode stays fire-and-forget.
-    if (_deprecatedAutoAudit) {
+    // The record says the action succeeded, so an answer that refuses it (4xx/5xx) leaves none, exactly as in withApi.
+    const _refused = response instanceof Response && response.status >= 400;
+    if (_deprecatedAutoAudit && !_refused) {
       const _traceId = Math.random().toString(36).slice(2, 10);
       const _emission = auditLog({
         eventType: _deprecatedAuditEventType,
@@ -1589,7 +1602,9 @@ export function withMinRole<TContext extends Record<string, unknown> = BaseAuthC
 
     // Governance audit for admin/officer-tier deprecated routes (V2: awaited inside the tenant
     // transaction; legacy: fire-and-forget).
-    if (_deprecatedAutoAudit) {
+    // The record says the action succeeded, so an answer that refuses it (4xx/5xx) leaves none, exactly as in withApi.
+    const _refused = response instanceof Response && response.status >= 400;
+    if (_deprecatedAutoAudit && !_refused) {
       const _traceId = Math.random().toString(36).slice(2, 10);
       const _emission = auditLog({
         eventType: _deprecatedAuditEventType,

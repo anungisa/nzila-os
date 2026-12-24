@@ -27,9 +27,10 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { logger } from "@/lib/logger";
-import { envelopeRow, readApiError } from "@/lib/client/api-envelope";
+import { envelopeRow, failureLanguage, userFailureText, ApiFailure, readApiFailure } from "@/lib/client/api-envelope";
 import { formatDay } from "@/lib/client/day";
-import { ApiShapeError, asRecord, countOrNull, humanize, isRecord, optionalString, requiredDate, requiredString } from "@/lib/client/row-fields";
+import { ApiShapeError, asRecord, countOrNull, isRecord, optionalString, requiredDate, requiredString } from "@/lib/client/row-fields";
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 // ── Rows ───────────────────────────────────────────────────────────────────
 
@@ -153,16 +154,9 @@ function toDocument(raw: unknown): CommitteeDoc {
 
 // ── Reading ────────────────────────────────────────────────────────────────
 
-class ReadError extends Error {
-  constructor(message: string, readonly status: number) {
-    super(message);
-    this.name = "ReadError";
-  }
-}
-
 async function readBody(path: string): Promise<unknown> {
   const response = await fetch(path);
-  if (!response.ok) throw new ReadError(await readApiError(response, `Request failed with status ${response.status}`), response.status);
+  if (!response.ok) throw await readApiFailure(response);
   return response.json();
 }
 
@@ -191,7 +185,7 @@ const initialWorkspace = (committeeId: string): Workspace => ({
   documents: { status: "loading" },
 });
 
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : "");
+const messageOf = (error: unknown, locale: string) => userFailureText(error, null, failureLanguage(locale));
 
 /** What the meetings route returns when no limit is asked for: at most this many, most recent first. */
 const MEETINGS_PAGE = 50;
@@ -253,6 +247,7 @@ export function CommitteeWorkspace({
   userRole: _userRole,
 }: CommitteeWorkspaceProps) {
   const tx = useTranslations('screens.committeeWorkspace');
+  const code = useCodeLabel();
   const locale = useLocale();
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -270,12 +265,12 @@ export function CommitteeWorkspace({
       },
       (error: unknown) => {
         logger.error("Failed to load committee", error);
-        if (current) update({ committee: { status: "failed", message: messageOf(error), notFound: error instanceof ReadError && error.status === 404 } });
+        if (current) update({ committee: { status: "failed", message: messageOf(error, locale), notFound: error instanceof ApiFailure && error.status === 404 } });
       },
     ).catch((error: unknown) => {
       // A committee that arrived in a shape this page cannot read.
       logger.error("Failed to read committee", error);
-      if (current) update({ committee: { status: "failed", message: messageOf(error), notFound: false } });
+      if (current) update({ committee: { status: "failed", message: messageOf(error, locale), notFound: false } });
     });
 
     const list = <T,>(path: string, read: (raw: unknown) => T, put: (section: Section<T>) => Partial<Workspace>) => {
@@ -285,11 +280,11 @@ export function CommitteeWorkspace({
         },
         (error: unknown) => {
           logger.error(`Failed to load ${path}`, error);
-          if (current) update(put({ status: "failed", message: messageOf(error) }));
+          if (current) update(put({ status: "failed", message: messageOf(error, locale) }));
         },
       ).catch((error: unknown) => {
         logger.error(`Failed to read ${path}`, error);
-        if (current) update(put({ status: "failed", message: messageOf(error) }));
+        if (current) update(put({ status: "failed", message: messageOf(error, locale) }));
       });
     };
     list(`/api/committees/${id}/meetings`, toMeeting, (meetings) => ({ meetings }));
@@ -299,7 +294,7 @@ export function CommitteeWorkspace({
     return () => {
       current = false;
     };
-  }, [committeeId, reloadKey]);
+  }, [committeeId, reloadKey, locale]);
 
   const retry = () => {
     setWorkspace(null);
@@ -352,7 +347,7 @@ export function CommitteeWorkspace({
             <h1 className="text-3xl font-bold">{committee.name}</h1>
           </div>
           <div className="flex items-center gap-2 ml-9">
-            <Badge variant="outline" className="capitalize">{humanize(committee.committeeType)}</Badge>
+            <Badge variant="outline" className="capitalize">{code('committeeType', committee.committeeType)}</Badge>
             <Badge
               variant={committee.status === "active" ? "default" : "secondary"}
               className="capitalize"
@@ -464,7 +459,7 @@ export function CommitteeWorkspace({
                             variant={m.status === "completed" ? "default" : "secondary"}
                             className="capitalize text-xs"
                           >
-                            {humanize(m.status)}
+                            {code('meetingStatus', m.status)}
                           </Badge>
                         </div>
                       </div>
@@ -507,7 +502,7 @@ export function CommitteeWorkspace({
                             variant={item.priority === "urgent" ? "destructive" : item.priority === "high" ? "default" : "outline"}
                             className="capitalize text-xs"
                           >
-                            {item.priority}
+                            {code('level', item.priority)}
                           </Badge>
                         </div>
                       ))}
@@ -560,7 +555,7 @@ export function CommitteeWorkspace({
                             ) : (
                               <Badge variant="secondary" className="text-xs">{tx('noMinutes')}</Badge>
                             )}
-                            <Badge variant="outline" className="capitalize">{humanize(m.status)}</Badge>
+                            <Badge variant="outline" className="capitalize">{code('meetingStatus', m.status)}</Badge>
                           </div>
                         </div>
 
@@ -644,13 +639,13 @@ export function CommitteeWorkspace({
                           }
                           className="capitalize text-xs"
                         >
-                          {humanize(item.status)}
+                          {code('actionItemStatus', item.status)}
                         </Badge>
                         <Badge
                           variant={item.priority === "urgent" ? "destructive" : item.priority === "high" ? "default" : "outline"}
                           className="capitalize text-xs"
                         >
-                          {item.priority}
+                          {code('level', item.priority)}
                         </Badge>
                       </div>
                     </div>

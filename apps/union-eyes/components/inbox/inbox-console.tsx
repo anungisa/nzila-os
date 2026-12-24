@@ -27,8 +27,10 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import type { Signal, SignalType, SignalUrgency } from "@/lib/types/signal";
 import { ActionHint } from "@/components/onboarding/action-hint";
+import { ReportIncidentLink } from "@/components/health-safety/report-incident-link";
 import { ApiShapeError, envelopeData, envelopeRows, isRecord, failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 import { asRecord, optionalString, requiredString } from "@/lib/client/row-fields";
+import { useClaimLabels } from '@/components/claims/claim-labels';
 
 // ── Type → icon mapping ─────────────────────────────────────────────────────
 const TYPE_ICONS: Record<SignalType, React.ReactNode> = {
@@ -55,10 +57,8 @@ const TYPE_LABEL_KEYS: Record<SignalType, string> = {
 // ── Transform API data into Signal format ────────────────────────────────────
 /** A failure the server explained: its words are shown as they came. */
 
-const humanize = (code: string) => code.replace(/_/g, " ");
-
 // Canonical /api/cases rows are either authorized case reads or the fixed metadata-only triage projection.
-function claimToSignal(value: unknown, defaults: { newSubmission: string; defaultType: string }): Signal | null {
+function claimToSignal(value: unknown, defaults: { newSubmission: string; defaultType: string; typeLabel: (code: string) => string }): Signal | null {
   const c = asRecord(value, "claim");
   // The route does not filter by status; a claim that is not a new submission is not an intake signal.
   if (c.status !== "submitted") return null;
@@ -69,7 +69,7 @@ function claimToSignal(value: unknown, defaults: { newSubmission: string; defaul
   return {
     id: `intake-${claimId}`,
     type: "intake",
-    title: `${claimType ? humanize(claimType) : defaults.defaultType}: ${description?.slice(0, 60) ?? defaults.newSubmission}`,
+    title: `${claimType ? defaults.typeLabel(claimType) : defaults.defaultType}: ${description?.slice(0, 60) ?? defaults.newSubmission}`,
     preview: description?.slice(0, 120) ?? "",
     status: "unread",
     urgency: c.priority === "critical" ? "critical" : c.priority === "high" ? "high" : "normal",
@@ -116,6 +116,7 @@ function notificationRows(body: unknown): unknown[] {
 export function InboxConsole() {
   const t = useTranslations();
   const tInbox = useTranslations("inboxConsole");
+  const { typeLabel } = useClaimLabels();
   const locale = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -145,6 +146,7 @@ export function InboxConsole() {
     const claimDefaults = {
       newSubmission: tInbox("signalTitleNew"),
       defaultType: tInbox("signalDefaultType"),
+      typeLabel,
     };
     const notificationDefaults = { defaultNotification: tInbox("signalNotificationDefault") };
     const results = await Promise.allSettled([
@@ -165,7 +167,7 @@ export function InboxConsole() {
     // A source that could not be read is said so: what is listed is not the whole inbox, and an empty list is not "no signals".
     setError(failures.length > 0 ? [...new Set(failures)].join(" ") : null);
     setLoading(false);
-  }, [t, tInbox, locale]);
+  }, [t, tInbox, locale, typeLabel]);
 
   useEffect(() => { fetchSignals(); }, [fetchSignals]);
 
@@ -201,6 +203,7 @@ export function InboxConsole() {
           {tInbox("subtitle")}
         </p>
         <ActionHint hintKey="inbox-first" text={tInbox("actionHint")} />
+        <ReportIncidentLink />
       </div>
 
       {/* Filter chips */}

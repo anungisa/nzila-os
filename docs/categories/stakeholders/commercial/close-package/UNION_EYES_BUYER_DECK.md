@@ -120,7 +120,7 @@
 - Lifecycle controls: invite → suspend → deprovision (sessions revoked on suspend)
 - Append-only audit log: 25+ event types
 - DPA, subprocessors, IR, backup/restore — pre-packaged
-- Pre-SOC 2 (engaged); independent pen test on the roadmap — disclosed on the record
+- No SOC 2 audit done; independent pen test on the roadmap — disclosed on the record
 
 **Speaker notes:** Refer to the [Trust Visual Pack](./TRUST_VISUAL_PACK.md). Do not overclaim certifications. Honesty is the trust signal.
 

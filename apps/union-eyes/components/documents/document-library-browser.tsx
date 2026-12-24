@@ -225,7 +225,7 @@ export function DocumentLibraryBrowser({
           <div className="flex items-center gap-4">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <Input
+              <Input aria-label={tx('searchDocuments')}
                 placeholder={tx('searchDocuments')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -261,6 +261,8 @@ export function DocumentLibraryBrowser({
               <Button
                 variant={viewMode === "list" ? "secondary" : "ghost"}
                 size="sm"
+                aria-label={tx('listView')}
+                aria-pressed={viewMode === "list"}
                 onClick={() => setViewMode("list")}
               >
                 <List className="h-4 w-4" />
@@ -268,6 +270,8 @@ export function DocumentLibraryBrowser({
               <Button
                 variant={viewMode === "grid" ? "secondary" : "ghost"}
                 size="sm"
+                aria-label={tx('gridView')}
+                aria-pressed={viewMode === "grid"}
                 onClick={() => setViewMode("grid")}
               >
                 <Grid className="h-4 w-4" />
@@ -392,6 +396,7 @@ function ListView({
       <CardContent className="p-0">
         <div className="border-b p-4 flex items-center gap-4 bg-gray-50">
           <Checkbox
+            aria-label={tx('selectAll')}
             checked={selectedItems.size === items.length && items.length > 0}
             onCheckedChange={onSelectAll}
           />
@@ -408,6 +413,7 @@ function ListView({
               className="p-4 flex items-center gap-4 hover:bg-gray-50 transition-colors"
             >
               <Checkbox
+                aria-label={tx('selectOne', { name: item.name })}
                 checked={selectedItems.has(item.id)}
                 onCheckedChange={(checked) => onSelectItem(item.id, !!checked)}
               />
@@ -424,7 +430,7 @@ function ListView({
               >
                 <FileIcon item={item} />
                 <div className="flex-1 min-w-0">
-                  <div className="font-medium truncate">{item.name}</div>
+                  <button type="button" className="block max-w-full truncate text-left font-medium hover:underline" onClick={(event) => { event.stopPropagation(); if (item.type === "folder") onNavigate?.(item.id); else onPreview?.(item); }}>{item.name}</button>
                   {item.createdBy && (
                     <div className="text-sm text-gray-600">{tx('byName', { name: item.createdBy.name })}
                     </div>
@@ -443,7 +449,7 @@ function ListView({
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm">
+                  <Button variant="ghost" size="sm" aria-label={tx('actionsFor', { name: item.name })}>
                     <MoreVertical className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -514,6 +520,7 @@ function GridView({
           <CardContent className="p-4">
             <div className="absolute top-2 left-2 z-10">
               <Checkbox
+                aria-label={tx('selectOne', { name: item.name })}
                 checked={selectedItems.has(item.id)}
                 onCheckedChange={(checked) => onSelectItem(item.id, !!checked)}
                 onClick={(e) => e.stopPropagation()}
@@ -541,9 +548,9 @@ function GridView({
               </div>
 
               <div>
-                <div className="font-medium text-sm truncate" title={item.name}>
+                <button type="button" className="block max-w-full truncate text-left text-sm font-medium hover:underline" title={item.name} onClick={(event) => { event.stopPropagation(); if (item.type === "folder") onNavigate?.(item.id); else onPreview?.(item); }}>
                   {item.name}
-                </div>
+                </button>
                 <div className="text-xs text-gray-600 mt-1">
                   {item.type === "file" && item.size ? formatFileSize(item.size) : tx('folder')}
                 </div>

@@ -29,7 +29,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Plus, Settings } from 'lucide-react';
-import { ApiShapeError, envelopeRows, isRecord, readApiError } from '@/lib/client/api-envelope';
+import { ApiShapeError, envelopeRows, isRecord, failureLanguage, userFailureText, failureDetail, readApiFailure } from '@/lib/client/api-envelope';
 import {
   createEventBody,
   eventDetailFrom,
@@ -103,7 +103,8 @@ function calendarSummaryFrom(row: unknown): CalendarSummary {
 export default function CalendarPage() {
   const tx = useTranslations('screens.calendarPage');
   const t = useTranslations();
-  const copy = useLocale().toLowerCase().startsWith('fr') ? COPY.fr : COPY.en;
+  const locale = useLocale();
+  const copy = locale.toLowerCase().startsWith('fr') ? COPY.fr : COPY.en;
   const [calendars, setCalendars] = useState<CalendarSummary[]>([]);
   const [selectedCalendarId, setSelectedCalendarId] = useState<string>('');
   const [events, setEvents] = useState<CalendarEventDetail[]>([]);
@@ -139,7 +140,7 @@ export default function CalendarPage() {
     try {
       const response = await fetch('/api/calendars');
       if (!response.ok) {
-        serverMessage = (await readApiError(response, '')) || null;
+        serverMessage = failureDetail(await readApiFailure(response), failureLanguage(locale));
         throw new Error('Calendars were refused');
       }
       const rows = envelopeRows(await response.json()).map(calendarSummaryFrom);
@@ -163,7 +164,7 @@ export default function CalendarPage() {
     try {
       const response = await fetch(`/api/calendars/${calendarId}/events`);
       if (!response.ok) {
-        serverMessage = (await readApiError(response, '')) || null;
+        serverMessage = failureDetail(await readApiFailure(response), failureLanguage(locale));
         throw new Error('Events were refused');
       }
       const rows = envelopeRows(await response.json()).map((row) => {
@@ -195,7 +196,7 @@ export default function CalendarPage() {
   };
 
   /** The error a failed event request becomes: what the server said, or the fallback. */
-  const failureOf = async (response: Response, fallback: string) => new Error(await readApiError(response, fallback));
+  const failureOf = readApiFailure;
 
   const handleSaveEvent = async (form: EventFormData) => {
     if (selectedEvent) {
@@ -275,7 +276,7 @@ export default function CalendarPage() {
       setNewCalendarDescription('');
     } catch (error) {
       // The dialog stays open with what was typed, and says why (the server's own message when it gave one: a member may not create a calendar).
-      setCreateCalendarError(error instanceof Error && error.message ? error.message : copy.createCalendarFailed);
+      setCreateCalendarError(userFailureText(error, copy.createCalendarFailed, failureLanguage(locale)));
     } finally {
       setIsCreatingCalendar(false);
     }
@@ -331,7 +332,7 @@ export default function CalendarPage() {
 
         {loadError && (
           <p role="alert" className="border-b border-destructive/30 bg-destructive/5 px-4 py-2 text-sm text-destructive">
-            {loadError.serverMessage ?? (loadError.source === 'calendars' ? copy.calendarsLoadFailed : copy.eventsLoadFailed)}
+            {[loadError.source === 'calendars' ? copy.calendarsLoadFailed : copy.eventsLoadFailed, loadError.serverMessage].filter(Boolean).join(' ')}
           </p>
         )}
 

@@ -3,7 +3,7 @@
  * 
  * Displays incidents in a paginated table with:
  * - Filtering by status and severity, and search
- * - A details button only where the host screen has somewhere to go
+ * - A link to the record only where the host screen names one
  * 
  * Filters use the values the incident routes store and accept: an incident is reported, investigating or closed (resolved is read too), and
  * its severity is near miss, minor, moderate, serious, critical or fatal. A list that could not be loaded is an error with a way to try
@@ -42,16 +42,18 @@ import {
   Filter, 
   ChevronLeft, 
   ChevronRight, 
-  Eye, 
   FileText,
   Calendar
 } from "lucide-react";
 import { IncidentStatusBadge } from "./IncidentStatusBadge";
-import { format } from "date-fns";
+import { useLocale } from "next-intl";
+import { Link } from "@/i18n/navigation";
+import { useProcedureWords } from "@/components/procedure/controls";
+import { INCIDENT_SEVERITY_WORDS, INCIDENT_STATUS_WORDS, INCIDENT_TYPE_WORDS, incidentWord } from "@/lib/health-safety/incident-words";
 import { cn } from "@/lib/utils";
 import { logger } from "@/lib/logger";
-import { ApiShapeError, envelopeData, isRecord, readApiError } from "@/lib/client/api-envelope";
-import { asRecord, humanize, optionalString, requiredDate, requiredString } from "@/lib/client/row-fields";
+import { ApiShapeError, envelopeData, failureLanguage, isRecord, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
+import { asRecord, optionalString, requiredDate, requiredString } from "@/lib/client/row-fields";
 
 export interface Incident {
   id: string;
@@ -71,27 +73,14 @@ export interface Incident {
 
 export interface IncidentListTableProps {
   organizationId: string;
-  /** Without it an incident is listed but cannot be opened: there is no View button. */
-  onViewDetails?: (incidentId: string) => void;
+  /** The page of one incident. Without it an incident is listed but cannot be opened. */
+  recordHref?: (incidentId: string) => string;
 }
 
 const PAGE_SIZE = 10;
 
-const STATUS_OPTIONS = [
-  { value: "reported", label: "Reported" },
-  { value: "investigating", label: "Investigating" },
-  { value: "resolved", label: "Resolved" },
-  { value: "closed", label: "Closed" },
-] as const;
-
-const SEVERITY_OPTIONS = [
-  { value: "near_miss", label: "Near miss" },
-  { value: "minor", label: "Minor" },
-  { value: "moderate", label: "Moderate" },
-  { value: "serious", label: "Serious" },
-  { value: "critical", label: "Critical" },
-  { value: "fatal", label: "Fatal" },
-] as const;
+const STATUS_OPTIONS = ["reported", "investigating", "resolved", "closed"] as const;
+const SEVERITY_OPTIONS = ["near_miss", "minor", "moderate", "serious", "critical", "fatal"] as const;
 
 function toIncident(value: unknown): Incident {
   const row = asRecord(value, "incident");
@@ -110,7 +99,7 @@ function toIncident(value: unknown): Incident {
 
 async function readIncidents(params: URLSearchParams): Promise<{ incidents: Incident[]; totalPages: number }> {
   const response = await fetch(`/api/health-safety/incidents?${params}`);
-  if (!response.ok) throw new Error(await readApiError(response, `The incidents could not be loaded (status ${response.status}).`));
+  if (!response.ok) throw await readApiFailure(response, "The incidents could not be loaded.");
   const payload = envelopeData(await response.json());
   if (payload.scope !== "current_restricted_case_authority" || !Array.isArray(payload.data)) throw new ApiShapeError("no scoped list");
   const totalPages = isRecord(payload.pagination) ? Number(payload.pagination.totalPages) : Number.NaN;
@@ -140,8 +129,11 @@ const getSeverityColor = (severity: string) => {
 
 export function IncidentListTable({
   organizationId,
-  onViewDetails
+  recordHref
 }: IncidentListTableProps) {
+  const t = useProcedureWords();
+  const locale = useLocale();
+  const french = locale.startsWith("fr");
   const [searchQuery, setSearchQuery] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<string>("all");
   const [severityFilter, setSeverityFilter] = React.useState<string>("all");
@@ -165,13 +157,13 @@ export function IncidentListTable({
       },
       (error: unknown) => {
         logger.error("Failed to load incidents", error);
-        if (current) setLoaded({ key, outcome: { kind: "error", message: error instanceof Error ? error.message : "The incidents could not be loaded." } });
+        if (current) setLoaded({ key, outcome: { kind: "error", message: userFailureText(error, t("The incidents could not be loaded.", "Les incidents n’ont pas pu être chargés."), failureLanguage(locale)) } });
       },
     );
     return () => {
       current = false;
     };
-  }, [key, currentPage, statusFilter, severityFilter, search]);
+  }, [key, currentPage, statusFilter, severityFilter, search, t, locale]);
 
   const outcome = loaded?.key === key ? loaded.outcome : null;
 
@@ -185,10 +177,10 @@ export function IncidentListTable({
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <FileText className="h-5 w-5" />
-          Incident Reports
+          {t("Incident reports", "Signalements d’incidents")}
         </CardTitle>
         <CardDescription>
-          Only reports within your current restricted case authority
+          {t("Only reports linked to cases you currently handle", "Seulement les signalements liés aux dossiers que vous traitez actuellement")}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -198,33 +190,34 @@ export function IncidentListTable({
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search incidents..."
+              placeholder={t("Search incidents...", "Rechercher des incidents…")}
+              aria-label={t("Search incidents", "Rechercher des incidents")}
               value={searchQuery}
               onChange={(e) => changeFilter(() => setSearchQuery(e.target.value))}
               className="pl-9"
             />
           </div>
           <Select value={statusFilter} onValueChange={(value) => changeFilter(() => setStatusFilter(value))}>
-            <SelectTrigger className="w-full md:w-[180px]" aria-label="Status">
+            <SelectTrigger className="w-full md:w-[180px]" aria-label={t("Status", "État")}>
               <Filter className="h-4 w-4 mr-2" />
-              <SelectValue placeholder="Status" />
+              <SelectValue placeholder={t("Status", "État")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Status</SelectItem>
+              <SelectItem value="all">{t("All statuses", "Tous les états")}</SelectItem>
               {STATUS_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                <SelectItem key={option} value={option}>{incidentWord(INCIDENT_STATUS_WORDS, option, french)}</SelectItem>
               ))}
             </SelectContent>
           </Select>
           <Select value={severityFilter} onValueChange={(value) => changeFilter(() => setSeverityFilter(value))}>
-            <SelectTrigger className="w-full md:w-[180px]" aria-label="Severity">
+            <SelectTrigger className="w-full md:w-[180px]" aria-label={t("Severity", "Gravité")}>
               <Filter className="h-4 w-4 mr-2" />
-              <SelectValue placeholder="Severity" />
+              <SelectValue placeholder={t("Severity", "Gravité")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Severity</SelectItem>
+              <SelectItem value="all">{t("All severities", "Toutes les gravités")}</SelectItem>
               {SEVERITY_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                <SelectItem key={option} value={option}>{incidentWord(INCIDENT_SEVERITY_WORDS, option, french)}</SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -240,16 +233,16 @@ export function IncidentListTable({
         ) : outcome.kind === "error" ? (
           <div role="alert" className="flex flex-col items-center gap-3 py-12 text-center">
             <AlertCircle className="h-10 w-10 text-destructive" />
-            <p className="font-medium">The incidents could not be loaded.</p>
+            <p className="font-medium">{t("The incidents could not be loaded.", "Les incidents n’ont pas pu être chargés.")}</p>
             <p className="text-sm text-muted-foreground">{outcome.message}</p>
             <Button variant="outline" size="sm" onClick={() => setAttempt((count) => count + 1)}>
-              Try again
+              {t("Try again", "Réessayer")}
             </Button>
           </div>
         ) : outcome.incidents.length === 0 ? (
           <div className="text-center py-12">
             <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-            <p className="text-muted-foreground">No incidents found</p>
+            <p className="text-muted-foreground">{t("No incidents found", "Aucun incident trouvé")}</p>
           </div>
         ) : (
           <>
@@ -257,51 +250,38 @@ export function IncidentListTable({
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Incident #</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Severity</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Location</TableHead>
-                    <TableHead>Reported By</TableHead>
-                    {onViewDetails && <TableHead className="text-right">Actions</TableHead>}
+                    <TableHead>{t("Incident number", "Numéro d’incident")}</TableHead>
+                    <TableHead>{t("Date", "Date")}</TableHead>
+                    <TableHead>{t("Type", "Type")}</TableHead>
+                    <TableHead>{t("Severity", "Gravité")}</TableHead>
+                    <TableHead>{t("Status", "État")}</TableHead>
+                    <TableHead>{t("Location", "Lieu")}</TableHead>
+                    <TableHead>{t("Reported by", "Signalé par")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {outcome.incidents.map((incident) => (
                     <TableRow key={incident.id}>
                       <TableCell className="font-medium">
-                        {incident.incidentNumber}
+                        {recordHref ? <Link className="underline underline-offset-2" href={recordHref(incident.id)}>{incident.incidentNumber}</Link> : incident.incidentNumber}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2 text-sm">
                           <Calendar className="h-3 w-3 text-muted-foreground" />
-                          {format(incident.incidentDate, "MMM dd, yyyy")}
+                          {incident.incidentDate.toLocaleDateString(locale, { dateStyle: "medium" })}
                         </div>
                       </TableCell>
-                      <TableCell className="capitalize">{humanize(incident.type)}</TableCell>
+                      <TableCell>{incidentWord(INCIDENT_TYPE_WORDS, incident.type, french)}</TableCell>
                       <TableCell>
-                        <Badge className={cn("capitalize", getSeverityColor(incident.severity))}>
-                          {humanize(incident.severity)}
+                        <Badge className={cn(getSeverityColor(incident.severity))}>
+                          {incidentWord(INCIDENT_SEVERITY_WORDS, incident.severity, french)}
                         </Badge>
                       </TableCell>
                       <TableCell>
                         <IncidentStatusBadge status={incident.status} />
                       </TableCell>
                       <TableCell>{incident.location}</TableCell>
-                      <TableCell>{incident.isAnonymous ? "Anonymous" : incident.reportedBy ?? "—"}</TableCell>
-                      {onViewDetails && (
-                        <TableCell className="text-right">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onViewDetails(incident.id)}
-                          >
-                            <Eye className="h-4 w-4 mr-2" />
-                            View
-                          </Button>
-                        </TableCell>
-                      )}
+                      <TableCell>{incident.isAnonymous ? t("Anonymous", "Anonyme") : incident.reportedBy ?? "—"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -311,7 +291,7 @@ export function IncidentListTable({
             {/* Pagination */}
             <div className="flex items-center justify-between mt-4">
               <p className="text-sm text-muted-foreground">
-                Page {currentPage} of {outcome.totalPages}
+                {t("Page", "Page")} {currentPage} {t("of", "sur")} {outcome.totalPages}
               </p>
               <div className="flex gap-2">
                 <Button
@@ -321,7 +301,7 @@ export function IncidentListTable({
                   disabled={currentPage === 1}
                 >
                   <ChevronLeft className="h-4 w-4" />
-                  Previous
+                  {t("Previous", "Précédent")}
                 </Button>
                 <Button
                   variant="outline"
@@ -329,7 +309,7 @@ export function IncidentListTable({
                   onClick={() => setCurrentPage(p => Math.min(outcome.totalPages, p + 1))}
                   disabled={currentPage >= outcome.totalPages}
                 >
-                  Next
+                  {t("Next", "Suivant")}
                   <ChevronRight className="h-4 w-4" />
                 </Button>
               </div>

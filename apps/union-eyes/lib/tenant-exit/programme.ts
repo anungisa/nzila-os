@@ -228,6 +228,30 @@ export async function cancelTenantExit(tx: RLSTx, actor: TenantExitActor, id: st
   return row
 }
 
+export interface TenantExitEvidence {
+  /** The lifecycle events on record for the programme (platform 0142; each is guarded by the storage and audited). */
+  events: ReadonlySet<string>
+  exported: boolean
+  /** The retained parts still reproduce the sealed content digest. */
+  contentBound: boolean
+}
+/**
+ * What still blocks the end of access. Each blocker clears only when the row that proves it is on record:
+ *   classification     a classified capture ran (`capture_checkpoint`) and the export was sealed from it;
+ *   complete export    the recipient's receipt was verified (`transfer_verified`) and the retained parts still match it;
+ *   access coverage    every access surface was measured after its end (`termination_verified`);
+ *   obligations        the residual obligations were reconciled at closure (`closure_verified`).
+ */
+export function tenantExitRevocationBlockers({ events, exported, contentBound }: TenantExitEvidence): string[] {
+  const proven = {
+    export_classification_unavailable: exported && events.has('capture_checkpoint'),
+    complete_organization_export_unverified: exported && contentBound && events.has('transfer_verified'),
+    organization_access_coverage_unverified: events.has('termination_verified'),
+    governed_obligations_unverified: events.has('closure_verified'),
+  }
+  return Object.entries(proven).filter(([, cleared]) => !cleared).map(([blocker]) => blocker)
+}
+
 /**
  * Reconciles the sealed export and reports the tenant-visible access and holds now. It does not confer disposal authority.
  */
@@ -246,6 +270,10 @@ export async function verifyTenantExit(tx: RLSTx, actor: TenantExitActor, id: st
       (SELECT count(*)::int FROM public.ue_support_access_grants WHERE organization_id = ${actor.organizationId}::uuid AND status = 'approved' AND revoked_at IS NULL AND expires_at > clock_timestamp()) AS support_grants,
       (SELECT count(*)::int FROM public.ue_legal_holds WHERE organization_id = ${actor.organizationId}::uuid AND released_at IS NULL) AS live_holds`))
   const { live_holds: liveHolds, ...tenantPlane } = residual
+  // The lifecycle storage is installed separately from the programme; without it there is no evidence, so every blocker stays.
+  const [lifecycle] = rows<{ installed: boolean }>(await tx.execute(sql`SELECT to_regclass('public.ue_tenant_exit_lifecycle_events') IS NOT NULL AS installed`))
+  const events = !lifecycle.installed ? [] : rows<{ event_type: string }>(await tx.execute(sql`SELECT DISTINCT event_type
+      FROM public.ue_tenant_exit_lifecycle_events WHERE organization_id = ${actor.organizationId}::uuid AND programme_id = ${id}::uuid`))
   return {
     programmeId: id,
     phase: programme.phase,
@@ -257,7 +285,10 @@ export async function verifyTenantExit(tx: RLSTx, actor: TenantExitActor, id: st
     unrevocable: UNREVOCABLE_ACCESS_SURFACES,
     liveHolds,
     externalTransferVerified: false,
-    revocationBlockers: ['export_classification_unavailable', 'complete_organization_export_unverified', 'organization_access_coverage_unverified', 'governed_obligations_unverified'],
+    revocationBlockers: tenantExitRevocationBlockers({
+      events: new Set(events.map((event) => event.event_type)),
+      exported: programme.exported_at !== null, contentBound: inspected?.verification.contentBound === true,
+    }),
     disposalAuthorizedNow: false,
     deletionExecutedByProduct: false,
   }

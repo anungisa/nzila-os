@@ -27,7 +27,7 @@ import * as child_process from 'node:child_process'
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 const ROOT = path.resolve(__dirname, '..', '..')
-const TEMPLATES_DIR = path.join(ROOT, 'docs', 'templates')
+const TEMPLATES_DIR = path.join(ROOT, 'docs', 'categories', 'platform-and-operations', 'templates')
 const OUTPUT_DIR = path.join(ROOT, 'artifacts', 'commercial')
 const MATURITY_PATH = path.join(ROOT, 'apps', 'union-eyes', 'maturity.json')
 const DR_REPORTS_DIR = path.join(ROOT, 'reports', 'dr')

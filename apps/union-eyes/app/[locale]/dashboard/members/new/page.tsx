@@ -14,6 +14,7 @@ import { User, ArrowLeft } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CapabilityUnavailable } from "@/components/system/capability-unavailable";
+import { MayOpen } from "@/components/dashboard/dashboard-role";
 
 export const dynamic = 'force-dynamic';
 
@@ -58,9 +59,11 @@ export default function CreateMemberPage() {
             <CapabilityUnavailable locale={locale} capability="UE-MEMBERS-DIRECT-CREATE" />
             <p className="text-gray-600">{copy.summary}</p>
             <p className="text-gray-600">{copy.how}</p>
-            <Link href="/dashboard/admin/members" className="inline-block text-sm font-medium text-blue-600 hover:underline">
-              {copy.link}
-            </Link>
+            <MayOpen page="/dashboard/admin/members">
+              <Link href={`/${locale}/dashboard/admin/members`} className="inline-block text-sm font-medium text-blue-600 hover:underline">
+                {copy.link}
+              </Link>
+            </MayOpen>
           </CardContent>
         </Card>
       </div>

@@ -7,7 +7,7 @@ import { drizzle } from 'drizzle-orm/pglite'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { RLSTx } from '@/lib/db/with-rls-context'
 import { contentDigest, sealPart, ORGANIZATION_EXPORT_PURPOSE, type OrganizationExportManifest } from '../organization-export'
-import { cancelTenantExit, deliverTenantExit, exportTenantExit, readTenantExit, readTenantExitPart, verifyTenantExit } from '../programme'
+import { cancelTenantExit, deliverTenantExit, exportTenantExit, readTenantExit, readTenantExitPart, tenantExitRevocationBlockers, verifyTenantExit } from '../programme'
 
 const { failAudit } = vi.hoisted(() => ({ failAudit: { value: false } }))
 vi.mock('@/lib/authority/store/mutations', () => ({ openApprovalRequest: vi.fn() }))
@@ -87,6 +87,44 @@ describe('organization exit content admission', () => {
     finally { failAudit.value = false }
     expect(await run(tx => readTenantExit(tx, actor, id))).toMatchObject({ phase: 'authorized' })
     await run(tx => cancelTenantExit(tx, actor, id, { reason: 'Cancel unavailable capture' }))
+  })
+
+  it('reads the blockers from the events stored for this programme alone', async () => {
+    const id = await authorizedProgramme()
+    const record = (programme: string, event: string) => run((tx) => tx.execute(sql`INSERT INTO public.ue_tenant_exit_lifecycle_events
+      VALUES (${actor.organizationId}::uuid, ${programme}::uuid, ${event})`))
+    const blockers = async () => (await run((tx) => verifyTenantExit(tx, actor, id, secret))).revocationBlockers
+    const all = ['export_classification_unavailable', 'complete_organization_export_unverified', 'organization_access_coverage_unverified', 'governed_obligations_unverified']
+    // Without the lifecycle storage nothing is proven.
+    expect(await blockers()).toEqual(all)
+    await pg.exec('CREATE TABLE ue_tenant_exit_lifecycle_events (organization_id uuid, programme_id uuid, event_type text)')
+    await record(randomUUID(), 'termination_verified')
+    expect(await blockers()).toEqual(all)
+    await record(id, 'termination_started')
+    expect(await blockers()).toEqual(all)
+    await record(id, 'termination_verified')
+    expect(await blockers()).toEqual(all.filter((blocker) => blocker !== 'organization_access_coverage_unverified'))
+    await run((tx) => cancelTenantExit(tx, actor, id, { reason: 'End the fixture programme' }))
+  })
+
+  it.each([
+    ['export_classification_unavailable', 'capture_checkpoint'],
+    ['complete_organization_export_unverified', 'transfer_verified'],
+    ['organization_access_coverage_unverified', 'termination_verified'],
+    ['governed_obligations_unverified', 'closure_verified'],
+  ])('clears %s only on a %s event', (blocker, event) => {
+    const every = ['capture_checkpoint', 'transfer_prepared', 'transfer_verified', 'transfer_refused', 'termination_started', 'termination_verified', 'custody_accepted', 'closure_verified']
+    const blockers = (events: string[], extra = {}) => tenantExitRevocationBlockers({ events: new Set(events), exported: true, contentBound: true, ...extra })
+    expect(blockers(every)).toEqual([])
+    expect(blockers(every.filter((name) => name !== event))).toEqual([blocker])
+    expect(blockers([event])).not.toContain(blocker)
+  })
+
+  it('keeps the export blockers when the export is not sealed or its parts no longer match', () => {
+    const events = new Set(['capture_checkpoint', 'transfer_verified', 'termination_verified', 'closure_verified'])
+    expect(tenantExitRevocationBlockers({ events, exported: true, contentBound: false })).toEqual(['complete_organization_export_unverified'])
+    expect(tenantExitRevocationBlockers({ events, exported: false, contentBound: false }))
+      .toEqual(['export_classification_unavailable', 'complete_organization_export_unverified'])
   })
 
   it.each([

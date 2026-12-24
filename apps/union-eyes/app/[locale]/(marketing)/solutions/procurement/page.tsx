@@ -105,7 +105,7 @@ const PAGE_COPY = {
     badge: 'Solutions · Parties prenantes à l’approvisionnement',
     heading: 'Clarté d’approvisionnement pour un déploiement organisationnel.',
     description:
-      'UnionEyes donne aux équipes d approvisionnement une voie de déploiement claire : portée définie, contrôles simples, opérations conscientes des fédérations et preuves à revoir.',
+      'UnionEyes donne aux équipes d’approvisionnement une voie de déploiement claire : portée définie, contrôles simples, opérations conscientes des fédérations et preuves à revoir.',
     primaryCta: 'Faire le bilan',
     secondaryCta: 'Examiner le centre de confiance',
     challengeHeading: 'Le défi d’approvisionnement',
@@ -125,15 +125,15 @@ const PAGE_COPY = {
     ],
     confidenceHeading: 'Bâtir la confiance avec un déploiement sûr',
     confidenceBody:
-      'Les équipes d approvisionnement peuvent évaluer la sécurité du déploiement avec des limites claires, des garde-fous de continuité, un rythme adapté et des opérations conscientes des fédérations.',
+      'Les équipes d’approvisionnement peuvent évaluer la sécurité du déploiement avec des limites claires, des garde-fous de continuité, un rythme adapté et des opérations conscientes des fédérations.',
     confidenceCards: [
       { title: 'Limites de mise en œuvre', body: 'Portée claire des modules pilotes, de la gouvernance et des besoins de continuité.' },
-      { title: 'Voies de revue', body: 'Surveillance documentée, explicabilité et voies de décision prêtes pour l audit.' },
+      { title: 'Voies de revue', body: 'Surveillance documentée, explicabilité et voies de décision prêtes pour l’audit.' },
       { title: 'Adoption par phases', body: 'Points de contrôle séquencés qui adaptent la vitesse de déploiement à la capacité de changement.' },
     ],
     rolloutHeading: 'Séquence de déploiement pour la planification',
     rolloutBody:
-      'Ce parcours aide les équipes d approvisionnement et de direction à valider la déployabilité, le risque et le réalisme avant l engagement.',
+      'Ce parcours aide les équipes d’approvisionnement et de direction à valider la déployabilité, le risque et le réalisme avant l’engagement.',
     phaseLabel: 'Phase',
     rolloutPathway: [
       'Évaluation',
@@ -182,7 +182,7 @@ const PAGE_COPY = {
     ],
     dueDiligenceHeading: 'La diligence raisonnable comme preuve',
     dueDiligenceBody:
-      'Les équipes d approvisionnement reçoivent des preuves organisées pour la revue, la confiance et les décisions de déploiement sûres pour la gouvernance.',
+      'Les équipes d’approvisionnement reçoivent des preuves organisées pour la revue, la confiance et les décisions de déploiement sûres pour la gouvernance.',
     procurementEvidenceBinder: [
       'Garde-fous de mise en œuvre',
       'Structures de surveillance de gouvernance',
@@ -210,7 +210,7 @@ const PAGE_COPY = {
       'Validation opérationnelle',
     ],
     relatedHeading: 'Explorer les solutions connexes',
-    finalHeading: 'Menez un processus d approvisionnement fondé sur les preuves',
+    finalHeading: 'Menez un processus d’approvisionnement fondé sur les preuves',
     finalBody: 'Obtenez une démonstration guidée et un breffage de mise en œuvre pour votre équipe.',
   },
 };

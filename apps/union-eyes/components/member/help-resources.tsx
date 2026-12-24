@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { MayOpen } from '@/components/dashboard/dashboard-role';
+import { ReportIncidentLink } from '@/components/health-safety/report-incident-link';
 
 const STEPS = ['open', 'evidence', 'follow', 'message'] as const;
 
@@ -28,8 +30,11 @@ export async function HelpResources() {
           {STEPS.map((step) => <li key={step}>{t(`steps.${step}`)}</li>)}
         </ol>
         <div className="mt-4 flex flex-wrap gap-2">
-          <Link href={`/${locale}/dashboard/claims/new`} className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground">{t('openCase')}</Link>
+          <MayOpen page="/dashboard/claims/new">
+            <Link href={`/${locale}/dashboard/claims/new`} className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground">{t('openCase')}</Link>
+          </MayOpen>
           <Link href={`/${locale}/dashboard/messages`} className="rounded-md border px-3 py-2 text-sm font-medium">{t('messageUnion')}</Link>
+          <ReportIncidentLink className="rounded-md border px-3 py-2 text-sm font-medium" />
         </div>
       </section>
 

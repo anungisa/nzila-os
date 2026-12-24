@@ -131,9 +131,10 @@ export async function readTransfers(
   organizationId: string,
   signal: AbortSignal,
   page = 1,
+  own = false,
 ): Promise<TransferView> {
   const result = transferViewShape.parse(
-    await membershipRead('/api/membership-transfers?page=' + page, signal),
+    await membershipRead(`/api/membership-transfers?page=${page}${own ? '&subject=self' : ''}`, signal),
   )
   if (result.organizationId !== organizationId)
     throw new MembershipClientError(409, 'Organization context changed')

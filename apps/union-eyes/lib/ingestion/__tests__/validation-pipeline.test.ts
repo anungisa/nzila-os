@@ -133,6 +133,12 @@ describe('validateIngestionBatch', () => {
     expect(result.errors[0].message).toContain('Invalid date format');
   });
 
+  it.each(['2021-02-30', '2021-04-31', '5', '04/05/2019'])('refuses "%s" as a filed, incident or timeline date instead of guessing one (MIG-01)', (date) => {
+    const result = validateIngestionBatch([makeRecord({ filed_date: date, incident_date: date, timeline: [{ date, action: 'filed', actor: 'Jane' }] })]);
+    expect(result.valid).toBe(false);
+    expect(result.errors.map(e => e.field)).toEqual(expect.arrayContaining(['filed_date', 'incident_date', 'timeline[0].date']));
+  });
+
   it('warns on future dates', () => {
     const future = new Date(Date.now() + 7 * 86_400_000).toISOString();
     const result = validateIngestionBatch([makeRecord({ incident_date: future })]);

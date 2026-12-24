@@ -118,7 +118,7 @@ describe.skipIf(!URL)('governed communications on the combined schema, as the re
     const result = await send(payload)
     expect(result).toMatchObject({ status: 'failed', failureReason: expect.stringContaining('escalated to 1 responsible actor') })
     const notices = await inbox(STEWARD, ORG_A)
-    expect(notices).toEqual([expect.objectContaining({ title: 'Required notice not delivered', data: expect.objectContaining({ memberId: MEMBER, dedupeKey: `escalation:${key}` }) })])
+    expect(notices).toEqual([expect.objectContaining({ title: 'Required notice not delivered / Avis obligatoire non remis', data: expect.objectContaining({ memberId: MEMBER, dedupeKey: `escalation:${key}` }) })])
     expect(String(notices[0].message)).not.toContain('Confidential hearing notice')
     expect(await events(key)).toEqual(['escalated'])
     expect(savepointHarness.audits).toEqual([expect.objectContaining({ organizationId: ORG_A, action: 'notification.escalated', resourceId: key })])

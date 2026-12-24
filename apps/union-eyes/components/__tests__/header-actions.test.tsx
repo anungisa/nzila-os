@@ -34,10 +34,10 @@ describe('HeaderActions: the bell', () => {
     expect(screen.getByTestId('bell')).toHaveAttribute('href', '/dashboard');
   });
 
-  it.each(['admin', 'system_admin', 'president', 'officer', 'compliance_manager'])('draws no bell for %s, whose pages do not include an inbox', (role) => {
+  it.each(['admin', 'system_admin', 'president', 'officer', 'compliance_manager'])('leads %s to the notices sent to them', (role) => {
     render(<HeaderActions userRole={role} />);
 
-    expect(screen.queryByTestId('bell')).not.toBeInTheDocument();
+    expect(screen.getByTestId('bell')).toHaveAttribute('href', '/dashboard/notifications');
   });
 
   it('keeps the sign-out button whether or not the bell is drawn', () => {

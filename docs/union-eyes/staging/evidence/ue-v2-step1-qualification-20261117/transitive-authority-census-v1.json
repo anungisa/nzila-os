@@ -4,18 +4,18 @@
   "scope": "app/api mutation exports (POST/PUT/PATCH/DELETE)",
   "proxyAuthenticatesApi": false,
   "summary": {
-    "mutationExports": 1051,
+    "mutationExports": 1052,
     "byClass": {
       "CAPABILITY_TOKEN": 22,
-      "GUARDED_SESSION": 738,
+      "GUARDED_SESSION": 737,
       "PUBLIC_INTAKE_GUARDED": 4,
       "PUBLIC_REGISTRY": 3,
-      "REFUSAL_STUB": 281,
+      "REFUSAL_STUB": 283,
       "SIGNED_OR_SECRET": 1,
       "UNCLASSIFIED": 2
     },
-    "guardedWithRouteTest": 638,
-    "guardedWithoutRouteTest": 100,
+    "guardedWithRouteTest": 640,
+    "guardedWithoutRouteTest": 97,
     "unclassified": [],
     "reviewedUnclassified": [
       "POST /api/icra/telemetry",
@@ -310,7 +310,7 @@
     {
       "route": "/api/admin/ingest/retry",
       "method": "POST",
-      "class": "GUARDED_SESSION",
+      "class": "REFUSAL_STUB",
       "testFiles": 1
     },
     {
@@ -857,7 +857,7 @@
       "route": "/api/ai/summarize",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 1
+      "testFiles": 2
     },
     {
       "route": "/api/analytics/claims/categories",
@@ -2135,19 +2135,19 @@
       "route": "/api/communications/campaigns/[id]/schedule",
       "method": "DELETE",
       "class": "GUARDED_SESSION",
-      "testFiles": 1
+      "testFiles": 2
     },
     {
       "route": "/api/communications/campaigns/[id]/schedule",
       "method": "PATCH",
       "class": "GUARDED_SESSION",
-      "testFiles": 1
+      "testFiles": 2
     },
     {
       "route": "/api/communications/campaigns/[id]/schedule",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 1
+      "testFiles": 2
     },
     {
       "route": "/api/communications/campaigns/[id]/send-test",
@@ -3179,13 +3179,13 @@
       "route": "/api/equity/disclosure-grants",
       "method": "DELETE",
       "class": "GUARDED_SESSION",
-      "testFiles": 0
+      "testFiles": 1
     },
     {
       "route": "/api/equity/disclosure-grants",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 0
+      "testFiles": 1
     },
     {
       "route": "/api/equity/self-identify",
@@ -3598,7 +3598,7 @@
     {
       "route": "/api/gdpr/data-export",
       "method": "POST",
-      "class": "GUARDED_SESSION",
+      "class": "REFUSAL_STUB",
       "testFiles": 1
     },
     {
@@ -3617,19 +3617,19 @@
       "route": "/api/governance/authority/delegations/[id]/accept",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 2
+      "testFiles": 3
     },
     {
       "route": "/api/governance/authority/delegations/[id]/revoke",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 2
+      "testFiles": 3
     },
     {
       "route": "/api/governance/authority/delegations",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 2
+      "testFiles": 3
     },
     {
       "route": "/api/governance/authority/mandates/[id]/accept",
@@ -3695,7 +3695,7 @@
       "route": "/api/governance/authority/succession",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 2
+      "testFiles": 3
     },
     {
       "route": "/api/governance/board-packets/[id]/distribute",
@@ -4373,7 +4373,7 @@
       "route": "/api/knowledge-base/[id]/revoke",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 0
+      "testFiles": 1
     },
     {
       "route": "/api/labour-standards/[jurisdiction]/compliance-check",
@@ -6123,6 +6123,12 @@
     },
     {
       "route": "/api/voting/sessions/[id]/eligibility",
+      "method": "PATCH",
+      "class": "GUARDED_SESSION",
+      "testFiles": 1
+    },
+    {
+      "route": "/api/voting/sessions/[id]/eligibility",
       "method": "POST",
       "class": "GUARDED_SESSION",
       "testFiles": 1
@@ -6137,19 +6143,19 @@
       "route": "/api/voting/sessions/[id]/vote",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 1
+      "testFiles": 2
     },
     {
       "route": "/api/voting/sessions/[id]",
       "method": "DELETE",
       "class": "GUARDED_SESSION",
-      "testFiles": 2
+      "testFiles": 3
     },
     {
       "route": "/api/voting/sessions/[id]",
       "method": "PATCH",
       "class": "GUARDED_SESSION",
-      "testFiles": 2
+      "testFiles": 3
     },
     {
       "route": "/api/voting/sessions",

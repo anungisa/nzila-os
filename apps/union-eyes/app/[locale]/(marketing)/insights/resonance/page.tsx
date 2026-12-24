@@ -27,11 +27,11 @@ export async function generateMetadata({
   const { locale } = await params;
   const copy = locale === 'fr-CA'
     ? {
-        title: 'Resonance | Perspectives | UnionEyes',
-        description: 'Resonance emotionnelle executive, ancrages memoire de conference et symbolique de continuite.',
+        title: 'Résonance | Perspectives',
+        description: 'Résonance émotionnelle exécutive, ancrages mémoire de conférence et symbolique de continuité.',
       }
     : {
-        title: 'Resonance | Insights | UnionEyes',
+        title: 'Resonance | Insights',
         description: 'Executive emotional resonance, conference memory anchors, and continuity symbolism.',
       };
 

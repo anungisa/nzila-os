@@ -1,4 +1,4 @@
-import { installPrivateGovernanceFixture } from '@/db/__tests__/private-governance-testkit'
+import { installOfficeStandingFixture, installPrivateGovernanceFixture } from '@/db/__tests__/private-governance-testkit'
 /** Actual kernel/store/session-fixture/source integration on disposable PGlite.
  * Synthetic identity/business fixtures remain distinct from nativePG16, served
  * browser, real recipient/provider and production qualification.
@@ -65,6 +65,7 @@ beforeAll(async () => {
         ON ue_authority_approval_requests TO nzila_auth_org_authority_reader;`)
     await db.exec(compileExitPortabilityPrivacySql())
     await installPrivateGovernanceFixture(db)
+    await installOfficeStandingFixture(db)
     expect(exitPortabilityPrivacyViolations((await db.query<Record<string, unknown>>(EXIT_PORTABILITY_PRIVACY_CATALOG_QUERY)).rows)).toEqual([])
     await db.query(`INSERT INTO claims(claim_id,organization_id,member_id,description,metadata)
       VALUES($1,$2,$3,$4,'{"private":"never-portable-metadata"}')`, [caseId, ORG, U.member, description])

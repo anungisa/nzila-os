@@ -12,7 +12,8 @@
  * Voting (G15: AFP-08, AFP-06, AFP-07, GOV-05, GOV-19): a draft session's eligibility snapshot is derived at a cut-off by
  * bargaining unit under the policy adopted then, undecided members are escalated, the snapshot is taken once, an external
  * result is recorded provider-neutrally only for an externally conducted session, and the decision applies the adopted
- * threshold.
+ * threshold. Attendance is an evidenced list; an undecided voter is resolved by another administrator with evidence; two
+ * adopted policies that disagree raise an exception; a ballot is taken from the person the list names, once, in the window.
  *
  * Skipped unless UE_AUTHORITY_COMBINED_URL points at an ADMIN connection to a disposable, fully bootstrapped database.
  */
@@ -22,6 +23,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 const URL = process.env.UE_AUTHORITY_COMBINED_URL
 
+// The application validates its environment once at startup; a test process reads the synthetic ballot key directly.
+vi.mock('@/lib/config/env-validation', async (original) => ({ ...(await original<object>()), env: process.env }))
 vi.mock('@/db/db', async () => ({ db: (await import('./native-route-harness')).ambientDb }))
 vi.mock('@/db', async () => ({ db: (await import('./native-route-harness')).ambientDb }))
 vi.mock('@/lib/db/with-rls-context', async () => (await import('./native-route-harness')).rlsContextModule)
@@ -45,6 +48,8 @@ const routes = URL
       eligibility: (await import('@/app/api/voting/sessions/[id]/eligibility/route')) as unknown as Record<string, Handler>,
       external: (await import('@/app/api/voting/sessions/[id]/external-result/route')) as unknown as Record<string, Handler>,
       results: (await import('@/app/api/voting/sessions/[id]/results/route')) as unknown as Record<string, Handler>,
+      session: (await import('@/app/api/voting/sessions/[id]/route')) as unknown as Record<string, Handler>,
+      vote: (await import('@/app/api/voting/sessions/[id]/vote/route')) as unknown as Record<string, Handler>,
     }
   : null
 
@@ -176,15 +181,17 @@ describe.skipIf(!URL)('member rights determination under an adopted policy', () 
   })
 
   it('a draft session takes one eligibility snapshot at a cut-off, by unit, under the policy adopted then', async () => {
-    const created = await call('sessions', admin, { body: { title: `Ratification ${tag}`, type: 'ratification', meetingType: 'ratification', allowAnonymous: true, governance: {
+    const created = await call('sessions', admin, { body: { title: `Bylaw amendment ${tag}`, type: 'bylaw_amendment', meetingType: 'ratification', allowAnonymous: true, governance: {
       decisionRule: { base: 'votes_cast', numerator: 2, denominator: 3, comparison: 'at_least', sourceInstrument: 'Synthetic bylaw art. 4' },
       conduct: { method: 'external', timeZone: 'America/Toronto', appealWindowDays: 14, tieRule: 'refer_to_adopted_procedure', acclamationWhenUnopposed: false },
     } } })
     expect(created.status).toBe(200)
     const sessionId = created.data.id as string
     expect(evidence.at(-1)).toMatchObject({ actionType: 'VOTING_SESSION_CREATED', orgId: BRANCH, artifacts: [{ type: 'voting_session', data: { sessionId } }] })
+    // A strike or ratification electorate is not this vote's electorate.
+    expect((await thrown(call('eligibility', admin, { params: { id: sessionId }, body: { cutoffAt: new Date().toISOString(), right: 'strike_ratification_vote' } })) as { details?: { code?: string } } | null)?.details?.code).toBe('RIGHT_DOES_NOT_FIT_SESSION')
     // Before any rights policy was adopted nothing can be derived.
-    const early = await thrown(call('eligibility', admin, { params: { id: sessionId }, body: { cutoffAt: '2020-01-01T00:00:00Z', right: 'strike_ratification_vote' } }))
+    const early = await thrown(call('eligibility', admin, { params: { id: sessionId }, body: { cutoffAt: '2020-01-01T00:00:00Z', right: 'democratic_vote' } }))
     expect(early?.code).toMatch(/CONFLICT|NO_ADOPTED_RIGHTS_POLICY/)
     const snapshot = await call('eligibility', admin, { params: { id: sessionId }, body: { cutoffAt: new Date().toISOString(), right: 'democratic_vote', unitIds: [UNIT] } })
     expect(snapshot.data).toMatchObject({ eligible: 1, notEligible: 0, requiresReview: 0 })
@@ -198,8 +205,12 @@ describe.skipIf(!URL)('member rights determination under an adopted policy', () 
     const escalated = await call('eligibility', admin, { params: { id: strike.data.id }, body: { cutoffAt: new Date().toISOString(), right: 'strike_ratification_vote', unitIds: [UNIT] } })
     expect(escalated.data).toMatchObject({ eligible: 0, requiresReview: 1, escalations: [{ memberId: MEMBER_ROW, reasons: ['ATTESTATION_REQUIRED:information_session'] }] })
     expect((await operator.query(`SELECT is_eligible, verification_status FROM voter_eligibility WHERE session_id = $1`, [strike.data.id])).rows).toEqual([{ is_eligible: null, verification_status: 'pending' }])
+    // An officer who may not read membership facts cannot spend the once-only list on a wrong answer.
+    const officerOnly = await call('sessions', admin, { body: { title: `Officer ${tag}`, type: 'special_vote', meetingType: 'special_meeting' } })
+    expect((await thrown(call('eligibility', vp, { params: { id: officerOnly.data.id }, body: { cutoffAt: new Date().toISOString(), right: 'democratic_vote' } })))?.code).toMatch(/FORBIDDEN/)
+    expect((await operator.query(`SELECT count(*)::int AS n FROM voter_eligibility WHERE session_id = $1`, [officerOnly.data.id])).rows[0].n).toBe(0)
     // An excluded unit removes the member from the snapshot entirely.
-    const excluded = await call('sessions', admin, { body: { title: `Excluded ${tag}`, type: 'ratification', meetingType: 'ratification' } })
+    const excluded = await call('sessions', admin, { body: { title: `Excluded ${tag}`, type: 'special_vote', meetingType: 'ratification' } })
     expect((await call('eligibility', admin, { params: { id: excluded.data.id }, body: { cutoffAt: new Date().toISOString(), right: 'democratic_vote', excludeUnitIds: [UNIT] } })).data.eligible).toBe(0)
     // A member cannot take a snapshot; another organization cannot see the session.
     expect((await thrown(call('eligibility', member, { params: { id: excluded.data.id }, body: { cutoffAt: new Date().toISOString(), right: 'democratic_vote' } })))?.code).toMatch(/FORBIDDEN/)
@@ -218,6 +229,128 @@ describe.skipIf(!URL)('member rights determination under an adopted policy', () 
     expect(harness.audits.map((a) => a.action)).toEqual(expect.arrayContaining(['voting_session.eligibility_snapshot', 'voting_session.external_result_recorded']))
   })
 
+  const code = async (p: Promise<unknown>) => {
+    const e = (await thrown(p)) as { code?: string; message?: string; details?: { code?: string } } | null
+    return e?.details?.code ?? e?.code ?? null
+  }
+  const WITH_SESSION = {
+    schema: 'ue.member-rights.v1',
+    rights: { strike_ratification_vote: { allOf: [{ kind: 'bargaining_unit_employment' }, { kind: 'attestation', name: 'information_session' }] } },
+  }
+
+  it('recorded attendance decides a strike vote: a listed member is eligible, one who did not attend is not, and nobody unknown can be listed', async () => {
+    await adopt(WITH_SESSION)
+    const draft = async (title: string) => (await call('sessions', admin, { body: { title: `${title} ${tag}`, type: 'strike_authorization', meetingType: 'special_meeting' } })).data.id as string
+    const attendance = (memberIds: string[], heldAt = new Date(Date.now() - 86_400_000).toISOString()) => ({
+      cutoffAt: new Date().toISOString(), right: 'strike_ratification_vote', unitIds: [UNIT],
+      attestations: [{ name: 'information_session', heldAt, evidenceRef: 'Synthetic sign-in sheet 1', memberIds }],
+    })
+    const attended = await draft('Attended')
+    expect(await code(call('eligibility', admin, { params: { id: attended }, body: attendance([MEMBER_ROW, randomUUID()]) }))).toMatch(/VALIDATION|BAD_REQUEST/)
+    expect(await code(call('eligibility', admin, { params: { id: attended }, body: attendance([MEMBER_ROW], new Date(Date.now() + 3_600_000).toISOString()) }))).toMatch(/VALIDATION|BAD_REQUEST/)
+    expect((await call('eligibility', admin, { params: { id: attended }, body: attendance([MEMBER_ROW]) })).data).toMatchObject({ eligible: 1, notEligible: 0, requiresReview: 0 })
+    const absent = await draft('Absent')
+    expect((await call('eligibility', admin, { params: { id: absent }, body: attendance([]) })).data).toMatchObject({ eligible: 0, notEligible: 1, requiresReview: 0 })
+    expect((await operator.query(`SELECT voter_metadata->'snapshot'->'reasons' AS reasons, voter_metadata->'snapshot'->'attestations'->0->>'evidenceRef' AS source FROM voter_eligibility WHERE session_id = $1`, [absent])).rows)
+      .toEqual([{ reasons: ['ATTESTATION_NOT_HELD:information_session'], source: 'Synthetic sign-in sheet 1' }])
+  })
+
+  it('an attendance sheet names members by their number; a number that names nobody, or two people, refuses the whole list', async () => {
+    await adopt(WITH_SESSION)
+    const id = (await call('sessions', admin, { body: { title: `Numbers ${tag}`, type: 'strike_authorization', meetingType: 'special_meeting' } })).data.id as string
+    const sheet = (membershipNumbers: string[]) => ({
+      cutoffAt: new Date().toISOString(), right: 'strike_ratification_vote', unitIds: [UNIT],
+      attestations: [{ name: 'information_session', heldAt: new Date(Date.now() - 86_400_000).toISOString(), evidenceRef: 'Synthetic sign-in sheet 2', membershipNumbers }],
+    })
+    const number = `N-${tag}`
+    await operator.query(`UPDATE organization_members SET membership_number=$1 WHERE id=$2`, [number, MEMBER_ROW])
+    expect(await code(call('eligibility', admin, { params: { id }, body: sheet([number, 'N-nobody']) }))).toMatch(/ATTENDANCE_NUMBER_UNRESOLVED|VALIDATION|BAD_REQUEST/)
+    await operator.query(`UPDATE organization_members SET membership_number=$1 WHERE id=$2`, [number, PEER_ROW])
+    expect(await code(call('eligibility', admin, { params: { id }, body: sheet([number]) }))).toMatch(/ATTENDANCE_NUMBER_UNRESOLVED|VALIDATION|BAD_REQUEST/)
+    await operator.query(`UPDATE organization_members SET membership_number=NULL WHERE id=$1`, [PEER_ROW])
+    expect(Number((await operator.query(`SELECT count(*) FROM voter_eligibility WHERE session_id=$1`, [id])).rows[0].count)).toBe(0)
+    expect((await call('eligibility', admin, { params: { id }, body: sheet([number]) })).data).toMatchObject({ eligible: 1, notEligible: 0, requiresReview: 0 })
+    await operator.query(`UPDATE organization_members SET membership_number=NULL WHERE id=$1`, [MEMBER_ROW])
+  })
+
+  it('an undecided voter is resolved by another administrator with evidence, the snapshot entry stays, and the list then locks', async () => {
+    await adopt(WITH_SESSION)
+    const id = (await call('sessions', admin, { body: { title: `Resolve ${tag}`, type: 'strike_authorization', meetingType: 'special_meeting' } })).data.id as string
+    expect((await call('eligibility', admin, { params: { id }, body: { cutoffAt: new Date().toISOString(), right: 'strike_ratification_vote', unitIds: [UNIT] } })).data.requiresReview).toBe(1)
+    const listUrl = (state: string) => `http://localhost/api/voting/sessions/${id}/eligibility?state=${state}`
+    const list = async (state: string) => (await call('eligibility', admin, { method: 'GET', params: { id }, url: listUrl(state) })).data
+    expect(await list('undecided')).toMatchObject({ counts: { undecided: 1, eligible: 0, not_eligible: 0 }, entries: [{ memberId: MEMBER_ROW, name: 'Synthetic member', reasons: ['ATTESTATION_REQUIRED:information_session'] }] })
+    expect(await code(call('eligibility', member, { method: 'GET', params: { id }, url: listUrl('undecided') }))).toMatch(/FORBIDDEN/)
+    const decision = { memberId: MEMBER_ROW, eligible: true, basis: 'attendance_confirmed', evidenceRef: 'Synthetic sign-in sheet 2', reason: 'Signed the second session sheet' }
+    // Undecided voters block opening; a person never decides their own entry; another organization's administrator sees no session.
+    await operator.query(`INSERT INTO voting_options(session_id, text, order_index) VALUES ($1,'Yes',0),($1,'No',1)`, [id])
+    expect(await code(call('session', admin, { method: 'PATCH', params: { id }, body: { status: 'active' } }))).toBe('ELIGIBILITY_UNDECIDED')
+    await operator.query(`UPDATE organization_members SET user_id=$1 WHERE id=$2`, [admin.id, MEMBER_ROW])
+    expect(await code(call('eligibility', admin, { method: 'PATCH', params: { id }, body: decision }))).toBe('OWN_ELIGIBILITY')
+    await operator.query(`UPDATE organization_members SET user_id=$1 WHERE id=$2`, [member.id, MEMBER_ROW])
+    expect(await code(call('eligibility', foreignAdmin, { method: 'PATCH', params: { id }, body: decision }))).toMatch(/NOT_FOUND/)
+    expect((await call('eligibility', admin, { method: 'PATCH', params: { id }, body: decision })).data).toEqual({ memberId: MEMBER_ROW, state: 'eligible', eligible: 1 })
+    expect(await code(call('eligibility', admin, { method: 'PATCH', params: { id }, body: decision }))).toBe('ALREADY_DECIDED')
+    expect((await list('eligible')).entries).toMatchObject([{ memberId: MEMBER_ROW, state: 'eligible', decidedBy: admin.id }])
+    expect((await operator.query(`SELECT is_eligible, voter_metadata->'resolution'->>'basis' AS basis FROM voter_eligibility WHERE session_id=$1 ORDER BY created_at`, [id])).rows)
+      .toEqual([{ is_eligible: null, basis: null }, { is_eligible: true, basis: 'attendance_confirmed' }])
+    expect(harness.audits.map((a) => a.action)).toContain('voting_session.voter_resolved')
+    expect((await call('session', admin, { method: 'PATCH', params: { id }, body: { status: 'active' } })).data.status).toBe('active')
+    expect(await code(call('eligibility', admin, { method: 'PATCH', params: { id }, body: { ...decision, eligible: false } }))).toBe('INSTRUMENT_LOCKED')
+  })
+
+  it('two adopted policies that confer the vote on different terms raise an exception; the same terms do not', async () => {
+    const terms = (statuses: string[]) => ({ schema: 'ue.member-rights.v1', rights: { democratic_vote: { allOf: [{ kind: 'bargaining_unit_employment', admitStatuses: statuses }] } } })
+    await adopt(terms(['active']))
+    const second = async (content: unknown) => {
+      const params = { kind: 'policy', key: 'member-rights-local' }
+      const appended = await call('versions', admin, { params, body: { content, sourceInstrument: 'Synthetic local bylaw', namedApproverIds: [vp.id] } })
+      expect((await call('decisions', vp, { params: { id: appended.data.approvalRequestId }, body: { decision: 'approved' } })).status).toBe(201)
+      expect((await call('approve', admin, { params: { ...params, versionId: appended.data.versionId } })).status).toBe(200)
+    }
+    const snapshot = async (title: string) => {
+      const id = (await call('sessions', admin, { body: { title: `${title} ${tag}`, type: 'special_vote', meetingType: 'special_meeting' } })).data.id as string
+      return { id, take: () => call('eligibility', admin, { params: { id }, body: { cutoffAt: new Date().toISOString(), right: 'democratic_vote', unitIds: [UNIT] } }) }
+    }
+    await second(terms(['layoff', 'active']))
+    const disputed = await snapshot('Disputed')
+    expect(await code(disputed.take())).toBe('CONFLICTING_RIGHTS_POLICIES')
+    expect((await operator.query(`SELECT count(*)::int AS n FROM voter_eligibility WHERE session_id=$1`, [disputed.id])).rows[0].n).toBe(0)
+    await adopt(terms(['active', 'layoff']))
+    expect((await (await snapshot('Settled')).take()).data.eligible).toBe(1)
+    // A policy that no longer confers the right leaves nothing to conflict with.
+    await second({ schema: 'ue.member-rights.v1', rights: { representation: { allOf: [{ kind: 'bargaining_unit_employment' }] } } })
+  })
+
+  it('a ballot is taken once, inside the window, only from a person the list records as eligible', async () => {
+    const id = (await call('sessions', admin, { body: { title: `Ballot ${tag}`, type: 'special_vote', meetingType: 'special_meeting', requiresQuorum: false,
+      governance: { decisionRule: { base: 'votes_cast', numerator: 1, denominator: 2, comparison: 'greater_than', sourceInstrument: 'Synthetic bylaw art. 5' } } } })).data.id as string
+    // The peer holds no employment in the unit and is not on the list; the member is eligible.
+    expect((await call('eligibility', admin, { params: { id }, body: { cutoffAt: new Date().toISOString(), right: 'democratic_vote', unitIds: [UNIT] } })).data).toMatchObject({ eligible: 1, requiresReview: 0 })
+    expect(await code(call('session', admin, { method: 'PATCH', params: { id }, body: { status: 'active' } }))).toBe('NO_BALLOT_OPTIONS')
+    const options = (await operator.query(`INSERT INTO voting_options(session_id, text, order_index) VALUES ($1,'Yes',0),($1,'No',1) RETURNING id::text`, [id])).rows as { id: string }[]
+    await call('session', admin, { method: 'PATCH', params: { id }, body: { status: 'active' } })
+    const cast = (actor: typeof member) => call('vote', actor, { params: { id }, body: { optionId: options[0].id, isAnonymous: true } })
+    const ballots = async () => (await operator.query(`SELECT voter_id FROM votes WHERE session_id=$1`, [id])).rows as { voter_id: string }[]
+    const window = (start: string, end: string) => operator.query(`UPDATE voting_sessions SET start_time=now()+$2::interval, end_time=now()+$3::interval WHERE id=$1`, [id, start, end])
+    await window('1 hour', '2 hours')
+    expect((await thrown(cast(member)) as { message?: string } | null)?.message).toBe('Ballot is outside the voting window')
+    await window('-2 hours', '-1 hour')
+    expect((await thrown(cast(member)) as { message?: string } | null)?.message).toBe('Ballot is outside the voting window')
+    await window('-1 hour', '1 hour')
+    expect(await code(cast(peer))).toMatch(/FORBIDDEN/)
+    expect(await code(cast(foreignAdmin))).toMatch(/NOT_FOUND/)
+    expect(await ballots()).toEqual([])
+    expect((await cast(member)).data.vote.sessionId).toBe(id)
+    expect(await code(cast(member))).toMatch(/CONFLICT/)
+    const stored = await ballots()
+    expect(stored).toHaveLength(1)
+    expect([member.id, MEMBER_ROW]).not.toContain(stored[0].voter_id)
+    expect((await call('vote', member, { method: 'GET', params: { id } })).data.hasVoted).toBe(true)
+    await call('session', admin, { method: 'PATCH', params: { id }, body: { status: 'closed' } })
+    expect((await call('results', admin, { method: 'GET', params: { id } })).data).toMatchObject({ certification: 'NOT_CERTIFIED', decision: { outcome: 'carried', leadingOptionId: options[0].id } })
+  })
+
   it('the member reads their own determination; another member and another organization cannot', async () => {
     expect((await rights(member)).status).toBe(200)
     const peerRead = await thrown(call('rights', peer, { method: 'GET', params: { id: MEMBER_ROW } }))
@@ -234,7 +367,7 @@ describe.skipIf(!URL)('member rights determination under an adopted policy', () 
     )
     const snapshotUnder = async (content: unknown, title: string) => {
       await adopt(content)
-      const session = await call('sessions', admin, { body: { title: `${title} ${tag}`, type: 'ratification', meetingType: 'ratification' } })
+      const session = await call('sessions', admin, { body: { title: `${title} ${tag}`, type: 'special_vote', meetingType: 'ratification' } })
       return (await call('eligibility', admin, { params: { id: session.data.id }, body: { cutoffAt: new Date().toISOString(), right: 'democratic_vote', unitIds: [UNIT] } })).data
     }
     expect(await snapshotUnder({ schema: 'ue.member-rights.v1', rights: { democratic_vote: { allOf: [{ kind: 'bargaining_unit_employment' }] } } }, 'Active only'))

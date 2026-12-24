@@ -1,9 +1,10 @@
 'use client'
+import { useLocale } from 'next-intl'
 import { useCallback, useEffect, useState } from 'react'
 import { z } from 'zod'
 import { useOrganizationId } from '@/lib/hooks/use-organization'
 import {useCanonicalActorScope} from '@/lib/hooks/use-canonical-actor-scope'
-import { failureText } from '@/lib/client/api-envelope'
+import { failureLanguage, userFailureText } from '@/lib/client/api-envelope'
 import { FACT_KINDS, type FactKind } from '@/lib/procedural-rules/definition-schema'
 import {
   CaseProcedureView,
@@ -20,7 +21,6 @@ import {
   procedureBindingFromForm,
   procedureFactFromForm,
   text,
-  human,
   procedureLabel,
   type CaseProcedureKind,
   type CaseProcedureDisplay,
@@ -37,6 +37,8 @@ import {
   useProcedureOperation,
   useProcedureWords,
 } from './controls'
+import { AppendixGroupChoice } from './appendix-register-fields'
+import { useCodeLabel } from '@/lib/client/code-labels'
 
 type Props = {
   caseId: string
@@ -129,6 +131,8 @@ function Workspace({
   initialRecord,
 }: Props & { initialRecord?: CaseProcedureDisplay }) {
   const t = useProcedureWords(),
+    code = useCodeLabel(),
+    locale = useLocale(),
     operation = useProcedureOperation(),
     base = procedureCaseUrl(caseKind, caseId)
   const [record, setRecord] = useState<CaseProcedureDisplay | null>(initialRecord ?? null),
@@ -168,13 +172,10 @@ function Workspace({
           )
         } catch (problem) {
           if (!signal.aborted)
-            libraryProblem = failureText(
-              problem,
-              t(
+            libraryProblem = userFailureText(problem, t(
                 'The rule library could not be read.',
                 'Le répertoire de règles n’a pas pu être lu.',
-              ),
-            )
+              ), failureLanguage(locale))
         }
       }
       if (!signal.aborted) {
@@ -185,7 +186,7 @@ function Workspace({
       }
       return next
     },
-    [base, t],
+    [base, t, locale],
   )
   useEffect(() => {
     const controller = new AbortController()
@@ -560,7 +561,9 @@ function Workspace({
                   <ul>
                     {calculation.exceptions.map((issue, i) => (
                       <li key={i}>
-                        {human(issue.code)}: {issue.message}
+                        {code('proceduralException', issue.code)}
+                        {/* The message is the engine's own, in English only; the label says the same in the reader's language. */}
+                        {t(`: ${issue.message}`, '')}
                       </li>
                     ))}
                   </ul>
@@ -610,8 +613,8 @@ function Workspace({
                     {issue.clock_key} · {procedureLabel(issue.status, t)}
                   </h3>
                   <ul>
-                    {issue.codes.map((code) => (
-                      <li key={code}>{human(code)}</li>
+                    {issue.codes.map((value) => (
+                      <li key={value}>{code('proceduralException', value)}</li>
                     ))}
                   </ul>
                   <p>
@@ -717,11 +720,20 @@ function BindingForm({
         name="employerRef"
         value={binding?.employer_ref ?? ''}
       />
-      <Field
-        label={t('Bargaining group reference', 'Référence de l’unité de négociation')}
-        name="bargainingGroup"
-        value={binding?.bargaining_group ?? ''}
-      />
+      {rule?.appendixGroups ? (
+        <AppendixGroupChoice
+          key={rule.id}
+          rule={rule}
+          label={t('Bargaining group reference', 'Référence de l’unité de négociation')}
+          value={binding?.bargaining_group ?? ''}
+        />
+      ) : (
+        <Field
+          label={t('Bargaining group reference', 'Référence de l’unité de négociation')}
+          name="bargainingGroup"
+          value={binding?.bargaining_group ?? ''}
+        />
+      )}
       <Field
         label={t('Classification reference', 'Référence de la classification')}
         name="classification"

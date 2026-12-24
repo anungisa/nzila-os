@@ -4,6 +4,8 @@ import {
   finalizeGrievanceImportBatch,
   listGrievanceImportSessions,
   readGrievanceImportSession,
+  grievanceImportColumn,
+  unknownGrievanceImportColumns,
   type BatchTally,
 } from '@/lib/services/grievance-import-service'
 import { z } from 'zod'
@@ -36,29 +38,8 @@ const importRequestSchema = z.object({
   defaultCreateOfficialCase: z.boolean().optional(),
 })
 
-const CSV_ALIASES: Record<string, string> = {
-  external_id: 'externalId',
-  caseId: 'externalId',
-  case_id: 'externalId',
-  reference: 'externalId',
-  case_type: 'type',
-  category: 'type',
-  case_title: 'title',
-  subject: 'title',
-  details: 'description',
-  summary: 'description',
-  grievant_name: 'grievantName',
-  grievant_email: 'grievantEmail',
-  employer_name: 'employerName',
-  workplace_name: 'workplaceName',
-  cba_article: 'cbaArticle',
-  cba_section: 'cbaSection',
-  incident_date: 'incidentDate',
-  desired_outcome: 'desiredOutcome',
-  create_official_case: 'createOfficialCase',
-}
 function parseCsvPayload(payload: string): Array<Record<string, string>> {
-  return strictCsvRecords(payload, { semanticHeader: (h) => CSV_ALIASES[h] ?? h })
+  return strictCsvRecords(payload, { semanticHeader: (h) => grievanceImportColumn(h) ?? h })
 }
 
 async function finalizeBatch(
@@ -165,6 +146,15 @@ export const POST = withApi(
       return standardErrorResponse(
         ErrorCode.VALIDATION_ERROR,
         'Import exceeds 500 rows. Split it into smaller batches.',
+      )
+    }
+
+    const unknownColumns = unknownGrievanceImportColumns(sourceRows)
+    if (unknownColumns.length > 0) {
+      return standardErrorResponse(
+        ErrorCode.VALIDATION_ERROR,
+        `This import does not know the column${unknownColumns.length > 1 ? 's' : ''} ${unknownColumns.slice(0, 20).join(', ')}. Nothing was imported; import case history through a migration instead.`,
+        { unknownColumns: unknownColumns.slice(0, 100) },
       )
     }
 

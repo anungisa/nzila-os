@@ -212,8 +212,25 @@ export interface RuleSet {
   workflow?: ProcedureWorkflow;
   agreementEdition?: AgreementEditionSnapshot;
   pauseGovernance?: PauseGovernance;
-  /** Agreement appendices and the bargaining groups each governs; applicability must stay within them. */
+  /** The appendices of the agreement edition this rule set encodes (appendix-register.ts). */
+  appendixRefs?: string[];
+  /** The edition's appendix register: every appendix and the bargaining groups it governs. */
   appendixGroups?: Array<{ appendixRef: string; bargainingGroups: string[] }>;
+  /** Dated option and cohort decisions that moved a group, or a cohort of it, to another appendix. */
+  appendixDecisions?: AppendixDecision[];
+}
+
+export const APPENDIX_DECISION_KINDS = ['option', 'cohort'] as const;
+
+export interface AppendixDecision {
+  kind: (typeof APPENDIX_DECISION_KINDS)[number];
+  /** The group that made the option, or that the cohort belongs to. */
+  bargainingGroup: string;
+  /** Cohort decisions only: the reference a case of that cohort records as its bargaining group. */
+  cohort: string | null;
+  appendixRef: string;
+  effectiveFrom: CalendarDay;
+  sourceReference: string;
 }
 
 /** One recorded fact that can start a clock. */
@@ -283,6 +300,7 @@ export interface MatterFacts {
 
 export type ProceduralExceptionCode =
   | 'no_applicable_rule_set'
+  | 'bargaining_group_not_mapped'
   | 'agreement_source_requires_review'
   | 'ambiguous_rule_sets'
   | 'rule_set_not_adopted'

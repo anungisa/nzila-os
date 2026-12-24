@@ -64,7 +64,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const entryCopy = getWhitepaperLocaleContent(entry, locale);
 
   return {
-    title: `${entryCopy.title} | UnionEyes`,
+    title: entryCopy.title,
     description: entryCopy.subtitle,
     alternates: buildLocaleAlternates(locale, entry.href),
   };

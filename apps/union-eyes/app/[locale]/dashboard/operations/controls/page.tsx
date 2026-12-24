@@ -4,6 +4,9 @@ import { withRLSContext } from '@/lib/db/with-rls-context'
 import { requireOperationalAdministrator } from '@/lib/operations/control-authority'
 import { OperationalControlError } from '@/lib/operations/control-contract'
 import { OperationalControls } from '@/components/operations/operational-controls'
+import { titled } from '@/lib/page-title'
+
+export const generateMetadata = titled('operationsControls')
 export const dynamic = 'force-dynamic'
 export default async function OperationalControlsPage({
   params,
@@ -21,5 +24,5 @@ export default async function OperationalControlsPage({
       redirect(`/${locale}/dashboard`)
     throw error
   }
-  return <OperationalControls />
+  return <OperationalControls userId={actor.userId} />
 }

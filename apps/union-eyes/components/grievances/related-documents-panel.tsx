@@ -3,6 +3,7 @@
 import { FileText, Link2, Shield } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useAuthorizedDocumentOpen } from '@/lib/hooks/use-authorized-document-open';
+import { MayOpen } from '@/components/dashboard/dashboard-role';
 import type { RelatedDocumentRankResult } from '@/services/case-intelligence/types';
 
 export function RelatedDocumentsPanel(props: {
@@ -86,12 +87,11 @@ export function RelatedDocumentsPanel(props: {
                 >
                   {t("view")}
                 </button>
-                <a href={`/dashboard/documents`} className="text-blue-700 hover:underline">
-                  {t("openRepository")}
-                </a>
-                <a href={`/dashboard/documents`} className="text-blue-700 hover:underline">
-                  {t("linkToCase")}
-                </a>
+                <MayOpen page="/dashboard/documents">
+                  <a href={`/${uiLocale}/dashboard/documents`} className="text-blue-700 hover:underline">
+                    {t("openRepository")}
+                  </a>
+                </MayOpen>
                 <span className="ml-auto text-gray-500">{t("updated", { date: doc.updatedAt ? new Date(doc.updatedAt).toLocaleDateString(uiLocale) : t("notAvailable") })}</span>
               </div>
             </div>

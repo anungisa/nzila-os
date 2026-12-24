@@ -17,19 +17,16 @@ describe('F12 communications records', () => {
     expect(read('communications/campaigns')).toContain("readRole: 'steward'");
   });
 
-  // DEF-0B5-COMMS-CAMPAIGN-DETACHED-FROM-CONSENT-AND-DELIVERY: schedule's GET is now a real,
-  // audience preview and durable outbox scheduling (evaluates the platform's real consent/preference tables) and
-  // send-test's POST now really sends to one explicit test address - neither commits to or performs
-  // a direct campaign send: the schedule route only writes an auditable outbox for a separate approved dispatcher.
-  it('schedule previews the audience and freezes consent-evaluated deliveries into an auditable outbox', () => {
+  // DEF-0B5-COMMS-CAMPAIGN-DETACHED-FROM-CONSENT-AND-DELIVERY: schedule's GET is a real audience preview (it evaluates the platform's
+  // consent and preference tables). No job delivers a campaign, so its POST and PATCH queue nothing and answer 501.
+  it('schedule previews the audience, and refuses to queue a delivery that no job would make', () => {
     const schedule = read('communications/campaigns/[id]/schedule');
     expect(schedule).toContain('evaluateCampaignAudience');
-    expect(schedule).toContain('export const GET');
-    expect(schedule).not.toMatch(/export const GET = notImplemented/);
-    expect(schedule).toContain('campaignDeliveryOutbox');
-    expect(schedule).toContain('export const POST');
+    expect(schedule).toContain('export const GET = withApi(');
+    expect(schedule).toContain('ApiError.capabilityUnavailable(');
     expect(schedule).toContain('export const PATCH = POST');
-    expect(schedule).toContain("status: 'queued'");
+    expect(schedule).not.toContain('.insert(');
+    expect(schedule).not.toContain("status: 'scheduled'");
     expect(schedule).not.toContain('sendEmail');
   });
 

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { readCanonicalIntake } from './ocr-intake'
 import { MAX_CASE_SUBMISSION_BYTES, CASE_SUBMISSION_MIME_TYPES } from './case-submission-contract'
 import { FormalCaseDocumentInput, FormalCaseDocumentReceipt } from './formal-case-document-contract'
-import { apiErrorMessageFor } from '@/lib/client/api-envelope'
+import { apiFailureFrom, type ApiFailure } from '@/lib/client/api-envelope'
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 export type PendingFormalCaseDocument = { grievanceId: string; input: FormalCaseDocumentInput }
@@ -15,6 +15,8 @@ export type FormalCaseDocumentResult =
   | {
       accepted: false
       error: string
+      /** The refusal, when the server refused: a screen words it in the reader's language. */
+      failure?: ApiFailure
       code?:
         | 'invalid_file'
         | 'invalid_metadata'
@@ -25,8 +27,11 @@ export type FormalCaseDocumentResult =
     }
 const answer = z.object({ success: z.literal(true), data: FormalCaseDocumentReceipt }).passthrough()
 /** A refusal's own sentence below 500; never a server error's text, and never anything from an answer that was not a refusal. */
-const refusal = (response: Response, body: unknown, fallback: string) =>
-  response.ok ? fallback : apiErrorMessageFor(response.status, body, fallback)
+const refusal = (response: Response, body: unknown, fallback: string): { error: string; failure?: ApiFailure } => {
+  if (response.ok) return { error: fallback }
+  const failure = apiFailureFrom(response.status, body, fallback)
+  return { error: failure.message, failure }
+}
 async function bodyOf(response: Response): Promise<unknown> {
   try {
     return await response.json()
@@ -50,7 +55,7 @@ export async function retryFormalCaseDocument(
     if (!response.ok || !parsed.success || parsed.data.data.grievanceId !== pending.grievanceId)
       return {
         accepted: false,
-        error: refusal(response, body, 'The document was not confirmed.'),
+        ...refusal(response, body, 'The document was not confirmed.'),
         code: 'confirmation_failed',
         pending,
       }
@@ -108,7 +113,7 @@ export async function submitFormalCaseDocumentFile(
     )
       return {
         accepted: false,
-        error: refusal(response, body, 'The selected file was not staged.'),
+        ...refusal(response, body, 'The selected file was not staged.'),
         code: 'stage_failed',
       }
     const input = FormalCaseDocumentInput.safeParse({

@@ -4,7 +4,7 @@
 >
 > Updated: 2026-11-29 · Status: **non-contractual targets** (pre-GA)
 >
-> There is no contractual SLA for Union Eyes. The figures below are internal targets, not commitments, and have not been measured. Binding service levels exist only in a signed agreement. Several figures here disagree with the trust center (first response for the most severe incidents: 2 h here vs 1 h; maintenance window: Saturday 02:00–06:00 here vs Sunday 02:00–04:00) and the security-incident notification period differs between the trust center (24 h) and the DPA template (72 h). Each of these is pending confirmation; see [trust-center/09-contact-and-sla.md](../commercial/trust-center/09-contact-and-sla.md).
+> There is no contractual SLA for Union Eyes. The figures below are internal targets, not commitments, and have not been measured. Binding service levels exist only in a signed agreement. Several figures here disagree with the trust center (first response for the most severe incidents: 2 h here vs 1 h; maintenance window: Saturday 02:00–06:00 here vs Sunday 02:00–04:00) and the security-incident notification period differs between the trust center (24 h) and the DPA template (72 h). Each of these is pending approval in one bilingual table: [proposed service targets](../../../union-eyes/step2/UE_PROPOSED_SERVICE_TARGETS.md).
 
 ---
 
@@ -17,7 +17,7 @@
 
 ---
 
-## 2. Pilot-Phase SLA Commitments
+## 2. Pilot-Phase Response Targets (not approved)
 
 During the pilot phase, Nzila aims for the following response and resolution targets (non-contractual) for **staging environment** issues:
 
@@ -28,7 +28,7 @@ During the pilot phase, Nzila aims for the following response and resolution tar
 | P2 — Medium | Non-blocking issue; workaround available | 1 business day | 5 business days |
 | P3 — Low | Enhancement request or cosmetic issue | 3 business days | Next sprint |
 
-> **Scope limitation**: Pilot-phase SLAs apply to the staging environment only. Production-grade SLAs will be established in the commercial contract and subject to infrastructure scale decisions.
+> **Scope limitation**: Pilot-phase targets apply to the staging environment only. Production-grade SLAs will be established in the commercial contract and subject to infrastructure scale decisions.
 
 ---
 

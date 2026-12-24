@@ -1,8 +1,13 @@
 # Union Eyes — Business Continuity Summary
 
+> **WITHDRAWN — do not share.** Not approved for buyers. The capability registry
+> (`apps/union-eyes/lib/reality/capability-registry.ts`) decides what the product does, and the gate `UE_SAAS_OPERATIONAL_READINESS`
+> reads `NO_GO` (see `docs/union-eyes/README.md`). Nzila can share this document again only after each row is checked against the registry
+> and the founder approves it.
+
 > **Document type:** Business Continuity Summary  
 > **Generated:** 2026-04-24 13:12:22 UTC · Git SHA 376b2bca  
-> **Classification:** Buyer-shareable
+> **Classification:** Internal draft
 
 ---
 
@@ -68,7 +73,7 @@ Available under NDA for procurement review.
 | IaC for environment rebuild | ✅ `infrastructure/bicep/` |
 | DR runbooks | ✅ 5 runbooks published |
 | Reproducible drill procedure | ✅ `pnpm db:restore-drill` |
-| Quarterly drill cadence | ✅ Automated |
+| Quarterly drill cadence | Reminder only; no completed record on file |
 | Credential rotation procedure | ✅ `docs/union-eyes/dr/continuity-matrix.md` |
 | Live RTO measurement | ⏳ 2026-Q2 |
 

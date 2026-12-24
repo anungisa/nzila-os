@@ -123,7 +123,7 @@ export const GET = withApi(
       })
     : { parentRows: [], parentCounts: [] };
 
-  const rows = [...ownRows, ...parentShared.parentRows]
+  const rows = [...ownRows, ...parentShared.parentRows.map((row) => ({ ...row, sharedByParent: true }))]
     .sort((a, b) => (a.title ?? '').localeCompare(b.title ?? ''))
     .slice(0, 200);
   const countsBySource = new Map<string | null, number>();

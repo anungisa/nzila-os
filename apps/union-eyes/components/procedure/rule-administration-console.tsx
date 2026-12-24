@@ -1,9 +1,10 @@
 'use client'
+import { useLocale } from 'next-intl'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
 import { useOrganizationId } from '@/lib/hooks/use-organization'
 import {useCanonicalActorScope} from '@/lib/hooks/use-canonical-actor-scope'
-import { failureText } from '@/lib/client/api-envelope'
+import { failureLanguage, userFailureText } from '@/lib/client/api-envelope'
 import { decideLifecycleTransition } from '@/lib/procedural-rules/lifecycle'
 import {
   RULE_SOURCE_KINDS,
@@ -29,6 +30,7 @@ import {
   procedureLabel,
 } from '@/lib/procedural-rules/client/model'
 import { AgreementPicker } from './agreement-picker'
+import { AppendixRegisterFields, AppendixRegisterSummary } from './appendix-register-fields'
 import {
   Action,
   Area,
@@ -67,6 +69,7 @@ export function RuleAdministrationConsole(props: Props) {
 }
 function Workspace({ organizationId, userId, canDraft, canAdopt }: Props) {
   const t = useProcedureWords()
+  const locale = useLocale()
   const operation = useProcedureOperation()
   const [sources, setSources] = useState<SourceDisplay[]>([])
   const [rules, setRules] = useState<RuleDisplay[]>([])
@@ -98,17 +101,14 @@ function Workspace({ organizationId, userId, canDraft, canAdopt }: Props) {
       .catch((problem) => {
         if (!controller.signal.aborted)
           setLoadError(
-            failureText(
-              problem,
-              t(
+            userFailureText(problem, t(
                 'The procedural administration record could not be read.',
                 'Impossible de lire les procédures administratives.',
-              ),
-            ),
+              ), failureLanguage(locale)),
           )
       })
     return () => controller.abort()
-  }, [load, t])
+  }, [load, t, locale])
   function lifecycle(
     kind: 'rule-sets' | 'holiday-calendars',
     id: string,
@@ -528,6 +528,7 @@ export function RuleSummary({ rule }: { rule: RuleDisplay }) {
           </div>
         ))}
       </dl>
+      <AppendixRegisterSummary rule={rule} />
       <ol className="list-inside list-decimal">
         {rule.stages.map((stage) => (
           <li key={stage.key}>
@@ -715,8 +716,8 @@ function RuleBuilder({
         } catch {
           setFormError(
             t(
-              'Check stage and clock definitions, unique workflow statuses, required fields, dates and explicit applicability scopes. Nothing was submitted.',
-              'Vérifiez les étapes, les délais, l’unicité des statuts, les champs requis, les dates et les portées explicites. Rien n’a été soumis.',
+              'Check stage and clock definitions, unique workflow statuses, required fields, dates and explicit applicability scopes, and that the bargaining groups agree with the appendix register and its dated decisions. Nothing was submitted.',
+              'Vérifiez les étapes, les délais, l’unicité des statuts, les champs requis, les dates et les portées explicites, et que les unités de négociation concordent avec le registre des annexes et ses décisions datées. Rien n’a été soumis.',
             ),
           )
         }
@@ -752,6 +753,7 @@ function RuleBuilder({
         ))}
       </Select>
       <AgreementPicker organizationId={organizationId} initial={initial?.agreementEdition} />
+      <AppendixRegisterFields initial={initial} />
       <Field
         label={t('Applicable regime', 'Régime applicable')}
         name="regime"

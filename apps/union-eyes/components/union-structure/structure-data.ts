@@ -9,27 +9,12 @@
 import { fetchAllRows } from "@/lib/client/crud-lists";
 import { asRecord, countOrNull, flagOrFalse, optionalString, requiredString } from "@/lib/client/row-fields";
 
-export const PROVINCES = [
-  { code: "ON", name: "Ontario" },
-  { code: "QC", name: "Quebec" },
-  { code: "BC", name: "British Columbia" },
-  { code: "AB", name: "Alberta" },
-  { code: "MB", name: "Manitoba" },
-  { code: "SK", name: "Saskatchewan" },
-  { code: "NS", name: "Nova Scotia" },
-  { code: "NB", name: "New Brunswick" },
-  { code: "PE", name: "Prince Edward Island" },
-  { code: "NL", name: "Newfoundland and Labrador" },
-  { code: "YT", name: "Yukon" },
-  { code: "NT", name: "Northwest Territories" },
-  { code: "NU", name: "Nunavut" },
-] as const;
+/** Named by `codeLabels.province`. */
+export const PROVINCES = ["ON", "QC", "BC", "AB", "MB", "SK", "NS", "NB", "PE", "NL", "YT", "NT", "NU"] as const;
 
 /** The provinces to choose from, plus the stored value when it is not one of them (a record imported as "Ontario" must not show as blank). */
-export function provinceChoices(current: string): ReadonlyArray<{ code: string; name: string }> {
-  return current === "" || PROVINCES.some((province) => province.code === current)
-    ? PROVINCES
-    : [...PROVINCES, { code: current, name: current }];
+export function provinceChoices(current: string): readonly string[] {
+  return current === "" || PROVINCES.some((province) => province === current) ? PROVINCES : [...PROVINCES, current];
 }
 
 /** employers.main_address and worksites.address: a jsonb object. The keys the forms do not edit are kept so a save does not drop them. */
@@ -228,8 +213,3 @@ export const loadEmployers = () => loadRows("/api/employers", toEmployerRow);
 export const loadWorksites = () => loadRows("/api/worksites", toWorksiteRow);
 export const loadUnits = () => loadRows("/api/units", toUnitRow);
 export const loadCommittees = () => loadRows("/api/committees", toCommitteeRow);
-
-/** What to tell the user about a failure: the route's own explanation when there is one. */
-export function failureText(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message !== "" ? error.message : fallback;
-}

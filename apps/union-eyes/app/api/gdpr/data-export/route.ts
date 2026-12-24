@@ -1,16 +1,14 @@
 /**
  * GDPR Data Export API (Article 15)
- * POST /api/gdpr/data-export - Request data export
+ * POST /api/gdpr/data-export - Not available; personal data is requested through /api/privacy/dsar
  * GET /api/gdpr/data-export - Download exported data
  */
 
-import { z } from 'zod';
 import { NextResponse } from "next/server";
 import { withApi } from '@/lib/api/framework';
+import { ApiError } from '@/lib/api/errors';
 import { withRLSContext } from '@/lib/db/with-rls-context';
-import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
 import { GdprRequestManager } from "@/lib/gdpr/consent-manager";
-import { getReportQueue } from "@/lib/job-queue";
 import { logger } from "@/lib/logger";
 import fs from "fs";
 import path from "path";
@@ -21,158 +19,27 @@ import {
   standardSuccessResponse,
 } from '@/lib/api/standardized-responses';
 
-async function rejectExportRequest(requestId: string, organizationId: string, userId: string, reason: string) {
-  await withRLSContext({ organizationId }, async (tx) => {
-    await GdprRequestManager.updateRequestStatus(requestId, organizationId, 'rejected', { rejectionReason: reason }, tx);
-    await persistAtomicAudit(tx, {
-      organizationId,
-      userId,
-      action: 'gdpr.data_export.reject',
-      resourceType: 'gdpr_data_requests',
-      resourceId: requestId,
-      details: { reason },
-    });
-  });
-}
 /**
- * Request data export
+ * Request data export: not available here. Nothing in this deployment processes such a request, so none is recorded, notified or
+ * given a deadline. A person's own data is requested, exported and answered through the privacy requests (POST /api/privacy/dsar).
  */
-
-const gdprDataExportSchema = z.object({
-  organizationId: z.guid('Invalid organizationId'),
-  preferredFormat: z.string().optional(),
-  requestDetails: z.record(z.string(), z.unknown()).optional(),
-});
-
-// The export is queued on Redis and the notification is sent by e-mail (network calls), so no transaction spans the handler: the request, its
-// status and its audit record commit together in the organization's tenant transaction, and the notification runs in one of its own.
 export const POST = withApi(
   {
     auth: { required: true },
-    openapi: { tags: ['GDPR'], summary: 'Request an export of the caller\'s personal data (Article 15)' },
+    openapi: { tags: ['GDPR'], summary: 'Request a data export: NOT_IMPLEMENTED; use the privacy requests' },
   },
-  async ({ request, userId: actor, organizationId: activeOrganizationId }) => {
-  try {
-    const userId = actor!;
-    let body: unknown;
-    try {
-      body = await request.json();
-    } catch {
-      return standardErrorResponse(ErrorCode.VALIDATION_ERROR, 'A JSON body is required');
-    }
-    // Validate request body
-    const validation = gdprDataExportSchema.safeParse(body);
-    if (!validation.success) {
-      return standardErrorResponse(
-        ErrorCode.VALIDATION_ERROR,
-        'Invalid request data',
-        validation.error.issues
-      );
-    }
-    
-    const { organizationId, preferredFormat, requestDetails } = validation.data;
-    const format = preferredFormat || "json";
-
-    // A subject-access request may only be filed for the caller's own selected organization.
-    if (organizationId !== activeOrganizationId) {
-      return NextResponse.json({ error: 'Forbidden: organization does not match the active organization' }, { status: 403 });
-    }
-
-    if (!organizationId) {
-      return standardErrorResponse(
-      ErrorCode.MISSING_REQUIRED_FIELD,
-      'Organization ID required'
-    );
-    }
-
-    if (!['json', 'csv', 'xml'].includes(format as string)) {
-      return NextResponse.json(
-        { error: "Unsupported export format" },
-        { status: 400 }
-      );
-    }
-
-    // The request, its status and the audit record commit together; the queue below is the only effect outside.
-    const gdprRequest = await withRLSContext({ organizationId }, async (tx) => {
-      const created = await GdprRequestManager.createDataAccessRequest(
-        {
-          userId: userId,
-          organizationId,
-          requestDetails: {
-            preferredFormat: format,
-            ...(requestDetails ?? {}),
-          },
-          verificationMethod: "email",
-        },
-        tx,
-      );
-      await GdprRequestManager.updateRequestStatus(created.id, organizationId, "in_progress", { processedBy: "system" }, tx);
-      await persistAtomicAudit(tx, {
-        organizationId,
-        userId,
-        action: 'gdpr.data_export.request',
-        resourceType: 'gdpr_data_requests',
-        resourceId: created.id,
-        details: { format },
-      });
-      return created;
-    });
-    await withRLSContext({ organizationId }, () => GdprRequestManager.notifyDataAccessRequest(gdprRequest));
-
-    const queue = getReportQueue();
-    if (!queue) {
-      await rejectExportRequest(gdprRequest.id, organizationId, userId, 'Export service unavailable');
-      return standardErrorResponse(
-        ErrorCode.INTERNAL_ERROR,
-        'Export service temporarily unavailable. Please try again later.',
-      );
-    }
-
-    try {
-      await (queue as any as { add: (...args: any[]) => Promise<any> }).add(
-        "gdpr-export",
-        {
-          reportType: "gdpr_export",
-          organizationId,
-          userId,
-          parameters: {
-            requestId: gdprRequest.id,
-            format,
-          },
-        },
-        {
-          attempts: 3,
-          backoff: { type: "exponential", delay: 5000 },
-          removeOnComplete: { count: 1000 },
-          removeOnFail: { count: 2000 },
-        }
-      );
-    } catch (error) {
-      logger.error('GDPR export could not be queued', { requestId: gdprRequest.id, error });
-      await rejectExportRequest(gdprRequest.id, organizationId, userId, 'Export could not be queued');
-      return standardErrorResponse(
-        ErrorCode.INTERNAL_ERROR,
-        'Export service temporarily unavailable. Please try again later.',
-      );
-    }
-
-    return NextResponse.json({
-      success: true,
-      requestId: gdprRequest.id,
-      status: "processing",
-      message: "Your data export request has been received and is being processed",
-      estimatedCompletion: new Date(Date.now() + 24 * 60 * 60 * 1000),
-    });
-  } catch (error) {
-    logger.error('Failed to process the data export request', { error });
-    return standardErrorResponse(
-      ErrorCode.INTERNAL_ERROR,
-      'Failed to process data export request',
-      error
-    );
-  }
+  () => {
+    throw ApiError.notImplemented('This export is not available. Ask for a copy of your personal data from the Privacy page (POST /api/privacy/dsar).');
   },
 );
+
+/** What each state of an earlier request means; only a completed one has a file. */
+const EXPORT_STATUS_WORDS: Record<string, string> = {
+  pending: 'This export request has not been processed. Ask for your data from the Privacy page.',
+  in_progress: 'This export request was not completed. Ask for your data from the Privacy page.',
+  rejected: 'This export request was rejected; no export was produced. Ask for your data from the Privacy page.',
+  cancelled: 'This export request was cancelled; no export was produced.',
+};
 
 /**
  * Download exported data
@@ -214,10 +81,7 @@ export const GET = withApi(
 
     if (gdprRequest.status !== "completed") {
       return standardSuccessResponse(
-      { 
-          status: gdprRequest.status,
-          message: "Export is still being processed",
-         }
+      { status: gdprRequest.status, message: EXPORT_STATUS_WORDS[gdprRequest.status] ?? EXPORT_STATUS_WORDS.pending }
     );
     }
 

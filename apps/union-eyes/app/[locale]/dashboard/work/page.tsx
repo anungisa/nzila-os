@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import WorkbenchConsole from '@/components/workbench/workbench-console';
 
 export const metadata: Metadata = {
-  title: 'Cases & Work | UnionEyes',
+  title: 'Cases & Work',
   description: 'Consolidated casework and grievance surface.',
 };
 

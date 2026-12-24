@@ -378,6 +378,8 @@ export function workPackages() {
 }
 
 const EVIDENCE = [
+  'docs/union-eyes/step2/evidence/s2.02-private-catalog-job/ACCEPTANCE_REVIEW.md',
+  'docs/union-eyes/step2/evidence/s2.02-private-catalog-job/run-46084209107/evidence-manifest.json',
   'docs/union-eyes/staging/UE_V2_BASE_PRODUCT_SCOPE_RECONCILIATION.json',
   'docs/union-eyes/staging/UE_V2_BASE_PRODUCT_SCOPE_SEMANTIC_REVIEW_20261117.json',
   'docs/union-eyes/staging/UE_V2_BASE_ACTION_COVERAGE.json',
@@ -400,7 +402,32 @@ const EVIDENCE = [
   '.github/workflows/ue-v2-staging-rollback-rehearsal.yml',
 ]
 
+const PREIMAGE_DIR = 'docs/union-eyes/step2/evidence/s2.02-private-catalog-job'
+const PREIMAGE_REVIEW = `${PREIMAGE_DIR}/ACCEPTANCE_REVIEW.md`
+const PREIMAGE_MANIFEST = `${PREIMAGE_DIR}/run-46084209107/evidence-manifest.json`
+
+/** The serving identity as the filed S2.02 preimage records it: read from the filed manifest and its review, never typed here. */
+export function filedServingObservation(root) {
+  const { environment, observedAt } = JSON.parse(readFileSync(join(root, PREIMAGE_MANIFEST), 'utf8'))
+  const review = readFileSync(join(root, PREIMAGE_REVIEW), 'utf8')
+  const flag = (name) => {
+    const value = new RegExp(`^\\| \\\`${name.replace('.', '\\.')}\\\` \\| (\\S+) \\|$`, 'm').exec(review)?.[1]
+    if (!value) throw new Error(`The preimage review does not record ${name}`)
+    return value
+  }
+  return {
+    review: PREIMAGE_REVIEW,
+    manifest: PREIMAGE_MANIFEST,
+    observedAt,
+    revision: environment.revision,
+    image: environment.servingImage,
+    preimageComplete: flag('S2.02_PREIMAGE_COMPLETE'),
+    legacyGate: flag('S2.02_LEGACY_GATE'),
+  }
+}
+
 export function buildPlan(root) {
+  const serving = filedServingObservation(root)
   const { recon, coverage, go, candidate } = loadCanonical(root)
   const nodes = scopeNodes(recon)
   const families = recon.stakeholderCensus.stakeholderFamilies
@@ -467,8 +494,32 @@ export function buildPlan(root) {
         incompatibility: 'The deployment pin still names 6a60c95c. It does not name the accepted Step 1 head. S2.01-BIND moves it only after the merge commit exists.',
       },
       servingIdentity: {
-        freshObservation: 'UNEXECUTED',
-        resolution: 'CONFLICTED_HISTORICAL',
+        freshObservation: 'FILED',
+        resolution: 'OBSERVED_AT_APPLICATION_LAYER',
+        observation: {
+          review: serving.review,
+          manifest: serving.manifest,
+          observedAt: serving.observedAt,
+          app: 'nzila-ue-v2-staging-app',
+          revision: serving.revision,
+          image: serving.image,
+          trafficPercent: 100,
+          applicationSourceSha: '6a60c95c9de17e9343e0414bb51766afbc190054',
+          boundary: 'A point-in-time observation of 2026-11-27 and 2026-11-28. It names the serving image, not the installed database source.',
+        },
+        preimageComplete: serving.preimageComplete,
+        legacyGate: serving.legacyGate,
+        openBlocker: {
+          id: 'B1',
+          statement: 'The bootstrap-v2 installer receipt (public.ue_v2_bootstrap_receipt) was counted but not read, so the installed migration state is not established.',
+          readerMerged: 'PR 1327 (58c35fbe0) adds the sealed read of the receipt.',
+          closingSteps: [
+            'The founder sets UE_V2_STAGING_CATALOG_RECIPIENT again, to the same public key.',
+            'The founder authorizes one privileged (Plane B) session through the ue-staging approval.',
+            'The preimage is assembled again offline with the existing runtime-plane runs.',
+            'The founder compares the source digest of the receipt with the source-plan digest bound to pin 6a60c95c and records the result.',
+          ],
+        },
         receipts: [
           {
             path: 'docs/union-eyes/staging/evidence/ue-v2-forward-upgrade-20261122/operator-binding-6a60c95c.json',
@@ -488,7 +539,8 @@ export function buildPlan(root) {
             note: 'The field names 6a60c95c. The same object does not contain a revision name, traffic weight or command transcript.',
           },
         ],
-        stopCondition: 'S2.02-PREIMAGE must replace this conflict with a fresh observation before any rehearsal or apply.',
+        receiptsNote: 'Historical. The 23 November and 24 November receipts disagreed; the filed observation above replaces both.',
+        stopCondition: 'No rehearsal and no apply starts while S2.02_PREIMAGE_COMPLETE is NO.',
       },
       legacyInstaller: {
         disposition: 'OUTSIDE_STEP_1_WITH_TRACKED_DEPENDENCY',
@@ -523,9 +575,9 @@ export function buildPlan(root) {
         blockedByInstitutionalAuthority: ['UE-CAP-B-002 case-scope backfill', 'Live customer mandate issuance'],
         infrastructureNotAUserPass: ['PostgreSQL RLS and physical guards', 'Bootstrap V2 catalog', 'Authority store'],
         presentationNotAPass: ['Seven navigation profiles: member, steward, chief_steward, officer, secretary_treasurer, admin, app_owner'],
-        stagingEvidenceHistoricalAndConflicting: ['servingIdentity'],
+        stagingEvidenceObserved: ['servingIdentity, at the application layer only'],
         localAndCiEvidence: ['Step 1 PR 1309 checks on b00a362', 'Disposable browser and document journeys in the convergence record'],
-        missingProductionLikeEvidence: ['Fresh staging revision readback', 'Deployed Entra session on the Step 1 head', 'Deployed C01-C22 and O01-O08, O11-O15'],
+        missingProductionLikeEvidence: ['Bootstrap V2 installer receipt (B1)', 'Deployed Entra session on the Step 1 head', 'Deployed C01-C22 and O01-O08, O11-O15'],
         externalDependencies: ['Azure Container Apps', 'Azure Container Registry', 'Azure PostgreSQL', 'Azure Cache for Redis', 'Azure Storage', 'Key Vault', 'Entra', 'ClamAV adapter', 'Email provider'],
         outsideStep2: ['Production', 'Phase 3B', 'Financial Officer 2.1', 'O09', 'O10', 'PM05', 'Certified elections and ratification', 'WorkAid activation'],
       },

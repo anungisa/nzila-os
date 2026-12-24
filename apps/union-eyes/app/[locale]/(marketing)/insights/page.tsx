@@ -38,7 +38,7 @@ import { buildLocaleAlternates } from '@/lib/marketing-seo';
 
 const insightsCopy = {
   'en-CA': {
-    title: 'Insights | Practical guides for union teams | UnionEyes',
+    title: 'Insights | Practical guides for union teams',
     description:
       'Practical UnionEyes guides for union teams: keep work moving, make better decisions, and stay ready for review.',
     heroHeading: <>Clear guidance for union leaders</>,
@@ -87,51 +87,51 @@ const insightsCopy = {
     ],
   },
   'fr-CA': {
-    title: 'Perspectives | Guides pratiques pour equipes syndicales | UnionEyes',
+    title: 'Perspectives | Guides pratiques pour équipes syndicales',
     description:
-      'Guides pratiques UnionEyes pour les equipes syndicales: proteger la memoire, faciliter les transitions et mieux decider.',
-    heroHeading: <>Des guides clairs pour les equipes syndicales</>,
+      'Guides pratiques UnionEyes pour les équipes syndicales: protéger la mémoire, faciliter les transitions et mieux décider.',
+    heroHeading: <>Des guides clairs pour les équipes syndicales</>,
     heroDescription:
       'Des ressources en langage simple pour garder le contexte, mieux transmettre le travail et avancer plus vite.',
     ctaPrimary: 'Faire le bilan',
-    ctaSecondary: 'Recevoir les mises a jour',
-    doctrineSpine: 'Plan de la bibliotheque',
-    pillarsHeading: 'Quatre themes pour vous orienter',
+    ctaSecondary: 'Recevoir les mises à jour',
+    doctrineSpine: 'Plan de la bibliothèque',
+    pillarsHeading: 'Quatre thèmes pour vous orienter',
     pillarsBody:
-      'Chaque publication est classee dans un theme pour trouver rapidement la bonne ressource.',
-    themeHeading: 'Parcourir par theme',
+      'Chaque publication est classée dans un thème pour trouver rapidement la bonne ressource.',
+    themeHeading: 'Parcourir par thème',
     themeBody:
-      'Utilisez le menu pour passer rapidement entre methodes, themes et categories.',
-    featuredHeading: 'Articles en vedette utilises sur le terrain',
+      'Utilisez le menu pour passer rapidement entre méthodes, thèmes et catégories.',
+    featuredHeading: 'Articles en vedette utilisés sur le terrain',
     featuredBody:
       'Ces ressources servent dans les ateliers, les transitions de direction et les revues de travail.',
     read: 'de lecture',
     bestFor: 'Utile pour : ',
-    trustLabel: 'Mises a jour email',
-    newsletterHeading: 'Gardez votre equipe de direction alignee',
+    trustLabel: 'Mises à jour par courriel',
+    newsletterHeading: 'Gardez votre équipe de direction alignée',
     newsletterBody:
-      'Recevez les nouveaux guides et modeles des leur publication.',
+      'Recevez les nouveaux guides et modèles des leur publication.',
     newsletterCta: 'Rester informe',
     pillars: [
       {
         eyebrow: 'Gouvernance',
-        title: 'Mieux decider, avec moins de friction',
-        body: 'Des pratiques simples pour les reunions, les decisions et le suivi.',
+        title: 'Mieux décider, avec moins de friction',
+        body: 'Des pratiques simples pour les réunions, les décisions et le suivi.',
       },
       {
         eyebrow: 'Continuité',
         title: 'Conserver le savoir pendant les transitions',
-        body: 'Proteger le contexte essentiel pour que les nouveaux responsables prennent le relais rapidement.',
+        body: 'Protéger le contexte essentiel pour que les nouveaux responsables prennent le relais rapidement.',
       },
       {
         eyebrow: 'Coordination',
         title: 'Mieux coordonner le travail quotidien',
-        body: 'Des modeles pratiques pour l intake, les dossiers et les transferts.',
+        body: 'Des modèles pratiques pour l’intake, les dossiers et les transferts.',
       },
       {
         eyebrow: 'Confiance',
-        title: 'Montrer clairement ce qui a ete fait',
-        body: 'Des traces claires et verifiables pour expliquer chaque decision.',
+        title: 'Montrer clairement ce qui a été fait',
+        body: 'Des traces claires et vérifiables pour expliquer chaque décision.',
       },
     ],
   },
@@ -141,13 +141,13 @@ function getCategoryLabel(name: string, locale: string) {
   if (locale !== 'fr-CA') return name;
 
   const labels: Record<string, string> = {
-    'Organizational Continuity': 'Continuite organisationnelle',
+    'Organizational Continuity': 'Continuité organisationnelle',
     'Governance Modernization': 'Modernisation de la gouvernance',
     'Explainable Governance Reasoning': 'Raisonnement de gouvernance explicable',
-    'Labour-Safe AI': 'IA sure pour le travail',
-    'Organizational Memory': 'Memoire organisationnelle',
-    'Governance Resilience': 'Resilience de gouvernance',
-    'Operational Fragility': 'Fragilite operationnelle',
+    'Labour-Safe AI': 'IA sûre pour le travail',
+    'Organizational Memory': 'Mémoire organisationnelle',
+    'Governance Resilience': 'Résilience de gouvernance',
+    'Operational Fragility': 'Fragilité opérationnelle',
   };
 
   return labels[name] ?? name;

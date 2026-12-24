@@ -22,7 +22,7 @@ for(const locale of ['en-CA','fr-CA'] as const)test(`Demo08 committee appointmen
   expect(await d.authority(),'a documentary appointment, draft tally and body grant confer no office').toEqual(before)
   const persisted=(await d.db.query('SELECT status,metadata FROM public.voting_sessions WHERE organization_id=$1 AND id=$2',[d.organizationId,session.id])).rows[0]
   expect(persisted.status).toBe('draft');expect(persisted.metadata?.externalResult).toBeUndefined()
-  await openFrozenDemoPage(page,info,locale,'/dashboard/governance/matters',U.officerPrimary)
+  await openFrozenDemoPage(page,info,locale,'/dashboard/matters',U.officerPrimary)
   await expect(page.getByRole('heading',{name:locale==='fr-CA'?'Dossiers régis':'Governed matters',exact:true})).toBeVisible()
   const item=page.getByRole('listitem').filter({hasText:title});await expect(item).toHaveCount(1)
   await pressWhenEnabled(item.getByRole('button',{name:locale==='fr-CA'?'Ouvrir':'Open',exact:true}))

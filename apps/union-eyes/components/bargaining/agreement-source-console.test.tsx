@@ -11,6 +11,7 @@ const m = vi.hoisted(() => ({
   upload: vi.fn(),
   attach: vi.fn(),
   resume: vi.fn(),
+  change: vi.fn(),
 }))
 vi.mock('next-intl', async () => {
   const en = (await import('@/messages/en-CA.json')).default,
@@ -32,6 +33,7 @@ vi.mock('@/lib/cba/source-client', async () => ({
   uploadAgreementDocument: m.upload,
   retryAgreementDocumentUpload: m.resume,
   attachAndReadAgreementSource: m.attach,
+  changeSourceDiscrepancy: m.change,
 }))
 import { AgreementSourceRequestError } from '@/lib/cba/source-client'
 import { AgreementSourceConsole } from './agreement-source-console'
@@ -52,14 +54,16 @@ beforeEach(() => {
     cbas: [{ id: CBA, title: 'Synthetic agreement', cbaNumber: 'SYNTH', version: 1 }],
     total: 1,
   })
-  m.read.mockResolvedValue({ agreementId: CBA, agreementVersion: 1, source: null })
+  m.read.mockResolvedValue({ agreementId: CBA, agreementVersion: 1, source: null, discrepancy: null })
   m.upload.mockReset().mockResolvedValue(saved)
   m.resume.mockReset().mockResolvedValue(saved)
   m.attach.mockResolvedValue({
     agreementId: CBA,
     agreementVersion: 2,
     source: { scan: { scannedAt: '2026-11-29T22:00:00Z' } },
+    discrepancy: null,
   })
+  m.change.mockReset()
 })
 afterEach(cleanup)
 describe('served agreement source controls', () => {
@@ -189,4 +193,38 @@ it('removes loaded agreement source choices when only provider subject changes',
  m.request.mockImplementation(()=>new Promise(()=>{}));m.subject='provider-B'
  view.rerender(<AgreementSourceConsole userId="canonical-agreement-fixture" organizationId="org-a" canManage/>)
  expect(screen.queryByRole('option',{name:'SYNTH — Synthetic agreement'})).not.toBeInTheDocument()
+})
+
+describe('a difference between the document and its extracted text', () => {
+  const OTHER = 'another-administrator'
+  const source = { scan: { scannedAt: '2026-11-29T22:00:00Z' } }
+  const open = (recordedBy: string) => ({ state: 'open', description: 'Table 4 lost a column', recordedBy, recordedAt: '2026-12-01T15:00:00Z', resolution: null, resolvedBy: null, resolvedAt: null })
+  const show = async () => {
+    render(<AgreementSourceConsole userId="canonical-agreement-fixture" organizationId="org-a" canManage />)
+    await screen.findByRole('option', { name: 'SYNTH — Synthetic agreement' })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Agreement' }), { target: { value: CBA } })
+  }
+
+  it('records one against the version that was read, then leaves settling it to someone else', async () => {
+    m.read.mockResolvedValue({ agreementId: CBA, agreementVersion: 2, source, discrepancy: null })
+    m.change.mockResolvedValue({ agreementId: CBA, agreementVersion: 3, source, discrepancy: open('canonical-agreement-fixture') })
+    await show()
+    fireEvent.change(await screen.findByLabelText('What differs, and where in the document'), { target: { value: 'Table 4 lost a column' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Record a difference' }))
+    await screen.findByText(/Another person who administers agreements must settle/)
+    expect(m.change.mock.calls[0]!.slice(0, 2)).toEqual([CBA, { action: 'record_discrepancy', expectedCbaVersion: 2, description: 'Table 4 lost a column' }])
+    expect(screen.getByText(/A difference is open: no rule can be drafted/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Settle the difference' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Record a difference' })).toBeNull()
+  })
+
+  it('lets a second administrator settle it', async () => {
+    m.read.mockResolvedValue({ agreementId: CBA, agreementVersion: 3, source, discrepancy: open(OTHER) })
+    m.change.mockResolvedValue({ agreementId: CBA, agreementVersion: 4, source, discrepancy: { ...open(OTHER), state: 'resolved', resolution: 'Re-extracted', resolvedBy: 'canonical-agreement-fixture', resolvedAt: '2026-12-02T15:00:00Z' } })
+    await show()
+    fireEvent.change(await screen.findByLabelText('How it was settled'), { target: { value: 'Re-extracted' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Settle the difference' }))
+    await screen.findByText('The last recorded difference is settled.')
+    expect(m.change.mock.calls[0]!.slice(0, 2)).toEqual([CBA, { action: 'resolve_discrepancy', expectedCbaVersion: 3, resolution: 'Re-extracted' }])
+  })
 })

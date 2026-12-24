@@ -33,6 +33,17 @@ export const COMMUNICATION_CLASSES = [...MEMBER_CLASSES, ...GOVERNED_CLASSES] as
 export type GovernedClass = (typeof GOVERNED_CLASSES)[number]
 export type CommunicationClass = (typeof COMMUNICATION_CLASSES)[number]
 
+/** What a person is told a class is, in English and in French. */
+export const COMMUNICATION_CLASS_NAMES: Record<CommunicationClass, [string, string]> = {
+  general_activity: ['general activity', 'activité générale'],
+  promotional: ['promotional', 'message promotionnel'],
+  routine_reminder: ['routine reminder', 'rappel courant'],
+  material_procedural: ['procedural notice', 'avis de procédure'],
+  formal_notice: ['formal notice', 'avis officiel'],
+  imminent_escalation: ['imminent deadline', 'échéance imminente'],
+  mandatory_institutional: ['mandatory notice', 'avis obligatoire'],
+}
+
 export const COMMUNICATION_POLICY_KEY = 'communications'
 export const COMMUNICATION_POLICY_SCHEMA = 'ue.communications.v1'
 
@@ -56,7 +67,7 @@ export const communicationPolicySchema = z
 export type CommunicationPolicy = z.infer<typeof communicationPolicySchema>
 export type ClassRule = z.infer<typeof classRule>
 
-const ADMINISTRATORS = ['admin', 'president']
+export const ADMINISTRATORS = ['admin', 'president']
 
 /** Applies while no readable policy is adopted. Procedural notices are mandatory; only routine reminders are optional. */
 export const PROCEDURAL_FLOOR: CommunicationPolicy = {

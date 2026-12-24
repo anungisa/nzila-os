@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import QRCode from "qrcode";
 import { getJson, postJson, UNEXPECTED_MESSAGE } from "./auth-client";
+import { useRecoveryMessage } from "./recovery-messages";
 
 interface MfaStatus {
   enrolled: boolean;
@@ -66,6 +67,7 @@ function EnrollmentQr({ uri, alt, unavailable }: { uri: string; alt: string; una
 export function MfaSettings() {
   const t = useTranslations("mfaSettings");
   const locale = useLocale();
+  const localize = useRecoveryMessage();
   const [status, setStatus] = useState<MfaStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +85,7 @@ export function MfaSettings() {
       const title = t("statusLoadError");
       const answer = await getJson("/api/auth/mfa/status", title);
       if (!answer.ok) {
-        setError(failure(title, answer.message));
+        setError(failure(title, localize(answer)));
         return;
       }
       const read = readStatus(answer.data);
@@ -95,7 +97,7 @@ export function MfaSettings() {
     } finally {
       setLoading(false);
     }
-  }, [t, failure]);
+  }, [t, failure, localize]);
 
   useEffect(() => {
     void loadStatus();
@@ -108,7 +110,7 @@ export function MfaSettings() {
       const title = t("enrollmentFailed");
       const answer = await postJson("/api/auth/mfa/enroll", {}, title);
       if (!answer.ok) {
-        setError(failure(title, answer.message));
+        setError(failure(title, localize(answer)));
         return;
       }
       const read = readEnrollment(answer.data);
@@ -131,7 +133,7 @@ export function MfaSettings() {
       const title = t("invalidCode");
       const answer = await postJson("/api/auth/mfa/verify-enroll", { code: verifyCode.trim() }, title);
       if (!answer.ok) {
-        setError(failure(t("verificationFailed"), answer.message));
+        setError(failure(t("verificationFailed"), localize(answer)));
         return;
       }
       // The route confirms with { ok: true }; without it the account is not known to have two-factor on.
@@ -158,7 +160,7 @@ export function MfaSettings() {
       const title = t("disableError");
       const answer = await postJson("/api/auth/mfa/disable", { reason: "user_disabled" }, title);
       if (!answer.ok) {
-        setError(failure(title, answer.message));
+        setError(failure(title, localize(answer)));
         return;
       }
       if (answer.data.ok !== true) {
@@ -214,7 +216,7 @@ export function MfaSettings() {
 
         <form onSubmit={verifyEnrollment} className="space-y-3 pt-4 border-t border-gray-100">
           <h2 className="text-lg font-semibold text-gray-900">{t("step3Title")}</h2>
-          <input
+          <input aria-label={t("codePlaceholder")}
             type="text"
             inputMode="numeric"
             autoComplete="one-time-code"

@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useId,useRef,useState} from 'react'
 import {useLocale} from 'next-intl'
 import {Button} from '@/components/ui/button'
-import {envelopeData,isRecord,readApiError} from '@/lib/client/api-envelope'
+import { envelopeData, isRecord, ScreenFailure, failureLanguage, readApiFailure, userFailureText } from '@/lib/client/api-envelope'
 import type {IncidentCaseBinding} from '@/lib/health-safety/incident-authority'
 import {useCanonicalActorScope,useWorkspaceFetch} from '@/lib/hooks/use-canonical-actor-scope'
 type Props={organizationId:string;caseId:string;caseKind:IncidentCaseBinding['kind']}
@@ -14,47 +14,47 @@ export function CaseCommitteeContextPanel(props:Props){const scope=useCanonicalA
 function ContextScope({organizationId,caseId,caseKind}:Props){
  const committeeSelectId=useId()
  const {request:scopedFetch}=useWorkspaceFetch()
- const t=copy[useLocale().startsWith('fr')?'fr':'en'],active=useRef(false)
+ const locale=useLocale(),t=copy[locale.startsWith('fr')?'fr':'en'],active=useRef(false)
  const [state,setState]=useState<{contexts:Context[];committees:Committee[]}|null>(null),[error,setError]=useState<string|null>(null),[busy,setBusy]=useState(true),[acting,setActing]=useState(false),[mustReload,setMustReload]=useState(false),[committeeId,setCommitteeId]=useState(''),[source,setSource]=useState(''),[records,setRecords]=useState<{contextId:string;data:Incident[]}|null>(null)
  const context=useCallback((value:unknown):Context=>{
-  if(!isRecord(value)||typeof value.id!=='string'||typeof value.committeeId!=='string'||typeof value.sourceInstrument!=='string'||!['proposed','reviewed','revoked'].includes(String(value.status))||typeof value.version!=='number'||!Number.isInteger(value.version)||value.version<1||value.organizationId!==organizationId||(caseKind==='claim'?value.claimId!==caseId||value.grievanceId!==null:value.grievanceId!==caseId||value.claimId!==null))throw Error(t.uncertain)
+  if(!isRecord(value)||typeof value.id!=='string'||typeof value.committeeId!=='string'||typeof value.sourceInstrument!=='string'||!['proposed','reviewed','revoked'].includes(String(value.status))||typeof value.version!=='number'||!Number.isInteger(value.version)||value.version<1||value.organizationId!==organizationId||(caseKind==='claim'?value.claimId!==caseId||value.grievanceId!==null:value.grievanceId!==caseId||value.claimId!==null))throw new ScreenFailure(t.uncertain)
   return value as unknown as Context
  },[organizationId,caseId,caseKind,t])
  const load=useCallback(async(signal?:AbortSignal)=>{
   try{
    const params=new URLSearchParams({caseId,caseKind}),response=await scopedFetch(`/api/health-safety/committee-contexts?${params}`,{signal,headers:{'x-ue-expected-organization':organizationId}})
-   if(!response.ok)throw Error(await readApiError(response,t.failed))
+   if(!response.ok)throw await readApiFailure(response, t.failed)
    const result=envelopeData(await response.json())
-   if(result.scope!=='source_context_filter_only'||!Array.isArray(result.data)||!Array.isArray(result.committees))throw Error(t.failed)
-   const contexts=result.data.map(context),committees=result.committees.map(value=>{if(!isRecord(value)||typeof value.id!=='string'||typeof value.name!=='string'||typeof value.workplace!=='string')throw Error(t.failed);return value as unknown as Committee})
+   if(result.scope!=='source_context_filter_only'||!Array.isArray(result.data)||!Array.isArray(result.committees))throw new ScreenFailure(t.failed)
+   const contexts=result.data.map(context),committees=result.committees.map(value=>{if(!isRecord(value)||typeof value.id!=='string'||typeof value.name!=='string'||typeof value.workplace!=='string')throw new ScreenFailure(t.failed);return value as unknown as Committee})
    if(active.current&&!signal?.aborted){setState({contexts,committees});setError(null);setMustReload(false);setRecords(null)}
-  }catch(reason){if(active.current&&!signal?.aborted){setState(null);setRecords(null);setError(reason instanceof Error?reason.message:t.failed)}}
+  }catch(reason){if(active.current&&!signal?.aborted){setState(null);setRecords(null);setError(userFailureText(reason, t.failed, failureLanguage(locale)))}}
   finally{if(active.current&&!signal?.aborted)setBusy(false)}
- },[caseId,caseKind,organizationId,context,t,scopedFetch])
+ },[caseId,caseKind,organizationId,context,t,locale,scopedFetch])
  useEffect(()=>{active.current=true;const controller=new AbortController();void Promise.resolve().then(()=>{if(!controller.signal.aborted)return load(controller.signal)});return()=>{active.current=false;controller.abort()}},[load])
  const mutate=async(existing?:Context,action?:'review'|'revoke')=>{
   setActing(true);setError(null);setRecords(null)
   try{
    const response=await scopedFetch(existing?`/api/health-safety/committee-contexts/${existing.id}`:'/api/health-safety/committee-contexts',{method:existing?'PATCH':'POST',headers:{'content-type':'application/json','x-ue-expected-organization':organizationId},body:JSON.stringify(existing?{action,expectedVersion:existing.version}:{committeeId,sourceInstrument:source,caseBinding:{kind:caseKind,id:caseId}})})
-   if(!response.ok)throw Error(await readApiError(response,t.uncertain))
+   if(!response.ok)throw await readApiFailure(response, t.uncertain)
    const result=envelopeData(await response.json())
-   if(result.scope!=='source_context_filter_only')throw Error(t.uncertain)
+   if(result.scope!=='source_context_filter_only')throw new ScreenFailure(t.uncertain)
    const updated=context(result.data),expectedStatus=existing?action==='review'?'reviewed':'revoked':'proposed'
-   if(updated.status!==expectedStatus||updated.version!==(existing?existing.version+1:1)||(existing&&updated.id!==existing.id))throw Error(t.uncertain)
+   if(updated.status!==expectedStatus||updated.version!==(existing?existing.version+1:1)||(existing&&updated.id!==existing.id))throw new ScreenFailure(t.uncertain)
    if(active.current){setState(old=>old?{...old,contexts:existing?old.contexts.map(row=>row.id===updated.id?updated:row):[updated,...old.contexts]}:old);if(!existing)setSource('')}
-  }catch(reason){if(active.current){setMustReload(true);setError(`${reason instanceof Error?reason.message:t.uncertain} ${t.uncertain}`)}}
+  }catch(reason){if(active.current){setMustReload(true);setError([...new Set([userFailureText(reason, t.uncertain, failureLanguage(locale)),t.uncertain])].join(' '))}}
   finally{if(active.current)setActing(false)}
  }
  const view=async(item:Context)=>{
   setActing(true);setError(null);setRecords(null)
   try{
    const response=await scopedFetch(`/api/health-safety/committee-contexts/${item.id}/incidents`,{headers:{'x-ue-expected-organization':organizationId}})
-   if(!response.ok)throw Error(await readApiError(response,t.failed))
+   if(!response.ok)throw await readApiFailure(response, t.failed)
    const result=envelopeData(await response.json())
-   if(result.scope!=='reviewed_context_intersected_with_current_case_authority'||!Array.isArray(result.data))throw Error(t.failed)
-   const data=result.data.map(value=>{if(!isRecord(value)||typeof value.id!=='string'||typeof value.incidentNumber!=='string'||typeof value.description!=='string'||!(value.locationDescription===null||typeof value.locationDescription==='string')||!(value.whatHappened===null||typeof value.whatHappened==='string'))throw Error(t.failed);return value as unknown as Incident})
+   if(result.scope!=='reviewed_context_intersected_with_current_case_authority'||!Array.isArray(result.data))throw new ScreenFailure(t.failed)
+   const data=result.data.map(value=>{if(!isRecord(value)||typeof value.id!=='string'||typeof value.incidentNumber!=='string'||typeof value.description!=='string'||!(value.locationDescription===null||typeof value.locationDescription==='string')||!(value.whatHappened===null||typeof value.whatHappened==='string'))throw new ScreenFailure(t.failed);return value as unknown as Incident})
    if(active.current)setRecords({contextId:item.id,data})
-  }catch(reason){if(active.current){setRecords(null);setError(reason instanceof Error?reason.message:t.failed)}}
+  }catch(reason){if(active.current){setRecords(null);setError(userFailureText(reason, t.failed, failureLanguage(locale)))}}
   finally{if(active.current)setActing(false)}
  }
  return <section className="space-y-3 rounded border p-4"><h2 className="font-semibold">{t.title}</h2><p>{t.scope}</p>

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type FormEven
 import { useLocale } from 'next-intl'
 import { ZodError } from 'zod'
 import { ProcedureRequestError } from '@/lib/procedural-rules/client/model'
-import { failureText } from '@/lib/client/api-envelope'
+import { failureLanguage, userFailureText } from '@/lib/client/api-envelope'
 export const control = 'w-full rounded border border-input bg-background px-3 py-2 text-sm'
 export function useProcedureWords() {
   const locale = useLocale()
@@ -153,6 +153,7 @@ export function Form({
 }
 export function useProcedureOperation() {
   const t = useProcedureWords()
+  const locale = useLocale()
   const current = useRef<AbortController | null>(null)
   const running = useRef(false)
   const [busy, setBusy] = useState(false)
@@ -203,13 +204,10 @@ export function useProcedureOperation() {
                   'Check the required fields, dates, scope and source choices. No change was submitted.',
                   'Vérifiez les champs requis, les dates, la portée et les sources. Aucune modification n’a été soumise.',
                 )
-              : failureText(
-                  problem,
-                  t(
+              : userFailureText(problem, t(
                     'The records could not be read. Reload before continuing.',
                     'Les données n’ont pas pu être lues. Rechargez avant de continuer.',
-                  ),
-                ),
+                  ), failureLanguage(locale)),
         )
       }
     } finally {

@@ -25,24 +25,11 @@
  * Continuity posture: organizational memory preservation, succession-aware handoff,
  * stewardship of representational records, and procedural continuity across mandates.
  */
-import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { buildLocaleAlternates } from '@/lib/marketing-seo';
+import { titled } from '@/lib/page-title';
 
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ locale: string }>;
-}): Promise<Metadata> {
-  const { locale } = await params;
-
-  return {
-    title: 'Case Studies | UnionEyes',
-    description:
-      'Real labour-organization outcomes using organizational memory and operational coherence — a Canadian-hosted, bilingual-first continuity layer that operates alongside existing systems.',
-    alternates: buildLocaleAlternates(locale, '/case-studies'),
-  };
-}
+export const generateMetadata = titled('caseStudies', (locale) => ({ alternates: buildLocaleAlternates(locale, '/case-studies') }));
 
 export default function CaseStudiesLayout({ children }: { children: ReactNode }) {
   return children;

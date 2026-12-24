@@ -97,6 +97,9 @@ vi.mock('@/lib/db/with-rls-context', () => ({
   withRLSContext: m.withRLSContext,
 }))
 
+const resolveMember = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/authority/store/inbound-member-identity', () => ({ resolveInboundCanonicalMember: resolveMember }))
+
 const { caller, declared, resetCaller } = await import('./support/with-api-stub')
 
 async function loadRoute() {
@@ -113,6 +116,7 @@ const validRow = {
   type: 'individual',
   title: 'Valid grievance title',
   description: 'Valid grievance description with sufficient details for schema checks.',
+  filedDate: '2019-04-02',
   createOfficialCase: true,
 }
 
@@ -124,6 +128,7 @@ describe('grievances/import route', () => {
     caller.userId = TEST_USER_ID
     caller.organizationId = TEST_ORG_ID
     m.hasCaseFilingCapacity.mockResolvedValue(true)
+    resolveMember.mockResolvedValue('account-1')
     m.persistAtomicAudit.mockResolvedValue(undefined)
     m.auditLog.mockResolvedValue(undefined)
     m.trackPilotEvent.mockResolvedValue(undefined)
@@ -493,5 +498,67 @@ describe('grievances/import route', () => {
       new NextRequest(`http://localhost/api/grievances/import?importSessionId=${SESSION_ID}`),
     )
     expect(response.status).toBe(404)
+  })
+
+  describe('what it will not guess (UEQ-MIG-01, MIG-03, MIG-06)', () => {
+    const MEMBER = '33333333-3333-4333-8333-333333333333'
+    const written = () =>
+      mockDb.insert.mock.results
+        .flatMap((result) => result.value.values.mock.calls.map((args: unknown[]) => args[0] as Record<string, unknown>))
+        .filter((values) => 'grievanceNumber' in values)
+    const importOne = async (row: Record<string, unknown>) => {
+      const { POST } = await loadRoute()
+      const response = await POST(importRequest({ format: 'json', payload: [row], sourceSystem: 'test-suite-import' }))
+      return { status: response.status, body: await response.json() }
+    }
+
+    it('keeps the date the case was filed, not the day of the import', async () => {
+      await importOne({ ...validRow, memberId: MEMBER })
+      expect(written()).toEqual([
+        expect.objectContaining({ filedDate: new Date('2019-04-02T12:00:00.000Z'), grievantId: MEMBER, representedMemberUserId: 'account-1' }),
+      ])
+      expect(resolveMember).toHaveBeenCalledWith(expect.anything(), TEST_ORG_ID, MEMBER)
+    })
+
+    it.each([
+      ['an official case with no filed date', { filedDate: undefined }, /filedDate: an official case needs the date it was filed/],
+      ['a filed date that does not exist', { filedDate: '2019-02-30' }, /filedDate/],
+      ['a filed date in the future', { filedDate: '2999-01-01' }, /filedDate: is in the future/],
+      ['a filed date before the incident', { incidentDate: '2019-05-01' }, /filedDate: is before the incident date/],
+      ['a type it does not know', { type: 'mobbing' }, /type/],
+      ['a named grievant with no member record', { grievantEmail: 'someone@example.invalid' }, /memberId: an official case for a named person needs their member record/],
+      ['a filed date on something that is not an official case', { createOfficialCase: false }, /filedDate: only an official case has a filed date/],
+      ['an answer that is neither yes nor no', { createOfficialCase: 'maybe' }, /createOfficialCase/],
+    ])('refuses %s and writes no case', async (_label, over, reason) => {
+      const { body } = await importOne({ ...validRow, ...over })
+      expect(body.data).toMatchObject({ importedRows: 0, failedRows: 1 })
+      expect(body.data.failed[0].reason).toMatch(reason)
+      expect(written()).toEqual([])
+    })
+
+    it('refuses a member who is not an active member of the organization, and writes no case', async () => {
+      resolveMember.mockResolvedValue(null)
+      const { body } = await importOne({ ...validRow, memberId: MEMBER })
+      expect(body.data.failed).toEqual([{ rowIndex: 0, reason: 'memberId: is not an active member of this organization' }])
+      expect(written()).toEqual([])
+    })
+
+    it.each([
+      ['json', { format: 'json', payload: [{ ...validRow, arbitrator: 'x', decision_date: '2020-01-01' }] }],
+      ['csv', { format: 'csv', payload: 'title,description,arbitrator,decision_date\nValid title,Valid description here,x,2020-01-01' }],
+    ])('names the columns it does not know and imports nothing (%s)', async (_format, body) => {
+      const { POST } = await loadRoute()
+      const response = await POST(importRequest(body))
+      expect(response.status).toBe(400)
+      expect(JSON.stringify(await response.json())).toMatch(/arbitrator, decision_date/)
+      expect(mockDb.insert).not.toHaveBeenCalled()
+      expect(m.withRLSContext).not.toHaveBeenCalled()
+    })
+
+    it('reads yes and no from a spreadsheet', async () => {
+      const { POST } = await loadRoute()
+      await POST(importRequest({ format: 'csv', payload: 'title,description,filed_date,create_official_case\nValid title,Valid description here,2019-04-02,Yes' }))
+      expect(written()).toEqual([expect.objectContaining({ status: 'filed', filedDate: new Date('2019-04-02T12:00:00.000Z') })])
+    })
   })
 })

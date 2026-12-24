@@ -1,5 +1,10 @@
 # Wave 8 — Institutional Permanence, Operational Rhythm Choreography & Procurement-Grade Language Finalization
 
+> **Status note (2026-12-24).** This page is a dated record. Its verdicts are not the current position of Union Eyes. The gate
+> `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO`: see [the programme page](../../../../union-eyes/README.md). Do not quote a GO, READY or production
+> verdict from this page as current.
+
+
 **Wave intent.** Convert the Wave 7 procurement‑grade English literals into runtime i18n strings with full **fr-CA continuity parity**, so the procurement‑grade register is no longer an English-only artifact but a bilingual, runtime-resolved property of the institution. Trust, procurement, pilot, and ontology surfaces must speak with the same operational, non‑sales register in both official languages of record.
 
 > Hard rule honoured throughout this wave: **real permanence refinement, not documentation-only governance.** Every assertion below is backed by a runtime change in `apps/union-eyes/`.

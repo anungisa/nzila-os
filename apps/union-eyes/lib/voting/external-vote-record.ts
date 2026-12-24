@@ -5,28 +5,13 @@
  * its own, so electronic and external methods are never mixed. Recording it closes the session; it is written once.
  */
 import { sql } from 'drizzle-orm'
-import { z } from 'zod'
 import { ApiError } from '@/lib/api/errors'
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
 import type { RLSTx } from '@/lib/db/with-rls-context'
 import { sessionGovernanceSchema } from './decision-rule'
+import type { ExternalVoteRecordInput } from './external-vote-contract'
 
-export const externalVoteRecordInput = z
-  .object({
-    provider: z.string().trim().min(2).max(200),
-    reference: z.string().trim().min(1).max(200),
-    certifiedBy: z.string().trim().min(2).max(200),
-    certifiedAt: z.string().datetime({ offset: true }),
-    eligibleVoters: z.number().int().min(0).max(10_000_000),
-    /** The certified choices as the external count names them; they must equal the session's options when it defines any. */
-    options: z.array(z.object({ label: z.string().trim().min(1).max(500), votes: z.number().int().min(0).max(10_000_000) }).strict()).min(1).max(200),
-    spoiledBallots: z.number().int().min(0).max(10_000_000),
-    evidenceRef: z.string().trim().min(3).max(500),
-  })
-  .strict()
-  .refine((v) => new Set(v.options.map((o) => o.label)).size === v.options.length, 'each choice once')
-export type ExternalVoteRecordInput = z.infer<typeof externalVoteRecordInput>
-export const externalResultSchema = externalVoteRecordInput.and(z.object({ recordedBy: z.string(), recordedAt: z.string() }))
+export { externalResultSchema, externalVoteRecordInput, type ExternalVoteRecordInput } from './external-vote-contract'
 
 const rows = <T>(r: unknown): T[] => (Array.isArray(r) ? r : ((r as { rows?: T[] }).rows ?? [])) as T[]
 

@@ -142,6 +142,7 @@ function CalendarItem({
       onClick={() => onSelect(calendar.id)}
     >
       <Switch
+        aria-label={tx('showCalendar', { name: calendar.name })}
         checked={calendar.visibility}
         onCheckedChange={(checked) => {
           onToggleVisibility(calendar.id, checked);
@@ -157,7 +158,7 @@ function CalendarItem({
 
       <div className="flex-1 min-w-0">
         <div className="flex items-center space-x-2">
-          <span className="text-sm truncate">{calendar.name}</span>
+          <button type="button" className="text-sm truncate text-left" aria-pressed={selected} onClick={(e) => { e.stopPropagation(); onSelect(calendar.id); }}>{calendar.name}</button>
           {calendar.isDefault && (
             <Badge variant="secondary" className="text-xs">{tx('default')}</Badge>
           )}

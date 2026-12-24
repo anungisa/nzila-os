@@ -23,7 +23,7 @@ import { sqlIn } from '@/lib/db/sql-in';
 import { encryptionService } from '@/lib/encryption';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
 import { ingestionBatches } from '@/db/schema/ingestion-schema';
-import { ingestGrievanceBatch, batchOutcomeDigest, recordStatusTransition, settledRecordIndexesSql, caseAuthorityRefusal, type IngestionOptions, type IngestionResult } from './batch-ingest';
+import { ingestGrievanceBatch, batchOutcomeDigest, recordStatusTransition, settledRecordIndexesSql, caseAuthorityRefusal, type IngestionOptions, type IngestionResult, type PriorDocument } from './batch-ingest';
 import { canonicalImportJson, computeRecordFingerprint, importMappingDigest, IMPORT_PRIVACY_LABELS, type ImportValueMapping, type IngestionGrievanceRecord } from './validation-pipeline';
 import type { ReconciliationReason } from './historical-accounting';
 import { legalHoldSql, lockRetentionDecision, retentionDaysSql } from '@/lib/retention/sql';
@@ -348,14 +348,27 @@ export interface ReversalResult {
   retained: string[];
   /** Cases whose reversal needs a status change the reversing administrator holds no case authority for: left as they are. */
   refused: Array<{ externalCaseId: string; reason: string }>;
+  /** Documents the batch added, withdrawn from use. */
   documentsRetired: number;
+  /** Documents the batch changed, put back as they were. */
+  documentsRestored: number;
+  /** Documents changed since, or carried by a case that was not reversed: left as they are. */
+  documentsRetained: string[];
+  /** What the batch added to a case it did not create and that is never deleted from a case's record: named, so that "restored" is not read as "as if it had never run". */
+  historyKept: Array<{ externalCaseId: string; timelineEvents: number; historicalRecords: number; documentLinks: number; documentVersions: number }>;
 }
+
+type PriorState = Partial<{ status: string; priority: string | null; title: string; description: string; grievant_name: string | null; grievant_email: string | null; is_confidential: boolean }>
+  & { documents?: PriorDocument[] };
 
 /**
  * Reverses a sealed batch once, by an administrator other than the one who ran it. Only what the batch itself wrote and nobody
  * changed since is reversed; everything else is retained and reported. A status change is made only with the reversing
  * administrator's own case authority (the case-domain guard decides); a case it refuses is reported, never forced. Each case is
- * reversed in its own savepoint. The reversal is its own sealed batch in the chain.
+ * reversed in its own savepoint. A document follows its cases: once every case that carries it is reversed, one the batch added is
+ * retired and one it changed is put back. Timeline events, historical records and document links and versions are append-only, so
+ * those the batch added to an existing case stay; they are reported (historyKept) and the verification names them. The reversal is
+ * its own sealed batch in the chain.
  */
 export async function reverseIngestionBatch(input: { organizationId: string; subjectBatchId: string; reason: string; reversedBy: string }): Promise<ReversalResult> {
   const reason = input.reason.trim();
@@ -372,7 +385,7 @@ export async function reverseIngestionBatch(input: { organizationId: string; sub
     SELECT grievance_id::text AS grievance_id, external_case_id, prior_state FROM ue_ingestion_record_provenance
     WHERE organization_id = ${input.organizationId}::uuid AND batch_id = ${input.subjectBatchId}::uuid
     ORDER BY external_case_id
-  `)) as unknown as Array<{ grievance_id: string; external_case_id: string; prior_state: Record<string, unknown> | null }>;
+  `)) as unknown as Array<{ grievance_id: string; external_case_id: string; prior_state: PriorState | null }>;
 
   const now = new Date();
   const [batch] = await db.insert(ingestionBatches).values({
@@ -392,11 +405,12 @@ export async function reverseIngestionBatch(input: { organizationId: string; sub
       ${recordDigest}, ${importMappingDigest(undefined)}, 'reversal', ${input.subjectBatchId}::uuid)
   `);
 
-  const result: ReversalResult = { batchId: batch.id, subjectBatchId: input.subjectBatchId, withdrawn: [], restored: [], retained: [], refused: [], documentsRetired: 0 };
+  const result: ReversalResult = { batchId: batch.id, subjectBatchId: input.subjectBatchId, withdrawn: [], restored: [], retained: [], refused: [], documentsRetired: 0, documentsRestored: 0, documentsRetained: [], historyKept: [] };
+  const reversed = new Set<string>();
   for (const [index, row] of provenance.entries()) {
     let refusal: string | null = null;
-    const reverseCase = (tx: Pick<typeof db, 'execute'>) => (async (): Promise<{ outcome: 'withdrawn' | 'restored' | 'retained'; retired: number }> => {
-    let retiredCount = 0;
+    let kept: Omit<ReversalResult['historyKept'][number], 'externalCaseId'> | null = null;
+    const reverseCase = (tx: Pick<typeof db, 'execute'>) => (async (): Promise<'withdrawn' | 'restored' | 'retained'> => {
     const [current] = (await tx.execute(sql`
       SELECT status, import_batch_id::text AS import_batch_id, updated_at <= imported_at AS untouched
       FROM grievances WHERE organization_id = ${input.organizationId}::uuid AND id = ${row.grievance_id}::uuid
@@ -405,24 +419,16 @@ export async function reverseIngestionBatch(input: { organizationId: string; sub
     let outcome: 'withdrawn' | 'restored' | 'retained';
     if (!current || current.import_batch_id !== input.subjectBatchId || !current.untouched) {
       outcome = 'retained';
-    } else if (!row.prior_state) {
+    } else if (row.prior_state?.status === undefined) {
       if (current.status !== 'withdrawn') {
         await tx.execute(sql`UPDATE grievances SET status = 'withdrawn', updated_at = now() WHERE id = ${row.grievance_id}::uuid AND organization_id = ${input.organizationId}::uuid`);
         await recordStatusTransition(tx, input.organizationId, row.grievance_id, input.reversedBy, current.status, 'withdrawn', { reversalBatchId: batch.id, subjectBatchId: input.subjectBatchId });
       } else {
         await tx.execute(sql`UPDATE grievances SET updated_at = now() WHERE id = ${row.grievance_id}::uuid AND organization_id = ${input.organizationId}::uuid`);
       }
-      const retired = (await tx.execute(sql`
-        UPDATE documents SET deleted_at = now(), updated_at = now()
-        WHERE organization_id = ${input.organizationId}::uuid AND import_batch_id = ${input.subjectBatchId}::uuid AND deleted_at IS NULL
-          AND updated_at <= imported_at
-          AND id IN (SELECT document_id FROM document_links WHERE linked_entity_type = 'grievance' AND linked_entity_id = ${row.grievance_id}::uuid)
-        RETURNING id
-      `)) as unknown as Array<unknown>;
-      retiredCount = retired.length;
       outcome = 'withdrawn';
     } else {
-      const prior = row.prior_state as { status: string; priority: string | null; title: string; description: string; grievant_name: string | null; grievant_email: string | null; is_confidential: boolean };
+      const prior = row.prior_state as Required<Omit<PriorState, 'documents'>>;
       await tx.execute(sql`
         UPDATE grievances SET status = ${prior.status}, priority = ${prior.priority}, title = ${prior.title}, description = ${prior.description},
           grievant_name = ${prior.grievant_name}, grievant_email = ${prior.grievant_email}, is_confidential = ${prior.is_confidential}, updated_at = now()
@@ -431,15 +437,23 @@ export async function reverseIngestionBatch(input: { organizationId: string; sub
       if (prior.status !== current.status) {
         await recordStatusTransition(tx, input.organizationId, row.grievance_id, input.reversedBy, current.status, prior.status, { reversalBatchId: batch.id, subjectBatchId: input.subjectBatchId });
       }
+      const carried = row.prior_state?.documents ?? [];
+      const unversioned = carried.filter((doc) => !doc.versioned).map((doc) => doc.id);
+      const [added] = (await tx.execute(sql`
+        SELECT (SELECT count(*)::int FROM grievance_timeline_events WHERE organization_id = ${input.organizationId}::uuid AND import_batch_id = ${input.subjectBatchId}::uuid AND grievance_id = ${row.grievance_id}::uuid) AS events,
+          (SELECT count(*)::int FROM ue_ingestion_historical_artefacts WHERE organization_id = ${input.organizationId}::uuid AND batch_id = ${input.subjectBatchId}::uuid AND grievance_id = ${row.grievance_id}::uuid) AS records,
+          ${unversioned.length ? sql`(SELECT count(*)::int FROM document_versions WHERE organization_id = ${input.organizationId}::uuid AND ${sqlIn(sql`document_id::text`, unversioned)})` : sql`0`} AS versions
+      `)) as unknown as Array<{ events: number; records: number; versions: number }>;
+      const counts = { timelineEvents: added.events, historicalRecords: added.records,
+        documentLinks: carried.filter((doc) => !doc.linked).length, documentVersions: added.versions };
+      kept = Object.values(counts).some((count) => count > 0) ? counts : null;
       outcome = 'restored';
     }
-    return { outcome, retired: retiredCount };
+    return outcome;
     })();
     let outcome: 'withdrawn' | 'restored' | 'retained' | 'refused';
     try {
-      const done = await db.transaction((tx) => reverseCase(tx));
-      outcome = done.outcome;
-      result.documentsRetired += done.retired;
+      outcome = await db.transaction((tx) => reverseCase(tx));
     } catch (error) {
       refusal = caseAuthorityRefusal(error);
       if (!refusal) throw error;
@@ -447,11 +461,48 @@ export async function reverseIngestionBatch(input: { organizationId: string; sub
     }
     if (outcome === 'refused') result.refused.push({ externalCaseId: row.external_case_id, reason: refusal! });
     else result[outcome].push(row.external_case_id);
+    if (outcome === 'withdrawn' || outcome === 'restored') reversed.add(row.grievance_id);
+    if (kept) result.historyKept.push({ externalCaseId: row.external_case_id, ...(kept as Omit<ReversalResult['historyKept'][number], 'externalCaseId'>) });
     await db.execute(sql`
       INSERT INTO ingestion_records (batch_id, record_index, record_type, external_id, status, entity_id, error_message, fingerprint, processed_at)
       VALUES (${batch.id}::uuid, ${index}, 'grievance', ${row.external_case_id}, ${outcome === 'withdrawn' || outcome === 'restored' ? 'succeeded' : 'skipped'},
-        ${row.grievance_id}::uuid, ${outcome === 'retained' ? 'RETAINED_CHANGED_SINCE_IMPORT' : outcome === 'refused' ? refusal : outcome.toUpperCase()}, NULL, now())
+        ${row.grievance_id}::uuid, ${outcome === 'retained' ? 'RETAINED_CHANGED_SINCE_IMPORT' : outcome === 'refused' ? refusal : kept ? 'RESTORED_HISTORY_KEPT' : outcome.toUpperCase()}, NULL, now())
     `);
+  }
+
+  // A document the batch wrote, as it was before it. Two records of one batch may carry the same document: only the state an earlier
+  // batch left is the state to go back to.
+  const before = new Map<string, PriorDocument>();
+  const carriers = new Map<string, string[]>();
+  for (const row of provenance) for (const doc of row.prior_state?.documents ?? []) {
+    carriers.set(doc.id, [...(carriers.get(doc.id) ?? []), row.grievance_id]);
+    if (doc.import_batch_id !== input.subjectBatchId) before.set(doc.id, doc);
+  }
+  const written = (await db.execute(sql`
+    SELECT d.id::text AS id, d.external_document_id, (d.deleted_at IS NULL AND d.updated_at <= d.imported_at) AS untouched,
+      ARRAY(SELECT l.linked_entity_id::text FROM document_links l WHERE l.document_id = d.id AND l.linked_entity_type = 'grievance') AS cases
+    FROM documents d
+    WHERE d.organization_id = ${input.organizationId}::uuid AND d.import_batch_id = ${input.subjectBatchId}::uuid
+    ORDER BY d.id
+    FOR UPDATE OF d
+  `)) as unknown as Array<{ id: string; external_document_id: string; untouched: boolean; cases: string[] }>;
+  for (const doc of written) {
+    const prior = before.get(doc.id);
+    const cases = prior ? carriers.get(doc.id)! : doc.cases;
+    if (!cases.some((id) => reversed.has(id))) continue;
+    if (!doc.untouched || !cases.every((id) => reversed.has(id))) {
+      result.documentsRetained.push(doc.external_document_id);
+    } else if (prior) {
+      await db.execute(sql`
+        UPDATE documents SET name = ${prior.name}, title = ${prior.title}, file_url = ${prior.file_url}, file_type = ${prior.file_type},
+          document_type = ${prior.document_type}, privacy_label = ${prior.privacy_label}, contains_legal_privilege = ${prior.contains_legal_privilege}, updated_at = now()
+        WHERE id = ${doc.id}::uuid AND organization_id = ${input.organizationId}::uuid
+      `);
+      result.documentsRestored += 1;
+    } else {
+      await db.execute(sql`UPDATE documents SET deleted_at = now(), updated_at = now() WHERE id = ${doc.id}::uuid AND organization_id = ${input.organizationId}::uuid`);
+      result.documentsRetired += 1;
+    }
   }
 
   const succeeded = result.withdrawn.length + result.restored.length;
@@ -470,7 +521,8 @@ export async function reverseIngestionBatch(input: { organizationId: string; sub
   await persistAtomicAudit(db, {
     organizationId: input.organizationId, userId: input.reversedBy, action: 'ingestion.batch.reversed', resourceType: 'ingestion_batch',
     resourceId: input.subjectBatchId,
-    details: { reversalBatchId: batch.id, reason, withdrawn: result.withdrawn.length, restored: result.restored.length, retained: result.retained, refused: result.refused, documentsRetired: result.documentsRetired },
+    details: { reversalBatchId: batch.id, reason, withdrawn: result.withdrawn.length, restored: result.restored.length, retained: result.retained, refused: result.refused,
+      documentsRetired: result.documentsRetired, documentsRestored: result.documentsRestored, documentsRetained: result.documentsRetained, historyKept: result.historyKept },
   });
   return result;
 }

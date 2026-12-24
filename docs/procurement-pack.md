@@ -1,5 +1,11 @@
 # Procurement Pack — Canonical Index
 
+> **Status note (2026-12-24).** This page is a dated record. Its verdicts are not the current position of Union Eyes. The gate
+> `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO`: see [the programme page](union-eyes/README.md). Do not quote a GO, READY or production
+> verdict from this page as current.
+> The verdict below is about the Nzila OS platform baseline of July 2026. It does not cover Union Eyes.
+
+
 > This is the **canonical entrypoint** for procurement / due-diligence review of
 > `nzila-os` production readiness. It is an index over existing certification
 > evidence — it does not introduce new procurement claims or commercial terms.

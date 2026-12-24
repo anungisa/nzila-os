@@ -325,7 +325,7 @@ function TenantExitActorPanel({ identity, locale }: TenantExitPanelProps) {
         {t.title}
       </h1>
       <Link href={`/${locale}/dashboard/settings/institution-exit`} className="inline-flex min-h-11 items-center underline">
-        {locale==='fr'?'Demande de sortie de l’organisation et exigences bloquées':'Organization exit request and blocked requirements'}
+        {locale.startsWith('fr') ? 'Demande de sortie de l’organisation et exigences bloquées':'Organization exit request and blocked requirements'}
       </Link>
       <p>{t.boundary}</p>
       <p className="rounded border border-amber-700 p-3" role="note">

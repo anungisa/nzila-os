@@ -31,7 +31,7 @@ describe('voting/sessions POST', () => {
 
   it('records the creation on the same transaction as the session', async () => {
     const { POST } = await import('../voting/sessions/route');
-    await expect((POST as any)({ body, organizationId: 'org_1', userId: 'u1' })).resolves.toEqual({ id: 's1' });
+    await expect((POST as any)({ body, organizationId: 'org_1', userId: 'u1' })).resolves.toEqual({ id: 's1', externalResultRecorded: false });
     expect(m.audit).toHaveBeenCalledWith(
       m.tx,
       expect.objectContaining({ organizationId: 'org_1', userId: 'u1', action: 'voting_session.create', resourceId: 's1' }),

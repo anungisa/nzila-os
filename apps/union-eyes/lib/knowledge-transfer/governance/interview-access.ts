@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { exitInterviews, knowledgeBase } from '@/db/schema';
+import { governedSourceCondition } from '@/lib/ai/knowledge-source-governance';
 import { readableSensitivityLevels } from './consent-controls';
 
 /**
@@ -103,19 +104,20 @@ export function projectInterview<T extends Record<string, unknown>>(row: T, read
 }
 
 /**
- * The classification of an interview follows its knowledge-base copy. A row that was made from an interview is returned
+ * What every reader of a knowledge-base row applies: the source is governed (licensed and not revoked, SRC-03), and
+ * the classification of an interview follows its knowledge-base copy. A row that was made from an interview is returned
  * only to the organization that owns the interview (never to a child organization through the parent link), and only when
  * the caller may read that interview's sensitivity level and the interview has consent. Other rows are unaffected.
  */
 export function knowledgeBaseSourceCondition(reader: InterviewReader, organizationId: string): SQL {
   const levels = [...reader.levels];
   const levelList = levels.length ? sql.join(levels.map((l) => sql`${l}`), sql`, `) : sql`''`;
-  return sql`(${knowledgeBase.sourceType} <> 'exit_interview' OR (
+  return sql`(${governedSourceCondition()} AND (${knowledgeBase.sourceType} IS DISTINCT FROM 'exit_interview' OR (
     ${knowledgeBase.organizationId} = ${organizationId}::uuid
     AND ${knowledgeBase.sourceId} IN (
       SELECT id::text FROM exit_interviews
       WHERE organization_id = ${organizationId}::uuid AND consent_granted = true
         AND coalesce(sensitivity_level::text, ${UNRECORDED_LEVEL}) IN (${levelList})
     )
-  ))`;
+  )))`;
 }

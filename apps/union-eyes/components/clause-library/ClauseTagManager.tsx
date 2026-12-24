@@ -5,7 +5,7 @@
  * Interface for adding and removing tags from clauses
  */
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from "react";
 import { Plus, X, Tag as TagIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
  
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { failureText } from "@/lib/client/api-envelope";
+import { failureLanguage, userFailureText } from "@/lib/client/api-envelope";
 
 interface ClauseTag {
   id: string;
@@ -37,6 +37,7 @@ export function ClauseTagManager({
   onRemoveTag,
 }: ClauseTagManagerProps) {
   const tx = useTranslations('screens.clauseTagManager');
+  const locale = useLocale();
   const [newTagName, setNewTagName] = useState("");
   const [isAdding, setIsAdding] = useState(false);
   const [removingTags, setRemovingTags] = useState<Set<string>>(new Set());
@@ -68,7 +69,7 @@ export function ClauseTagManager({
       await onAddTag(trimmedTag);
       setNewTagName("");
     } catch (err) {
-      setError(failureText(err, tx('failedToAddTag')));
+      setError(userFailureText(err, tx('failedToAddTag'), failureLanguage(locale)));
     } finally {
       setIsAdding(false);
     }
@@ -81,7 +82,7 @@ export function ClauseTagManager({
     try {
       await onRemoveTag(tagName);
     } catch (err) {
-      setError(failureText(err, tx('failedToRemoveTag')));
+      setError(userFailureText(err, tx('failedToRemoveTag'), failureLanguage(locale)));
     } finally {
       setRemovingTags((prev) => {
         const next = new Set(prev);
@@ -109,7 +110,7 @@ export function ClauseTagManager({
         {isOwner && (
           <div className="space-y-2">
             <div className="flex gap-2">
-              <Input
+              <Input aria-label={tx('enterTagName')}
                 placeholder={tx('enterTagName')}
                 value={newTagName}
                 onChange={(e) => setNewTagName(e.target.value)}
@@ -121,6 +122,7 @@ export function ClauseTagManager({
                 onClick={handleAddTag}
                 disabled={isAdding || !newTagName.trim()}
                 size="icon"
+            aria-label={tx('addTag')}
               >
                 <Plus className="h-4 w-4" />
               </Button>
@@ -149,6 +151,7 @@ export function ClauseTagManager({
                     variant="ghost"
                     size="icon"
                     className="h-4 w-4 p-0 hover:bg-transparent"
+                aria-label={tx('removeTag', { name: tag.tagName })}
                     onClick={() => handleRemoveTag(tag.tagName)}
                     disabled={removingTags.has(tag.tagName)}
                   >

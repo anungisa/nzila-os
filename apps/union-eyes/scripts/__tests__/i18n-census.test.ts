@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { flattenMessages, parseMessage } from '../lib/i18n-census/catalog'
+import { findUnaccentedFrench, isFrench, missingAccents } from '../lib/i18n-census/accents'
 import { findTranslationUses } from '../lib/i18n-census/usage'
 import { countByKind, runCensus, type I18nKind } from '../runtime/i18n-census'
 
@@ -119,6 +120,30 @@ describe('what the runtime does with a message', () => {
   })
 })
 
+describe('French typed without its accents', () => {
+  it('names the words, the elisions and the "à" a text is missing', () => {
+    expect(missingAccents('Aucune pression de vente. Posez vos questions sur le deploiement, la securite et l adequation avec votre equipe.')).toEqual(['deploiement', 'securite', 'adequation', 'equipe', 'l'])
+    expect(missingAccents('Autres facons de nous joindre a travers le pays')).toEqual(['facons', 'a travers'])
+    expect(missingAccents('Preuves d approvisionnement')).toEqual(['d'])
+  })
+
+  it('leaves alone text that has them, a word that is right either way, an argument name and an address', () => {
+    for (const text of ['La sécurité de l’équipe à travers le pays', 'Elle demande une limite', '{equipe, plural, one {# dossier} other {# dossiers}}', 'Voir https://example.org/securite et /fr/equipe']) expect(missingAccents(text)).toEqual([])
+  })
+
+  it('reads the French of a source file and not its English, its identifiers or its other languages', () => {
+    const source = `const a = { fr: 'Memoire organisationnelle', en: 'Organizational memory', it: 'La memoire di una', key: 'securite' }; const b = fr ? 'Reponse directe' : 'Direct reply'; const c = 'The decision of the federation'; const d = \`\${n}d overdue\``
+    expect(findUnaccentedFrench('a.ts', source).map((found) => found.text)).toEqual(['Memoire organisationnelle', 'Reponse directe'])
+    expect(isFrench('Categories')).toBe(false)
+  })
+
+  it('reads a word that English also has where the place says the text is French', () => {
+    const source = `const a = fr ? 'Resilience' : 'Resilience'; const b = { 'fr-CA': { label: 'Categories' }, 'en-CA': { label: 'Categories' } };
+      const names = { 'Governance Resilience': 'Resilience de gouvernance', Trust: 'Confiance envers la gouvernance', Memory: 'Mémoire', Regions: 'Régions' }; const c = { Resilience: 'Resilience' }`
+    expect(findUnaccentedFrench('a.ts', source).map((found) => found.text)).toEqual(['Resilience', 'Categories', 'Resilience de gouvernance'])
+  })
+})
+
 describe('the census over a small tree', () => {
   const tree = (files: Record<string, string>, catalogs: Record<string, Record<string, unknown>>): string => {
     const root = mkdtempSync(path.join(tmpdir(), 'i18n-census-'))
@@ -198,7 +223,7 @@ describe('the census over a small tree', () => {
 })
 
 // Messages the screens ask for that the catalogs cannot give. Each ceiling can only fall; the end is zero.
-const CEILING: Record<I18nKind, number> = { MISSING_KEY: 0, MISSING_IN_FRENCH: 0, NOT_A_MESSAGE: 0, INVALID_MESSAGE: 0, ARGUMENT_MISMATCH: 0, MISSING_ARGUMENT: 0 }
+const CEILING: Record<I18nKind, number> = { MISSING_KEY: 0, MISSING_IN_FRENCH: 0, NOT_A_MESSAGE: 0, INVALID_MESSAGE: 0, ARGUMENT_MISMATCH: 0, MISSING_ARGUMENT: 0, MISSING_ACCENT: 0 }
 
 describe('the frontend against its catalogs', () => {
   it('holds every kind of finding at or below its ceiling', async () => {

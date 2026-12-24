@@ -52,7 +52,7 @@ import { buildLocaleAlternates } from '@/lib/marketing-seo';
 
 const CLC_COPY = {
   'en-CA': {
-    title: 'CLC Field Activation | UnionEyes',
+    title: 'CLC Field Activation',
     description:
       'Convention-ready executive engagement, QR journeys, and procurement-safe follow-up architecture for CLC field conversion.',
     badge: 'CLC Conversion System',
@@ -82,37 +82,37 @@ const CLC_COPY = {
     postConferenceHeading: 'Post-conference continuity campaigns',
   },
   'fr-CA': {
-    title: 'Activation terrain CLC | UnionEyes',
+    title: 'Activation terrain CLC',
     description:
-      'Architecture de conversion conventionnelle avec engagement executif, parcours QR et suivi achats gouvernable.',
-    badge: 'Systeme de conversion CLC',
-    heading: 'Activation de modernisation prete pour la convention.',
+      'Architecture de conversion conventionnelle avec engagement exécutif, parcours QR et suivi achats gouvernable.',
+    badge: 'Système de conversion CLC',
+    heading: 'Activation de modernisation prête pour la convention.',
     descriptionHero:
-      'Un systeme terrain calme et strategique qui transforme les conversations en confiance executive et exploration pilote structuree.',
-    ctaProof: 'Parcours de preuve executive',
-    ctaPilot: 'Parcours d exploration pilote',
+      'Un système terrain calme et stratégique qui transforme les conversations en confiance exécutive et exploration pilote structurée.',
+    ctaProof: 'Parcours de preuve exécutive',
+    ctaPilot: 'Parcours d’exploration pilote',
     tabNarrative: 'Narratif',
     tabEngagement: 'Engagement',
     tabConversion: 'Conversion',
     tabFollowUp: 'Suivi',
     narrativeRhythm: 'Rythme narratif canonique du kiosque',
-    narrativeHeading: 'Narratif distinctif de continuite pour la presence terrain CLC',
-    stageLabel: 'Etape',
-    engagementChoreography: 'Choregraphie d engagement executif',
-    engagementHeading: 'Points d entree par partie prenante sans theatrale commerciale',
-    outcomeLabel: 'Resultat :',
-    talkTrackHeading: 'Systeme de points de discussion par partie prenante',
+    narrativeHeading: 'Narratif distinctif de continuité pour la présence terrain CLC',
+    stageLabel: 'Étape',
+    engagementChoreography: 'Chorégraphie d’engagement exécutif',
+    engagementHeading: 'Points d’entrée par partie prenante sans théâtrale commerciale',
+    outcomeLabel: 'Résultat :',
+    talkTrackHeading: 'Système de points de discussion par partie prenante',
     qrJourneyLabel: 'Architecture des parcours QR',
-    qrJourneyHeading: 'Parcours de conference intentionnels avec contexte de continuite',
+    qrJourneyHeading: 'Parcours de conférence intentionnels avec contexte de continuité',
     objectionHeading: 'Cadre de traitement des objections',
     pilotPathwayHeading: 'Parcours de conversation pilote',
-    briefingPacksHeading: 'Dossiers de breffage executif',
+    briefingPacksHeading: 'Dossiers de breffage exécutif',
     procurementHeading: 'Infrastructure de suivi des achats',
-    leadClassificationHeading: 'Systeme de classification des pistes',
-    postConferenceHeading: 'Campagnes de continuite post-conference',
+    leadClassificationHeading: 'Système de classification des pistes',
+    postConferenceHeading: 'Campagnes de continuité post-conférence',
   },
   it: {
-    title: 'Attivazione campo CLC | UnionEyes',
+    title: 'Attivazione campo CLC',
     description:
       'Architettura convention-ready con engagement executive, percorsi QR e follow-up procurement.',
     badge: 'Sistema conversione CLC',
@@ -142,7 +142,7 @@ const CLC_COPY = {
     postConferenceHeading: 'Campagne continuita post-conference',
   },
   pt: {
-    title: 'Ativacao de campo CLC | UnionEyes',
+    title: 'Ativacao de campo CLC',
     description:
       'Arquitetura pronta para convencao com engajamento executivo, jornadas QR e follow-up de compras.',
     badge: 'Sistema de conversao CLC',

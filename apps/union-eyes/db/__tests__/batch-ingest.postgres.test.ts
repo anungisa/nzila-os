@@ -1055,6 +1055,54 @@ describe.skipIf(!URL)('the batch ingestion over the real grievance, document and
       .toMatchObject({ reversalBatchId: reversed.batchId, withdrawn: 0, restored: 1, retained: ['RV-4'], refused: [{ externalCaseId: 'RV-1', reason: 'CASE_TRANSITION_AUTHORITY_REQUIRED' }] })
   })
 
+  it('puts back the documents a re-import changed, retires the ones it added, and names the history that stays (MIG-11)', async () => {
+    const SYS = 'reversal-documents'
+    const LETTER = { external_id: 'RD-LETTER', name: 'Letter.pdf', file_type: 'pdf', file_url: 'source://letter-1', confidentiality_label: 'INTERNAL' }
+    const mapping: Extra = { valueMapping: { confidentiality: { INTERNAL: 'team_confidential', SECRET: 'highly_sensitive' } } as never }
+    const documents = () => rows(`SELECT external_document_id id, name, file_url, privacy_label, deleted_at IS NULL live FROM documents WHERE organization_id = $1 AND source_system = $2 ORDER BY 1`, [ORG, SYS])
+    expect((await importAs(ORG, [record(ORG, 'RD-1', { documents: [LETTER] })], SYS, mapping)).errors).toEqual([])
+    const original = await documents()
+    expect(original).toEqual([expect.objectContaining({ id: 'RD-LETTER', name: 'Letter.pdf', file_url: 'source://letter-1', live: true })])
+
+    const subject = await importAs(ORG, [record(ORG, 'RD-1', {
+      title: 'Retitled',
+      documents: [{ ...LETTER, name: 'Renamed.pdf', file_url: 'source://letter-2', confidentiality_label: 'SECRET' }, { external_id: 'RD-ADDED', name: 'Added.pdf', file_type: 'pdf', file_url: 'source://added' }],
+      timeline: [{ date: '2026-01-12', action: 'meeting', actor: 'Source' }],
+    })], SYS, mapping)
+    expect(subject.errors).toEqual([])
+    expect((await documents()).map((d) => [d.id, d.name, d.privacy_label, d.live])).toEqual([['RD-ADDED', 'Added.pdf', 'team_confidential', true], ['RD-LETTER', 'Renamed.pdf', 'highly_sensitive', true]])
+
+    const reversed = await runAs(REVIEWER, ORG, () => reconciliation!.reverseIngestionBatch({ organizationId: ORG, subjectBatchId: subject.batchId, reason: 'Wrong extract', reversedBy: REVIEWER }))
+    expect(reversed).toMatchObject({
+      restored: ['RD-1'], documentsRestored: 1, documentsRetired: 1, documentsRetained: [],
+      historyKept: [{ externalCaseId: 'RD-1', timelineEvents: 1, documentLinks: 0, documentVersions: 0 }],
+    })
+    const after = await documents()
+    expect(after.find((d) => d.id === 'RD-LETTER')).toEqual(original[0])
+    expect(after.find((d) => d.id === 'RD-ADDED')?.live).toBe(false)
+    expect(await rows(`SELECT error_message FROM ingestion_records WHERE batch_id = $1`, [reversed.batchId])).toEqual([{ error_message: 'RESTORED_HISTORY_KEPT' }])
+    const check = await run(ORG, () => verification!.verifyImportBatch(reversed.batchId))
+    expect(check.checks.find((c) => c.check === 'reversal_history_kept')).toMatchObject({ severity: 'warning', count: 1, details: ['RD-1'] })
+    expect((await rows(`SELECT details FROM public.audit_logs WHERE organization_id = $1 AND action = 'ingestion.batch.reversed' AND resource_id = $2`, [ORG, subject.batchId]))[0].details)
+      .toMatchObject({ documentsRestored: 1, documentsRetired: 1, historyKept: [{ externalCaseId: 'RD-1' }] })
+  })
+
+  it('leaves alone a document changed since, or still carried by a case that was not reversed', async () => {
+    const SYS = 'reversal-shared'
+    const shared = { external_id: 'RS-SHARED', name: 'Shared.pdf', file_type: 'pdf', file_url: 'source://shared' }
+    const own = { external_id: 'RS-OWN', name: 'Own.pdf', file_type: 'pdf', file_url: 'source://own' }
+    await importAs(ORG, [record(ORG, 'RS-1'), record(ORG, 'RS-2')], SYS)
+    const subject = await importAs(ORG, [record(ORG, 'RS-1', { title: 'One', documents: [shared, own] }), record(ORG, 'RS-2', { title: 'Two', documents: [shared] })], SYS)
+    expect(subject.errors).toEqual([])
+    await admin.query(`UPDATE grievances SET title = 'Worked on', updated_at = imported_at + interval '1 minute' WHERE organization_id = $1 AND source_system = $2 AND external_case_id = 'RS-2'`, [ORG, SYS])
+    await admin.query(`UPDATE documents SET name = 'Corrected.pdf', updated_at = imported_at + interval '1 minute' WHERE organization_id = $1 AND external_document_id = 'RS-OWN'`, [ORG])
+    const reversed = await runAs(REVIEWER, ORG, () => reconciliation!.reverseIngestionBatch({ organizationId: ORG, subjectBatchId: subject.batchId, reason: 'Wrong extract', reversedBy: REVIEWER }))
+    expect(reversed).toMatchObject({ restored: ['RS-1'], retained: ['RS-2'], documentsRetired: 0, documentsRestored: 0 })
+    expect([...reversed.documentsRetained].sort()).toEqual(['RS-OWN', 'RS-SHARED'])
+    expect(await rows(`SELECT external_document_id id, name, deleted_at IS NULL live FROM documents WHERE organization_id = $1 AND source_system = $2 ORDER BY 1`, [ORG, SYS]))
+      .toEqual([{ id: 'RS-OWN', name: 'Corrected.pdf', live: true }, { id: 'RS-SHARED', name: 'Shared.pdf', live: true }])
+  })
+
   it('lets the case\'s assigned handler complete what an import and a reversal may not: the held status move, and the withdrawal (INT-14, MIG-04, MIG-11)', async () => {
     const SYS = 'authorized-lifecycle'
     const TREASURER = `treasurer-${sfx}`

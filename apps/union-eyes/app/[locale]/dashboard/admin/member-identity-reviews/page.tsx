@@ -6,6 +6,9 @@ import {withRLSContext} from '@/lib/db/with-rls-context'
 import {organizationMemberAdminIn} from '@/lib/membership/lifecycle/service'
 import {MemberLifecycleError} from '@/lib/membership/lifecycle/errors'
 import {MemberCaseIdentityReviewQueue} from '@/components/authority/case-person-review-console'
+import { titled } from '@/lib/page-title'
+
+export const generateMetadata = titled('memberIdentityReviews')
 /** No case narratives or a numeric role floor. The same canonical member-admin scope
  * used by the mutation API independently admits this verification workspace. */
 export default async function MemberCaseIdentityReviewPage(){

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { ClauseSharingControls } from '../ClauseSharingControls';
+import { ApiFailure } from '@/lib/client/api-envelope';
 
 vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
 
@@ -75,7 +76,7 @@ describe('ClauseSharingControls: sharing levels', () => {
   });
 
   it('shows the refusal of a save and stays open, instead of closing as if it had been saved', async () => {
-    const onSave = vi.fn().mockRejectedValue(new Error('Sharing a clause with every organization requires an officer role'));
+    const onSave = vi.fn().mockRejectedValue(new ApiFailure(403, 'Sharing a clause with every organization requires an officer role'));
     const onOpenChange = vi.fn();
     render(<ClauseSharingControls open onOpenChange={onOpenChange} clauseId="clause-1" currentSettings={{ sharingLevel: 'private', isAnonymized: false }} onSave={onSave} />);
     fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));

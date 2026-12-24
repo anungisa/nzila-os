@@ -38,7 +38,7 @@ export const SSO_SIGN_IN_EFFECT: ConfigurationEffect = {
   inEffect: true,
   capability: 'UE-SSO-SIGN-IN',
   notice:
-    'An independently approved OIDC configuration is consumed by the federated sign-in flow. SAML, just-in-time provisioning and SCIM activation remain unavailable.',
+    'An independently approved OIDC configuration is consumed by the federated sign-in flow. SAML and just-in-time provisioning remain unavailable. SCIM user provisioning is set up separately, with its own token.',
   blockedOperation: {
     operation: 'auth.sso.federated_sign_in',
     requires: [

@@ -84,14 +84,12 @@ describe('EC-G03 landing × experience', () => {
     expect(getRoleLandingPath('unknown')).toBe('/dashboard');
   });
 
-  it('keeps Workspace first in the sidebar for governance and admin; members start at their own Home; staff and executives have no competing hub entry (frozen persona navigation)', () => {
-    for (const experience of ['governance', 'admin'] as const) {
-      expect(getNavigationForExperience(experience)[0]).toMatchObject({
-        label: 'Workspace',
-        href: WORKSPACE_ORIENTATION_HUB_PATH,
-      });
+  it('offers no role an orientation hub that shows it no figures; members start at their own Home (frozen persona navigation)', () => {
+    for (const experience of ['governance', 'admin', 'executive'] as const) {
+      expect(getNavigationForExperience(experience).some((i) => i.href === WORKSPACE_ORIENTATION_HUB_PATH), experience).toBe(false);
     }
-    expect(getNavigationForExperience('executive').some((i) => i.href === WORKSPACE_ORIENTATION_HUB_PATH)).toBe(false);
+    // Nor the intelligence reports to the roles they answer only with a not-available notice.
+    expect(getNavigationForExperience('governance').some((i) => i.href === '/dashboard/intelligence')).toBe(false);
     // Representative 2.2 freezes seven destinations; Workspace stays reachable via the hub cue.
     expect(getNavigationForExperience('staff').some((item) => item.href === WORKSPACE_ORIENTATION_HUB_PATH)).toBe(false);
     expect(roleHomeHubCue(getDualNavHomes('steward')).show).toBe(true);
@@ -145,7 +143,7 @@ describe('EC-G03 landing × experience', () => {
     expect(staffCue.hubHref).toBe(WORKSPACE_ORIENTATION_HUB_PATH);
     expect(roleHomeHubCue(getDualNavHomes('president')).show).toBe(false);
     expect(roleHomeHubCue(getDualNavHomes('president')).intelligenceNote).toBeNull();
-    expect(roleHomeHubCue(getDualNavHomes('member')).show).toBe(false);
+    for (const role of ['member', 'clc_executive', 'admin', 'system_admin']) expect(roleHomeHubCue(getDualNavHomes(role)).show, role).toBe(false);
   });
 });
 
@@ -261,6 +259,7 @@ describe('EC-G03 guards', () => {
         '/dashboard/governance-center',
         '/dashboard/outcomes',
         '/dashboard/trust',
+        '/dashboard/messages/staff',
         '/dashboard/settings',
         '/dashboard/profile',
       ],

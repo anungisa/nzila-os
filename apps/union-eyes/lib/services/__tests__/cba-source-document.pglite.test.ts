@@ -300,9 +300,12 @@ describe('extraction-versus-rendering source discrepancy', () => {
 
   it('is recorded by one administrator and resolved only by another, each with its audit and a new agreement version', async () => {
     await addSecond()
-    const { changeAgreementSourceDiscrepancy } = await import('../cba-source-document')
+    const { changeAgreementSourceDiscrepancy, readAgreementSource } = await import('../cba-source-document')
+    expect((await readAgreementSource(actor, CBA)).discrepancy).toBeNull()
     const recorded = await changeAgreementSourceDiscrepancy(actor, CBA, { action: 'record_discrepancy', expectedCbaVersion: 1, description: 'The wage table renders three rows; extraction holds two' })
     expect(recorded).toMatchObject({ agreementVersion: 2, discrepancy: { state: 'open', recordedBy: 'steward-source' } })
+    // Every reader of the source learns that it is quarantined.
+    expect(await readAgreementSource(second, CBA)).toMatchObject({ agreementVersion: 2, discrepancy: recorded.discrepancy })
     await expect(changeAgreementSourceDiscrepancy(actor, CBA, { action: 'record_discrepancy', expectedCbaVersion: 2, description: 'Second record' }))
       .rejects.toMatchObject({ details: { code: 'source_discrepancy_already_open' } })
     await expect(changeAgreementSourceDiscrepancy(actor, CBA, { action: 'resolve_discrepancy', expectedCbaVersion: 2, resolution: 'Own resolution' }))

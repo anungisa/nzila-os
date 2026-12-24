@@ -7,7 +7,8 @@
 # Fails if:
 #   - reports/compliance/access-review/<current-quarter>.json is missing
 #   - review or approval fields are incomplete or pending
-#   - no review evidence is referenced
+#   - a required evidence item has no artifact (a file here, or the SHA-256 of a private file)
+#   - the findings, the control results or the exception list are missing
 #
 # Related docs:
 #   docs/union-eyes/dr/continuity-matrix.md

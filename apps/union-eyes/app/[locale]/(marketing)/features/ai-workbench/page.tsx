@@ -38,7 +38,7 @@ export async function generateMetadata({params}: {params: Promise<{locale: strin
   const {locale} = await params;
   const tx = await getTranslations({ locale, namespace: 'screens.aiWorkbenchPage' });
   return {
-    title: `${tx('metaTitle')} | UnionEyes`,
+    title: tx('metaTitle'),
     description: tx('metaDescription'),
     alternates: buildLocaleAlternates(locale, '/features/ai-workbench'),
   };

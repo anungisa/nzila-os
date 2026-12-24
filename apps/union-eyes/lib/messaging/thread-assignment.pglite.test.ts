@@ -205,7 +205,7 @@ describe('assignment', () => {
     expect(history).toEqual([{ action: 'assign', from_staff_id: null, to_staff_id: 'steward-1', acted_by: 'triager-1', acted_via: 'triage_designation', reason: 'Dues file' }])
     expect(await count(`SELECT count(*) AS n FROM audit_security.audit_logs WHERE action='messages.thread.assign'`)).toBe(1)
     const notice = (await pg.query<{ user_id: string; message: string }>(`SELECT user_id, message FROM in_app_notifications`)).rows
-    expect(notice).toEqual([{ user_id: 'steward-1', message: 'A member conversation has been assigned to you.' }])
+    expect(notice).toEqual([{ user_id: 'steward-1', message: 'A member conversation has been assigned to you.\n\nLa conversation d’un membre vous a été attribuée.' }])
 
     const assignee = { userId: 'steward-1', organizationId: org, role: 'steward' as const }
     expect((await listThreads(tx(), assignee)).map((t) => t.id)).toEqual([id])

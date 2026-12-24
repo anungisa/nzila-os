@@ -50,28 +50,7 @@ vi.mock('framer-motion', () => ({
   ),
 }))
 // Text comes from the real en-CA messages, so that a key the page asks for that the file lacks fails here.
-vi.mock('next-intl', async () => {
-  const messages = (await import('@/messages/en-CA.json')).default as unknown as Record<
-    string,
-    unknown
-  >
-  return {
-    useLocale: () => 'en-CA',
-    useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) => {
-      const text = `${namespace}.${key}`
-        .split('.')
-        .reduce<unknown>(
-          (node, part) =>
-            node !== null && typeof node === 'object'
-              ? (node as Record<string, unknown>)[part]
-              : undefined,
-          messages,
-        )
-      if (typeof text !== 'string') throw new Error(`missing message ${namespace}.${key}`)
-      return text.replace(/\{(\w+)\}/g, (_match, name: string) => String(values?.[name]))
-    },
-  }
-})
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl())
 
 import MemberDetailPage from '../page'
 
@@ -241,7 +220,7 @@ describe('MemberDetailPage: what it reads', () => {
     renderPage()
     await loaded()
 
-    expect(screen.getByText('chief steward')).toBeInTheDocument()
+    expect(screen.getByText('Chief steward')).toBeInTheDocument()
     expect(screen.getByText('On Leave')).toBeInTheDocument()
   })
 
@@ -284,12 +263,12 @@ describe('MemberDetailPage: claims', () => {
     expect(screen.getByText('2 claims')).toBeInTheDocument()
     const first = screen.getByRole('link', { name: /CLM-20260301-0001/ })
     expect(first).toHaveAttribute('href', '/en-CA/dashboard/claims/claim-uuid-1')
-    expect(within(first).getByText('grievance pay')).toBeInTheDocument()
-    expect(within(first).getByText('under review')).toBeInTheDocument()
-    expect(within(first).getByText('high priority')).toBeInTheDocument()
+    expect(within(first).getByText('Grievance – Pay')).toBeInTheDocument()
+    expect(within(first).getByText('Under Review')).toBeInTheDocument()
+    expect(within(first).getByText('High priority')).toBeInTheDocument()
     const second = screen.getByRole('link', { name: /CLM-20260302-0002/ })
     expect(second).toHaveAttribute('href', '/en-CA/dashboard/claims/claim-uuid-2')
-    expect(within(second).getByText('resolved')).toBeInTheDocument()
+    expect(within(second).getByText('Resolved')).toBeInTheDocument()
   })
 
   it('counts one claim as one claim', async () => {

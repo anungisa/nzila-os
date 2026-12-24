@@ -15,6 +15,7 @@ import { getUserRole } from "@/lib/auth/rbac-server";
 import { UserRole } from "@/lib/auth/roles";
 import { currentStateContextEnabled } from '@/lib/auth/canonical-bootstrap';
 import { getCanonicalOrganizationContext } from '@/lib/auth/canonical-context';
+import { exercisableRole } from '@/lib/auth/office-standing';
 import { isDeployedRuntime } from '@/lib/runtime/production-guard';
 import { MemberDirectoryBootstrap } from '@/components/members/member-directory-bootstrap';
 import { hasDirectoryMembership } from '@/lib/members/own-directory-profile';
@@ -50,9 +51,9 @@ export default async function DashboardLayout({ children }: { children: ReactNod
         return redirect('/pilot-request');
       throw error;
     }
-    const organizationProvince = await readOrganizationProvince(context.organizationId);
+    const [organizationProvince, role] = [await readOrganizationProvince(context.organizationId), await exercisableRole(context)];
     return <OperationalShell userEmail={context.email}
-      userRole={context.role} organizationProvince={organizationProvince}>
+      userRole={role as UserRole} organizationProvince={organizationProvince}>
       <MemberDirectoryBootstrap enabled={hasDirectoryMembership(context.role)} scopeKey={`${context.organizationId}:${context.userId}`}>
         {children}<RetiredCapabilityNotice />
       </MemberDirectoryBootstrap></OperationalShell>;

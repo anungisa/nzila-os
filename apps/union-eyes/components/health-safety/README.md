@@ -42,8 +42,8 @@ import {
 > **Not offered:** corrective-action tracking (the `corrective_actions` table is neither declared in the schema nor authorised for the
 > tenant runtime role), report / PDF exports (no export service or authority model covers members' health data), hazard photos and
 > incident attachments (no upload route stores a file), incident drafts (nothing restored them), scheduling an inspection (no screen for it
-> exists), and a detail page for a hazard or an incident (none exists; `HazardsList` and `IncidentListTable` show a View button only when
-> the host passes `onViewDetails`). The UI offers none of these.
+> exists), and a detail page for a hazard (none exists; `HazardsList` shows a View button only when the host passes `onViewDetails`; an incident
+> opens on `incidents/[id]`, linked through `recordHref`). The UI offers none of these.
 
 > **Reading the routes:** the routes answer through `withApi` as `{ success, data, timestamp }` (a CRUD list: `data.data` rows and
 > `data.pagination`), and fail with `{ code, message }`. The screens read them with `@/lib/client/api-envelope`, `@/lib/client/row-fields` (a

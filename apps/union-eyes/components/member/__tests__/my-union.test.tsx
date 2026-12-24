@@ -70,7 +70,7 @@ describe('MyUnion: the record the route sends', () => {
     expect(within(details).getByText('Local 42')).toBeInTheDocument();
     expect(termOf(t.statusLabel)).toHaveTextContent('Active');
     expect(termOf(t.membershipNumber)).toHaveTextContent('M-1042');
-    expect(termOf(t.category)).toHaveTextContent('full time');
+    expect(termOf(t.category)).toHaveTextContent('Full-time');
     expect(termOf(t.department)).toHaveTextContent('Operations');
     expect(termOf(t.position)).toHaveTextContent('Welder');
   });

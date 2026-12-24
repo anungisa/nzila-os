@@ -7,7 +7,7 @@
  * that: the route coverage manifest (regenerated from source) must see the kernel on it, or the route must be listed below with the
  * reason it is bound another way and the exact helper its source calls for it. A new case or document route that is neither fails here.
  */
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -59,5 +59,31 @@ describe('case and document route authority census', () => {
   it('lets no case or document route answer to a role check or a session alone', () => {
     const roleOnly = live.filter((route) => !route.kernel && !BOUND_ANOTHER_WAY[route.route] && ['ROLE_AUTH', 'SESSION_AUTH', 'ORG_AUTH', 'CRUD_FACTORY'].includes(route.guard))
     expect(roleOnly.map((route) => route.route)).toEqual([])
+  })
+
+  // A route elsewhere that reads the case tables itself is as much a case route as one under /grievances: the case it reads must be
+  // decided for the person asking, or the route must be listed here with the reason nobody's case is disclosed by it.
+  const NO_PERSONAL_CASE_READ: Record<string, string> = {
+    'cron/sla-watchdog/route.ts': 'a scheduled job with no person behind it; it notifies the case handlers the kernel names',
+    'external/grievances/[id]/route.ts': 'an outside representative, decided by their own representation authority for that one case',
+    'cognition/kpis/route.ts': 'one average over the organization\'s closed cases; no case is identified',
+    'finance/summary/route.ts': 'counts and cost totals for the finance officer; no case is identified',
+    'members/route.ts': 'a steward\'s member list: shows the members whose cases they were assigned, and nothing about the case',
+    'organization/members/route.ts': 'a steward\'s member list: shows the members whose cases they were assigned, and nothing about the case',
+    'organization/members/search/route.ts': 'a steward\'s member search: finds the members whose cases they were assigned, and nothing about the case',
+    'pilot/events/route.ts': 'checks that a case the caller names exists before counting a usage event; no fact about it is returned',
+  }
+  const DECIDES = /\b(decideCase\w*|mayReadCaseIn|visibleCaseIds|findReadableCase|authorizeCase\w*|requireCase\w*|resolveCase\w*)\s*\(/
+  const READS_CASES = /\bfrom\((claims|grievances)\)|\bFROM\s+(public\.)?(claims|grievances)\b|\$\{(claims|grievances)\}/
+
+  it('decides the case in every other route that reads the case tables', () => {
+    const root = path.join(APP, 'app/api')
+    const routes = (readdirSync(root, { recursive: true }) as string[]).map((file) => file.split(path.sep).join('/'))
+      .filter((file) => file.endsWith('route.ts') && !CASE_OR_DOCUMENT.test(file))
+      .filter((file) => READS_CASES.test(readFileSync(path.join(root, file), 'utf8')))
+    expect(routes).toEqual(expect.arrayContaining(['compliance/evaluate/route.ts', 'ml/predictions/sla-breach-risk/route.ts']))
+    const undecided = routes.filter((file) => !NO_PERSONAL_CASE_READ[file] && !DECIDES.test(readFileSync(path.join(root, file), 'utf8')))
+    expect(undecided).toEqual([])
+    for (const file of Object.keys(NO_PERSONAL_CASE_READ)) expect(routes, `${file} no longer reads the case tables; remove it from the list`).toContain(file)
   })
 })

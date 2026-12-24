@@ -5,7 +5,7 @@ import { exportLocale } from "@/lib/export-locale";
 import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import type { CbaIntelAgreement, CbaIntelClause, CbaIntelWageAdjustment } from "@/lib/services/cba-intelligence/extraction-service";
-import { ApiShapeError, apiErrorMessageFor, envelopeData, failureText } from "@/lib/client/api-envelope";
+import { ApiShapeError, envelopeData, apiFailureFrom, failureLanguage, userFailureText } from "@/lib/client/api-envelope";
 import { formatDay } from "@/lib/client/day";
 import {
   Card,
@@ -41,6 +41,7 @@ import {
   Users,
   Download,
 } from "lucide-react";
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -124,13 +125,15 @@ function AgreementDetailPanel({
   onClose: () => void;
 }) {
   const t = useTranslations("agreementExplorer");
+  const code = useCodeLabel();
+  const locale = useLocale();
   const { data, isLoading, error } = useQuery<AgreementDetail>({
     queryKey: ["cba-intel-agreement", agreementId],
     retry: false,
     queryFn: async () => {
       const response = await fetch(`/api/cba-intelligence/agreements/${agreementId}`);
       const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(apiErrorMessageFor(response.status, body, t("errorLoad")));
+      if (!response.ok) throw apiFailureFrom(response.status, body, t("errorLoad"));
       const detail: AgreementDetail = envelopeData(body) as unknown as AgreementDetail;
       if (!detail.agreement) throw new ApiShapeError("no agreement");
       return detail;
@@ -151,7 +154,7 @@ function AgreementDetailPanel({
     return (
       <Card>
         <CardContent className="space-y-4 py-8 text-center">
-          <div role="alert" className="text-red-500">{failureText(error, t("errorLoad"))}</div>
+          <div role="alert" className="text-red-500">{userFailureText(error, t("errorLoad"), failureLanguage(locale))}</div>
           <Button variant="outline" size="sm" onClick={onClose}>
             {t("detail.back")}
           </Button>
@@ -267,7 +270,7 @@ function AgreementDetailPanel({
                     <TableRow key={c.id}>
                       <TableCell>
                         <Badge variant="outline" className="text-xs">
-                          {c.clauseFamily.replace(/_/g, " ")}
+                          {code('clauseFamily', c.clauseFamily)}
                         </Badge>
                       </TableCell>
                       <TableCell className="font-medium">
@@ -330,7 +333,7 @@ export function AgreementExplorer({ canCurate = false }: { canCurate?: boolean }
     queryFn: async () => {
       const response = await fetch(`/api/cba-intelligence/agreements?${queryParams}`);
       const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(apiErrorMessageFor(response.status, body, t("errorLoad")));
+      if (!response.ok) throw apiFailureFrom(response.status, body, t("errorLoad"));
       const agreements: AgreementPage = envelopeData(body) as unknown as AgreementPage;
       if (!Array.isArray(agreements.items)) throw new ApiShapeError("no agreements");
       return agreements;
@@ -361,7 +364,7 @@ export function AgreementExplorer({ canCurate = false }: { canCurate?: boolean }
         <div className="mb-4 flex flex-wrap gap-3">
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
+            <Input aria-label={t("searchPlaceholder")}
               placeholder={t("searchPlaceholder")}
               className="pl-8"
               value={search}
@@ -382,7 +385,7 @@ export function AgreementExplorer({ canCurate = false }: { canCurate?: boolean }
               ))}
             </SelectContent>
           </Select>
-          <Input
+          <Input aria-label={t("filters.sectorPlaceholder")}
             placeholder={t("filters.sectorPlaceholder")}
             className="w-45"
             value={sector}
@@ -436,7 +439,7 @@ export function AgreementExplorer({ canCurate = false }: { canCurate?: boolean }
               ) : error ? (
                 <TableRow>
                   <TableCell colSpan={7} role="alert" className="text-center py-8 text-red-500">
-                    {failureText(error, t("errorLoad"))}
+                    {userFailureText(error, t("errorLoad"), failureLanguage(locale))}
                   </TableCell>
                 </TableRow>
               ) : items.length === 0 ? (
@@ -453,7 +456,7 @@ export function AgreementExplorer({ canCurate = false }: { canCurate?: boolean }
                     onClick={() => setSelectedId(a.id)}
                   >
                     <TableCell>
-                      <div className="font-medium">{a.title}</div>
+                      <button type="button" className="text-left font-medium hover:underline" onClick={(event) => { event.stopPropagation(); setSelectedId(a.id); }}>{a.title}</button>
                     </TableCell>
                     <TableCell>
                       <div className="text-sm">

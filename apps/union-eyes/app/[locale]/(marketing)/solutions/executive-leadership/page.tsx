@@ -76,7 +76,7 @@ const PAGE_COPY = {
     ],
     outcomesHeading: 'Ce que les directions exécutives gagnent avec UnionEyes',
     outcomes: [
-      { icon: TrendingUp, title: 'Continuité pendant le changement', desc: "Gardez l orientation et la cohérence pendant les successions, réorganisations et transitions." },
+      { icon: TrendingUp, title: 'Continuité pendant le changement', desc: "Gardez l’orientation et la cohérence pendant les successions, réorganisations et transitions." },
       { icon: BookOpen, title: 'Mémoire à portée de main', desc: 'Les historiques de négociation, décisions de gouvernance et précédents sont dans des synthèses exécutives.' },
       { icon: BarChart3, title: 'Surveillance de gouvernance', desc: 'Comprenez la santé de gouvernance, les risques de continuité et les progrès de modernisation sans rapports techniques.' },
       { icon: Users, title: 'Planification de relève', desc: 'Repérez tôt les vulnérabilités de continuité et créez des voies de transfert avant les transitions.' },

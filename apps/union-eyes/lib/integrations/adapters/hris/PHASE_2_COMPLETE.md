@@ -49,7 +49,7 @@ Successfully implemented comprehensive HRIS integration framework with three maj
   - Enterprise-grade features
 
 ### 4. HRIS Sync Utilities ✅
-- **File**: [sync-utils.ts](sync-utils.ts) - 372 lines
+- **File**: `sync-utils.ts` (no longer in this folder) - 372 lines
 
 **Features:**
 - **Employee Mapping**
@@ -84,7 +84,7 @@ Successfully implemented comprehensive HRIS integration framework with three maj
   - `external_positions` - Position/job profiles
   - `external_departments` - Department hierarchy
   
-- **Migration**: [20260212_add_hris_tables.sql](../../../../db/migrations/20260212_add_hris_tables.sql)
+- **Migration**: `20260212_add_hris_tables.sql` (no longer in the repository)
   - 2 enums (employment_status, external_hris_provider)
   - Unique constraints per provider
   - Row-level security policies
@@ -92,7 +92,7 @@ Successfully implemented comprehensive HRIS integration framework with three maj
   - Comprehensive indexes
 
 ### 6. Integration Tests ✅
-- **File**: [hris-adapters.test.ts](../../../../__tests__/lib/integrations/hris-adapters.test.ts) - 456 lines
+- **File**: `hris-adapters.test.ts` (no longer in the repository) - 456 lines
 
 **Test Coverage:**
 - Adapter initialization (all 3 providers)

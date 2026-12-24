@@ -383,6 +383,15 @@ function VersionItem({
         <CardContent className="p-4">
           <div className="flex items-start justify-between mb-3">
             <div className="flex items-center gap-2">
+              {compareMode && (
+                <input
+                  type="checkbox"
+                  checked={isSelected}
+                  aria-label={tx('selectForComparison', { number: version.versionNumber })}
+                  onClick={(event) => event.stopPropagation()}
+                  onChange={onSelect}
+                />
+              )}
               <h4 className="font-semibold">{tx('versionVersionnumber', { versionNumber: version.versionNumber })}</h4>
               {version.isCurrent && (
                 <Badge variant="default">{tx('current')}</Badge>

@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import { dataClassName } from '@/lib/retention/data-class-words'
 import { z } from 'zod'
 import { informationInventorySchema } from '@/lib/retention/information-inventory-contract'
 const responseSchema = z.discriminatedUnion('state', [
@@ -23,6 +24,6 @@ export function InformationInventoryPanel({ api, french }: { api: (path: string)
     <button type="button" className="min-h-11 rounded border px-3 py-2" disabled={busy} onClick={() => void load()}>{copy.read}</button>
     {error && <p role="alert">{copy.failed}</p>}
     {model?.state === 'adoption_required' && <p>{copy.missing}</p>}
-    {model?.state === 'adopted' && <><p>{copy.version}: {model.version.number} · {copy.controller}: {model.inventory.controllerReference}</p><ol>{model.inventory.classes.map(entry => <li key={entry.dataClass} className="my-3 rounded border p-2"><h3>{entry.dataClass}</h3><p>{copy.purpose}: {entry.purposes.join('; ')}</p><p>{entry.retentionBasis}</p><p>{copy.copies}: {entry.copies.length}</p><ul>{entry.copies.map(copy => <li key={copy.copyId}>{copy.copyId} · {copy.systemId} · {(french ? { ordinary: 'Ordinaire', confidential: 'Confidentiel', restricted: 'Restreint' } : { ordinary: 'Ordinary', confidential: 'Confidential', restricted: 'Restricted' })[copy.classification]}</li>)}</ul></li>)}</ol></>}
+    {model?.state === 'adopted' && <><p>{copy.version}: {model.version.number} · {copy.controller}: {model.inventory.controllerReference}</p><ol>{model.inventory.classes.map(entry => <li key={entry.dataClass} className="my-3 rounded border p-2"><h3>{dataClassName(entry.dataClass, french)}</h3><p>{copy.purpose}: {entry.purposes.join('; ')}</p><p>{entry.retentionBasis}</p><p>{copy.copies}: {entry.copies.length}</p><ul>{entry.copies.map(copy => <li key={copy.copyId}>{copy.copyId} · {copy.systemId} · {(french ? { ordinary: 'Ordinaire', confidential: 'Confidentiel', restricted: 'Restreint' } : { ordinary: 'Ordinary', confidential: 'Confidential', restricted: 'Restricted' })[copy.classification]}</li>)}</ul></li>)}</ol></>}
   </section>
 }

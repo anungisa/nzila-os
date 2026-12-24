@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiFailure, ApiShapeError, GENERIC_FAILURE, apiErrorMessage, apiErrorMessageFor, looksTechnical, envelopeData, envelopePages, envelopeRow, envelopeRows, failureDetail, failureLanguage, failureText, readApiError, readApiFailure, readUserFailure, userFailureText } from '../api-envelope';
+import { ApiFailure, ApiShapeError, GENERIC_FAILURE, ScreenFailure, apiErrorMessage, apiFailureFrom, apiErrorMessageFor, looksTechnical, envelopeData, envelopePages, envelopeRow, envelopeRows, failureDetail, failureLanguage, failureText, readApiError, readApiFailure, readUserFailure, userFailureText } from '../api-envelope';
 
 const reply = (status: number, body: unknown) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
 
@@ -237,5 +237,30 @@ describe('api-envelope: diagnostics never reach a person', () => {
     const html = await readApiFailure(reply(502, '<html>nginx 502</html>'));
     expect(html.stated).toBe('');
     expect(userFailureText(html, null, 'fr')).toMatch(/indisponible/);
+  });
+});
+
+describe('a refusal that is not a plain response', () => {
+  it('shows a sentence a screen wrote in the reader’s language as written, and no other plain error', () => {
+    expect(userFailureText(new ScreenFailure('Le fichier est vide.'), 'Repli', 'fr')).toBe('Le fichier est vide.');
+    expect(userFailureText(new Error('The file is empty.'), 'Repli', 'fr')).toBe('Repli');
+    expect(userFailureText(new Error('The file is empty.'), 'Fallback', 'en')).toBe('Fallback');
+  });
+
+  it('reads the refusal of a body that was already parsed the way it reads a response', async () => {
+    const body = { code: 'FORBIDDEN', message: 'Requires an officer role' };
+    const parsed = apiFailureFrom(403, body);
+    const read = await readApiFailure(reply(403, body));
+    expect([parsed.status, parsed.code, parsed.stated]).toEqual([read.status, read.code, read.stated]);
+    expect(userFailureText(parsed, null, 'en')).toBe('Requires an officer role');
+    expect(userFailureText(parsed, null, 'fr')).toMatch(/autorisation/);
+    expect(apiFailureFrom(500, { message: 'pool exhausted' }).stated).toBe('');
+  });
+
+  it('words the error of a typed client by its status in French', () => {
+    class ClientError extends Error { constructor(readonly status: number, message: string) { super(message); } }
+    expect(userFailureText(new ClientError(409, 'The rule set changed'), 'Repli', 'en')).toBe('The rule set changed');
+    expect(userFailureText(new ClientError(409, 'The rule set changed'), 'Repli', 'fr')).toMatch(/a changé/);
+    expect(userFailureText(new ClientError(500, 'HTTP 500'), 'Repli', 'en')).not.toContain('HTTP');
   });
 });

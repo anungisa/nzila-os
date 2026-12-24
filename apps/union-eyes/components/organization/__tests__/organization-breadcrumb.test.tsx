@@ -114,7 +114,7 @@ describe('OrganizationBreadcrumb: a path the context lacks', () => {
     const { container } = render(<OrganizationBreadcrumb />);
 
     expect(await screen.findByRole('status')).toHaveTextContent('Organization path unavailable');
-    expect(screen.getByTitle('Not found')).toBeInTheDocument();
+    expect(screen.getByTitle('This item is no longer available.')).toBeInTheDocument();
     expect(container.querySelector('nav')).toBeNull();
   });
 
@@ -131,6 +131,7 @@ describe('OrganizationBreadcrumb: a path the context lacks', () => {
     render(<OrganizationBreadcrumb />);
 
     expect(await screen.findByRole('status')).toHaveTextContent('Organization path unavailable');
-    expect(screen.getByTitle(message)).toBeInTheDocument();
+    expect(screen.getByTitle('Something went wrong. Try again.')).toBeInTheDocument();
+    expect(screen.queryByTitle(message)).toBeNull();
   });
 });

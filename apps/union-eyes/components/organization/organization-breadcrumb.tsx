@@ -11,7 +11,7 @@
  * When the caller may not see every ancestor, the path starts with an ellipsis.
  */
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useOrganization } from '@/lib/hooks/use-organization';
@@ -31,6 +31,7 @@ export function OrganizationBreadcrumb({
   showIcons: _showIcons = false
 }: OrganizationBreadcrumbProps) {
   const tx = useTranslations('screens.organizationBreadcrumb');
+  const locale = useLocale();
   const { organizationPath, isLoading } = useOrganization();
   const [attempt, setAttempt] = useState(0);
   const [recovery, setRecovery] = useState<Recovery | null>(null);
@@ -52,14 +53,14 @@ export function OrganizationBreadcrumb({
       },
       (failure: unknown) => {
         logger.error('Failed to recover the organization path', failure);
-        if (!cancelled) setRecovery({ attempt, error: reasonOf(failure) });
+        if (!cancelled) setRecovery({ attempt, error: reasonOf(failure, locale) });
       },
     );
 
     return () => {
       cancelled = true;
     };
-  }, [needsRecovery, attempt]);
+  }, [needsRecovery, attempt, locale]);
 
   if (isLoading) {
     return null;

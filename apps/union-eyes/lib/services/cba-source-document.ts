@@ -21,9 +21,13 @@ import {
   AgreementSourceRecordSchema,
   AgreementSourceViewSchema,
   AgreementSourceWriteViewSchema,
+  SourceDiscrepancyActionSchema,
+  SourceDiscrepancySchema,
   type AgreementSourceRecord,
   type AgreementSourceView,
   type AgreementSourceWriteView,
+  type SourceDiscrepancy,
+  type SourceDiscrepancyAction,
 } from '@/lib/documents/agreement-source-contract'
 import { verifyAdmittedAgreementSourceIn } from '@/lib/documents/agreement-target'
 export type AgreementSourceActor = { organizationId: string; userId: string }
@@ -41,6 +45,7 @@ interface AgreementRow {
   document_hash: string | null
   updated_at: Date | string
   source: unknown
+  discrepancy: unknown
 }
 interface VersionRow {
   document_id: string
@@ -67,7 +72,7 @@ async function rows<T>(tx: RLSTx, query: ReturnType<typeof sql>): Promise<T[]> {
 async function agreementIn(tx: RLSTx, organizationId: string, agreementId: string, lock = false) {
   const [agreement] = await rows<AgreementRow>(
     tx,
-    sql`SELECT id::text, version, document_hash, updated_at, structured_data->'proceduralSource' AS source
+    sql`SELECT id::text, version, document_hash, updated_at, structured_data->'proceduralSource' AS source, structured_data->'sourceDiscrepancy' AS discrepancy
     FROM collective_agreements WHERE id = ${agreementId}::uuid AND organization_id = ${organizationId}::uuid ${lock ? sql`FOR UPDATE` : sql``}`,
   )
   if (!agreement) throw ApiError.notFound('Agreement')
@@ -321,35 +326,18 @@ export async function readAgreementSource(
       !(await verifyAdmittedAgreementSourceIn(tx, actor.organizationId, agreementId, source.data))
     )
       throw ApiError.conflict('The recorded source admission is no longer available.')
+    const recorded = agreement.discrepancy == null ? null : SourceDiscrepancySchema.safeParse(agreement.discrepancy)
+    if (recorded && !recorded.success) throw ApiError.conflict('The recorded source discrepancy requires review.')
     return AgreementSourceViewSchema.parse({
       agreementId,
       agreementVersion: agreement.version,
       source: source.success ? source.data : null,
+      discrepancy: recorded?.data ?? null,
     })
   })
 }
 
-/**
- * An extraction-versus-rendering discrepancy of an admitted source (UEQ-SRC-01): text extracted from the source differs from
- * what the document renders (a table, a footnote, a French passage). While one is open, no rule may be drafted, reviewed or
- * adopted against this agreement edition (lib/procedural-rules/agreement-edition.ts refuses the edition capture). A source
- * administrator records it; a different administrator resolves it. Both are versioned writes with a same-transaction audit.
- */
-export const SourceDiscrepancySchema = z.object({
-  state: z.enum(['open', 'resolved']),
-  description: z.string().trim().min(3).max(2000),
-  recordedBy: z.string().min(1),
-  recordedAt: z.string(),
-  resolution: z.string().trim().min(3).max(2000).nullable(),
-  resolvedBy: z.string().min(1).nullable(),
-  resolvedAt: z.string().nullable(),
-}).strict()
-export type SourceDiscrepancy = z.infer<typeof SourceDiscrepancySchema>
-export const SourceDiscrepancyActionSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('record_discrepancy'), expectedCbaVersion: z.number().int().positive(), description: z.string().trim().min(3).max(2000) }).strict(),
-  z.object({ action: z.literal('resolve_discrepancy'), expectedCbaVersion: z.number().int().positive(), resolution: z.string().trim().min(3).max(2000) }).strict(),
-])
-export type SourceDiscrepancyAction = z.infer<typeof SourceDiscrepancyActionSchema>
+export { SourceDiscrepancyActionSchema, SourceDiscrepancySchema, type SourceDiscrepancy, type SourceDiscrepancyAction }
 
 export async function changeAgreementSourceDiscrepancy(
   actor: AgreementSourceActor,
@@ -359,9 +347,7 @@ export async function changeAgreementSourceDiscrepancy(
   return withRLSContext({ organizationId: actor.organizationId }, async (tx) => {
     const agreement = await requireAgreementSourceAdministratorIn(tx, actor, agreementId)
     if (Number(agreement.version) !== input.expectedCbaVersion) throw ApiError.conflict('The agreement changed; reload before recording.')
-    const [row] = await rows<{ discrepancy: unknown }>(tx, sql`SELECT structured_data->'sourceDiscrepancy' AS discrepancy FROM collective_agreements
-      WHERE id = ${agreementId}::uuid AND organization_id = ${actor.organizationId}::uuid`)
-    const current = row?.discrepancy == null ? null : SourceDiscrepancySchema.safeParse(row.discrepancy)
+    const current = agreement.discrepancy == null ? null : SourceDiscrepancySchema.safeParse(agreement.discrepancy)
     if (current && !current.success) throw ApiError.conflict('The recorded source discrepancy requires review.')
     const open = current?.success && current.data.state === 'open' ? current.data : null
     const now = new Date().toISOString()

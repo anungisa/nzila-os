@@ -8,7 +8,7 @@
  */
 
 import { useState, useEffect } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Check, ChevronsUpDown, Building2, Users, Globe } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -54,6 +54,7 @@ type Fallback = { attempt: number } & ({ status: 'failed'; message: string } | F
 
 export function OrganizationSelector() {
   const t = useTranslations('organizationSelector');
+  const locale = useLocale();
   const { 
     organizationId, 
     organization, 
@@ -106,7 +107,7 @@ export function OrganizationSelector() {
       // The organization is known; a path that cannot be read is said so beside it.
       const path = await readOrganizationPath(profileOrganization.id).catch((failure: unknown) => {
         logger.error('Failed to read the organization path', failure);
-        return { error: reasonOf(failure) };
+        return { error: reasonOf(failure, locale) };
       });
       return { status: 'found', organization: profileOrganization, path };
     };
@@ -117,14 +118,14 @@ export function OrganizationSelector() {
       },
       (failure: unknown) => {
         logger.error('Failed to recover the organization of the signed-in user', failure);
-        if (!cancelled) setFallback({ attempt, status: 'failed', message: reasonOf(failure) });
+        if (!cancelled) setFallback({ attempt, status: 'failed', message: reasonOf(failure, locale) });
       },
     );
 
     return () => {
       cancelled = true;
     };
-  }, [needsFallback, attempt]);
+  }, [needsFallback, attempt, locale]);
 
   const settledFallback = fallback !== null && fallback.attempt === attempt ? fallback : null;
   const effectiveOrganization: { id: string; name: string; type: string | null } | null = contextOrganization

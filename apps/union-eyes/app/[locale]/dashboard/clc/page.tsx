@@ -25,7 +25,7 @@ import { listAffiliates } from '@/lib/organizations/affiliates';
 import { loadRemittanceMetrics } from '@/lib/organizations/per-capita-standing';
 
 export const metadata: Metadata = {
-  title: 'CLC Continuity Coordination | UnionEyes',
+  title: 'CLC Continuity Coordination',
   description: 'Canadian Labour Congress continuity coordination and federation-safe institutional visibility',
 };
 

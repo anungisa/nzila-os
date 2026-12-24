@@ -21,7 +21,7 @@ import { buildLocaleAlternates } from '@/lib/marketing-seo';
 
 const APPENDIX_COPY = {
   'en-CA': {
-    title: 'Corporate Stewardship Appendix | UnionEyes',
+    title: 'Corporate Stewardship Appendix',
     description:
       'Procurement-grade appendix documenting UnionEyes corporate stewardship structure. For diligence and procurement reviewers.',
     kicker: 'Procurement appendix',
@@ -83,7 +83,7 @@ const APPENDIX_COPY = {
     ],
   },
   'fr-CA': {
-    title: 'Annexe de gérance corporative | UnionEyes',
+    title: 'Annexe de gérance corporative',
     description:
       'Annexe destinée à l’approvisionnement qui documente la structure de gérance corporative de UnionEyes pour la diligence raisonnable.',
     kicker: 'Annexe d’approvisionnement',

@@ -50,13 +50,13 @@ const CONTACT_COPY: Record<string, {
   },
   'fr-CA': {
     sendMessage: 'Envoyez-nous un message',
-    otherWays: 'Autres facons de nous joindre',
+    otherWays: 'Autres façons de nous joindre',
     email: 'Courriel',
     address: 'Adresse',
     officeHours: 'Heures de bureau',
     officeHoursValue: 'Lun-Ven, 9h-17h HE',
-    salesHeading: 'Reponse directe',
-    salesBody: 'Nous repondons simplement. Si nous ne sommes pas le bon outil pour vous, nous vous le dirons.',
+    salesHeading: 'Réponse directe',
+    salesBody: 'Nous répondons simplement. Si nous ne sommes pas le bon outil pour vous, nous vous le dirons.',
   },
   it: {
     sendMessage: 'Inviaci un messaggio',

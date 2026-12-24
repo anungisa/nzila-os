@@ -24,14 +24,15 @@ describe('organization member administration entry',()=>{
   m.canManage.mockResolvedValue(true)
   const result=await Page(props),children=result.props.children
   expect(m.context).toHaveBeenCalledOnce();expect(children[0].type).toBe(Invites)
-  expect(children[2].props).toMatchObject({href:'/dashboard/members',children:'directory'})
+  // The directory link is offered only to a role that may open the directory.
+  expect(children[2].props.page).toBe('/dashboard/members');expect(children[2].props.children.props).toMatchObject({href:'/dashboard/members',children:'directory'})
   expect(children[3].props.href).toBe('/dashboard/admin/member-identity-reviews')
   expect(m.memberAdmin).toHaveBeenCalledWith({kind:'controlled-tx'},{organizationId:'org-a',actorUserId:'canonical-admin'})
   expect(m.canManage).toHaveBeenCalledWith('canonical-admin','org-a');expect(m.hasMinRole).not.toHaveBeenCalled()
  })
  it('preserves invitations when the separate member verification purpose is denied',async()=>{
   m.canManage.mockResolvedValue(true);m.memberAdmin.mockRejectedValue(new MemberLifecycleError(403,'No member administration'))
-  const result=await Page(props);expect(result.props.children[0].type).toBe(Invites);expect(result.props.children[2].props.href).toBe('/dashboard/members');expect(result.props.children[3]).toBe(false)
+  const result=await Page(props);expect(result.props.children[0].type).toBe(Invites);expect(result.props.children[2].props.page).toBe('/dashboard/members');expect(result.props.children[3]).toBe(false)
  })
  it('retains independently guarded platform support without granting invitation or identity administration',async()=>{
   m.hasMinRole.mockResolvedValue(true);expect((await Page(props)).type).toBe(PlatformMembers)

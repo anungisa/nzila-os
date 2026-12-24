@@ -6,8 +6,9 @@
  * Consent capture stays disabled until the institution has recorded wording. No counsel route is called.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
+import { apiFailureFrom, failureLanguage, userFailureText } from '@/lib/client/api-envelope'
 
 export const WORKAID_UI_CATEGORIES = ['case_summary', 'case_timeline', 'documents', 'member_identity'] as const
 
@@ -82,19 +83,20 @@ async function readJson(pending: Response | Promise<Response>): Promise<{ ok: bo
   let response: Response
   try {
     response = await pending
-  } catch (failure) {
-    return { ok: false, status: 0, data: { code: 'NETWORK_ERROR', message: failure instanceof Error ? failure.message : 'The request failed' } }
+  } catch {
+    return { ok: false, status: 0, data: { code: 'NETWORK_ERROR' } }
   }
   const body: unknown = await response.json().catch(() => null)
   const data = typeof body === 'object' && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : {}
   return { ok: response.ok, status: response.status, data }
 }
 
-/** The reason a refused answer gives: its code, else its error, else its message, else its status. */
-const reasonOf = (result: { status: number; data: Record<string, unknown> }): string =>
-  String(result.data.code ?? result.data.error ?? result.data.message ?? result.status)
-
-const UNEXPECTED_ANSWER = 'UNEXPECTED_RESPONSE'
+/** Why an answer could not be used, in the reader's language, with the code the support team asks for. An answer that was accepted but is not the shape the page reads has no refusal to state. */
+function reasonOf(result: { ok: boolean; status: number; data: Record<string, unknown> }, locale: string): string {
+  const code = result.ok ? 'UNEXPECTED_RESPONSE' : result.data.code
+  const words = userFailureText(apiFailureFrom(result.status, result.ok ? null : result.data), null, failureLanguage(locale))
+  return typeof code === 'string' && code ? `${words} (${code})` : words
+}
 
 /** The rows of a list an answer carries, or null when it carries something else: a list that is not one is not an empty list. */
 function listOf<T>(value: unknown): T[] | null {
@@ -115,6 +117,7 @@ function labelled(categories: readonly string[], translate: (key: `category.${(t
 
 export function WorkAidJourney({ audience }: { audience: Audience }) {
   const t = useTranslations('workAidPage')
+  const locale = useLocale()
   const [consents, setConsents] = useState<ConsentRow[]>([])
   const [consentText, setConsentText] = useState<ConsentText | null>(null)
   const [textUnavailable, setTextUnavailable] = useState(false)
@@ -148,17 +151,17 @@ export function WorkAidJourney({ audience }: { audience: Audience }) {
       setConsentText(textRes.data.consentText as ConsentText)
       setTextUnavailable(false)
     } else {
-      setError(textRes.ok ? UNEXPECTED_ANSWER : reasonOf(textRes))
+      setError(reasonOf(textRes, locale))
     }
     if (listRes.ok) {
       const rows = listOf<ConsentRow>(listRes.data.consents)
-      if (rows === null) setError(UNEXPECTED_ANSWER)
+      if (rows === null) setError(reasonOf(listRes, locale))
       else setConsents(rows)
     } else {
-      setError(reasonOf(listRes))
+      setError(reasonOf(listRes, locale))
     }
     setLoading(false)
-  }), [])
+  }), [locale])
 
   async function refreshMember() {
     setLoading(true)
@@ -187,7 +190,7 @@ export function WorkAidJourney({ audience }: { audience: Audience }) {
       }),
     }))
     if (!result.ok || result.data.delivered !== false) {
-      setError(result.ok ? UNEXPECTED_ANSWER : reasonOf(result))
+      setError(reasonOf(result, locale))
       return
     }
     setNotice(t('recordedUnionSide'))
@@ -198,7 +201,7 @@ export function WorkAidJourney({ audience }: { audience: Audience }) {
     setNotice(null)
     const result = await readJson(fetch(`/api/workaid/consents/${consentId}/revoke`, { method: 'POST' }))
     if (!result.ok) {
-      setError(reasonOf(result))
+      setError(reasonOf(result, locale))
       return
     }
     setNotice(t('revoked'))
@@ -209,7 +212,7 @@ export function WorkAidJourney({ audience }: { audience: Audience }) {
     setNotice(null)
     const result = await readJson(fetch(`/api/workaid/documents/${authorisationId}/revoke`, { method: 'POST' }))
     if (!result.ok) {
-      setError(reasonOf(result))
+      setError(reasonOf(result, locale))
       return
     }
     setNotice(t('revoked'))
@@ -224,7 +227,7 @@ export function WorkAidJourney({ audience }: { audience: Audience }) {
       body: JSON.stringify({ matterId: matterForDocument, documentId }),
     }))
     if (!result.ok || result.data.delivered !== false) {
-      setError(result.ok ? UNEXPECTED_ANSWER : reasonOf(result))
+      setError(reasonOf(result, locale))
       return
     }
     setNotice(t('recordedUnionSide'))
@@ -241,7 +244,7 @@ export function WorkAidJourney({ audience }: { audience: Audience }) {
       setReferable([])
       setRecorded([])
       setCaseReviewed(false)
-      setError(result.ok ? UNEXPECTED_ANSWER : reasonOf(result))
+      setError(reasonOf(result, locale))
       return
     }
     const next = nextReferable
@@ -291,7 +294,7 @@ export function WorkAidJourney({ audience }: { audience: Audience }) {
       body: JSON.stringify({ matterId: row.matterId, categories: row.categories }),
     }))
     if (!result.ok || result.data.delivered !== false || result.data.counselAcknowledged !== false) {
-      setError(result.ok ? UNEXPECTED_ANSWER : reasonOf(result))
+      setError(reasonOf(result, locale))
       return
     }
     setNotice(t('recordedUnionSide'))
@@ -308,7 +311,7 @@ export function WorkAidJourney({ audience }: { audience: Audience }) {
       body: JSON.stringify({ matterId: row.matterId, categories }),
     }))
     if (!result.ok || result.data.delivered !== false || result.data.counselAcknowledged !== false) {
-      setError(result.ok ? UNEXPECTED_ANSWER : reasonOf(result))
+      setError(reasonOf(result, locale))
       return
     }
     setNotice(t('recordedUnionSide'))
@@ -326,7 +329,7 @@ export function WorkAidJourney({ audience }: { audience: Audience }) {
       body: JSON.stringify({ matterId: row.matterId, purpose: row.purpose, categories, confirm: true }),
     }))
     if (!result.ok || result.data.delivered !== false || result.data.counselAcknowledged !== false) {
-      setError(result.ok ? UNEXPECTED_ANSWER : reasonOf(result))
+      setError(reasonOf(result, locale))
       return
     }
     setNotice(t('recordedUnionSide'))

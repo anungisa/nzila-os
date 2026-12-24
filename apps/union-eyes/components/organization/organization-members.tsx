@@ -197,7 +197,7 @@ export function OrganizationMembers({ organizationId, className }: OrganizationM
         <div className="flex items-center gap-4">
           <div className="flex-1 relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
+            <Input aria-label={tx('searchMembers')}
               placeholder={tx('searchMembers')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}

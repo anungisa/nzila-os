@@ -1,9 +1,10 @@
 'use client'
+import { useLocale } from 'next-intl'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AgreementEditionPointer } from '@/lib/procedural-rules/types'
 import { agreementChoices } from '@/lib/procedural-rules/client/model'
 import { readAgreementSourceClient } from '@/lib/cba/source-client'
-import { failureText } from '@/lib/client/api-envelope'
+import { failureLanguage, userFailureText, ScreenFailure } from '@/lib/client/api-envelope'
 import { Action, Select, useProcedureWords } from './controls'
 
 /** An old rule pointer is not an attestation that the agreement's current source is unchanged. */
@@ -17,6 +18,7 @@ export function AgreementPicker({
   onSelect?: (pointer: AgreementEditionPointer | null) => void
 }) {
   const t = useProcedureWords()
+  const locale = useLocale()
   const [page, setPage] = useState(1)
   const [list, setList] = useState<Awaited<ReturnType<typeof agreementChoices>> | null>(null)
   const [selected, setSelected] = useState(initial?.agreementId ?? '')
@@ -37,14 +39,11 @@ export function AgreementPicker({
       .catch((problem) => {
         if (!controller.signal.aborted)
           setError(
-            failureText(
-              problem,
-              t('Could not read agreements.', 'Impossible de lire les conventions.'),
-            ),
+            userFailureText(problem, t('Could not read agreements.', 'Impossible de lire les conventions.'), failureLanguage(locale)),
           )
       })
     return () => controller.abort()
-  }, [organizationId, page, t])
+  }, [organizationId, page, t, locale])
   const choose = useCallback(
     async (id: string, expected?: AgreementEditionPointer) => {
       read.current?.abort()
@@ -64,7 +63,7 @@ export function AgreementPicker({
         )
         if (controller.signal.aborted) return
         if (!result.source)
-          throw new Error(
+          throw new ScreenFailure(
             t(
               'Record and verify this agreement’s source document in the agreement source panel first.',
               'Enregistrez et vérifiez d’abord le document source dans le panneau des conventions.',
@@ -79,7 +78,7 @@ export function AgreementPicker({
           expected &&
           (expected.version !== next.version || expected.documentHash !== next.documentHash)
         )
-          throw new Error(
+          throw new ScreenFailure(
             t(
               'The agreement edition changed. Review its current source, then choose “Use current verified edition” for the new draft.',
               'L’édition de la convention a changé. Vérifiez la source actuelle, puis choisissez « Utiliser l’édition actuelle vérifiée » pour le nouveau brouillon.',
@@ -90,19 +89,16 @@ export function AgreementPicker({
       } catch (problem) {
         if (!controller.signal.aborted)
           setError(
-            failureText(
-              problem,
-              t(
+            userFailureText(problem, t(
                 'Source verification could not be confirmed.',
                 'La vérification de la source n’a pas pu être confirmée.',
-              ),
-            ),
+              ), failureLanguage(locale)),
           )
       } finally {
         if (!controller.signal.aborted) setReading(false)
       }
     },
-    [t],
+    [t, locale],
   )
   useEffect(() => {
     const lifetime = new AbortController()

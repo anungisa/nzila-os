@@ -314,7 +314,7 @@ describe('BulkOperations: exporting organizations', () => {
     await user.click(screen.getByRole('button', { name: /Export/ }));
 
     await waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
-    expect(toast).toHaveBeenCalledWith({ title: '1 organization could not be read, so nothing was exported', description: 'Not found', variant: 'destructive' });
+    expect(toast).toHaveBeenCalledWith({ title: '1 organization could not be read, so nothing was exported', description: 'This item is no longer available.', variant: 'destructive' });
     expect(downloads).toEqual([]);
   });
 
@@ -332,7 +332,9 @@ describe('BulkOperations: exporting organizations', () => {
     await user.click(screen.getByRole('button', { name: /Export/ }));
 
     await waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
-    expect(toast.mock.calls[0][0]).toMatchObject({ title: '1 organization could not be read, so nothing was exported', description: message, variant: 'destructive' });
+    expect(toast.mock.calls[0][0]).toMatchObject({ title: '1 organization could not be read, so nothing was exported', description: 'Something went wrong. Try again.', variant: 'destructive' });
+    // What was wrong with the body is for the log, never for the person.
+    expect(JSON.stringify(toast.mock.calls)).not.toContain(message);
     expect(downloads).toEqual([]);
   });
 });

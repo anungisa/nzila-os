@@ -78,9 +78,23 @@ describe('opt-in canonical API authority', () => {
     mocks.suspended.mockRejectedValueOnce(new Error('unreadable'))
     expect((await withApi({ auth: { minRole: 'steward' } }, handler)(request())).status).toBe(503)
     expect(handler).toHaveBeenCalledTimes(1)
-    // A route open to every member does not consult office standing.
+  })
+
+  it('serves a suspended officer a member route as a member, so a handler that compares titles sees no office', async () => {
+    mocks.user.mockResolvedValue({ ...user, role: 'steward' })
+    const seen: unknown[] = []
+    const route = withApi({ auth: { minRole: 'member' } }, async (ctx) => { seen.push(ctx.user?.role); return { served: true } })
+    expect((await route(request())).status).toBe(200)
+    mocks.suspended.mockResolvedValueOnce(true)
+    expect((await route(request())).status).toBe(200)
+    expect(seen).toEqual(['steward', 'member'])
+    mocks.suspended.mockRejectedValueOnce(new Error('unreadable'))
+    expect((await route(request())).status).toBe(503)
+    expect(seen).toHaveLength(2)
+    // A member has no office to ask about.
+    mocks.user.mockResolvedValue({ ...user, role: 'member' })
     mocks.suspended.mockClear()
-    expect((await withApi({ auth: { minRole: 'member' } }, handler)(request())).status).toBe(200)
+    expect((await route(request())).status).toBe(200)
     expect(mocks.suspended).not.toHaveBeenCalled()
   })
 

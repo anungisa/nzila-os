@@ -28,7 +28,7 @@
 
 ### What we do **not** claim today
 
-- ❌ SOC 2 — engaged, audit not yet scheduled
+- ❌ SOC 2 — not done, no audit scheduled
 - ❌ ISO 27001 — post-SOC 2
 - ❌ Independent penetration test — planned
 - ❌ Public SCIM endpoints — foundation columns shipped, public API deferred

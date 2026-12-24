@@ -5,6 +5,7 @@ import { VOTING_MEETING_TYPES, VOTING_SESSION_TYPES, votingSessionTitleSchema } 
  * POST /api/voting/sessions — create a new session
  */
 import { sessionGovernanceSchema } from '@/lib/voting/decision-rule';
+import { sessionView } from '@/lib/voting/session-view';
 import { withApi, z } from '@/lib/api/framework';
 import {
   listVotingSessions,
@@ -84,7 +85,7 @@ export const GET = withApi(
         const opts = optionsBySession[s.id] || [];
         const totalVotes = opts.reduce((sum, o) => sum + (voteCountMap[o.id] || 0), 0);
         return {
-          ...s,
+          ...sessionView(s),
           options: opts.map((o) => ({
             id: o.id,
             text: o.text,
@@ -161,6 +162,6 @@ export const POST = withApi(
       artifacts: [{ type: 'voting_session', data: { sessionId: session.id, type: body.type, meetingType: body.meetingType } }],
     }), 'VOTING_SESSION_CREATED');
 
-    return session;
+    return sessionView(session);
   }
 );

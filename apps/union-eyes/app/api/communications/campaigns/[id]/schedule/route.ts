@@ -5,18 +5,14 @@
  * A real, read-only audience preview: resolves every active organization member (segment-based
  * narrowing is not implemented - see lib/communications/campaign-audience.ts's header comment) and
  * evaluates each one against the platform's real communication_preferences and consent_records.
- * Never mutates anything, never sends anything, and never actually schedules a future send: no
- * dispatcher exists yet to act on one, so claiming to create a schedule here would be exactly the
- * kind of fabricated behaviour this route used to have under another name (the generic CRUD item
- * route) before it was corrected to this.
+ * Never mutates anything and never sends anything.
  *
- * PATCH/DELETE still answer 501: committing to and cancelling a real schedule both require that
- * dispatcher.
+ * POST and PATCH answer 501: no job reads campaign_delivery_outbox, so a campaign queued there would be reported as
+ * scheduled and never reach anyone. DELETE cancels a campaign, and any delivery an earlier release queued for it.
  */
-import { createHash } from 'node:crypto';
-import { withApi, ApiError, z } from '@/lib/api/framework';
+import { withApi, ApiError } from '@/lib/api/framework';
 import { withRLSContext } from '@/lib/db/with-rls-context';
-import { campaignDeliveryOutbox, campaigns, messageTemplates } from '@/db/schema';
+import { campaignDeliveryOutbox, campaigns } from '@/db/schema';
 import { evaluateCampaignAudience } from '@/lib/communications/campaign-audience';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -53,105 +49,14 @@ export const GET = withApi(
   },
 );
 
-const scheduleBody = z.object({ scheduledAt: z.string().datetime().optional() }).strict();
-
+/** No job delivers a campaign, so nothing is queued and no campaign is marked as scheduled. */
 export const POST = withApi(
   {
     auth: { required: true, minRole: 'steward' },
-    body: scheduleBody,
-    openapi: {
-      tags: ['Notifications'],
-      summary: 'Freeze a consent-evaluated campaign audience and queue durable deliveries',
-    },
+    openapi: { tags: ['Notifications'], summary: 'Unavailable: no job delivers a scheduled campaign (501)' },
   },
-  async ({ organizationId, userId, params, body }) => {
-    if (!organizationId || !userId) throw ApiError.forbidden('Organization membership required');
-    const scheduledAt = body.scheduledAt ? new Date(body.scheduledAt) : new Date();
-    return withRLSContext({ organizationId, userId }, async (tx) => {
-      const [campaign] = await tx
-        .select({
-          id: campaigns.id,
-          channel: campaigns.channel,
-          status: campaigns.status,
-          subject: campaigns.subject,
-          body: campaigns.body,
-          templateId: campaigns.templateId,
-          updatedAt: campaigns.updatedAt,
-        })
-        .from(campaigns)
-        .where(and(eq(campaigns.id, params.id), eq(campaigns.organizationId, organizationId)))
-        .limit(1)
-        .for('update');
-      if (!campaign) throw ApiError.notFound('Campaign not found');
-      if (!['draft', 'paused', 'failed'].includes(campaign.status)) {
-        throw ApiError.conflict(`Campaign cannot be scheduled from ${campaign.status}`);
-      }
-      if (campaign.channel !== 'email') throw ApiError.badRequest('Only email campaign delivery is currently qualified');
-
-      let subject = campaign.subject;
-      let html = campaign.body;
-      if ((!subject || !html) && campaign.templateId) {
-        const [template] = await tx
-          .select({ subject: messageTemplates.subject, htmlContent: messageTemplates.htmlContent, body: messageTemplates.body })
-          .from(messageTemplates)
-          .where(and(eq(messageTemplates.id, campaign.templateId), eq(messageTemplates.organizationId, organizationId)))
-          .limit(1);
-        subject = subject ?? template?.subject ?? null;
-        html = html ?? template?.htmlContent ?? template?.body ?? null;
-      }
-      if (!subject || !html) throw ApiError.badRequest('Campaign has no sendable subject/body');
-
-      const evaluation = await evaluateCampaignAudience(tx, organizationId, campaign.channel);
-      const audienceVersion = createHash('sha256')
-        .update(JSON.stringify({
-          campaignId: campaign.id,
-          updatedAt: campaign.updatedAt.toISOString(),
-          subject,
-          html,
-          recipients: evaluation.eligible.map((r) => r.userId).sort(),
-        }))
-        .digest('hex');
-
-      if (evaluation.eligible.length > 0) {
-        await tx.insert(campaignDeliveryOutbox).values(evaluation.eligible.map((recipient) => ({
-          organizationId,
-          campaignId: campaign.id,
-          audienceVersion,
-          recipientId: recipient.userId,
-          recipientEmail: recipient.email,
-          channel: 'email' as const,
-          contentSnapshot: { subject, html },
-          status: 'queued',
-          scheduledAt,
-          nextAttemptAt: scheduledAt,
-        }))).onConflictDoNothing();
-      }
-
-      await tx
-        .update(campaigns)
-        .set({
-          status: 'scheduled',
-          scheduledAt,
-          audienceCount: evaluation.eligible.length,
-          updatedBy: userId,
-          updatedAt: new Date(),
-        })
-        .where(and(eq(campaigns.id, campaign.id), eq(campaigns.organizationId, organizationId)));
-      await persistAtomicAudit(tx, {
-        organizationId,
-        userId,
-        action: 'communications.campaign.scheduled',
-        resourceType: 'campaigns',
-        resourceId: campaign.id,
-        details: {
-          audienceVersion,
-          eligibleCount: evaluation.eligible.length,
-          excludedCount: evaluation.excluded.length,
-          scheduledAt: scheduledAt.toISOString(),
-        },
-      });
-      return { data: { scheduled: true, audienceVersion, queued: evaluation.eligible.length, excluded: evaluation.excluded.length } };
-    });
+  async () => {
+    throw ApiError.capabilityUnavailable('Sending a campaign is not available. Nothing was scheduled and nothing was sent.');
   },
 );
 

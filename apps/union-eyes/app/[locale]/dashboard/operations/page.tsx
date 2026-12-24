@@ -20,7 +20,11 @@ import { requireUser, hasMinRole } from '@/lib/api-auth-guard';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { logger } from '@/lib/logger';
 import { operationsCopy } from '@/components/operations/operations-copy';
+import { MayOpen } from '@/components/dashboard/dashboard-role';
 import { loadPlatformServices, type ServiceOverview } from '@/lib/operations/platform-services';
+import { titled } from '@/lib/page-title';
+
+export const generateMetadata = titled('operations');
 
 function serviceStatusIcon(status: string) {
   if (status === 'healthy') return '🟢';
@@ -72,7 +76,9 @@ export default async function OperationsDashboard(props: {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">{t('title')}</h1>
         <p className="text-muted-foreground mt-1">{t('subtitle')}</p>
-        <Link className="inline-block min-h-11 underline py-2" href={`/${routeLocale}/dashboard/operations/controls`}>{locale.startsWith('fr') ? operationsCopy.fr.title : operationsCopy.en.title}</Link>
+        <MayOpen page="/dashboard/operations/controls">
+          <Link className="inline-block min-h-11 underline py-2" href={`/${routeLocale}/dashboard/operations/controls`}>{locale.startsWith('fr') ? operationsCopy.fr.title : operationsCopy.en.title}</Link>
+        </MayOpen>
       </div>
 
       <div className="flex gap-2 border-b pb-2">

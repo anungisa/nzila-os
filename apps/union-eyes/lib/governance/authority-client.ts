@@ -13,6 +13,8 @@ export class AuthorityRequestError extends Error {
     public readonly requiresReload: boolean,
     public readonly status?: number,
     public readonly code?: string,
+    /** The server's own French sentence, when the route states one. */
+    public readonly messageFr?: string,
   ) {
     super(message)
     this.name = 'AuthorityRequestError'
@@ -213,13 +215,14 @@ export async function authorityRequest<S extends z.ZodType>(
   }
   signal.throwIfAborted()
   if (!response.ok) {
-    const copy = response.clone()
-    const code = await copy.json().then((b: { code?: unknown }) => (typeof b?.code === 'string' ? b.code : undefined), () => undefined)
+    const stated = await response.clone().json().then((b: Record<string, unknown> | null) => b ?? {}, () => ({}) as Record<string, unknown>)
+    const word = (value: unknown) => (typeof value === 'string' && value ? value : undefined)
     throw new AuthorityRequestError(
       await readApiError(response, `HTTP ${response.status}`),
       writing && (response.status === 409 || response.status >= 500),
       response.status,
-      code,
+      word(stated.code),
+      response.status < 500 ? word(stated.messageFr) : undefined,
     )
   }
   try {

@@ -13,6 +13,10 @@ import { useOrganization } from "@/contexts/organization-context";
 import { getDashboardExperience } from "@/lib/dashboard/role-experience";
 import {HealthSafetyWorkflowEntry} from '@/components/health-safety/HealthSafetyWorkflowEntry';
 import { MemberProfile } from "@/components/profile/member-profile";
+import { PageDirectory } from "@/components/dashboard/page-directory";
+import { PendingInstruments } from "@/components/governance/pending-instruments";
+import { OwnMembership } from "@/components/members/own-membership";
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 interface ServerSummary {
   user?: { name?: string; email?: string; phone?: string };
@@ -20,10 +24,9 @@ interface ServerSummary {
   role?: string;
 }
 
-const titleCase = (role: string) => role.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
-
 export default function ProfilePage() {
   const t = useTranslations();
+  const code = useCodeLabel();
   const locale = useLocale();
   const { user } = useUser();
   const { signOut } = useAuthActions();
@@ -58,7 +61,7 @@ export default function ProfilePage() {
     userMemberships.find((membership) => membership.organizationId === activeOrgId) ?? userMemberships.find((membership) => membership.isPrimary) ?? userMemberships[0];
 
   const roleKey = serverSummary?.role ?? currentMembership?.role ?? null;
-  const roleDisplay = serverSummary?.role ? titleCase(serverSummary.role) : currentMembership?.role ? titleCase(currentMembership.role) : "Member";
+  const roleDisplay = code('role', roleKey ?? 'member');
 
   const email = serverSummary?.user?.email || user?.primaryEmailAddress?.emailAddress || user?.emailAddresses?.[0]?.emailAddress || "";
   const name =
@@ -87,6 +90,12 @@ export default function ProfilePage() {
         ...(isMember ? [] : [{ href: `/${locale}/settings/mfa`, title: t("memberProfile.securityLink"), description: t("memberProfile.securityDescription") }]),
       ]}
     />
+    <div className="mx-auto max-w-2xl space-y-6 px-4 pb-8 md:px-8">
+      <PendingInstruments organizationId={activeOrgId} />
+      <PageDirectory kind="personal" />
+      <PageDirectory kind="administration" />
+      <OwnMembership organizationId={activeOrgId} />
+    </div>
     <HealthSafetyWorkflowEntry organizationId={organizationId}/>
     </>
   );

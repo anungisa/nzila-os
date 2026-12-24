@@ -12,6 +12,7 @@ import { workbenchUrl } from '@/lib/notifications/links'
 import type { RLSTx } from '@/lib/db/with-rls-context'
 import { getSLADeadlineHours, type CasePriority } from '@/lib/workflow/case-lifecycle'
 import { toLifecycleState } from '@/lib/workflow/state-bridge'
+import { bilingualLine, bilingualText } from '@/lib/services/bilingual-notification'
 
 /** Less than this share of the SLA window left is "at risk". */
 export const AT_RISK_FRACTION = 0.2
@@ -100,6 +101,23 @@ export function tally(into: OrganizationTally, claim: ScannedClaim, assessment: 
 
 const label = (alert: SlaAlert) => alert.claimNumber ?? alert.claimId
 
+/** The recipient's language is not on the alert, so the notice says both. */
+function slaWords(alert: SlaAlert): { title: string; message: string } {
+  const name = label(alert)
+  const breached = alert.kind === 'breached'
+  const hours = breached ? Math.max(0.1, Math.abs(alert.hoursRemaining)) : alert.hoursRemaining
+  const [english, french] = [hours.toFixed(1), hours.toFixed(1).replace('.', ',')]
+  return breached
+    ? {
+        title: bilingualLine(`SLA breached: case ${name}`, `Délai de service dépassé : dossier ${name}`),
+        message: bilingualText(`Case ${name} passed its service-level deadline ${english} hours ago.`, `Le dossier ${name} a dépassé son délai de service il y a ${french} heures.`),
+      }
+    : {
+        title: bilingualLine(`SLA at risk: case ${name}`, `Délai de service à risque : dossier ${name}`),
+        message: bilingualText(`Case ${name} reaches its service-level deadline in ${english} hours.`, `Le dossier ${name} atteindra son délai de service dans ${french} heures.`),
+      }
+}
+
 /**
  * Writes the alerts as inbox rows inside the organization's own context. A unique index over the dedupe key makes the write
  * idempotent (migration 20261103), so a rerun, a retry or two overlapping runs add nothing. Returns how many rows were new.
@@ -109,12 +127,9 @@ export async function writeSlaAlerts(tx: RLSTx, organizationId: string, alerts: 
   const rows = alerts.map((alert) => ({
     userId: alert.recipient,
     organizationId,
-    title: alert.kind === 'breached' ? `SLA breached: case ${label(alert)}` : `SLA at risk: case ${label(alert)}`,
-    message: alert.kind === 'breached'
-      ? `Case ${label(alert)} passed its service-level deadline ${Math.max(0.1, Math.abs(alert.hoursRemaining)).toFixed(1)} hours ago.`
-      : `Case ${label(alert)} reaches its service-level deadline in ${alert.hoursRemaining.toFixed(1)} hours.`,
+    ...slaWords(alert),
     type: alert.kind === 'breached' ? 'error' : 'warning',
-    actionLabel: 'Open workbench',
+    actionLabel: bilingualLine('Open workbench', 'Ouvrir l’espace de travail'),
     actionUrl: workbenchUrl(),
     data: { origin: 'system:sla-watchdog', dedupeKey: alertKey(alert), claimId: alert.claimId, deadline: alert.deadline.toISOString() },
   }))

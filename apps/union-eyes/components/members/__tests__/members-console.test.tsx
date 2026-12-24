@@ -7,9 +7,9 @@ import { SWRConfig } from 'swr';
 import '@testing-library/jest-dom/vitest';
 
 const intl = vi.hoisted(() => ({ locale: 'en-CA' }));
-vi.mock('next-intl', () => ({
+vi.mock('next-intl', async () => ({
   useLocale: () => intl.locale,
-  useTranslations: () => (key: string, values?: Record<string, unknown>) => (values ? `${key} ${JSON.stringify(values)}` : key),
+  useTranslations: (await import('@/tests/support/catalog-next-intl')).withCodeLabels(() => (key: string, values?: Record<string, unknown>) => (values ? `${key} ${JSON.stringify(values)}` : key)),
 }));
 vi.mock('@/lib/hooks/use-organization', () => ({
   useOrganization: () => ({ organizationId: 'org-1', userOrganizations: [{ id: 'org-1' }], isLoading: false }),
@@ -183,8 +183,8 @@ describe('MembersConsole: filters and search', () => {
     await screen.findByText('Ada Lovelace');
     const options = (label: string) => within(screen.getByLabelText(label)).getAllByRole('option').map((option) => option.textContent);
     expect(options('members.department')).toEqual(['members.allDepartments', 'Finance', 'Operations']);
-    expect(options('members.role')).toEqual(['members.allRoles', 'members.roleMember', 'members.roleSteward', 'Chief Steward']);
-    expect(options('members.status')).toEqual(['members.allStatus', 'members.statusActive', 'On Leave']);
+    expect(options('members.role')).toEqual(['members.allRoles', 'members.roleMember', 'members.roleSteward', 'Chief steward']);
+    expect(options('members.status')).toEqual(['members.allStatus', 'members.statusActive', 'On leave']);
   });
 
   it('filters by department, role and status', async () => {

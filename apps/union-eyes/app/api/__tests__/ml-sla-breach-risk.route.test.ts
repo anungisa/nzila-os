@@ -11,15 +11,19 @@ const m = vi.hoisted(() => ({
   inserted: [] as Array<Record<string, unknown>>,
   rlsScopes: [] as Array<Record<string, unknown>>,
   rlsFailure: null as Error | null,
+  mayRead: vi.fn(),
+  visible: vi.fn(),
 }));
 
-vi.mock('@/lib/api/framework', () => ({ withApi: m.withApi, ApiError: { badRequest: (msg: string) => Object.assign(new Error(msg), { status: 400 }) }, RATE_LIMITS: { ML_PREDICTIONS: 'ML_PREDICTIONS' }, z: require('zod') }));
+vi.mock('@/lib/api/framework', () => ({ withApi: m.withApi, ApiError: { badRequest: (msg: string) => Object.assign(new Error(msg), { status: 400 }), notFound: (msg: string) => Object.assign(new Error(msg), { status: 404 }) }, RATE_LIMITS: { ML_PREDICTIONS: 'ML_PREDICTIONS' }, z: require('zod') }));
 vi.mock('@/lib/ai/ai-feature-guard', () => ({ guardAiFeature: m.guardAiFeature }));
 vi.mock('@/lib/services/feature-flags', () => ({ AI_FEATURES: { GRIEVANCE_TRIAGE: 'GRIEVANCE_TRIAGE' } }));
 vi.mock('@nzila/policies', () => ({ enforceAISafety: m.enforceAISafety }));
 vi.mock('@/db', () => ({ db: m.db }));
 vi.mock('@/db/schema', () => ({ claims: { claimId: 'claimId', organizationId: 'organizationId', status: 'status', priority: 'priority', updatedAt: 'updatedAt', createdAt: 'createdAt' }, mlPredictions: { organizationId: 'organizationId', predictionType: 'predictionType', modelVersion: 'modelVersion', createdAt: 'createdAt' }, modelMetadata: { organizationId: 'organizationId', modelType: 'modelType', version: 'version', trainedAt: 'trainedAt' } }));
 vi.mock('@/lib/audit/atomic-audit', () => ({ persistAtomicAudit: m.audit }));
+vi.mock('@/lib/cognition/case-visibility', () => ({ mayReadCaseIn: m.mayRead, visibleCaseIds: m.visible }));
+vi.mock('@/lib/cases/case-authorization', () => ({ caseReadScope: (actor: unknown) => ({ caseReadScope: actor }) }));
 vi.mock('@/lib/db/with-rls-context', () => ({
   withRLSContext: async (scope: Record<string, unknown>, fn: (tx: unknown) => Promise<unknown>) => {
     m.rlsScopes.push(scope);
@@ -56,6 +60,8 @@ describe('ml/predictions/sla-breach-risk route', () => {
       .mockReturnValue({ from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn(async () => [{ version: 'sla-risk-v2', modelType: 'sla_breach_risk', trainedAt: '2026-01-01' }]) })) })) } as any);
     m.db.insert.mockReturnValue({ values: vi.fn((row: Record<string, unknown>) => { m.inserted.push(row); return { returning: vi.fn(async () => [{ id: 'pred_1' }]) }; }) });
     m.audit.mockResolvedValue(undefined);
+    m.mayRead.mockResolvedValue(true);
+    m.visible.mockImplementation(async (_org: string, _user: string, ids: string[]) => new Set(ids));
   });
 
   it('creates an SLA breach prediction', async () => {
@@ -112,6 +118,16 @@ describe('ml/predictions/sla-breach-risk route', () => {
     expect(m.audit).not.toHaveBeenCalled();
   });
 
+  it('answers not found, reads nothing and stores nothing, for a steward who may not read the case', async () => {
+    m.mayRead.mockResolvedValue(false);
+    await expect(call({})()).rejects.toMatchObject({ status: 404 });
+    expect(m.mayRead).toHaveBeenCalledWith(m.db, 'org_1', 'u1', '550e8400-e29b-41d4-a716-446655440000');
+    expect(m.db.select).not.toHaveBeenCalled();
+    expect(m.inserted).toEqual([]);
+    expect(m.audit).not.toHaveBeenCalled();
+    m.db.select.mockReset();
+  });
+
   it('presents a rule-based score as one: no confidence, no interval and no training date', async () => {
     const result = await call({})();
     expect(result.method).toBe('rule_based_verified_case_facts_v2');
@@ -140,12 +156,12 @@ describe('ml/predictions/sla-breach-risk route', () => {
       const { GET } = await loadRoute();
       return GET(new NextRequest('http://localhost/api/ml/predictions/sla-breach-risk'), { organizationId: 'org_1', userId: 'u1' });
     };
-    const rows = () => m.db.select.mockReset().mockReturnValue({ from: vi.fn(() => ({ where: vi.fn(() => ({ orderBy: vi.fn(() => ({ limit: vi.fn(async () => [{ id: 'p1' }]) })) })) })) } as any);
+    const rows = () => m.db.select.mockReset().mockReturnValue({ from: vi.fn(() => ({ where: vi.fn(() => ({ orderBy: vi.fn(() => ({ limit: vi.fn(async () => [{ id: 'p1', subjectId: 'case-1' }, { id: 'p2', subjectId: 'case-2' }, { id: 'p3', subjectId: null }]) })) })) })) } as any);
 
     it('applies the feature gate and the safety check before reading', async () => {
       rows();
       const result = await list();
-      expect(result).toEqual({ predictions: [{ id: 'p1' }] });
+      expect(result).toEqual({ predictions: [{ id: 'p1', subjectId: 'case-1' }, { id: 'p2', subjectId: 'case-2' }] });
       expect(m.guardAiFeature).toHaveBeenCalled();
       expect(m.enforceAISafety).toHaveBeenCalledWith(expect.objectContaining({ origin: 'sla-breach-risk', action: 'GET' }));
     });
@@ -153,9 +169,19 @@ describe('ml/predictions/sla-breach-risk route', () => {
     it('executes the prediction list inside the resolved tenant RLS transaction', async () => {
       rows();
       const result = await list();
-      expect(result).toEqual({ predictions: [{ id: 'p1' }] });
+      expect(result).toEqual({ predictions: [{ id: 'p1', subjectId: 'case-1' }, { id: 'p2', subjectId: 'case-2' }] });
       expect(m.rlsScopes).toEqual([{ organizationId: 'org_1' }]);
       expect((await import('drizzle-orm')).eq).toHaveBeenCalledWith('modelVersion', 'sla-risk-v2');
+    });
+
+    it('lists only predictions about cases the caller may read, and none for an unrelated steward', async () => {
+      rows();
+      m.visible.mockResolvedValueOnce(new Set(['case-2']));
+      expect(await list()).toEqual({ predictions: [{ id: 'p2', subjectId: 'case-2' }] });
+      expect(m.visible).toHaveBeenCalledWith('org_1', 'u1', ['case-1', 'case-2']);
+      rows();
+      m.visible.mockResolvedValueOnce(new Set());
+      expect(await list()).toEqual({ predictions: [] });
     });
 
     it('fails closed when the tenant transaction cannot be established', async () => {

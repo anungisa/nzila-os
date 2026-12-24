@@ -137,13 +137,13 @@ export function DocumentRetentionPolicy({
     defaultValues: existingPolicy || {
       rules: [
         {
-          name: "General Documents",
+          name: tx('defaultRuleName'),
           category: "general",
           retentionPeriod: 7,
           retentionUnit: "years",
           action: "archive",
           enabled: true,
-          description: "Standard retention for general documents",
+          description: tx('defaultRuleDescription'),
         },
       ],
       autoEnforce: true,
@@ -266,7 +266,8 @@ export function DocumentRetentionPolicy({
                             type="button"
                             variant="ghost"
                             size="sm"
-                            onClick={() => remove(index)}
+                            aria-label={tx('removeRule', { number: index + 1 })}
+                          onClick={() => remove(index)}
                             disabled={fields.length === 1}
                           >
                             <Trash2 className="h-4 w-4" />

@@ -301,10 +301,14 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
   {
     id: 'UE-ACTION-ALERT-TEST-EXECUTION',
     title: 'Alert test execution',
-    state: 'NOT_IMPLEMENTED',
-    ownedBy: ['app/api/admin/alerts/executions/test/route.ts'],
-    evidence: ['app/api/admin/alerts/executions/test/route.ts — throws ApiError.notImplemented → HTTP 501', 'rule R-9 in tooling/reality/anti-theatre-scan.ts'],
+    state: 'LIMITED',
+    ownedBy: ['app/api/admin/alerts/executions/test/route.ts', 'components/operations/operational-controls.tsx'],
+    evidence: [
+      'app/api/admin/alerts/executions/test/route.ts — POST injects one controlled signal through the in-app alert path in the caller\'s own organization; GET reads that same test back. President and above.',
+      'app/api/__tests__/admin-alerts-executions-test.route.test.ts; db/__tests__/operational-controls.postgres.test.ts',
+    ],
     targetWave: 5,
+    notes: 'LIMITED: it proves the in-app channel only, not e-mail, SMS or push. Not proven on a serving revision.',
   },
   {
     id: 'UE-ACTION-ORG-HIERARCHY-SEED',
@@ -397,11 +401,14 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
   {
     id: 'UE-CRON-BILLING-LIFECYCLE',
     title: 'Billing lifecycle cron (period, invoices, finalization, overdue state)',
-    state: 'NOT_IMPLEMENTED',
-    ownedBy: ['app/api/cron/billing-lifecycle/route.ts'],
-    evidence: ['app/api/cron/billing-lifecycle/route.ts — throws ApiError.notImplemented → HTTP 501: the lifecycle writes across organizations and the cron caller has no authorized SYSTEM cross-organization write authority (the final closure sprint authorizes cross-organization SELECT only)'],
+    state: 'LIMITED',
+    ownedBy: ['app/api/cron/billing-lifecycle/route.ts', 'services/platform-economics/billing-service.ts'],
+    evidence: [
+      'app/api/cron/billing-lifecycle/route.ts — runs once a month (lib/operations/scheduled-jobs.json, code "bill") for each organization that holds an active monthly billing mandate approved by someone other than its issuer. One run is reserved per organization and period, and a failed run may be retried.',
+      'services/platform-economics/__tests__/billing-service.test.ts',
+    ],
     targetWave: 7,
-    notes: 'Intended cadence, removed from lib/operations/scheduled-jobs.json (a schedule for a 501 route only records a failed run every period): "0 3 * * *" UTC, 300 s timeout. It returns when that write authority is designed, granted and proven.',
+    notes: 'LIMITED: an organization with no approved mandate is never billed, and the answer then lists zero mandates. The route itself has no test, and finance is outside the base release. Not proven on a serving revision.',
   },
 
   // ------------------------------------------------------------------------
@@ -534,9 +541,12 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     title: 'Cron freshness probe',
     state: 'NOT_IMPLEMENTED',
     ownedBy: ['lib/pilot-admin-operational.ts'],
-    evidence: ['lib/pilot-admin-operational.ts — unmeasuredProbes() answers `unknown`; nothing compares each scheduled job\'s last run with its interval'],
+    evidence: [
+      'lib/pilot-admin-operational.ts — unmeasuredProbes() answers `unknown` for the freshness of all configured crons on the pilot status page',
+      'lib/operations/arm-operational-probes.ts — measureWorkerExecutions does compare the last successful run with the interval, but only for the base workers: the jobs with a baseOperationalCadenceMinutes in lib/operations/scheduled-jobs.json',
+    ],
     targetWave: 3,
-    notes: 'Healthy would be: each configured cron ran within twice its interval.',
+    notes: 'Healthy would be: each configured cron ran within twice its interval. The jobs without a base cadence are not measured by anything.',
   },
   {
     id: 'UE-EMAIL-PROBE',
@@ -633,9 +643,12 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     title: 'Capability registry consistency probe',
     state: 'NOT_IMPLEMENTED',
     ownedBy: ['lib/pilot-admin-operational.ts'],
-    evidence: ['lib/pilot-admin-operational.ts — unmeasuredProbes() answers `unknown`; the consistency is held by tests at build time, not probed at run time'],
+    evidence: [
+      'lib/pilot-admin-operational.ts — unmeasuredProbes() answers `unknown`; no probe runs in the application',
+      'lib/reality/__tests__/served-route-registry-coverage.test.ts — at build time: every route of the families listed there has a serving owner, a new route family without an entry fails, and a NOT_IMPLEMENTED entry whose route does not refuse, or is scheduled, fails',
+    ],
     targetWave: 3,
-    notes: 'Healthy would be: no route is discovered without a registry entry.',
+    notes: 'Healthy would be: no route is discovered without a registry entry. That is not so today: 121 of the 168 top-level route families have no entry yet. They are named in the test, and the list may only shrink.',
   },
   {
     id: 'UE-DEPLOYMENT-REVISION',
@@ -681,6 +694,7 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
       'apps/union-eyes/lib/config/env-validation.ts — UE_DEMO_PROFILE, NEXT_PUBLIC_UE_DEMO_PROFILE, UE_DEMO_ORG_ID, NEXT_PUBLIC_UE_DEMO_ORG_SLUG all typed z.never().optional(); operational package refuses to boot when any is set',
       'apps/union-eyes/lib/runtime/environment.ts — UeEnvironment omits "demo"; UeDeploymentType omits "cupe4373-demo"; UeFeatureProfile omits "cupe4373"',
       'apps/union-eyes/app/api/health/route.ts — checkBackend() honours only generic demo/deployment tokens; no customer-branded feature-profile match',
+      'reports/phase0/task-j/smoke.json — staging revision nzila-os-union-eyes-staging--0000090 answered /api/version with demoProfile null on 2026-07-21.',
     ],
     targetWave: 0,
     notes:
@@ -989,7 +1003,7 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
   {
     id: 'UE-DUES-PORTAL-BALANCE',
     title: "Member dues portal — balance summary (member's own view)",
-    state: 'REAL',
+    state: 'LIMITED',
     ownedBy: [
       'app/api/dues/balance/route.ts',
       'components/dues/dues-payment-portal.tsx',
@@ -1005,12 +1019,12 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     ],
     targetWave: 0,
     notes:
-      'Replaces the prior implementation, which read organization-level platform billing ledger data (platformCostLedgerEntries) and hardcoded membershipStatus/lastPaymentDate/nextDueDate. Dues scheduling ("next deduction expected") is intentionally not shown — no real per-member dues-rate/schedule table exists; this is a non-blocking, optional capability, not a truth defect. The response contract is a discriminated union (`available: true | false`) so a future `source: "integration"` provenance (an external, authoritative dues/membership system) can be added without re-introducing ambiguity between "no data" and "zero balance" — no such integration is implemented or fabricated today. If an integration source later provides a genuine synchronization timestamp, it must be exposed as a distinct field (e.g. `sourceUpdatedAt`) rather than overloading `asOf`.',
+      'LIMITED: held by source review and local tests. Finance is outside the base release, and nothing here was exercised on a serving revision. Replaces the prior implementation, which read organization-level platform billing ledger data (platformCostLedgerEntries) and hardcoded membershipStatus/lastPaymentDate/nextDueDate. Dues scheduling ("next deduction expected") is intentionally not shown — no real per-member dues-rate/schedule table exists; this is a non-blocking, optional capability, not a truth defect. The response contract is a discriminated union (`available: true | false`) so a future `source: "integration"` provenance (an external, authoritative dues/membership system) can be added without re-introducing ambiguity between "no data" and "zero balance" — no such integration is implemented or fabricated today. If an integration source later provides a genuine synchronization timestamp, it must be exposed as a distinct field (e.g. `sourceUpdatedAt`) rather than overloading `asOf`.',
   },
   {
     id: 'UE-DUES-PORTAL-PAYMENT-HISTORY',
     title: 'Member dues portal — payment history',
-    state: 'REAL',
+    state: 'LIMITED',
     ownedBy: ['app/api/dues/payment-history/route.ts', 'app/api/dues/receipt/[id]/route.ts'],
     evidence: [
       'app/api/dues/payment-history/route.ts — queries member_dues_ledger filtered by transactionType=payment, userId, and organizationId (previously queried platformPayments with no userId scoping — a cross-member data leak)',
@@ -1018,27 +1032,29 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     ],
     targetWave: 0,
     notes:
-      'Receipt route returns the ledger entry as JSON, not a rendered PDF — a known, accepted, lower-priority gap distinct from the truth-fabrication issue this entry addresses.',
+      'LIMITED: held by source review and local tests. Finance is outside the base release, and nothing here was exercised on a serving revision. Receipt route returns the ledger entry as JSON, not a rendered PDF — a known, accepted, lower-priority gap distinct from the truth-fabrication issue this entry addresses.',
   },
   {
     id: 'UE-DUES-PORTAL-ISSUE-REPORTING',
     title: 'Member dues portal — deduction issue reporting',
-    state: 'REAL',
+    state: 'LIMITED',
     ownedBy: ['app/api/dues/issues/route.ts'],
     evidence: [
       'app/api/dues/issues/route.ts — persists to member_dues_issues via db.insert(); previously returned a fabricated success acknowledgement (crypto.randomUUID() id) with no database write at all',
     ],
     targetWave: 0,
+    notes: 'LIMITED: held by source review and local tests. Finance is outside the base release, and nothing here was exercised on a serving revision.',
   },
   {
     id: 'UE-DUES-PORTAL-DEDUCTIONS',
     title: 'Member dues portal — payroll deduction history',
-    state: 'REAL',
+    state: 'LIMITED',
     ownedBy: ['app/api/dues/deductions/route.ts'],
     evidence: [
       'app/api/dues/deductions/route.ts — userId now sourced from the authenticated withApi context; previously read from a client-supplied ?userId= query parameter, allowing any authenticated member to view another member\'s deduction records (IDOR)',
     ],
     targetWave: 0,
+    notes: 'LIMITED: held by source review and local tests. Finance is outside the base release, and nothing here was exercised on a serving revision.',
   },
   {
     id: 'UE-DUES-DIRECT-PAYMENT',
@@ -1359,6 +1375,7 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
       'app/api/governed-matters/[id]/acts/route.ts',
       'app/api/investigations/route.ts',
       'app/api/governed-matters/report/route.ts',
+      'app/[locale]/dashboard/matters/page.tsx',
       'app/[locale]/dashboard/governance/matters/page.tsx',
       'components/governed-matters/matter-console.tsx',
       'lib/governed-matters/definitions.ts',
@@ -1396,6 +1413,8 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
       'lib/voting/eligibility-snapshot.ts',
       'lib/voting/decision-rule.ts',
       'lib/voting/external-vote-record.ts',
+      'app/[locale]/dashboard/voting/administration/page.tsx',
+      'components/voting/voting-administration.tsx',
     ],
     evidence: [
       'db/__tests__/member-rights-policy.postgres.test.ts — a recorded membership_category fact (platform 0122: regular, student, term, casual, workforce_adjusted) decides a right under the adopted policy; an unrecorded category is escalated; a value outside the domain is refused by storage',
@@ -1403,6 +1422,7 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
       'lib/voting/__tests__/decision-rule.test.ts — no rule presumes no majority, integer supermajority at and below threshold, base of eligible voters, quorum before threshold, adopted tie rule, acclamation only when adopted',
       'db/__tests__/member-rights-policy.postgres.test.ts — draft snapshot at a cut-off by bargaining unit under the policy adopted then (none adopted refuses), undecided members escalated, once per session, unit exclusion, member refused; external result only for an externally conducted session, once, never from the future, decided against the adopted two-thirds threshold (native, skipped without a database URL)',
       'app/api/__tests__/voting-session-results.route.test.ts — results carry a decision; no adopted rule reads no_adopted_rule',
+      'components/voting/__tests__/voting-administration.test.tsx — the officer screen prepares an external vote, draws and decides its voter list and records its certified counts, each read back (controlled HTTP, not served browser evidence)',
     ],
     targetWave: 9,
     notes:
@@ -1431,7 +1451,7 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     id: 'UE-MEMBERS-DIRECT-CREATE',
     title: 'Create a member record directly from the dashboard',
     state: 'NOT_IMPLEMENTED',
-    ownedBy: ['app/[locale]/dashboard/members/new/page.tsx', 'app/api/organization/members/route.ts'],
+    ownedBy: ['app/[locale]/dashboard/members/new/page.tsx'],
     evidence: [
       'app/api/organization/members/route.ts serves GET only; organizations/{id}/members needs an identity-provider user_id and only creates a pending membership, so no route fits the form that was there.',
       'app/[locale]/dashboard/__tests__/members-new-and-sharing-pages.test.tsx — the page shows a not-available notice, and the "Add member" buttons are gone from the members console.',
@@ -1948,10 +1968,12 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     ownedBy: [
       'apps/union-eyes/app/api/admin/representation-protocol/route.ts',
       'apps/union-eyes/lib/representation/protocol-service.ts',
+      'apps/union-eyes/components/admin/representation-protocol-console.tsx',
     ],
     evidence: [
       'lib/representation/protocol-service.ts — saveRepresentationProtocol, submitLegacyRepresentationProtocolForApproval, approveRepresentationProtocol and resetRepresentationProtocol each write persistAtomicAudit in the same transaction as the protocol change',
-      'lib/representation/protocol-service.ts approveRepresentationProtocol — SELF_APPROVAL_FORBIDDEN: a protocol is approved only by someone other than its author',
+      'lib/representation/protocol-service.ts approveRepresentationProtocol — SELF_APPROVAL_FORBIDDEN: a protocol is approved only by someone other than its author; an approval names the version that was read and is refused when a newer one replaced it',
+      'components/admin/__tests__/administrator-consoles.test.tsx — the author is not offered approval, the approver reads the proposed content and approves it by identity (controlled-port UI behaviour)',
       'lib/representation/__tests__/protocol-resolution.test.ts, lib/__tests__/representation-protocol.test.ts and app/api/__tests__/admin-representation-protocol.route.test.ts — resolution, separation of duties and route behaviour with mocked persistence',
     ],
     targetWave: 1,
@@ -1983,7 +2005,7 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     ],
     targetWave: 2,
     notes:
-      'Source preparation only, not REAL or acceptance evidence. OIDC sign-in requires a distinct tenant approval, exact current provider configuration/version, a pre-provisioned verified provider-subject binding, active membership and applicable MFA/group policy. The prepared session remains inactive until mandatory application audit commits; durable exact completion and current provider authority remain required after cookie publication and process restart. Provider configuration alone grants no access. SAML activation, just-in-time provisioning and SCIM remain unavailable and are refused. Genuine current-constructor/native races, served callback/browser and real Entra/provider sign-in qualification remain outstanding; no production capability or provider has been activated.',
+      'Source preparation only, not REAL or acceptance evidence. OIDC sign-in requires a distinct tenant approval, exact current provider configuration/version, a pre-provisioned verified provider-subject binding, active membership and applicable MFA/group policy. The prepared session remains inactive until mandatory application audit commits; durable exact completion and current provider authority remain required after cookie publication and process restart. Provider configuration alone grants no access. SAML activation and just-in-time provisioning remain unavailable and are refused. SCIM user provisioning is a separate token-authenticated service (app/api/scim/v2), off until an organization administrator issues a token; no run with a real identity provider is on file. Genuine current-constructor/native races, served callback/browser and real Entra/provider sign-in qualification remain outstanding; no production capability or provider has been activated.',
   },
   {
     id: 'UE-EXT-INTEGRATION-SYNC',
@@ -1997,6 +2019,43 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     targetWave: 2,
     notes:
       'Enabling an integration, setting a sync frequency or repointing an endpoint is recorded but starts and redirects nothing, because no synchronization runs from the configuration. A creation path was deliberately not added: it would store more configuration that nothing consumes. The synchronization worker and its provider qualification are the missing capability.',
+  },
+  {
+    id: 'UE-EQUITY-SELF-IDENTIFICATION-DISCLOSURE',
+    title: 'Equity self-identification with consent, and suppressed aggregate disclosure under a time-limited grant',
+    state: 'LIMITED',
+    ownedBy: [
+      'app/api/equity/self-identify/route.ts',
+      'app/api/equity/consent/route.ts',
+      'app/api/equity/monitoring/route.ts',
+      'app/api/equity/snapshots/route.ts',
+      'app/api/equity/disclosure-grants/route.ts',
+      'lib/equity/disclosure-authority.ts',
+      'lib/equity/equity-snapshot-projection.ts',
+      'components/equity/self-identification.tsx',
+      'components/equity/equity-monitoring.tsx',
+    ],
+    evidence: [
+      'db/__tests__/equity-self-identification.postgres.test.ts — native, as the runtime role: nothing is stored without consent, a record stays with its member and is erased on withdrawal, and only suppressed aggregates reach the holder of a live aggregate-only grant (skipped without a database URL)',
+      'lib/equity/__tests__/disclosure-authority.test.ts; lib/equity/__tests__/equity-snapshot-projection.test.ts — grant authority and small-cell suppression units',
+      'components/equity/__tests__/equity-screens.test.tsx — controlled-port UI behaviour in English and French, not served browser evidence',
+    ],
+    targetWave: 0,
+    notes:
+      'A grant is made and ended only under a governance_review mandate that an organization has adopted with equity:disclosure:grant; the default template does not include it, so a new organization has no one who can disclose until it adopts its own rule. ' +
+      'Groups smaller than the minimum cell size are withheld. Not staging-proven; no served HTTP or browser run on the exact candidate.',
+  },
+  {
+    id: 'UE-REP-TRIAGE-DESIGNATIONS',
+    title: 'Triage coordinators: expiring, revocable designation to see and assign the unassigned queue of cases or conversations',
+    state: 'LIMITED',
+    ownedBy: ['app/api/triage-designations/route.ts', 'lib/triage/designations.ts', 'components/admin/triage-console.tsx'],
+    evidence: [
+      'app/api/__tests__/triage-designations.route.test.ts — a designation is given only to someone who could be assigned in that scope (mocked ports)',
+      'components/admin/__tests__/administrator-consoles.test.tsx — designation, revocation, read-back and an unreadable list shown as a failure (controlled-port UI behaviour)',
+    ],
+    targetWave: 1,
+    notes: 'A designation lasts at most 90 days, is never implied by rank and opens only the unassigned queue of its scope. Not staging-proven; no served HTTP or browser run on the exact candidate.',
   },
   {
     id: 'UE-REP-MANDATE-RECUSAL-DELEGATION',
@@ -2095,6 +2154,7 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
       'lib/ai/retrieval-authorization.ts',
       'lib/ai/knowledge-source-governance.ts',
       'app/api/knowledge-base/[id]/revoke/route.ts',
+      'components/admin/knowledge-sources-console.tsx',
     ],
     evidence: [
       'db/__tests__/semantic-search.postgres.test.ts (source governance) — an unlicensed or revoked source is never retrieved, a match carries its licence and attribution, and a revocation takes effect on the next retrieval with its reason kept; app/api/__tests__/ai-ingest.route.test.ts — a document is indexed only when it names its licence, approved purpose and attribution',
@@ -2107,7 +2167,7 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     ],
     targetWave: 5,
     notes:
-      'Source governance (SRC-03): every retrieval admits only sources carrying a licence, an approved purpose and an attribution, never a revoked one; an organization administrator revokes a source (POST /api/knowledge-base/[id]/revoke) and the revocation is kept with its reason. Existing rows without a licence are not retrievable until one is recorded. ' +
+      'Source governance (SRC-03): every retrieval admits only sources carrying a licence, an approved purpose and an attribution, never a revoked one; an organization administrator revokes a source (POST /api/knowledge-base/[id]/revoke, from the knowledge sources page) and the revocation is kept with its reason; a source shared by a parent organization is shown and can be revoked only there. Existing rows without a licence are not retrievable until one is recorded. ' +
       'Works only where the deployment offers the pgvector extension, which is an operator decision: platform 0063 creates knowledge_base.embedding (vector(1536)) only on a server that offers it. ' +
       'Two paths write embeddings: the exit-interview indexer and the document ingest (POST /api/ai/ingest), which now requires a case/grievance or collective-agreement target, ' +
       'decided with the document write gates (kernel case read and evidence upload, or agreement administration authority) before the upload is parsed and again inside the write transaction, ' +
@@ -2271,15 +2331,16 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
   {
     id: 'UE-ACTION-CAMPAIGN-SEND',
     title: 'Sending and scheduling communication campaigns',
-    state: 'NOT_IMPLEMENTED',
+    state: 'LIMITED',
     ownedBy: ['app/api/communications/campaigns/[id]/schedule/route.ts', 'app/api/communications/campaigns/[id]/send-test/route.ts'],
     evidence: [
-      'schedule and send-test answer HTTP 501. The campaign sender (lib/services/messaging/campaign-service.ts) had no caller and was deleted, and no job reads a scheduled campaign: a campaign is a draft record and is never sent.',
+      'No campaign reaches its recipients. app/api/communications/campaigns/[id]/schedule/route.ts previews the audience (GET) and cancels a campaign (DELETE); its POST and PATCH answer 501 and queue nothing, because no job delivers a campaign (app/api/__tests__/campaign-schedule.route.test.ts). The campaign sender (lib/services/messaging/campaign-service.ts) had no caller and was deleted.',
+      'app/api/communications/campaigns/[id]/send-test/route.ts — sends one message to one address that the caller types.',
       'The campaign pages create and show drafts and say that sending is not available in this release (CapabilityUnavailable capability="UE-ACTION-CAMPAIGN-SEND").',
       'The create route does not accept scheduledAt or sendImmediately and the item route blocks them in a PATCH (lib/api/__tests__/f12-communications.contract.test.ts): a body that scheduled or sent a campaign would be stored and never honoured.',
     ],
     targetWave: 8,
-    notes: 'Sending needs recipients with recorded consent, an honoured unsubscribe and a delivery job; none exists. The one-click unsubscribe route (communications/unsubscribe/[recipientId]) is live and verifies a signed link, but nothing issues one.',
+    notes: 'LIMITED: audience preview, cancellation and a single test message; scheduling and sending are unavailable and say so. No screen calls the schedule route. Sending needs a delivery job and an honoured unsubscribe. The one-click unsubscribe route (communications/unsubscribe/[recipientId]) is live and verifies a signed link, but nothing issues one.',
   },
   {
     id: 'UE-ACTION-NOTIFICATION-DELIVERY-PREFERENCES',
@@ -2304,13 +2365,14 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
   {
     id: 'UE-HS-INSPECTION-SCHEDULING',
     title: 'Health & safety inspection scheduling',
-    state: 'NOT_IMPLEMENTED',
+    state: 'LIMITED',
     ownedBy: ['app/api/health-safety/inspections/route.ts'],
     evidence: [
-      'POST /api/health-safety/inspections is the generic crud-factory create for safety_inspections, open to an administrator; no screen schedules an inspection, and the "Schedule Inspection" control that had no handler was removed from the inspections page rather than left dead.',
+      'app/api/health-safety/inspections/route.ts — POST stores an inspection with its scheduled and due dates for an administrator and issues its number; GET lists the stored inspections. No screen schedules an inspection, and the "Schedule Inspection" control that had no handler was removed from the inspections page rather than left dead.',
       'components/health-safety/__tests__ — the inspections list and stats show what is stored and offer no scheduling.',
     ],
     targetWave: 8,
+    notes: 'LIMITED: an inspection can be scheduled through the API only, and nothing reminds the inspector. Not proven on a serving revision.',
   },
   {
     id: 'UE-HS-ATTACHMENTS',
@@ -2604,6 +2666,8 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
       'app/api/admin/ingest/manifests/route.ts',
       'app/api/admin/ingest/person-crosswalk/route.ts',
       'app/api/admin/ingest/documents/[documentId]/verify/route.ts',
+      'components/admin/import-intake.tsx',
+      'components/admin/member-import.tsx',
       'lib/ingestion/source-manifest.ts',
       'lib/ingestion/person-identity.ts',
       'lib/ingestion/document-evidence.ts',
@@ -2615,7 +2679,7 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     ],
     targetWave: 0,
     notes:
-      'Administrator HTTP surfaces only. A verified digest alone is not available content. Imports link people only through governed identity, never by name. ' +
+      'Administrators declare a manifest, match people and import files and members from the migrations page (components/admin/__tests__/import-controls.test.tsx, administrator-consoles.test.tsx: controlled-port UI behaviour). Digest verification of an imported document has no control of its own there: the governed document version upload verifies and admits it. A verified digest alone is not available content. Imports link people only through governed identity, never by name. ' +
       'A representative is current only on a governed instrument held in the importing organization today (platform 0127): a kernel-approved, in-term steward appointment or a live executive-office mandate, named on the resolution row and re-checked by the storage guard; a steward title, an ended appointment or another organization\'s appointment is held as NOT_A_REPRESENTATIVE. ' +
       'Historical migration of real customer data is not performed. Not staging-proven; no served HTTP or browser run on the exact candidate.',
   },
@@ -2640,7 +2704,7 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     ],
     targetWave: 0,
     notes:
-      'Administrator HTTP surfaces only; no reviewer user interface. The retained source of a held record is encrypted by the platform PII encryption service (lib/encryption; Key Vault-wrapped data keys required in deployed runtimes), ' +
+      'Reviewers other than the importer decide held records, resume, replay, reverse and expire retained sources from a batch page (components/admin/import-review.tsx, import-operation.tsx; components/admin/__tests__/import-controls.test.tsx, controlled-port UI behaviour, not served browser evidence). The retained source of a held record is encrypted by the platform PII encryption service (lib/encryption; Key Vault-wrapped data keys required in deployed runtimes), ' +
       'tenant-scoped under FORCE RLS, decrypted only for the audited item read and for replay, and checked against its fingerprint. Retention (platform 0126): once an item has been resolved for 180 days an administrator may expire its source (POST /api/admin/ingest/batches/[id]/retention); the ciphertext becomes a marker, fingerprint, decision and receipt remain, the storage guard enforces the period and refuses a backdated resolution. No automatic schedule, legal hold or key-level crypto-shredding. ' +
       'An import, replay or reversal never moves a case status without the acting user\'s own case authority (case-domain guard): such re-imports are held for review, and a reversal batch fails verification until the case\'s authorized handler withdraws each case it could not. ' +
       'Historical migration of real customer data is not performed. Not staging-proven; no served HTTP or browser run on the exact candidate.',
@@ -2709,12 +2773,13 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
       'components/health-safety/HealthSafetyWorkflowEntry.tsx',
       'components/health-safety/IntakeFollowupQueue.tsx',
       'components/health-safety/CaseCommitteeContextPanel.tsx',
+      'components/health-safety/incident-record.tsx',
     ],
     evidence: [
       'lib/health-safety/workflows.pglite.test.ts; lib/health-safety/incident-product.pglite.test.ts — actual services, canonical auth, forced RLS and audit with PGlite transport, not served HTTP',
       'db/__tests__/health-safety-workflows.postgres.test.ts — receipt-only member report, anonymous linking refused, designated representative with current case authority for clinical handling, on a disposable native PostgreSQL (skipped without a database URL)',
       'app/api/__tests__/health-safety-incident-anonymity.pglite.test.ts; app/api/__tests__/health-safety-close-transition.route.test.ts; app/api/__tests__/health-safety-incidents-trends-tenant.route.test.ts; app/api/health-safety/__tests__/hazards-incidents-submission.integration.test.ts — anonymity, close transition, tenant-bound trends, and 501 refusal when the canonical incident programme is absent',
-      'components/health-safety/__tests__/workflow-entry-queue.test.tsx — controlled-port UI behaviour, not served browser evidence',
+      'components/health-safety/__tests__/workflow-entry-queue.test.tsx; components/health-safety/__tests__/incident-record.test.tsx — controlled-port UI behaviour (a case handler opens, corrects and closes an incident linked to their case), not served browser evidence',
     ],
     targetWave: 0,
     notes:

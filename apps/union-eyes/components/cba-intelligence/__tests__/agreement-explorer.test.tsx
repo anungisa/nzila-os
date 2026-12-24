@@ -5,9 +5,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 
 const intl = vi.hoisted(() => ({ locale: 'en-CA' }));
-vi.mock('next-intl', () => ({
+vi.mock('next-intl', async () => ({
   useLocale: () => intl.locale,
-  useTranslations: () => (key: string, values?: Record<string, unknown>) => (values ? `${key} ${JSON.stringify(values)}` : key),
+  useTranslations: (await import('@/tests/support/catalog-next-intl')).withCodeLabels(() => (key: string, values?: Record<string, unknown>) => (values ? `${key} ${JSON.stringify(values)}` : key)),
 }));
 
 import { AgreementExplorer } from '../agreement-explorer';

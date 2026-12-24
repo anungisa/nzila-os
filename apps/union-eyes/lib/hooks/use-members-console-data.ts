@@ -11,7 +11,8 @@
  * response resolving after a newer scope change has already superseded it.
  */
 import { useState, useEffect, useCallback, useRef } from "react";
-import { ApiShapeError, isRecord, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
+import { useLocale, useTranslations } from "next-intl";
+import { ApiShapeError, failureDetail, failureLanguage, isRecord, readApiFailure } from "@/lib/client/api-envelope";
 
 export interface MembersConsoleOrganization {
   id: string;
@@ -53,6 +54,8 @@ export function useMembersConsoleData(
   organizations: MembersConsoleOrganization[],
   isLoadingOrgs: boolean,
 ): MembersConsoleData {
+  const tx = useTranslations('screens.membersConsole');
+  const language = failureLanguage(useLocale());
   const [stats, setStats] = useState<MembersConsoleMemberStats | null>(null);
   const [isLoadingStats, setIsLoadingStats] = useState(true);
   const [statsError, setStatsError] = useState<string | null>(null);
@@ -82,11 +85,11 @@ export function useMembersConsoleData(
       setStats(data as unknown as MembersConsoleMemberStats);
     } catch (error) {
       if (statsRequestRef.current !== requestId) return;
-      setStatsError(`Member statistics could not be loaded. ${userFailureText(error, '', 'en')}`.trim());
+      setStatsError([tx('statsNotLoaded'), failureDetail(error, language)].filter(Boolean).join(' '));
     } finally {
       if (statsRequestRef.current === requestId) setIsLoadingStats(false);
     }
-  }, [selectedOrg]);
+  }, [selectedOrg, tx, language]);
 
   const fetchMembers = useCallback(async () => {
     const requestId = ++membersRequestRef.current;
@@ -117,11 +120,11 @@ export function useMembersConsoleData(
         if (membersRequestRef.current !== requestId) return; // superseded
         setMembers(allMembers);
         if (failedOrgs.length > 0) {
-          setMembersError(`Members could not be loaded for: ${failedOrgs.join(', ')}.`);
+          setMembersError(tx('membersNotLoadedFor', { organizations: failedOrgs.join(', ') }));
         }
       } catch (error) {
         if (membersRequestRef.current !== requestId) return;
-        setMembersError(`Members could not be loaded. ${userFailureText(error, '', 'en')}`.trim());
+        setMembersError([tx('membersNotLoaded'), failureDetail(error, language)].filter(Boolean).join(' '));
       } finally {
         if (membersRequestRef.current === requestId) setIsLoadingMembers(false);
       }
@@ -136,12 +139,12 @@ export function useMembersConsoleData(
         setMembers(data.data as MembersConsoleMember[]);
       } catch (error) {
         if (membersRequestRef.current !== requestId) return;
-        setMembersError(`Members could not be loaded. ${userFailureText(error, '', 'en')}`.trim());
+        setMembersError([tx('membersNotLoaded'), failureDetail(error, language)].filter(Boolean).join(' '));
       } finally {
         if (membersRequestRef.current === requestId) setIsLoadingMembers(false);
       }
     }
-  }, [selectedOrg, organizations]);
+  }, [selectedOrg, organizations, tx, language]);
 
   useEffect(() => {
     fetchStats();

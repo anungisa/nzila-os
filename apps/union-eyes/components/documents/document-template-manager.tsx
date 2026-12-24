@@ -223,7 +223,7 @@ export function DocumentTemplateManager({
           <div className="flex gap-4">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <Input
+              <Input aria-label={tx('searchTemplates')}
                 placeholder={tx('searchTemplates')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -376,16 +376,16 @@ function TemplateCard({
         <div className="flex gap-2 pt-2">
           <Button size="sm" onClick={onUse} className="flex-1">
             <Copy className="h-3 w-3 mr-1" />{tx('use')}</Button>
-          <Button size="sm" variant="outline" onClick={onPreview}>
+          <Button size="sm" variant="outline" aria-label={tx('previewNamed', { name: template.name })} onClick={onPreview}>
             <Eye className="h-3 w-3" />
           </Button>
           {onEdit && (
-            <Button size="sm" variant="outline" onClick={onEdit}>
+            <Button size="sm" variant="outline" aria-label={tx('editNamed', { name: template.name })} onClick={onEdit}>
               <Edit className="h-3 w-3" />
             </Button>
           )}
           {onDelete && (
-            <Button size="sm" variant="outline" onClick={onDelete}>
+            <Button size="sm" variant="outline" aria-label={tx('deleteNamed', { name: template.name })} onClick={onDelete}>
               <Trash2 className="h-3 w-3" />
             </Button>
           )}

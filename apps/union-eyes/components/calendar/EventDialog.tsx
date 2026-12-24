@@ -42,6 +42,7 @@ import {
   type CalendarEventDetail,
   type EventFormData,
 } from '@/lib/calendar/event-form';
+import { failureLanguage, userFailureText } from '@/lib/client/api-envelope';
 
 const COPY = {
   en: {
@@ -115,7 +116,8 @@ interface EventDialogFormProps {
 
 function EventDialogForm({ event, initialDate, onSave, onDelete, onClose }: EventDialogFormProps) {
   const tx = useTranslations('screens.eventDialog');
-  const copy = useLocale().toLowerCase().startsWith('fr') ? COPY.fr : COPY.en;
+  const locale = useLocale();
+  const copy = locale.toLowerCase().startsWith('fr') ? COPY.fr : COPY.en;
   const [formData, setFormData] = useState<EventFormData>(() => {
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     return event ? formFromEvent(event, timezone) : blankEventForm(timezone, initialDate);
@@ -126,7 +128,7 @@ function EventDialogForm({ event, initialDate, onSave, onDelete, onClose }: Even
 
   const messageOf = (failure: unknown, fallback: string): string => {
     if (failure instanceof EventFormError) return copy.problems[failure.problem];
-    return failure instanceof Error && failure.message ? failure.message : fallback;
+    return userFailureText(failure, fallback, failureLanguage(locale));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

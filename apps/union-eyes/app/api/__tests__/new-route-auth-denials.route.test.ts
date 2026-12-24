@@ -140,8 +140,8 @@ describe('actual mutation routes refuse absent canonical authority', () => {
 describe('institution-exit factory transport denial through actual HTTP exports', () => {
   it.each(mutations.filter(row => row.path.startsWith('institution-exit/')))('$method $path refuses cross-site input before its service transaction', async row => {
     ports.identity.mockResolvedValue({ id: 'canonical-person', organizationId: org, role: 'president' })
-    // Allow the ordinary outer framework scope; a second service scope is forbidden by this request.
-    ports.transaction.mockImplementation(async (_scope: unknown, work: () => unknown) => work())
+    // Allow the ordinary outer framework scope, in which the caller's office standing is read; a second service scope is forbidden by this request.
+    ports.transaction.mockImplementation(async (_scope: unknown, work: (tx: unknown) => unknown) => work({ execute: async () => [{ suspended: false }] }))
     const response = await (await row.load())(request(row, { origin: 'https://foreign.example' }), parameters())
     expect(response.status).toBe(403)
     expect(ports.transaction).toHaveBeenCalledOnce()

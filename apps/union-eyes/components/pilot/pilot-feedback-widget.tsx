@@ -225,7 +225,7 @@ export default function PilotFeedbackWidget({ forceShow }: PilotFeedbackWidgetPr
 
                 {/* Text input (optional) */}
                 {rating > 0 && (
-                  <Textarea
+                  <Textarea aria-label={t("detailsPlaceholder")}
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
                     placeholder={t("detailsPlaceholder")}

@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Users, FileText, TrendingUp, AlertCircle, Loader2, Building2, Activity } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logger } from "@/lib/logger";
-import { isRecord, readApiError } from "@/lib/client/api-envelope";
+import { isRecord, failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 import { ApiShapeError, asRecord, countOrNull, optionalString, requiredCount, requiredString } from "@/lib/client/row-fields";
 
 interface OrganizationAnalytics {
@@ -81,7 +81,7 @@ function toAnalytics(body: unknown): OrganizationAnalytics {
 
 async function loadAnalytics(organizationId: string): Promise<OrganizationAnalytics> {
   const response = await fetch(`/api/organizations/${encodeURIComponent(organizationId)}/analytics`);
-  if (!response.ok) throw new Error(await readApiError(response, `The analytics could not be loaded (HTTP ${response.status}).`));
+  if (!response.ok) throw await readApiFailure(response);
   return toAnalytics(await response.json());
 }
 
@@ -122,13 +122,13 @@ export function OrganizationAnalytics({
       },
       (failure: unknown) => {
         logger.error("Failed to load the organization analytics", failure);
-        if (!cancelled) setLoaded({ key, state: { status: "failed", message: failure instanceof Error ? failure.message : tx('theAnalyticsCouldNotBe') } });
+        if (!cancelled) setLoaded({ key, state: { status: "failed", message: userFailureText(failure, tx('theAnalyticsCouldNotBe'), failureLanguage(uiLocale))} });
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [organizationId, key, tx]);
+  }, [organizationId, key, tx, uiLocale]);
 
   useEffect(() => load(), [load]);
 

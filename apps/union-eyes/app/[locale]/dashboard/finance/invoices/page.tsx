@@ -7,6 +7,7 @@
 export const dynamic = 'force-dynamic';
 
 import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Card } from '@/components/ui/card';
@@ -23,7 +24,7 @@ import {
 } from '@/components/ui/table';
 import { FileText, AlertCircle } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
-import { ApiShapeError, isRecord, readApiError } from '@/lib/client/api-envelope';
+import { ApiShapeError, isRecord, failureLanguage, readApiFailure, userFailureText } from '@/lib/client/api-envelope';
 import { formatDay } from '@/lib/client/day';
 
 interface Invoice {
@@ -53,7 +54,7 @@ export default function InvoicesPage() {
   const readPage = useCallback(
     async (offset: number): Promise<Invoice[]> => {
       const res = await fetch(`/api/finance/invoices?limit=${PAGE_SIZE}&offset=${offset}`);
-      if (!res.ok) throw new Error(await readApiError(res, t('errors.failedLoad')));
+      if (!res.ok) throw await readApiFailure(res, t('errors.failedLoad'));
       const body: unknown = await res.json();
       if (!isRecord(body) || !Array.isArray(body.data)) throw new ApiShapeError('no invoice list');
       return body.data as Invoice[];
@@ -71,11 +72,11 @@ export default function InvoicesPage() {
     } catch (err) {
       setInvoices([]);
       setHasMore(false);
-      setError(err instanceof Error ? err.message : t('errors.generic'));
+      setError(userFailureText(err, t('errors.failedLoad'), failureLanguage(locale)));
     } finally {
       setLoading(false);
     }
-  }, [readPage, t]);
+  }, [readPage, t, locale]);
 
   const loadMore = async () => {
     setLoadingMore(true);
@@ -84,7 +85,7 @@ export default function InvoicesPage() {
       setInvoices((current) => [...current, ...page]);
       setHasMore(page.length === PAGE_SIZE);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('errors.generic'));
+      setError(userFailureText(err, t('errors.failedLoad'), failureLanguage(locale)));
     } finally {
       setLoadingMore(false);
     }
@@ -165,7 +166,9 @@ export default function InvoicesPage() {
                   className="cursor-pointer hover:bg-muted/50"
                   onClick={() => router.push(`/${locale}/dashboard/finance/invoices/${inv.id}`)}
                 >
-                  <TableCell className="font-medium">{inv.invoiceNumber}</TableCell>
+                  <TableCell className="font-medium">
+                    <Link href={`/${locale}/dashboard/finance/invoices/${inv.id}`} className="hover:underline" onClick={(event) => event.stopPropagation()}>{inv.invoiceNumber}</Link>
+                  </TableCell>
                   <TableCell>{formatCurrency(Number(inv.totalAmount))}</TableCell>
                   <TableCell>{formatCurrency(Number(inv.amountPaid))}</TableCell>
                   <TableCell>{formatCurrency(Number(inv.totalAmount) - Number(inv.amountPaid))}</TableCell>

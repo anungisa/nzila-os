@@ -24,7 +24,7 @@ import {
 } from '@/components/ui/table';
 import { BarChart3, Play, AlertCircle } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
-import { ApiShapeError, envelopeData, isRecord, readApiError } from '@/lib/client/api-envelope';
+import { ApiShapeError, envelopeData, isRecord, failureLanguage, readApiFailure, userFailureText } from '@/lib/client/api-envelope';
 
 // The allocation_rules columns GET /api/finance/allocation sends: { success, data: [rule, ...], timestamp }.
 interface AllocationRule {
@@ -74,17 +74,17 @@ export default function AllocationPage() {
     setRulesError(null);
     try {
       const res = await fetch('/api/finance/allocation');
-      if (!res.ok) throw new Error(await readApiError(res, t('errors.failedToLoadRules')));
+      if (!res.ok) throw await readApiFailure(res, t('errors.failedToLoadRules'));
       const body: unknown = await res.json();
       if (!isRecord(body) || !Array.isArray(body.data)) throw new ApiShapeError('no rule list');
       setRules(body.data as AllocationRule[]);
     } catch (err) {
       setRules([]);
-      setRulesError(err instanceof Error ? err.message : t('errors.generic'));
+      setRulesError(userFailureText(err, t('errors.failedToLoadRules'), failureLanguage(uiLocale)));
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [t, uiLocale]);
 
   useEffect(() => {
     fetchRules();
@@ -104,10 +104,10 @@ export default function AllocationPage() {
           localBasisData: [],
         }),
       });
-      if (!res.ok) throw new Error(await readApiError(res, t('errors.simulationFailed')));
+      if (!res.ok) throw await readApiFailure(res, t('errors.simulationFailed'));
       setSimResult(readSimulation(await res.json()));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('errors.simulationError'));
+      setError(userFailureText(err, t('errors.simulationFailed'), failureLanguage(uiLocale)));
     } finally {
       setSimRunning(false);
     }

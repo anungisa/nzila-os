@@ -49,6 +49,8 @@ function versionValue(v: InstrumentVersionView): RepresentationProtocol {
   };
 }
 
+const withoutApproval = ({ approval: _provenance, ...content }: RepresentationProtocol) => content;
+
 async function readProtocolHistory(organizationId: string): Promise<InstrumentHistory> {
   return readInstrumentHistory(drizzleExecutor(db as unknown as RLSTx), { organizationId, ...INSTRUMENT });
 }
@@ -100,7 +102,8 @@ export async function resolveRepresentationProtocol(
 
 export interface ProtocolVersionSummary {
   current: { versionId: string; version: number; approvedBy: string | null; approvedAt: string | null } | null;
-  pending: { versionId: string; version: number; configuredBy: string; configuredAt: string }[];
+  /** Each with its content: an approver reads what they approve. */
+  pending: { versionId: string; version: number; configuredBy: string; configuredAt: string; protocol: Omit<RepresentationProtocol, "approval"> }[];
   versions: number;
 }
 
@@ -109,7 +112,7 @@ export async function representationProtocolVersions(organizationId: string): Pr
   const h = await readProtocolHistory(organizationId);
   return {
     current: h.current ? { versionId: h.current.id, version: h.current.version, approvedBy: h.current.approvedBy, approvedAt: h.current.approvedAt } : null,
-    pending: h.pending.map((v) => ({ versionId: v.id, version: v.version, configuredBy: v.authoredBy, configuredAt: v.authoredAt })),
+    pending: h.pending.map((v) => ({ versionId: v.id, version: v.version, configuredBy: v.authoredBy, configuredAt: v.authoredAt, protocol: withoutApproval(versionValue(v)) })),
     versions: h.versions.length,
   };
 }
@@ -212,11 +215,16 @@ export async function submitLegacyRepresentationProtocolForApproval(
 export async function approveRepresentationProtocol(
   organizationId: string,
   approverId: string,
+  /** The version the approver read. A newer save makes it stale, and nothing is approved. */
+  expectedVersionId?: string,
 ): Promise<ProtocolApprovalResult> {
   // The stored value is locked while it is judged, so what is approved is exactly what the approver's decision was
   // made against; a save that lands in between waits and is then judged on its own.
   const history = await readProtocolHistory(organizationId);
   const pending = history.pending[history.pending.length - 1];
+  if (expectedVersionId && pending?.id !== expectedVersionId) {
+    return { ok: false, code: "NOT_PENDING", message: "This protocol version is no longer awaiting approval." };
+  }
   if (pending) {
     try {
       return await withRLSContext({ organizationId }, async (tx): Promise<ProtocolApprovalResult> => {

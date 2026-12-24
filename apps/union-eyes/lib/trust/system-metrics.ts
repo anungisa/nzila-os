@@ -114,6 +114,7 @@ export async function getImmutabilityMetrics(organizationId: string): Promise<Im
         rows.length === 0
           ? 'None of the history tables exists to be verified'
           : `${tablesProtected.length} of ${rows.length} history tables have enabled triggers that refuse both updates and deletes`,
+      reading: rows.length === 0 ? { key: 'noHistoryTables' } : { key: 'historyTables', values: { protected: tablesProtected.length, total: rows.length } },
       triggersActive,
       tablesProtected,
       // Nothing records a refused modification, so there is no figure to report.
@@ -127,6 +128,7 @@ export async function getImmutabilityMetrics(organizationId: string): Promise<Im
       verification: false,
       lastCheck: new Date(),
       description: 'Unable to verify immutability status',
+      reading: { key: 'immutabilityUnverified' },
       triggersActive: false,
       tablesProtected: [],
       violationAttempts: null,
@@ -172,6 +174,7 @@ export async function getRLSMetrics(organizationId: string): Promise<RLSMetric> 
         verification: false,
         lastCheck: lastPolicyCheck,
         description: 'No table with an organization column was found to measure',
+        reading: { key: 'noOrganizationTables' },
         policiesActive,
         orgIsolation: 'Unknown',
         lastPolicyCheck,
@@ -185,6 +188,7 @@ export async function getRLSMetrics(organizationId: string): Promise<RLSMetric> 
       verification: everyTableProtected,
       lastCheck: lastPolicyCheck,
       description: `${tablesProtected.length} of ${tenantTables.length} tables that carry an organization column enforce row-level security`,
+      reading: { key: 'isolation', values: { protected: tablesProtected.length, total: tenantTables.length } },
       policiesActive,
       // Rounded down: a share below 100% is never shown as 100%.
       orgIsolation: `${Math.floor((tablesProtected.length / tenantTables.length) * 100)}%`,
@@ -198,6 +202,7 @@ export async function getRLSMetrics(organizationId: string): Promise<RLSMetric> 
       verification: false,
       lastCheck: new Date(),
       description: 'Unable to verify RLS status',
+      reading: { key: 'isolationUnverified' },
       policiesActive: 0,
       orgIsolation: 'Unknown',
       lastPolicyCheck: new Date(),
@@ -223,6 +228,7 @@ export async function getFSMMetrics(): Promise<FSMMetric> {
       lastCheck: new Date(),
       description:
         'FSM enforcement metrics source is not configured. Compliance and blocked-transition counts are not measured.',
+      reading: { key: 'transitionsNotMeasured' },
       invalidTransitionsBlocked: 0,
       complianceRate: 0,
       lastValidation: new Date(),
@@ -234,6 +240,7 @@ export async function getFSMMetrics(): Promise<FSMMetric> {
       verification: false,
       lastCheck: new Date(),
       description: 'Unable to verify FSM status',
+      reading: { key: 'transitionsUnverified' },
       invalidTransitionsBlocked: 0,
       complianceRate: 0,
       lastValidation: new Date(),
@@ -254,6 +261,7 @@ export async function getGovernanceMetrics(): Promise<GovernanceMetric> {
       verification: goldenShareStatus.exists,
       lastCheck: new Date(),
       description: 'Democratic oversight with Class B voting rights',
+      reading: { key: 'governance' },
       goldenShareActive: goldenShareStatus.exists,
       goldenShareHolder: goldenShareStatus.holder || 'None',
       lastElectionDate: goldenShareStatus.lastElection,
@@ -267,6 +275,7 @@ export async function getGovernanceMetrics(): Promise<GovernanceMetric> {
       verification: false,
       lastCheck: new Date(),
       description: 'Unable to verify governance status',
+      reading: { key: 'governanceUnverified' },
       goldenShareActive: false,
       goldenShareHolder: 'Unknown',
       reservedMattersProtection: 'inactive',
@@ -297,6 +306,7 @@ export async function getAuditLogMetrics(organizationId: string): Promise<AuditL
       verification: true,
       lastCheck: new Date(),
       description: 'Audit events from the last 30 days that you are permitted to see. Restricted events are not counted here.',
+      reading: { key: 'auditEvents' },
       eventsLogged,
       retentionPolicy: '7 years',
     };
@@ -307,6 +317,7 @@ export async function getAuditLogMetrics(organizationId: string): Promise<AuditL
       verification: false,
       lastCheck: new Date(),
       description: 'Unable to verify audit log status',
+      reading: { key: 'auditUnverified' },
       eventsLogged: 0,
       retentionPolicy: '7 years',
     };

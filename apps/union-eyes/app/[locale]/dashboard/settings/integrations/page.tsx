@@ -32,6 +32,9 @@ import {
 import { isUuid } from '@/lib/page-data/uuid';
 import { loadIntegrationSettings, type IntegrationConfig, type DomainStats } from '@/lib/dashboard-reads/integrations';
 import { getTranslations } from 'next-intl/server';
+import { titled } from '@/lib/page-title';
+
+export const generateMetadata = titled('integrationSettings');
 
 // ── Types ──────────────────────────────────────────────────────────────────
 

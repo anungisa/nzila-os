@@ -31,7 +31,7 @@ export function OrganizationalContinuityNote({
   return (
     <aside
       role="note"
-      aria-label={`${surface} organizational posture`}
+      aria-label={surface}
       className="border-y border-slate-200 bg-slate-50/70"
     >
       <div className="mx-auto flex max-w-5xl items-start gap-4 px-6 py-5">

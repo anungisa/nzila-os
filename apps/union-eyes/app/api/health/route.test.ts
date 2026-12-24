@@ -100,3 +100,56 @@ describe('health route: catalog admission reuse', () => {
     expect(evaluate).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('health route: HTTP status', () => {
+  const execute = vi.fn()
+  const evaluate = vi.fn()
+  const catalog = (ok: boolean) => ({ ok, applicationReady: false, environment: 'test', source: 'test', violations: ok ? [] : ['drift'] })
+  const probe = async () => {
+    const { GET } = await import('./route')
+    const response = await GET()
+    const body = (await response.json()) as { ok: boolean; checks: Record<string, { status: string }> }
+    return { status: response.status, ok: body.ok, checks: body.checks }
+  }
+
+  beforeEach(() => {
+    vi.resetModules()
+    vi.stubEnv('AUTH_SECRET', 'health-route-test-secret-value-32-characters')
+    for (const key of KEYS) vi.stubEnv(key, '')
+    execute.mockReset().mockResolvedValue([])
+    evaluate.mockReset().mockResolvedValue(catalog(true))
+    vi.doMock('@nzila/db', () => ({ db: { execute } }))
+    vi.doMock('@/lib/operations/catalog-admission', () => ({
+      CATALOG_ADMISSION_PUBLIC_ERROR: 'catalog authority admission failed',
+      evaluateCatalogAdmission: evaluate,
+    }))
+  })
+  afterEach(() => {
+    vi.doUnmock('@nzila/db')
+    vi.doUnmock('@/lib/operations/catalog-admission')
+    vi.unstubAllEnvs()
+  })
+
+  it('answers 200 when only Redis is degraded', async () => {
+    const result = await probe()
+    expect(result.checks.redis?.status).toBe('degraded')
+    expect(result.checks.database?.status).toBe('ok')
+    expect(result.checks.catalogAuthority?.status).toBe('ok')
+    expect(result).toMatchObject({ status: 200, ok: true })
+  })
+
+  it('answers 503 when the database does not answer', async () => {
+    execute.mockRejectedValue(new Error('connection refused'))
+    const result = await probe()
+    expect(result.checks.database?.status).toBe('fail')
+    expect(result).toMatchObject({ status: 503, ok: false })
+  })
+
+  it('answers 503 when the catalog admission is refused', async () => {
+    evaluate.mockResolvedValue(catalog(false))
+    const result = await probe()
+    expect(result.checks.database?.status).toBe('ok')
+    expect(result.checks.catalogAuthority?.status).toBe('fail')
+    expect(result).toMatchObject({ status: 503, ok: false })
+  })
+})

@@ -24,6 +24,9 @@ import { getUserRole, requireUser } from '@/lib/api-auth-guard';
 import { canManageOrganizationSettings } from '@/lib/auth/org-settings-access';
 import { movementTrendCategoryLabel } from '@/lib/movement-insights/category-labels';
 import { readOrganizationConsent } from '@/lib/movement-insights/consent-read';
+import { titled } from '@/lib/page-title';
+
+export const generateMetadata = titled('dataSharing');
 
 const GRANT_CAPABILITY = 'UE-MOVEMENT-INSIGHTS-CONSENT-GRANT';
 const REVOKE_CAPABILITY = 'UE-MOVEMENT-INSIGHTS-CONSENT-REVOCATION';

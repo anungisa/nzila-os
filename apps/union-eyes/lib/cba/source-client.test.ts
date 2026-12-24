@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   attachAndReadAgreementSource,
+  changeSourceDiscrepancy,
   uploadAgreementDocument,
   retryAgreementDocumentUpload,
   type PendingAgreementUpload,
@@ -35,8 +36,9 @@ const response = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const view = (over: Record<string, unknown> = {}) => ({
   success: true,
-  data: { data: { agreementId: CBA, agreementVersion: 2, source, ...over } },
+  data: { data: { agreementId: CBA, agreementVersion: 2, source, discrepancy: null, ...over } },
 })
+const attached = { success: true, data: { data: { agreementId: CBA, agreementVersion: 2, source, replay: false } } }
 beforeEach(() => {
   fetchMock.mockReset()
   vi.stubGlobal('fetch', fetchMock)
@@ -97,7 +99,7 @@ describe('canonical agreement source client', () => {
       expect(repository).not.toHaveProperty(field)
   })
   it('requires independent readback after source publication', async () => {
-    fetchMock.mockResolvedValueOnce(response(view())).mockResolvedValueOnce(response(view()))
+    fetchMock.mockResolvedValueOnce(response(attached)).mockResolvedValueOnce(response(view()))
     expect(
       (await attachAndReadAgreementSource(pending, new AbortController().signal, 'failed')).source,
     ).toEqual(source)
@@ -113,7 +115,7 @@ describe('canonical agreement source client', () => {
   })
   it('does not report success when publication readback names a different version or content', async () => {
     fetchMock
-      .mockResolvedValueOnce(response(view()))
+      .mockResolvedValueOnce(response(attached))
       .mockResolvedValueOnce(
         response(
           view({ source: { ...source, versionId: 'eeeeeeee-0000-4000-8000-000000000001' } }),
@@ -128,7 +130,7 @@ describe('canonical agreement source client', () => {
     await expect(
       attachAndReadAgreementSource(pending, new AbortController().signal, 'failed'),
     ).rejects.toMatchObject({ status: 503 })
-    fetchMock.mockResolvedValueOnce(response(view())).mockResolvedValueOnce(response(view()))
+    fetchMock.mockResolvedValueOnce(response(attached)).mockResolvedValueOnce(response(view()))
     expect(
       (await attachAndReadAgreementSource(pending, new AbortController().signal, 'failed'))
         .agreementVersion,
@@ -263,4 +265,22 @@ it('a known accepted agreement version retries only its independent readback, no
   expect(fetchMock).toHaveBeenCalledTimes(1)
   expect(fetchMock.mock.calls[0][0]).toBe(`/api/documents/repository/${DOC}`)
   expect(fetchMock.mock.calls[0][1].method).toBeUndefined()
+})
+
+describe('source discrepancy client', () => {
+  const discrepancy = { state: 'open', description: 'Table 4 lost a column', recordedBy: 'a', recordedAt: '2026-12-01T15:00:00Z', resolution: null, resolvedBy: null, resolvedAt: null }
+  const action = { action: 'record_discrepancy', expectedCbaVersion: 2, description: 'Table 4 lost a column' } as const
+  const written = { success: true, data: { data: { agreementId: CBA, agreementVersion: 3, discrepancy } } }
+  it('confirms a recorded difference from an independent read, never from the write answer alone', async () => {
+    fetchMock.mockResolvedValueOnce(response(written)).mockResolvedValueOnce(response(view({ agreementVersion: 3, discrepancy })))
+    await expect(changeSourceDiscrepancy(CBA, action, new AbortController().signal, 'failed')).resolves.toMatchObject({ agreementVersion: 3, discrepancy: { state: 'open' } })
+    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ method: 'PATCH', body: JSON.stringify(action) })
+    fetchMock.mockResolvedValueOnce(response(written)).mockResolvedValueOnce(response(view()))
+    await expect(changeSourceDiscrepancy(CBA, action, new AbortController().signal, 'failed')).rejects.toThrow('failed')
+  })
+  it('refuses a read that does not say whether a difference is open', async () => {
+    const { discrepancy: _omitted, ...silent } = view().data.data
+    fetchMock.mockResolvedValueOnce(response(written)).mockResolvedValueOnce(response({ success: true, data: { data: silent } }))
+    await expect(changeSourceDiscrepancy(CBA, action, new AbortController().signal, 'failed')).rejects.toThrow('failed')
+  })
 })

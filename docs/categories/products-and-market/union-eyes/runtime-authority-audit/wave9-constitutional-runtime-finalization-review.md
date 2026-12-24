@@ -1,5 +1,10 @@
 # Wave 9 — Constitutional Runtime Finalization, Sovereignty Bilingualization & Operational Choreography Completion
 
+> **Status note (2026-12-24).** This page is a dated record. Its verdicts are not the current position of Union Eyes. The gate
+> `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO`: see [the programme page](../../../../union-eyes/README.md). Do not quote a GO, READY or production
+> verdict from this page as current.
+
+
 **Wave intent.** Close the Wave 8 deferred sovereignty bilingual lift so that the amber sovereignty band on every gated dashboard layout speaks both official languages of record at runtime, and finalize the constitutional runtime substrate. After Wave 9, neither the procurement-grade register (Wave 8) nor the sovereignty-posture register (Wave 9) has any English-only literal in the live runtime of the six gated surfaces.
 
 > Hard rule honoured throughout this wave: **real constitutional refinement, not documentation-only governance.** Every assertion below is backed by a runtime change in `apps/union-eyes/`.

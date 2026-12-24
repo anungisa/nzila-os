@@ -30,16 +30,27 @@ This plan prepares a preserving transition. It does not apply one.
 | Workflow that deploys | `.github/workflows/ue-v2-staging-deploy.yml` | App `nzila-ue-v2-staging-app`, group `nzila-canada-staging-rg`. What-if refuses deletes. Traffic starts at zero. Promotion is a separate step. |
 | Forward upgrade and rollback | `.github/workflows/ue-v2-staging-forward-upgrade.yml`, `.github/workflows/ue-v2-staging-rollback-rehearsal.yml` | The execution path for S2.02. Not launched by S2.00. |
 
-## Serving identity is CONFLICTED_HISTORICAL
+## Serving identity: observed at the application layer, preimage still open
 
-S2.00 made no Azure call. Fresh observation is `UNEXECUTED`.
+The filed preimage of 2026-11-28 records what staging served: [`ACCEPTANCE_REVIEW.md`](evidence/s2.02-private-catalog-job/ACCEPTANCE_REVIEW.md).
 
-Two historical receipts disagree:
+| Fact | Observed value |
+| --- | --- |
+| Revision | `nzila-ue-v2-staging-app--rel6a60c95c9d`, Healthy, 100 percent of traffic |
+| Image | `nzilaventuresacr.azurecr.io/nzila-os-union-eyes-v2@sha256:2bf18216fda45d71395b6396ec65b3974745f5446696d378f6ea6d37fe2e67ef` |
+| Application source | `6a60c95c9de17e9343e0414bb51766afbc190054` |
+| Observed | 2026-11-27 at 16:53:30Z and 23:53:51Z, and 2026-11-28 at about 02:55Z |
+| `S2.02_PREIMAGE_COMPLETE` | NO |
+| `S2.02_LEGACY_GATE` | INDETERMINATE |
+
+`S2.02_PREIMAGE_COMPLETE = NO` for one reason, blocker **B1**: the installer receipt `public.ue_v2_bootstrap_receipt` was counted but not read. The receipt is the record of what the V2 installer put in the database, so the installed migration state is not established. PR 1327 (`58c35fbe0`) added the sealed read. What remains is one founder-authorized Plane B session with `UE_V2_STAGING_CATALOG_RECIPIENT` set again, an offline assembly, and the founder's comparison of the receipt with the source-plan digest. Until then, no rehearsal and no apply starts.
+
+This is an observation of those two days. It is not a claim about a later revision.
+
+Two earlier receipts disagreed. They are historical and the observation above replaces them:
 
 - `docs/union-eyes/staging/evidence/ue-v2-forward-upgrade-20261122/operator-binding-6a60c95c.json`, recorded `2026-11-23T16:38:17Z`, says serving source `cccfc8c311a1017f80241bf089c00ef0c6828751` and `actualStagingApply` `NOT_LAUNCHED`. The same day's remaining-work note says rehearsal `45140991614` failed the retained audit-grant admission and that no apply was launched.
 - `docs/union-eyes/staging/evidence/ue-v2-forward-upgrade-20261122/document-family-remediation-20261123.json`, recorded `2026-11-24T00:41:59Z`, sets `currentlyServingApplicationSourceSha` to `6a60c95c9de17e9343e0414bb51766afbc190054`. That object does not contain a revision name, a traffic weight, or the command that observed it.
-
-Neither receipt is the current environment. S2.02-PREIMAGE reads `az containerapp revision list` for `nzila-ue-v2-staging-app` and records revision, traffic, image digest and source label. Until that file exists, no rehearsal and no apply starts.
 
 File 26 names a different app, `nzila-os-union-eyes-staging`, revision `0000142`, image `sha256:9deb89a1898c2454f8b65853651944ed193f05a46b4f1a661e600f7e599f4eff`, source `0a2c9fa0b`, and an RLS failure. That is a September 2026 ledger. It is not the V2 preimage and it is not a claim that the V2 database is repaired.
 
@@ -71,6 +82,44 @@ The owner is `team-union-eyes-engineering@nzila.ai`.
 ## Identity, storage and workers
 
 Entra, Redis, storage, Key Vault, the email provider and the ClamAV adapter are external dependencies named by CHG-2026-0114 and the operator binding. S2.00 did not reread those resources. S2.04 and S2.06 observe the serving revision's real sessions, inbox and workers. A synthetic QA cookie is not an Entra session. A queued invitation is not provider delivery.
+
+## GitHub settings the staging workflows read
+
+The workflows `ue-v2-staging-*.yml` read the names below. A name set on the repository serves every environment. The founder sets the values in the
+protected environments; no value goes in this file or in the repository. This command compares the list with GitHub, by name only, and exits 1 while a name
+is missing:
+
+```bash
+node tooling/scripts/ue-v2-staging-settings-preflight.mjs --repo <owner/name>
+```
+
+On 2026-12-24 it reported 12 of 22 missing: the three Azure identity secrets of the `build` environment, the database administrator password, the seven
+persona passwords and `UE_V2_STAGING_CATALOG_RECIPIENT`. A name that is present can still hold a wrong value; only the workflow run shows that.
+
+| Environment | Kind | Name |
+| --- | --- | --- |
+| build | secret | `AZURE_CLIENT_ID` |
+| build | secret | `AZURE_SUBSCRIPTION_ID` |
+| build | secret | `AZURE_TENANT_ID` |
+| build | variable | `UE_V2_ENTRA_CLIENT_ID` |
+| build | variable | `UE_V2_ENTRA_TENANT_ID` |
+| repository | secret | `UE_V2_REVIEWED_BASELINE_CI_INPUT` |
+| ue-staging-plan | secret | `AZURE_CLIENT_ID` |
+| ue-staging-plan | secret | `AZURE_SUBSCRIPTION_ID` |
+| ue-staging-plan | secret | `AZURE_TENANT_ID` |
+| ue-staging | secret | `AZURE_CLIENT_ID` |
+| ue-staging | secret | `AZURE_SUBSCRIPTION_ID` |
+| ue-staging | secret | `AZURE_TENANT_ID` |
+| ue-staging | secret | `UE_V2_STAGING_ADMINGOV_PASSWORD` |
+| ue-staging | secret | `UE_V2_STAGING_DB_ADMIN_PASSWORD` |
+| ue-staging | secret | `UE_V2_STAGING_EXECUTIVE_PASSWORD` |
+| ue-staging | secret | `UE_V2_STAGING_MEMBER_PASSWORD` |
+| ue-staging | secret | `UE_V2_STAGING_PERSONA_A_PASSWORD` |
+| ue-staging | secret | `UE_V2_STAGING_PERSONA_B_PASSWORD` |
+| ue-staging | secret | `UE_V2_STAGING_PLATFORMOPS_PASSWORD` |
+| ue-staging | secret | `UE_V2_STAGING_STEWARD_PASSWORD` |
+| ue-staging | variable | `UE_V2_STAGING_CATALOG_RECIPIENT` |
+| ue-staging | variable | `UE_V2_STAGING_EVIDENCE_PUBLIC_KEY_B64` |
 
 ## Authorization boundary
 

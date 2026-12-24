@@ -17,10 +17,10 @@ export function getInsightsHubSections(locale: string): InsightsHubSection[] {
   return [
     {
       key: 'overview',
-      label: fr ? 'Apercu' : 'Overview',
+      label: fr ? 'Aperçu' : 'Overview',
       href: (value) => `/${value}/insights`,
       description: fr
-        ? 'Le carrefour executif et les points forts doctrinaux du moment.'
+        ? 'Le carrefour exécutif et les points forts doctrinaux du moment.'
         : 'The executive hub and current doctrine highlights.',
     },
     {
@@ -28,31 +28,31 @@ export function getInsightsHubSections(locale: string): InsightsHubSection[] {
       label: fr ? 'Doctrine' : 'Doctrine',
       href: (value) => `/${value}/insights/doctrine`,
       description: fr
-        ? 'Normes editoriales, narration et publications en vedette.'
+        ? 'Normes éditoriales, narration et publications en vedette.'
         : 'Editorial standards, storytelling, and featured publications.',
     },
     {
       key: 'methodology',
-      label: fr ? 'Methodologie' : 'Methodology',
+      label: fr ? 'Méthodologie' : 'Methodology',
       href: (value) => `/${value}/insights/methodology`,
       description: fr
-        ? 'Cadres canoniques et visualisation de continuite.'
+        ? 'Cadres canoniques et visualisation de continuité.'
         : 'Canonical frameworks and continuity visualization.',
     },
     {
       key: 'resonance',
-      label: fr ? 'Resonance' : 'Resonance',
+      label: fr ? 'Résonance' : 'Resonance',
       href: (value) => `/${value}/insights/resonance`,
       description: fr
-        ? 'Ancrages de memoire emotionnelle et langage de confiance executive.'
+        ? 'Ancrages de mémoire émotionnelle et langage de confiance exécutive.'
         : 'Emotional memory anchors and executive trust language.',
     },
     {
       key: 'categories',
-      label: fr ? 'Categories' : 'Categories',
+      label: fr ? 'Catégories' : 'Categories',
       href: (value) => `/${value}/insights/categories`,
       description: fr
-        ? 'Parcourir les domaines de gouvernance et les parcours thematiques.'
+        ? 'Parcourir les domaines de gouvernance et les parcours thématiques.'
         : 'Browse the governance domains and topic pathways.',
     },
   ];

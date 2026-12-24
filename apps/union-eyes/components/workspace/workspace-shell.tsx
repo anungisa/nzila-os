@@ -158,7 +158,7 @@ export function WorkspaceShell({ role }: WorkspaceShellProps) {
         >
           {WORKSPACE_TABS.map((tab) => {
             const availability = getWorkspaceTabAvailability(role, tab.id);
-            const label = translate(t, `tabs.${tab.id}.label`, tab.label);
+            const label = t(tab.label);
             const stateLabel = availabilityLabel(availability);
             return (
               <TabsTrigger

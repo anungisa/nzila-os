@@ -30,10 +30,10 @@ import type { RoutedQuestionBank } from './routingTypes';
 function localeText(locale: SupportedLocale): TranslationPacket['labels'] {
   if (locale === 'fr-CA') {
     return {
-      executiveSummary: 'Synthese executive de continuite',
+      executiveSummary: 'Synthèse exécutive de continuité',
       facilitatorGuide: 'Guide du facilitateur',
-      disclosure: 'Divulgation IA deterministe',
-      reviewRequired: 'Revision humaine obligatoire avant publication',
+      disclosure: 'Divulgation IA déterministe',
+      reviewRequired: 'Révision humaine obligatoire avant publication',
     };
   }
   return {
@@ -162,7 +162,7 @@ export function generateDisclosurePacket(
 ): DisclosurePacket {
   const copy =
     context.locale === 'fr-CA'
-      ? 'Ce rapport est genere par un moteur deterministe fonde sur des regles versionnees et un contexte organisationnel explicable. Aucune generation libre de texte n est utilisee; une validation humaine est obligatoire avant diffusion.'
+      ? 'Ce rapport est généré par un moteur déterministe fondé sur des règles versionnées et un contexte organisationnel explicable. Aucune génération libre de texte n’est utilisée; une validation humaine est obligatoire avant diffusion.'
       : 'This report is produced by a deterministic engine using versioned rules and explainable organizational context. No free-form generation is used; human validation is mandatory before distribution.';
 
   assertSafeDeterministicText(copy, 'disclosure.copy');

@@ -27,11 +27,11 @@ export async function generateMetadata({
   const { locale } = await params;
   const copy = locale === 'fr-CA'
     ? {
-        title: 'Methodologie | Perspectives | UnionEyes',
-        description: 'Cadres canoniques et visualisation de continuite pour la modernisation organisationnelle.',
+        title: 'Méthodologie | Perspectives',
+        description: 'Cadres canoniques et visualisation de continuité pour la modernisation organisationnelle.',
       }
     : {
-        title: 'Methodology | Insights | UnionEyes',
+        title: 'Methodology | Insights',
         description: 'Canonical frameworks and continuity visualization for organizational modernization.',
       };
 

@@ -18,6 +18,10 @@ import { Shield, AlertTriangle, Activity, XCircle, Lock, Eye, Clock, CheckCircle
 import { isUuid } from '@/lib/page-data/uuid';
 import { loadSecurityDashboard, type SecurityEvent, type PostureCheck } from '@/lib/dashboard-reads/security';
 import { getTranslations } from 'next-intl/server';
+import { codeLabel } from '@/lib/client/code-labels';
+import { titled } from "@/lib/page-title";
+
+export const generateMetadata = titled("security");
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -97,10 +101,6 @@ function statusVariant(status: string) {
   }
 }
 
-function formatEventType(type: string) {
-  return type.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-}
-
 function makeTimeAgo(t: (k: string, v?: Record<string, string | number | Date>) => string) {
   return function timeAgo(dateStr: string) {
     const diff = Date.now() - new Date(dateStr).getTime();
@@ -125,6 +125,7 @@ export default async function SecurityDashboard({
   const tx = await getTranslations('screens.securityPage');
   const { locale } = await paramsPromise;
   const t = await getTranslations('securityPage');
+  const codes = await getTranslations('codeLabels');
   const params = await searchParams;
   const activeTab = params.tab ?? 'overview';
   const filterSeverity = params.severity ?? null;
@@ -270,7 +271,7 @@ export default async function SecurityDashboard({
                     .slice(0, 6)
                     .map(([type, count]) => (
                       <div key={type} className="flex items-center justify-between">
-                        <span className="text-sm">{formatEventType(type)}</span>
+                        <span className="text-sm">{codeLabel(codes, 'securityEvent', type)}</span>
                         <span className="text-sm font-bold">{count}</span>
                       </div>
                     ))}
@@ -387,9 +388,9 @@ export default async function SecurityDashboard({
                       <div className="space-y-1 flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <Badge variant={severityVariant(event.severity)}>
-                            {event.severity}
+                            {codeLabel(codes, 'level', event.severity)}
                           </Badge>
-                          <span className="text-sm font-medium">{formatEventType(event.eventType)}</span>
+                          <span className="text-sm font-medium">{codeLabel(codes, 'securityEvent', event.eventType)}</span>
                         </div>
                         <p className="text-sm text-muted-foreground">{event.description}</p>
                         <div className="flex items-center gap-3 text-xs text-muted-foreground">
@@ -435,9 +436,9 @@ export default async function SecurityDashboard({
                       <div className="space-y-1 flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <Badge variant={severityVariant(event.severity)}>
-                            {event.severity}
+                            {codeLabel(codes, 'level', event.severity)}
                           </Badge>
-                          <span className="text-sm font-medium">{formatEventType(event.eventType)}</span>
+                          <span className="text-sm font-medium">{codeLabel(codes, 'securityEvent', event.eventType)}</span>
                         </div>
                         <p className="text-sm text-muted-foreground">{event.description}</p>
                         <div className="flex items-center gap-3 text-xs text-muted-foreground">
@@ -485,7 +486,7 @@ export default async function SecurityDashboard({
                       <div className="space-y-1 flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-sm font-medium">{event.userEmail ?? t('unknownUser')}</span>
-                          <Badge variant="outline" className="text-xs">{formatEventType(event.eventType)}</Badge>
+                          <Badge variant="outline" className="text-xs">{codeLabel(codes, 'securityEvent', event.eventType)}</Badge>
                         </div>
                         <p className="text-sm text-muted-foreground">{event.description}</p>
                         <div className="flex items-center gap-3 text-xs text-muted-foreground">
@@ -552,7 +553,7 @@ export default async function SecurityDashboard({
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-semibold">{check.checkName}</span>
-                          <Badge variant="outline" className="text-xs">{check.category.replace(/_/g, ' ')}</Badge>
+                          <Badge variant="outline" className="text-xs">{codeLabel(codes, 'securityCategory', check.category)}</Badge>
                         </div>
                         <div className="flex items-center gap-2">
                           {check.score !== null && (

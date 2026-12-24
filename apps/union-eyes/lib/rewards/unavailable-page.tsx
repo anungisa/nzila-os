@@ -15,7 +15,7 @@ export async function RewardsUnavailablePage({
   const { locale } = await params
   return resolveOrgContext({}, async () => {
     if (administrator && !(await hasMinRole('admin'))) redirect(`/${locale}/dashboard`)
-    const french = locale === 'fr'
+    const french = locale.startsWith('fr')
     return (
       <div className="container mx-auto max-w-3xl space-y-4 py-8">
         <h1 className="text-2xl font-bold">

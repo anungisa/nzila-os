@@ -385,9 +385,9 @@ export function DocumentBulkOperations({
             {dialogType === "tag" && (
               <div className="space-y-3">
                 <div>
-                  <Label>{t.addTags}</Label>
+                  <Label htmlFor="document-bulk-operations-field">{t.addTags}</Label>
                   <div className="flex gap-2 mt-2">
-                    <Input
+                    <Input id="document-bulk-operations-field"
                       placeholder={t.tagName}
                       value={newTag}
                       onChange={(e) => setNewTag(e.target.value)}
@@ -492,7 +492,7 @@ export function DocumentBulkOperations({
               }
               variant={dialogType === "delete" ? "destructive" : "default"}
             >
-              {dialogType === "tag" ? t.addTags : dialogType in t.verbs && t.verbs[dialogType as Verb]}
+              {dialogType === "tag" ? t.addTags : t.verbs[dialogType as Verb]}
             </Button>
           </DialogFooter>
         </DialogContent>

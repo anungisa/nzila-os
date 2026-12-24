@@ -42,7 +42,7 @@ import type { OrganizationStatus } from "@/types/organization";
 import { useLocale, useTranslations } from "next-intl";
 import { generateCSV, type CSVColumn } from "@/lib/csv-export";
 import { localizedExportColumns } from "@/lib/export-locale";
-import { failureText, isRecord, readApiError } from "@/lib/client/api-envelope";
+import { isRecord, failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 import { ApiShapeError, asRecord, optionalString, requiredString } from "@/lib/client/row-fields";
 
 interface BulkOperationsProps {
@@ -75,7 +75,7 @@ async function patchOrganization(id: string, body: Record<string, unknown>, reas
       body: JSON.stringify(body),
     });
     if (response.ok) return { error: null };
-    return { error: await readApiError(response, `Request failed with status ${response.status}`) };
+    return { error: reasonOf(await readApiFailure(response)) };
   } catch (error) {
     return { error: reasonOf(error) };
   }
@@ -94,7 +94,7 @@ interface OrganizationRow {
 /** The route answers plain JSON { data: organization } with the column names of the organizations table. */
 async function readOrganization(id: string): Promise<OrganizationRow> {
   const response = await fetch(`/api/organizations/${encodeURIComponent(id)}`);
-  if (!response.ok) throw new Error(await readApiError(response, `Request failed with status ${response.status}`));
+  if (!response.ok) throw await readApiFailure(response);
   const body: unknown = await response.json();
   if (!isRecord(body)) throw new ApiShapeError("no organization");
   const row = asRecord(body.data, "organization");
@@ -145,7 +145,7 @@ export function BulkOperations({
   const [newParentId, setNewParentId] = useState("");
   const [parentError, setParentError] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
-  const reasonOf = (error: unknown) => failureText(error, tx('theRequestDidNotReach'));
+  const reasonOf = (error: unknown) => userFailureText(error, error instanceof TypeError ? tx('theRequestDidNotReach') : null, failureLanguage(locale));
 
   const count = selectedIds.length;
 

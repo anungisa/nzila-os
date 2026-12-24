@@ -285,7 +285,7 @@ describe('analytics dashboard: failures', () => {
     })
     const user = userEvent.setup()
     renderDashboard()
-    expect(await screen.findByText('Failed to load analytics data')).toBeInTheDocument()
+    expect(await screen.findByText('The service is temporarily unavailable. Try again shortly.')).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent('The insight store is down');
     expect(within(card('Active Insights')).getByText('—')).toBeInTheDocument()
     // The figures that were read are still shown.
@@ -326,7 +326,7 @@ describe('analytics dashboard: failures', () => {
     toasts.toast.mockReset()
     failInsights = true
     await user.click(screen.getByRole('button', { name: /Refresh/ }))
-    expect(await screen.findByText('Failed to load analytics data')).toBeInTheDocument()
+    expect(await screen.findByText('The service is temporarily unavailable. Try again shortly.')).toBeInTheDocument()
     expect(toasts.toast).not.toHaveBeenCalled()
   })
 })

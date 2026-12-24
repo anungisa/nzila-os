@@ -30,6 +30,7 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
+import { failureLanguage, userFailureText } from '@/lib/client/api-envelope';
 
 interface GovernanceTimelineEntry {
   month: string;
@@ -232,6 +233,7 @@ export function GovernanceDriftTimeline({ report }: { report: GovernanceDriftRep
  */
 export function GovernanceDriftTimelineContainer() {
   const tx = useTranslations('screens.governanceDriftTimeline');
+  const locale = useLocale();
   const [report, setReport] = useState<GovernanceDriftReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -247,13 +249,13 @@ export function GovernanceDriftTimelineContainer() {
         const payload = await res.json() as { data: GovernanceDriftReport };
         setReport(payload.data);
       } catch (e) {
-        setError(e instanceof Error ? e.message : tx('unknownError'));
+        setError(userFailureText(e, tx('unknownError'), failureLanguage(locale)));
       } finally {
         setLoading(false);
       }
     }
     void load();
-  }, []);
+  }, [locale]);
 
   if (loading) {
     return (

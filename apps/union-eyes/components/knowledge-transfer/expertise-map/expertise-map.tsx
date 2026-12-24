@@ -15,6 +15,7 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
+import { failureLanguage, userFailureText } from '@/lib/client/api-envelope';
 
 interface ExpertiseDomain {
   domain: string;
@@ -158,13 +159,13 @@ export function ExpertiseMap({ initialData }: { initialData?: ExpertiseMapData }
         const payload = await res.json() as { data: ExpertiseMapData };
         setData(payload.data);
       } catch (e) {
-        setError(e instanceof Error ? e.message : tx('unknownError'));
+        setError(userFailureText(e, tx('unknownError'), failureLanguage(uiLocale)));
       } finally {
         setLoading(false);
       }
     }
     void load();
-  }, [initialData]);
+  }, [initialData, uiLocale]);
 
   const categories = useMemo(
     () => [...new Set(data?.domains.map((d) => d.category) ?? [])],

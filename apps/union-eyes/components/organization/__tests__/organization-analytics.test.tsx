@@ -268,7 +268,9 @@ describe('OrganizationAnalytics: when the figures cannot be shown', () => {
     answer = { status: 200, body };
     renderAnalytics();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('The analytics could not be loaded.');
+    expect(alert).not.toHaveTextContent(message);
     expect(screen.queryByText('Member Status')).toBeNull();
   });
 });

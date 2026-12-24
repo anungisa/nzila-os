@@ -1,8 +1,13 @@
 # Union Eyes — Security One-Pager
 
+> **WITHDRAWN — do not share.** Not approved for buyers. The capability registry
+> (`apps/union-eyes/lib/reality/capability-registry.ts`) decides what the product does, and the gate `UE_SAAS_OPERATIONAL_READINESS`
+> reads `NO_GO` (see `docs/union-eyes/README.md`). Nzila can share this document again only after each row is checked against the registry
+> and the founder approves it.
+
 > **Document type:** Security One-Pager  
 > **Generated:** 2026-04-24 13:12:22 UTC · Git SHA 376b2bca  
-> **Classification:** Buyer-shareable
+> **Classification:** Internal draft
 
 ---
 
@@ -22,7 +27,7 @@ Built on Next.js 16 + Django 5 within the Nzila OS monorepo.
 |---------|--------|
 | Authentication | Microsoft Entra ID (SSO) |
 | MFA | Enforced via Entra policy |
-| SCIM provisioning | Auto-provision / deprovision via Entra SCIM |
+| SCIM provisioning | User provisioning built, off until an administrator issues a token; no run with a real identity provider on file |
 | RBAC | 5-tier: member / steward / LRO / officer / admin |
 | Session management | JWT with secure rotation |
 | Privileged access review | Quarterly — `reports/compliance/access-review/` |
@@ -52,7 +57,7 @@ Built on Next.js 16 + Django 5 within the Nzila OS monorepo.
 | Control | Detail |
 |---------|--------|
 | Pre-commit | Lefthook: lint + typecheck + Gitleaks secret scan |
-| CI | CodeQL (SAST) + Trivy (SCA) + DAST (weekly) |
+| CI | CodeQL (source code) and Trivy (third-party components) on every pull request; weekly DAST |
 | Dependency audit | Dependabot + weekly automated scan |
 | SBOM | CycloneDX on every release |
 | Branch protection | Enforced on `main` |
@@ -67,7 +72,7 @@ Built on Next.js 16 + Django 5 within the Nzila OS monorepo.
 | RPO | ≤ 1 hour |
 | Backup | Continuous PITR (35-day retention) + RA-GRS geo-redundant storage |
 | DR runbooks | Published — `docs/union-eyes/dr/` |
-| Quarterly drill | Automated reminder + reproducible evidence |
+| Quarterly drill | Reminder only; no owner and no completed record on file |
 
 ---
 
@@ -75,9 +80,9 @@ Built on Next.js 16 + Django 5 within the Nzila OS monorepo.
 
 | Certification | Target |
 |--------------|--------|
-| SOC 2 Type I | Q3 2026 |
-| SOC 2 Type II | Q1 2027 |
-| ISO 27001:2022 | Q2 2027 |
+| SOC 2 Type I | Not done. No audit date is set. |
+| SOC 2 Type II | Not done. No audit date is set. |
+| ISO 27001:2022 | Not done. No audit date is set. |
 | GDPR Attestation | Q3 2026 |
 
 ---

@@ -72,12 +72,13 @@ describe('roster facade routes', () => {
 
   // DEF-0B5-COMMS-CAMPAIGN-DETACHED-FROM-CONSENT-AND-DELIVERY: these two were pure 501 facades (both still
   // in the `converted` list above as of an earlier round); schedule's GET and send-test's POST are now real
-  // operations (a consent/preference-evaluated outbox schedule, and a real test send), covered in detail
+  // operations (a consent/preference-evaluated audience preview, and a real test send), covered in detail
   // by lib/api/__tests__/f12-communications.contract.test.ts.
-  it('the campaign schedule is a dedicated outbox lifecycle and send-test refuses its unimplemented methods', () => {
+  it('the campaign schedule previews and cancels but queues nothing, and send-test refuses its unimplemented methods', () => {
     const schedule = files.find((f) => f.route === 'communications/campaigns/[id]/schedule');
     expect(schedule, 'communications/campaigns/[id]/schedule exists').toBeTruthy();
-    expect(schedule!.text).toContain('campaignDeliveryOutbox');
+    expect(schedule!.text).toContain('ApiError.capabilityUnavailable(');
+    expect(schedule!.text).not.toContain('.insert(');
     expect(schedule!.text).toMatch(/export const PATCH = POST;/);
     expect(schedule!.text).toContain('communications.campaign.cancelled');
 

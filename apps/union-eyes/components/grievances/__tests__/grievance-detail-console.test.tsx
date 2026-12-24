@@ -229,7 +229,7 @@ describe('GrievanceDetailConsole: loading', () => {
     expect(screen.getByText('Mar 2, 2026')).toBeInTheDocument()
     expect(screen.getByText('Acme Ltd.')).toBeInTheDocument()
     expect(screen.getByText('The member was suspended without notice.')).toBeInTheDocument()
-    expect(screen.getByText('status changed')).toBeInTheDocument()
+    expect(screen.getByText('Status changed')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/undefined|NaN|Invalid/)
   })
 
@@ -881,7 +881,7 @@ describe('GrievanceDetailConsole: French', () => {
 
     const failure = await screen.findByRole('alert')
     expect(failure).toHaveTextContent('Le document n’a pas pu être ajouté.')
-    expect(failure).toHaveTextContent('Permission refusée')
+    expect(failure).toHaveTextContent('Vous n’avez pas l’autorisation d’effectuer cette action.')
   })
 
   it('says a refused load in French, with a retry', async () => {

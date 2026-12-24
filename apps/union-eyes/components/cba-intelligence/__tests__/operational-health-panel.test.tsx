@@ -68,7 +68,7 @@ describe("OperationalHealthPanel", () => {
     await waitFor(() => {
       expect(screen.getByText("Critical")).toBeDefined();
       expect(screen.getByText("1220")).toBeDefined();
-      expect(screen.getByText("Pending review items: 1220")).toBeDefined();
+      expect(screen.getByText("Items waiting for review: 1220")).toBeDefined();
     });
   });
 

@@ -14,6 +14,8 @@ import type { Capacity, Mandate, MandateKind, MandateScope, Membership, Resource
 import { auditAuthorityMutation } from './audit'
 import { enforceAuthority, type EnforcementDeps } from './enforce'
 import { AuthorityStoreError, bindSessionActor, type SqlExecutor } from './executor'
+import { declaredVacancyRefusal } from '@/lib/governed-matters/linked-records'
+import { refusalWords } from '@/lib/governed-matters/refusal-words'
 import { loadActiveIssuanceRule, loadAuthorityFacts, loadHolderMandates, loadIssuanceApproval, mapMandate, mapRecusal } from './facts'
 import {
   changeMandateState,
@@ -682,6 +684,9 @@ export async function reassignCase(
  * the outgoing holder's office mandates and every delegation they issued are
  * revoked, and the incoming mandate is issued under the normal rule (including any
  * independent approval, bound to the new mandate id).
+ *
+ * When the outgoing holder no longer holds an office, the office is VACANT, and a vacancy is filled only under its recorded
+ * declaration: the caller names the declared vacancy matter, whose nominee is the successor.
  */
 export async function succeedOffice(
   exec: SqlExecutor,
@@ -690,15 +695,24 @@ export async function succeedOffice(
     organizationId: string
     issuerUserId: string
     outgoingUserId: string
+    vacancyMatterId?: string
     incoming: Omit<IssueMandateInput, 'organizationId' | 'issuerUserId' | 'kind'> & { holderUserId: string }
   },
 ): Promise<{ revokedMandates: string[]; revokedDelegations: string[]; mandateId: string }> {
   requireUuids(i.organizationId)
   requirePrincipals(i.issuerUserId, i.outgoingUserId)
-  const offices = (await exec.query<Row>(
-    `SELECT id::text AS id FROM public.ue_authority_mandates WHERE organization_id = $1 AND principal_user_id = $2 AND kind = 'executive_office' AND revoked_at IS NULL`,
+  const held = (await exec.query<Row>(
+    `SELECT id::text AS id, (status = 'active' AND (expires_at IS NULL OR expires_at > now())) AS current
+       FROM public.ue_authority_mandates WHERE organization_id = $1 AND principal_user_id = $2 AND kind = 'executive_office' AND revoked_at IS NULL`,
     [i.organizationId, i.outgoingUserId],
-  )).rows.map((r) => String(r.id))
+  )).rows
+  const offices = held.map((r) => String(r.id))
+  if (i.vacancyMatterId) {
+    requireUuids(i.vacancyMatterId)
+    const refusal = await declaredVacancyRefusal(exec, i.organizationId, i.vacancyMatterId, i.incoming.holderUserId)
+    if (refusal) throw new AuthorityStoreError('PRECONDITION', `${refusal}: ${refusalWords(refusal).message}`)
+  } else if (!held.some((r) => r.current === true))
+    throw new AuthorityStoreError('PRECONDITION', `VACANCY_NOT_DECLARED: ${refusalWords('VACANCY_NOT_DECLARED').message}`)
   const delegations = (await exec.query<Row>(
     `SELECT id::text AS id FROM public.ue_authority_delegations WHERE organization_id = $1 AND delegator_user_id = $2 AND revoked_at IS NULL`,
     [i.organizationId, i.outgoingUserId],

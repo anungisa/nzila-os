@@ -47,7 +47,7 @@ interface ComplianceIssue {
 }
 
 export const metadata: Metadata = {
-  title: 'CLC Compliance Tracking | UnionEyes',
+  title: 'CLC Compliance Tracking',
   description: 'National compliance monitoring and per-capita remittance tracking',
 };
 

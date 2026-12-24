@@ -5,7 +5,7 @@ import AuthPageLayout from '@/components/auth/auth-page-layout'
 import { SignupForm } from '@/components/auth/signup-form'
 
 export const metadata: Metadata = {
-  title: 'Sign Up | UnionEyes',
+  title: 'Sign Up',
   description: 'Create your UnionEyes account — a decision system for labour leadership.',
 }
 

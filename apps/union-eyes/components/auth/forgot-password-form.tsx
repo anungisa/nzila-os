@@ -25,7 +25,7 @@ export function ForgotPasswordForm() {
     try {
       const answer = await postJson('/api/auth/forgot-password', { email }, t('requestFailed'), locale);
       if (!answer.ok) {
-        setError(localize(answer.message));
+        setError(localize(answer));
         return;
       }
       // The route answers the same neutral { message } whether or not an account exists; an answer without it is not that.

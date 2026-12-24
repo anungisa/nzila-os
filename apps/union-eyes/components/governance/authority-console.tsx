@@ -12,7 +12,7 @@ import { institutionalInterventionSchema, interventionInstrumentKey } from '@/li
 import { institutionalRestorationReceiptSchema, RESTORATION_RECEIPT_PREFIX } from '@/lib/governance/institutional-restoration-contract'
 import { useOrganizationId } from '@/lib/hooks/use-organization'
 import { useCanonicalActorScope } from '@/lib/hooks/use-canonical-actor-scope'
-import { failureText } from '@/lib/client/api-envelope'
+import { failureLanguage, ScreenFailure, userFailureText } from '@/lib/client/api-envelope'
 import {
   ApprovalView,
   AuthorityRequestError,
@@ -59,6 +59,7 @@ import { BranchReportingPanel } from '@/components/governance/branch-reporting-p
 import { RightsPolicyEditor } from '@/components/governance/rights-policy-editor'
 import { privateAuthorTransitionSchema } from '@/lib/governance/private-author-transition-contract'
 import { rightsPolicySchema, RIGHTS_POLICY_KEY } from '@/lib/membership/lifecycle/rights-policy'
+import { authorityWords } from '@/lib/governance/authority-words'
 
 interface Props {
   organizationId: string
@@ -88,6 +89,7 @@ interface Register {
 
 function useOperation() {
   const t = useProcedureWords()
+  const locale = useLocale()
   const current = useRef<AbortController | null>(null)
   const running = useRef(false)
   const [busy, setBusy] = useState(false)
@@ -123,7 +125,7 @@ function useOperation() {
         ? t('The change could not be fully confirmed. Reload and review the register before another change.', 'La modification n’a pas pu être entièrement confirmée. Rechargez et vérifiez le registre avant une autre modification.') + code
         : problem instanceof z.ZodError
           ? t('Check the required fields. No change was submitted.', 'Vérifiez les champs requis. Aucune modification n’a été soumise.')
-          : failureText(problem, t('The request was refused.', 'La demande a été refusée.')) + code)
+          : userFailureText(problem, t('The request was refused.', 'La demande a été refusée.'), failureLanguage(locale)) + code)
     } finally {
       running.current = false
       if (!controller.signal.aborted) setBusy(false)
@@ -148,7 +150,10 @@ const Section = ({ id, title, children }: { id: string; title: string; children:
     {children}
   </section>
 )
-const human = (value: string) => value.replaceAll('_', ' ')
+const useHuman = () => {
+  const french = useLocale().startsWith('fr')
+  return (value: string) => authorityWords(value, french)
+}
 const inLocale = (locale: string) => (value: string | null) => (value ? new Date(value).toLocaleString(locale) : '—')
 const ParentProposal = z.object({
   id: z.guid(),
@@ -171,7 +176,9 @@ const PrivateAuthorVersion = z.object({id:z.guid(),contentSha256:z.string().rege
 const PrivateAuthorView = z.object({transitionKey:z.string(),current:PrivateAuthorVersion.nullable(),pending:z.array(PrivateAuthorVersion),acceptance:z.object({id:z.guid(),acceptedAt:z.iso.datetime(),newAuthorId:z.string()}).nullable(),grantsAuthority:z.literal(false)})
 function Workspace({ organizationId, userId }: Props) {
   const t = useProcedureWords()
-  const when = inLocale(useLocale())
+  const locale = useLocale()
+  const when = inLocale(locale)
+  const human = useHuman()
   const op = useOperation()
   const [register, setRegister] = useState<Register | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -207,10 +214,10 @@ function Workspace({ organizationId, userId }: Props) {
     const controller = new AbortController()
     load(controller.signal).catch((problem) => {
       if (!controller.signal.aborted)
-        setLoadError(failureText(problem, t('The governance register could not be read.', 'Impossible de lire le registre de gouvernance.')))
+        setLoadError(userFailureText(problem, t('The governance register could not be read.', 'Impossible de lire le registre de gouvernance.'), failureLanguage(locale)))
     })
     return () => controller.abort()
-  }, [load, organizationId, userId, t])
+  }, [load, organizationId, userId, t, locale])
 
   /** One write, then an independent read of the register that must show the expected state. */
   function write(url: string, body: unknown, confirm: (r: Register, answer: WrittenIds) => boolean) {
@@ -218,7 +225,7 @@ function Workspace({ organizationId, userId }: Props) {
       const answer = await authorityRequest(url, WrittenIds, signal, post(body))
       accepted()
       const next = await load(signal)
-      if (!confirm(next, answer)) throw new Error(t('The change was not read back from the server.', 'La modification n’a pas été relue depuis le serveur.'))
+      if (!confirm(next, answer)) throw new ScreenFailure(t('The change was not read back from the server.', 'La modification n’a pas été relue depuis le serveur.'))
     })
   }
   const reload = () => void op.run(async (signal) => void (await load(signal)), true)
@@ -288,9 +295,9 @@ function Workspace({ organizationId, userId }: Props) {
                 <tr key={`${x.instrumentType}:${x.id}`}>
                   <td>{human(x.kind)}</td>
                   <td>{x.role === 'holder' ? t('Holder', 'Titulaire') : t('Issuer', 'Émetteur')} · {x.role === 'holder' ? x.issuerUserId : x.holderUserId}</td>
-                  <td>{x.powers.join(', ')}</td>
+                  <td>{x.powers.map(human).join(', ')}</td>
                   <td>{human(x.status)}</td>
-                  <td>{x.effective ? t('In force', 'En vigueur') : `${t('Not in force', 'Pas en vigueur')}: ${x.reasons.join(', ')}`}</td>
+                  <td>{x.effective ? t('In force', 'En vigueur') : `${t('Not in force', 'Pas en vigueur')}: ${x.reasons.map(human).join(', ')}`}</td>
                   <td>{when(x.expiresAt)}</td>
                   <td className="space-x-2">
                     {x.role === 'holder' && x.status === 'active' && !x.effective && (
@@ -338,7 +345,7 @@ function Workspace({ organizationId, userId }: Props) {
                 <p>{t('Request id', 'Identifiant de la demande')}: <code>{a.id}</code></p>
                 {a.myDecision && <p>{t('Your decision', 'Votre décision')}: {human(a.myDecision)}</p>}
                 {a.status === 'open' && !a.canDecide && a.relation !== 'proposer' && (
-                  <p>{t('The kernel does not let you decide this request now', 'Le noyau ne vous permet pas de trancher cette demande maintenant')}: {a.denialReasons.join(', ')}</p>
+                  <p>{t('The kernel does not let you decide this request now', 'Le noyau ne vous permet pas de trancher cette demande maintenant')}: {a.denialReasons.map(human).join(', ')}</p>
                 )}
                 {a.status === 'open' && a.canDecide && (
                   <Form busy={busy} onSubmit={(form) => write(`/api/governance/authority/approvals/${a.id}/decisions`, {
@@ -379,11 +386,11 @@ function Workspace({ organizationId, userId }: Props) {
           <tbody>
             {register.rules.map((rule) => (
               <tr key={rule.id}>
-                <td>{human(rule.domain)} / {rule.operation}</td>
+                <td>{human(rule.domain)} / {human(rule.operation)}</td>
                 <td>{rule.version}</td>
-                <td>{human(rule.status)}{rule.adoptionStatus ? ` · ${t('adoption', 'adoption')} ${rule.adoptionStatus}` : ''}</td>
-                <td>{[...rule.issuerCapacities, rule.issuerMandateKind ? `${rule.issuerMandateKind}:${rule.issuerMandatePower}` : ''].filter(Boolean).join(', ')}</td>
-                <td>{rule.allowedPowers.join(', ') || '—'}{rule.maxTermDays ? ` · ${rule.maxTermDays} ${t('days', 'jours')}` : ''}{rule.requiredIndependentApprovals ? ` · ${rule.requiredIndependentApprovals} ${t('approvals', 'approbations')}` : ''}</td>
+                <td>{human(rule.status)}{rule.adoptionStatus ? ` · ${t('adoption', 'adoption')} ${human(rule.adoptionStatus)}` : ''}</td>
+                <td>{[...rule.issuerCapacities.map(human), rule.issuerMandateKind ? `${human(rule.issuerMandateKind)} (${human(rule.issuerMandatePower ?? '')})` : ''].filter(Boolean).join(', ')}</td>
+                <td>{rule.allowedPowers.map(human).join(', ') || '—'}{rule.maxTermDays ? ` · ${rule.maxTermDays} ${t('days', 'jours')}` : ''}{rule.requiredIndependentApprovals ? ` · ${rule.requiredIndependentApprovals} ${t('approvals', 'approbations')}` : ''}</td>
                 <td>{rule.sourceInstrument}</td>
                 <td className="space-y-2">
                   {rule.status === 'draft' && !rule.adoptionRequestId && (
@@ -453,7 +460,7 @@ function Workspace({ organizationId, userId }: Props) {
               accepted()
               savePrepared([...prepared, { id, approvalRequestId: answer.approvalRequestId, fields }])
               const next = await load(signal)
-              if (!next.approvals.some((a) => a.id === answer.approvalRequestId)) throw new Error(t('The approval request was not read back.', 'La demande d’approbation n’a pas été relue.'))
+              if (!next.approvals.some((a) => a.id === answer.approvalRequestId)) throw new ScreenFailure(t('The approval request was not read back.', 'La demande d’approbation n’a pas été relue.'))
             })
           } else {
             write('/api/governance/authority/mandates', fields, (r, answer) => r.instruments.some((x) => x.id === answer.mandateId && x.holderUserId === fields.holderUserId && x.kind === fields.kind && sameMembers(x.powers, fields.powers)))
@@ -550,6 +557,7 @@ function Workspace({ organizationId, userId }: Props) {
         <p className="text-sm">{t('In one transaction the outgoing holder’s office mandates and issued delegations are revoked and the successor’s mandate is issued; if any step is refused, nothing changes.', 'En une seule transaction, les mandats de fonction et les délégations émises du titulaire sortant sont révoqués et le mandat du successeur est attribué; si une étape est refusée, rien ne change.')}</p>
         <Form busy={busy} onSubmit={(form) => write('/api/governance/authority/succession', {
           outgoingUserId: field(form, 'outgoingUserId'),
+          vacancyMatterId: optionalField(form, 'vacancyMatterId'),
           incoming: {
             holderUserId: field(form, 'holderUserId'),
             powers: list(field(form, 'powers')),
@@ -561,6 +569,7 @@ function Workspace({ organizationId, userId }: Props) {
         }, (r, answer) => r.instruments.some((x) => x.id === answer.mandateId && x.holderUserId === field(form, 'holderUserId') && sameMembers(x.powers, list(field(form, 'powers')))))}>
           <MemberAccount label={t('Outgoing holder', 'Titulaire sortant')} name="outgoingUserId" organizationId={organizationId} required />
           <MemberAccount label={t('Successor', 'Successeur')} name="holderUserId" organizationId={organizationId} required />
+          <VacancyChoice />
           <Field label={t('Powers (comma separated)', 'Pouvoirs (séparés par des virgules)')} name="powers" required />
           <Field label={t('Source instrument', 'Instrument source')} name="sourceInstrument" />
           <Field label={t('Effective from', 'En vigueur à compter du')} name="effectiveAt" type="datetime-local" required />
@@ -693,7 +702,7 @@ function Workspace({ organizationId, userId }: Props) {
               accepted()
               const rows = await readParentProposals(constituentId, url, signal)
               if (!rows.some((item) => item.id === row.id && item.acceptance?.id === receipt.id)) {
-                throw new Error(t('The acceptance could not be confirmed.', 'Impossible de confirmer l’acceptation.'))
+                throw new ScreenFailure(t('The acceptance could not be confirmed.', 'Impossible de confirmer l’acceptation.'))
               }
             })}>{t('Accept this reviewed proposal', 'Accepter cette proposition examinée')}</Action>}
             {row.approvalRequestId && <p>{t('Approval request', 'Demande d’approbation')}: {row.approvalRequestId}</p>}
@@ -717,7 +726,7 @@ function Workspace({ organizationId, userId }: Props) {
             accepted()
             const rows = await readParentProposals(constituentId, url, signal)
             if (!rows.some((row) => row.id === result.versionId && row.contentSha256 === result.contentSha256 && row.proposalStatus !== 'reconciliation_required')) {
-              throw new Error(t('The proposal could not be confirmed.', 'Impossible de confirmer la proposition.'))
+              throw new ScreenFailure(t('The proposal could not be confirmed.', 'Impossible de confirmer la proposition.'))
             }
             await load(signal)
             signal.throwIfAborted()
@@ -804,7 +813,7 @@ function Workspace({ organizationId, userId }: Props) {
             <Field label={t('Expires at', 'Expire le')} name="expiresAt" type="datetime-local" required />
             <fieldset className="space-y-1"><legend className="text-sm">{t('Mandates to suspend', 'Mandats à suspendre')}</legend>
               {register.instruments.filter((x) => x.instrumentType === 'mandate' && x.status === 'active').map((x) => (
-                <Check key={x.id} label={`${human(x.kind)} · ${x.holderUserId} · ${x.powers.join(', ')}`} name="suspendMandateIds" value={x.id} />
+                <Check key={x.id} label={`${human(x.kind)} · ${x.holderUserId} · ${x.powers.map(human).join(', ')}`} name="suspendMandateIds" value={x.id} />
               ))}
             </fieldset>
             <Field label={t('Other mandates to suspend, from the institution’s register (optional)', 'Autres mandats à suspendre, selon le registre de l’institution (facultatif)')} name="suspendMandateOther" />
@@ -886,7 +895,7 @@ function Workspace({ organizationId, userId }: Props) {
                       accepted()
                       const next = await authorityRequest(`/api/governance/instruments/${history.kind}/${history.key}/versions`, InstrumentHistoryView, signal)
                       setHistory(next)
-                      if (next.current?.id !== v.id) throw new Error(t('The approved version was not read back.', 'La version approuvée n’a pas été relue.'))
+                      if (next.current?.id !== v.id) throw new ScreenFailure(t('The approved version was not read back.', 'La version approuvée n’a pas été relue.'))
                     })}>{t('Put in force (after approval)', 'Mettre en vigueur (après approbation)')}</Action>
                   )}
                 </li>
@@ -903,7 +912,7 @@ function Workspace({ organizationId, userId }: Props) {
               setHistory(next)
               const stored = next.versions.find((v) => v.id === answer.versionId)
               if (!stored || stored.contentSha256 !== answer.contentSha256 || canonicalJson(stored.content) !== canonicalJson(content))
-                throw new Error(t('The new version was not read back.', 'La nouvelle version n’a pas été relue.'))
+                throw new ScreenFailure(t('The new version was not read back.', 'La nouvelle version n’a pas été relue.'))
             })}>
               {rightsPolicy ? (
                 <RightsPolicyEditor key={latestVersion?.id ?? 'new'} initial={latestVersion?.content} />
@@ -973,6 +982,7 @@ function Workspace({ organizationId, userId }: Props) {
 function ApprovalChoice({ approvals }: { approvals: ApprovalDisplay[] }) {
   const t = useProcedureWords()
   const when = inLocale(useLocale())
+  const human = useHuman()
   const satisfied = approvals.filter((a) => a.status === 'satisfied' && a.relation === 'proposer')
   return (
     <Select label={t('Approval (when the rule requires one)', 'Approbation (si la règle l’exige)')} name="approvalRequestId">
@@ -984,6 +994,30 @@ function ApprovalChoice({ approvals }: { approvals: ApprovalDisplay[] }) {
   )
 }
 
+const VacancyMatter = z.object({ id: z.string().uuid(), title: z.string(), closed: z.boolean() })
+
+/** An office nobody currently holds is vacant: the succession then names its declared vacancy, among those the caller is a party to. */
+function VacancyChoice() {
+  const t = useProcedureWords()
+  const [open, setOpen] = useState<z.infer<typeof VacancyMatter>[] | null>(null)
+  const [unread, setUnread] = useState(false)
+  useEffect(() => {
+    const c = new AbortController()
+    authorityRequest('/api/governed-matters?matterType=office_vacancy', z.array(VacancyMatter), c.signal)
+      .then((matters) => { if (!c.signal.aborted) setOpen(matters.filter((m) => !m.closed)) })
+      .catch(() => { if (!c.signal.aborted) setUnread(true) })
+    return () => c.abort()
+  }, [])
+  return (
+    <div className="space-y-1">
+      <Select label={t('Declared vacancy (required when the office is already vacant)', 'Vacance déclarée (requise si la fonction est déjà vacante)')} name="vacancyMatterId">
+        {(open ?? []).map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
+      </Select>
+      {unread && <p role="alert" className="text-sm text-destructive">{t('The declared vacancies could not be read.', 'Impossible de lire les vacances déclarées.')}</p>}
+    </div>
+  )
+}
+
 function DormantAuthority({ organizationId, busy, run }: {
   organizationId: string
   busy: boolean
@@ -991,6 +1025,7 @@ function DormantAuthority({ organizationId, busy, run }: {
 }) {
   const t = useProcedureWords()
   const when = inLocale(useLocale())
+  const human = useHuman()
   const [view, setView] = useState<DormantAuthorityDisplay | null>(null)
   const read = (principalUserId: string, signal: AbortSignal) =>
     authorityRequest(`/api/governance/authority/dormant?principalUserId=${encodeURIComponent(principalUserId)}`, DormantAuthorityView, signal)
@@ -1006,7 +1041,7 @@ function DormantAuthority({ organizationId, busy, run }: {
       const next = await read(principalUserId, signal)
       setView(next)
       if (next.items.some((x) => x.id === item.id) || (before !== null && next.total >= before))
-        throw new Error(t('The ending was not read back from the server.', 'La fin n’a pas été relue depuis le serveur.'))
+        throw new ScreenFailure(t('The ending was not read back from the server.', 'La fin n’a pas été relue depuis le serveur.'))
     })
   }
 
@@ -1031,7 +1066,7 @@ function DormantAuthority({ organizationId, busy, run }: {
           <ul className="space-y-2">
             {view.items.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center gap-2">
-                <span>{human(item.instrumentType)} · {human(item.kind)} · {item.role === 'holder' ? t('held', 'détenu') : t('issued', 'émis')} · {item.powers.join(', ') || '—'} · {t('expires', 'expire')} {when(item.expiresAt)}</span>
+                <span>{human(item.instrumentType)} · {human(item.kind)} · {item.role === 'holder' ? t('held', 'détenu') : t('issued', 'émis')} · {item.powers.map(human).join(', ') || '—'} · {t('expires', 'expire')} {when(item.expiresAt)}</span>
                 {item.disposition === 'case_access' ? (
                   <a className="underline" href={`/dashboard/grievances/${item.caseId}`}>{t('End through the case’s access or reassignment controls', 'Terminer par les contrôles d’accès ou de réaffectation du dossier')}</a>
                 ) : (

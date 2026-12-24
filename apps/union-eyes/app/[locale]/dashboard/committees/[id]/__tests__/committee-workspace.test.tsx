@@ -154,7 +154,7 @@ describe('CommitteeWorkspace: what it reads', () => {
     await loaded();
 
     expect(screen.getByRole('heading', { name: 'Bargaining Committee' })).toBeInTheDocument();
-    expect(screen.getByText('bargaining')).toBeInTheDocument();
+    expect(screen.getByText('Bargaining')).toBeInTheDocument();
     expect(screen.getByText('active')).toBeInTheDocument();
     expect(screen.getByText('Negotiate the 2026 agreement')).toBeInTheDocument();
     expect(screen.getByText('Monthly — First Monday at 6:00 PM')).toBeInTheDocument();
@@ -204,7 +204,7 @@ describe('CommitteeWorkspace: what it reads', () => {
 
     resolvers.get('/api/committees/com-2')?.(ok(item(committeeRow({ id: 'com-2', name: 'Plant Safety', committeeType: 'health_safety' }))));
     expect(await screen.findByRole('heading', { name: 'Plant Safety' })).toBeInTheDocument();
-    expect(screen.getByText('health safety')).toBeInTheDocument();
+    expect(screen.getByText('Health and safety')).toBeInTheDocument();
     expect(screen.queryByText('Bargaining Committee')).toBeNull();
   });
 });
@@ -245,7 +245,9 @@ describe('CommitteeWorkspace: what it does not pretend', () => {
     world.committee = ok(body);
     renderWorkspace();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Something went wrong. Try again.');
+    expect(alert).not.toHaveTextContent(message);
     expect(screen.queryByRole('tablist')).toBeNull();
   });
 
@@ -318,7 +320,9 @@ describe('CommitteeWorkspace: what it does not pretend', () => {
 
     await waitFor(() => expect(figure(figureLabel)).toBe('—'));
     await user.click(screen.getByRole('tab', { name: tab }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Something went wrong. Try again.');
+    expect(alert).not.toHaveTextContent(message);
     expect(screen.queryByText(/^No (meetings|action items|documents)/)).toBeNull();
   });
 
@@ -422,7 +426,7 @@ describe('CommitteeWorkspace: meetings', () => {
 
     const approved = (await screen.findByRole('heading', { name: 'Ratification vote' })).closest('.border') as HTMLElement;
     expect(within(approved).getByText(day('2026-03-10T12:00:00.000Z', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }))).toBeInTheDocument();
-    expect(within(approved).getByText('in progress')).toBeInTheDocument();
+    expect(within(approved).getByText('In progress')).toBeInTheDocument();
     expect(within(approved).getByText('Minutes Approved')).toBeInTheDocument();
     expect(within(approved).getByText('12 attendees')).toBeInTheDocument();
     expect(within(approved).getByText('Adopt the revised proposal')).toBeInTheDocument();
@@ -526,7 +530,7 @@ describe('CommitteeWorkspace: action items', () => {
     await user.click(screen.getByRole('tab', { name: 'Action Items' }));
     expect(await screen.findByText('Open item 5')).toBeInTheDocument();
     expect(screen.getByText('Parked item')).toBeInTheDocument();
-    expect(screen.getByText('deferred')).toBeInTheDocument();
+    expect(screen.getByText('Deferred')).toBeInTheDocument();
   });
 
   it('says there are no open action items when every item read is finished', async () => {

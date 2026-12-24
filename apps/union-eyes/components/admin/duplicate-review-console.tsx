@@ -13,7 +13,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { envelopeData, readApiError } from "@/lib/client/api-envelope";
+import { envelopeData, failureLanguage, readApiFailure, readUserFailure, userFailureText } from "@/lib/client/api-envelope";
 import {
   Table,
   TableBody,
@@ -93,16 +93,16 @@ export default function DuplicateReviewConsole() {
       const params = new URLSearchParams();
       if (statusFilter) params.set("status", statusFilter);
       const res = await fetch(`/api/admin/duplicates?${params.toString()}`);
-      if (!res.ok) throw new Error(await readApiError(res, tx('theDuplicateGroupsCouldNot')));
+      if (!res.ok) throw await readApiFailure(res, tx('theDuplicateGroupsCouldNot'));
       // The route's own { groups, total } is what the framework wraps as { success, data, timestamp }.
       setData(envelopeData(await res.json()) as unknown as DuplicatesResponse);
     } catch (error) {
       setData(null);
-      setProblem(error instanceof Error ? error.message : tx('theDuplicateGroupsCouldNot'));
+      setProblem(userFailureText(error, tx('theDuplicateGroupsCouldNot'), failureLanguage(uiLocale)));
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, tx]);
+  }, [statusFilter, tx, uiLocale]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -116,12 +116,12 @@ export default function DuplicateReviewConsole() {
         body: JSON.stringify({ group_id: groupId, action }),
       });
       if (!res.ok) {
-        setProblem(await readApiError(res, tx('theChangeCouldNotBe')));
+        setProblem(await readUserFailure(res, tx('theChangeCouldNotBe'), failureLanguage(uiLocale)));
         return;
       }
       await fetchData();
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : tx('theChangeCouldNotBe'));
+      setProblem(userFailureText(error, tx('theChangeCouldNotBe'), failureLanguage(uiLocale)));
     } finally {
       setActionLoading(null);
     }

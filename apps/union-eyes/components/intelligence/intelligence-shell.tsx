@@ -4,9 +4,9 @@
  * IntelligenceShell — tabbed research / analysis surface.
  *
  * Tabs:
- *   Local        → Organization Trends (local union analytics)
- *   Federation   → Movement Trends (federation-wide forecasts — officer+)
  *   Executive    → Strategic Context (executive briefing surface — secretary_treasurer+)
+ *   Local        → Organization Trends (says that no overview is computed in this release)
+ * A movement-wide tab returns when a read computes its insights; it was a fixed empty list.
  *
  * All outputs are assistive and human-reviewed; no autonomous governance.
  * Tab visibility is driven by userRole so lower-tier users only see tabs
@@ -18,19 +18,13 @@ import { useTranslations } from "next-intl";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { AnalyticsOverviewConsole } from "@/components/analytics/analytics-overview-console";
-import { InsightsPanel } from "@/components/analytics/insights-panel";
 import ExecutiveDashboard from "@/components/executive/ExecutiveDashboard";
 import { useOrganization } from "@/contexts/organization-context";
-import { Briefcase, TrendingUp, BookOpen } from "lucide-react";
+import { Briefcase, BookOpen } from "lucide-react";
 import { useLocale } from "next-intl";
 import Link from "next/link";
 import { ActionHint } from "@/components/onboarding/action-hint";
-
-// Roles that can see officer-level federation insights tab
-const AI_INSIGHT_ROLES = new Set([
-  "officer", "president", "vice_president", "secretary_treasurer",
-  "national_officer", "admin", "system_admin", "app_owner",
-]);
+import { MayOpen } from "@/components/dashboard/dashboard-role";
 
 // Roles that can see executive tab
 const EXEC_ROLES = new Set([
@@ -47,59 +41,39 @@ export function IntelligenceShell({ userRole }: IntelligenceShellProps) {
   const t = useTranslations();
   const locale = useLocale();
   const params = useSearchParams();
-  const { organizationId, organization } = useOrganization();
+  const { organizationId } = useOrganization();
 
-  // Federation tab only for congress/federation/union org types
-  const isFederationOrg = ['congress', 'federation', 'union'].includes(organization?.type ?? '');
-  const canSeeAI = AI_INSIGHT_ROLES.has(userRole) && isFederationOrg;
   const canSeeExec = EXEC_ROLES.has(userRole);
 
-  // Resolve default tab from ?scope= query param
-  const scope = params.get("scope");
-  let defaultTab = "local";
-  if (scope === "federation" && canSeeAI) defaultTab = "federation";
-  if (scope === "executive" && canSeeExec) defaultTab = "executive";
+  // The executive indicators are the one tab with figures to read, so whoever may see them starts there; ?scope=local asks for the other one.
+  const defaultTab = canSeeExec && params.get("scope") !== "local" ? "executive" : "local";
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-gray-900">{t("sidebar.intelligence")}</h1>
         <p className="text-sm text-gray-500 mt-1">{tx('researchAnalysisAndInsightsUnderstandTrends')}</p>
+        <MayOpen page="/dashboard/organizational-memory">
         <Link
           href={`/${locale}/dashboard/organizational-memory?tab=knowledge`}
           className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline mt-1"
         >
           <BookOpen size={12} />{' '}{tx('supportingReferencesInOrganizationalMemory')}</Link>
+        </MayOpen>
         <ActionHint hintKey="intelligence-first" text={tx('focusOnTheTopSignals')} />
       </div>
 
       <Tabs defaultValue={defaultTab} className="w-full">
         <TabsList>
-          <TabsTrigger value="local">{tx('organizationTrends')}</TabsTrigger>
-          {canSeeAI && (
-            <TabsTrigger value="federation">{tx('movementTrends')}</TabsTrigger>
-          )}
           {canSeeExec && (
             <TabsTrigger value="executive">{tx('strategicContext')}</TabsTrigger>
           )}
+          <TabsTrigger value="local">{tx('organizationTrends')}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="local" className="mt-4">
           <AnalyticsOverviewConsole />
         </TabsContent>
-
-        {canSeeAI && (
-          <TabsContent value="federation" className="mt-4">
-            <InsightsPanel insights={[]} />
-            <Card className="mt-4">
-              <CardContent className="py-12 text-center">
-                <TrendingUp size={32} className="mx-auto text-gray-300 mb-3" />
-                <p className="font-medium text-gray-700">{tx('federationInsightsAreBuilding')}</p>
-                <p className="text-sm text-gray-400 mt-1">{tx('asMoreDataFlowsThroughThe')}</p>
-              </CardContent>
-            </Card>
-          </TabsContent>
-        )}
 
         {canSeeExec && (
           <TabsContent value="executive" className="mt-4">

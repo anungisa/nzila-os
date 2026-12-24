@@ -154,7 +154,7 @@ describe('OrganizationTree: what each organization shows', () => {
     await screen.findByText('CLC');
 
     expect(treeItem('CLC')).toHaveTextContent('Congress');
-    expect(within(treeItem('Chapter 4')).getByText('chapter')).toBeInTheDocument();
+    expect(within(treeItem('Chapter 4')).getByText('Chapter')).toBeInTheDocument();
     expect(treeItem('Untyped').firstElementChild).not.toHaveTextContent(/Union|Local|Congress/);
   });
 
@@ -225,7 +225,7 @@ describe('OrganizationTree: when the tree cannot be shown', () => {
     answer = { status: 401, body: { error: 'Unauthorized' } };
     render(<OrganizationTree />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Unauthorized');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your session has ended. Sign in again to continue.');
   });
 
   it.each([
@@ -240,7 +240,9 @@ describe('OrganizationTree: when the tree cannot be shown', () => {
     answer = { status: 200, body };
     render(<OrganizationTree />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('The organization tree could not be loaded.');
+    expect(alert).not.toHaveTextContent(message);
     expect(screen.queryByRole('tree')).toBeNull();
   });
 });

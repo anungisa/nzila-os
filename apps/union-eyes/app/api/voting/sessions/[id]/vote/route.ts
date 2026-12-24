@@ -27,6 +27,7 @@ function castRefusal(error: unknown): ApiError | null {
   if (message === 'Vote already cast') return ApiError.conflict(message);
   if (message === 'Voter is not eligible') return ApiError.forbidden(message);
   if (message === 'Option does not belong to this voting session') return ApiError.badRequest(message);
+  if (message === 'Voting session is not open' || message === 'Ballot is outside the voting window') return ApiError.conflict(message);
   return null;
 }
 

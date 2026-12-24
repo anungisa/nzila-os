@@ -11,6 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { useMembersConsoleData } from '../use-members-console-data';
 
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl())
+
 const mockFetch = vi.fn();
 
 type RespInit = { ok?: boolean; status?: number; json?: () => unknown | Promise<unknown> };

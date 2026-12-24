@@ -65,7 +65,7 @@ describe('FileUpload: uploading', () => {
     fetchMock.mockResolvedValueOnce(staged()).mockResolvedValueOnce(wrapped({}))
     const { container } = render(<FileUpload claimId="11111111-1111-4111-8111-111111111111" />)
     pick(container)
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Upload failed', description: 'The evidence was not accepted.' })))
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Upload failed', description: 'Failed to upload file' })))
     expect(screen.queryByText('a.pdf')).toBeNull()
   })
 
@@ -73,11 +73,11 @@ describe('FileUpload: uploading', () => {
     fetchMock.mockResolvedValueOnce(failed(500, 'Storage account uestore is over its quota'))
     const { container } = render(<FileUpload claimId="11111111-1111-4111-8111-111111111111" />)
     pick(container)
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Upload failed', description: 'The file could not be staged.' })))
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Upload failed', description: 'The service is temporarily unavailable. Try again shortly.' })))
     h.toast.mockClear()
     fetchMock.mockResolvedValueOnce(staged()).mockResolvedValueOnce(failed(503, 'Blob container uestore unavailable at https://uestore.blob.core.windows.net'))
     pick(container)
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Upload failed', description: 'The evidence was not accepted.' })))
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Upload failed', description: 'The service is temporarily unavailable. Try again shortly.' })))
     h.toast.mockClear()
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
     pick(container)
@@ -88,16 +88,12 @@ describe('FileUpload: uploading', () => {
     fetchMock.mockResolvedValueOnce({ ok: false, status: 502, json: async () => { throw new SyntaxError('Unexpected token <') } })
     const { container } = render(<FileUpload claimId="11111111-1111-4111-8111-111111111111" />)
     pick(container)
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Upload failed', description: 'The file could not be staged.' })))
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Upload failed', description: 'The service is temporarily unavailable. Try again shortly.' })))
   })
 })
 
 describe('FileUpload: deleting', () => {
-  const deleteButton = () => {
-    const button = screen.getAllByRole('button').find((candidate) => candidate.textContent === '')
-    if (!button) throw new Error('no delete button')
-    return button
-  }
+  const deleteButton = () => screen.getByRole('button', { name: 'Remove a.pdf' })
 
   it('keeps the attachment and says why when the route refuses the delete', async () => {
     fetchMock.mockResolvedValueOnce(failed(409, 'The case is locked'))

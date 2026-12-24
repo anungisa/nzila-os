@@ -18,11 +18,10 @@ import {
   type RightsCondition,
 } from '@/lib/membership/lifecycle/rights-policy'
 import { Action, control, useProcedureWords } from '@/components/procedure/controls'
+import { useCodeLabel } from '@/lib/client/code-labels'
 
 type Draft = Partial<Record<MemberRight, RightsCondition[]>>
 type ConditionKind = RightsCondition['kind']
-
-const human = (value: string) => value.replaceAll('_', ' ')
 
 export function draftFromContent(content: unknown): Draft {
   const parsed = rightsPolicySchema.safeParse(content)
@@ -39,19 +38,20 @@ export function contentFromDraft(draft: Draft) {
 
 export function RightsPolicyEditor({ initial, name = 'content' }: { initial: unknown; name?: string }) {
   const t = useProcedureWords()
+  const code = useCodeLabel()
   const [draft, setDraft] = useState<Draft>(() => draftFromContent(initial))
   const content = contentFromDraft(draft)
   const check = rightsPolicySchema.safeParse(content)
 
   const describe = (c: RightsCondition) =>
     c.kind === 'fact'
-      ? `${human(c.facet)} ∈ {${c.anyOf.map(human).join(', ')}}`
+      ? `${code('factKind', c.facet)} ∈ {${c.anyOf.map((value) => code('factValue', value)).join(', ')}}`
       : c.kind === 'employment_type'
-        ? `${t('Employment type', 'Type d’emploi')} ∈ {${c.anyOf.map(human).join(', ')}}`
+        ? `${t('Employment type', 'Type d’emploi')} ∈ {${c.anyOf.map((value) => code('factValue', value)).join(', ')}}`
         : c.kind === 'attestation'
-          ? `${t('Attestation held', 'Attestation détenue')}: ${human(c.name)}`
+          ? `${t('Attestation held', 'Attestation détenue')}: ${c.name}`
           : c.admitStatuses
-            ? `${t('Employed in a bargaining unit in scope, status', 'Employé dans une unité de négociation visée, statut')} ∈ {${c.admitStatuses.map(human).join(', ')}}`
+            ? `${t('Employed in a bargaining unit in scope, status', 'Employé dans une unité de négociation visée, statut')} ∈ {${c.admitStatuses.map((value) => code('factValue', value)).join(', ')}}`
             : t('Employed in a bargaining unit in scope', 'Employé dans une unité de négociation visée')
 
   return (
@@ -59,7 +59,7 @@ export function RightsPolicyEditor({ initial, name = 'content' }: { initial: unk
       <input type="hidden" name={name} value={JSON.stringify(content)} />
       {MEMBER_RIGHTS.map((right) => (
         <fieldset key={right} className="space-y-2 rounded border p-3">
-          <legend className="text-sm font-medium">{human(right)}</legend>
+          <legend className="text-sm font-medium">{code('memberRight', right)}</legend>
           {(draft[right] ?? []).length === 0 ? (
             <p className="text-sm">{t('Not governed by this policy: nobody is presumed eligible.', 'Non régi par cette politique : personne n’est présumé admissible.')}</p>
           ) : (
@@ -79,7 +79,9 @@ export function RightsPolicyEditor({ initial, name = 'content' }: { initial: unk
       ))}
       {!check.success && (
         <p role="alert" className="text-sm text-destructive">
-          {check.error.issues.map((issue) => issue.message).join('; ')}
+          {check.error.issues.some((issue) => issue.path.join('.') === 'rights.representation')
+            ? t('Representation may not depend on good standing.', 'La représentation ne peut pas dépendre du fait d’être membre en règle.')
+            : t('A condition of this policy cannot be recorded as written.', 'Une condition de cette politique ne peut pas être consignée telle quelle.')}
         </p>
       )}
     </div>
@@ -88,6 +90,7 @@ export function RightsPolicyEditor({ initial, name = 'content' }: { initial: unk
 
 function ConditionBuilder({ right, onAdd }: { right: MemberRight; onAdd: (c: RightsCondition) => void }) {
   const t = useProcedureWords()
+  const code = useCodeLabel()
   const [kind, setKind] = useState<ConditionKind>('fact')
   const [facet, setFacet] = useState<FactKind>(factKinds[0])
   const [values, setValues] = useState<string[]>([])
@@ -126,7 +129,7 @@ function ConditionBuilder({ right, onAdd }: { right: MemberRight; onAdd: (c: Rig
         <label className="block space-y-1">
           <span>{t('Fact', 'Fait')}</span>
           <select className={control} value={facet} onChange={(e) => { setFacet(e.target.value as FactKind); setValues([]) }}>
-            {factKinds.map((f) => <option key={f} value={f}>{human(f)}</option>)}
+            {factKinds.map((f) => <option key={f} value={f}>{code('factKind', f)}</option>)}
           </select>
         </label>
       )}
@@ -136,7 +139,7 @@ function ConditionBuilder({ right, onAdd }: { right: MemberRight; onAdd: (c: Rig
           {choices.map((value) => (
             <label key={value} className="flex items-center gap-1">
               <input type="checkbox" checked={values.includes(value)} onChange={() => toggle(value)} />
-              {human(value)}
+              {code('factValue', value)}
             </label>
           ))}
         </fieldset>

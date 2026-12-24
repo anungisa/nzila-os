@@ -5,9 +5,10 @@
  * still be entered from an authorized source. The submitted value is always the account reference itself, so every
  * route keeps validating it as before. With `multiple`, references are kept comma separated.
  */
+import { useLocale } from 'next-intl'
 import { useState } from 'react'
 import { z } from 'zod'
-import { envelopeData, failureText, readApiError } from '@/lib/client/api-envelope'
+import { ScreenFailure, envelopeData, failureLanguage, readUserFailure, userFailureText } from '@/lib/client/api-envelope'
 import { Action, control, useProcedureWords } from './controls'
 
 type Choice = { userId: string; name: string | null }
@@ -33,6 +34,7 @@ export function MemberAccount({
   multiple?: boolean
 }) {
   const t = useProcedureWords()
+  const locale = useLocale()
   const [value, setValue] = useState('')
   const [search, setSearch] = useState('')
   const [choices, setChoices] = useState<Choice[]>([])
@@ -54,21 +56,18 @@ export function MemberAccount({
         { credentials: 'same-origin', cache: 'no-store' },
       )
       if (!response.ok)
-        throw new Error(
-          await readApiError(
-            response,
-            t(
+        throw new ScreenFailure(
+          await readUserFailure(response, t(
               'Directory access is unavailable. Enter an account reference from an authorized source.',
               'L’accès au répertoire est indisponible. Entrez une référence de compte provenant d’une source autorisée.',
-            ),
-          ),
+            ), failureLanguage(locale)),
         )
       const data = DirectoryPage.parse(envelopeData(await response.json()))
       setChoices(data.members)
       setKnown((prior) => ({ ...prior, ...Object.fromEntries(data.members.map((m) => [m.userId, m.name])) }))
       setTotal(data.total)
     } catch (problem) {
-      setError(failureText(problem, t('Directory lookup failed.', 'La recherche dans le répertoire a échoué.')))
+      setError(userFailureText(problem, t('Directory lookup failed.', 'La recherche dans le répertoire a échoué.'), failureLanguage(locale)))
     } finally {
       setBusy(false)
     }

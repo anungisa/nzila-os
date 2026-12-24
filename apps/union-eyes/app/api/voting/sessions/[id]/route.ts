@@ -17,7 +17,10 @@ import { settleUnionEvidencePack } from '@/lib/evidence-settlement';
 import { logger } from '@/lib/logger';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
-import { checkSessionDeletion, checkSessionUpdate } from '@/lib/voting/session-lifecycle';
+import { checkSessionDeletion, checkSessionOpening, checkSessionUpdate } from '@/lib/voting/session-lifecycle';
+import { sessionGovernanceSchema } from '@/lib/voting/decision-rule';
+import { sessionView } from '@/lib/voting/session-view';
+import { readOpeningFactsIn } from '@/lib/voting/eligibility-resolution';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,7 +46,7 @@ export const GET = withApi(
   },
   async ({ params, organizationId }) => {
     const session = await getOwnedSession(params.id, organizationId, true);
-    return { ...session };
+    return sessionView(session);
   }
 );
 
@@ -68,6 +71,14 @@ export const PATCH = withApi(
       const session = await getOwnedSession(params.id, organizationId);
       const decision = checkSessionUpdate(session.status, body);
       if (!decision.ok) throw ApiError.conflict(decision.message, { code: decision.code });
+      if (session.status === 'draft' && body.status === 'active') {
+        const governance = sessionGovernanceSchema.safeParse(session.settings ?? {});
+        const opening = checkSessionOpening({
+          conductMethod: governance.success ? governance.data.conduct?.method ?? null : null,
+          ...(await readOpeningFactsIn(tx, params.id)),
+        });
+        if (!opening.ok) throw ApiError.conflict(opening.message, { code: opening.code });
+      }
       const row = await updateVotingSession(params.id, organizationId!, {
         ...body,
         startTime: body.startTime ? new Date(body.startTime) : undefined,
@@ -92,7 +103,7 @@ export const PATCH = withApi(
       artifacts: [{ type: 'voting_session', data: { sessionId: params.id, changes: body } }],
     }), 'VOTING_SESSION_UPDATED');
 
-    return updated;
+    return sessionView(updated);
   }
 );
 

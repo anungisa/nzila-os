@@ -82,22 +82,34 @@ describe('WorkAidJourney: when the server cannot be reached or answers badly', (
     expect(await screen.findByRole('alert')).toHaveTextContent('UNEXPECTED_RESPONSE')
   })
 
-  it('shows the message of a refusal that carries no code', async () => {
+  it('words a server failure without its text when it carries no code', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => (String(url).includes('consent-text')
       ? Response.json({ success: true, consentText: { version: '1', body: 'Approved wording', sha256: 'a'.repeat(64), effectiveAt: '2026-01-01T00:00:00.000Z' } })
       : Response.json({ message: 'Consents are not available' }, { status: 503 }))))
     renderJourney('member')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Consents are not available')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The service is temporarily unavailable. Try again shortly.')
   })
 
-  it('shows the status of an answer that is not JSON', async () => {
+  it('words a refusal in French on the French page, with the code the support team asks for', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (String(url).includes('consent-text')
+      ? Response.json({ success: true, consentText: { version: '1', body: 'Approved wording', sha256: 'a'.repeat(64), effectiveAt: '2026-01-01T00:00:00.000Z' } })
+      : Response.json({ message: 'Consents are not available', code: 'SERVICE_UNAVAILABLE' }, { status: 503 }))))
+    renderJourney('member', 'fr-CA', frCA)
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Le service est momentanément indisponible. Réessayez sous peu.')
+    expect(alert).toHaveTextContent('(SERVICE_UNAVAILABLE)')
+    expect(alert).not.toHaveTextContent(/Consents are not available|temporarily unavailable/)
+  })
+
+  it('words an answer that is not JSON', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => (String(url).includes('consent-text')
       ? Response.json({ success: true, consentText: { version: '1', body: 'Approved wording', sha256: 'a'.repeat(64), effectiveAt: '2026-01-01T00:00:00.000Z' } })
       : new Response('<html>Bad gateway</html>', { status: 502 }))))
     renderJourney('member')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('502')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The service is temporarily unavailable. Try again shortly.')
   })
 
   it('says a staff request that never reached the server failed, and does not claim no matter is ready', async () => {

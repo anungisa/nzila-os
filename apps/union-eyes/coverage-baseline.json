@@ -1,0 +1,10 @@
+{
+  "schema": "ue.coverage-baseline/1",
+  "note": "Percentages of the served source that the ordinary Union Eyes suite executes. They come only from a hosted run of the Unit coverage (union-eyes) job, which prints them. Raise them when coverage rises. Never lower them to make a run pass. null means that no run has measured the total yet, and the job then fails.",
+  "source": { "run": null, "commit": null },
+  "totals": {
+    "app": { "lines": null, "branches": null },
+    "lib": { "lines": null, "branches": null },
+    "db": { "lines": null, "branches": null }
+  }
+}

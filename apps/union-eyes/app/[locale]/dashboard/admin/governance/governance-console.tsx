@@ -462,7 +462,7 @@ toast.error(tx('unableToRecordCouncilElection'));
                 <div className="space-y-4">
                   <p className="text-sm text-slate-600">{tx('issueTheClassBSpecialVoting')}</p>
                   <div className="grid gap-3">
-                    <Input
+                    <Input aria-label={tx('certificateNumber')}
                       placeholder={tx('certificateNumber')}
                       value={shareForm.certificateNumber}
                       onChange={(event) =>
@@ -477,7 +477,7 @@ toast.error(tx('unableToRecordCouncilElection'));
                         setShareForm((prev) => ({ ...prev, issueDate: event.target.value }))
                       }
                     />
-                    <Textarea
+                    <Textarea aria-label={tx('councilMembersJson')}
                       placeholder={tx('councilMembersJson')}
                       value={shareForm.councilMembersJson}
                       onChange={(event) =>
@@ -518,21 +518,21 @@ toast.error(tx('unableToRecordCouncilElection'));
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-3 md:grid-cols-2">
-                <Input
+                <Input aria-label={tx('title')}
                   placeholder={tx('title')}
                   value={reservedMatterForm.title}
                   onChange={(event) =>
                     setReservedMatterForm((prev) => ({ ...prev, title: event.target.value }))
                   }
                 />
-                <Input
+                <Input aria-label={tx('proposedBy')}
                   placeholder={tx('proposedBy')}
                   value={reservedMatterForm.proposedBy}
                   onChange={(event) =>
                     setReservedMatterForm((prev) => ({ ...prev, proposedBy: event.target.value }))
                   }
                 />
-                <Input
+                <Input aria-label={tx('votingDeadline')}
                   placeholder={tx('votingDeadline')}
                   type="datetime-local"
                   value={reservedMatterForm.votingDeadline}
@@ -540,7 +540,7 @@ toast.error(tx('unableToRecordCouncilElection'));
                     setReservedMatterForm((prev) => ({ ...prev, votingDeadline: event.target.value }))
                   }
                 />
-                <Input
+                <Input aria-label={tx('classATotalVotes')}
                   placeholder={tx('classATotalVotes')}
                   value={reservedMatterForm.classATotalVotes}
                   onChange={(event) =>
@@ -562,7 +562,7 @@ toast.error(tx('unableToRecordCouncilElection'));
                   <option value="data_governance">{tx('dataGovernance')}</option>
                   <option value="major_contract">{tx('majorContract')}</option>
                 </select>
-                <Textarea
+                <Textarea aria-label={tx('description')}
                   placeholder={tx('description')}
                   value={reservedMatterForm.description}
                   onChange={(event) =>
@@ -570,7 +570,7 @@ toast.error(tx('unableToRecordCouncilElection'));
                   }
                   rows={3}
                 />
-                <Textarea
+                <Textarea aria-label={tx('matterDetailsJson')}
                   placeholder={tx('matterDetailsJson')}
                   value={reservedMatterForm.matterDetailsJson}
                   onChange={(event) =>
@@ -608,7 +608,7 @@ toast.error(tx('unableToRecordCouncilElection'));
               <CardTitle className="text-lg">{tx('recordClassAVote')}</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3">
-              <Input
+              <Input aria-label={tx('reservedMatterVoteId')}
                 placeholder={tx('reservedMatterVoteId')}
                 value={classAVoteForm.voteId}
                 onChange={(event) =>
@@ -616,21 +616,21 @@ toast.error(tx('unableToRecordCouncilElection'));
                 }
               />
               <div className="grid gap-3 md:grid-cols-3">
-                <Input
+                <Input aria-label={tx('votesFor')}
                   placeholder={tx('votesFor')}
                   value={classAVoteForm.votesFor}
                   onChange={(event) =>
                     setClassAVoteForm((prev) => ({ ...prev, votesFor: event.target.value }))
                   }
                 />
-                <Input
+                <Input aria-label={tx('votesAgainst')}
                   placeholder={tx('votesAgainst')}
                   value={classAVoteForm.votesAgainst}
                   onChange={(event) =>
                     setClassAVoteForm((prev) => ({ ...prev, votesAgainst: event.target.value }))
                   }
                 />
-                <Input
+                <Input aria-label={tx('abstain')}
                   placeholder={tx('abstain')}
                   value={classAVoteForm.abstain}
                   onChange={(event) =>
@@ -647,7 +647,7 @@ toast.error(tx('unableToRecordCouncilElection'));
               <CardTitle className="text-lg">{tx('recordClassBVote')}</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3">
-              <Input
+              <Input aria-label={tx('reservedMatterVoteId')}
                 placeholder={tx('reservedMatterVoteId')}
                 value={classBVoteForm.voteId}
                 onChange={(event) =>
@@ -665,7 +665,7 @@ toast.error(tx('unableToRecordCouncilElection'));
                 <option value="approve">{tx('approve')}</option>
                 <option value="veto">{tx('veto')}</option>
               </select>
-              <Textarea
+              <Textarea aria-label={tx('voteRationale')}
                 placeholder={tx('voteRationale')}
                 value={classBVoteForm.voteRationale}
                 onChange={(event) =>
@@ -685,28 +685,28 @@ toast.error(tx('unableToRecordCouncilElection'));
             </CardHeader>
             <CardContent className="grid gap-3">
               <div className="grid gap-3 md:grid-cols-2">
-                <Input
+                <Input aria-label={tx('auditYear')}
                   placeholder={tx('auditYear')}
                   value={auditForm.auditYear}
                   onChange={(event) =>
                     setAuditForm((prev) => ({ ...prev, auditYear: event.target.value }))
                   }
                 />
-                <Input
+                <Input aria-label={tx('auditorFirm')}
                   placeholder={tx('auditorFirm')}
                   value={auditForm.auditorFirm}
                   onChange={(event) =>
                     setAuditForm((prev) => ({ ...prev, auditorFirm: event.target.value }))
                   }
                 />
-                <Input
+                <Input aria-label={tx('auditorName')}
                   placeholder={tx('auditorName')}
                   value={auditForm.auditorName}
                   onChange={(event) =>
                     setAuditForm((prev) => ({ ...prev, auditorName: event.target.value }))
                   }
                 />
-                <Input
+                <Input aria-label={tx('auditDate')}
                   placeholder={tx('auditDate')}
                   type="date"
                   value={auditForm.auditDate}
@@ -714,7 +714,7 @@ toast.error(tx('unableToRecordCouncilElection'));
                     setAuditForm((prev) => ({ ...prev, auditDate: event.target.value }))
                   }
                 />
-                <Input
+                <Input aria-label={tx('auditPeriodStart')}
                   placeholder={tx('auditPeriodStart')}
                   type="date"
                   value={auditForm.auditPeriodStart}
@@ -722,7 +722,7 @@ toast.error(tx('unableToRecordCouncilElection'));
                     setAuditForm((prev) => ({ ...prev, auditPeriodStart: event.target.value }))
                   }
                 />
-                <Input
+                <Input aria-label={tx('auditPeriodEnd')}
                   placeholder={tx('auditPeriodEnd')}
                   type="date"
                   value={auditForm.auditPeriodEnd}
@@ -732,21 +732,21 @@ toast.error(tx('unableToRecordCouncilElection'));
                 />
               </div>
               <div className="grid gap-3 md:grid-cols-3">
-                <Input
+                <Input aria-label={tx('unionRevenue')}
                   placeholder={tx('unionRevenue')}
                   value={auditForm.unionRevenuePercent}
                   onChange={(event) =>
                     setAuditForm((prev) => ({ ...prev, unionRevenuePercent: event.target.value }))
                   }
                 />
-                <Input
+                <Input aria-label={tx('memberSatisfaction')}
                   placeholder={tx('memberSatisfaction')}
                   value={auditForm.memberSatisfactionPercent}
                   onChange={(event) =>
                     setAuditForm((prev) => ({ ...prev, memberSatisfactionPercent: event.target.value }))
                   }
                 />
-                <Input
+                <Input aria-label={tx('dataViolations')}
                   placeholder={tx('dataViolations')}
                   value={auditForm.dataViolations}
                   onChange={(event) =>
@@ -754,7 +754,7 @@ toast.error(tx('unableToRecordCouncilElection'));
                   }
                 />
               </div>
-              <Input
+              <Input aria-label={tx('auditorOpinion')}
                 placeholder={tx('auditorOpinion')}
                 value={auditForm.auditorOpinion}
                 onChange={(event) =>
@@ -802,14 +802,14 @@ toast.error(tx('unableToRecordCouncilElection'));
             </CardHeader>
             <CardContent className="grid gap-3">
               <div className="grid gap-3 md:grid-cols-2">
-                <Input
+                <Input aria-label={tx('electionYear')}
                   placeholder={tx('electionYear')}
                   value={electionForm.electionYear}
                   onChange={(event) =>
                     setElectionForm((prev) => ({ ...prev, electionYear: event.target.value }))
                   }
                 />
-                <Input
+                <Input aria-label={tx('electionDate')}
                   placeholder={tx('electionDate')}
                   type="date"
                   value={electionForm.electionDate}
@@ -817,14 +817,14 @@ toast.error(tx('unableToRecordCouncilElection'));
                     setElectionForm((prev) => ({ ...prev, electionDate: event.target.value }))
                   }
                 />
-                <Input
+                <Input aria-label={tx('positionsAvailable')}
                   placeholder={tx('positionsAvailable')}
                   value={electionForm.positionsAvailable}
                   onChange={(event) =>
                     setElectionForm((prev) => ({ ...prev, positionsAvailable: event.target.value }))
                   }
                 />
-                <Input
+                <Input aria-label={tx('totalVotes')}
                   placeholder={tx('totalVotes')}
                   value={electionForm.totalVotes}
                   onChange={(event) =>
@@ -832,14 +832,14 @@ toast.error(tx('unableToRecordCouncilElection'));
                   }
                 />
               </div>
-              <Input
+              <Input aria-label={tx('participationRate')}
                 placeholder={tx('participationRate')}
                 value={electionForm.participationRate}
                 onChange={(event) =>
                   setElectionForm((prev) => ({ ...prev, participationRate: event.target.value }))
                 }
               />
-              <Textarea
+              <Textarea aria-label={tx('candidatesJson')}
                 placeholder={tx('candidatesJson')}
                 value={electionForm.candidatesJson}
                 onChange={(event) =>
@@ -847,7 +847,7 @@ toast.error(tx('unableToRecordCouncilElection'));
                 }
                 rows={3}
               />
-              <Textarea
+              <Textarea aria-label={tx('winnersJson')}
                 placeholder={tx('winnersJson')}
                 value={electionForm.winnersJson}
                 onChange={(event) =>

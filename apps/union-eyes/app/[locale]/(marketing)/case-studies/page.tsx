@@ -67,13 +67,13 @@ const CASE_STUDIES_COPY: Record<string, {
     ctaButton: 'Start a guided review',
   },
   'fr-CA': {
-    loading: 'Chargement des etudes de cas...',
-    failed: "Les etudes de cas n'ont pas pu etre chargees. Veuillez reessayer plus tard.",
-    category: 'Categorie',
+    loading: 'Chargement des études de cas...',
+    failed: "Les études de cas n’ont pas pu être chargées. Veuillez réessayer plus tard.",
+    category: 'Catégorie',
     orgType: "Type d'organisation",
     all: 'Toutes',
-    empty: 'Aucune etude de cas ne correspond a vos filtres. Essayez dajuster vos selections.',
-    ctaBody: 'Votre organisation pourrait etre le prochain deploiement guide.',
+    empty: 'Aucune étude de cas ne correspond à vos filtres. Essayez d’ajuster vos sélections.',
+    ctaBody: 'Votre organisation pourrait être le prochain déploiement guide.',
     ctaButton: 'Faire le bilan',
   },
   it: {

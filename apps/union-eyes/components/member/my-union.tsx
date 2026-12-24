@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiShapeError, envelopeData, failureDetail, failureLanguage, readApiFailure, type FailureLanguage } from '@/lib/client/api-envelope';
 import { asRecord, optionalString } from '@/lib/client/row-fields';
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 type Membership = {
   organizationName: string | null;
@@ -59,6 +60,7 @@ async function fetchMembership(): Promise<Membership | null> {
 
 export function MyUnion() {
   const t = useTranslations('myUnion');
+  const code = useCodeLabel();
   const locale = useLocale();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -135,7 +137,7 @@ export function MyUnion() {
                 <dd><Badge variant="secondary">{statusLabel(membership.status)}</Badge></dd>
               </div>
               {field(t('membershipNumber'), membership.membershipNumber)}
-              {field(t('category'), membership.category?.replace(/[-_]+/g, ' '))}
+              {field(t('category'), membership.category ? code('memberCategory', membership.category) : null)}
               {field(t('memberSince'), membership.joinedAt ? dateFormat.format(membership.joinedAt) : null)}
               {field(t('department'), membership.department)}
               {field(t('position'), membership.position)}

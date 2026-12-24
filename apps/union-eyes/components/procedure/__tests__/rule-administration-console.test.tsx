@@ -212,6 +212,53 @@ describe('procedure administration browser contract', () => {
       assigned: [],
     })
   })
+  it('shows the agreement appendices and their dated decisions, copies them into a new draft, and posts an added one', async () => {
+    const agreementEdition = { agreementId: CBA, version: 2, documentHash: 'c'.repeat(64) }
+    current = {
+      ...rule(),
+      agreementEdition,
+      applicability: { ...rule().applicability, bargainingGroups: ['inside', 'library'] },
+      effectiveTo: '2027-06-01',
+      appendixRefs: ['Appendix A'],
+      appendixGroups: [{ appendixRef: 'Appendix A', bargainingGroups: ['inside', 'library'] }, { appendixRef: 'Appendix B', bargainingGroups: ['outside'] }],
+      appendixDecisions: [{ kind: 'option', bargainingGroup: 'library', cohort: null, appendixRef: 'Appendix B', effectiveFrom: '2027-06-01', sourceReference: 'Synthetic option vote' }],
+    } as never
+    mount()
+    await screen.findByText(/calendar-reviewer/)
+    expect(within(ruleArticle()).getByText(/Appendix A: inside, library \(stated by this rule version\)/)).toBeInTheDocument()
+    expect(within(ruleArticle()).getByText(/2027-06-01: library → Appendix B · Option of the whole bargaining group · Synthetic option vote/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Use this version as a revised draft' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add an appendix' }))
+    const added = within(screen.getByRole('group', { name: 'Appendix 3' }))
+    fireEvent.change(added.getByLabelText('Appendix reference'), { target: { value: 'Appendix C' } })
+    fireEvent.change(added.getByLabelText('Bargaining groups it governs, one per line'), { target: { value: 'transit' } })
+    await waitFor(() => expect(m.source).toHaveBeenCalled())
+    fireEvent.submit(screen.getByRole('button', { name: 'Save rule draft' }).closest('form')!)
+    await waitFor(() => expect(m.fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true))
+    const { definition } = JSON.parse(m.fetch.mock.calls.find(([, init]) => init?.method === 'POST')![1].body)
+    expect(definition.appendixRefs).toEqual(['Appendix A'])
+    expect(definition.appendixGroups.at(-1)).toEqual({ appendixRef: 'Appendix C', bargainingGroups: ['transit'] })
+    expect(definition.appendixDecisions).toEqual((current as never as { appendixDecisions: unknown }).appendixDecisions)
+  })
+  it('refuses, before sending, a draft that keeps a group past the decision that moves it', async () => {
+    current = {
+      ...rule(),
+      agreementEdition: { agreementId: CBA, version: 2, documentHash: 'c'.repeat(64) },
+      applicability: { ...rule().applicability, bargainingGroups: ['library'] },
+      effectiveTo: '2027-06-01',
+      appendixRefs: ['Appendix A'],
+      appendixGroups: [{ appendixRef: 'Appendix A', bargainingGroups: ['library'] }, { appendixRef: 'Appendix B', bargainingGroups: ['outside'] }],
+      appendixDecisions: [{ kind: 'option', bargainingGroup: 'library', cohort: null, appendixRef: 'Appendix B', effectiveFrom: '2027-06-01', sourceReference: 'Synthetic option vote' }],
+    } as never
+    mount()
+    await screen.findByText(/calendar-reviewer/)
+    fireEvent.click(screen.getByRole('button', { name: 'Use this version as a revised draft' }))
+    fireEvent.change(screen.getByLabelText('Rule effective until, exclusive (optional)'), { target: { value: '' } })
+    await waitFor(() => expect(m.source).toHaveBeenCalled())
+    fireEvent.submit(screen.getByRole('button', { name: 'Save rule draft' }).closest('form')!)
+    expect(await screen.findByText(/bargaining groups agree with the appendix register/)).toBeInTheDocument()
+    expect(m.fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+  })
   it('removes the workspace and aborts pending reads on organization switch', async () => {
     let signal: AbortSignal | undefined
     m.fetch.mockImplementation((_u: string, init: RequestInit) => {

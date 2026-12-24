@@ -51,6 +51,15 @@ describe('member rights determination', () => {
     expect(by(determineMemberRights({ facts: [], employment: [{ bargainingUnitId: UNIT, employmentStatus: 'layoff' }], policy: adopted(policy) })).strike_ratification_vote.reasons).toEqual(['BARGAINING_UNIT_EMPLOYMENT_NOT_ACTIVE'])
   })
 
+  it('an evidenced attendance list settles the attestation both ways, and only for the attestation it names', () => {
+    const withSession: RightsPolicy = { ...policy, rights: { ...policy.rights, strike_ratification_vote: { allOf: [{ kind: 'bargaining_unit_employment' }, { kind: 'attestation', name: 'information_session' }] } } }
+    const decide = (attestations: Map<string, boolean>) =>
+      by(determineMemberRights({ facts: [], employment: [{ bargainingUnitId: UNIT, employmentStatus: 'active' }], policy: adopted(withSession), attestations })).strike_ratification_vote
+    expect(decide(new Map([['information_session', true]]))).toMatchObject({ outcome: 'eligible', reasons: [] })
+    expect(decide(new Map([['information_session', false]]))).toMatchObject({ outcome: 'not_eligible', reasons: ['ATTESTATION_NOT_HELD:information_session'] })
+    expect(decide(new Map([['another_meeting', true]]))).toMatchObject({ outcome: 'requires_review' })
+  })
+
   it('an attestation the system does not hold is escalated; a definite failure still decides', () => {
     const withSession: RightsPolicy = { ...policy, rights: { ...policy.rights, strike_ratification_vote: { allOf: [{ kind: 'bargaining_unit_employment' }, { kind: 'attestation', name: 'information_session' }] } } }
     const held = by(determineMemberRights({ facts: [], employment: [{ bargainingUnitId: UNIT, employmentStatus: 'active' }], policy: adopted(withSession) }))

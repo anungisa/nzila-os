@@ -60,7 +60,7 @@ describe("WorkspaceTabPanel availability copy", () => {
         personaMessage=""
         deepWork={[
           {
-            link: { label: "Cases", href: "/dashboard/cases" },
+            link: { label: "links.cases", href: "/dashboard/cases" },
             navigateHref: "/dashboard/workbench",
             displayLabel: "Casework console",
             allowed: true,
@@ -69,7 +69,7 @@ describe("WorkspaceTabPanel availability copy", () => {
             remapReason: "Opens the casework console. The cases list is outside your role.",
           },
           {
-            link: { label: "Claims", href: "/dashboard/claims" },
+            link: { label: "links.claims", href: "/dashboard/claims" },
             allowed: false,
             unavailableLabel: "Unavailable",
             unavailableReason: "Outside your role.",
@@ -90,7 +90,7 @@ describe("WorkspaceTabPanel availability copy", () => {
     expect(remapped).toHaveAccessibleDescription(/cases list is outside your role/i);
     expect(remapped).toHaveTextContent("Casework console");
 
-    const claims = screen.getByRole("link", { name: /^Claims/i });
+    const claims = screen.getByRole("link", { name: /^Réclamations/i });
     expect(claims).toHaveAttribute("aria-disabled", "true");
     expect(claims).toHaveAttribute("aria-describedby");
     expect(claims).toHaveAccessibleDescription(/Outside your role/i);

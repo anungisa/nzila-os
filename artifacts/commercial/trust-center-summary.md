@@ -1,8 +1,13 @@
 # Union Eyes — Trust Center Summary
 
+> **WITHDRAWN — do not share.** Not approved for buyers. The capability registry
+> (`apps/union-eyes/lib/reality/capability-registry.ts`) decides what the product does, and the gate `UE_SAAS_OPERATIONAL_READINESS`
+> reads `NO_GO` (see `docs/union-eyes/README.md`). Nzila can share this document again only after each row is checked against the registry
+> and the founder approves it.
+
 > **Document type:** Trust Center Summary  
 > **Generated:** 2026-04-24 13:12:22 UTC · Git SHA 376b2bca  
-> **Classification:** Buyer-shareable
+> **Classification:** Internal draft
 
 ---
 
@@ -17,7 +22,7 @@ Union Eyes is built on the Nzila OS platform with defence-in-depth:
 
 Development security gates run on every pull request:
 
-- Gitleaks (secret scan) + CodeQL (SAST) + Trivy (SCA) + DAST (weekly)
+- On every pull request: Gitleaks and TruffleHog (secrets), CodeQL (source code), Trivy (third-party components). Weekly: DAST
 
 ---
 
@@ -27,7 +32,7 @@ Development security gates run on every pull request:
 |---------|---------------|
 | SSO | Microsoft Entra ID |
 | MFA | Enforced via Entra policy |
-| SCIM | Auto-provision / deprovision |
+| SCIM | User provisioning built, off until an administrator issues a token; no run with a real identity provider on file |
 | RBAC | 5 tiers: member → steward → LRO → officer → admin |
 | Privileged access review | Quarterly attestation (`reports/compliance/access-review/`) |
 | Session tokens | JWT; secure rotation |
@@ -53,7 +58,7 @@ is stored in Azure Key Vault; the seal is verified on every download.
 | RPO | ≤ 1 hour (continuous PITR) |
 | Backup retention | 35 days PITR + 90-day pg_dump + 7-year evidence |
 
-**Drill cadence:** Quarterly  
+**Drill cadence:** Quarterly reminder; no owner and no completed record on file  
 **DR runbooks:** Published in `docs/union-eyes/dr/` (5 runbooks)  
 **Evidence artifacts:** `reports/dr/` — available under NDA  
 **Last drill:** 2026-04-24 (evidence-mode; infrastructure confirmed)  
@@ -80,7 +85,7 @@ Uptime target: 99.9% (no contractual SLA yet — we do not overclaim).
 |------|-----------|
 | Gitleaks secret scan | Every commit (pre-commit + CI) |
 | CodeQL SAST | Every pull request |
-| Trivy SCA | Every release |
+| Trivy scan of third-party components | Every pull request |
 | Dependabot | Weekly |
 | DAST | Weekly |
 | SBOM (CycloneDX) | Every release |
@@ -95,8 +100,8 @@ Uptime target: 99.9% (no contractual SLA yet — we do not overclaim).
 | Observability | Partial (Sentry + OTEL; route dashboards in progress) | 2026-07-15 |
 | Access reviews | Partial (framework live; CI enforcement in progress) | 2026-06-15 |
 | Contract tests | Partial | 2026-Q2 |
-| SOC 2 Type I | In preparation (95% ready) | Q3 2026 |
-| SOC 2 Type II | In preparation | Q1 2027 |
+| SOC 2 Type I | Not done | No date set |
+| SOC 2 Type II | Not done | No date set |
 
 We publish our gaps and target closure dates. We do not overclaim certifications
 we have not received.

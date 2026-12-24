@@ -3,6 +3,7 @@
 import { sql } from 'drizzle-orm'
 import type { RLSTx } from '@/lib/db/with-rls-context'
 import { currentStateContextEnabled } from '@/lib/auth/canonical-bootstrap'
+import { exercisableRole } from '@/lib/auth/office-standing'
 
 export async function liveMembershipRoleIn(
   tx: RLSTx,
@@ -33,6 +34,7 @@ export async function liveMembershipRoleIn(
     row.member_active === true &&
     row.user_active === true &&
     row.lifecycle_state === 'active'
-    ? row.role
+    // While the person's offices are suspended their title is not exercisable, whichever decision asks for it.
+    ? exercisableRole({ userId, organizationId, role: row.role }, tx)
     : null
 }

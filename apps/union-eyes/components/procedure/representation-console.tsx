@@ -1,4 +1,5 @@
 'use client'
+import { useLocale } from 'next-intl'
 import { useCallback, useEffect, useState } from 'react'
 import { z } from 'zod'
 import { useOrganizationId } from '@/lib/hooks/use-organization'
@@ -10,7 +11,7 @@ import { MemberAccount } from './member-account'
 import { ExternalRecipientLinkConsole } from './external-recipient-console'
 import { ExternalPacketPreparationConsole } from './external-packet-preparation-console'
 import { authorityRequest } from '@/lib/governance/authority-client'
-import { failureText } from '@/lib/client/api-envelope'
+import { failureLanguage, userFailureText } from '@/lib/client/api-envelope'
 import {
   procedureRequest,
   jsonBody,
@@ -44,6 +45,7 @@ import {
   useProcedureOperation,
   useProcedureWords,
 } from './controls'
+import { useCodeLabel } from '@/lib/client/code-labels'
 type Props = { grievanceId: string; organizationId: string }
 type Snapshot = {
   group: GroupDisplay
@@ -92,6 +94,8 @@ export function RepresentationConsole(props: Props) {
 }
 function Workspace({ grievanceId, organizationId }: Props) {
   const t = useProcedureWords(),
+    code = useCodeLabel(),
+    locale = useLocale(),
     op = useProcedureOperation()
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null),
     [error, setError] = useState<string | null>(null),
@@ -125,17 +129,14 @@ function Workspace({ grievanceId, organizationId }: Props) {
       .catch((problem) => {
         if (!c.signal.aborted)
           setError(
-            failureText(
-              problem,
-              t(
+            userFailureText(problem, t(
                 'Representation records could not be loaded.',
                 'Les dossiers de représentation n’ont pas pu être chargés.',
-              ),
-            ),
+              ), failureLanguage(locale)),
           )
       })
     return () => c.abort()
-  }, [load, t])
+  }, [load, t, locale])
   const refresh = () =>
     void op.reconcile(async (signal) => {
       setSnapshot(await load(signal))
@@ -433,7 +434,7 @@ function Workspace({ grievanceId, organizationId }: Props) {
                   <dt>{t('Recorded by', 'Consigné par')}</dt>
                   <dd>
                     {row.recorded_by}
-                    {row.actor_office && ` (${human(row.actor_office)})`}
+                    {row.actor_office && ` (${code('role', row.actor_office)})`}
                   </dd>
                   {row.parent_record_id && (
                     <>
@@ -561,7 +562,7 @@ function Workspace({ grievanceId, organizationId }: Props) {
                 </p>
                 {packet.manifest.documents.withheld.map((doc) => (
                   <p key={doc.documentId}>
-                    {doc.documentId} · {human(doc.class)} · {reasonLabel(doc.reason, t)}
+                    {doc.documentId} · {code('informationClass', doc.class)} · {reasonLabel(doc.reason, t)}
                   </p>
                 ))}
                 {packet.manifest.version === 'ue-handoff-packet/2' && <HandoffArchiveDownload organizationId={organizationId}

@@ -43,7 +43,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { PlayCircle, Eye, CheckCircle, AlertCircle } from 'lucide-react';
 import { logger } from '@/lib/logger';
 import { CapabilityUnavailable } from '@/components/system/capability-unavailable';
-import { ApiShapeError, envelopeData, isRecord, readApiError } from '@/lib/client/api-envelope';
+import { ApiShapeError, envelopeData, isRecord, failureLanguage, readApiFailure, userFailureText } from '@/lib/client/api-envelope';
 import { recordedDay } from '@/lib/client/day';
 
 // =============================================================================
@@ -124,7 +124,7 @@ function GenerateBillingCycleDialog({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    if (!response.ok) throw new Error(await readApiError(response, fallback));
+    if (!response.ok) throw await readApiFailure(response, fallback);
     return readCycle(await response.json());
   };
 
@@ -137,7 +137,7 @@ function GenerateBillingCycleDialog({
     } catch (error) {
       logger.error('Error previewing billing cycle', { error });
       setPreviewResult(null);
-      setFailure(error instanceof Error ? error.message : t('failedToPreviewBillingCycle'));
+      setFailure(userFailureText(error, t('failedToPreviewBillingCycle'), failureLanguage(uiLocale)));
     } finally {
       setPreviewing(false);
     }
@@ -154,7 +154,7 @@ function GenerateBillingCycleDialog({
       onGenerated(result);
     } catch (error) {
       logger.error('Error generating billing cycle', { error });
-      setFailure(error instanceof Error ? error.message : t('failedToGenerateBillingCycle'));
+      setFailure(userFailureText(error, t('failedToGenerateBillingCycle'), failureLanguage(uiLocale)));
     } finally {
       setGenerating(false);
     }

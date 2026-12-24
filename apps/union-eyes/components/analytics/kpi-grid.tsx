@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { computeKpiHealth, type KpiHealth } from '@/lib/kpi/health';
 import type { KpiConfig } from './analytics-readers';
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 export interface KpiView extends KpiConfig {
   currentValue: number | null;
@@ -34,6 +35,7 @@ const formatValue = (value: number) => new Intl.NumberFormat(undefined, { maximu
 
 function KpiWidget({ kpi }: { kpi: KpiView }) {
   const tx = useTranslations('screens.kpiGrid');
+  const code = useCodeLabel();
   const { currentValue, targetValue } = kpi;
   const health = computeKpiHealth(currentValue, targetValue, kpi.warningThreshold, kpi.criticalThreshold, kpi.direction);
   const color = HEALTH_TEXT[health];
@@ -42,7 +44,7 @@ function KpiWidget({ kpi }: { kpi: KpiView }) {
     return (
       <div className="text-center py-6">
         <div className="text-5xl font-bold mb-2 text-muted-foreground">—</div>
-        <div className="text-sm text-muted-foreground">{tx('noMetrictypeMetricHasBeenRecorded', { metricType: kpi.metricType.replace(/_/g, ' ') })}</div>
+        <div className="text-sm text-muted-foreground">{tx('noMetrictypeMetricHasBeenRecorded', { metricType: code('metricType', kpi.metricType) })}</div>
       </div>
     );
   }

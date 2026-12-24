@@ -2,12 +2,14 @@
  * GET /api/governance/bylaws
  * Canonical bylaws feed for the governance dashboard.
  *
- * Sourced from the knowledge base using governance/bylaws document types.
+ * Sourced from the knowledge base using governance/bylaws document types. A published exit interview is stored as a guide: it is
+ * somebody's own account, never a by-law, so it is not listed here at any level.
  */
 import { withApi } from '@/lib/api/framework';
 import { db } from '@/db/db';
 import { knowledgeBase } from '@/db/schema';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { governedSourceCondition } from '@/lib/ai/knowledge-source-governance';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,6 +38,8 @@ export const GET = withApi(
           eq(knowledgeBase.organizationId, organizationId!),
           eq(knowledgeBase.isActive, true),
           inArray(knowledgeBase.documentType, BYLAW_TYPES),
+          sql`${knowledgeBase.sourceType} IS DISTINCT FROM 'exit_interview'`,
+          governedSourceCondition(),
         ),
       )
       .orderBy(desc(knowledgeBase.effectiveDate), desc(knowledgeBase.createdAt))

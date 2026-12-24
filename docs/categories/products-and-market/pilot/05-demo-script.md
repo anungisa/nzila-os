@@ -114,7 +114,7 @@
 - All evidence from this demo is bundled here.
 - SHA-256 hashed, tamper-evident, 7-year retention.
 - Exportable for your compliance team.
-- Maps to SOC 2 Trust Service Criteria, POPIA, GDPR.
+- Maps to POPIA and GDPR. No SOC 2 audit has been done.
 
 **Proof artifact:** This IS the proof pack.
 
@@ -143,7 +143,7 @@
 |-----------|----------|
 | "How do we know our data is isolated?" | Console → Isolation shows automated certification with evidence. |
 | "What happens if there's an outage?" | Documented incident response + on-call + runbooks. Show SLAs. |
-| "Can we get SOC 2 evidence?" | Proof Pack bundles all controls. SOC 2 Type II in progress. |
+| "Can we get SOC 2 evidence?" | No SOC 2 audit has been done. The Proof Pack shows our own controls. |
 | "What about performance under load?" | Console → Scale Sim + Performance show real metrics. SLO gate enforces. |
 | "Can we self-host?" | Yes — Sovereign profile. See deploy/profiles.md. |
 | "How do we export our data?" | Console → Platform Export. Full data export, any time. |

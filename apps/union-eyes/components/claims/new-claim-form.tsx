@@ -419,6 +419,7 @@ function ScopedNewClaimForm({ identity, canUseVoice, landOnSubmittedCase, return
                 <motion.button
                   onClick={toggleRecording}
                   type="button"
+                  aria-label={isRecording ? t('claims.stopRecording') : t('claims.startRecording')}
                   disabled={!isRecording && !disclosure.ready}
                   aria-disabled={!isRecording && !disclosure.ready}
                   whileHover={{ scale: 1.05 }}
@@ -653,28 +654,31 @@ function ScopedNewClaimForm({ identity, canUseVoice, landOnSubmittedCase, return
 
                 {/* File Upload */}
                 <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">
-                    <Upload size={16} className="inline mr-1" />
+                  <p id="file-upload-label" className="block text-sm font-semibold text-gray-900 mb-2">
+                    <Upload size={16} className="inline mr-1" aria-hidden="true" />
                     {t('forms.supportingDocs')}
-                  </label>
-                  <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-blue-400 transition-colors">
+                  </p>
+                  <div className="relative border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-blue-400 focus-within:ring-2 focus-within:ring-blue-500 focus-within:ring-offset-2 transition-colors">
+                    {/* Laid over the drop area rather than hidden, so it takes focus and opens with the keyboard. */}
                     <input
                       type="file"
                       accept={CASE_SUBMISSION_MIME_TYPES.join(',')}
                       multiple
                       onChange={handleFileUpload}
-                      className="hidden"
+                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                       id="file-upload"
+                      aria-labelledby="file-upload-label"
+                      aria-describedby="file-upload-help"
                     />
-                    <label htmlFor="file-upload" className="cursor-pointer">
-                      <Upload size={32} className="mx-auto text-gray-400 mb-2" />
+                    <div id="file-upload-help">
+                      <Upload size={32} className="mx-auto text-gray-400 mb-2" aria-hidden="true" />
                       <p className="text-sm text-gray-600">
                         {t('forms.uploadInstructions')}
                       </p>
                       <p className="text-xs text-gray-500 mt-1">
                         {t('forms.uploadFormats')}
                       </p>
-                    </label>
+                    </div>
                   </div>
 
                   {/* File List */}

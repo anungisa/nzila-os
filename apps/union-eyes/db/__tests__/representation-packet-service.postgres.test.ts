@@ -26,9 +26,6 @@ import { seedDeclaredCanonicalActor } from './native-declared-actor'
 import { serializeRawDates } from '@/db/driver-dates'
 const state = vi.hoisted(() => ({ failAudit: false, reads: 0, corrupt: false, bytes: new Map<string, Buffer>(),
   waitAfterDownloadAudit: null as Promise<void> | null, onDownloadAudited: null as (() => void) | null }))
-// The union signature's kernel check (a live, accepted case:sign_on_behalf delegation from a current executive office) is
-// proven against the real kernel in governance-authority-routes.postgres.test.ts; packets only need a signed handoff here.
-vi.mock('@/lib/representation-workflows/signing-delegation', () => ({ signingDelegationRefusalIn: async () => null }))
 vi.mock('@/lib/documents/intake-storage', () => ({ blobIntakeStorage: {
   read: async (key: string, maximum: number) => {
     state.reads++; const bytes = state.bytes.get(key)

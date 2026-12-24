@@ -18,7 +18,7 @@ const answer = (data: unknown, status = 200) =>
   })
 const view = (locale = 'en-CA') => (
   <NextIntlClientProvider locale={locale} messages={{}}>
-    <OperationalControls />
+    <OperationalControls userId="synthetic-provider-account" />
   </NextIntlClientProvider>
 )
 beforeEach(() => {
@@ -33,7 +33,10 @@ describe('bilingual scoped operational controls', () => {
   it('shows failed reads without claiming an empty incident register or healthy service', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('unavailable', { status: 503 })))
     render(view())
-    expect(await screen.findByRole('alert')).toHaveTextContent('could not be verified')
+    const alerts = await screen.findAllByRole('alert')
+    expect(alerts.some((alert) => alert.textContent?.includes('could not be verified'))).toBe(true)
+    // The legal holds are read on their own; a failed read must not look like an organization without holds.
+    expect(screen.queryByText('No hold is recorded.')).not.toBeInTheDocument()
     expect(screen.queryByText('No recorded incidents.')).not.toBeInTheDocument()
     expect(screen.queryByText('Loading operational records…')).not.toBeInTheDocument()
   })

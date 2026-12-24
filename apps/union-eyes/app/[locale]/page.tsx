@@ -23,7 +23,7 @@ export async function generateMetadata({
   const t = await getTranslations({ locale, namespace: 'marketing.home' });
 
   return {
-    title: `UnionEyes | ${t('badge')}`,
+    title: t('badge'),
     description: t('heroDescription'),
     alternates: buildLocaleAlternates(locale),
   };

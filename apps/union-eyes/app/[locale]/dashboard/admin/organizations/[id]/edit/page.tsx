@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import useSWR from "swr";
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   ArrowLeft,
   Save,
@@ -32,8 +32,11 @@ import {
 } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { OrganizationBreadcrumb } from "@/components/organization/organization-breadcrumb";
-import { readApiError } from "@/lib/client/api-envelope";
+import { ScreenFailure, failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 import type { Organization, OrganizationType, LabourSector, CAJurisdiction, OrganizationStatus } from "@/types/organization";
+import { titled } from "@/lib/page-title";
+
+export const generateMetadata = titled("organizationEdit");
 
 const fetcher = (url: string) => fetch(url).then(res => res.json());
 
@@ -115,6 +118,7 @@ export default function EditOrganizationPage() {
   const params = useParams();
   const router = useRouter();
   const t = useTranslations('adminOrganizationEditPage');
+  const locale = useLocale();
   const organizationId = params.id as string;
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -203,12 +207,12 @@ export default function EditOrganizationPage() {
       });
 
       if (!response.ok) {
-        throw new Error(await readApiError(response, t('failedToUpdateOrganization')));
+        throw await readApiFailure(response, t('failedToUpdateOrganization'));
       }
 
       router.push(`/dashboard/admin/organizations/${organizationId}`);
     } catch (error) {
-      setError(error instanceof Error ? error.message : t('failedToUpdateOrganization'));
+      setError(userFailureText(error, t('failedToUpdateOrganization'), failureLanguage(locale)));
       setIsSubmitting(false);
     }
   };
@@ -221,7 +225,7 @@ export default function EditOrganizationPage() {
         method: "DELETE",
       });
       
-      if (!response.ok) throw new Error(t('failedToArchiveOrganization'));
+      if (!response.ok) throw new ScreenFailure(t('failedToArchiveOrganization'));
       
       router.push("/dashboard/admin/organizations");
     } catch (_error) {
@@ -268,6 +272,7 @@ export default function EditOrganizationPage() {
           <Button
             variant="ghost"
             size="icon"
+            aria-label={t("backToOrganization")}
             onClick={() => router.push(`/dashboard/admin/organizations/${organizationId}`)}
           >
             <ArrowLeft className="w-4 h-4" />

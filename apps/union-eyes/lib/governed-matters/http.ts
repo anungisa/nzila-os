@@ -33,7 +33,7 @@ export async function runMatter<T>(actor: AuthorityActor, work: (tx: RLSTx) => P
     return NextResponse.json({ success: true, data }, { status })
   } catch (error) {
     if (error instanceof GovernedMatterError)
-      return NextResponse.json({ success: false, error: error.code, code: error.code, message: error.message }, { status: error.status })
+      return NextResponse.json({ success: false, error: error.code, code: error.code, message: error.message, messageFr: error.messageFr }, { status: error.status })
     return authorityErrorResponse(error)
   }
 }

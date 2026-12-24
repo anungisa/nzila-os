@@ -71,6 +71,7 @@ beforeAll(async () => {
   const { createTableDatabase } = await import('./support/pglite-tables');
   const created = await createTableDatabase([exitInterviews, exitInterviewEvents, exitInterviewDocuments], [
     `CREATE TABLE knowledge_base (id uuid primary key default gen_random_uuid(), organization_id uuid not null, title text not null,
+       licence text default 'organization-internal', approved_purpose text default 'knowledge transfer', attribution text default 'Synthetic', revoked_at timestamptz,
        document_type text not null default 'guide', content text not null, summary text, source_type text not null, source_id text,
        source_url text, tags jsonb, language text not null default 'en', effective_date timestamp, version int not null default 1,
        is_public boolean not null default false, allowed_organizations jsonb, view_count int not null default 0, is_active boolean not null default true,

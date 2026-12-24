@@ -3,6 +3,9 @@ import { getCaseActor } from '@/lib/cases/case-authorization'
 import { TenantExitPanel } from '@/components/tenant-exit/tenant-exit-panel'
 import { ProgrammeReviewPanel } from '@/components/tenant-exit/programme-review-panel'
 import { hasMinRole } from '@/lib/api-auth-guard'
+import { titled } from '@/lib/page-title'
+
+export const generateMetadata = titled('tenantExit')
 export const dynamic = 'force-dynamic'
 async function tenantExitPageInCanonicalScope({ params }: { params: Promise<{ locale: string }> }) {
   const actor = await getCaseActor(),

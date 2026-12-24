@@ -40,8 +40,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Check for security-design-reviewed label
-        id: label_check
+      - name: Require a named reviewer's approval of the current security files
+        id: approval_check
         uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -136,13 +136,7 @@ jobs:
               return;
             }
 
-            const { data: labels } = await github.rest.issues.listLabelsOnIssue({
-              owner,
-              repo,
-              issue_number: pull_number,
-            });
-            const hasLabel = labels.some(l => l.name === 'security-design-reviewed');
-              if (!hasLabel && owner === 'anungis437' && repo === 'nzila-os' && [984, 986, 990, 991, 992, 993].includes(pull_number)) {
+            if (owner === 'anungis437' && repo === 'nzila-os' && [984, 986, 990, 991, 992, 993].includes(pull_number)) {
               // Explicit owner-authorized, correctly attributed agent-reviewed staging
               // amendment. No human/security-team label is synthesized. The
               // verifier pins external delegated trust and exact source blobs.
@@ -161,20 +155,12 @@ jobs:
                 return;
               }
             }
-            if (!hasLabel) {
-              core.setFailed(
-                '🔒 This PR modifies security-sensitive paths (auth/policy/AI) and requires ' +
-                'the `security-design-reviewed` label from @nzila/security before merge.\n\n' +
-                'Paths requiring review:\n' +
-                '  - packages/ai-core, ai-sdk, ml-core\n' +
-                '  - packages/os-core/src/policy\n' +
-                '  - packages/db/src/schema/ai*, scoped*\n' +
-                '  - tooling/security, security/\n' +
-                '  - governance/security, governance/ai\n' +
-                '  - ops/policies, middleware.ts, auth/\n' +
-                '  - api/admin/break-glass, users, ai-actions\n\n' +
-                'To proceed: request review from a security team member who will add the label after review.'
-              );
-            } else {
-              core.info('✅ Security design review label found.');
-            }
+            // A label does not say which commit was reviewed or by whom, and it stays after new commits. See the script.
+            const { requireApproval } = require(`${process.env.GITHUB_WORKSPACE}/tooling/security/sha-bound-approval.cjs`);
+            await requireApproval({
+              github, core, context,
+              gate: 'security',
+              statement: 'security-design-reviewed',
+              sensitive: sensitiveFiles.map(f => f.filename),
+              listed: allFiles.length,
+            });

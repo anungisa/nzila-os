@@ -41,7 +41,7 @@ export async function generateMetadata({params}: {params: Promise<{locale: strin
   const {locale} = await params;
   const isFr = locale === 'fr-CA';
   return {
-    title: isFr ? 'Continuité organisationnelle | UnionEyes' : 'Organizational Continuity | UnionEyes',
+    title: isFr ? 'Continuité organisationnelle pour votre équipe' : 'Organizational Continuity for Your Team',
     description: isFr
       ? 'Préservez la mémoire organisationnelle, renforcez la résilience organisationnelle et maintenez la continuité à travers les transitions de leadership.'
       : 'Preserve organizational memory, strengthen organizational resilience, and maintain continuity through leadership transitions with UnionEyes.',
@@ -130,7 +130,7 @@ const pageCopy = {
     badge: 'Plateforme · Continuité organisationnelle',
     heading: <>Préserver ce que votre organisation<br />sait. Protéger ce qu’elle peut faire.</>,
     description:
-      'La continuite organisationnelle aide votre equipe a garder le contexte, rester stable pendant les transitions et garder une gouvernance claire.',
+      'La continuité organisationnelle aide votre équipe à garder le contexte, rester stable pendant les transitions et garder une gouvernance claire.',
     primaryCta: 'Faire le bilan',
     secondaryCta: 'Voir la structure de gouvernance',
     tabs: {
@@ -139,38 +139,38 @@ const pageCopy = {
       proof: 'Preuves',
       action: 'Action',
     },
-    problemHeading: 'La connaissance détenue par des personnes disparaît lorsqu elles partent',
+    problemHeading: 'La connaissance détenue par des personnes disparaît lorsqu’elles partent',
     problemBody1:
-      'Dans plusieurs equipes syndicales, le savoir cle reste dans les personnes plutot que dans les systemes. Quand des responsables partent, ce contexte part aussi.',
+      'Dans plusieurs équipes syndicales, le savoir clé reste dans les personnes plutôt que dans les systèmes. Quand des responsables partent, ce contexte part aussi.',
     problemBody2:
-      'UnionEyes transforme ce savoir eparpille en dossiers partages, faciles a consulter pendant les transitions.',
-    journeyHeading: 'Du savoir eparpillé a une continuite stable',
-    pillarsHeading: 'Six capacites de continuite dans un seul systeme',
+      'UnionEyes transforme ce savoir éparpillé en dossiers partagés, faciles à consulter pendant les transitions.',
+    journeyHeading: 'Du savoir éparpillé à une continuité stable',
+    pillarsHeading: 'Six capacités de continuité dans un seul système',
     pillarsBody:
-      'Commencez avec une capacite, puis ajoutez les autres au besoin.',
+      'Commencez avec une capacité, puis ajoutez les autres au besoin.',
     trustSignals: [
       { label: 'Respectueux du travail par conception', sub: 'Aucune notation ou surveillance de conduite individuelle' },
       { label: 'Supervision humaine requise', sub: 'Toute intelligence est revue par des humains' },
       { label: 'Intelligence explicable', sub: 'Chaque signal est traçable à ses preuves' },
     ],
-    finalHeading: 'Pret a ameliorer la continuite organisationnelle?',
+    finalHeading: 'Prêt à améliorer la continuité organisationnelle?',
     finalBody:
-      'Voyez comment UnionEyes aide votre equipe a garder le contexte et rester stable pendant les transitions de leadership.',
+      'Voyez comment UnionEyes aide votre équipe à garder le contexte et rester stable pendant les transitions de leadership.',
     finalSecondary: 'Explorer la mémoire organisationnelle',
     journeySteps: [
-      { step: '01', label: 'Reperer les ecarts', desc: 'Voir ou le savoir cle est disperse ou fragile.' },
-      { step: '02', label: 'Capturer le savoir cle', desc: 'Rassembler le contexte essentiel dans un dossier partage.' },
-      { step: '03', label: 'Rendre la continuite visible', desc: 'Donner a la direction une vue claire des risques et de la stabilite.' },
+      { step: '01', label: 'Repérer les écarts', desc: 'Voir où le savoir clé est dispersé ou fragile.' },
+      { step: '02', label: 'Capturer le savoir clé', desc: 'Rassembler le contexte essentiel dans un dossier partage.' },
+      { step: '03', label: 'Rendre la continuité visible', desc: 'Donner à la direction une vue claire des risques et de la stabilité.' },
       { step: '04', label: 'Rester explicable', desc: 'Chaque signal reste lisible et relie a des preuves.' },
-      { step: '05', label: 'Renforcer la gouvernance', desc: 'Ameliorer les processus sans perdre le contexte.' },
+      { step: '05', label: 'Renforcer la gouvernance', desc: 'Améliorer les processus sans perdre le contexte.' },
       { step: '06', label: 'Rester resilient', desc: 'Traverser les changements avec moins de ruptures.' },
     ],
     pillars: [
-      { icon: BookOpen, title: 'Memoire organisationnelle', desc: 'Garder decisions, precedents et contexte dans un espace partage.' },
-      { icon: RefreshCw, title: 'Continuite pendant les transitions', desc: 'Maintenir le travail stable pendant succession, reorganisation ou expansion.' },
-      { icon: Network, title: 'Visibilite dans le temps', desc: 'Voir le contexte passe qui aide les decisions actuelles.' },
-      { icon: Users, title: 'Plan de continuite', desc: 'Detecter les risques tot et preparer une reponse claire.' },
-      { icon: ShieldCheck, title: 'Concu pour respecter le travail', desc: 'Supervision humaine obligatoire et aucune surveillance des travailleurs.' },
+      { icon: BookOpen, title: 'Mémoire organisationnelle', desc: 'Garder décisions, précédents et contexte dans un espace partagé.' },
+      { icon: RefreshCw, title: 'Continuité pendant les transitions', desc: 'Maintenir le travail stable pendant succession, reorganisation ou expansion.' },
+      { icon: Network, title: 'Visibilité dans le temps', desc: 'Voir le contexte passé qui aide les décisions actuelles.' },
+      { icon: Users, title: 'Plan de continuité', desc: 'Détecter les risques tôt et préparer une réponse claire.' },
+      { icon: ShieldCheck, title: 'Conçu pour respecter le travail', desc: 'Supervision humaine obligatoire et aucune surveillance des travailleurs.' },
       { icon: BarChart3, title: 'Intelligence explicable', desc: 'Chaque signal renvoie a des preuves claires.' },
     ],
   },

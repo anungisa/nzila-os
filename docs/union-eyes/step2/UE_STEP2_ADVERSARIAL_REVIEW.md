@@ -25,7 +25,7 @@ Reviewed against the S2.00 package before the plan was frozen. Each finding is e
 | 15 | Backup and restore evidence is missing. | S2.07-OPS owns O04, O05, O07, O08 and O15. Fresh receipts are required. Historical backup notes do not transfer. |
 | 16 | Finance is accidentally enabled. | Union finance and dues are excluded. Every required role has a finance denial row. S2.05-FINANCE is the deployed proof. Financial Officer 2.1 is out of scope. |
 | 17 | The Step 1 legacy skip is reused as a waiver. | Applicability is `APPLICABLE_UNTIL_DISPROVEN`. S2.02-LEGACY-GATE decides from the fresh preimage. A current bootstrap is not a substitute. The four cases are not passes. |
-| 18 | The serving SHA is chosen from the favourable receipt. | Resolution is `CONFLICTED_HISTORICAL`. S2.00 did not inspect Azure. S2.02-PREIMAGE is a stop condition. |
+| 18 | The serving SHA is chosen from the favourable receipt. | The serving identity is the one the filed preimage of 2026-11-28 observed (`nzila-ue-v2-staging-app--rel6a60c95c9d`), not either November receipt. S2.02-PREIMAGE stays a stop condition: `S2.02_PREIMAGE_COMPLETE = NO` (B1). |
 | 19 | File 26's RLS failure is either ignored or treated as the current database. | The deployment plan cites the different app name, revision and source. S2.02-PREIMAGE reads the V2 catalog. Neither the failure nor a later repair is inferred. |
 | 20 | The advisory local-regression PASS is counted in the 20. | `LOCAL_HOLISTIC_REGRESSION` is advisory in `UE_STAGING_GO_CONTRACT.json`. The register counts 20 required criteria and marks each `UNEXECUTED`. |
 | 21 | The action ledger's unqualified state erases Step 1. | The ledger is older than `b00a362`. Step 1 acceptance stays on the PR description. Staging acceptance is not inferred from it. |
@@ -33,6 +33,6 @@ Reviewed against the S2.00 package before the plan was frozen. Each finding is e
 
 ## Residual risk
 
-The plan can be executed. The serving database and revision are still unknown until S2.02-PREIMAGE. That is a sequenced stop, not an open scope hole. No institutional mandate exists for case-scope backfill, so that backfill is outside the execution sequence. Customer adoption is not claimed.
+The plan can be executed. The serving revision is recorded in the filed preimage of 2026-11-28. The installed database state is still not established until blocker B1 closes. That is a sequenced stop, not an open scope hole. No institutional mandate exists for case-scope backfill, so that backfill is outside the execution sequence. Customer adoption is not claimed.
 
 O09 and O10 remain deferred. Their absence is a known availability and device-coverage limit, recorded here so a later staging decision cannot treat them as qualified.

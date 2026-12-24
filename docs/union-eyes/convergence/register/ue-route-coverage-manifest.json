@@ -2,7 +2,7 @@
  "register": "UE-CONV-K-008",
  "summary": {
   "routes": 1202,
-  "mutating": 840,
+  "mutating": 839,
   "kernel": 128,
   "byGuard": {
    "ADMIN_AUTH": 7,
@@ -12,11 +12,11 @@
    "NONE": 24,
    "ORG_AUTH": 13,
    "PLATFORM_AUTH_HANDLER": 9,
-   "RETIRED": 234,
+   "RETIRED": 235,
    "ROLE_AUTH": 104,
    "SESSION_AUTH": 69,
    "WEBHOOK_SIGNATURE": 5,
-   "WITH_API": 575,
+   "WITH_API": 574,
    "WITH_API_PUBLIC": 2
   },
   "mutatingByGuard": {
@@ -27,14 +27,14 @@
    "NONE": 9,
    "ORG_AUTH": 8,
    "PLATFORM_AUTH_HANDLER": 7,
-   "RETIRED": 219,
+   "RETIRED": 220,
    "ROLE_AUTH": 56,
    "SESSION_AUTH": 41,
    "WEBHOOK_SIGNATURE": 5,
-   "WITH_API": 389
+   "WITH_API": 387
   },
   "mutatingByAudit": {
-   "ATOMIC": 185,
+   "ATOMIC": 183,
    "ATOMIC_SERVICE": 259,
    "COMPUTE_ONLY": 34,
    "CRUD_ATOMIC": 80,
@@ -42,14 +42,14 @@
    "EXEMPT_UNATTRIBUTABLE": 28,
    "INTENT_OUTCOME": 25,
    "NO_WRITES_FOUND": 9,
-   "NONE": 218
+   "NONE": 219
   },
   "mutatingByData": {
    "AMBIENT_DB": 1,
    "CRUD_TENANT_TX": 80,
-   "NONE": 391,
+   "NONE": 392,
    "SYSTEM_CONTEXT": 59,
-   "TENANT_TX": 309
+   "TENANT_TX": 307
   }
  },
  "routes": [
@@ -704,11 +704,11 @@
     "POST"
    ],
    "mutating": true,
-   "guard": "WITH_API",
+   "guard": "RETIRED",
    "kernel": false,
    "subordinate": null,
-   "data": "TENANT_TX",
-   "audit": "ATOMIC"
+   "data": "NONE",
+   "audit": "NONE"
   },
   {
    "route": "admin/ingest/route.ts",
@@ -7187,6 +7187,7 @@
    "route": "equity/disclosure-grants/route.ts",
    "methods": [
     "DELETE",
+    "GET",
     "POST"
    ],
    "mutating": true,
@@ -8631,12 +8632,15 @@
     "GET",
     "POST"
    ],
-   "mutating": true,
+   "retiredMethods": [
+    "POST"
+   ],
+   "mutating": false,
    "guard": "WITH_API",
    "kernel": false,
    "subordinate": null,
    "data": "TENANT_TX",
-   "audit": "ATOMIC"
+   "audit": "READ_ONLY"
   },
   {
    "route": "gdpr/requests/route.ts",
@@ -14787,6 +14791,8 @@
   {
    "route": "voting/sessions/[id]/eligibility/route.ts",
    "methods": [
+    "GET",
+    "PATCH",
     "POST"
    ],
    "mutating": true,

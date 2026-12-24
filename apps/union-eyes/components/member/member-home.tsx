@@ -7,7 +7,9 @@ import { Bell, Briefcase, MessageSquare } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { claimLabelKey } from '@/components/claims/member-case-list';
+import { MayOpen } from '@/components/dashboard/dashboard-role';
+import { ReportIncidentLink } from '@/components/health-safety/report-incident-link';
+import { useClaimLabels } from '@/components/claims/claim-labels';
 import { ApiShapeError, envelopeData, isRecord, failureDetail, failureLanguage, readApiFailure, type FailureLanguage } from '@/lib/client/api-envelope';
 import { fetchAllRows } from '@/lib/client/crud-lists';
 import { asRecord, optionalString, requiredCount, requiredDate, requiredString } from '@/lib/client/row-fields';
@@ -100,8 +102,6 @@ function useLoad<T>(fetcher: () => Promise<T>): [Load<T>, () => void] {
 
 export function MemberHome() {
   const t = useTranslations('memberHome');
-  const types = useTranslations('claimTypes');
-  const statuses = useTranslations('status');
   const locale = useLocale();
   const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
 
@@ -112,17 +112,7 @@ export function MemberHome() {
   const [marking, setMarking] = useState(false);
   const [markError, setMarkError] = useState<string | null>(null);
 
-  const typeLabel = (value: string) => {
-    const key = claimLabelKey(value);
-    return types.has(key) ? types(key) : value.replace(/[-_]+/g, ' ');
-  };
-  // Claim statuses (under_review, pending_documentation ...) are worded under claimTypes; the shared status vocabulary comes second.
-  const statusLabel = (value: string) => {
-    const key = claimLabelKey(value);
-    if (types.has(key)) return types(key);
-    if (statuses.has(key)) return statuses(key);
-    return value.replace(/[-_]+/g, ' ');
-  };
+  const { typeLabel, statusLabel } = useClaimLabels();
   const localizedHref = (href: string) => (href.startsWith(`/${locale}/`) ? href : `/${locale}${href}`);
 
   const markAllRead = async () => {
@@ -216,9 +206,14 @@ export function MemberHome() {
             <Briefcase className="h-5 w-5" aria-hidden />
             {hasUnverifiedMatters ? (locale.startsWith('fr') ? 'Vos dossiers à suivre' : 'Your matters needing attention') : t('mattersTitle')}
           </h2>
-          <Button asChild size="sm" variant="outline">
-            <Link href={`/${locale}/dashboard/claims`}>{t('viewAllCases')}</Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <ReportIncidentLink />
+            <MayOpen page="/dashboard/claims">
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/${locale}/dashboard/claims`}>{t('viewAllCases')}</Link>
+              </Button>
+            </MayOpen>
+          </div>
         </div>
         {cases.state === 'loading' && <Skeleton className="h-20 w-full" role="status" aria-busy="true" />}
         {cases.state === 'error' && (
@@ -231,9 +226,11 @@ export function MemberHome() {
         {cases.state === 'ready' && activeCases.length === 0 && (
           <div data-testid="home-no-cases">
             <p className="text-sm text-muted-foreground">{t('noActiveCases')}</p>
-            <Button asChild size="sm" className="mt-3">
-              <Link href={`/${locale}/dashboard/claims/new`}>{t('openCase')}</Link>
-            </Button>
+            <MayOpen page="/dashboard/claims/new">
+              <Button asChild size="sm" className="mt-3">
+                <Link href={`/${locale}/dashboard/claims/new`}>{t('openCase')}</Link>
+              </Button>
+            </MayOpen>
           </div>
         )}
         {cases.state === 'ready' && activeCases.length > 0 && (

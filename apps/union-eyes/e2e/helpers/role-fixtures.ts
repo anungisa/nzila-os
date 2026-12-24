@@ -140,7 +140,7 @@ export const REQUIRED_VISIBLE_LABELS: Record<StakeholderRole, string[]> = {
   finance: EXECUTIVE_LABELS,
   // 'Exports' is not here: the export page behind it is a not-available notice (UE-MOVEMENT-INSIGHTS-LEGISLATIVE-BRIEF), so no navigation advertises it.
   platform: ['Organization', 'Pilot Configuration', 'Policies', 'Audit'],
-  federation: ['Governance Continuity Overview', 'Governance Trust & Explainability', 'Governance Continuity Review', 'OCRA Continuity Signals', 'Institutional Intelligence Reports', 'Profile & Settings'],
+  federation: ['Governance Continuity Overview', 'Governance Trust & Explainability', 'Governance Continuity Review', 'OCRA Continuity Signals', 'Profile & Settings'],
   member: [
     'Home',
     'My Representation',
@@ -185,7 +185,6 @@ export const REQUIRED_VISIBLE_LABELS: Record<StakeholderRole, string[]> = {
     'Governance Trust & Explainability',
     'Governance Continuity Review',
     'OCRA Continuity Signals',
-    'Institutional Intelligence Reports',
     'Profile & Settings',
   ],
   admin: [
@@ -198,7 +197,7 @@ export const REQUIRED_VISIBLE_LABELS: Record<StakeholderRole, string[]> = {
 
 export const FORBIDDEN_LABELS: Record<StakeholderRole, string[]> = {
   platform: ['Open Representation Case', 'Raw FSM', 'Workflow Builder'],
-  federation: ['Open Representation Case', 'Raw FSM', 'Workflow Builder', 'System Status'],
+  federation: ['Open Representation Case', 'Raw FSM', 'Workflow Builder', 'System Status', 'Workspace', 'Institutional Intelligence Reports'],
   member: [
     'Continuity Insights',
     'Governance Visibility',
@@ -235,12 +234,15 @@ export const FORBIDDEN_LABELS: Record<StakeholderRole, string[]> = {
     'Workflow Builder',
     'System Status',
     'Open Representation Case',
+    'Workspace',
+    'Institutional Intelligence Reports',
   ],
   admin: [
     'Open Representation Case',
     'Raw FSM',
     'Workflow Builder',
     'Exports',
+    'Workspace',
   ],
   // The treasurer lands in the executive experience (see REQUIRED_VISIBLE_LABELS.finance), so it is held to the executive's limits.
   finance: [

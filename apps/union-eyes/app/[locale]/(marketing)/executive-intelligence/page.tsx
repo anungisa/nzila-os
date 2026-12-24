@@ -31,7 +31,7 @@ export async function generateMetadata({params}: {params: Promise<{locale: strin
   const {locale} = await params;
   const isFr = locale === 'fr-CA';
   return {
-    title: isFr ? 'Intelligence exécutive | UnionEyes' : 'Executive Intelligence | UnionEyes',
+    title: isFr ? 'Intelligence exécutive' : 'Executive Intelligence',
     description: isFr
       ? 'Résumés stratégiques calmes et intelligence de continuité pour les directions syndicales. Clarté opérationnelle sans complexité technique.'
       : 'Calm, executive-grade strategic summaries and leadership continuity intelligence for union executives. Operational clarity without technical complexity.',

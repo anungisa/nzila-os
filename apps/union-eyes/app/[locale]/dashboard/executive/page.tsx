@@ -13,7 +13,7 @@ type PageProps = { params: Promise<{ locale: string }> };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale } = await params;
-  return { title: `${getTodayCopy(locale).title} · UnionEyes` };
+  return { title: getTodayCopy(locale).title };
 }
 
 export default async function ExecutiveTodayPage({ params }: PageProps) {

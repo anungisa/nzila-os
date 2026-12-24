@@ -118,6 +118,8 @@ export const EXECUTIVE_ALLOWED_PREFIXES: readonly string[] = [
   '/dashboard/governance-center',
   '/dashboard/outcomes',
   '/dashboard/trust',
+  // Officers and executives may be assigned member conversations (lib/authority/capacity.ts), so the thread a notice points at must open for them.
+  '/dashboard/messages/staff',
   '/dashboard/settings',
   '/dashboard/profile',
 ];

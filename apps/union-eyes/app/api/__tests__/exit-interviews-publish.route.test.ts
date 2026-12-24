@@ -11,6 +11,8 @@ const m = vi.hoisted(() => ({
   isIndexingAllowed: vi.fn(),
   indexExitInterview: vi.fn(),
   audit: vi.fn(),
+  logError: vi.fn(),
+  declared: [] as unknown[],
   selectWhere: [] as unknown[],
   updateWhere: [] as unknown[],
 }));
@@ -48,7 +50,7 @@ vi.mock('@/lib/api/framework', () => ({
   },
 }));
 
-vi.mock('@/db/db', () => ({ db: mockDb }));
+vi.mock('@/lib/logger', () => ({ logger: { error: m.logError, warn: vi.fn(), info: vi.fn() } }));
 vi.mock('@/lib/db/with-rls-context', () => ({ withRLSContext: async (_o: unknown, fn: (tx: unknown) => Promise<unknown>) => fn(mockDb) }));
 vi.mock('@/lib/audit/atomic-audit', () => ({ persistAtomicAudit: m.audit }));
 vi.mock('@/lib/knowledge-transfer/indexing/semantic-indexer', () => ({ indexExitInterview: m.indexExitInterview }));
@@ -89,7 +91,7 @@ describe('exit-interviews/[id]/publish route', () => {
     m.audit.mockResolvedValue(undefined);
 
     m.withApi.mockImplementation(
-      (_config: unknown, handler: (ctx: any) => Promise<unknown>) =>
+      (config: unknown, handler: (ctx: any) => Promise<unknown>) => (m.declared.push(config),
         async (_request: NextRequest, ctx: any = { params: { id: 'iv_1' }, organizationId: 'org_1', userId: 'u1' }) => {
           try {
             const data = await handler(ctx);
@@ -97,7 +99,7 @@ describe('exit-interviews/[id]/publish route', () => {
           } catch (err: any) {
             return new Response(JSON.stringify({ error: err.message }), { status: err.status ?? 500 });
           }
-        },
+        }),
     );
   });
 
@@ -223,10 +225,8 @@ describe('exit-interviews/[id]/publish route', () => {
       const { POST } = await loadRoute();
       return POST(new NextRequest('http://localhost/api/exit-interviews/iv_1/publish'), { params: { id: 'iv_1' }, organizationId: 'org_1', userId: 'publisher-1' });
     };
-    const flush = () => new Promise((resolve) => setTimeout(resolve, 20));
-    // An earlier test's background extraction may still be running; let it finish before this test counts calls.
-    beforeEach(async () => {
-      await flush();
+    const actions = () => m.audit.mock.calls.map((c) => (c[1] as { action: string }).action);
+    beforeEach(() => {
       m.selectQueue = [];
       m.insertReturningQueue = [];
       m.updateReturningQueue = [];
@@ -244,7 +244,6 @@ describe('exit-interviews/[id]/publish route', () => {
     ])('refuses %s and writes, sends and audits nothing', async (_label, over) => {
       m.selectQueue.push([reviewed(over)]);
       const response = await publish();
-      await flush();
       expect(response.status).toBe(409);
       expect(mockDb.insert).not.toHaveBeenCalled();
       expect(mockDb.update).not.toHaveBeenCalled();
@@ -257,7 +256,6 @@ describe('exit-interviews/[id]/publish route', () => {
       m.updateReturningQueue.push([{ id: 'iv_1', status: 'published', knowledgeBaseId: null }]);
       m.isIndexingAllowed.mockReturnValue(false);
       const response = await publish();
-      await flush();
       expect(response.status).toBe(200);
       expect((await response.json()).knowledgeAsset).toBeUndefined();
       expect(mockDb.insert).not.toHaveBeenCalledWith(expect.objectContaining({ _name: 'knowledge_base' }));
@@ -266,14 +264,12 @@ describe('exit-interviews/[id]/publish route', () => {
     });
 
     it('audits the intent and the outcome of the AI extraction for an interview that may be indexed', async () => {
-      // The second read is the background extraction reading the interview again before it calls the provider.
+      // The second read is the extraction reading the interview again before it calls the provider.
       m.selectQueue.push([reviewed()], [reviewed({ status: 'published' })]);
       m.insertReturningQueue.push([{ id: 'kb_1' }]);
       m.updateReturningQueue.push([{ id: 'iv_1', status: 'published', knowledgeBaseId: 'kb_1' }]);
       await publish();
-      await flush();
-      const actions = m.audit.mock.calls.map((c) => (c[1] as { action: string }).action);
-      expect(actions).toEqual(expect.arrayContaining(['exit_interview.publish', 'exit_interview.ai_extraction.requested', 'exit_interview.ai_extraction.completed']));
+      expect(actions()).toEqual(expect.arrayContaining(['exit_interview.publish', 'exit_interview.ai_extraction.requested', 'exit_interview.ai_extraction.completed']));
       expect(m.extractExpertise).toHaveBeenCalledTimes(1);
     });
 
@@ -282,10 +278,43 @@ describe('exit-interviews/[id]/publish route', () => {
       m.insertReturningQueue.push([{ id: 'kb_1' }]);
       m.updateReturningQueue.push([{ id: 'iv_1', status: 'published', knowledgeBaseId: 'kb_1' }]);
       m.extractExpertise.mockRejectedValue(new Error('model down'));
-      await publish();
-      await flush();
-      const actions = m.audit.mock.calls.map((c) => (c[1] as { action: string }).action);
-      expect(actions).toContain('exit_interview.ai_extraction.failed');
+      const response = await publish();
+      expect(response.status).toBe(200);
+      expect((await response.json()).extraction).toBe('failed');
+      expect(actions()).toContain('exit_interview.ai_extraction.failed');
+    });
+
+    it('says so in the log when the failure cannot be audited either', async () => {
+      m.selectQueue.push([reviewed()], [reviewed({ status: 'published' })]);
+      m.insertReturningQueue.push([{ id: 'kb_1' }]);
+      m.updateReturningQueue.push([{ id: 'iv_1', status: 'published', knowledgeBaseId: 'kb_1' }]);
+      m.extractExpertise.mockRejectedValue(new Error('model down'));
+      m.audit.mockImplementation(async (_tx: unknown, entry: { action: string }) => {
+        if (entry.action === 'exit_interview.ai_extraction.failed') throw new Error('audit down');
+      });
+      expect((await (await publish()).json()).extraction).toBe('failed');
+      expect(m.logError).toHaveBeenCalledWith(expect.stringContaining('audit record could not be written'), expect.objectContaining({ interviewId: 'iv_1' }));
+    });
+
+    // UEQ-SEC-05: the request's authority ends with its response, so nothing may still be running, or unaudited, when it is sent.
+    it.each([
+      ['completed', () => undefined],
+      ['failed', () => m.extractExpertise.mockRejectedValue(new Error('model down'))],
+      ['skipped', () => { m.selectQueue[1] = []; }],
+    ] as const)('ends the extraction as %s, audited exactly once, before the response is returned', async (terminal, arrange) => {
+      m.audit.mockResolvedValue(undefined);
+      m.selectQueue.push([reviewed()], [reviewed({ status: 'published' })]);
+      m.insertReturningQueue.push([{ id: 'kb_1' }]);
+      m.updateReturningQueue.push([{ id: 'iv_1', status: 'published', knowledgeBaseId: 'kb_1' }]);
+      arrange();
+      const response = await publish();
+      const recorded = actions().filter((action) => /ai_extraction\.(completed|skipped|failed)$/.test(action));
+      expect(recorded).toEqual([`exit_interview.ai_extraction.${terminal}`]);
+      expect((await response.json()).extraction).toBe(terminal);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(actions().filter((action) => /ai_extraction\.(completed|skipped|failed)$/.test(action))).toHaveLength(1);
+      // No transaction is held open across the provider call.
+      expect(m.declared).toEqual([expect.objectContaining({ rlsOrgContext: false })]);
     });
 
     it('does not send the interview to the AI provider when consent was withdrawn after publication', async () => {
@@ -294,12 +323,10 @@ describe('exit-interviews/[id]/publish route', () => {
       m.insertReturningQueue.push([{ id: 'kb_1' }]);
       m.updateReturningQueue.push([{ id: 'iv_1', status: 'published', knowledgeBaseId: 'kb_1' }]);
       await publish();
-      await flush();
       expect(m.extractExpertise).not.toHaveBeenCalled();
       expect(m.indexExitInterview).not.toHaveBeenCalled();
-      const actions = m.audit.mock.calls.map((c) => (c[1] as { action: string }).action);
-      expect(actions).toContain('exit_interview.ai_extraction.skipped');
-      expect(actions).not.toContain('exit_interview.ai_extraction.requested');
+      expect(actions()).toContain('exit_interview.ai_extraction.skipped');
+      expect(actions()).not.toContain('exit_interview.ai_extraction.requested');
       const reread = await render(m.selectWhere[1]);
       expect(reread.sql).toContain('"consent_granted" = $');
       expect(reread.params).toContain(true);
@@ -311,7 +338,6 @@ describe('exit-interviews/[id]/publish route', () => {
       m.updateReturningQueue.push([{ id: 'iv_1', status: 'published', knowledgeBaseId: 'kb_1' }]);
       m.isIndexingAllowed.mockImplementation((level: string, consent: boolean) => consent && level !== 'privileged');
       await publish();
-      await flush();
       expect(m.extractExpertise).not.toHaveBeenCalled();
       expect(m.indexExitInterview).not.toHaveBeenCalled();
     });
@@ -322,12 +348,10 @@ describe('exit-interviews/[id]/publish route', () => {
       // Publication's update, then the extraction outcome's update, which a withdrawal leaves matching nothing.
       m.updateReturningQueue.push([{ id: 'iv_1', status: 'published', knowledgeBaseId: 'kb_1' }], []);
       await publish();
-      await flush();
       expect(m.extractExpertise).toHaveBeenCalledTimes(1);
       expect(m.indexExitInterview).not.toHaveBeenCalled();
-      const actions = m.audit.mock.calls.map((c) => (c[1] as { action: string }).action);
-      expect(actions).not.toContain('exit_interview.ai_extraction.completed');
-      expect(actions).toContain('exit_interview.ai_extraction.skipped');
+      expect(actions()).not.toContain('exit_interview.ai_extraction.completed');
+      expect(actions()).toContain('exit_interview.ai_extraction.skipped');
       const outcome = await render(m.updateWhere[1]);
       expect(outcome.sql).toContain('"consent_granted" = $');
       expect(outcome.sql).toMatch(/"sensitivity_level" in \(\$\d+, \$\d+\)/);

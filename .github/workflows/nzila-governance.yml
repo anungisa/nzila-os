@@ -72,6 +72,16 @@ jobs:
           [ -f "$REPORT" ] || REPORT=audit-report-high.json
           pnpm tsx tooling/security/supply-chain-policy.ts check-vulns "$REPORT"
 
+      # The evidence jobs below seal this report. They fail when it is missing.
+      - name: Upload the dependency audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: governance-dependency-audit-${{ github.run_id }}
+          path: audit-report-high.json
+          if-no-files-found: error
+          retention-days: 365
+
   # ── Container Scan ───────────────────────────────────────────────────────
   trivy:
     runs-on: ubuntu-latest
@@ -167,13 +177,39 @@ jobs:
   ue-evidence:
     runs-on: ubuntu-latest
     name: UE Evidence Pack + Verify
+    needs: [dependency-audit, sbom]
+    env:
+      # What this pack must hold. Collection and verification both fail when one
+      # is missing: the audit and the SBOM of this run, and the two committed
+      # records that state what Union Eyes is.
+      UE_REQUIRED_EVIDENCE: >-
+        --require pnpm-audit-high
+        --require cyclonedx-sbom
+        --require maturity.json
+        --require lib/reality/capability-registry.ts
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-monorepo
 
+      - name: Download the dependency audit report
+        uses: actions/download-artifact@v4
+        with:
+          name: governance-dependency-audit-${{ github.run_id }}
+          path: apps/union-eyes
+
+      - name: Download the SBOM
+        uses: actions/download-artifact@v4
+        with:
+          name: sbom-${{ github.run_id }}
+          path: apps/union-eyes
+
       - name: Collect UE evidence artifacts
         working-directory: apps/union-eyes
-        run: pnpm evidence:collect
+        run: >-
+          pnpm evidence:collect
+          --include-file maturity.json
+          --include-file lib/reality/capability-registry.ts
+          $UE_REQUIRED_EVIDENCE
 
       - name: Seal UE evidence pack
         working-directory: apps/union-eyes
@@ -184,7 +220,7 @@ jobs:
       - name: Verify UE evidence seal [BLOCKING]
         # This step MUST exit 0 for CI to pass — exits 1 on any seal failure
         working-directory: apps/union-eyes
-        run: pnpm evidence:verify
+        run: pnpm evidence:verify $UE_REQUIRED_EVIDENCE
         env:
           EVIDENCE_SEAL_KEY: ${{ secrets.EVIDENCE_SEAL_KEY }}
 
@@ -378,72 +414,43 @@ jobs:
   evidence-pack:
     runs-on: ubuntu-latest
     name: Evidence Pack Generation
+    needs: [dependency-audit, sbom, gate-authority]
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-monorepo
 
-      - name: Generate governance evidence pack (pack.json)
-        run: |
-          mkdir -p evidence-output
-          pnpm tsx tooling/scripts/generate-evidence-index.ts \
-            --pack-id "govern-ci-${{ github.run_id }}" \
-            --entity-id "00000000-0000-0000-0000-000000000000" \
-            --control-family governance \
-            --event-type governance-check \
-            --event-id "CI-${{ github.run_id }}" \
-            --base-path evidence-output \
-            --created-by "ci-governance" \
-            2>/dev/null || true
-          # Minimal pack.json if script not wired for this event type
-          [ -f evidence-output/pack.json ] || echo '{"packId":"govern-ci-${{ github.run_id }}","artifacts":[]}' > evidence-output/pack.json
-        env:
-          CI: 'true'
+      - name: Download the dependency audit report
+        uses: actions/download-artifact@v4
+        with:
+          name: governance-dependency-audit-${{ github.run_id }}
+          path: evidence-input
 
-      - name: Seal evidence pack (seal.json)
-        run: |
-          pnpm tsx -e "
-            import { generateSeal } from './packages/os-core/src/evidence/seal.ts';
-            import { readFileSync, writeFileSync } from 'node:fs';
-            const pack = JSON.parse(readFileSync('evidence-output/pack.json', 'utf-8'));
-            const seal = generateSeal(pack, { hmacKey: process.env.EVIDENCE_SEAL_KEY });
-            writeFileSync('evidence-output/seal.json', JSON.stringify(seal, null, 2));
-            console.log('Seal generated:', seal.packDigest.slice(0, 16) + '...');
-          " 2>/dev/null || \
-          node -e "
-            const { createHash } = require('crypto');
-            const fs = require('fs');
-            const pack = JSON.parse(fs.readFileSync('evidence-output/pack.json', 'utf-8'));
-            function deepSort(o){if(o===null||typeof o!=='object')return o;if(Array.isArray(o))return o.map(deepSort);const s={};for(const k of Object.keys(o).sort())s[k]=deepSort(o[k]);return s;}
-            const digest = createHash('sha256').update(JSON.stringify(deepSort(pack))).digest('hex');
-            const seal = { sealVersion: '1.0', algorithm: 'sha256', packDigest: digest, artifactsMerkleRoot: digest, artifactCount: (pack.artifacts||[]).length, sealedAt: new Date().toISOString() };
-            fs.writeFileSync('evidence-output/seal.json', JSON.stringify(seal, null, 2));
-            console.log('Seal (fallback JS) generated:', digest.slice(0,16));
-          "
+      - name: Download the SBOM
+        uses: actions/download-artifact@v4
+        with:
+          name: sbom-${{ github.run_id }}
+          path: evidence-input
+
+      - name: Download the gate authority map
+        uses: actions/download-artifact@v4
+        with:
+          name: gate-authority-map-${{ github.run_id }}
+          path: evidence-input
+
+      # No fallback and no "|| true": a missing or empty report fails here.
+      - name: Hash the reports of this run and seal the index (pack.json + seal.json)
+        run: >-
+          pnpm tsx tooling/ci/governance-evidence-pack.ts create
+          --input evidence-input --output evidence-output
+          --require audit-report-high.json --require sbom.json --require gate-authority-map.json
         env:
           EVIDENCE_SEAL_KEY: ${{ secrets.EVIDENCE_SEAL_KEY }}
 
-      - name: Verify seal integrity
-        # This step is BLOCKING — exits 1 if seal is invalid
-        run: |
-          pnpm tsx -e "
-            import { verifySeal } from './packages/os-core/src/evidence/seal.ts';
-            import { readFileSync } from 'node:fs';
-            const pack = JSON.parse(readFileSync('evidence-output/pack.json', 'utf-8'));
-            const seal = JSON.parse(readFileSync('evidence-output/seal.json', 'utf-8'));
-            const packWithSeal = { ...pack, seal };
-            const result = verifySeal(packWithSeal, { hmacKey: process.env.EVIDENCE_SEAL_KEY });
-            if (!result.valid) { console.error('SEAL INVALID:', result.errors); process.exit(1); }
-            console.log('Seal verified OK');
-          " 2>/dev/null || node -e "
-            const { createHash } = require('crypto');
-            const fs = require('fs');
-            const pack = JSON.parse(fs.readFileSync('evidence-output/pack.json', 'utf-8'));
-            const seal = JSON.parse(fs.readFileSync('evidence-output/seal.json', 'utf-8'));
-            function deepSort(o){if(o===null||typeof o!=='object')return o;if(Array.isArray(o))return o.map(deepSort);const s={};for(const k of Object.keys(o).sort())s[k]=deepSort(o[k]);return s;}
-            const digest = createHash('sha256').update(JSON.stringify(deepSort(pack))).digest('hex');
-            if (digest !== seal.packDigest) { console.error('SEAL INVALID: digest mismatch'); process.exit(1); }
-            console.log('Seal verified (fallback) OK');
-          "
+      - name: Verify the seal (verifySeal) and the bytes it names [BLOCKING]
+        run: >-
+          pnpm tsx tooling/ci/governance-evidence-pack.ts verify
+          --input evidence-input --output evidence-output
+          --require audit-report-high.json --require sbom.json --require gate-authority-map.json
         env:
           EVIDENCE_SEAL_KEY: ${{ secrets.EVIDENCE_SEAL_KEY }}
 
@@ -567,7 +574,7 @@ jobs:
           echo "======================================"
 
           # Fail if any required job failed
-          if [[ "${{ needs.dependency-audit.result }}" == "failure" ]]; then
+          if [[ "${{ needs.dependency-audit.result }}" != "success" ]]; then
             echo "❌ Dependency audit failed"
             exit 1
           fi
@@ -575,31 +582,31 @@ jobs:
             echo "❌ Decision and policy tests are not success"
             exit 1
           fi
-          if [[ "${{ needs.ue-evidence.result }}" == "failure" ]]; then
+          if [[ "${{ needs.ue-evidence.result }}" != "success" ]]; then
             echo "❌ UnionEyes evidence seal failed"
             exit 1
           fi
-          if [[ "${{ needs.abr-evidence.result }}" == "failure" ]]; then
+          if [[ "${{ needs.abr-evidence.result }}" != "success" ]]; then
             echo "❌ ABR security gates or evidence seal failed"
             exit 1
           fi
-          if [[ "${{ needs.evidence-pack.result }}" == "failure" ]]; then
+          if [[ "${{ needs.evidence-pack.result }}" != "success" ]]; then
             echo "❌ Evidence pack generation / seal verification failed"
             exit 1
           fi
-          if [[ "${{ needs.verify-seal.result }}" == "failure" ]]; then
+          if [[ "${{ needs.verify-seal.result }}" != "success" ]]; then
             echo "❌ Evidence seal contract tests failed"
             exit 1
           fi
-          if [[ "${{ needs.sbom.result }}" == "failure" ]]; then
+          if [[ "${{ needs.sbom.result }}" != "success" ]]; then
             echo "❌ SBOM generation failed"
             exit 1
           fi
-          if [[ "${{ needs.waiver-expiry.result }}" == "failure" ]]; then
+          if [[ "${{ needs.waiver-expiry.result }}" != "success" ]]; then
             echo "❌ Supply chain waiver(s) expired — renew or remediate"
             exit 1
           fi
-          if [[ "${{ needs.gate-authority.result }}" == "failure" ]]; then
+          if [[ "${{ needs.gate-authority.result }}" != "success" ]]; then
             echo "❌ Gate authority registry integrity / semantics check failed"
             exit 1
           fi

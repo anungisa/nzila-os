@@ -24,10 +24,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function AdminMigrationDetailPage({ params }: Props) {
-  await requireUser();
+  const user = await requireUser();
   const isAdmin = await hasMinRole('admin');
-  if (!isAdmin) redirect('/dashboard');
+  if (!isAdmin || !user.organizationId) redirect('/dashboard');
 
   const { id } = await params;
-  return <MigrationDetailConsole batchId={id} />;
+  return <MigrationDetailConsole batchId={id} userId={user.userId} organizationId={user.organizationId} />;
 }

@@ -10,6 +10,7 @@
  *   - no adopted policy → every right is `no_adopted_policy` (never eligible by default);
  *   - a missing, `unknown` or `requires_review` fact → `requires_review`, never inferred either way;
  *   - an attestation the system does not hold (e.g. an information session) → `requires_review` (escalated, not inferred);
+ *     when the event supplies the evidenced attendance list, a listed member holds it and any other member does not;
  *   - representation may never depend on good standing: a missing payroll deduction never removes representation rights,
  *     so a policy that conditions representation on `standing` is refused as invalid.
  */
@@ -78,6 +79,8 @@ export function determineMemberRights(input: {
   employment: readonly EmploymentFact[]
   policy: AdoptedRightsPolicy | null
   unitIds?: readonly string[]
+  /** Attestations the event supplied evidence for: true = this member is on the record, false = the record exists without them. */
+  attestations?: ReadonlyMap<string, boolean>
 }): RightDetermination[] {
   if (!input.policy) return MEMBER_RIGHTS.map((right) => ({ right, outcome: 'no_adopted_policy', reasons: ['NO_ADOPTED_RIGHTS_POLICY'], policyVersion: null }))
   const parsed = rightsPolicySchema.safeParse(input.policy.content)
@@ -113,7 +116,9 @@ export function determineMemberRights(input: {
         else if (active.some((e) => !e.employmentType)) review.push('EMPLOYMENT_TYPE_UNKNOWN')
         else if (!active.some((e) => (c.anyOf as readonly string[]).includes(String(e.employmentType)))) failed.push(`EMPLOYMENT_TYPE_NOT_ADMITTED:${active.map((e) => e.employmentType).join('|')}`)
       } else {
-        review.push(`ATTESTATION_REQUIRED:${c.name}`)
+        const held = input.attestations?.get(c.name)
+        if (held === undefined) review.push(`ATTESTATION_REQUIRED:${c.name}`)
+        else if (!held) failed.push(`ATTESTATION_NOT_HELD:${c.name}`)
       }
     }
     const outcome: RightOutcome = failed.length ? 'not_eligible' : review.length ? 'requires_review' : 'eligible'

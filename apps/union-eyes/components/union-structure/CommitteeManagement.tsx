@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import { useMayOpen } from "@/components/dashboard/dashboard-role";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
@@ -67,10 +68,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/use-toast";
-import { readApiError } from "@/lib/client/api-envelope";
+import { failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 import { humanize } from "@/lib/client/row-fields";
 import {
-  failureText,
   integerOrNull,
   loadCommittees,
   loadUnits,
@@ -264,6 +264,7 @@ export function CommitteeManagement({
   const { toast } = useToast();
   const router = useRouter();
   const locale = useLocale();
+  const mayOpen = useMayOpen();
 
   const form = useForm<CommitteeFormValues>({
     resolver: zodResolver(formSchemaWith({
@@ -296,14 +297,14 @@ export function CommitteeManagement({
         setCommittees([]);
         setUnits([]);
         setWorksites([]);
-        setLoadError(failureText(error, tx('unknownError')));
+        setLoadError(userFailureText(error, null, failureLanguage(locale)));
         setLoading(false);
       },
     );
     return () => {
       current = false;
     };
-  }, [organizationId, reloadKey, tx]);
+  }, [organizationId, reloadKey, tx, locale]);
 
   const reload = () => {
     setLoading(true);
@@ -329,7 +330,7 @@ export function CommitteeManagement({
       const response = await fetch(`/api/committees/${encodeURIComponent(committee.id)}`, {
         method: "DELETE",
       });
-      if (!response.ok) throw new Error(await readApiError(response, tx('failedToArchiveCommittee')));
+      if (!response.ok) throw await readApiFailure(response, tx('failedToArchiveCommittee'));
 
       toast({
         title: tx('success'),
@@ -341,7 +342,7 @@ export function CommitteeManagement({
     } catch (error) {
       toast({
         title: tx('error'),
-        description: failureText(error, tx('failedToArchiveCommittee')),
+        description: userFailureText(error, tx('failedToArchiveCommittee'), failureLanguage(locale)),
         variant: "destructive",
       });
     }
@@ -357,7 +358,7 @@ export function CommitteeManagement({
           body: JSON.stringify(toCommitteePayload(values, editingCommittee !== null)),
         },
       );
-      if (!response.ok) throw new Error(await readApiError(response, tx('failedToSaveCommittee')));
+      if (!response.ok) throw await readApiFailure(response, tx('failedToSaveCommittee'));
 
       toast({
         title: tx('success'),
@@ -370,7 +371,7 @@ export function CommitteeManagement({
     } catch (error) {
       toast({
         title: tx('error'),
-        description: failureText(error, tx('failedToSaveCommittee')),
+        description: userFailureText(error, tx('failedToSaveCommittee'), failureLanguage(locale)),
         variant: "destructive",
       });
     }
@@ -396,6 +397,7 @@ export function CommitteeManagement({
         labelOf(committeeTypes, committee.committeeType).toLowerCase().includes(query))
   );
 
+  const mayOpenWorkspace = mayOpen('/dashboard/committees/00000000-0000-4000-8000-000000000000');
   const openWorkspace = (committee: CommitteeRow) => router.push(`/${locale}/dashboard/committees/${committee.id}`);
 
   return (
@@ -461,11 +463,13 @@ export function CommitteeManagement({
                 {filteredCommittees.map((committee) => (
                   <TableRow
                     key={committee.id}
-                    className="cursor-pointer hover:bg-muted/50"
-                    onClick={() => openWorkspace(committee)}
+                    className={mayOpenWorkspace ? "cursor-pointer hover:bg-muted/50" : undefined}
+                    onClick={mayOpenWorkspace ? () => openWorkspace(committee) : undefined}
                   >
                     <TableCell className="font-medium">
-                      {committee.name}
+                      {mayOpenWorkspace
+                        ? <button type="button" className="text-left hover:underline" onClick={(event) => { event.stopPropagation(); openWorkspace(committee); }}>{committee.name}</button>
+                        : committee.name}
                     </TableCell>
                     <TableCell>
                       {labelOf(committeeTypes, committee.committeeType)}
@@ -496,8 +500,8 @@ export function CommitteeManagement({
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => openWorkspace(committee)}>
-                              <Eye className="mr-2 h-4 w-4" />{tx('viewWorkspace')}</DropdownMenuItem>
+                            {mayOpenWorkspace && <DropdownMenuItem onClick={() => openWorkspace(committee)}>
+                              <Eye className="mr-2 h-4 w-4" />{tx('viewWorkspace')}</DropdownMenuItem>}
                             <DropdownMenuItem
                               onClick={() => handleEdit(committee)}
                             >

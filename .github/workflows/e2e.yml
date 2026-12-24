@@ -331,6 +331,7 @@ jobs:
           UE_BUILD_OUTCOME: ${{ steps.ue-runtime.outcome }}
           UE_PLAYWRIGHT_OUTCOME: ${{ steps.ue-playwright.outcome }}
           UE_PERFORMANCE_OUTCOME: ${{ matrix.shard == 1 && steps.ue-perf-smoke.outcome || 'not-required' }}
+          UE_PLAYWRIGHT_RESULTS: apps/union-eyes/playwright-results-json/results.json
         run: node tooling/ci/ue-e2e-shard-receipts.mjs write "${RUNNER_TEMP}/ue-shard/receipt.json"
 
       - name: Upload the per-test Union Eyes result list
@@ -541,6 +542,7 @@ jobs:
           UE_BUILD_OUTCOME: ${{ steps.ue-runtime.outcome }}
           UE_PLAYWRIGHT_OUTCOME: ${{ steps.ue-playwright.outcome }}
           UE_PERFORMANCE_OUTCOME: not-required
+          UE_PLAYWRIGHT_RESULTS: apps/union-eyes/playwright-results-json/results.json
         run: node tooling/ci/ue-e2e-shard-receipts.mjs write "${RUNNER_TEMP}/ue-shard/receipt.json"
 
       - name: Upload the per-test Union Eyes result list

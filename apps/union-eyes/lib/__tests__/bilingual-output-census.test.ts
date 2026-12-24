@@ -7,6 +7,7 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
+import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { DuesNotificationTemplates, type DuesNotificationData } from '../notification-templates/dues-notifications'
 
@@ -126,6 +127,64 @@ describe('outbound messages and files exist in both official languages', () => {
     expect(senders.length).toBe(4)
     expect(senders.every(match => match[1] === 'requireRewardsInstitutionalAuthority()')).toBe(true)
     expect(Object.keys(MACHINE_FORMAT).filter(file => !producers.includes(file))).toEqual([])
+  })
+})
+
+/** A process of its own that no route of the application starts; naming one of its files from the application ends the exemption. */
+const SEPARATE_PROCESS = 'services/financial-service/src/services/notification-service.ts'
+
+/** English templates nothing sends; using one outside its own file ends the exemption. */
+const UNSENT_TEMPLATES = 'NotificationTemplates'
+
+/** The words a file writes into the in-app inbox that are in one language: the title, the message or the button of a notice, outside `bilingualLine` and `bilingualText`. */
+function oneLanguageNotices(file: string, source: string): string[] {
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true)
+  const found: string[] = []
+  const bilingual = (node: ts.Node): boolean => ts.isCallExpression(node) && /^bilingual(?:Line|Text)$/.test(node.expression.getText())
+  // "Notification" is the same word in both languages.
+  /** A row of another table, a log entry or an answer to the caller is not a notice. */
+  const elsewhere = (node: ts.Node): boolean =>
+    (ts.isCallExpression(node) && /(?:\.insert\((?!inAppNotifications\))[\w.]+\)\s*\.values|^logger\.\w+|\.json|^persistAtomicAudit)$/.test(node.expression.getText()))
+    || (ts.isVariableDeclaration(node) && node.name.getText() === UNSENT_TEMPLATES)
+    || (ts.isNewExpression(node) && /Error$/.test(node.expression.getText()))
+  const words = (node: ts.Node): void => {
+    if (bilingual(node)) return
+    if (ts.isConditionalExpression(node)) return [node.whenTrue, node.whenFalse].forEach(words)
+    if ((ts.isStringLiteralLike(node) && /[A-Za-z]{3}/.test(node.text) && node.text !== 'Notification') || (ts.isTemplateExpression(node) && /[A-Za-z]{3}/.test(node.head.text + node.templateSpans.map(span => span.literal.text).join('')))) found.push(node.getText().slice(0, 80))
+    else ts.forEachChild(node, words)
+  }
+  const visit = (node: ts.Node): void => {
+    if (elsewhere(node)) return
+    if (ts.isPropertyAssignment(node) && ['title', 'message', 'actionLabel'].includes(node.name.getText())) words(node.initializer)
+    else ts.forEachChild(node, visit)
+  }
+  visit(tree)
+  return found
+}
+
+describe('in-app notices exist in both official languages', () => {
+  const writes = /\.insert\(\s*inAppNotifications\s*\)/
+  const writers = new Map(['app', 'lib', 'actions', 'services'].flatMap(sources).map(file => [file, withoutComments(readFileSync(path.join(root, file), 'utf8'))] as const).filter(([, source]) => writes.test(source)))
+
+  it('finds the writers', () => {
+    expect([...writers.keys()]).toEqual(expect.arrayContaining([
+      'app/api/cases/[caseId]/transition/route.ts', 'lib/messaging/thread-access.ts', 'lib/messaging/thread-assignment.ts', 'lib/workflow/sla-alerts.ts', 'lib/services/notification-service.ts',
+    ]))
+  })
+
+  it('tells one language from two, and a notice from another row of the same file', () => {
+    expect(oneLanguageNotices('a.ts', `await tx.insert(inAppNotifications).values({ title: 'New message', message: \`Your case is now \${status}.\`, actionLabel: path ? 'Open' : null })`)).toEqual([`'New message'`, '`Your case is now ${status}.`', `'Open'`])
+    expect(oneLanguageNotices('a.ts', `await tx.insert(inAppNotifications).values({ title: bilingualLine('New message', 'Nouveau message'), message: payload.body }); await tx.insert(claimUpdates).values({ message: 'Status changed' })`)).toEqual([])
+  })
+
+  it('refuses a notice in one language', () => {
+    expect([...writers].filter(([file]) => file !== SEPARATE_PROCESS).flatMap(([file, source]) => oneLanguageNotices(file, source).map(words => `${file} ${words}`))).toEqual([])
+  })
+
+  it('holds the exemption to its reason', () => {
+    expect(writers.has(SEPARATE_PROCESS)).toBe(true)
+    expect([...text].filter(([file, source]) => file !== 'lib/services/notification-service.ts' && new RegExp(`\\b${UNSENT_TEMPLATES}\\b`).test(source)).map(([file]) => file)).toEqual([])
+    expect(files.filter(file => /financial-service\/src\/services\/notification-service/.test(text.get(file)!))).toEqual([])
   })
 })
 

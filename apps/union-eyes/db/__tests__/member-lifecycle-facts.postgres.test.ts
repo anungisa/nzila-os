@@ -613,6 +613,10 @@ describe.skipIf(!URL)(
       const events = (await run(MEMBER, ORG, (tx) => readMemberTransfersIn(tx, actor(ORG, MEMBER)))).events
         .filter((e) => e.transferId === event.transferId).map((e) => e.action)
       expect(events).toEqual(expect.arrayContaining(['disputed', 'resolved', 'completed', 'appealed']))
+      // Asked for their own moves, the member reads the same ones and the administrator, who has none, reads none.
+      const own = (org: string, by: string) => run(by, org, (tx) => readMemberTransfersIn(tx, by === MEMBER ? actor(org, MEMBER) : actor(org), 1, true))
+      expect((await own(ORG, MEMBER)).events.some((e) => e.transferId === event.transferId)).toBe(true)
+      expect((await own(ORG, ADMIN)).events).toEqual([])
       await expect(step(ADMIN, DEST, 'completed')).rejects.toSatisfy((error: unknown) =>
         /MEMBER_TRANSFER_(DISPUTE_REVIEW_REQUIRED|STALE_OR_IMMUTABLE|APPROVALS_REQUIRED)/.test(causes(error)))
     })

@@ -58,6 +58,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
+import { PageDirectory } from "@/components/dashboard/page-directory";
 import { OrganizationBreadcrumb } from "@/components/organization/organization-breadcrumb";
 import { OrganizationTree } from "@/components/organization/organization-tree";
 import { ProvisioningImport } from "@/components/organization/provisioning-import";
@@ -212,6 +213,8 @@ export default function OrganizationsPage() {
         </div>
       </div>
 
+      <PageDirectory kind="administration" />
+
       <ProvisioningImport onSuccess={() => { void mutate(); }} />
 
       {/* Stats Cards: shown only for a list that loaded, so a failed or pending load never reads as zeros */}
@@ -279,7 +282,7 @@ export default function OrganizationsPage() {
           <div className="flex flex-col sm:flex-row gap-4">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
+              <Input aria-label={t('searchPlaceholder')}
                 placeholder={t('searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -366,6 +369,7 @@ export default function OrganizationsPage() {
                       <TableRow>
                         <TableHead className="w-12">
                           <Checkbox
+                            aria-label={t('selectAll')}
                             checked={selectedOrgs.size === filteredOrganizations.length}
                             onCheckedChange={toggleAllOrgs}
                           />
@@ -389,6 +393,7 @@ export default function OrganizationsPage() {
                           <TableRow key={org.id}>
                             <TableCell>
                               <Checkbox
+                                aria-label={t('selectOne', { name: org.name })}
                                 checked={selectedOrgs.has(org.id)}
                                 onCheckedChange={() => toggleOrgSelection(org.id)}
                               />
@@ -438,7 +443,7 @@ export default function OrganizationsPage() {
                             <TableCell className="text-right">
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" size="icon">
+                                  <Button variant="ghost" size="icon" aria-label={t('actionsFor', { name: org.name })}>
                                     <MoreVertical className="w-4 h-4" />
                                   </Button>
                                 </DropdownMenuTrigger>

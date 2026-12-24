@@ -211,7 +211,7 @@
     "readOnlyNotice": "Your personal information is shown below. To change your name, email or phone number, or to request a copy of your data or changes to your account, contact your union administrator."
   },
   "claimsPage": {
-    "metaTitle": "Cases | UnionEyes",
+    "metaTitle": "Cases",
     "metaDescription": "Track representation cases and their progress.",
     "memberTitle": "My Representation",
     "memberSubtitle": "Track the cases you have opened and their progress",
@@ -239,7 +239,7 @@
     "deadlineUnavailableBody": "Deadline calculation is not available yet. Your representative will confirm any filing deadlines that apply to this case."
   },
   "workspaceNav": {
-    "metaTitle": "Workspace | UnionEyes",
+    "metaTitle": "Workspace",
     "metaDescription": "One operating surface for the union.",
     "title": "Workspace",
     "intro": "One operating surface for the union. Each section answers a single operational question. Labels show whether that section is in role, a stub for orientation, or unavailable.",
@@ -1582,7 +1582,7 @@
     "savedReportsHint": "Your saved reports will appear here. Create a new report to get started."
   },
   "correspondencePage": {
-    "metaTitle": "Correspondence | UnionEyes",
+    "metaTitle": "Correspondence",
     "metaDescription": "Draft, review, sign, and dispatch official correspondence",
     "title": "Correspondence",
     "subtitle": "Draft, review, sign, and dispatch official letters and communications"
@@ -1654,7 +1654,7 @@
     }
   },
   "duesPortalPage": {
-    "metaTitle": "My Dues | UnionEyes",
+    "metaTitle": "My Dues",
     "metaDescription": "View and pay your union dues",
     "title": "My Dues",
     "subtitle": "View your dues balance, payment history, and make payments"
@@ -1840,21 +1840,21 @@
     "selectOrgPrompt": "Please select an organization to view your courses."
   },
   "financialBudgetsPage": {
-    "metaTitle": "Budget Management | UnionEyes",
+    "metaTitle": "Budget Management",
     "metaDescription": "Manage organizational budgets and financial planning",
     "accessDeniedTitle": "Access Denied",
     "accessDeniedBody": "You need Financial Officer permissions (level 85+) to access budget management.",
     "loading": "Loading..."
   },
   "financialVendorsPage": {
-    "metaTitle": "Vendor Management | UnionEyes",
+    "metaTitle": "Vendor Management",
     "metaDescription": "Manage vendor and supplier information",
     "accessDeniedTitle": "Access Denied",
     "accessDeniedBody": "You need Financial Officer permissions (level 85+) to access vendor management.",
     "loading": "Loading..."
   },
   "governancePage": {
-    "metaTitle": "Governance of Record | UnionEyes",
+    "metaTitle": "Governance of Record",
     "metaDescription": "Maintain charter, motions, bylaws, policies, and decisions of record.",
     "title": "Governance of Record",
     "subtitle": "Maintain bylaws, policies, and authorized signatories of record.",
@@ -1865,7 +1865,7 @@
     }
   },
   "healthSafetyPage": {
-    "metaTitle": "Health & Safety | UnionEyes",
+    "metaTitle": "Health & Safety",
     "metaDescription": "Workplace health and safety monitoring and continuity-preserved restoration"
   },
   "structurePage": {
@@ -2711,31 +2711,31 @@
     }
   },
   "aiAssistantPage": {
-    "metaTitle": "Continuity Guidance | UnionEyes",
+    "metaTitle": "Continuity Guidance",
     "metaDescription": "Governance-safe continuity support for casework and stewardship workflows"
   },
   "cbaIntelligencePage": {
-    "metaTitle": "Labor Continuity Intelligence | UnionEyes",
+    "metaTitle": "Labor Continuity Intelligence",
     "metaDescription": "Governed labor continuity operations for sources, ingestion, review, and benchmarks"
   },
   "intelligencePage": {
-    "metaTitle": "Organizational Intelligence | UnionEyes",
+    "metaTitle": "Organizational Intelligence",
     "metaDescription": "Reviewer-assisted insights across representation, governance, and continuity."
   },
   "inboxPage": {
-    "metaTitle": "Intake & Coordination | UnionEyes",
+    "metaTitle": "Intake & Coordination",
     "metaDescription": "Unified intake of requests, notices, and coordination items requiring attention."
   },
   "prioritiesPage": {
-    "metaTitle": "Commitments & Deadlines | UnionEyes",
+    "metaTitle": "Commitments & Deadlines",
     "metaDescription": "Top commitments, deadlines, and next-best actions for representatives and officers."
   },
   "outcomesPage": {
-    "metaTitle": "Member Outcomes Ledger | UnionEyes",
+    "metaTitle": "Member Outcomes Ledger",
     "metaDescription": "Outcomes of record across representation, finance, and member impact."
   },
   "committeesPage": {
-    "metaTitle": "Committees | UnionEyes",
+    "metaTitle": "Committees",
     "metaDescription": "Manage union committees and their memberships"
   },
   "docsApiPage": {
@@ -2747,11 +2747,11 @@
     "subtitle": "Blocking and warning conditions for payroll/remittance execution."
   },
   "bargainingPage": {
-    "metaTitle": "Bargaining Dashboard | UnionEyes",
+    "metaTitle": "Bargaining Dashboard",
     "metaDescription": "Manage active negotiations and bargaining activities"
   },
   "expensesPage": {
-    "metaTitle": "Expense Management | UnionEyes",
+    "metaTitle": "Expense Management",
     "metaDescription": "Submit and approve expense requests",
     "tabs": {
       "submit": "Submit Expense",
@@ -2792,15 +2792,15 @@
     "upcomingSessions": "Upcoming sessions"
   },
   "analyticsPage": {
-    "metaTitle": "Analytics | UnionEyes",
+    "metaTitle": "Analytics",
     "metaDescription": "View analytics dashboards and representative-level performance trends"
   },
   "dashboardCalendarPage": {
-    "metaTitle": "Calendar | UnionEyes",
+    "metaTitle": "Calendar",
     "metaDescription": "Manage events and schedules from the dashboard calendar"
   },
   "agreementsPage": {
-    "metaTitle": "Collective Agreements | UnionEyes",
+    "metaTitle": "Collective Agreements",
     "metaDescription": "Browse and manage collective agreements"
   },
   "legacyRedirect": {
@@ -2835,43 +2835,43 @@
     }
   },
   "clauseLibraryPage": {
-    "metaTitle": "Clause Library | UnionEyes",
+    "metaTitle": "Clause Library",
     "metaDescription": "Search shared clause language and bargaining references"
   },
   "clcIntelligencePage": {
-    "metaTitle": "CLC Intelligence | UnionEyes",
+    "metaTitle": "CLC Intelligence",
     "metaDescription": "Review congress-level intelligence and movement analytics"
   },
   "smsPage": {
-    "metaTitle": "SMS Communications | UnionEyes",
+    "metaTitle": "SMS Communications",
     "metaDescription": "Manage SMS outreach, campaigns, and conversation flows"
   },
   "crossUnionAnalyticsPage": {
-    "metaTitle": "Federation Trends | UnionEyes",
+    "metaTitle": "Federation Trends",
     "metaDescription": "Compare organizational patterns and trends across unions and locals"
   },
   "employerExecutionPage": {
-    "metaTitle": "Employer Execution | UnionEyes",
+    "metaTitle": "Employer Execution",
     "metaDescription": "Review employer payroll, remittance, and compliance execution"
   },
   "financialOverviewPage": {
-    "metaTitle": "Financial Management | UnionEyes",
+    "metaTitle": "Financial Management",
     "metaDescription": "Review financial KPIs, arrears, payments, and executive finance operations"
   },
   "knowledgePage": {
-    "metaTitle": "Knowledge | UnionEyes",
+    "metaTitle": "Knowledge",
     "metaDescription": "Search agreements, clauses, precedents, and organizational memory references."
   },
   "knowledgeBasePage": {
-    "metaTitle": "Knowledge Base | UnionEyes",
+    "metaTitle": "Knowledge Base",
     "metaDescription": "Browse the organizational memory of union documents and reference materials."
   },
   "notificationsPage": {
-    "metaTitle": "Notifications | UnionEyes",
+    "metaTitle": "Notifications",
     "metaDescription": "Review alerts, updates, and member-facing notification activity"
   },
   "membersPage": {
-    "metaTitle": "Members Directory | UnionEyes",
+    "metaTitle": "Members Directory",
     "metaDescription": "View and manage union member contacts and information"
   },
   "membersNewPage": {
@@ -2910,91 +2910,91 @@
     "workInformationSection": "Work Information"
   },
   "organizingPage": {
-    "metaTitle": "Organizing | UnionEyes",
+    "metaTitle": "Organizing",
     "metaDescription": "Coordinate campaigns, member outreach, and organizing activity"
   },
   "pensionMemberPage": {
-    "metaTitle": "Pension | UnionEyes",
+    "metaTitle": "Pension",
     "metaDescription": "Review pension member benefits, contributions, and account activity"
   },
   "pilotPage": {
-    "metaTitle": "Pilot Program | UnionEyes",
+    "metaTitle": "Pilot Program",
     "metaDescription": "Pilot health metrics, milestones, and progress tracking"
   },
   "pensionAdminPage": {
-    "metaTitle": "Pension Admin | UnionEyes",
+    "metaTitle": "Pension Admin",
     "metaDescription": "Administer pension operations, records, and trustee workflows"
   },
   "pensionTrusteePage": {
-    "metaTitle": "Pension Trustee | UnionEyes",
+    "metaTitle": "Pension Trustee",
     "metaDescription": "Review trustee governance, fund oversight, and pension administration tasks"
   },
   "pilotOnboardingPage": {
-    "metaTitle": "Pilot Onboarding | UnionEyes",
+    "metaTitle": "Pilot Onboarding",
     "metaDescription": "Readiness checklist, demo data controls, training resources"
   },
   "precedentsPage": {
-    "metaTitle": "Precedents | UnionEyes",
+    "metaTitle": "Precedents",
     "metaDescription": "Search precedent records, outcomes, and reference decisions"
   },
   "targetsPage": {
-    "metaTitle": "Targets | UnionEyes",
+    "metaTitle": "Targets",
     "metaDescription": "Track performance targets, entitlement-backed objectives, and progress"
   },
   "workPage": {
-    "metaTitle": "Casework Continuity | UnionEyes",
+    "metaTitle": "Casework Continuity",
     "metaDescription": "Active representation work and follow-through across cases, grievances, and bargaining."
   },
   "strikeFundPage": {
-    "metaTitle": "Strike Fund | UnionEyes",
+    "metaTitle": "Strike Fund",
     "metaDescription": "Review strike fund requests, balances, and member support activity"
   },
   "strikeFundDetailPage": {
-    "metaTitle": "Strike Fund Details | UnionEyes",
+    "metaTitle": "Strike Fund Details",
     "metaDescription": "Inspect strike fund status, payouts, and supporting records"
   },
   "workbenchPage": {
-    "metaTitle": "Casework Console | UnionEyes",
+    "metaTitle": "Casework Console",
     "metaDescription": "Coordinate active member representation, evidence, and procedural follow-through."
   },
   "portalClaimsPage": {
-    "metaTitle": "Claims Portal Redirect | UnionEyes",
+    "metaTitle": "Claims Portal Redirect",
     "metaDescription": "Redirecting claims portal traffic to the dashboard claims experience"
   },
   "portalNewClaimPage": {
-    "metaTitle": "New Claim Redirect | UnionEyes",
+    "metaTitle": "New Claim Redirect",
     "metaDescription": "Redirecting new claim intake to the dashboard claims workflow"
   },
   "portalClaimDetailPage": {
-    "metaTitle": "Claim Redirect | UnionEyes",
+    "metaTitle": "Claim Redirect",
     "metaDescription": "Redirecting claim detail requests to the dashboard claims workflow"
   },
   "portalDocumentsPage": {
-    "metaTitle": "Documents Redirect | UnionEyes",
+    "metaTitle": "Documents Redirect",
     "metaDescription": "Redirecting portal documents traffic to the dashboard documents experience"
   },
   "portalDuesPage": {
-    "metaTitle": "Dues Redirect | UnionEyes",
+    "metaTitle": "Dues Redirect",
     "metaDescription": "Redirecting dues access to the dashboard dues experience"
   },
   "portalMessagesPage": {
-    "metaTitle": "Messages Redirect | UnionEyes",
+    "metaTitle": "Messages Redirect",
     "metaDescription": "Redirecting portal messages traffic to the dashboard inbox and message surfaces"
   },
   "portalNotificationsPage": {
-    "metaTitle": "Notifications Redirect | UnionEyes",
+    "metaTitle": "Notifications Redirect",
     "metaDescription": "Redirecting portal notifications traffic to the dashboard notifications experience"
   },
   "portalHomePage": {
-    "metaTitle": "Portal Redirect | UnionEyes",
+    "metaTitle": "Portal Redirect",
     "metaDescription": "Redirecting legacy portal traffic to the unified dashboard"
   },
   "portalProfilePage": {
-    "metaTitle": "Profile Redirect | UnionEyes",
+    "metaTitle": "Profile Redirect",
     "metaDescription": "Redirecting legacy portal profile traffic to the dashboard profile experience"
   },
   "portalSettingsPage": {
-    "metaTitle": "Settings Redirect | UnionEyes",
+    "metaTitle": "Settings Redirect",
     "metaDescription": "Redirecting legacy portal settings traffic to the dashboard settings experience"
   },
   "mfaPage": {
@@ -3006,44 +3006,44 @@
     "description": "Control which sign-in methods are available to members of this organization, enforce single sign-on, and require two-factor authentication for privileged roles."
   },
   "adminDuplicatesPage": {
-    "metaTitle": "Duplicate Review | UnionEyes",
+    "metaTitle": "Duplicate Review",
     "metaDescription": "Review and resolve duplicate member and entity records"
   },
   "adminGovernancePage": {
-    "metaTitle": "Governance Console | UnionEyes",
+    "metaTitle": "Governance Console",
     "metaDescription": "Reserved matters, labour-side controls, audits, and council elections"
   },
   "loginPage": {
-    "metaTitle": "Login | UnionEyes",
+    "metaTitle": "Login",
     "metaDescription": "Access UnionEyes for casework, intelligence, and member services.",
     "appName": "UnionEyes",
     "tagline": "A Decision System for Labour Leadership",
     "subtitle": "From intake to outcome - casework, intelligence, and member services in one system."
   },
   "signInPage": {
-    "metaTitle": "Sign In | UnionEyes",
+    "metaTitle": "Sign In",
     "metaDescription": "Sign in to UnionEyes - the intelligent labour relations platform for unions, locals, and federations.",
     "appName": "UnionEyes",
     "tagline": "Labour Intelligence Made Simple",
     "subtitle": "Grievance tracking, arbitration management, collective bargaining analytics, and member services - purpose-built for unions."
   },
   "signUpPage": {
-    "metaTitle": "Sign Up | UnionEyes",
+    "metaTitle": "Sign Up",
     "metaDescription": "Create your UnionEyes account to access casework, intelligence, and member services.",
     "appName": "UnionEyes",
     "tagline": "A Decision System for Labour Leadership",
     "subtitle": "From intake to outcome - casework, intelligence, and member services in one system."
   },
   "adminMembersPage": {
-    "metaTitle": "Admin Members | UnionEyes",
+    "metaTitle": "Admin Members",
     "metaDescription": "Manage member records and administrative member operations"
   },
   "adminMigrationsPage": {
-    "metaTitle": "Migrations | UnionEyes",
+    "metaTitle": "Migrations",
     "metaDescription": "Monitor platform migration runs and operational migration health"
   },
   "adminMigrationDetailPage": {
-    "metaTitle": "Migration Details | UnionEyes",
+    "metaTitle": "Migration Details",
     "metaDescription": "Inspect migration batch details and execution results"
   },
   "adminPaymentsPage": {
@@ -3543,52 +3543,52 @@
     }
   },
   "budgetDetailPage": {
-    "metaTitle": "Budget Details | UnionEyes",
+    "metaTitle": "Budget Details",
     "metaDescription": "Review budget allocations, line items, and financial detail"
   },
   "newVendorPage": {
-    "metaTitle": "New Vendor | UnionEyes",
+    "metaTitle": "New Vendor",
     "metaDescription": "Create a vendor record for financial operations and payments"
   },
   "grievanceDetailPage": {
-    "metaTitle": "Grievance Details | UnionEyes",
+    "metaTitle": "Grievance Details",
     "metaDescription": "Review grievance status, evidence, timelines, and resolution activity"
   },
   "organizingCampaignDetailPage": {
-    "metaTitle": "Campaign Details | UnionEyes",
+    "metaTitle": "Campaign Details",
     "metaDescription": "Review campaign progress, member engagement, and organizing activity"
   },
   "committeeDetailPage": {
-    "metaTitle": "Committee Workspace | UnionEyes",
+    "metaTitle": "Committee Workspace",
     "metaDescription": "Committee meetings, minutes, action items, and intelligence"
   },
   "employerRemittanceRunsPage": {
-    "metaTitle": "Remittance Runs | UnionEyes",
+    "metaTitle": "Remittance Runs",
     "metaDescription": "Generated package runs with evidence-sealed artifacts.",
     "title": "Remittance Runs",
     "subtitle": "Generated package runs with evidence-sealed artifacts.",
     "openRun": "Open {runCode}"
   },
   "dashboardAnalyticsPage": {
-    "metaTitle": "Analytics | UnionEyes",
+    "metaTitle": "Analytics",
     "metaDescription": "Advanced analytics and insights for your organization",
     "loading": "Loading analytics..."
   },
   "employerTimesheetsPage": {
-    "metaTitle": "Timesheet Ingestion | UnionEyes",
+    "metaTitle": "Timesheet Ingestion",
     "metaDescription": "Upload CSV, normalize, and review validation outcomes.",
     "title": "Timesheet Ingestion",
     "subtitle": "Upload CSV, normalize, and review validation outcomes."
   },
   "signUpCatchAllPage": {
-    "metaTitle": "Sign Up | UnionEyes",
+    "metaTitle": "Sign Up",
     "metaDescription": "Create your UnionEyes account - join the intelligent labour relations platform.",
     "appName": "UnionEyes",
     "tagline": "Labour Intelligence Made Simple",
     "subtitle": "Grievance tracking, arbitration management, collective bargaining analytics, and member services - purpose-built for unions."
   },
   "employerRemittanceRunDetailPage": {
-    "metaTitle": "Remittance Run Details | UnionEyes",
+    "metaTitle": "Remittance Run Details",
     "metaDescription": "Review remittance run status, compliance events, and evidence artifacts.",
     "notFound": "Remittance run not found.",
     "title": "Remittance Run {runCode}",
@@ -3619,7 +3619,7 @@
     }
   },
   "dashboardSettingsPage": {
-    "metaTitle": "Settings | UnionEyes",
+    "metaTitle": "Settings",
     "metaDescription": "Manage platform and organization configuration settings"
   },
   "dataSharingPage": {
@@ -3820,7 +3820,7 @@
   },
   "cognitionPage": {
     "metadata": {
-      "title": "Governed Reasoning | UnionEyes",
+      "title": "Governed Reasoning",
       "description": "Reviewer-assisted reasoning across cases, stewards, and members; advisory only with human override required."
     },
     "states": {
@@ -4075,7 +4075,7 @@
   },
   "memberTimelinePage": {
     "metadata": {
-      "title": "Case Timeline | UnionEyes",
+      "title": "Case Timeline",
       "description": "Track the progress of your case with clear, human-centered explanations."
     },
     "header": {
@@ -4443,7 +4443,7 @@
     }
   },
   "educationDashboardPage": {
-    "metaTitle": "Education & Training | UnionEyes",
+    "metaTitle": "Education & Training",
     "metaDescription": "Access courses, track progress, and manage certifications.",
     "title": "Education & Training",
     "subtitle": "Access courses, track your learning progress, and earn certifications",
@@ -4496,7 +4496,7 @@
     }
   },
   "auditsPage": {
-    "metaTitle": "Audits & Compliance | UnionEyes",
+    "metaTitle": "Audits & Compliance",
     "metaDescription": "Financial audits and chronological compliance record.",
     "title": "Audits & Compliance",
     "subtitle": "Financial audits, compliance reviews, and chronological organizational oversight.",
@@ -7569,31 +7569,31 @@
     },
     "solutions": {
       "index": {
-        "metaTitle": "Solutions | UnionEyes",
+        "metaTitle": "Solutions",
         "metaDescription": "Practical continuity and governance support for union executives, governance leaders, operations, technology, policy, and procurement teams."
       },
       "executive": {
-        "metaTitle": "Union Executive Leadership | Solutions | UnionEyes",
+        "metaTitle": "Union Executive Leadership | Solutions",
         "metaDescription": "Preserve strategic continuity, lead through leadership transitions, and maintain organizational coherence. UnionEyes for union executive leaders."
       },
       "governance": {
-        "metaTitle": "Governance Leadership | Solutions | UnionEyes",
+        "metaTitle": "Governance Leadership | Solutions",
         "metaDescription": "Advance governance modernization with explainable intelligence, continuity safeguards, and audit-ready decision context for leadership teams."
       },
       "labour": {
-        "metaTitle": "Labour Leadership | Solutions | UnionEyes",
+        "metaTitle": "Labour Leadership | Solutions",
         "metaDescription": "Support labour leadership with continuity-aware coordination, explainable guidance, and transparent governance workflows across teams."
       },
       "operations": {
-        "metaTitle": "Operations Leadership | Solutions | UnionEyes",
+        "metaTitle": "Operations Leadership | Solutions",
         "metaDescription": "Strengthen operational continuity with practical workflows, human-reviewable intelligence, and governance-aligned execution support."
       },
       "procurement": {
-        "metaTitle": "Procurement Stakeholders | Solutions | UnionEyes",
+        "metaTitle": "Procurement Stakeholders | Solutions",
         "metaDescription": "Give procurement teams clear scope, phased rollout confidence, and review-ready governance evidence for safer organizational deployment."
       },
       "technology": {
-        "metaTitle": "Technology Leadership | Solutions | UnionEyes",
+        "metaTitle": "Technology Leadership | Solutions",
         "metaDescription": "Equip technology leaders with integration clarity, bounded AI governance, and auditable implementation pathways that preserve continuity."
       }
     },
@@ -7680,7 +7680,7 @@
       "heroDescription": "A Labour Relations Officer turned lawyer and a seasoned technologist — together they are building the continuity system unions have been missing.",
       "readMore": "Read more",
       "backToHome": "Back to home",
-      "pageTitle": "Our Story | UnionEyes",
+      "pageTitle": "Our Story",
       "pageDescription": "UnionEyes was founded by two brothers who lived the gaps in union infrastructure — and decided to close them.",
       "originHeading": "Where it all began",
       "originParagraph1": "Michel spent years on the inside — first as a Labour Relations Officer for a national union, then as a lawyer conducting workplace investigations and assessments. Moving from working in a union to working with unions gave him an unfiltered view of where the friction lived: the workflows, the gaps, the moments where the right information simply wasn't in the right hands.",
@@ -7716,7 +7716,7 @@
       "heroHeading": "Organizational Modernization Programs",
       "heroDescription": "UnionEyes is packaged as a consultative modernization program aligned to governance complexity, organizational scope, and continuity outcomes.",
       "getStarted": "Start a review",
-      "pageTitle": "Organizational Modernization Programs | UnionEyes",
+      "pageTitle": "Organizational Modernization Programs",
       "pageDescription": "Program-based commercial packaging for governance modernization, continuity resilience, and operational trust infrastructure."
     },
     "contact": {
@@ -7728,7 +7728,7 @@
       "phoneLabel": "Phone",
       "officeLabel": "Office",
       "hoursLabel": "Office Hours",
-      "pageTitle": "Contact Us | UnionEyes",
+      "pageTitle": "Contact Us",
       "pageDescription": "Get in touch with the UnionEyes team about deployment and governance."
     },
     "caseStudies": {
@@ -7736,13 +7736,13 @@
       "heroDescription": "How Canadian unions deploy UnionEyes through governed contracts, phased rollouts, and structured pilots.",
       "viewAll": "View all",
       "readMore": "Read case study",
-      "pageTitle": "Case Studies | UnionEyes",
+      "pageTitle": "Case Studies",
       "pageDescription": "How Canadian unions deploy UnionEyes through governed contracts and controlled pilots."
     },
     "pilotRequest": {
       "heroHeading": "Request an Organizational Modernization Briefing",
       "heroDescription": "Every UnionEyes engagement begins with a structured modernization pilot pathway aligned to governance maturity, continuity priorities, and implementation scope.",
-      "pageTitle": "Organizational Continuity Modernization Pilot | UnionEyes",
+      "pageTitle": "Organizational Continuity Modernization Pilot",
       "pageDescription": "Begin a structured organizational modernization pilot aligned to governance and operational maturity.",
       "trustCallout": "Every pilot pathway is governance-scoped, implementation-structured, and designed for executive and procurement confidence.",
       "stepLabels": {
@@ -7867,7 +7867,7 @@
     "status": {
       "heroHeading": "System Status",
       "heroDescription": "Live status for UnionEyes platform services",
-      "pageTitle": "System Status | UnionEyes",
+      "pageTitle": "System Status",
       "pageDescription": "Real-time status of UnionEyes platform services."
     },
     "rolePages": {
@@ -7877,7 +7877,7 @@
       "ctaPilot": "Request a review",
       "ctaContact": "Talk to us",
       "representatives": {
-        "pageTitle": "For Representatives & Stewards | UnionEyes",
+        "pageTitle": "For Representatives & Stewards",
         "pageDescription": "UnionEyes gives representatives and stewards guided intake, precedent research, and deadline tracking.",
         "badge": "For Representatives & Stewards",
         "headlineLine1": "Stop chasing paper.",
@@ -7904,7 +7904,7 @@
         "ctaSubtitle": "See how UnionEyes helps reps move from intake to outcome."
       },
       "leadership": {
-        "pageTitle": "For Presidents & Executive Boards | UnionEyes",
+        "pageTitle": "For Presidents & Executive Boards",
         "pageDescription": "UnionEyes gives leadership live visibility into casework, priorities, and outcomes.",
         "badge": "For Presidents & Executive Boards",
         "headlineLine1": "Lead with clarity.",
@@ -7931,7 +7931,7 @@
         "ctaSubtitle": "See how UnionEyes helps leadership decide."
       },
       "federations": {
-        "pageTitle": "For Federations & National Unions | UnionEyes",
+        "pageTitle": "For Federations & National Unions",
         "pageDescription": "UnionEyes gives federations and national unions cross-local visibility into casework, resources, and outcomes.",
         "badge": "For Federations & National Unions",
         "headlineLine1": "See across every local.",
@@ -7958,7 +7958,7 @@
         "ctaSubtitle": "See how UnionEyes gives national leaders the visibility they need."
       },
       "clc": {
-        "pageTitle": "For CLC & Labour Councils | UnionEyes",
+        "pageTitle": "For CLC & Labour Councils",
         "pageDescription": "UnionEyes gives the Canadian Labour Congress and labour councils movement-wide visibility.",
         "badge": "For CLC & Labour Councils",
         "headlineLine1": "Coordinate the movement.",
@@ -7985,7 +7985,7 @@
         "ctaSubtitle": "See how UnionEyes gives the movement the data it needs."
       },
       "members": {
-        "pageTitle": "For Union Members | UnionEyes",
+        "pageTitle": "For Union Members",
         "pageDescription": "UnionEyes gives union members direct visibility into their cases, secure document sharing, and clear communication with their representative.",
         "badge": "For Union Members",
         "headlineLine1": "Your case. Your status.",
@@ -8064,7 +8064,7 @@
     },
     "features": {
       "grievanceTracking": {
-        "pageTitle": "Case & Grievance Management | UnionEyes",
+        "pageTitle": "Case & Grievance Management",
         "pageDescription": "End-to-end grievance lifecycle — from intake to arbitration. Evidence packs, precedent research, and intelligence-assisted triage with full audit trails.",
         "badge": "Platform Module",
         "heroHeading": "Grievance management with a defensible evidence chain",
@@ -8098,7 +8098,7 @@
         "ctaSecondary": "Read Our Story"
       },
       "memberPortal": {
-        "pageTitle": "Member Portal & Engagement | UnionEyes",
+        "pageTitle": "Member Portal & Engagement",
         "pageDescription": "Member self-service with claims tracking, dues visibility, document management, and communications — governed by role-based access and organizational entitlements.",
         "badge": "Platform Module",
         "heroHeading": "Member transparency without compromising governance",
@@ -8133,7 +8133,7 @@
         "ctaSecondary": "See Case Management"
       },
       "members": {
-        "pageTitle": "For Union Members | UnionEyes",
+        "pageTitle": "For Union Members",
         "pageDescription": "UnionEyes gives union members direct visibility into their cases, secure document sharing, and clear communication with their representative.",
         "badge": "For Union Members",
         "headlineLine1": "Your case. Your status.",
@@ -8163,7 +8163,7 @@
       "ctaSecondary": "See Case Management"
     },
     "analytics": {
-      "pageTitle": "Financial Allocation & Billing | UnionEyes",
+      "pageTitle": "Financial Allocation & Billing",
       "pageDescription": "Parent-level billing, local allocation, dues and per capita tracking, treasury reconciliation, and tax compliance — all under a single governed financial framework.",
       "badge": "Platform Module",
       "heroHeading": "Financial control from the parent down to every local",
@@ -8198,7 +8198,7 @@
   "legal": {
     "lastUpdated": "Last updated: March 1, 2026",
     "security": {
-      "pageTitle": "Security | UnionEyes",
+      "pageTitle": "Security",
       "pageDescription": "How UnionEyes protects your data with encryption, access controls, and continuous security monitoring.",
       "heading": "Security",
       "intro": "Union data is sensitive. We treat security as a foundational requirement, not an afterthought. This page outlines how UnionEyes protects your organization's information.",
@@ -8209,10 +8209,10 @@
       "infrastructureTitle": "Infrastructure",
       "infrastructureDesc": "UnionEyes is hosted on Microsoft Azure in Canadian data centres, where your data is stored. Optional AI features may process data in the United States. We use container isolation, automated security scanning of dependencies and Docker images, and enforce strict Content Security Policy headers across all applications.",
       "monitoringTitle": "Monitoring & Auditing",
-      "monitoringDesc": "All access to sensitive data is logged with a full audit trail. We run automated vulnerability scanning on every code change, including static analysis (CodeQL), dependency audits, secret scanning, and container image scanning (Trivy). Rate limiting protects API endpoints from abuse.",
+      "monitoringDesc": "All access to sensitive data is logged with a full audit trail. Every change proposed to our main code branch goes through static analysis (CodeQL), secret scanning and a scan of third-party components for known vulnerabilities. The Union Eyes container image is scanned for critical known vulnerabilities before it is published. Rate limiting protects API endpoints from abuse.",
       "vulnTitle": "Vulnerability Reporting",
       "vulnDesc": "If you discover a security vulnerability, please report it responsibly by emailing",
-      "vulnAck": ". We acknowledge reports within 24 hours and provide a fix timeline within 72 hours. Please do not file public issues for security matters.",
+      "vulnAck": ". Please do not file public issues for security matters.",
       "complianceTitle": "Compliance",
       "complianceDesc": "UnionEyes is designed to comply with PIPEDA (Personal Information Protection and Electronic Documents Act) and applicable Canadian provincial privacy legislation. For more details, see our",
       "privacyPolicyLink": "Privacy Policy",
@@ -8221,7 +8221,7 @@
       "contactPageLink": "contact page"
     },
     "privacy": {
-      "pageTitle": "Privacy Policy | UnionEyes",
+      "pageTitle": "Privacy Policy",
       "pageDescription": "How UnionEyes collects, uses, and protects your personal information under PIPEDA and Canadian privacy law.",
       "heading": "Privacy Policy",
       "collectTitle": "Information We Collect",
@@ -8238,7 +8238,7 @@
       "contactDesc": "If you have questions about this privacy policy, please contact our Privacy Officer at"
     },
     "terms": {
-      "pageTitle": "Terms of Service | UnionEyes",
+      "pageTitle": "Terms of Service",
       "pageDescription": "Terms and conditions governing the use of UnionEyes union management platform.",
       "heading": "Terms of Service",
       "acceptanceTitle": "Acceptance of Terms",
@@ -8255,7 +8255,7 @@
       "contactDesc": "Questions about these terms? Contact us at"
     },
     "accessibility": {
-      "pageTitle": "Accessibility | UnionEyes",
+      "pageTitle": "Accessibility",
       "pageDescription": "How UnionEyes approaches accessibility, and what has and has not been verified.",
       "heading": "Accessibility Statement",
       "intro": "UnionEyes aims to be usable by people of all abilities. This statement sets out our target and what has and has not been verified so far.",
@@ -8301,7 +8301,6 @@
     "included5": "Full audit trail on all operations",
     "included6": "Dedicated onboarding and migration support",
     "included7": "Scheduled exports and reporting",
-    "included8": "SLA-backed continuity survivability",
     "ctaHeading": "Ready to scope a deployment?",
     "ctaDescription": "Every engagement starts with a controlled pilot. We work with your team to define scope, select modules, and validate the platform against your real workflows.",
     "ctaPrimary": "Start a Controlled Pilot",
@@ -11540,11 +11539,11 @@
     }
   },
   "grievancesPage": {
-    "metaTitle": "Grievances | UnionEyes",
+    "metaTitle": "Grievances",
     "metaDescription": "Track, investigate, and resolve member grievances"
   },
   "casesPage": {
-    "metaTitle": "Cases | UnionEyes",
+    "metaTitle": "Cases",
     "metaDescription": "Manage representation cases and arbitration files"
   },
   "experienceNavigation": {
@@ -11922,7 +11921,7 @@
     "sendRequest": "Send a privacy request"
   },
   "workAidPage": {
-    "metaTitle": "WorkAid | UnionEyes",
+    "metaTitle": "WorkAid",
     "metaDescription": "Union-side consent, documents and referral status. Nothing on this screen is sent to counsel.",
     "memberTitle": "WorkAid consent",
     "memberSubtitle": "Review consent for your own case, the documents you have released, and whether a referral is recorded.",

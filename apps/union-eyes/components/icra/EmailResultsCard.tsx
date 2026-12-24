@@ -13,7 +13,7 @@
  */
 
 import { useState, useId } from 'react';
-import { readApiError } from '@/lib/client/api-envelope';
+import { failureLanguage, readUserFailure } from '@/lib/client/api-envelope';
 
 interface EmailResultsCardProps {
   assessmentId: string;
@@ -86,7 +86,7 @@ export function EmailResultsCard({ assessmentId, locale = 'en-CA' }: EmailResult
         body: JSON.stringify({ assessmentId, email, locale, acknowledgeLinkAccess: true }),
       });
       if (!res.ok) {
-        setErrorMsg(await readApiError(res, copy.error));
+        setErrorMsg(await readUserFailure(res, copy.error, failureLanguage(locale)));
         setStatus('error');
         return;
       }

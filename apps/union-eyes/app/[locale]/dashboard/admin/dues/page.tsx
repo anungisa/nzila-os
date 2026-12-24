@@ -35,7 +35,7 @@ import {
   Users,
 } from 'lucide-react';
 import { logger } from '@/lib/logger';
-import { ApiShapeError, envelopeData, isRecord, readApiError } from '@/lib/client/api-envelope';
+import { ApiShapeError, envelopeData, isRecord, failureLanguage, readApiFailure, userFailureText } from '@/lib/client/api-envelope';
 import { recordedDay } from '@/lib/client/day';
 
 // =============================================================================
@@ -174,7 +174,7 @@ export default function AdminDuesDashboard() {
       const response = await fetch('/api/admin/dues/overview');
 
       if (!response.ok) {
-        throw new Error(await readApiError(response, t('failedToFetchOverview')));
+        throw await readApiFailure(response, t('failedToFetchOverview'));
       }
 
       // The route answers its overview inside { success, data, timestamp }.
@@ -186,12 +186,12 @@ export default function AdminDuesDashboard() {
     } catch (err) {
       logger.error(t('errorFetchingOverviewLog'), { error: err });
       setData(null);
-      setError(err instanceof Error ? err.message : t('failedToLoadOverview'));
+      setError(userFailureText(err, t('failedToLoadOverview'), failureLanguage(locale)));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [t]);
+  }, [t, locale]);
 
   useEffect(() => {
     void fetchOverview();

@@ -337,12 +337,12 @@ export const governanceOperationalWalkthroughs = {
     { type: 'Procurement review', focus: 'Governance trust', narrative: 'Supports due diligence with clear safeguards, boundaries, and evidence.' },
   ],
   'fr-CA': [
-    { type: 'Transition de leadership', focus: 'Preservation de la continuite', narrative: 'Maintient la memoire organisationnelle et la continuite de gouvernance pendant un roulement de direction ou de comite.' },
-    { type: 'Revue de gouvernance', focus: 'Explicabilite', narrative: 'Montre comment les decisions restent tracables avec des points de controle clairs.' },
-    { type: 'Coordination des comites', focus: 'Coherence operationnelle', narrative: 'Aligne les roles et les passations pour garder des decisions coordonnees.' },
-    { type: 'Stabilisation de l integration', focus: 'Memoire organisationnelle', narrative: 'Preserve le contexte de continuite pendant que de nouvelles equipes heritent de responsabilites actives.' },
-    { type: 'Reduction de la fragmentation', focus: 'Alignement', narrative: 'Reduit les operations en silos avec un langage de gouvernance partage et une cadence de revue.' },
-    { type: 'Revue d approvisionnement', focus: 'Confiance de gouvernance', narrative: 'Soutient la diligence raisonnable avec des garde-fous clairs, des limites et des preuves.' },
+    { type: 'Transition de leadership', focus: 'Préservation de la continuité', narrative: 'Maintient la mémoire organisationnelle et la continuité de gouvernance pendant un roulement de direction ou de comité.' },
+    { type: 'Revue de gouvernance', focus: 'Explicabilité', narrative: 'Montre comment les décisions restent traçables avec des points de contrôle clairs.' },
+    { type: 'Coordination des comités', focus: 'Cohérence opérationnelle', narrative: 'Aligne les rôles et les passations pour garder des décisions coordonnées.' },
+    { type: 'Stabilisation de l’intégration', focus: 'Mémoire organisationnelle', narrative: 'Préserve le contexte de continuité pendant que de nouvelles équipes héritent de responsabilités actives.' },
+    { type: 'Reduction de la fragmentation', focus: 'Alignement', narrative: 'Réduit les opérations en silos avec un langage de gouvernance partagé et une cadence de revue.' },
+    { type: 'Revue d’approvisionnement', focus: 'Confiance de gouvernance', narrative: 'Soutient la diligence raisonnable avec des garde-fous clairs, des limites et des preuves.' },
   ],
 } as const;
 
@@ -591,39 +591,39 @@ export const institutionalContinuityEventWalkthroughs = {
   'fr-CA': [
     {
       event: 'Changement de leadership',
-      continuityFocus: 'Memoire organisationnelle',
+      continuityFocus: 'Mémoire organisationnelle',
       livedWalkthrough:
-        'Les equipes reouvrent les decisions anterieures pour recuperer le contexte, sauf si les archives de justification sont transmises lors des transitions.',
+        'Les équipes réouvrent les décisions antérieures pour récupérer le contexte, sauf si les archives de justification sont transmises lors des transitions.',
     },
     {
       event: 'Transition multi-conseil',
       continuityFocus: 'Alignement de gouvernance',
       livedWalkthrough:
-        'La pression d alignement augmente quand plusieurs conseils heritent d interpretations partiellement differentes d une meme intention politique.',
+        'La pression d’alignement augmente quand plusieurs conseils héritent d’interprétations partiellement différentes d’une même intention politique.',
     },
     {
       event: 'Rotation du personnel',
-      continuityFocus: 'Stabilisation operationnelle',
+      continuityFocus: 'Stabilisation opérationnelle',
       livedWalkthrough:
-        'La continuite operationnelle s affaiblit quand les passations se font par des canaux informels plutot que par des parcours documentes.',
+        'La continuité opérationnelle s’affaiblit quand les passations se font par des canaux informels plutôt que par des parcours documentés.',
     },
     {
-      event: 'Expansion de comite',
-      continuityFocus: 'Continuite de la coordination',
+      event: 'Expansion de comité',
+      continuityFocus: 'Continuité de la coordination',
       livedWalkthrough:
-        'L expansion accroit la charge de coordination et necessite des points de synchronisation explicites pour rester stable.',
+        'L’expansion accroît la charge de coordination et nécessite des points de synchronisation explicites pour rester stable.',
     },
     {
-      event: 'Croissance federale',
-      continuityFocus: 'Coherence organisationnelle',
+      event: 'Croissance fédérale',
+      continuityFocus: 'Cohérence organisationnelle',
       livedWalkthrough:
-        'La variation regionale peut diluer la coherence si les parcours nationaux et regionaux ne partagent pas un langage de revision commun.',
+        'La variation régionale peut diluer la cohérence si les parcours nationaux et régionaux ne partagent pas un langage de révision commun.',
     },
     {
       event: 'Transition de politique',
-      continuityFocus: 'Continuite de l explicabilite',
+      continuityFocus: 'Continuité de l’explicabilité',
       livedWalkthrough:
-        'Les mises a jour de politique restent fiables quand le raisonnement historique reste visible lors des passations de mise en oeuvre.',
+        'Les mises à jour de politique restent fiables quand le raisonnement historique reste visible lors des passations de mise en œuvre.',
     },
   ],
 } as const;
@@ -685,34 +685,34 @@ export const onboardingContinuityIntelligenceScenarios = {
   ],
   'fr-CA': [
     {
-      scenario: 'Integration d un nouveau dirigeant',
-      focus: 'Memoire organisationnelle',
+      scenario: 'Intégration d’un nouveau dirigeant',
+      focus: 'Mémoire organisationnelle',
       continuityGuide:
-        'Prioriser le contexte des decisions actives, les engagements en cours et la transmission du raisonnement dans les breffages du premier cycle.',
+        'Prioriser le contexte des décisions actives, les engagements en cours et la transmission du raisonnement dans les breffages du premier cycle.',
     },
     {
-      scenario: 'Integration de comite',
-      focus: 'Continuite de la gouvernance',
+      scenario: 'Intégration de comité',
+      focus: 'Continuité de la gouvernance',
       continuityGuide:
-        'Orienter les nouveaux membres du comite vers la cadence de revision actuelle et les dependances de gouvernance non resolues.',
+        'Orienter les nouveaux membres du comité vers la cadence de révision actuelle et les dépendances de gouvernance non résolues.',
     },
     {
-      scenario: 'Integration de leadership regional',
+      scenario: 'Intégration de leadership régional',
       focus: 'Alignement federal',
       continuityGuide:
-        'Traduire les priorites de continuite nationales en points de controle de mise en oeuvre au niveau regional.',
+        'Traduire les priorités de continuité nationales en points de contrôle de mise en œuvre au niveau régional.',
     },
     {
-      scenario: 'Integration de politique',
-      focus: 'Continuite de l explicabilite',
+      scenario: 'Intégration de politique',
+      focus: 'Continuité de l’explicabilité',
       continuityGuide:
-        'Connecter les nouveaux gestionnaires de politique aux archives de raisonnement anterieures et aux contraintes de changement.',
+        'Connecter les nouveaux gestionnaires de politique aux archives de raisonnement antérieures et aux contraintes de changement.',
     },
     {
-      scenario: 'Integration operationnelle',
-      focus: 'Stabilite de la coordination',
+      scenario: 'Intégration opérationnelle',
+      focus: 'Stabilité de la coordination',
       continuityGuide:
-        'Jumeler les nouveaux operateurs avec des cartes de dependances inter-equipes pour la stabilite du premier cycle.',
+        'Jumeler les nouveaux opérateurs avec des cartes de dépendances inter-équipes pour la stabilité du premier cycle.',
     },
   ],
 } as const;
@@ -752,34 +752,34 @@ export const federationScaleContinuityScenarios = {
   ],
   'fr-CA': [
     {
-      area: 'Alignement national et regional',
-      focus: 'Coherence de gouvernance',
+      area: 'Alignement national et régional',
+      focus: 'Cohérence de gouvernance',
       realism:
-        'L alignement necessite de preserver les realites operationnelles locales tout en maintenant des principes de revision partages.',
+        'L’alignement nécessite de préserver les réalités opérationnelles locales tout en maintenant des principes de révision partagés.',
     },
     {
-      area: 'Coordination multi-comites',
-      focus: 'Visibilite operationnelle',
+      area: 'Coordination multi-comités',
+      focus: 'Visibilité opérationnelle',
       realism:
-        'La confiance dans la coordination s ameliore quand les dependances des comites sont visibles avant les fenetres de decision.',
+        'La confiance dans la coordination s’améliore quand les dépendances des comités sont visibles avant les fenêtres de décision.',
     },
     {
-      area: 'Cadres de continuite partages',
-      focus: 'Stabilite organisationnelle',
+      area: 'Cadres de continuité partagés',
+      focus: 'Stabilité organisationnelle',
       realism:
-        'Les cadres reduisent le risque de transition quand ils sont suffisamment pratiques pour etre adoptes localement.',
+        'Les cadres réduisent le risque de transition quand ils sont suffisamment pratiques pour être adoptés localement.',
     },
     {
-      area: 'Gouvernance distribuee',
-      focus: 'Explicabilite',
+      area: 'Gouvernance distribuée',
+      focus: 'Explicabilité',
       realism:
-        'Les structures distribuees restent fiables quand les archives de raisonnement circulent entre les niveaux de gouvernance.',
+        'Les structures distribuées restent fiables quand les archives de raisonnement circulent entre les niveaux de gouvernance.',
     },
     {
       area: 'Croissance organisationnelle',
-      focus: 'Preservation de la continuite',
+      focus: 'Préservation de la continuité',
       realism:
-        'La croissance reste calme quand les etapes d expansion maintiennent les garde-fous de continuite visibles et revisables.',
+        'La croissance reste calme quand les étapes d’expansion maintiennent les garde-fous de continuité visibles et révisables.',
     },
   ],
 } as const;
@@ -837,33 +837,33 @@ export const institutionalMemoryDisruptionModels = {
   'fr-CA': [
     {
       area: 'Concentration des connaissances',
-      focus: 'Dependance de continuite',
+      focus: 'Dépendance de continuité',
       awareness:
-        'Le risque de continuite augmente quand l historique operationnel critique est detenu par un petit groupe d individus.',
+        'Le risque de continuité augmente quand l historique opérationnel critique est détenu par un petit groupe d’individus.',
     },
     {
       area: 'Processus informels',
-      focus: 'Perte de visibilite',
+      focus: 'Perte de visibilité',
       awareness:
-        'Les flux de travail informels reduisent l explicabilite lors des transitions de leadership et de comites.',
+        'Les flux de travail informels réduisent l’explicabilité lors des transitions de leadership et de comités.',
     },
     {
       area: 'Lacunes de transition',
-      focus: 'Fragilite operationnelle',
+      focus: 'Fragilité opérationnelle',
       awareness:
-        'Les passations non structurees creent des ecarts de stabilite temporaires dans les operations actives.',
+        'Les passations non structurées créent des écarts de stabilité temporaires dans les opérations actives.',
     },
     {
-      area: 'Perte de memoire de comite',
+      area: 'Perte de mémoire de comité',
       focus: 'Derive de gouvernance',
       awareness:
-        'Les comites peuvent deriver des engagements organisationnels passes quand la lignee du raisonnement est mince.',
+        'Les comités peuvent dériver des engagements organisationnels passés quand la lignée du raisonnement est mince.',
     },
     {
-      area: 'Erosion de la continuite historique',
-      focus: 'Instabilite organisationnelle',
+      area: 'Érosion de la continuité historique',
+      focus: 'Instabilité organisationnelle',
       awareness:
-        'La perte du contexte historique affaiblit la confiance dans le sequencement de modernisation au fil du temps.',
+        'La perte du contexte historique affaiblit la confiance dans la séquencement de modernisation au fil du temps.',
     },
   ],
 } as const;
@@ -904,33 +904,33 @@ export const executiveDecisionPathwaySystems = {
   'fr-CA': [
     {
       decision: 'Adoption du pilote',
-      continuityFocus: 'Securite de gouvernance',
+      continuityFocus: 'Sécurité de gouvernance',
       pathway:
-        'Confirmer les limites de portee, la responsabilite de revision et les engagements de stabilisation avant l activation.',
+        'Confirmer les limites de portée, la responsabilité de révision et les engagements de stabilisation avant l’activation.',
     },
     {
-      decision: 'Rythme de deploiement',
-      continuityFocus: 'Stabilite organisationnelle',
+      decision: 'Rythme de déploiement',
+      continuityFocus: 'Stabilité organisationnelle',
       pathway:
-        'Etendre seulement apres que chaque phase demontre une clarte de continuite et une fiabilite de gouvernance.',
+        'Étendre seulement après que chaque phase démontre une clarté de continuité et une fiabilité de gouvernance.',
     },
     {
       decision: 'Revue de gouvernance',
-      continuityFocus: 'Explicabilite',
+      continuityFocus: 'Explicabilité',
       pathway:
-        'Valider la lignee du raisonnement et la tracabilite de la supervision avant les decisions majeures de mise en oeuvre.',
+        'Valider la lignée du raisonnement et la traçabilité de la supervision avant les décisions majeures de mise en œuvre.',
     },
     {
       decision: 'Soutien a la transition',
-      continuityFocus: 'Continuite organisationnelle',
+      continuityFocus: 'Continuité organisationnelle',
       pathway:
-        'Prioriser les routines de transfert la ou le roulement de leadership croise le travail de modernisation actif.',
+        'Prioriser les routines de transfert la ou le roulement de leadership croisé le travail de modernisation actif.',
     },
     {
-      decision: 'Alignement des comites',
-      continuityFocus: 'Coherence operationnelle',
+      decision: 'Alignement des comités',
+      continuityFocus: 'Cohérence opérationnelle',
       pathway:
-        'Synchroniser les dependances des comites et le calendrier partage avant les approbations finales.',
+        'Synchroniser les dépendances des comités et le calendrier partagé avant les approbations finales.',
     },
   ],
 } as const;
@@ -955,19 +955,19 @@ export const multiStakeholderGovernanceNarratives = {
   ],
   'fr-CA': [
     {
-      stakeholders: 'Direction executive, presidents de gouvernance, responsables operationnels',
+      stakeholders: 'Direction exécutive, présidents de gouvernance, responsables opérationnels',
       narrative:
-        'La confiance dans la continuite s ameliore quand strategie, supervision et mise en oeuvre utilisent un recit operationnel explicable commun.',
+        'La confiance dans la continuité s’améliore quand stratégie, supervision et mise en œuvre utilisent un récit opérationnel explicable commun.',
     },
     {
-      stakeholders: 'Examinateurs d approvisionnement, equipes juridiques, observateurs de gouvernance',
+      stakeholders: 'Examinateurs d’approvisionnement, équipes juridiques, observateurs de gouvernance',
       narrative:
-        'La preparation a la revision se renforce quand les garde-fous et le raisonnement sont visibles en contexte operationnel.',
+        'La préparation à la révision se renforce quand les garde-fous et le raisonnement sont visibles en contexte opérationnel.',
     },
     {
-      stakeholders: 'Leaders regionaux, coordinateurs de comites, gestionnaires de transition',
+      stakeholders: 'Leaders régionaux, coordinateurs de comités, gestionnaires de transition',
       narrative:
-        'La modernisation distribuee reste stable quand les realites locales sont integrees dans des cadres de continuite partages.',
+        'La modernisation distribuée reste stable quand les réalités locales sont intégrées dans des cadres de continuité partagés.',
     },
   ],
 } as const;
@@ -997,24 +997,24 @@ export const longitudinalContinuityEvolutionStories = {
   ],
   'fr-CA': [
     {
-      stage: 'Cycle 1 - Visibilite',
+      stage: 'Cycle 1 - Visibilité',
       storyline:
-        'L organisation identifie les points de concentration et commence la capture de preuves axee sur la continuite.',
+        'L’organisation identifie les points de concentration et commence la capture de preuves axée sur la continuité.',
     },
     {
       stage: 'Cycle 2 - Alignement',
       storyline:
-        'Les parcours de gouvernance et les passations operationnelles sont synchronises avec des points de controle explicables.',
+        'Les parcours de gouvernance et les passations opérationnelles sont synchronisés avec des points de contrôle explicables.',
     },
     {
       stage: 'Cycle 3 - Stabilisation',
       storyline:
-        'Les routines d integration et les garde-fous de transition deviennent repetables sous pression operationnelle normale.',
+        'Les routines d’intégration et les garde-fous de transition deviennent répétables sous pression opérationnelle normale.',
     },
     {
-      stage: 'Cycle 4 - Resilience',
+      stage: 'Cycle 4 - Résilience',
       storyline:
-        'L institution gere les changements de leadership avec confiance dans la continuite et une lignee de raisonnement preservee.',
+        'L’institution gère les changements de leadership avec confiance dans la continuité et une lignée de raisonnement préservée.',
     },
   ],
 } as const;

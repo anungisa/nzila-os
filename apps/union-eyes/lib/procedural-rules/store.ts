@@ -70,7 +70,7 @@ interface RuleSetRow {
   applicability: RuleSet['applicability'];
   effective_from: unknown;
   effective_to: unknown;
-  definition: Pick<RuleSet, 'stages' | 'transitions' | 'clocks' | 'requiredDeterminations' | 'distinctDecisionMakerPerLevel' | 'workflow' | 'agreementEdition' | 'pauseGovernance' | 'appendixGroups'>;
+  definition: Pick<RuleSet, 'stages' | 'transitions' | 'clocks' | 'requiredDeterminations' | 'distinctDecisionMakerPerLevel' | 'workflow' | 'agreementEdition' | 'pauseGovernance' | 'appendixRefs' | 'appendixGroups' | 'appendixDecisions'>;
   content_digest: string;
   drafted_by: string;
   reviewed_by: string | null;

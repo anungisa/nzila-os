@@ -11,11 +11,14 @@ export const GET = withApi(
   { auth: { required: true, minRole: 'member' } },
   async ({ userId, organizationId, request }) => {
     if (!userId || !organizationId) throw ApiError.forbidden('Organization context required')
-    const raw = new URL(request.url).searchParams.get('page') ?? '1'
+    const search = new URL(request.url).searchParams
+    const raw = search.get('page') ?? '1'
     if (!/^\d+$/.test(raw)) throw ApiError.badRequest('Invalid page')
+    const subject = search.get('subject')
+    if (subject !== null && subject !== 'self') throw ApiError.badRequest('Invalid subject')
     try {
       return await withRLSContext({ organizationId }, (tx) =>
-        readMemberTransfersIn(tx, { organizationId, actorUserId: userId }, Number(raw)),
+        readMemberTransfersIn(tx, { organizationId, actorUserId: userId }, Number(raw), subject === 'self'),
       )
     } catch (e) {
       return lifecycleApiError(e)

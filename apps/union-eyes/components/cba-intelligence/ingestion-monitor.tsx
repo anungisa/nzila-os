@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
-import { ApiShapeError, apiErrorMessageFor, envelopeData, failureText } from "@/lib/client/api-envelope";
+import { ApiShapeError, envelopeData, apiFailureFrom, failureLanguage, userFailureText } from "@/lib/client/api-envelope";
 import { useOperationalHealth } from "./use-operational-health";
 import {
   Card,
@@ -118,7 +118,7 @@ export function IngestionMonitor() {
     queryFn: async () => {
       const response = await fetch(`/api/cba-intelligence/ingestion?${queryParams}`);
       const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(apiErrorMessageFor(response.status, body, tx('failedToLoadIngestionJobs')));
+      if (!response.ok) throw apiFailureFrom(response.status, body, tx('failedToLoadIngestionJobs'));
       const jobs: JobPage = envelopeData(body) as unknown as JobPage;
       if (!Array.isArray(jobs.items)) throw new ApiShapeError("no ingestion jobs");
       return jobs;
@@ -210,7 +210,7 @@ export function IngestionMonitor() {
               ) : error ? (
                 <TableRow>
                   <TableCell colSpan={7} role="alert" className="text-center py-8 text-red-500">
-                    {failureText(error, tx('failedToLoadIngestionJobs'))}
+                    {userFailureText(error, tx('failedToLoadIngestionJobs'), failureLanguage(locale))}
                   </TableCell>
                 </TableRow>
               ) : items.length === 0 ? (

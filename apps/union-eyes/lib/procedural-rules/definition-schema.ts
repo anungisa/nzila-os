@@ -5,7 +5,8 @@
  */
 import { z } from 'zod';
 import { isCalendarDay } from '@/lib/deadline-engine/deadline-day';
-import { CLOCK_KINDS, DAY_COUNT_MODES, PAUSE_KINDS, RECEIPT_MODES, RULE_ORIGINS, RULE_SOURCE_KINDS } from './types';
+import { applicabilityProblems, registerProblems } from './appendix-register';
+import { APPENDIX_DECISION_KINDS, CLOCK_KINDS, DAY_COUNT_MODES, PAUSE_KINDS, RECEIPT_MODES, RULE_ORIGINS, RULE_SOURCE_KINDS } from './types';
 
 const day = z.string().refine(isCalendarDay, 'must be a calendar day (YYYY-MM-DD)');
 const key = z.string().regex(/^[a-z0-9][a-z0-9_./-]{0,119}$/, 'lower-case key: letters, digits, _ . / -');
@@ -124,7 +125,10 @@ export const RuleDefinitionSchema = z
       kinds: z.array(z.enum(PAUSE_KINDS)).min(1).max(3),
       abeyanceAuthority: procedureAuthority.nullable(),
     }).strict().refine((g) => !g.kinds.includes('abeyance') || g.abeyanceAuthority !== null, 'an abeyance needs an empowered authority').optional(),
-    appendixGroups: z.array(z.object({ appendixRef: label, bargainingGroups: z.array(z.string().trim().min(1).max(200)).min(1).max(100) }).strict()).min(1).max(100).optional(),
+    appendixRefs: z.array(label).min(1).max(100).refine((refs) => new Set(refs).size === refs.length, 'appendix references must be unique').optional(),
+    appendixDecisions: z.array(z.object({ kind: z.enum(APPENDIX_DECISION_KINDS), bargainingGroup: z.string().trim().min(1).max(120), cohort: z.string().trim().min(1).max(120).nullable(),
+      appendixRef: label, effectiveFrom: day, sourceReference: z.string().trim().min(1).max(500) }).strict()).min(1).max(200).optional(),
+    appendixGroups: z.array(z.object({ appendixRef: label, bargainingGroups: z.array(z.string().trim().min(1).max(120)).min(1).max(100) }).strict()).min(1).max(100).optional(),
   })
   .strict()
   .superRefine((d, ctx) => {
@@ -152,6 +156,7 @@ export const RuleDefinitionSchema = z
       const offices = d.workflow.policyApprovalOffices;
       if (offices && new Set(offices).size !== offices.length) ctx.addIssue({ code: 'custom', message: 'policy approval offices must be distinct' });
     }
+    for (const message of registerProblems(d)) ctx.addIssue({ code: 'custom', path: ['appendixGroups'], message });
     for (const t of d.transitions) {
       if (!stageKeys.has(t.from) || !stageKeys.has(t.to)) ctx.addIssue({ code: 'custom', message: `transition ${t.from} -> ${t.to} names an undefined stage` });
     }
@@ -171,7 +176,11 @@ export const RuleSetDraftInputSchema = z
     definition: RuleDefinitionSchema,
   })
   .strict()
-  .refine((s) => s.effectiveTo === null || s.effectiveTo > s.effectiveFrom, 'effectiveTo must be after effectiveFrom');
+  .refine((s) => s.effectiveTo === null || s.effectiveTo > s.effectiveFrom, 'effectiveTo must be after effectiveFrom')
+  .superRefine((s, ctx) => {
+    for (const message of applicabilityProblems(s.definition, s.applicability.bargainingGroups, s.effectiveFrom, s.effectiveTo))
+      ctx.addIssue({ code: 'custom', path: ['applicability', 'bargainingGroups'], message });
+  });
 
 export const HolidayCalendarDraftInputSchema = z
   .object({

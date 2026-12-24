@@ -33,6 +33,8 @@ import { memberCaseUrl } from '@/lib/notifications/links';
 import { requireEntitlement } from '@/services/platform-economics/entitlement-guard';
 import { buildUnionEvidencePack } from '@/lib/evidence';
 import { claimHistoryReference } from '@/lib/cases/claim-history-reference';
+import { bilingualLine, bilingualText } from '@/lib/services/bilingual-notification';
+import { CASE_STATUS_NAMES } from '@/lib/workflow/case-status-intent';
 
 export const dynamic = 'force-dynamic';
 
@@ -173,13 +175,14 @@ export async function PATCH(
       // The member is told in-app when their own case moves; the same transaction guarantees the
       // notice exists only if the transition committed.
       if (claim.memberId && claim.memberId !== userId && (await inAppNoticeAllowed(claim.memberId, actor.organizationId, 'case'))) {
+        const statusName = CASE_STATUS_NAMES[toDbStatus];
         await tx.insert(inAppNotifications).values({
           userId: claim.memberId,
           organizationId: actor.organizationId,
-          title: 'Your case status was updated',
-          message: `Your case is now ${toDbStatus.replace(/_/g, ' ')}.`,
+          title: bilingualLine('Your case status was updated', 'Le statut de votre dossier a été mis à jour'),
+          message: bilingualText(`New status of your case: ${statusName[0]}.`, `Nouveau statut de votre dossier : ${statusName[1]}.`),
           type: 'info',
-          actionLabel: 'View case',
+          actionLabel: bilingualLine('View case', 'Voir le dossier'),
           actionUrl: memberCaseUrl(claim.claimId),
           data: { event: 'case_status_changed', claimId: claim.claimId, toStatus: toDbStatus },
         });

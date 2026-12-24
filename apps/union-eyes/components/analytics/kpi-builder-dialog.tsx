@@ -7,7 +7,7 @@
  * Form to create and configure custom KPIs
  */
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -42,7 +42,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useToast } from '@/components/ui/use-toast';
-import { readApiError } from '@/lib/client/api-envelope';
+import { failureLanguage, readApiFailure, userFailureText } from '@/lib/client/api-envelope';
 
 const kpiSchemaWith = (message: { nameRequired: string; metricTypeRequired: string; dataSourceRequired: string }) => z.object({
   name: z.string().min(1, message.nameRequired),
@@ -64,6 +64,7 @@ interface KPIBuilderDialogProps {
 
 export function KPIBuilderDialog({ onCreated }: KPIBuilderDialogProps) {
   const tx = useTranslations('screens.kpiBuilderDialog');
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
@@ -108,7 +109,7 @@ export function KPIBuilderDialog({ onCreated }: KPIBuilderDialogProps) {
         })
       });
 
-      if (!response.ok) throw new Error(await readApiError(response, tx('failedToCreateKpi')));
+      if (!response.ok) throw await readApiFailure(response, tx('failedToCreateKpi'));
 
       toast({
         title: tx('kpiCreated'),
@@ -120,7 +121,7 @@ export function KPIBuilderDialog({ onCreated }: KPIBuilderDialogProps) {
     } catch (error) {
       toast({
         title: tx('error'),
-        description: error instanceof Error ? error.message : tx('failedToCreateKpi'),
+        description: userFailureText(error, tx('failedToCreateKpi'), failureLanguage(locale)),
         variant: 'destructive'
       });
     } finally {

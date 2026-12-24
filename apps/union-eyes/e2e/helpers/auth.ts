@@ -15,6 +15,9 @@ import {
   type StakeholderRole,
 } from './role-fixtures'
 
+/** Seeded people can sign in on both lanes: with a seed session, or with a real password and MFA on the canonical runtime. */
+export const canSignIn = process.env.PLAYWRIGHT_TEST_AUTH === 'true' || process.env.UE_CANONICAL_BOOTSTRAP_V2 === '1'
+
 export async function bootstrapE2EAuth(request: APIRequestContext): Promise<void> {
   await ensureServerReady(request)
   await seedOrVerifyTestState(request)

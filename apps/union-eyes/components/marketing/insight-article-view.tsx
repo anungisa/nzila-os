@@ -34,24 +34,24 @@ function getArticleViewCopy(locale: string) {
       published: 'Publication',
       author: 'Auteur',
       bestFor: 'Convient surtout a :',
-      summaryAnchors: 'Points de resume executif',
+      summaryAnchors: 'Points de résumé exécutif',
       onThisPage: 'Dans cette page',
       modernizationNote:
-        'Cette publication est concue pour une modernisation sure pour la gouvernance : raisonnement explicable, supervision humaine et mise en oeuvre orientee continuite.',
-      visualPathway: 'Parcours visuel d execution',
-      continuityPrinciple: 'Principe de continuite',
+        'Cette publication est conçue pour une modernisation sûre pour la gouvernance : raisonnement explicable, supervision humaine et mise en œuvre orientée continuité.',
+      visualPathway: 'Parcours visuel d’exécution',
+      continuityPrinciple: 'Principe de continuité',
       continuityPrincipleBody:
-        'La confiance organisationnelle se preserve lorsque la connaissance de gouvernance se transmet de facon sure dans le temps, entre les personnes et a travers les decisions.',
+        'La confiance organisationnelle se préserve lorsque la connaissance de gouvernance se transmet de façon sûre dans le temps, entre les personnes et à travers les décisions.',
       doctrineBrief:
-        'Cette note doctrinale transforme le risque de fragmentation en clarte de continuite grace a des parcours de gouvernance explicables.',
+        'Cette note doctrinale transforme le risque de fragmentation en clarté de continuité grâce à des parcours de gouvernance explicables.',
       continuityMarker:
-        'Marqueur de continuite : cette publication s aligne sur l explicabilite, la responsabilite de gouvernance et la resilience en transition de leadership.',
-      continueReading: 'Poursuivre le parcours de lecture strategique',
-      strategicApplication: 'Application strategique',
+        'Marqueur de continuité : cette publication s’aligne sur l’explicabilité, la responsabilité de gouvernance et la résilience en transition de leadership.',
+      continueReading: 'Poursuivre le parcours de lecture stratégique',
+      strategicApplication: 'Application stratégique',
       applyFramework: 'Appliquer ce cadre a votre contexte de gouvernance',
       briefingBody:
-        'Demandez un breffage executif adapte a vos obligations de continuite, a votre structure de gouvernance et a votre feuille de route de modernisation.',
-      briefingCta: 'Demander un breffage executif',
+        'Demandez un breffage exécutif adapté à vos obligations de continuité, à votre structure de gouvernance et à votre feuille de route de modernisation.',
+      briefingCta: 'Demander un breffage exécutif',
     };
   }
 
@@ -87,13 +87,13 @@ function getCategoryLabel(name: string, locale: string) {
   if (!isFr(locale)) return name;
 
   const labels: Record<string, string> = {
-    'Organizational Continuity': 'Continuite organisationnelle',
+    'Organizational Continuity': 'Continuité organisationnelle',
     'Governance Modernization': 'Modernisation de la gouvernance',
     'Explainable Governance Reasoning': 'Raisonnement de gouvernance explicable',
-    'Labour-Safe AI': 'IA sure pour le travail',
-    'Organizational Memory': 'Memoire organisationnelle',
-    'Governance Resilience': 'Resilience de gouvernance',
-    'Operational Fragility': 'Fragilite operationnelle',
+    'Labour-Safe AI': 'IA sûre pour le travail',
+    'Organizational Memory': 'Mémoire organisationnelle',
+    'Governance Resilience': 'Résilience de gouvernance',
+    'Operational Fragility': 'Fragilité opérationnelle',
   };
 
   return labels[name] ?? name;

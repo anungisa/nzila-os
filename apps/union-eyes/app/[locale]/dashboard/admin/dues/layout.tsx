@@ -1,5 +1,8 @@
 import { redirect } from 'next/navigation';
 import { requireUser, isCongressOrg } from '@/lib/api-auth-guard';
+import { titled } from '@/lib/page-title';
+
+export const generateMetadata = titled('duesAdministration');
 
 /**
  * Admin dues routes layout — blocks congress-type organizations.

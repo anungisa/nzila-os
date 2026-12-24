@@ -52,7 +52,7 @@ import { readInstitutionCatalogue } from '../institution-catalogue'
 import { captureInstitutionBatch } from '../institution-capture'
 import type { InstitutionClassification } from '../institution-catalogue-contract'
 import { compileTenantExitAuthoritySql } from '@/db/auth/tenant-exit-runtime-authority'
-import { installPrivateGovernanceFixture } from '@/db/__tests__/private-governance-testkit'
+import { installOfficeStandingFixture, installPrivateGovernanceFixture } from '@/db/__tests__/private-governance-testkit'
 /** Actual kernel/store/session-fixture/source integration on disposable PGlite.
  * Synthetic identity/business fixtures remain distinct from nativePG16, served
  * browser, real recipient/provider and production qualification.
@@ -114,6 +114,7 @@ beforeAll(async () => {
         ON ue_authority_approval_requests TO nzila_auth_org_authority_reader;`)
     await db.exec(compileExitPortabilityPrivacySql())
     await installPrivateGovernanceFixture(db)
+    await installOfficeStandingFixture(db)
     await db.exec('ALTER TABLE ue_tenant_exit_programmes OWNER TO ue_v2_owner');await db.exec(compileTenantExitAuthoritySql())
     await db.exec('CREATE TABLE fixture_institution_records(id uuid PRIMARY KEY,organization_id uuid NOT NULL,title text NOT NULL,metadata jsonb NOT NULL,secret_token text); ALTER TABLE fixture_institution_records OWNER TO ue_v2_owner; ALTER TABLE fixture_institution_records ENABLE ROW LEVEL SECURITY; ALTER TABLE fixture_institution_records FORCE ROW LEVEL SECURITY; GRANT SELECT,INSERT,UPDATE,DELETE ON fixture_institution_records TO union_eyes_runtime; CREATE POLICY fixture_record_org ON fixture_institution_records TO union_eyes_runtime USING(organization_id=current_setting(\'app.current_org_id\')::uuid) WITH CHECK(organization_id=current_setting(\'app.current_org_id\')::uuid)');
     await db.exec('ALTER TABLE organization_members ADD COLUMN updated_at timestamptz DEFAULT now()')

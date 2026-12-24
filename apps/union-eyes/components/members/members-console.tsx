@@ -23,7 +23,7 @@ import { buildMembersFetchUrl } from "@/lib/members/build-members-fetch-url";
 import { generateCSV, type CSVColumn } from "@/lib/csv-export";
 import { localizedExportColumns } from "@/lib/export-locale";
 import { ApiShapeError, envelopeData, failureDetail, failureLanguage, readApiFailure } from "@/lib/client/api-envelope";
-import { asRecord, countOrNull, humanize, optionalString, requiredString } from "@/lib/client/row-fields";
+import { asRecord, countOrNull, optionalString, requiredString } from "@/lib/client/row-fields";
 import {
   Users,
   Search,
@@ -44,6 +44,7 @@ import {
 } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 /** How many members one request asks for: the most the route gives. */
 const PAGE_LIMIT = 200;
@@ -129,7 +130,6 @@ async function loadDirectory(organizationId: string): Promise<Directory> {
   return { members, total, mayHaveMore: total > members.length };
 }
 
-const titleCase = (words: string) => words.replace(/\b\w/g, (letter) => letter.toUpperCase());
 
 /** A calendar date from a stored timestamp, in UTC: dates of employment are days, and a local time zone must not move them. */
 function formatDate(value: string, locale: string): string {
@@ -186,6 +186,7 @@ const UNKNOWN_STATUS_STYLE = { color: "text-gray-700 bg-gray-100 border-gray-200
 
 export default function MembersConsole({ organizationId: orgIdProp }: { organizationId?: string } = {}) {
   const t = useTranslations();
+  const code = useCodeLabel();
   const { organizationId, userOrganizations, isLoading: orgLoading } = useOrganization();
   const effectiveOrganizationId = orgIdProp ?? organizationId ?? userOrganizations[0]?.id ?? null;
   const locale = useLocale();
@@ -197,7 +198,7 @@ export default function MembersConsole({ organizationId: orgIdProp }: { organiza
       case "steward": return t("members.roleSteward");
       case "officer": return t("members.roleOfficer");
       case "admin": return t("members.roleAdmin");
-      default: return titleCase(humanize(role));
+      default: return code('role', role);
     }
   };
 
@@ -206,7 +207,7 @@ export default function MembersConsole({ organizationId: orgIdProp }: { organiza
       case "active": return t("members.statusActive");
       case "inactive": return t("members.statusInactive");
       case "on-leave": return t("members.statusOnLeave");
-      default: return titleCase(humanize(status));
+      default: return code('memberStatus', status);
     }
   };
 
@@ -412,7 +413,7 @@ export default function MembersConsole({ organizationId: orgIdProp }: { organiza
               {/* Search Bar */}
               <div className="relative mb-6">
                 <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-                <input
+                <input aria-label={t('members.searchPlaceholder')}
                   type="text"
                   placeholder={t('members.searchPlaceholder')}
                   value={searchQuery}

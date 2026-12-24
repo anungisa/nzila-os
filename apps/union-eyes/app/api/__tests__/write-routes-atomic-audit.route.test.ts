@@ -52,6 +52,8 @@ vi.mock('@/lib/db/with-rls-context', () => ({
   withRLSContext: vi.fn(async (_ctx: unknown, fn: (t: unknown) => Promise<unknown>) => fn(tx)),
 }));
 vi.mock('@/lib/audit/atomic-audit', () => ({ persistAtomicAudit: m.persistAtomicAudit }));
+const mayRead = vi.hoisted(() => vi.fn(async () => true));
+vi.mock('@/lib/cognition/case-visibility', () => ({ mayReadCaseIn: mayRead }));
 // The compliance audit-log GET checks direct administration (#1116); these tests exercise only the writers.
 vi.mock('@/lib/organizations/read-authority', () => ({
   resolveOrganizationAccess: vi.fn(),
@@ -163,6 +165,14 @@ describe('satisfaction POST (a steward creating a survey by hand)', () => {
       m.selected = [{ memberId: 'member_1', assignedTo: 'lro_1', status }];
       await expect(POST({ ...caller, body }), status).rejects.toMatchObject({ status: 409 });
     }
+    expect(m.createSatisfactionSurvey).not.toHaveBeenCalled();
+  });
+  it('answers a steward who may not read the claim as if it did not exist', async () => {
+    const { POST } = await import('../satisfaction/route');
+    m.selected = [{ claimId: 'case-1', memberId: 'member_1', assignedTo: 'lro_1', status: 'closed' }];
+    mayRead.mockResolvedValueOnce(false);
+    await expect(POST({ ...caller, body })).rejects.toMatchObject({ status: 404 });
+    expect(mayRead).toHaveBeenCalledWith(expect.anything(), 'org_1', 'u1', 'case-1');
     expect(m.createSatisfactionSurvey).not.toHaveBeenCalled();
   });
   it('uses current service attribution when the legacy mirror is absent, and preserves canonical refusal for a truly unassigned case',async()=>{

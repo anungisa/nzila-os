@@ -5,6 +5,7 @@ import { OrganizationBreadcrumb } from "@/components/organization/organization-b
 import LanguageSwitcher from "@/components/language-switcher";
 import { HeaderActions } from "@/components/header-actions";
 import RoleExperienceGuard from "@/components/dashboard/role-experience-guard";
+import { DashboardRoleProvider } from "@/components/dashboard/dashboard-role";
 import { PilotModeProvider } from "@/contexts/pilot-mode-context";
 import PilotFeedbackWidget from "@/components/pilot/pilot-feedback-widget";
 import { OnboardingProvider } from "@/components/onboarding/onboarding-provider";
@@ -23,6 +24,7 @@ export function OperationalShell({ children, userEmail, userRole, organizationPr
 }) {
   return (
     <PilotModeProvider>
+    <DashboardRoleProvider role={userRole}>
     <DashboardNavigationProvider>
     <div className="ue-app-shell">
         <SkipToContentLink />
@@ -62,6 +64,7 @@ export function OperationalShell({ children, userEmail, userRole, organizationPr
         </div>
       </div>
     </DashboardNavigationProvider>
+    </DashboardRoleProvider>
     </PilotModeProvider>
   );
 } 

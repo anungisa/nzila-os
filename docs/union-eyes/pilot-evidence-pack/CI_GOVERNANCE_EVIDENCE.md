@@ -1,6 +1,11 @@
 # Union Eyes — CI / Governance Evidence
 
-**Status:** CURRENT  
+> **Status note (2026-12-24).** This page is a dated record. Its verdicts are not the current position of Union Eyes. The gate
+> `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO`: see [the programme page](../README.md). Do not quote a GO, READY or production
+> verdict from this page as current.
+
+
+**Status:** Dated record (see the status note)  
 **Last updated:** 2026-05-14  
 **Source of truth:** Live CI gates — `pnpm typecheck`, `pnpm exec tsx scripts/check-ue-db-import-guard.ts`, contract tests  
 **Supersedes:** All pre-2026-05-14 versions  

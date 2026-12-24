@@ -8,7 +8,7 @@ import { partitionTypecheckPlan } from '../ci/run-typecheck-shard.mjs'
 import { listWorkspacePackageDirs } from '../ci/affected-build-plan.mjs'
 import { buildWorkspaceTypecheckGraph } from '../ci/affected-typecheck-plan.mjs'
 import { scopedBuildPlan, selectBuildScope } from '../ci/run-scoped-build-shard.mjs'
-import { createWorkerReceipt, validateShardReceipts, requireMatrixSuccess } from '../ci/ue-e2e-shard-receipts.mjs'
+import { REVIEWED_SKIPS, createWorkerReceipt, validateShardReceipts, requireMatrixSuccess } from '../ci/ue-e2e-shard-receipts.mjs'
 
 const ROOT = join(__dirname, '..', '..')
 const read = (file: string) => readFileSync(join(ROOT, file), 'utf8')
@@ -243,7 +243,7 @@ describe('Union Eyes E2E shard authority', () => {
   const gate = workflow.jobs['union-eyes-result']
   const head = 'a'.repeat(40)
   const frozen = { repository: 'anungisa/nzila-os', headSha: head, headTree: 'b'.repeat(40), runId: 123, runAttempt: 2, mode: 'synthetic-pr' }
-  const receipts = () => [1, 2, 3, 4].map((shard) => createWorkerReceipt({ ...frozen, shard, outcomes: { job: 'success', build: 'success', playwright: 'success', performance: shard === 1 ? 'success' : 'not-required' } }))
+  const receipts = () => [1, 2, 3, 4].map((shard) => createWorkerReceipt({ ...frozen, shard, tests: { executed: 10, skipped: shard === 1 ? Object.keys(REVIEWED_SKIPS) : [] }, outcomes: { job: 'success', build: 'success', playwright: 'success', performance: shard === 1 ? 'success' : 'not-required' } }))
 
   it('runs all four shards in separate runner-local databases with one browser worker', () => {
     const entries = worker.strategy.matrix.include
@@ -343,6 +343,11 @@ describe('Union Eyes E2E shard authority', () => {
     // The canonical runtime step builds the production app (--prod --rebuild); its outcome is the build outcome.
     expect(outcome.env.UE_BUILD_OUTCOME).toBe('${{ steps.ue-runtime.outcome }}')
     expect(outcome.env.UE_PLAYWRIGHT_OUTCOME).toBe('${{ steps.ue-playwright.outcome }}')
+    // Both lanes hand the per-test result list to the receipt, so an unreviewed skip cannot pass unseen.
+    for (const job of [worker, canonical]) {
+      const record = job.steps.find((step: { run?: string }) => step.run?.includes('ue-e2e-shard-receipts.mjs write'))
+      expect(record.env.UE_PLAYWRIGHT_RESULTS).toBe('apps/union-eyes/playwright-results-json/results.json')
+    }
     for (const job of [worker, canonical]) {
       const install = job.steps.find((step: { name?: string }) => step.name === 'Install Playwright browsers')
       const dependencies = job.steps.find((step: { name?: string }) => step.name === 'Install Playwright operating system dependencies')
@@ -382,6 +387,8 @@ describe('Union Eyes E2E shard authority', () => {
     { name: 'failed test execution', change: rows => { rows[0].outcomes.playwright = 'failure' } },
     { name: 'skipped test execution', change: rows => { rows[0].outcomes.playwright = 'skipped' } },
     { name: 'failed build', change: rows => { rows[0].outcomes.build = 'failure' } },
+    { name: 'skipped test that nobody reviewed', change: rows => { rows[1].tests!.skipped = ['e2e/new.spec.ts > new test'] } },
+    { name: 'missing list of executed and skipped tests', change: rows => { rows[0].tests = null } },
     { name: 'failed required performance smoke', change: rows => { rows[0].outcomes.performance = 'failure' } },
     { name: 'foreign source', change: rows => { rows[0].headSha = 'c'.repeat(40) } },
     { name: 'foreign source tree', change: rows => { rows[0].headTree = 'c'.repeat(40) } },

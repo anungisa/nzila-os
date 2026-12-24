@@ -190,7 +190,7 @@ jobs:
           echo "demo_org_id=" >> "$GITHUB_OUTPUT"
           echo "demo_org_slug=" >> "$GITHUB_OUTPUT"
 
-      - name: Build & push frontend image (proof tags only)
+      - name: Build frontend image (proof tags only)
         run: |
           set -euo pipefail
           PROOF="${{ steps.source.outputs.proof_tag }}"
@@ -225,6 +225,26 @@ jobs:
             -t ${{ env.IMAGE }}:${PROOF} \
             -t ${{ env.IMAGE }}:${SHA} \
             .
+
+      - name: Scan frontend image before publication (blocks on CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db,public.ecr.aws/aquasecurity/trivy-db
+          TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db,public.ecr.aws/aquasecurity/trivy-java-db
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ steps.identity.outputs.sha }}
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          vuln-type: os,library
+          severity: CRITICAL
+
+      - name: Push frontend image (proof tags only)
+        run: |
+          set -euo pipefail
+          PROOF="${{ steps.source.outputs.proof_tag }}"
+          SHA="${{ steps.identity.outputs.sha }}"
           docker push ${{ env.IMAGE }}:${PROOF}
           docker push ${{ env.IMAGE }}:${SHA}
           # Explicitly do NOT push :staging / environment mutable tags in proof.
@@ -236,7 +256,7 @@ jobs:
           docker system prune --force || true
           df -h /
 
-      - name: Build & push backend image (proof tags only)
+      - name: Build backend image (proof tags only)
         run: |
           set -euo pipefail
           PROOF="${{ steps.source.outputs.proof_tag }}"
@@ -248,6 +268,26 @@ jobs:
             -t ${{ env.BACKEND_IMAGE }}:${PROOF} \
             -t ${{ env.BACKEND_IMAGE }}:${SHA} \
             apps/union-eyes/backend
+
+      - name: Scan backend image before publication (blocks on CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db,public.ecr.aws/aquasecurity/trivy-db
+          TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db,public.ecr.aws/aquasecurity/trivy-java-db
+        with:
+          image-ref: ${{ env.BACKEND_IMAGE }}:${{ steps.identity.outputs.sha }}
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          vuln-type: os,library
+          severity: CRITICAL
+
+      - name: Push backend image (proof tags only)
+        run: |
+          set -euo pipefail
+          PROOF="${{ steps.source.outputs.proof_tag }}"
+          SHA="${{ steps.identity.outputs.sha }}"
           docker push ${{ env.BACKEND_IMAGE }}:${PROOF}
           docker push ${{ env.BACKEND_IMAGE }}:${SHA}
           # Explicitly do NOT push :latest in proof.

@@ -121,6 +121,16 @@ describe('member lifecycle route bindings', () => {
     expect(m.transfers).not.toHaveBeenCalled()
     expect(m.reviews).not.toHaveBeenCalled()
   })
+  it('reads the caller’s own moves when asked, and refuses any other subject', async () => {
+    m.transfers.mockResolvedValue({ events: [] })
+    await transferGET(request(undefined, '?subject=self'))
+    expect(m.transfers).toHaveBeenLastCalledWith(tx, { organizationId: ORG, actorUserId: 'resolved-real-caller' }, 1, true)
+    await transferGET(request(undefined, ''))
+    expect(m.transfers).toHaveBeenLastCalledWith(tx, { organizationId: ORG, actorUserId: 'resolved-real-caller' }, 1, false)
+    m.transfers.mockClear()
+    expect((await transferGET(request(undefined, '?subject=another-member'))).status).toBe(400)
+    expect(m.transfers).not.toHaveBeenCalled()
+  })
   it('passes transfer intent and source receipt IDs without account/role grants', async () => {
     const body = {
       operationId: randomUUID(),

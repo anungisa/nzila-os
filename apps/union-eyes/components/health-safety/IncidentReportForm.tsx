@@ -44,6 +44,7 @@ import { format } from "date-fns";
 import { frCA } from "date-fns/locale";
 import { incidentFormCopy, type IncidentFormCopy } from "./incident-form-copy";
 import { cn } from "@/lib/utils";
+import { failureLanguage, userFailureText } from "@/lib/client/api-envelope";
 
 const createIncidentSchema = (copy: IncidentFormCopy) => z.object({
   incidentDate: z.date({
@@ -165,7 +166,7 @@ export function IncidentReportForm({
     } catch (error) {
       toast({
         title: copy.error,
-        description: error instanceof Error && error.message !== "" ? error.message : copy.failed,
+        description: userFailureText(error, copy.failed, failureLanguage(locale)),
         variant: "destructive"
       });
     } finally {

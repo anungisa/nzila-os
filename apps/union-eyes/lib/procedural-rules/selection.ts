@@ -2,6 +2,7 @@
  * Rule-set selection: exactly one adopted rule set, effective on the reference day, whose explicit applicability matches the
  * matter. Zero, several, unadopted-only, expired-source or missing-fact outcomes are reviewable exceptions, never a guess.
  */
+import { appendixOn, type AppendixPlacement } from './appendix-register';
 import type { CalendarDay, MatterFacts, ProceduralException, RuleSet } from './types';
 
 export type SelectionResult =
@@ -13,8 +14,10 @@ export interface SelectionCandidateTrace {
   key: string;
   version: number;
   status: string;
-  outcome: 'matched' | 'not_adopted' | 'not_effective' | 'source_expired' | 'not_applicable' | 'missing_fact';
+  outcome: 'matched' | 'not_adopted' | 'not_effective' | 'source_expired' | 'not_applicable' | 'missing_fact' | 'group_not_mapped';
   detail?: string;
+  /** Where the rule set carries an appendix register: the appendix that governs the matter's group on the reference day. */
+  appendix?: { ref: string; decidedBy: 'agreement' | 'option' | 'cohort'; since: CalendarDay | null };
 }
 
 function effectiveOn(from: CalendarDay, to: CalendarDay | null, day: CalendarDay): boolean {
@@ -45,18 +48,38 @@ export function applicabilityOf(ruleSet: RuleSet, matter: MatterFacts): { outcom
   return missing ? { outcome: 'missing', fact: missing[0] } : { outcome: 'match' };
 }
 
+/** Undefined: the register has no say (no register, no recorded group, not in force, or another employer or classification). Null: it does not map the group. */
+function placementOf(rs: RuleSet, matter: MatterFacts, day: CalendarDay): AppendixPlacement | null | undefined {
+  if (!rs.appendixGroups || !matter.bargainingGroup || !effectiveOn(rs.effectiveFrom, rs.effectiveTo, day)) return undefined;
+  const anyGroup: RuleSet = { ...rs, applicability: { ...rs.applicability, bargainingGroups: '*' } };
+  if (applicabilityOf(anyGroup, matter).outcome === 'mismatch') return undefined;
+  return appendixOn(rs, matter.bargainingGroup, day);
+}
+
+const placementTrace = (p: AppendixPlacement) => ({ ref: p.appendixRef, decidedBy: p.decision?.kind ?? ('agreement' as const), since: p.decision?.effectiveFrom ?? null });
+
 export function selectRuleSet(candidates: RuleSet[], matter: MatterFacts, referenceDay: CalendarDay): SelectionResult {
   const considered: SelectionCandidateTrace[] = [];
   const matched: RuleSet[] = [];
   let missingFact: string | null = null;
   let unadoptedApplicable = 0;
   let expiredSource = 0;
+  let unmapped = 0;
+  let mapped = 0;
 
   const sorted = [...candidates].sort((x, y) => (x.key === y.key ? x.version - y.version : x.key < y.key ? -1 : 1));
   for (const rs of sorted) {
-    const base = { ruleSetId: rs.id, key: rs.key, version: rs.version, status: rs.status };
+    // The register decides first: a group it does not map, or places under an appendix this rule set does not encode, is not governed here.
+    const placed = placementOf(rs, matter, referenceDay);
+    const base = { ruleSetId: rs.id, key: rs.key, version: rs.version, status: rs.status, ...(placed ? { appendix: placementTrace(placed) } : {}) };
+    if (rs.status === 'adopted' && placed) mapped += 1;
+    if (rs.status === 'adopted' && placed === null) unmapped += 1;
+    if (placed === null) {
+      considered.push({ ...base, outcome: 'group_not_mapped', detail: matter.bargainingGroup! });
+      continue;
+    }
     const applies = applicabilityOf(rs, matter);
-    if (applies.outcome === 'mismatch') {
+    if (applies.outcome === 'mismatch' || (placed && !(rs.appendixRefs ?? []).includes(placed.appendixRef))) {
       considered.push({ ...base, outcome: 'not_applicable' });
       continue;
     }
@@ -107,6 +130,17 @@ export function selectRuleSet(candidates: RuleSet[], matter: MatterFacts, refere
   }
   if (unadoptedApplicable > 0) {
     return { ok: false, considered, exception: { code: 'rule_set_not_adopted', message: 'An applicable rule set exists but has not been adopted; only adopted rules execute.' } };
+  }
+  if (unmapped > 0 && mapped === 0) {
+    return {
+      ok: false,
+      considered,
+      exception: {
+        code: 'bargaining_group_not_mapped',
+        message: `The appendix register of the agreement edition does not map the bargaining group "${matter.bargainingGroup}"; no appendix is assumed.`,
+        detail: { bargainingGroup: matter.bargainingGroup },
+      },
+    };
   }
   return { ok: false, considered, exception: { code: 'no_applicable_rule_set', message: 'No adopted rule set applies to this matter on the reference day.' } };
 }

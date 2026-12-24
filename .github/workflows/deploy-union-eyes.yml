@@ -1455,7 +1455,7 @@ jobs:
       - name: ACR login
         run: az acr login --name ${{ needs.plan.outputs.acr_name }}
 
-      - name: Build & push frontend image
+      - name: Build frontend image
         run: |
           docker build \
             --target union-eyes \
@@ -1482,6 +1482,24 @@ jobs:
             -t ${{ env.IMAGE }}:${{ steps.source.outputs.sha }} \
             -t ${{ env.IMAGE }}:${{ needs.plan.outputs.environment }} \
             .
+
+      - name: Scan frontend image before publication (blocks on CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db,public.ecr.aws/aquasecurity/trivy-db
+          TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db,public.ecr.aws/aquasecurity/trivy-java-db
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ steps.source.outputs.sha }}
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          vuln-type: os,library
+          severity: CRITICAL
+
+      - name: Push frontend image
+        run: |
+          set -euo pipefail
           docker push ${{ env.IMAGE }}:${{ steps.source.outputs.sha }}
           docker push ${{ env.IMAGE }}:${{ needs.plan.outputs.environment }}
 
@@ -1494,7 +1512,7 @@ jobs:
           fi
           df -h /
 
-      - name: Build & push backend image
+      - name: Build backend image
         run: |
           # BR-5: backend uses runner-side docker build + push (NOT `az acr
           # build`). The AcrPush role lacks Microsoft.ContainerRegistry/
@@ -1506,6 +1524,24 @@ jobs:
             -t ${{ env.BACKEND_IMAGE }}:${{ steps.source.outputs.sha }} \
             -t ${{ env.BACKEND_IMAGE }}:latest \
             apps/union-eyes/backend
+
+      - name: Scan backend image before publication (blocks on CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db,public.ecr.aws/aquasecurity/trivy-db
+          TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db,public.ecr.aws/aquasecurity/trivy-java-db
+        with:
+          image-ref: ${{ env.BACKEND_IMAGE }}:${{ steps.source.outputs.sha }}
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          vuln-type: os,library
+          severity: CRITICAL
+
+      - name: Push backend image
+        run: |
+          set -euo pipefail
           docker push ${{ env.BACKEND_IMAGE }}:${{ steps.source.outputs.sha }}
           docker push ${{ env.BACKEND_IMAGE }}:latest
 

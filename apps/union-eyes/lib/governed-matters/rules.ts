@@ -68,7 +68,7 @@ export type ActRefusal =
 
 export type ActAdmission =
   | { ok: true; payload: Record<string, unknown>; decision: { mandateKind: string; power: string } | null }
-  | { ok: false; refusal: ActRefusal; detail?: string }
+  | { ok: false; refusal: ActRefusal; detail?: string; detailFr?: string }
 
 export function isClosed(history: readonly RecordedAct[], type: MatterTypeDefinition): boolean {
   for (let i = history.length - 1; i >= 0; i--) {
@@ -127,7 +127,7 @@ export function admitAct(input: {
   const failed = definition.check?.({
     history, payload, opening: input.openingPayload, parameters: input.policy?.types[type.key]?.parameters ?? {}, now: input.now ?? new Date(),
   })
-  if (failed) return { ok: false, refusal: 'PRECONDITION_FAILED', detail: failed }
+  if (failed) return { ok: false, refusal: 'PRECONDITION_FAILED', detail: failed[0], detailFr: failed[1] }
   if (!definition.decision) return { ok: true, payload, decision: null }
   const authority = input.policy?.types[type.key]?.decisions[act]
   if (!authority) return { ok: false, refusal: 'DECISION_AUTHORITY_NOT_ADOPTED' }

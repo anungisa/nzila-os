@@ -15,7 +15,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { envelopeData, readApiError } from "@/lib/client/api-envelope";
+import { envelopeData, failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 import {
   Table,
   TableBody,
@@ -24,6 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ImportIntake } from "./import-intake";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -93,7 +94,8 @@ function formatDate(iso: string | null, locale: string): string {
 
 // ─── Component ──────────────────────────────────────────────────────────────
 
-export default function MigrationsConsole() {
+export default function MigrationsConsole({ organizationId }: { organizationId: string }) {
+  const statusWords = useTranslations('screens.recordStatus');
   const tx = useTranslations('screens.migrationsConsole');
   const uiLocale = useLocale();
   const router = useRouter();
@@ -109,16 +111,16 @@ export default function MigrationsConsole() {
       const params = new URLSearchParams();
       if (statusFilter) params.set("status", statusFilter);
       const res = await fetch(`/api/admin/ingest/batches?${params.toString()}`);
-      if (!res.ok) throw new Error(await readApiError(res, tx('theMigrationBatchesCouldNot')));
+      if (!res.ok) throw await readApiFailure(res, tx('theMigrationBatchesCouldNot'));
       // The route's own { batches, total, metrics } is what the framework wraps as { success, data, timestamp }.
       setData(envelopeData(await res.json()) as unknown as BatchesResponse);
     } catch (error) {
       setData(null);
-      setProblem(error instanceof Error ? error.message : tx('theMigrationBatchesCouldNot'));
+      setProblem(userFailureText(error, tx('theMigrationBatchesCouldNot'), failureLanguage(uiLocale)));
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, tx]);
+  }, [statusFilter, tx, uiLocale]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -173,6 +175,8 @@ export default function MigrationsConsole() {
         </div>
       )}
 
+      <ImportIntake organizationId={organizationId} onImported={fetchData} />
+
       {/* ─── Status Filter ─────────────────────────────────────────────── */}
       <div className="flex gap-2">
         {["", "completed", "partial", "failed", "processing"].map((s) => (
@@ -182,7 +186,7 @@ export default function MigrationsConsole() {
             size="sm"
             onClick={() => setStatusFilter(s)}
           >
-            {s || tx('all')}
+            {s ? statusWords(s) : tx('all')}
           </Button>
         ))}
       </div>
@@ -217,7 +221,8 @@ export default function MigrationsConsole() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => router.push(`/dashboard/admin/migrations/${batch.id}`)}
+                      aria-label={tx('openBatch', { name: batch.id })}
+                      onClick={() => router.push(`/${uiLocale}/dashboard/admin/migrations/${batch.id}`)}
                     >
                       <ArrowRight className="h-4 w-4" />
                     </Button>

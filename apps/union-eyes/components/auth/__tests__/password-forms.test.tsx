@@ -71,7 +71,7 @@ describe('SignupForm', () => {
 
     await fill(user);
 
-    expect(await screen.findByText('Password must contain at least one digit')).toBeInTheDocument();
+    expect(await screen.findByText(en.passwordRecovery.refusals.passwordNeedsDigit)).toBeInTheDocument();
     expect(nav.push).not.toHaveBeenCalled();
   });
 
@@ -247,6 +247,19 @@ describe('password recovery in French', () => {
     expect(await screen.findByText(shown)).toBeInTheDocument();
     expect(screen.queryByText(stated)).not.toBeInTheDocument();
     expect(screen.queryByText('Mot de passe réinitialisé!')).not.toBeInTheDocument();
+  });
+
+  it('shows its own French sentence for a refusal the page holds no translation of, never the English one', async () => {
+    answer = ok(400, { error: 'The mail relay rejected the sender' });
+    const user = userEvent.setup();
+    render(<ForgotPasswordForm />);
+
+    await user.type(screen.getByLabelText('Courriel'), 'alex@example.test');
+    await user.click(screen.getByRole('button', { name: 'Envoyer le lien de réinitialisation' }));
+
+    expect(await screen.findByText(fr.passwordRecovery.requestFailed)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('The mail relay rejected the sender');
+    expect(screen.queryByText('Vérifiez vos courriels')).not.toBeInTheDocument();
   });
 
   it('says in French that the server could not be reached', async () => {

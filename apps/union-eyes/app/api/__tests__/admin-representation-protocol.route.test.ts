@@ -102,6 +102,18 @@ describe('admin/representation-protocol route', () => {
     expect(m.approveRepresentationProtocol).toHaveBeenCalledWith('org_1', 'approver');
   });
 
+  it('approves the version the approver read, and refuses an identifier that is not one', async () => {
+    const { POST } = await loadRoute();
+    const versionId = '33333333-3333-4333-8333-333333333333';
+    expect((await POST(post(JSON.stringify({ action: 'approve', versionId })), { organizationId: 'org_1', userId: 'approver' })).status).toBe(200);
+    expect(m.approveRepresentationProtocol).toHaveBeenCalledWith('org_1', 'approver', versionId);
+    m.approveRepresentationProtocol.mockClear();
+    expect((await POST(post(JSON.stringify({ action: 'approve', versionId: 'latest' })), ctx)).status).toBe(400);
+    expect(m.approveRepresentationProtocol).not.toHaveBeenCalled();
+    m.approveRepresentationProtocol.mockResolvedValueOnce({ ok: false, code: 'NOT_PENDING', message: 'This protocol version is no longer awaiting approval.' });
+    expect((await POST(post(JSON.stringify({ action: 'approve', versionId })), ctx)).status).toBe(409);
+  });
+
   it('never reads a body that is not JSON, or an action it does not have, as an approval', async () => {
     const { POST } = await loadRoute();
     for (const body of ['{bad', JSON.stringify({ action: 'delete' }), JSON.stringify(['approve']), JSON.stringify('approve')]) {

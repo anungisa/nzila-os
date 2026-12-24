@@ -5,7 +5,7 @@
  * Dialog for managing clause sharing settings
  */
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState, useEffect } from "react";
 import { Shield, Building2, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/select";
  
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { failureLanguage, userFailureText } from "@/lib/client/api-envelope";
 
 interface Organization {
   id: string;
@@ -80,6 +81,7 @@ export function ClauseSharingControls({
   onSave,
 }: ClauseSharingControlsProps) {
   const tx = useTranslations('screens.clauseSharingControls');
+  const locale = useLocale();
   const sharingLevelText: Record<SharingLevel, { label: string; description: string }> = {
     private: { label: tx('private'), description: tx('onlyAccessibleToYourOrganization') },
     federation: { label: tx('federation'), description: tx('notAvailableYetNoOther') },
@@ -123,7 +125,7 @@ export function ClauseSharingControls({
       });
       onOpenChange(false);
     } catch (error) {
-      setSaveError(error instanceof Error && error.message ? error.message : tx('theSharingSettingsCouldNotBe'));
+      setSaveError(userFailureText(error, tx('theSharingSettingsCouldNotBe'), failureLanguage(locale)));
     } finally {
       setIsSaving(false);
     }
@@ -221,10 +223,11 @@ export function ClauseSharingControls({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <Label className="text-base font-semibold">{tx('anonymization')}</Label>
+                <Label htmlFor="clause-anonymized" className="text-base font-semibold">{tx('anonymization')}</Label>
                 <p className="text-sm text-muted-foreground mt-1">{tx('protectSensitiveEmployerInformation')}</p>
               </div>
               <Checkbox
+                id="clause-anonymized"
                 checked={isAnonymized}
                 onCheckedChange={(checked) => setIsAnonymized(checked as boolean)}
               />

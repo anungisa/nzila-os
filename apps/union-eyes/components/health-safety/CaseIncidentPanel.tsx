@@ -7,7 +7,7 @@ import {Button} from '@/components/ui/button'
 import {IncidentReportForm,type IncidentFormData} from './IncidentReportForm'
 import {localizedIncidentFailure} from './incident-form-copy'
 import {toIncidentRequest} from './incident-payload'
-import {envelopeData,isRecord,readApiError} from '@/lib/client/api-envelope'
+import { envelopeData, isRecord, ScreenFailure, failureLanguage, readUserFailure } from '@/lib/client/api-envelope'
 import type {IncidentCaseBinding} from '@/lib/health-safety/incident-authority'
 import {useCanonicalActorScope,useWorkspaceFetch} from '@/lib/hooks/use-canonical-actor-scope'
 
@@ -55,15 +55,15 @@ function CaseIncidentPanelScope({organizationId,caseId,caseKind}:Props){
   const binding=linked&&eligibility==='allowed'?{kind:caseKind,id:caseId}:undefined
   let response:Response
   try{response=await scopedFetch('/api/health-safety/incidents',{method:'POST',headers:{'content-type':'application/json','x-ue-expected-organization':organizationId},body:JSON.stringify({...toIncidentRequest(data),...(binding?{caseBinding:binding}:{})})})}
-  catch{if(!active.current)return;throw Error(copy.uncertain)}
+  catch{if(!active.current)return;throw new ScreenFailure(copy.uncertain)}
   if(!active.current)return
-  if(!response.ok)throw Error(localizedIncidentFailure(response.status,locale,await readApiError(response,copy.failed)))
+  if(!response.ok)throw new ScreenFailure(localizedIncidentFailure(response.status,locale,await readUserFailure(response, copy.failed, failureLanguage(locale))))
   let result:ReturnType<typeof envelopeData>
-  try{result=envelopeData(await response.json())}catch{if(!active.current)return;throw Error(copy.uncertain)}
-  if(result.scope!=='submission_receipt'||!isRecord(result.receipt)||result.receipt.submitted!==true||typeof result.receipt.incidentNumber!=='string'||typeof result.receipt.caseBound!=='boolean')throw Error(copy.uncertain)
-  if(result.receipt.caseBound!==Boolean(binding))throw Error(copy.uncertain)
+  try{result=envelopeData(await response.json())}catch{if(!active.current)return;throw new ScreenFailure(copy.uncertain)}
+  if(result.scope!=='submission_receipt'||!isRecord(result.receipt)||result.receipt.submitted!==true||typeof result.receipt.incidentNumber!=='string'||typeof result.receipt.caseBound!=='boolean')throw new ScreenFailure(copy.uncertain)
+  if(result.receipt.caseBound!==Boolean(binding))throw new ScreenFailure(copy.uncertain)
   const followup=result.receipt.followup
-  if(!binding&&(!isRecord(followup)||typeof followup.id!=='string'||followup.authorityState!=='authority_pending'||followup.ownerAssigned!==false||followup.acknowledged!==false))throw Error(copy.uncertain)
+  if(!binding&&(!isRecord(followup)||typeof followup.id!=='string'||followup.authorityState!=='authority_pending'||followup.ownerAssigned!==false||followup.acknowledged!==false))throw new ScreenFailure(copy.uncertain)
   if(active.current)setReceipt({incidentNumber:result.receipt.incidentNumber,caseBound:result.receipt.caseBound})
  }
  return <section aria-label={copy.title} className="space-y-3 rounded-lg border p-4">

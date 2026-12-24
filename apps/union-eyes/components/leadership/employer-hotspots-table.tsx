@@ -157,6 +157,7 @@ export function EmployerHotspotsTable({
                         variant="ghost"
                         size="icon"
                         className="h-7 w-7"
+                        aria-label={t("viewEmployer", { name: emp.employerName })}
                         onClick={() => onViewEmployer(emp.employerId)}
                       >
                         <ExternalLink className="h-3.5 w-3.5" />

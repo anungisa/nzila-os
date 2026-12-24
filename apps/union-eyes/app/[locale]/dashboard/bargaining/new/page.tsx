@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ArrowLeft, Save } from 'lucide-react';
 import { logger } from '@/lib/logger';
-import { readApiError } from '@/lib/client/api-envelope';
+import { ScreenFailure, failureLanguage, readApiFailure, userFailureText } from '@/lib/client/api-envelope';
 
 /**
  * Only what the negotiations route takes (lib/bargaining/negotiation-route-rules): the status, the mandate, the costing and the confidentiality label come from
@@ -79,17 +79,17 @@ export default function NewNegotiationPage() {
       });
 
       if (!response.ok) {
-        throw new Error(await readApiError(response, tx('failedToCreateNegotiationStatus', { status: response.status })));
+        throw await readApiFailure(response, tx('failedToCreateNegotiationStatus', { status: response.status }));
       }
 
       // The route answers { success, data: { data: <the new negotiation> } }: the framework's envelope around the generic writer's own { data }.
       const created = (await response.json()) as { data?: { data?: { id?: string } } };
       const id = created.data?.data?.id;
-      if (!id) throw new Error(tx('theNegotiationWasCreatedBut'));
+      if (!id) throw new ScreenFailure(tx('theNegotiationWasCreatedBut'));
       router.push(`/${locale}/dashboard/bargaining/negotiations/${id}`);
     } catch (error) {
       logger.error('Error creating negotiation', error);
-      setError(error instanceof Error ? error.message : tx('errorCreatingNegotiationPleaseTryAgain'));
+      setError(userFailureText(error, tx('errorCreatingNegotiationPleaseTryAgain'), failureLanguage(locale)));
     } finally {
       setSubmitting(false);
     }
@@ -99,7 +99,7 @@ export default function NewNegotiationPage() {
     <div className="container mx-auto py-6 space-y-6 max-w-4xl">
       {/* Header */}
       <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => router.back()}>
+        <Button variant="ghost" size="icon" aria-label={tx('back')} onClick={() => router.back()}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div>

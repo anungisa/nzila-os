@@ -61,7 +61,8 @@ import { requestAuthorizedDownload } from '@/lib/documents/document-repository-c
 import { CASE_ACCESS_PURPOSES, type CaseAccessPurpose } from '@/lib/cases/case-access-purpose'
 import { journeyCopy } from '@/lib/documents/canonical-journey'
 import { DocumentOcrReview } from '@/components/documents/document-ocr-review'
-import { failureLanguage, readApiFailure, readUserFailure, userFailureText } from '@/lib/client/api-envelope'
+import { failureDetail, failureLanguage, readApiFailure, readUserFailure, userFailureText } from '@/lib/client/api-envelope'
+import { useCodeLabel } from '@/lib/client/code-labels'
 
 
 const EMPTY_UPLOAD: Omit<FormalCaseDocumentInput, 'intakeId'> = {
@@ -113,6 +114,7 @@ function GrievanceDetailWorkspace({
 }) {
   const {request:scopedFetch,assertCurrent}=useWorkspaceFetch()
   const dispositionWords = useProcedureWords()
+  const code = useCodeLabel()
   const t = useTranslations('grievanceDetailConsole'),
     format = useFormatter(),
     router = useRouter()
@@ -343,7 +345,7 @@ function GrievanceDetailWorkspace({
           confirmation_failed: 'uploadConfirmationFailed',
           unknown_acceptance: 'uploadUnknown',
         }[result.code ?? 'confirmation_failed']
-        setUploadError(`${t(key)} ${result.error}`)
+        setUploadError([t(key), failureDetail(result.failure, language)].filter(Boolean).join(' '))
         return
       }
       const fresh = await load()
@@ -606,7 +608,7 @@ function GrievanceDetailWorkspace({
                     aria-hidden="true"
                   />
                   <div>
-                    <p className="font-medium">{event.eventType.replace(/_/g, ' ')}</p>
+                    <p className="font-medium">{code('grievanceEvent', event.eventType)}</p>
                     {event.notes && <p className="text-gray-500">{event.notes}</p>}
                     <p className="text-xs text-gray-500">{moment(event.createdAt)}</p>
                   </div>
@@ -630,7 +632,7 @@ function GrievanceDetailWorkspace({
           ) : (
             <ul className="space-y-2">
               {grievance.governedDocuments.map((doc) => {
-                const name = doc.title || doc.filename || doc.documentType.replace(/_/g, ' ')
+                const name = doc.title || doc.filename || code('caseDocumentType', doc.documentType)
                 return (
                   <li key={doc.id} className="flex flex-wrap items-center gap-2 text-sm">
                     <FileText className="h-4 w-4 text-gray-400" aria-hidden="true" />

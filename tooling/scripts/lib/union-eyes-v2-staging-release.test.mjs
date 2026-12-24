@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { createWorkerReceipt, validateShardReceipts } from '../../ci/ue-e2e-shard-receipts.mjs'
+import { REVIEWED_SKIPS, createWorkerReceipt, validateShardReceipts } from '../../ci/ue-e2e-shard-receipts.mjs'
 import { fileURLToPath } from 'node:url'
 import {
   NEW_SUBSCRIPTION_ID,
@@ -488,6 +488,7 @@ function mockedStagingAdmission(mode = 'synthetic-pr') {
   const e2eExpected = { repository: 'anungisa/nzila-os', headSha: source, headTree: admission.applicationTreeSha,
     runId: Number(admission.ciRunIds.e2e), runAttempt: 1, mode }
   observations.e2eWorkerReceipts = [1,2,3,4].map(shard => createWorkerReceipt({ ...e2eExpected, shard,
+    tests: { executed: 10, skipped: shard === 1 ? Object.keys(REVIEWED_SKIPS) : [] },
     outcomes: { job: 'success', build: 'success', playwright: 'success', performance: mode === 'synthetic-pr' && shard === 1 ? 'success' : 'not-required' } }))
   observations.e2eVerification = validateShardReceipts(observations.e2eWorkerReceipts, e2eExpected)
   observations.e2eReceipt = structuredClone(observations.e2eVerification)

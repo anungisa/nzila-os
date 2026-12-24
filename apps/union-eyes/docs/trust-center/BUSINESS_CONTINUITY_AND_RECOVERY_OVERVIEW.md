@@ -35,13 +35,17 @@ Rollback evidence is retained to support governance and procurement review.
 
 ## 3. Backup and Disaster Recovery
 
-Backup and restore procedures have been tested and documented.
+When last captured (May 2026), production database backups were kept for 30 days with point-in-time restore.
 
-- Database snapshots are supported through the `db:restore` script.
-- Backup restoration has been rehearsed with documented results.
+Restore status: provisioning was observed, recovery is not yet proven.
+
+- The drill of 24 April 2026 failed, and no recovery time was measured.
+- On 17 May and 20 May 2026, Azure point-in-time restore produced a healthy server from a production backup in about 4 and 6 minutes.
+  The restored data was not read or reconciled. Those minutes are provisioning times, not recovery times.
+- No restore with reconciled data, a measured recovery time and a measured recovery point is on file.
 
 *Supporting evidence:*
-- `docs/security/BACKUP_RESTORE_VALIDATION.md` — DR validation evidence
+- `docs/security/BACKUP_RESTORE_VALIDATION.md` — backup configuration and the provisioning drills
 - `docs/operations/DEPLOYMENT_REHEARSAL.md` — deployment rehearsal results
 
 ---
@@ -84,7 +88,7 @@ At the federation level, UnionEyes supports continuity-sharing semantics:
 |-----------|--------|
 | Rollback procedures documented | ✅ Present |
 | Rollback rehearsed with evidence | ✅ Present |
-| DR / backup validation | ✅ Present |
+| Restore of a backup | Provisioning observed; data reconciliation and recovery time not measured |
 | Governance continuity simulation | ✅ Present (shadow-mode) |
 | Steward turnover detection | ✅ Present |
 | Federation continuity sharing | ✅ Present |

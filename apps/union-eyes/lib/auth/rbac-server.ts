@@ -18,6 +18,7 @@ import { UserRole, Permission, hasPermission, hasAnyPermission, hasAllPermission
 import { createLogger } from '@nzila/os-core'
 import { withSystemContext } from '@/lib/db/with-rls-context'
 import { currentStateContextEnabled } from './canonical-bootstrap'
+import { exercisableRole } from './office-standing';
 import { getCanonicalOrganizationContext } from './canonical-context'
 import { resolvePlatformOrgRole } from './platform-org-role'
 import { devRoleOverride } from './dev-role-override'
@@ -88,7 +89,7 @@ export async function getUserRole(
       organizationId,
       expectedActorUserId: userId,
     });
-    return context.role;
+    return exercisableRole(context) as Promise<UserRole>;
   }
   try {
     // DEV ONLY: DEV_ROLE_OVERRIDE forces any role for local testing; ignored in any deployment (lib/auth/dev-role-override.ts).

@@ -18,8 +18,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { logger } from "@/lib/logger";
-import { isRecord, readApiError } from "@/lib/client/api-envelope";
-import { ApiShapeError, asRecord, countOrNull, humanize, optionalString, requiredString } from "@/lib/client/row-fields";
+import { isRecord, failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
+import { ApiShapeError, asRecord, countOrNull, optionalString, requiredString } from "@/lib/client/row-fields";
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 interface OrganizationTreeNode {
   id: string;
@@ -77,7 +78,7 @@ function buildTree(rows: unknown[]): OrganizationTreeNode[] {
 
 async function loadTree(): Promise<OrganizationTreeNode[]> {
   const response = await fetch("/api/organizations/tree");
-  if (!response.ok) throw new Error(await readApiError(response, `The organization tree could not be loaded (HTTP ${response.status}).`));
+  if (!response.ok) throw await readApiFailure(response);
   const body: unknown = await response.json();
   if (!isRecord(body) || !Array.isArray(body.data)) throw new ApiShapeError("no organizations");
   return buildTree(body.data);
@@ -97,6 +98,7 @@ export function OrganizationTree({
   className
 }: OrganizationTreeProps) {
   const tx = useTranslations('screens.organizationTree2');
+  const locale = useLocale();
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<{ attempt: number; state: TreeState } | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -112,13 +114,13 @@ export function OrganizationTree({
       },
       (failure: unknown) => {
         logger.error("Failed to load the organization tree", failure);
-        if (!cancelled) setLoaded({ attempt, state: { status: "failed", message: failure instanceof Error ? failure.message : tx('theOrganizationTreeCouldNot') } });
+        if (!cancelled) setLoaded({ attempt, state: { status: "failed", message: userFailureText(failure, tx('theOrganizationTreeCouldNot'), failureLanguage(locale))} });
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [attempt, tx]);
+  }, [attempt, tx, locale]);
 
   const state: TreeState = loaded !== null && loaded.attempt === attempt ? loaded.state : { status: "loading" };
 
@@ -200,6 +202,7 @@ interface TreeNodeProps {
 
 function TreeNode({ node, depth, maxDepth, expanded, onToggle, onSelect, selectedId, showMemberCount }: TreeNodeProps) {
   const tx = useTranslations('screens.organizationTree2');
+  const code = useCodeLabel();
   const uiLocale = useLocale();
   const typeConfig: Record<string, { label: string; icon: React.ReactElement; color: string }> = {
     platform: { label: tx('platform'), icon: <Layers className="w-4 h-4" />, color: "text-rose-600" },
@@ -216,7 +219,7 @@ function TreeNode({ node, depth, maxDepth, expanded, onToggle, onSelect, selecte
   const known = node.type !== null ? typeConfig[node.type] : undefined;
   const icon = known?.icon ?? fallbackConfig.icon;
   const color = known?.color ?? fallbackConfig.color;
-  const typeLabel = node.type === null ? null : known?.label ?? humanize(node.type);
+  const typeLabel = node.type === null ? null : known?.label ?? code('organizationType', node.type);
   const canExpand = childCount > 0 && depth < maxDepth;
 
   const label = (

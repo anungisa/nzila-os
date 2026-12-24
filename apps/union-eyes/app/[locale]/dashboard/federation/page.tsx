@@ -21,7 +21,7 @@ import { listAffiliates } from '@/lib/organizations/affiliates';
 import { loadRemittanceMetrics } from '@/lib/organizations/per-capita-standing';
 
 export const metadata: Metadata = {
-  title: 'Federation Dashboard | UnionEyes',
+  title: 'Federation Dashboard',
   description: 'Provincial federation executive dashboard and analytics',
 };
 

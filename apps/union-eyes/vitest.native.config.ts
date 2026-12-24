@@ -18,6 +18,8 @@ export default defineConfig({
     name: 'union-eyes-native',
     environment: path.resolve(__dirname, 'scripts/runtime/native-test-environment.ts'),
     setupFiles: [...sharedSetupFiles, path.resolve(__dirname, 'scripts/runtime/native-test-database-isolation.ts')],
+    // A ballot's anonymous voter id is keyed. This synthetic key exists only for disposable databases.
+    env: { VOTING_SECRET: 'synthetic-native-ballot-key-0123456789abcdef' },
     include: ['db/__tests__/*.postgres.test.ts', 'db/__tests__/*.native.test.ts'],
     exclude: ['**/node_modules/**', '**/.git/**', '**/.next/**'],
     testTimeout: 180_000,

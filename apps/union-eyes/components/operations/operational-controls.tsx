@@ -6,9 +6,10 @@ import { useOrganizationId } from '@/contexts/organization-context'
 import { RetentionExecutionPlanPanel } from './retention-execution-plan-panel'
 import { ProofRecoveryPanel } from './proof-recovery-panel'
 import { InformationInventoryPanel } from './information-inventory-panel'
+import { LegalHoldPanel } from './legal-hold-panel'
 import { PrivacyNoticesPanel } from './privacy-notices-panel'
 import { operationsCopy } from './operations-copy'
-import { apiErrorMessage } from '@/lib/client/api-envelope'
+import { apiFailureFrom } from '@/lib/client/api-envelope'
 const incidentSchema = z.object({
   id: z.guid(),
   kind: z.enum(['operational', 'privacy']),
@@ -42,10 +43,10 @@ async function requestApi(path: string, body: unknown, organizationId: string) {
     cache: 'no-store',
   })
   const parsed: unknown = await response.json()
-  if (!response.ok) throw new Error(apiErrorMessage(parsed, 'Operation failed'))
+  if (!response.ok) throw apiFailureFrom(response.status, parsed)
   return z.object({ success: z.literal(true), data: z.unknown() }).parse(parsed).data
 }
-export function OperationalControls() {
+export function OperationalControls({ userId }: { userId: string }) {
   const organizationId = useOrganizationId(),
     locale = useLocale()
   if (!organizationId) return null
@@ -53,11 +54,12 @@ export function OperationalControls() {
     <Workspace
       key={organizationId}
       organizationId={organizationId}
+      userId={userId}
       copy={locale.startsWith('fr') ? operationsCopy.fr : operationsCopy.en}
     />
   )
 }
-function Workspace({ copy, organizationId }: { copy: Copy; organizationId: string }) {
+function Workspace({ copy, organizationId, userId }: { copy: Copy; organizationId: string; userId: string }) {
   const api = useCallback(
     (path: string, body?: unknown) => requestApi(path, body, organizationId),
     [organizationId],
@@ -213,6 +215,7 @@ function Workspace({ copy, organizationId }: { copy: Copy; organizationId: strin
       <ProofRecoveryPanel organizationId={organizationId} french={copy === operationsCopy.fr} api={api} />
       <InformationInventoryPanel key={organizationId} api={api} french={copy === operationsCopy.fr} />
       <RetentionExecutionPlanPanel key={`retention-plan:${organizationId}`} api={api} french={copy === operationsCopy.fr} />
+      <LegalHoldPanel key={`legal-holds:${organizationId}`} api={api} userId={userId} />
       <ol className="space-y-4">
         {incidents.map((incident) => (
           <li className="space-y-3 rounded border p-4" key={incident.id}>

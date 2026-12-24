@@ -20,7 +20,7 @@
  */
 
 import Link from "next/link";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { ArrowUpRight } from "lucide-react";
 import { useWorkspaceTelemetry } from "@/lib/hooks/use-workspace-telemetry";
 import type {
@@ -43,8 +43,8 @@ export interface DeepWorkLinkProps {
   displayLabel?: string;
   /** When false, the control stays focusable and does not navigate. */
   allowed?: boolean;
-  unavailableLabel?: string;
-  unavailableReason?: string;
+  unavailableLabel: string;
+  unavailableReason: string;
   /** Visible reason when navigation goes to an authorized alternate. */
   remapReason?: string;
   /** Shown beside a blocked control. The href must already be authorized. */
@@ -60,15 +60,16 @@ export function DeepWorkLink({
   navigateHref,
   displayLabel,
   allowed = true,
-  unavailableLabel = "Unavailable",
-  unavailableReason = "Unavailable",
+  unavailableLabel,
+  unavailableReason,
   remapReason,
   recovery,
 }: DeepWorkLinkProps) {
   const locale = useLocale();
+  const t = useTranslations("workspaceNav");
   const { emit } = useWorkspaceTelemetry();
 
-  const label = displayLabel ?? link.label;
+  const label = displayLabel ?? t(link.label);
   const destination = navigateHref ?? link.href;
   const route = destination.split("?")[0];
   const localizedHref = `/${locale}${destination}`;

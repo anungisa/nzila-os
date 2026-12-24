@@ -2,9 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { format } from 'date-fns';
 import '@testing-library/jest-dom/vitest';
 vi.mock('next-intl', () => ({ useLocale: () => 'en' }));
+vi.mock('@/i18n/navigation', () => ({ Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
 // Radix selects measure and scroll elements that jsdom does not implement.
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
@@ -72,21 +72,21 @@ describe('IncidentListTable: what it shows', () => {
     render(<IncidentListTable organizationId="org-1" />);
     const row = (await screen.findByText('INC-2026-0001')).closest('tr') as HTMLElement;
     expect(requested).toEqual(['/api/health-safety/incidents?page=1&limit=10']);
-    expect(within(row).getByText('near miss')).toBeInTheDocument();
-    expect(within(row).getByText('serious')).toBeInTheDocument();
+    expect(within(row).getByText('Near miss')).toBeInTheDocument();
+    expect(within(row).getByText('Serious')).toBeInTheDocument();
     expect(within(row).getByText('Reported')).toBeInTheDocument();
     expect(within(row).getByText('Loading dock')).toBeInTheDocument();
     expect(within(row).getByText('Ada Lovelace')).toBeInTheDocument();
-    expect(within(row).getByText(format(new Date('2026-02-03T14:00:00.000Z'), 'MMM dd, yyyy'))).toBeInTheDocument();
+    expect(within(row).getByText(new Date('2026-02-03T14:00:00.000Z').toLocaleDateString('en', { dateStyle: 'medium' }))).toBeInTheDocument();
   });
 
-  it('labels a reported incident Reported, not Pending, and a status it does not know as stored', async () => {
+  it('labels a reported incident Reported, not Pending, and says it does not know another status', async () => {
     answer = () => list([incident({ id: 'a', incidentNumber: 'INC-A', status: 'reported' }), incident({ id: 'b', incidentNumber: 'INC-B', status: 'awaiting_union' })]);
     render(<IncidentListTable organizationId="org-1" />);
     const rowA = (await screen.findByText('INC-A')).closest('tr') as HTMLElement;
     const rowB = screen.getByText('INC-B').closest('tr') as HTMLElement;
     expect(within(rowA).getByText('Reported')).toBeInTheDocument();
-    expect(within(rowB).getByText('awaiting union')).toBeInTheDocument();
+    expect(within(rowB).getByText('Unknown status')).toBeInTheDocument();
     expect(screen.queryByText('Pending')).toBeNull();
   });
 
@@ -115,9 +115,9 @@ describe('IncidentListTable: filters use the values the routes store', () => {
     const user = userEvent.setup();
     render(<IncidentListTable organizationId="org-1" />);
     await screen.findByText('INC-2026-0001');
-    expect(await optionNames(user, 'Severity')).toEqual(['All Severity', 'Near miss', 'Minor', 'Moderate', 'Serious', 'Critical', 'Fatal']);
+    expect(await optionNames(user, 'Severity')).toEqual(['All severities', 'Near miss', 'Minor', 'Moderate', 'Serious', 'Critical', 'Fatal']);
     await user.keyboard('{Escape}');
-    expect(await optionNames(user, 'Status')).toEqual(['All Status', 'Reported', 'Investigating', 'Resolved', 'Closed']);
+    expect(await optionNames(user, 'Status')).toEqual(['All statuses', 'Reported', 'Investigating', 'Resolved', 'Closed']);
   });
 
   it('sends the stored severity when filtering by severity, and the stored status when filtering by status', async () => {
@@ -159,19 +159,12 @@ describe('IncidentListTable: paging', () => {
 });
 
 describe('IncidentListTable: opening an incident', () => {
-  it('has no Actions column and no View button when the host gave it nowhere to go', async () => {
-    render(<IncidentListTable organizationId="org-1" />);
-    await screen.findByText('INC-2026-0001');
-    expect(screen.queryByRole('button', { name: /View/ })).toBeNull();
-    expect(screen.queryByRole('columnheader', { name: 'Actions' })).toBeNull();
-  });
-
-  it('opens the incident from its View button', async () => {
-    const user = userEvent.setup();
-    const onViewDetails = vi.fn();
-    render(<IncidentListTable organizationId="org-1" onViewDetails={onViewDetails} />);
-    await user.click(await screen.findByRole('button', { name: /View/ }));
-    expect(onViewDetails).toHaveBeenCalledWith('inc-1');
+  it('links an incident to its record only where the host names the page', async () => {
+    const { rerender } = render(<IncidentListTable organizationId="org-1" />);
+    expect(await screen.findByText('INC-2026-0001')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).toBeNull();
+    rerender(<IncidentListTable organizationId="org-1" recordHref={(id) => `/incidents/${id}`} />);
+    expect(await screen.findByRole('link', { name: 'INC-2026-0001' })).toHaveAttribute('href', '/incidents/inc-1');
   });
 });
 

@@ -10,7 +10,7 @@ import {
 
 const HUB_COPY = {
   'en-CA': {
-    title: 'Whitepapers | UnionEyes',
+    title: 'Whitepapers',
     description:
       'Read the UnionEyes whitepaper library: what continuity is, why it matters, and how teams can apply it in real operations.',
     heading: 'Whitepapers',
@@ -22,12 +22,12 @@ const HUB_COPY = {
     readingLabel: 'Read',
   },
   'fr-CA': {
-    title: 'Livres blancs | UnionEyes',
+    title: 'Livres blancs',
     description:
-      'La bibliotheque de livres blancs UnionEyes explique simplement la continuite, son importance, et son application sur le terrain.',
+      'La bibliothèque de livres blancs UnionEyes explique simplement la continuité, son importance, et son application sur le terrain.',
     heading: 'Livres blancs',
     heroDescription:
-      'Des livres blancs clairs et concrets sur la continuite, la gouvernance et les operations reelles.',
+      'Des livres blancs clairs et concrets sur la continuité, la gouvernance et les opérations réelles.',
     introHeading: 'Une bibliothèque, pas un seul document',
     introBody:
       'Chaque document couvre un angle précis: l’idée, la méthode et l’usage au quotidien.',

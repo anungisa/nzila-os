@@ -1,16 +1,18 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import { useLocale } from 'next-intl'
 import { z } from 'zod'
 import { Action, Area, Check, Field, Form, useProcedureWords } from '@/components/procedure/controls'
+import { ScreenFailure, failureLanguage, userFailureText } from '@/lib/client/api-envelope'
 import { authorityRequest, field, list, post } from '@/lib/governance/authority-client'
 import { BRANCH_REPORTING_POLICY_KEY, branchReportingPolicySchema, branchReportingCohortSchema } from '@/lib/governance/branch-reporting-contract'
 const band=z.object({lower:z.number().int(),upper:z.number().int()})
 const report=z.object({branchCount:z.literal(22),publicationMonth:z.string(),active:band,resolved:band,honesty:z.string()})
 export function BranchReportingPanel({organizationId,userId}:{organizationId:string;userId:string}){
- const t=useProcedureWords(),[busy,setBusy]=useState(false),[feedback,setFeedback]=useState(''),[value,setValue]=useState<z.infer<typeof report>|null>(null)
+ const t=useProcedureWords(),locale=useLocale(),[busy,setBusy]=useState(false),[feedback,setFeedback]=useState(''),[value,setValue]=useState<z.infer<typeof report>|null>(null)
  const controller=useRef<AbortController|null>(null)
  useEffect(()=>()=>controller.current?.abort(),[])
- async function run(work:(signal:AbortSignal)=>Promise<void>){controller.current?.abort();const request=new AbortController();controller.current=request;setBusy(true);setFeedback('');setValue(null);try{await work(request.signal)}catch(e){if(!request.signal.aborted)setFeedback(e instanceof Error?e.message:String(e))}finally{if(!request.signal.aborted)setBusy(false)}}
+ async function run(work:(signal:AbortSignal)=>Promise<void>){controller.current?.abort();const request=new AbortController();controller.current=request;setBusy(true);setFeedback('');setValue(null);try{await work(request.signal)}catch(e){if(!request.signal.aborted)setFeedback(userFailureText(e, t('The request was not completed. Check the entries and try again.','La demande n’a pas été menée à terme. Vérifiez les renseignements, puis réessayez.'), failureLanguage(locale)))}finally{if(!request.signal.aborted)setBusy(false)}}
  return <section aria-labelledby="branch-reporting-title" className="space-y-4 rounded border p-4">
   <h2 id="branch-reporting-title" className="text-lg font-semibold">{t('Governed national aggregate','Agrégat national gouverné')}</h2>
   <p>{t('Each branch adopts its exact publication policy through the existing independent approval queue. Publication spends one lifetime release for that branch. A replacement policy, revocation or expiry makes its earlier snapshot unavailable. No recurring, subset or comparison queries.','Chaque section adopte sa politique exacte par la file d’approbation indépendante existante. La publication utilise sa seule diffusion autorisée. Le remplacement, la révocation ou l’expiration rend l’instantané précédent indisponible. Aucune requête récurrente, par sous-ensemble ou comparative.')}</p>
@@ -31,7 +33,7 @@ export function BranchReportingPanel({organizationId,userId}:{organizationId:str
   </Form>
   <a href="#authority-instruments-versions" className="underline">{t('Open policy history and adoption controls','Ouvrir l’historique et les contrôles d’adoption')}</a>
   <Form busy={busy} onSubmit={form=>void run(async signal=>{
-   if(field(form,'understand')!=='on')throw Error(t('Confirm the one-release limit','Confirmez la limite d’une diffusion'))
+   if(field(form,'understand')!=='on')throw new ScreenFailure(t('Confirm the one-release limit','Confirmez la limite d’une diffusion'))
    const answer=await authorityRequest('/api/governance/branch-reporting',z.object({publicationId:z.guid(),immutable:z.literal(true)}),signal,post({action:'publish'}))
    setFeedback(t('Immutable publication recorded: ','Publication immuable enregistrée : ')+answer.publicationId)
   })}>

@@ -315,6 +315,13 @@ export async function verifyImportBatch(batchId: string): Promise<VerificationRe
     if ((awaiting?.n ?? 0) > 0) {
       checks.push({ check: 'reversal_awaiting_case_authority', severity: 'error', message: `${awaiting!.n} case(s) the reversal could not withdraw await their authorized case handler`, count: awaiting!.n });
     }
+    // Append-only history the reversed import added to a case it did not create stays on that case: say which cases, never imply it is gone.
+    const historyKept = await db.execute(sql`
+      SELECT external_id FROM ingestion_records WHERE batch_id = ${batchId}::uuid AND error_message = 'RESTORED_HISTORY_KEPT' ORDER BY external_id
+    `) as Array<{ external_id: string }>;
+    if (historyKept.length > 0) {
+      checks.push({ check: 'reversal_history_kept', severity: 'warning', message: `${historyKept.length} restored case(s) keep the timeline events, historical records or document links the reversed import added`, count: historyKept.length, details: historyKept.map((row) => row.external_id) });
+    }
   }
   // The sealed per-record outcomes still read as they were sealed: nothing rewrote a record's outcome since.
   if (manifest?.outcome_digest && manifest.outcome_digest !== await batchOutcomeDigest(batchId)) {

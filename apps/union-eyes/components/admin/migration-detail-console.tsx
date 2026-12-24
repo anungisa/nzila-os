@@ -6,16 +6,14 @@ import { useLocale, useTranslations } from "next-intl";
 import {
   ArrowLeft,
   RefreshCw,
-  RotateCcw,
   CheckCircle2,
   XCircle,
   Clock,
-  Info,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { envelopeData, isRecord, readApiError } from "@/lib/client/api-envelope";
+import { envelopeData, failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 import {
   Table,
   TableBody,
@@ -25,6 +23,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ImportReview } from "./import-review";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -75,9 +74,11 @@ interface BatchDetail {
 
 interface Props {
   batchId: string;
+  userId: string;
+  organizationId: string;
 }
 
-export default function MigrationDetailConsole({ batchId }: Props) {
+export default function MigrationDetailConsole({ batchId, userId, organizationId }: Props) {
   const router = useRouter();
   const locale = useLocale();
   const t = useTranslations("adminMigrationDetailPage.console");
@@ -117,8 +118,6 @@ function warningSeverityBadge(severity: string) {
   const [batch, setBatch] = useState<BatchDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState<string | null>(null);
-  const [retrying, setRetrying] = useState(false);
-  const [retryResult, setRetryResult] = useState<string | null>(null);
 
   const fetchDetail = useCallback(async () => {
     setLoading(true);
@@ -129,45 +128,18 @@ function warningSeverityBadge(severity: string) {
         setBatch(null);
         return;
       }
-      if (!res.ok) throw new Error(await readApiError(res, t("loadFailed")));
+      if (!res.ok) throw await readApiFailure(res, t("loadFailed"));
       // The batch is what the framework wraps as { success, data, timestamp }.
       setBatch(envelopeData(await res.json()) as unknown as BatchDetail);
     } catch (error) {
       setBatch(null);
-      setProblem(error instanceof Error ? error.message : t("loadFailed"));
+      setProblem(userFailureText(error, t("loadFailed"), failureLanguage(locale)));
     } finally {
       setLoading(false);
     }
-  }, [batchId, t]);
+  }, [batchId, t, locale]);
 
   useEffect(() => { fetchDetail(); }, [fetchDetail]);
-
-  // §3: Retry failed records
-  const handleRetry = async () => {
-    setRetrying(true);
-    setRetryResult(null);
-    try {
-      const res = await fetch("/api/admin/ingest/retry", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ batch_id: batchId }),
-      });
-      const body: unknown = await res.json().catch(() => null);
-      if (!res.ok) {
-        setRetryResult(t("retryFailed"));
-        return;
-      }
-      // withApi wraps successful responses under "data". The server only moves
-      // failed records back to pending; never report an import as completed.
-      const answer = isRecord(body) && body.success === true && isRecord(body.data) ? body.data : body;
-      setRetryResult(isRecord(answer) && typeof answer.message === "string" ? `${t("retryQueued")} ${answer.message}` : t("retryQueued"));
-      await fetchDetail();
-    } catch {
-      setRetryResult(t("retryFailed"));
-    } finally {
-      setRetrying(false);
-    }
-  };
 
   const failedRecords = batch?.records.filter((r) => r.status === "failed") ?? [];
 
@@ -202,25 +174,8 @@ function warningSeverityBadge(severity: string) {
           <Button variant="outline" size="sm" onClick={fetchDetail} disabled={loading}>
             <RefreshCw className={`mr-1 h-4 w-4 ${loading ? "animate-spin" : ""}`} /> {t("refresh")}
           </Button>
-          {failedRecords.length > 0 && (
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={handleRetry}
-              disabled={retrying}
-            >
-              <RotateCcw className={`mr-1 h-4 w-4 ${retrying ? "animate-spin" : ""}`} />
-              {t("retryCount", { count: failedRecords.length })}
-            </Button>
-          )}
         </div>
       </div>
-
-      {retryResult && (
-        <div className="rounded-md bg-blue-50 p-3 text-sm text-blue-800 flex items-center gap-2" role="status">
-          <Info className="h-4 w-4" /> {retryResult}
-        </div>
-      )}
 
       {/* Summary Cards */}
       <div className="grid gap-4 md:grid-cols-5">
@@ -370,6 +325,8 @@ function warningSeverityBadge(severity: string) {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <ImportReview batch={batch} userId={userId} organizationId={organizationId} onChanged={fetchDetail} />
     </div>
   );
 }

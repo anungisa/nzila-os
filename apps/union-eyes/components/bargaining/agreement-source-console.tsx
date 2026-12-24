@@ -6,10 +6,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useOrganizationId } from '@/lib/hooks/use-organization'
 import {useCanonicalActorScope} from '@/lib/hooks/use-canonical-actor-scope'
 import { isRecord } from '@/lib/client/api-envelope'
+import type { SourceDiscrepancyAction } from '@/lib/documents/agreement-source-contract'
 import { assessUpload } from '@/lib/documents/ocr-intake'
 import {
   AgreementSourceRequestError,
   attachAndReadAgreementSource,
+  changeSourceDiscrepancy,
   readAgreementSourceClient,
   requestSourceJson,
   uploadAgreementDocument,
@@ -19,6 +21,7 @@ import {
   type SourceAgreement,
   type SourceAttachment,
 } from '@/lib/cba/source-client'
+import { SourceDiscrepancyPanel } from './source-discrepancy'
 
 const words = {
   en: {
@@ -176,6 +179,7 @@ export function AgreementSourceConsole({
       key={`${scope.key}:${userId}:${canManage}`}
       organizationId={organizationId}
       canManage={canManage}
+      userId={userId}
     />
   )
 }
@@ -183,9 +187,11 @@ export function AgreementSourceConsole({
 function AgreementSourceWorkspace({
   organizationId,
   canManage,
+  userId,
 }: {
   organizationId: string
   canManage: boolean
+  userId: string
 }) {
   const copy = words[useLocale().startsWith('fr') ? 'fr' : 'en']
   const [agreements, setAgreements] = useState<SourceAgreement[]>([])
@@ -364,6 +370,22 @@ function AgreementSourceWorkspace({
       if (!task.signal.aborted) setBusy(false)
     }
   }
+  const changeDiscrepancy = async (action: SourceDiscrepancyAction) => {
+    if (busy || !canManage || !view) return
+    const task = begin()
+    try {
+      const result = await changeSourceDiscrepancy(view.agreementId, action, task.signal, copy.failed)
+      if (task.signal.aborted) return
+      setView(result)
+      setAgreements((current) =>
+        current.map((row) => (row.id === result.agreementId ? { ...row, version: result.agreementVersion } : row)),
+      )
+    } catch (error) {
+      if (!task.signal.aborted) setFailure(displayFailure(error))
+    } finally {
+      if (!task.signal.aborted) setBusy(false)
+    }
+  }
   const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!canManage) return
@@ -492,6 +514,16 @@ function AgreementSourceWorkspace({
                     </>
                   ) : (
                     <p>{copy.none}</p>
+                  )}
+                  {(view.source || view.discrepancy) && (
+                    <SourceDiscrepancyPanel
+                      key={`${view.agreementId}:${view.agreementVersion}`}
+                      view={view}
+                      userId={userId}
+                      canManage={canManage}
+                      busy={busy}
+                      onChange={changeDiscrepancy}
+                    />
                   )}
                 </>
               ) : (

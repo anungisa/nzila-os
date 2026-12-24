@@ -91,7 +91,7 @@ const ownClaim = (alias?: 'c'): SQL => (alias ? sql`c.member_id` : sql`${claims.
  * what a list may enumerate and can never widen access: reading or changing one case still needs a full kernel decision.
  * Seniority never confers a tenant-wide read, and a triage designation is not a read (see caseTriageQueueScope).
  */
-export function caseReadScope(actor: CaseActor, alias?: 'c'): SQL {
+export function caseReadScope(actor: Pick<CaseActor, 'userId' | 'organizationId'>, alias?: 'c'): SQL {
   const organizationId = alias ? sql`c.organization_id` : sql`${claims.organizationId}`
   const caseId = alias ? sql`c.claim_id` : sql`${claims.claimId}`
   return and(

@@ -2,9 +2,8 @@
  * /dashboard/intelligence — Research, analysis, and insights shell.
  *
  * Tabbed view role-scoped via query param:
- *   ?scope=local      → Local analytics (default)
- *   ?scope=federation  → Movement/federation insights
- *   ?scope=executive   → Executive dashboard + strategic planning
+ *   ?scope=executive   → Executive dashboard + strategic planning (where a role that may see it starts)
+ *   ?scope=local      → Local analytics
  *
  * Tab visibility is controlled by component-level role checks.
  * Auth: steward+ to view any intelligence.
@@ -35,7 +34,8 @@ export default async function IntelligencePage() {
   const user = await requireUser();
   if (!user) redirect("/sign-in");
   const authorized = await hasMinRole("steward");
-  if (!authorized) redirect("/dashboard/inbox");
+  // The dashboard root sends each role to a page it may open; the inbox is not one for every role this refuses.
+  if (!authorized) redirect("/dashboard");
 
   const userRole = user.roles?.[0] || "steward";
 

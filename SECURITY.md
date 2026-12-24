@@ -6,19 +6,18 @@
 
 Report security issues by emailing: security@nzila.app
 
-We will acknowledge within 24 hours and provide a fix timeline within 72 hours.  
 For critical vulnerabilities, use our PGP key: available at `https://nzila.app/.well-known/security.txt`.
 
 ## Supply Chain Security
 
 ### Dependency Scanning
-- **Workflow**: `.github/workflows/dependency-audit.yml` runs `pnpm audit --audit-level=high` on every PR
+- **Workflow**: `.github/workflows/dependency-audit.yml` runs `pnpm audit --audit-level=high` on every PR that changes a dependency file, and every day
 - **Automated Updates**: Dependabot monitors npm, GitHub Actions, and pip dependencies weekly — see `.github/dependabot.yml`
 - **Waiver Process**: High/critical CVEs that cannot be immediately patched require a waiver artifact stored in Azure Blob (`evidence` container) with expiry date
 - **SBOM**: Generated on every release tag via `.github/workflows/sbom.yml` (CycloneDX format)
 
 ### Container Security
-- **Trivy**: Container image scanning runs on every Dockerfile change and weekly via `.github/workflows/trivy.yml`
+- **Trivy**: `.github/workflows/trivy.yml` scans the third-party components of the repository and the two base images on every PR and weekly. The workflows that build a Union Eyes image scan it for critical known vulnerabilities before they push it
 - Base images pinned to a specific version tag (`node:22.13.1-alpine3.21`) in `Dockerfile` and `apps/orchestrator-api/Dockerfile`
 - SARIF results uploaded to GitHub Security tab for dashboard visibility
 
@@ -28,7 +27,7 @@ For critical vulnerabilities, use our PGP key: available at `https://nzila.app/.
 - **Custom rules**: `.gitleaks.toml` has Nzila-specific patterns (Clerk, Stripe, Azure KV, DB URLs)
 
 ### Static Analysis
-- **Workflow**: `.github/workflows/codeql.yml` — CodeQL analysis for TypeScript and Python (weekly + on PRs)
+- **Workflow**: `.github/workflows/codeql.yml` — CodeQL analysis for TypeScript, Python and the workflows themselves (weekly + on PRs). GitHub code scanning needs a paid licence on a private repository; without it this workflow fails, and this line and the public security page must stop naming CodeQL
 
 ## Security Headers
 
@@ -70,6 +69,6 @@ The Orchestrator API uses `@fastify/rate-limit` with a default of 200 req/min pe
 - Primary contact: `ops@nzila.app`
 
 ## Compliance
-- SOC 2 Type I controls mapped at `ops/compliance/`
+- No SOC 2 audit has been done. A control mapping that prepares one is at `ops/compliance/`
 - Control test schedule at `ops/compliance/Control-Test-Plan.md`
 - Security in AI actions: policy enforcement + attestation + evidence packs at `packages/ai-core/src/actions/`

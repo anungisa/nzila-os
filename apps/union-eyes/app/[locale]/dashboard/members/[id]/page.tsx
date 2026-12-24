@@ -33,7 +33,9 @@ import {
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { ApiFailure, envelopeRow, failureDetail, failureLanguage, readApiFailure } from "@/lib/client/api-envelope";
-import { ApiShapeError, asRecord, countOrNull, humanize, isRecord, optionalString, requiredDate, requiredString } from "@/lib/client/row-fields";
+import { ApiShapeError, asRecord, countOrNull, isRecord, optionalString, requiredDate, requiredString } from "@/lib/client/row-fields";
+import { useClaimLabels } from '@/components/claims/claim-labels'
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 interface Member {
   organizationId: string
@@ -158,6 +160,8 @@ export default function MemberDetailPage() {
   const router = useRouter()
   const locale = useLocale()
   const t = useTranslations('memberDetailPage')
+  const code = useCodeLabel()
+  const { typeLabel, statusLabel, priorityLabel } = useClaimLabels()
   const memberId = encodeURIComponent(params.id as string)
   const organizationId = useOrganizationId()
 
@@ -301,14 +305,14 @@ export default function MemberDetailPage() {
                       className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium border capitalize ${roleClass}`}
                     >
                       <Shield className="w-3 h-3 mr-2" />
-                      {roleLabels[member.role] ?? humanize(member.role)}
+                      {roleLabels[member.role] ?? code('role', member.role)}
                     </span>
                   </div>
                   <div>
                     <span
                       className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium border capitalize ${statusClass}`}
                     >
-                      {statusLabels[member.status] ?? humanize(member.status)}
+                      {statusLabels[member.status] ?? code('memberStatus', member.status)}
                     </span>
                   </div>
                 </div>
@@ -458,14 +462,14 @@ export default function MemberDetailPage() {
                               </h4>
                               {claim.claimType && (
                                 <p className="text-gray-600 text-sm capitalize">
-                                  {humanize(claim.claimType)}
+                                  {typeLabel(claim.claimType)}
                                 </p>
                               )}
                             </div>
                             <span
                               className={`px-3 py-1 rounded-full text-xs font-medium capitalize ${CLAIM_STATUS_COLORS[claim.status] ?? 'bg-gray-100 text-gray-700'}`}
                             >
-                              {humanize(claim.status)}
+                              {statusLabel(claim.status)}
                             </span>
                           </div>
                           <div className="flex items-center gap-4 text-sm text-gray-600">
@@ -481,7 +485,7 @@ export default function MemberDetailPage() {
                               <span
                                 className={`w-2 h-2 rounded-full ${PRIORITY_DOTS[claim.priority] ?? 'bg-gray-400'}`}
                               />
-                              {t('priorityLabel', { priority: humanize(claim.priority) })}
+                              {t('priorityLabel', { priority: priorityLabel(claim.priority) })}
                             </div>
                           </div>
                         </Link>

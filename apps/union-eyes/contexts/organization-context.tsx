@@ -15,7 +15,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { useAuth } from '@nzila/platform-auth/entra/client';
 import { CANONICAL_ORGANIZATION_AUTHORITY } from '@/lib/auth/organization-authority';
-import { apiErrorMessage, isRecord } from '@/lib/client/api-envelope';
+import { ScreenFailure, failureLanguage, isRecord, readApiFailure, userFailureText, type FailureLanguage } from '@/lib/client/api-envelope';
 import { isOrganizationType, type OrganizationType } from '@/types/organization';
 
 // Organization type definitions
@@ -132,6 +132,45 @@ const organizationsIn = (list: unknown): Organization[] =>
 
 const OrganizationContext = createContext<OrganizationContextValue | undefined>(undefined);
 
+/**
+ * What the provider says when the organization cannot be read or changed. It wraps the whole application, above the message catalog, so it holds
+ * its own two languages and takes the one the document is written in.
+ */
+const PROBLEMS = {
+  en: {
+    signIn: 'Please sign in to continue',
+    loadFailed: 'Failed to load organizations',
+    unexpected: 'Unexpected organizations response',
+    noSelection: 'The answer names no current organization.',
+    selectionNotAuthorized: 'The current organization is not in the authorized list.',
+    notFound: 'Organization data not found. Please contact support.',
+    pathUnverified: 'The organization hierarchy could not be verified.',
+    pathFailed: 'The organization path could not be loaded.',
+    treeFailed: 'The organization tree could not be loaded.',
+    switchFailed: 'Failed to switch organization',
+    switchNotConfirmed: 'Organization switch validation failed',
+    switchMismatch: 'The server confirmed a different organization from the one chosen.',
+  },
+  fr: {
+    signIn: 'Connectez-vous pour continuer',
+    loadFailed: 'Impossible de charger les organisations',
+    unexpected: 'La réponse reçue ne contient pas la liste des organisations',
+    noSelection: 'La réponse ne nomme aucune organisation active.',
+    selectionNotAuthorized: 'L’organisation active ne figure pas dans la liste autorisée.',
+    notFound: 'Données de l’organisation introuvables. Veuillez communiquer avec le soutien.',
+    pathUnverified: 'La hiérarchie de l’organisation n’a pas pu être vérifiée.',
+    pathFailed: 'Le chemin de l’organisation n’a pas pu être chargé.',
+    treeFailed: 'L’arborescence des organisations n’a pas pu être chargée.',
+    switchFailed: 'Impossible de changer d’organisation',
+    switchNotConfirmed: 'Le changement d’organisation n’a pas été confirmé',
+    switchMismatch: 'Le serveur a confirmé une organisation différente de celle choisie.',
+  },
+} as const satisfies Record<FailureLanguage, Record<string, string>>;
+
+const pageLanguage = (): FailureLanguage => failureLanguage(document.documentElement.lang);
+const problem = (name: keyof typeof PROBLEMS.en): string => PROBLEMS[pageLanguage()][name];
+const wordsFor = (error: unknown, name: keyof typeof PROBLEMS.en): string => userFailureText(error, problem(name), pageLanguage());
+
 interface OrganizationProviderProps {
   children: ReactNode;
 }
@@ -183,13 +222,13 @@ function OrganizationEpochProvider({ children, authLoaded, isSignedIn }: Organiz
         credentials: 'include',
       });
       if (canonical && !response.ok) {
-        throw new Error(`Failed to load canonical organization path: ${response.status}`);
+        throw await readApiFailure(response, problem('pathFailed'));
       }
       if (response.ok) {
         const result = (await response.json()) as HierarchyAnswer;
         if (canonical && (result.organizationAuthority !== CANONICAL_ORGANIZATION_AUTHORITY ||
           !Array.isArray(result.data))) {
-          throw new Error('Organization hierarchy response lacks canonical authority');
+          throw new ScreenFailure(problem('pathUnverified'));
         }
         setOrganizationPath(organizationsIn(result.data));
       }
@@ -233,22 +272,19 @@ function OrganizationEpochProvider({ children, authLoaded, isSignedIn }: Organiz
       clearTimeout(timeoutId);
 
       if (!response.ok) {
-        const errorText = await response.text();
-        void errorText;
-        
         // If 401, it means user session expired or not authenticated
         if (response.status === 401) {
           setIsLoading(false);
-          setError('Please sign in to continue');
+          setError(problem('signIn'));
           return;
         }
         
-        throw new Error(`Failed to load organizations: ${response.status}`);
+        throw await readApiFailure(response, problem('loadFailed'));
       }
 
       const data = (await response.json()) as OrganizationsAnswer;
       if (!Array.isArray(data.organizations) || !Array.isArray(data.memberships)) {
-        throw new Error('Unexpected organizations response');
+        throw new ScreenFailure(problem('unexpected'));
       }
       let organizations = organizationsIn(data.organizations);
       const memberships = data.memberships;
@@ -258,11 +294,11 @@ function OrganizationEpochProvider({ children, authLoaded, isSignedIn }: Organiz
       if (canonical) {
         const activeOrganizationId = data.activeOrganizationId;
         if (activeOrganizationId !== null && typeof activeOrganizationId !== 'string') {
-          throw new Error('Canonical organization response has no authoritative selection');
+          throw new ScreenFailure(problem('noSelection'));
         }
         const active = organizations.find((org) => org.id === activeOrganizationId);
         if (activeOrganizationId !== null && !active) {
-          throw new Error('Canonical organization selection is not in the authorized list');
+          throw new ScreenFailure(problem('selectionNotAuthorized'));
         }
         setUserOrganizations(organizations);
         setUserMemberships(memberships);
@@ -378,7 +414,7 @@ function OrganizationEpochProvider({ children, authLoaded, isSignedIn }: Organiz
       } else if (memberships.length > 0) {
         // The person has memberships but none of their organizations could be read (the organization records may not exist).
         // The screen says so; no organization is made up from a membership.
-        setError('Organization data not found. Please contact support.');
+        setError(problem('notFound'));
       }
     } catch (err) {
       // Don't show error if request was aborted (cleanup)
@@ -386,7 +422,7 @@ function OrganizationEpochProvider({ children, authLoaded, isSignedIn }: Organiz
         return;
       }
       
-      setError(err instanceof Error ? err.message : 'Failed to load organizations');
+      setError(wordsFor(err, 'loadFailed'));
     } finally {
       setIsLoading(false);
     }
@@ -401,19 +437,19 @@ function OrganizationEpochProvider({ children, authLoaded, isSignedIn }: Organiz
         credentials: 'include',
       });
       if (isCanonicalAuthority && !response.ok) {
-        throw new Error(`Failed to load canonical organization tree: ${response.status}`);
+        throw await readApiFailure(response, problem('treeFailed'));
       }
       if (response.ok) {
         const result = (await response.json()) as HierarchyAnswer;
         if (isCanonicalAuthority && (result.organizationAuthority !== CANONICAL_ORGANIZATION_AUTHORITY ||
           !Array.isArray(result.data))) {
-          throw new Error('Organization tree response lacks canonical authority');
+          throw new ScreenFailure(problem('pathUnverified'));
         }
         setOrganizationTree(organizationsIn(result.data));
       }
     } catch (err) {
       if (isCanonicalAuthority) {
-        setError(err instanceof Error ? err.message : 'Failed to load canonical organization tree');
+        setError(wordsFor(err, 'treeFailed'));
         return;
       }
       void err;
@@ -441,14 +477,13 @@ function OrganizationEpochProvider({ children, authLoaded, isSignedIn }: Organiz
       });
 
       if (!response.ok) {
-        const errorData: unknown = await response.json().catch(() => null);
-        throw new Error(apiErrorMessage(errorData, errorData === null ? 'Failed to switch organization' : 'Access denied'));
+        throw await readApiFailure(response, problem('switchFailed'));
       }
 
       const data = (await response.json()) as SwitchAnswer;
       
       if (!data.success) {
-        throw new Error('Organization switch validation failed');
+        throw new ScreenFailure(problem('switchNotConfirmed'));
       }
 
       const switched = normalizeOrganization(data.organization);
@@ -456,7 +491,7 @@ function OrganizationEpochProvider({ children, authLoaded, isSignedIn }: Organiz
       if (data.organizationAuthority === CANONICAL_ORGANIZATION_AUTHORITY) {
         const activeOrganizationId = data.activeOrganizationId;
         if (typeof activeOrganizationId !== 'string' || activeOrganizationId !== newOrganizationId || switched?.id !== newOrganizationId) {
-          throw new Error('Canonical organization switch returned a different selection');
+          throw new ScreenFailure(problem('switchMismatch'));
         }
         setOrganizationId(activeOrganizationId);
         setOrganization(switched);
@@ -490,7 +525,7 @@ function OrganizationEpochProvider({ children, authLoaded, isSignedIn }: Organiz
       // Reload the page to refresh all data with new organization context
       window.location.reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to switch organization');
+      setError(wordsFor(err, 'switchFailed'));
       setIsLoading(false);
     }
   }, [loadOrganizationPath]);

@@ -6,6 +6,7 @@
  */
 
 import { useLocale, useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { useState } from "react";
 import { recordedDay } from "@/lib/client/day";
 import { X, Download, ChevronLeft, ChevronRight } from "lucide-react";
@@ -71,6 +72,7 @@ export function ClauseCompareView({
   onNotesChange,
 }: ClauseCompareViewProps) {
   const tx = useTranslations('screens.clauseCompareView');
+  const code = useCodeLabel();
   const uiLocale = useLocale();
   const clauseTypeLabels: Record<string, string> = {
     wages: tx('wages'),
@@ -169,7 +171,7 @@ export function ClauseCompareView({
                 {analysis.differences.clauseTypes.length > 1 && (
                   <div>
                     <span className="font-medium">{tx('types')}</span>{" "}
-                    {analysis.differences.clauseTypes.join(", ")}
+                    {analysis.differences.clauseTypes.map((type) => code('clauseType', type)).join(", ")}
                   </div>
                 )}
                 {analysis.differences.sectors.length > 1 && (
@@ -209,7 +211,7 @@ export function ClauseCompareView({
             <CardTitle>{tx('comparisonNotes')}</CardTitle>
           </CardHeader>
           <CardContent>
-            <Textarea
+            <Textarea aria-label={tx('addNotesAboutThisComparison')}
               value={comparisonNotes || ""}
               onChange={(e) => onNotesChange(e.target.value)}
               placeholder={tx('addNotesAboutThisComparison')}
@@ -251,6 +253,7 @@ export function ClauseCompareView({
                 variant="ghost"
                 size="icon"
                 className="absolute right-2 top-2 h-6 w-6"
+                      aria-label={tx('removeClause', { name: clause.clauseTitle })}
                 onClick={() => onRemoveClause(clause.id)}
               >
                 <X className="h-4 w-4" />

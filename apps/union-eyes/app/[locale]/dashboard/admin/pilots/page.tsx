@@ -7,7 +7,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { envelopeRows, readApiError } from '@/lib/client/api-envelope';
+import { MayOpen } from "@/components/dashboard/dashboard-role";
+import { envelopeRows, failureLanguage, ScreenFailure, readApiFailure, userFailureText } from '@/lib/client/api-envelope';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
@@ -138,7 +139,7 @@ export default function AdminPilotApplicationsPage() {
     try {
       const response = await fetch('/api/pilot/apply', { cache: 'no-store' });
       if (!response.ok) {
-        throw new Error(tx('failedToLoadApplicationsStatus', { status: response.status }));
+        throw new ScreenFailure(tx('failedToLoadApplicationsStatus', { status: response.status }));
       }
       // The collection route is a CRUD list: { success, data: { data: rows, pagination } }. A body that is not that is an error, never an empty queue.
       const rows = (envelopeRows(await response.json()) as PilotApplicationRecord[]).sort((a, b) => {
@@ -152,7 +153,7 @@ export default function AdminPilotApplicationsPage() {
       }
     } catch (error) {
       setLoadFailed(true);
-      toast.error((error as Error).message || tx('failedToLoadPilotApplications'));
+      toast.error(userFailureText(error, tx('failedToLoadPilotApplications'), failureLanguage(locale)));
     } finally {
       setLoading(false);
     }
@@ -282,14 +283,14 @@ export default function AdminPilotApplicationsPage() {
         body: JSON.stringify(body),
       });
       if (!response.ok) {
-        throw new Error(await readApiError(response, tx('failedToUpdateStatusStatus', { status: response.status })));
+        throw await readApiFailure(response, tx('failedToUpdateStatusStatus', { status: response.status }));
       }
 
       setApplications((prev) => prev.map((app) => (app.id === id ? { ...app, ...body } : app)));
       setOperationalRefresh((value) => value + 1);
       toast.success(tx('pilotApplicationMovedToNextstatus', { nextStatus }));
     } catch (error) {
-      toast.error((error as Error).message || tx('unableToUpdateStatus'));
+      toast.error(userFailureText(error, tx('unableToUpdateStatus'), failureLanguage(locale)));
     } finally {
       setSavingStatusId(null);
     }
@@ -309,11 +310,11 @@ export default function AdminPilotApplicationsPage() {
     try {
       const response = await fetch(`/api/pilot/apply/${selected.id}/proposal`, { cache: 'no-store' });
       if (!response.ok) {
-        throw new Error(tx('unableToGenerateProposalStatus', { status: response.status }));
+        throw new ScreenFailure(tx('unableToGenerateProposalStatus', { status: response.status }));
       }
       const payload = (await response.json()) as { data?: { markdown?: string } };
       const markdown = payload.data?.markdown;
-      if (!markdown) throw new Error(tx('proposalPayloadWasEmpty'));
+      if (!markdown) throw new ScreenFailure(tx('proposalPayloadWasEmpty'));
       const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
       const href = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
@@ -325,7 +326,7 @@ export default function AdminPilotApplicationsPage() {
       URL.revokeObjectURL(href);
       toast.success(tx('proposalPackageDownloaded'));
     } catch (error) {
-      toast.error((error as Error).message || tx('unableToDownloadProposalPackage'));
+      toast.error(userFailureText(error, tx('unableToDownloadProposalPackage'), failureLanguage(locale)));
     }
   }
 
@@ -334,12 +335,12 @@ export default function AdminPilotApplicationsPage() {
     try {
       const response = await fetch(`/api/pilot/apply/${selected.id}/package-export`, { cache: 'no-store' });
       if (!response.ok) {
-        throw new Error(tx('unableToExportPilotPackage2', { status: response.status }));
+        throw new ScreenFailure(tx('unableToExportPilotPackage2', { status: response.status }));
       }
       const payload = (await response.json()) as { data?: { bundleMarkdown?: string; fileName?: string } };
       const markdown = payload.data?.bundleMarkdown;
       const fileName = payload.data?.fileName ?? 'pilot-package-export.md';
-      if (!markdown) throw new Error(tx('exportPayloadWasEmpty'));
+      if (!markdown) throw new ScreenFailure(tx('exportPayloadWasEmpty'));
 
       const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
       const href = URL.createObjectURL(blob);
@@ -352,7 +353,7 @@ export default function AdminPilotApplicationsPage() {
       URL.revokeObjectURL(href);
       toast.success(tx('pilotPackageExportDownloaded'));
     } catch (error) {
-      toast.error((error as Error).message || tx('unableToExportPilotPackage'));
+      toast.error(userFailureText(error, tx('unableToExportPilotPackage'), failureLanguage(locale)));
     }
   }
 
@@ -371,14 +372,14 @@ export default function AdminPilotApplicationsPage() {
       });
 
       if (!response.ok) {
-        throw new Error(await readApiError(response, tx('unableToUpdateCommercialState2', { status: response.status })));
+        throw await readApiFailure(response, tx('unableToUpdateCommercialState2', { status: response.status }));
       }
 
       await loadApplications();
       setOperationalRefresh((value) => value + 1);
       toast.success(tx('commercialStateMovedToNext', { next }));
     } catch (error) {
-      toast.error((error as Error).message || tx('unableToUpdateCommercialState'));
+      toast.error(userFailureText(error, tx('unableToUpdateCommercialState'), failureLanguage(locale)));
     } finally {
       setSavingCommercialId(null);
     }
@@ -409,7 +410,7 @@ export default function AdminPilotApplicationsPage() {
         <Card className="lg:col-span-5">
           <CardHeader className="space-y-3">
             <CardTitle>{tx('queue')}</CardTitle>
-            <Input
+            <Input aria-label={tx('searchOrganizationContactEmailStatus')}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={tx('searchOrganizationContactEmailStatus')}
@@ -694,7 +695,7 @@ export default function AdminPilotApplicationsPage() {
               <CardTitle>{tx('proposalDraftGenerator')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <Textarea
+              <Textarea aria-label={tx('selectAnApplicationToGenerateA')}
                 value={proposalDraft}
                 onChange={(event) => setProposalDraft(event.target.value)}
                 className="min-h-[260px] font-mono text-xs"
@@ -709,10 +710,12 @@ export default function AdminPilotApplicationsPage() {
                 >{tx('regenerateDraft')}</Button>
                 <Button variant="outline" onClick={downloadProposalPackage} disabled={!selected}>{tx('downloadPackage')}</Button>
                 <Button variant="outline" onClick={downloadPilotPackageExport} disabled={!selected}>{tx('exportPilotPackage')}</Button>
-                <Button
-                  variant="outline"
-                  onClick={() => window.location.assign(`/${locale}/dashboard/billing-admin`)}
-                >{tx('initiateConversionHandoff')}</Button>
+                <MayOpen page="/dashboard/billing-admin">
+                  <Button
+                    variant="outline"
+                    onClick={() => window.location.assign(`/${locale}/dashboard/billing-admin`)}
+                  >{tx('initiateConversionHandoff')}</Button>
+                </MayOpen>
               </div>
               <p className="text-xs text-muted-foreground">{tx('useThisDraftAsThePilot')}</p>
             </CardContent>

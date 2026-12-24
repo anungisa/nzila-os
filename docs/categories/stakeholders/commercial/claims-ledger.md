@@ -32,9 +32,9 @@
 | SEC-C07 | Argon2id password hashing (OWASP-hardened) | security-one-pager | **actual** | `packages/platform-auth` — Argon2id implementation | ✅ Verified |
 | SEC-C08 | Account lockout: 5 failed attempts → 15-minute lockout | security-one-pager | **actual** | `packages/platform-auth` lockout logic | ✅ Verified |
 | SEC-C09 | Azure OpenAI in US regions (East US / East US 2) — data not used to train public models | trust/page, security-one-pager | **actual** | Azure OpenAI `nzila-openai-eastus` + `nzila-openai-eastus2`; Microsoft's Azure OpenAI no-training commitment | ✅ Verified (relies on Microsoft contractual commitment) |
-| SEC-C10 | SOC 2 Type II — in progress / roadmap | trust/page, security-one-pager | **roadmap** | No current SOC 2 audit in progress | ⚠️ Updated to "Roadmap" — do not claim "in progress" without active engagement |
+| SEC-C10 | SOC 2 Type II — not done | trust/page, security-one-pager | **roadmap** | No SOC 2 audit has started | Say only "not done": no other status word, no percentage and no date |
 | SEC-C11 | Third-party penetration test — planned | trust/page | **roadmap** | No current pen test engagement | ⚠️ Updated to "Planned" — book before converting to "scheduled" claim |
-| SEC-C12 | Dependency audit + Trivy container scan in every CI/CD run | security-one-pager, trust/page | **actual** | `.github/workflows/` — supply-chain audit + Trivy steps | ✅ Verified |
+| SEC-C12 | CodeQL, secret scan and Trivy scan of third-party components on every pull request to main; Trivy scan of the Union Eyes image before it is published | legal/security page, trust-center | **actual once the workflows run on the released commit** | `.github/workflows/codeql.yml`, `secret-scan.yml`, `trivy.yml`, `ue-v2-staging-build.yml`; `tooling/contract-tests/ue-security-claims.test.ts` | On a private repository CodeQL needs a paid GitHub licence; without it, remove CodeQL from the claim |
 | SEC-C13 | PIPEDA / FIPPA compliance | security-one-pager | **honesty-note** | Legal analysis not formally documented | 🔲 Formal legal memo required before claiming "compliant" |
 
 ---

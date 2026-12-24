@@ -13,6 +13,7 @@ const policy = governedMatterPolicySchema.parse({
     human_rights_notice: { decisions: {} },
   },
 })
+const GRANT = '99999999-9999-4999-8999-999999999999'
 const base = {
   evidenceRef: null as string | null,
   actorRole: 'handler' as string | null,
@@ -66,8 +67,8 @@ describe('governed matter act admission', () => {
     expect(decide('board', 'executive_decided', 'adopted')).toMatchObject({ ok: false, refusal: 'PRECONDITION_FAILED' })
     expect(decide('national_executive', 'board_decided', 'adopted')).toMatchObject({ ok: false, refusal: 'PRECONDITION_FAILED' })
     expect(decide('national_executive', 'executive_decided', 'adopted')).toMatchObject({ ok: true, decision: { mandateKind: 'executive_office' } })
-    expect(decide('equity_grant_review', 'board_decided', 'grant_revoked', 'grant-1')).toMatchObject({ ok: true })
-    expect(decide('equity_grant_review', 'board_decided', 'adopted', 'grant-1')).toMatchObject({ ok: false, refusal: 'PRECONDITION_FAILED' })
+    expect(decide('equity_grant_review', 'board_decided', 'grant_revoked', GRANT)).toMatchObject({ ok: true })
+    expect(decide('equity_grant_review', 'board_decided', 'adopted', GRANT)).toMatchObject({ ok: false, refusal: 'PRECONDITION_FAILED' })
     expect(type.opening.safeParse({ responsibility: 'equity_grant_review', summary: 'Review', equityGrantRef: null }).success).toBe(false)
   })
 
@@ -216,5 +217,83 @@ describe('democratic governance matters', () => {
     const committee = { committee: 'Bylaws', terms: 'Review the bylaws', termEndsDay: '2026-01-31' }
     expect(admit('committee', [opened(committee)], 'member_appointed', { memberUserId: 'm-1' }, committee, null, { now: new Date('2026-02-01T12:00:00Z') }))
       .toMatchObject({ detail: /term has ended/ })
+  })
+})
+
+describe('a step that depends on a decision depends on how it was decided', () => {
+  const step = (type: string, acts: Array<[string, Record<string, unknown>]>, act: string, payload: Record<string, unknown> = {}, opening: Record<string, unknown> = {}) =>
+    admitAct({
+      ...base, type: MATTER_TYPES[type], act, payload, openingPayload: opening, evidenceRef: 'owned:evidence', decisionMandateId: 'm',
+      history: [opened(opening), ...acts.map(([name, body], i) => ({ act: name, revision: i + 2, payload: body }))],
+      policy: governedMatterPolicySchema.parse({ schema: 'ue.governed-matters.v1', types: { [type]: { decisions: Object.fromEntries(
+        Object.entries(MATTER_TYPES[type].acts).filter(([, d]) => d.decision).map(([name], i) => [name, { mandateKind: i % 2 ? 'governance_review' : 'executive_office', power: 'approve' }])) } } }),
+    })
+  const day = '2026-05-01'
+  const refused = (r: ReturnType<typeof step>, en: RegExp) => {
+    expect(r).toMatchObject({ ok: false, refusal: 'PRECONDITION_FAILED', detail: en })
+    expect((r as { detailFr: string }).detailFr).toMatch(/\p{L}/u)
+  }
+
+  it.each([
+    ['essential_services_agreement', 'national_review_decided', 'returned', 'endorsed', 'ratification_received', { receivedDay: day }, {}],
+    ['parent_referral', 'referred', 'not_referred', 'referred', 'receipt_recorded', { receivedDay: day }, {}],
+    ['parent_referral', 'referred', 'referred', 'not_referred', 'closed', {}, {}],
+    ['delegated_adjudication_exception', 'exception_decided', 'refused', 'approved', 'grant_recorded', { externalGrantRef: 'g-1', expiresDay: day }, {}],
+    ['delegated_adjudication_exception', 'exception_decided', 'approved', 'refused', 'closed', {}, {}],
+    ['governance_record', 'approved', 'rejected', 'approved', 'oath_taken', { officeHolderUserId: 'm-1', takenDay: day }, { recordKind: 'oath_of_office' }],
+    ['office_vacancy', 'vacancy_declared', 'not_vacant', 'declared', 'nomination_recorded', { nomineeUserId: 'n-1', nominatorRef: 'x' }, {}],
+  ] as const)('%s: after %s=%s the dependent step is refused, after %s it is recorded (%s)', (type, decision, unfavourable, favourable, act, payload, opening) => {
+    refused(step(type, [[decision, { outcome: unfavourable }]], act, payload, opening), /./)
+    expect(step(type, [[decision, { outcome: favourable }]], act, payload, opening)).toMatchObject({ ok: true })
+    // The newest decision answers, whichever way the earlier one went.
+    refused(step(type, [[decision, { outcome: favourable }], [decision, { outcome: unfavourable }]], act, payload, opening), /./)
+  })
+
+  it('an agreement takes effect only on a ratification received after its newest endorsement', () => {
+    const review = ['national_review_decided', { outcome: 'endorsed' }] as [string, Record<string, unknown>]
+    const receipt = ['ratification_received', { receivedDay: day }] as [string, Record<string, unknown>]
+    const effective = { agreementVersionRef: 'v-2', effectiveDay: day }
+    expect(step('essential_services_agreement', [review, receipt], 'version_effective', effective)).toMatchObject({ ok: true })
+    refused(step('essential_services_agreement', [review, receipt, review], 'version_effective', effective), /no ratification receipt/)
+  })
+
+  it('a dispute goes from the executive to the board and then to convention, one open appeal at a time, and closes only when none waits', () => {
+    const decided = ['decided', { outcome: 'claimant' }] as [string, Record<string, unknown>]
+    const appeal = (forum: string) => ['appealed', { forum, grounds: 'Boundary misread' }] as [string, Record<string, unknown>]
+    const heard = (forum: string) => ['appeal_decided', { forum, outcome: 'upheld', reasons: 'Reviewed' }] as [string, Record<string, unknown>]
+    const to = (acts: Array<[string, Record<string, unknown>]>, next: [string, Record<string, unknown>]) => step('jurisdiction_dispute', acts, next[0], next[1])
+    refused(to([decided], appeal('convention')), /board hears an appeal before convention/)
+    expect(to([decided], appeal('board'))).toMatchObject({ ok: true })
+    refused(to([decided, appeal('board')], appeal('board')), /still waiting/)
+    refused(to([decided, appeal('board')], heard('convention')), /forum the appeal was made to/)
+    refused(to([decided, appeal('board')], ['closed', { finalDisposition: 'Done early' }]), /still waiting/)
+    expect(to([decided, appeal('board')], heard('board'))).toMatchObject({ ok: true })
+    refused(to([decided, appeal('board'), heard('board')], appeal('board')), /goes to convention/)
+    refused(to([decided, appeal('board'), heard('board')], ['decided', { outcome: 'respondent', reasons: 'Second thoughts' }]), /already decided/)
+    expect(to([decided, appeal('board'), heard('board')], appeal('convention'))).toMatchObject({ ok: true })
+    const final = [decided, appeal('board'), heard('board'), appeal('convention'), heard('convention')]
+    refused(to(final, appeal('convention')), /final/)
+    refused(to(final, heard('convention')), /no appeal is waiting/)
+    expect(to(final, ['closed', { finalDisposition: 'Convention upheld the decision' }])).toMatchObject({ ok: true })
+  })
+
+  it('those who decided a dispute may not be adopted to hear its appeal', () => {
+    const same = { mandateKind: 'executive_office', power: 'approve' }
+    const adopt = (appeal: Record<string, string>) => governedMatterPolicySchema.safeParse({ schema: 'ue.governed-matters.v1', types: { jurisdiction_dispute: { decisions: { decided: same, appeal_decided: appeal } } } }).success
+    expect(adopt(same)).toBe(false)
+    expect(adopt({ mandateKind: 'governance_review', power: 'approve' })).toBe(true)
+  })
+
+  it('internal discipline takes one appeal at a time and does not close over a waiting one', () => {
+    const history: Array<[string, Record<string, unknown>]> = [['hearing_held', { summary: 'Held' }], ['decided', { outcome: 'reprimand' }], ['appealed', { grounds: 'Too severe' }]]
+    refused(step('internal_discipline', history, 'closed', { finalDisposition: 'Closed early' }), /still waiting/)
+    expect(step('internal_discipline', history.slice(0, 2), 'appeal_decided', { outcome: 'upheld', reasons: 'No appeal' })).toMatchObject({ ok: false, refusal: 'OUT_OF_SEQUENCE' })
+    expect(step('internal_discipline', [...history, ['appeal_decided', { outcome: 'upheld' }]], 'closed', { finalDisposition: 'Reprimand stands' })).toMatchObject({ ok: true })
+  })
+
+  it('an election names a recognized time zone', () => {
+    const election = (timeZone: string) => MATTER_TYPES.election_conduct.opening.safeParse({ office: 'President', method: 'paper', timeZone, windowOpensAt: '2026-10-01T13:00:00.000Z', windowClosesAt: '2026-10-03T21:00:00.000Z' }).success
+    expect(election('America/St_Johns')).toBe(true)
+    expect(election('Eastern time')).toBe(false)
   })
 })

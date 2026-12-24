@@ -9,7 +9,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { apiErrorMessageFor, isRecord } from '@/lib/client/api-envelope';
+import { apiFailureFrom, isRecord } from '@/lib/client/api-envelope';
 import { invitationCopy, invitationLocale, frenchInvitationErrors, type InvitationLocale } from './invitation-copy';
 import { useHydrated } from '@/lib/client/use-hydrated';
 
@@ -57,7 +57,7 @@ export default function InviteAcceptPage() {
       });
       const data: unknown = await res.json();
       if (!res.ok) {
-        const message = apiErrorMessageFor(res.status, data, t.failed);
+        const { message } = apiFailureFrom(res.status, data, t.failed);
         setError(locale === 'fr-CA' ? frenchInvitationErrors[message] ?? t.failed : message);
         return;
       }

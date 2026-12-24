@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { logger } from "@/lib/logger";
-import { isRecord, readApiError } from "@/lib/client/api-envelope";
+import { isRecord, ScreenFailure, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 import {
   Settings,
   Shield,
@@ -173,11 +173,11 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ settings: changed }),
       });
-      if (!res.ok) throw new Error(await readApiError(res, `Request failed with status ${res.status}`));
+      if (!res.ok) throw await readApiFailure(res);
       const json: unknown = await res.json();
       const data = isRecord(json) && isRecord(json.data) ? json.data : null;
       if (data === null || data.updated !== true) {
-        throw new Error(tx('theServerDidNotConfirm'));
+        throw new ScreenFailure(tx('theServerDidNotConfirm'));
       }
       setBaseline(current);
       setHasChanges(false);
@@ -186,7 +186,7 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
     } catch (failure) {
       logger.error('Failed to save the platform settings', failure);
       // The changes stay on the screen and the bar stays up: nothing was saved.
-      setSaveError(failure instanceof Error && failure.message ? failure.message : tx('theSettingsWereNotSaved'));
+      setSaveError(userFailureText(failure, tx('theSettingsWereNotSaved'), isFrench ? 'fr' : 'en'));
     } finally {
       setSaving(false);
     }

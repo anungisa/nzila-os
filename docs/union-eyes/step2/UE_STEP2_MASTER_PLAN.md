@@ -66,7 +66,7 @@ Lane A owns S2.01–S2.03. Lane B owns S2.04–S2.06. Lane C owns S2.07. One int
 
 ## Risks that stop the programme
 
-The serving revision is `CONFLICTED_HISTORICAL`. The 23 November operator binding and the remaining-work note say `cccfc8c311a1017f80241bf089c00ef0c6828751` is serving and that apply was not launched. The 24 November document-family file names `6a60c95c9de17e9343e0414bb51766afbc190054` without a revision, a traffic weight or a command transcript. S2.00 did not inspect Azure. S2.02-PREIMAGE is the stop condition.
+The filed preimage of 2026-11-28 names the serving revision, `nzila-ue-v2-staging-app--rel6a60c95c9d`, and its image, `sha256:2bf18216fda45d71395b6396ec65b3974745f5446696d378f6ea6d37fe2e67ef`, built from `6a60c95c9de17e9343e0414bb51766afbc190054`. `S2.02_PREIMAGE_COMPLETE = NO`, because the bootstrap-v2 installer receipt was not read (blocker B1). Closing it needs one founder-authorized Plane B session. It is the stop condition for the rehearsal and for any apply. The two November receipts that disagreed are historical; see the deployment plan.
 
 The four legacy installer cases are `APPLICABLE_UNTIL_DISPROVEN`. They are not passes. A current bootstrap does not stand in for an older database. The owner remains `team-union-eyes-engineering@nzila.ai`.
 

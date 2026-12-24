@@ -135,7 +135,7 @@ export function honestyForNavigationItem(
 }
 
 export type RoleHomeHubCue = {
-  /** False for member, who has no orientation hub. */
+  /** True for staff only: the hub shows no other experience anything of its own. */
   show: boolean;
   message: string;
   linkLabel: string;
@@ -146,9 +146,9 @@ export type RoleHomeHubCue = {
 
 /** Explicit link copy. Callers must render an anchor, not a redirect. */
 export function roleHomeHubCue(homes: DualNavHomes, translate: (text: string) => string = text => text): RoleHomeHubCue {
-  // Never advertise a hub link the experience's own allow-list would bounce; members start at their own Home.
+  // The hub gathers a representative's work. It shows governance and administration readers no figure and executives are refused it, so only staff are sent there.
   const show = !homes.roleHomeIsOrientationHub
-    && homes.experience !== 'member'
+    && homes.experience === 'staff'
     && canAccessDashboardPath(WORKSPACE_ORIENTATION_HUB_PATH, homes.experience, false);
   return {
     show,

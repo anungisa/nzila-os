@@ -16,6 +16,9 @@ import { getTranslations } from 'next-intl/server';
 import { requireUser, hasMinRole } from '@/lib/api-auth-guard';
 import { Button } from '@/components/ui/button';
 import { CapabilityUnavailable } from '@/components/system/capability-unavailable';
+import { titled } from '@/lib/page-title';
+
+export const generateMetadata = titled('negotiation');
 
 interface PageProps {
   params: Promise<{ locale: string; id: string }>;

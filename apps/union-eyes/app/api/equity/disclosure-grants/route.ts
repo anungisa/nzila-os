@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import { withApi, ApiError, zUUID } from '@/lib/api/framework';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
@@ -10,6 +10,16 @@ export const dynamic = 'force-dynamic';
 const PURPOSE = 'equity_aggregate_monitoring';
 const createSchema = z.object({ granteeUserId: z.string().trim().min(1).max(255), expiresAt: z.string().datetime(), aggregateOnly: z.literal(true), minimumCellSize: z.number().int().min(10).max(100).default(10) }).strict();
 const revokeSchema = z.object({ grantId: zUUID }).strict();
+
+/** The grants of this organization, so that whoever answers for them can see and end them. The same mandate reads them that makes and revokes them. */
+export const GET = withApi({ auth: { required: true, minRole: 'admin' }, requireOrg: true, openapi: { tags: ['Equity'], summary: 'List the equity disclosure grants of the organization' } }, async ({ organizationId, userId }) => {
+  if (!organizationId || !userId) throw ApiError.forbidden('Organization context required');
+  return withRLSContext({ organizationId }, async (tx) => {
+    await requireEquityDisclosureGrantAuthority(tx, { organizationId, userId });
+    const grants = await tx.select().from(equityDisclosureGrants).where(and(eq(equityDisclosureGrants.organizationId, organizationId), eq(equityDisclosureGrants.purpose, PURPOSE))).orderBy(desc(equityDisclosureGrants.createdAt)).limit(200);
+    return { grants: grants.map(({ id, granteeUserId, minimumCellSize, grantedBy, expiresAt, revokedAt, createdAt }) => ({ id, granteeUserId, minimumCellSize, grantedBy, expiresAt, revokedAt, createdAt })) };
+  });
+});
 
 export const POST = withApi({ auth: { required: true, minRole: 'admin' }, requireOrg: true, body: createSchema, openapi: { tags: ['Equity'], summary: 'Grant time-bounded aggregate-only equity disclosure authority' } }, async ({ organizationId, userId, body }) => {
   if (!organizationId || !userId) throw ApiError.forbidden('Organization context required');

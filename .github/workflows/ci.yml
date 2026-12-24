@@ -186,6 +186,11 @@ jobs:
           UE_0108_MIGRATION_TEST_URL: postgresql://postgres:postgres@localhost:5432/test_db
           AUTH_SECRET: ci_test_placeholder_secret_32chars_xxxx
 
+      # Measures app, lib and db. It fails when a total falls below apps/union-eyes/coverage-baseline.json, and while no total is recorded there.
+      - name: Compare Union Eyes coverage with the committed baseline
+        if: ${{ !cancelled() && matrix.lane == 'union-eyes' }}
+        run: node tooling/ci/ue-coverage-baseline.mjs
+
       - name: Union Eyes frontend and storage authority censuses
         if: matrix.lane == 'union-eyes'
         working-directory: apps/union-eyes

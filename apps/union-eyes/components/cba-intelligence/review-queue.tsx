@@ -1,10 +1,10 @@
 "use client";
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ReviewQueueItem, getReviewQueueCounts } from "@/lib/services/cba-intelligence/review-service";
-import { ApiShapeError, apiErrorMessageFor, envelopeData, failureText, readApiError } from "@/lib/client/api-envelope";
+import { ApiShapeError, envelopeData, apiFailureFrom, failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 import { useOperationalHealth } from "./use-operational-health";
 import {
   Card,
@@ -33,6 +33,7 @@ import {
   XCircle,
   RotateCcw,
 } from "lucide-react";
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -65,6 +66,8 @@ function confidenceBadge(c: number | null | undefined) {
 
 export function ReviewQueue() {
   const tx = useTranslations('screens.reviewQueue');
+  const code = useCodeLabel();
+  const locale = useLocale();
   const targetTypes = [
     { key: "finding", label: tx('findings') },
     { key: "agreement", label: tx('agreements') },
@@ -91,7 +94,7 @@ export function ReviewQueue() {
     queryFn: async () => {
       const response = await fetch("/api/cba-intelligence/review?counts=true");
       const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(apiErrorMessageFor(response.status, body, tx('failedToLoadTheReview')));
+      if (!response.ok) throw apiFailureFrom(response.status, body, tx('failedToLoadTheReview'));
       const queueCounts: QueueCounts = envelopeData(body) as unknown as QueueCounts;
       return queueCounts;
     },
@@ -109,7 +112,7 @@ export function ReviewQueue() {
     queryFn: async () => {
       const response = await fetch(`/api/cba-intelligence/review?${queryParams}`);
       const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(apiErrorMessageFor(response.status, body, tx('failedToLoadReviewQueue')));
+      if (!response.ok) throw apiFailureFrom(response.status, body, tx('failedToLoadReviewQueue'));
       const queue: ReviewQueuePage = envelopeData(body) as unknown as ReviewQueuePage;
       if (!Array.isArray(queue.items)) throw new ApiShapeError("no review queue");
       return queue;
@@ -132,7 +135,7 @@ export function ReviewQueue() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      if (!response.ok) throw new Error(await readApiError(response, tx('failedToSubmitTheReview')));
+      if (!response.ok) throw await readApiFailure(response, tx('failedToSubmitTheReview'));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["cba-intel-review-queue"] });
@@ -221,7 +224,7 @@ export function ReviewQueue() {
                     ) : error ? (
                       <TableRow>
                         <TableCell colSpan={4} role="alert" className="text-center py-8 text-red-500">
-                          {failureText(error, tx('failedToLoadReviewQueue'))}
+                          {userFailureText(error, tx('failedToLoadReviewQueue'), failureLanguage(locale))}
                         </TableCell>
                       </TableRow>
                     ) : items.length === 0 ? (
@@ -235,7 +238,7 @@ export function ReviewQueue() {
                             <div>
                               {item.clauseFamily && (
                                 <Badge variant="outline" className="text-xs mb-1">
-                                  {item.clauseFamily.replace(/_/g, " ")}
+                                  {code('clauseFamily', item.clauseFamily)}
                                 </Badge>
                               )}
                               {item.title && (
@@ -279,12 +282,12 @@ export function ReviewQueue() {
                                     </Button>
                                   ))}
                                 </div>
-                                <Input
+                                <Input aria-label={tx('reasonRequired')}
                                   placeholder={tx('reasonRequired')}
                                   value={reason}
                                   onChange={(e) => setReason(e.target.value)}
                                 />
-                                <Textarea
+                                <Textarea aria-label={tx('commentOptional')}
                                   placeholder={tx('commentOptional')}
                                   value={comment}
                                   onChange={(e) => setComment(e.target.value)}
@@ -300,7 +303,7 @@ export function ReviewQueue() {
                                 </div>
                                 {submitMutation.error && (
                                   <div role="alert" className="text-sm text-red-500">
-                                    {failureText(submitMutation.error, tx('failedToSubmitTheReview'))}
+                                    {userFailureText(submitMutation.error, tx('failedToSubmitTheReview'), failureLanguage(locale))}
                                   </div>
                                 )}
                               </div>

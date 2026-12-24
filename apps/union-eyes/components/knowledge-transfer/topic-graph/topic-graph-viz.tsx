@@ -18,6 +18,7 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { failureLanguage, userFailureText } from '@/lib/client/api-envelope';
 
 export interface TopicNode {
   id: string;
@@ -471,13 +472,13 @@ export function TopicGraphContainer({
         const payload = await res.json() as { data: TopicGraph };
         setGraph(payload.data);
       } catch (e) {
-        setError(e instanceof Error ? e.message : tScreen('unknownError'));
+        setError(userFailureText(e, tScreen('unknownError'), failureLanguage(uiLocale)));
       } finally {
         setLoading(false);
       }
     }
     void load();
-  }, [initialGraph]);
+  }, [initialGraph, uiLocale]);
 
   const categories = useMemo(
     () => [...new Set(graph?.nodes.map((n) => n.category) ?? [])],

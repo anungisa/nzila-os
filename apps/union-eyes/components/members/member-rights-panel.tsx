@@ -6,9 +6,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocale } from 'next-intl'
 import { z } from 'zod'
-import { failureText } from '@/lib/client/api-envelope'
+import { userFailureText } from '@/lib/client/api-envelope'
 import { membershipRead } from '@/lib/membership/lifecycle/client'
 import { MEMBER_RIGHTS } from '@/lib/membership/lifecycle/rights-policy'
+import { rightsReason } from '@/lib/membership/lifecycle/rights-words'
 
 const view = z.object({
   memberId: z.string().uuid(),
@@ -50,10 +51,10 @@ export function MemberRightsPanel({ memberId }: { memberId: string }) {
         if (!controller.signal.aborted) setData(parsed)
       })
       .catch((problem) => {
-        if (!controller.signal.aborted) setError(failureText(problem, t('The rights determination could not be read.', 'La détermination des droits n’a pas pu être lue.')))
+        if (!controller.signal.aborted) setError(userFailureText(problem, t('The rights determination could not be read.', 'La détermination des droits n’a pas pu être lue.'), fr ? 'fr' : 'en'))
       })
     return () => controller.abort()
-  }, [memberId, t])
+  }, [memberId, t, fr])
   return (
     <section aria-labelledby="member-rights-heading" className="space-y-2 rounded border p-4">
       <h2 id="member-rights-heading" className="text-lg font-semibold">{t('Rights determination', 'Détermination des droits')}</h2>
@@ -67,7 +68,7 @@ export function MemberRightsPanel({ memberId }: { memberId: string }) {
             {data.determinations.map((d) => (
               <div key={d.right}>
                 <dt className="font-medium">{t(...RIGHT_LABEL[d.right])}</dt>
-                <dd>{t(...OUTCOME_LABEL[d.outcome])}{d.reasons.length > 0 && <span className="block text-xs text-muted-foreground">{d.reasons.join(', ')}</span>}</dd>
+                <dd>{t(...OUTCOME_LABEL[d.outcome])}{d.reasons.map((reason) => <span key={reason} className="block text-xs text-muted-foreground">{rightsReason(reason, fr)}</span>)}</dd>
               </div>
             ))}
           </dl>

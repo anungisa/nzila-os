@@ -205,7 +205,7 @@ jobs:
       - name: ACR login
         run: az acr login --name "${ACR_NAME}"
 
-      - name: Build & push frontend (proof tags only)
+      - name: Build frontend (proof tags only)
         run: |
           set -euo pipefail
           PROOF="${{ steps.source.outputs.proof_tag }}"
@@ -234,6 +234,26 @@ jobs:
             -t nzilacanadaacr.azurecr.io/nzila-os-union-eyes:${PROOF} \
             -t nzilacanadaacr.azurecr.io/nzila-os-union-eyes:${SHA} \
             .
+
+      - name: Scan frontend image before publication (blocks on CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db,public.ecr.aws/aquasecurity/trivy-db
+          TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db,public.ecr.aws/aquasecurity/trivy-java-db
+        with:
+          image-ref: nzilacanadaacr.azurecr.io/nzila-os-union-eyes:${{ steps.source.outputs.sha }}
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          vuln-type: os,library
+          severity: CRITICAL
+
+      - name: Push frontend (proof tags only)
+        run: |
+          set -euo pipefail
+          PROOF="${{ steps.source.outputs.proof_tag }}"
+          SHA="${{ steps.source.outputs.sha }}"
           docker push nzilacanadaacr.azurecr.io/nzila-os-union-eyes:${PROOF}
           docker push nzilacanadaacr.azurecr.io/nzila-os-union-eyes:${SHA}
 
@@ -244,7 +264,7 @@ jobs:
           docker system prune --force || true
           df -h /
 
-      - name: Build & push backend (proof tags only)
+      - name: Build backend (proof tags only)
         run: |
           set -euo pipefail
           PROOF="${{ steps.source.outputs.proof_tag }}"
@@ -254,6 +274,26 @@ jobs:
             -t nzilacanadaacr.azurecr.io/nzila-os-union-eyes-backend:${PROOF} \
             -t nzilacanadaacr.azurecr.io/nzila-os-union-eyes-backend:${SHA} \
             apps/union-eyes/backend
+
+      - name: Scan backend image before publication (blocks on CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db,public.ecr.aws/aquasecurity/trivy-db
+          TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db,public.ecr.aws/aquasecurity/trivy-java-db
+        with:
+          image-ref: nzilacanadaacr.azurecr.io/nzila-os-union-eyes-backend:${{ steps.source.outputs.sha }}
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          vuln-type: os,library
+          severity: CRITICAL
+
+      - name: Push backend (proof tags only)
+        run: |
+          set -euo pipefail
+          PROOF="${{ steps.source.outputs.proof_tag }}"
+          SHA="${{ steps.source.outputs.sha }}"
           docker push nzilacanadaacr.azurecr.io/nzila-os-union-eyes-backend:${PROOF}
           docker push nzilacanadaacr.azurecr.io/nzila-os-union-eyes-backend:${SHA}
 

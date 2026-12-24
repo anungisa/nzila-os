@@ -1,5 +1,14 @@
 # UnionEyes — Backup / Restore Validation (B5)
 
+> **Status note (2026-12-24).** This page is a dated record. Its verdicts are not the current position of Union Eyes. The gate
+> `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO`: see [the programme page](../../../../docs/union-eyes/README.md). Do not quote a GO, READY or production
+> verdict from this page as current.
+
+
+> **What this record shows (note of 2026-12-24).** The drills proved that a server can be provisioned from a backup. They did not read or
+> reconcile the restored data, and they did not measure a recovery time or a recovery point. `apps/union-eyes/maturity.json` holds
+> `backup_restore` as partial for that reason.
+
 ## B5A — Backup verification (configured)
 
 Live `az postgres flexible-server show` against
@@ -51,7 +60,7 @@ Gaps:
 - DR-region (canadaeast) cold-restore configuration is documented in
   `production.yml` but not enumerated as a live resource.
 
-## B5B — Restore rehearsal (**validated** `2026-05-17`)
+## B5B — Restore provisioning drill (`2026-05-17`)
 
 ### Drill evidence
 

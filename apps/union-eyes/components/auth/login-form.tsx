@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { signInWithEntra } from '@nzila/platform-auth/entra/client';
 import { defaultLocale, locales } from '@/i18n/config';
 import { organizationChoicesResponse, organizationSwitchResponse } from '@/lib/client/organization-selection-response';
-import { getJson, localeOfPath, postJson, NETWORK_MESSAGE, UNEXPECTED_MESSAGE } from './auth-client';
+import { getJson, localeOfPath, postJson, NETWORK_MESSAGE, UNEXPECTED_MESSAGE, untranslatedRefusal, type AuthRefusal } from './auth-client';
 
 type Mode = 'password' | 'magic-link' | 'sso';
 
@@ -113,15 +113,15 @@ export function LoginForm({ postLoginPath: configuredPostLoginPath }: LoginFormP
   const [organizations, setOrganizations] = useState<OrganizationChoice[] | null>(null);
   const [organizationId, setOrganizationId] = useState('');
 
-  const localizeMessage = useCallback((message: string) =>
+  const localizeMessage = useCallback(({ message, ...refusal }: AuthRefusal) =>
     message === NETWORK_MESSAGE ? t('networkError') : message === UNEXPECTED_MESSAGE ? t('unexpectedError') :
       message === 'Invalid code' ? t('invalidCode') :
         message === 'Organization authority denied' ? t('organizationAccessChanged') :
-          SERVER_REFUSALS[message] ? t(SERVER_REFUSALS[message]) : message, [t]);
+          SERVER_REFUSALS[message] ? t(SERVER_REFUSALS[message]) : untranslatedRefusal({ message, ...refusal }, locale), [t, locale]);
 
   async function bindOrganization(id: string) {
     const answer = await postJson('/api/organizations/switch', { organizationId: id }, t('organizationSelectionFailed'));
-    if (!answer.ok) { setError(localizeMessage(answer.message)); return; }
+    if (!answer.ok) { setError(localizeMessage(answer)); return; }
     const selected = organizationSwitchResponse.safeParse(answer.data);
     if (!selected.success || selected.data.activeOrganizationId !== id ||
         selected.data.organization.id !== id) { setError(t('unexpectedError')); return; }
@@ -132,7 +132,7 @@ export function LoginForm({ postLoginPath: configuredPostLoginPath }: LoginFormP
     setAuthenticationComplete(true); setMfaChallengeToken(null); setMfaCode(''); setInfo(null);
     setOrganizations(null); setOrganizationId('');
     const answer = await getJson('/api/users/me/organizations', t('organizationLookupFailed'));
-    if (!answer.ok) { setError(localizeMessage(answer.message)); return; }
+    if (!answer.ok) { setError(localizeMessage(answer)); return; }
     const choices = offeredOrganizations(answer.data);
     if (!choices) { setError(t('unexpectedError')); return; }
     if (typeof answer.data.activeOrganizationId === 'string') { router.push(postLoginPath); return; }
@@ -167,7 +167,7 @@ export function LoginForm({ postLoginPath: configuredPostLoginPath }: LoginFormP
     if (available === null) {
       // The standard options stay on offer, and the person is told they are not the result of a check for this address.
       setMethods(DEFAULT_METHODS);
-      setMethodsNote(t('methodsFallback', { reason: answer.ok ? t('unexpectedError') : localizeMessage(answer.message) }));
+      setMethodsNote(t('methodsFallback', { reason: answer.ok ? t('unexpectedError') : localizeMessage(answer) }));
       return;
     }
     setMethodsNote(null);
@@ -189,7 +189,7 @@ export function LoginForm({ postLoginPath: configuredPostLoginPath }: LoginFormP
     try {
       const answer = await postJson('/api/auth/login', { email, password }, t('loginFailed'));
       if (!answer.ok) {
-        setError(localizeMessage(answer.message));
+        setError(localizeMessage(answer));
         return;
       }
       const { data } = answer;
@@ -226,7 +226,7 @@ export function LoginForm({ postLoginPath: configuredPostLoginPath }: LoginFormP
         : { challengeToken: mfaChallengeToken, code: mfaCode.trim() };
       const answer = await postJson('/api/auth/mfa/challenge', body, t('verificationFailed'));
       if (!answer.ok) {
-        setError(localizeMessage(answer.message));
+        setError(localizeMessage(answer));
         return;
       }
       if (answer.data.ok !== true) {
@@ -247,7 +247,7 @@ export function LoginForm({ postLoginPath: configuredPostLoginPath }: LoginFormP
     try {
       const answer = await postJson('/api/auth/magic-link/request', { email }, t('linkFailed'), locale);
       if (!answer.ok) {
-        setError(localizeMessage(answer.message));
+        setError(localizeMessage(answer));
         return;
       }
       const { data } = answer;

@@ -5,9 +5,9 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('next-intl', () => ({
+vi.mock('next-intl', async () => ({
   useLocale: () => 'en-CA',
-  useTranslations: () => (key: string, values?: Record<string, unknown>) => (values ? `${key} ${JSON.stringify(values)}` : key),
+  useTranslations: (await import('@/tests/support/catalog-next-intl')).withCodeLabels(() => (key: string, values?: Record<string, unknown>) => (values ? `${key} ${JSON.stringify(values)}` : key)),
 }));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
 vi.mock('@/components/mobile/MobileHeader', () => {
@@ -94,12 +94,12 @@ describe('MobileMembersPage: what it reads and shows', () => {
     expect(ada).toHaveAttribute('href', '/en-CA/dashboard/members/m-1');
     expect(within(ada).getByText('ada@union.example')).toBeInTheDocument();
     expect(within(ada).getByText('AL')).toBeInTheDocument();
-    expect(within(ada).getByText('active')).toBeInTheDocument();
+    expect(within(ada).getByText('Active')).toBeInTheDocument();
 
     const grace = screen.getByText('Grace Hopper').closest('a') as HTMLElement;
     expect(grace).toHaveAttribute('href', '/en-CA/dashboard/members/m-2');
-    expect(within(grace).getByText('chief steward')).toBeInTheDocument();
-    expect(within(grace).getByText('inactive')).toBeInTheDocument();
+    expect(within(grace).getByText('Chief steward')).toBeInTheDocument();
+    expect(within(grace).getByText('Inactive')).toBeInTheDocument();
     expect(screen.queryByText('noResultsEmpty')).toBeNull();
   });
 

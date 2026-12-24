@@ -127,6 +127,74 @@ jobs:
       - name: Typecheck the financial service
         run: pnpm --filter financial-service typecheck
 
+  heavy:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.repository_checks_only }}
+    name: UE Heavy Test Lane
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # The two migration proofs create and drop their own databases in this disposable server.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: synthetic-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0 # source contracts read ancestor commits
+          persist-credentials: false
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Confirm exact feature-branch SHA
+        env:
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+
+      - name: Every heavy test file has a lane
+        run: node --no-warnings tooling/ci/ue-heavy-lanes.mjs
+
+      - name: Pull the pinned PostgreSQL image of the native fixtures
+        run: docker pull pgvector/pgvector:0.8.1-pg16@sha256:33198da2828a14c30348d2ccb4750833d5ed9a44c88d840a0e523d7417120337
+
+      # The native proofs skip themselves unless their switch is set. Each one starts its own container.
+      - name: Run every heavy test file that no other workflow runs
+        working-directory: apps/union-eyes
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+          AUTH_NATIVE_PROOF: '1'
+          UE_V2_NATIVE_MANIFEST: '1'
+          UE_V2_NATIVE_FRAMEWORK: '1'
+          UE_PROOF_RECOVERY_NATIVE: '1'
+          P3_2_MIGRATION_TEST_URL: postgresql://postgres:synthetic-only@127.0.0.1:5432/postgres
+          UE_0108_MIGRATION_TEST_URL: postgresql://postgres:synthetic-only@127.0.0.1:5432/postgres
+        run: |
+          set -euo pipefail
+          node --no-warnings ../../tooling/ci/ue-heavy-lanes.mjs --files > "$RUNNER_TEMP/ue-heavy-files.txt"
+          test -s "$RUNNER_TEMP/ue-heavy-files.txt"
+          mapfile -t files < "$RUNNER_TEMP/ue-heavy-files.txt"
+          pnpm exec vitest run --config vitest.heavy.config.ts "${files[@]}" --maxWorkers=1 \
+            --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/ue-heavy-results.json"
+
+      - name: Every file ran, and nothing skipped without a reviewed reason
+        if: always()
+        run: node --no-warnings tooling/ci/ue-heavy-lanes.mjs --results "$RUNNER_TEMP/ue-heavy-results.json"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ue-heavy-lane-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/ue-heavy-results.json
+          if-no-files-found: warn
+          retention-days: 30
+
   contracts:
     if: ${{ github.event_name != 'workflow_dispatch' || !inputs.repository_checks_only }}
     name: UE Whole Contract Test Suite

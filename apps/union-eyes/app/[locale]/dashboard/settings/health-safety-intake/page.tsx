@@ -5,6 +5,9 @@ import {requireOperationalAdministrator} from '@/lib/operations/control-authorit
 import {OperationalControlError} from '@/lib/operations/control-contract'
 import {IntakeFollowupQueue} from '@/components/health-safety/IntakeFollowupQueue'
 import {withCanonicalApiContext} from '@/lib/auth/canonical-context'
+import { titled } from '@/lib/page-title'
+
+export const generateMetadata = titled('healthSafetyIntake')
 export const dynamic='force-dynamic'
 export default async function HealthSafetyIntakePage(){
  return withCanonicalApiContext(async()=>{

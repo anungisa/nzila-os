@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { CapabilityUnavailable } from '@/components/system/capability-unavailable';
 import { logger } from '@/lib/logger';
-import { ApiShapeError, envelopeData, readApiError } from '@/lib/client/api-envelope';
+import { ApiShapeError, envelopeData, failureLanguage, readApiFailure, failureDetail } from '@/lib/client/api-envelope';
 import { asRecord, optionalString, requiredString } from '@/lib/client/row-fields';
 
 const COPY = {
@@ -93,14 +93,14 @@ function connectionFrom(value: unknown): Connection {
 
 async function readConnections(): Promise<Connection[]> {
   const response = await fetch('/api/calendar-sync/connections');
-  if (!response.ok) throw new Error(await readApiError(response, ''));
+  if (!response.ok) throw await readApiFailure(response);
   const connections = envelopeData(await response.json()).connections;
   if (!Array.isArray(connections)) throw new ApiShapeError('no connections');
   return connections.map(connectionFrom);
 }
 
-/** The server's own message when it gave one, else null (the caller words the failure in the reader's language). */
-const serverMessage = (err: unknown) => (err instanceof Error && !(err instanceof ApiShapeError) && err.message ? err.message : null);
+/** What the refusal says in the reader's language, else null (the caller words the failure). */
+const serverMessage = (err: unknown, locale: string) => failureDetail(err, failureLanguage(locale));
 
 interface CalendarSyncManagerProps {
   open: boolean;
@@ -124,22 +124,22 @@ export function CalendarSyncManager({ open, onOpenChange }: CalendarSyncManagerP
       },
       (err: unknown) => {
         logger.error('Failed to read the calendar connections', err);
-        if (current) setState({ status: 'error', message: serverMessage(err) });
+        if (current) setState({ status: 'error', message: serverMessage(err, locale) });
       },
     );
     return () => {
       current = false;
     };
-  }, [open]);
+  }, [open, locale]);
 
   const reload = useCallback(async () => {
     try {
       setState({ status: 'ready', connections: await readConnections() });
     } catch (err) {
       logger.error('Failed to read the calendar connections', err);
-      setState({ status: 'error', message: serverMessage(err) });
+      setState({ status: 'error', message: serverMessage(err, locale) });
     }
-  }, []);
+  }, [locale]);
 
   const handleOpenChange = (next: boolean) => {
     if (!next) {
@@ -162,7 +162,7 @@ export function CalendarSyncManager({ open, onOpenChange }: CalendarSyncManagerP
     setOutcome(null);
     try {
       const response = await fetch(`/api/calendar-sync/connections/${connection.id}`, { method: 'DELETE' });
-      if (!response.ok) throw new Error(await readApiError(response, ''));
+      if (!response.ok) throw await readApiFailure(response);
       // The connection is gone once the route says so; an answer that cannot be read only leaves the provider's revocation unconfirmed.
       let revocation: unknown = null;
       try {
@@ -174,7 +174,7 @@ export function CalendarSyncManager({ open, onOpenChange }: CalendarSyncManagerP
       setOutcome(revocationOutcome(connection, revocation));
       await reload();
     } catch (err) {
-      setOutcome({ tone: 'error', text: serverMessage(err) ?? copy.disconnectFailed });
+      setOutcome({ tone: 'error', text: serverMessage(err, locale) ?? copy.disconnectFailed });
     } finally {
       setBusy(false);
     }

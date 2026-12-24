@@ -51,7 +51,7 @@ export const DEMO_SCENARIOS: readonly DemoScenario[] = [
     expectedOutcome: 'A tenant-bound intake/case owned by the member with an acknowledgment that exposes no other party.',
     negative: 'The member cannot open, list or attach to another member\'s case.',
     evidence: [
-      { file: 'e2e/member-journey.spec.ts', kind: 'browser', covers: 'member navigation and request surfaces' },
+      { file: 'e2e/permission-boundaries.spec.ts', kind: 'browser', covers: 'a colleague with no part in a case can neither list nor read it' },
       { file: 'e2e/runtime/01-foundation-and-case-journey.spec.ts', kind: 'runtime', covers: 'member files a case on the running application' },
       { file: 'db/__tests__/case-procedure-sources.postgres.test.ts', kind: 'native', covers: 'member intake admitted; another member, tenant and forged classification refused' },
       { file: 'db/__tests__/message-lifecycle.postgres.test.ts', kind: 'native', covers: 'member conversation tenant- and assignment-bound' },

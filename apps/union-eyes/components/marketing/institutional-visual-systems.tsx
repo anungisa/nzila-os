@@ -87,7 +87,7 @@ export function MethodologyVisualizationSystem({ locale = 'en-CA' }: { locale?: 
         <ScrollReveal delay={0.14} duration={0.9} distance={16}>
           <p className="text-sm text-slate-600 mb-8 max-w-3xl leading-relaxed">
             {fr
-              ? 'Ces schemas sont concus pour les comites de gouvernance et les breffages executifs. Chaque cadre cartographie la continuite, l explicabilite et la confiance comme infrastructure operationnelle.'
+              ? 'Ces schémas sont conçus pour les comités de gouvernance et les breffages exécutifs. Chaque cadre cartographie la continuité, l’explicabilité et la confiance comme infrastructure opérationnelle.'
               : 'These diagrams are designed for governance committees and executive briefings. Each framework maps continuity, explainability, and trust as organizational operating infrastructure.'}
           </p>
         </ScrollReveal>
@@ -95,31 +95,31 @@ export function MethodologyVisualizationSystem({ locale = 'en-CA' }: { locale?: 
         <div className="grid md:grid-cols-2 gap-4 narrative-sequence [--sequence-step:95ms]">
           <ScrollReveal delay={0.06} duration={0.9} distance={16}>
             <VisualPanel
-              title={fr ? 'Cadre de raisonnement de continuite organisationnelle' : 'Organizational Continuity Reasoning Framework'}
-              subtitle={fr ? 'Carte canonique de continuite' : 'Canonical Continuity Map'}
+              title={fr ? 'Cadre de raisonnement de continuité organisationnelle' : 'Organizational Continuity Reasoning Framework'}
+              subtitle={fr ? 'Carte canonique de continuité' : 'Canonical Continuity Map'}
             >
               <PillarDiagram
                 nodes={[
-                  fr ? 'Memoire organisationnelle' : 'Organizational Memory',
-                  fr ? 'Continuite de gouvernance' : 'Governance Continuity',
-                  fr ? 'Coherence operationnelle' : 'Operational Coherence',
+                  fr ? 'Mémoire organisationnelle' : 'Organizational Memory',
+                  fr ? 'Continuité de gouvernance' : 'Governance Continuity',
+                  fr ? 'Cohérence opérationnelle' : 'Operational Coherence',
                   fr ? 'Revue de gouvernance explicable' : 'Explainable Governance Review',
-                  fr ? 'Resilience organisationnelle' : 'Organizational Resilience',
+                  fr ? 'Résilience organisationnelle' : 'Organizational Resilience',
                 ]}
               />
             </VisualPanel>
           </ScrollReveal>
 
           <ScrollReveal delay={0.12} duration={0.9} distance={16}>
-            <VisualPanel title={fr ? 'Modele de gouvernance anti-fragmentation' : 'Anti-Fragmentation Governance Model'} subtitle={fr ? 'Parcours de convergence de gouvernance' : 'Governance Convergence Path'}>
+            <VisualPanel title={fr ? 'Modèle de gouvernance anti-fragmentation' : 'Anti-Fragmentation Governance Model'} subtitle={fr ? 'Parcours de convergence de gouvernance' : 'Governance Convergence Path'}>
               <PillarDiagram
                 nodes={[
                   fr ? 'Fragmentation' : 'Fragmentation',
                   fr ? 'Coordination' : 'Coordination',
-                  fr ? 'Explicabilite' : 'Explainability',
+                  fr ? 'Explicabilité' : 'Explainability',
                   fr ? 'Alignement' : 'Alignment',
-                  fr ? 'Continuite' : 'Continuity',
-                  fr ? 'Resilience' : 'Resilience',
+                  fr ? 'Continuité' : 'Continuity',
+                  fr ? 'Résilience' : 'Resilience',
                 ]}
                 accentClass="bg-[#b59b61] text-[#12324a] border-transparent"
               />
@@ -127,14 +127,14 @@ export function MethodologyVisualizationSystem({ locale = 'en-CA' }: { locale?: 
           </ScrollReveal>
 
           <ScrollReveal delay={0.18} duration={0.9} distance={16}>
-            <VisualPanel title={fr ? 'Norme d explicabilite de gouvernance' : 'Governance Explainability Standard'} subtitle={fr ? 'Couches de revue' : 'Reviewability Layers'}>
+            <VisualPanel title={fr ? 'Norme d’explicabilité de gouvernance' : 'Governance Explainability Standard'} subtitle={fr ? 'Couches de revue' : 'Reviewability Layers'}>
               <div className="space-y-2">
                 {[
-                  fr ? 'Couche d explicabilite' : 'Explainability Layer',
+                  fr ? 'Couche d’explicabilité' : 'Explainability Layer',
                   fr ? 'Couche de supervision humaine' : 'Human Oversight Layer',
                   fr ? 'Couche de revue de gouvernance' : 'Governance Review Layer',
-                  fr ? 'Couche de transparence operationnelle' : 'Operational Transparency Layer',
-                  fr ? 'Couche de preservation de la responsabilite' : 'Accountability Preservation Layer',
+                  fr ? 'Couche de transparence opérationnelle' : 'Operational Transparency Layer',
+                  fr ? 'Couche de préservation de la responsabilité' : 'Accountability Preservation Layer',
                 ].map((layer) => (
                   <div key={layer} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-700">
                     {layer}
@@ -145,14 +145,14 @@ export function MethodologyVisualizationSystem({ locale = 'en-CA' }: { locale?: 
           </ScrollReveal>
 
           <ScrollReveal delay={0.24} duration={0.9} distance={16}>
-            <VisualPanel title={fr ? 'Cadre de confiance operationnelle' : 'Operational Trust Framework'} subtitle={fr ? 'Architecture de confiance' : 'Trust Architecture'}>
+            <VisualPanel title={fr ? 'Cadre de confiance opérationnelle' : 'Operational Trust Framework'} subtitle={fr ? 'Architecture de confiance' : 'Trust Architecture'}>
               <PillarDiagram
                 nodes={[
                   fr ? 'Formation de la confiance' : 'Trust Formation',
-                  fr ? 'Explicabilite' : 'Explainability',
+                  fr ? 'Explicabilité' : 'Explainability',
                   fr ? 'Confiance de gouvernance' : 'Governance Confidence',
-                  fr ? 'Securite de modernisation' : 'Modernization Safety',
-                  fr ? 'Assurance de continuite' : 'Continuity Reassurance',
+                  fr ? 'Sécurité de modernisation' : 'Modernization Safety',
+                  fr ? 'Assurance de continuité' : 'Continuity Reassurance',
                 ]}
                 accentClass="bg-[#2b6a62] text-white border-transparent"
               />
@@ -169,21 +169,21 @@ export function ContinuityFlowSignature({ locale = 'en-CA' }: { locale?: string 
 
   const flowNodes = [
     {
-      title: fr ? 'Memoire organisationnelle' : 'Organizational Memory',
+      title: fr ? 'Mémoire organisationnelle' : 'Organizational Memory',
       detail: fr
-        ? 'La connaissance reste lisible a travers les transitions de leadership et les cycles de politiques.'
+        ? 'La connaissance reste lisible à travers les transitions de leadership et les cycles de politiques.'
         : 'Knowledge remains legible through leadership transitions and policy cycles.',
     },
     {
-      title: fr ? 'Continuite de gouvernance' : 'Governance Continuity',
+      title: fr ? 'Continuité de gouvernance' : 'Governance Continuity',
       detail: fr
-        ? 'La logique de supervision reste coherente entre equipes, programmes et forums de decision.'
+        ? 'La logique de supervision reste cohérente entre équipes, programmes et forums de décision.'
         : 'Oversight logic remains coherent across teams, programs, and decision forums.',
     },
     {
-      title: fr ? 'Coherence operationnelle' : 'Operational Coherence',
+      title: fr ? 'Cohérence opérationnelle' : 'Operational Coherence',
       detail: fr
-        ? 'Les parcours d execution restent alignes sur les attentes strategiques et de gouvernance.'
+        ? 'Les parcours d’exécution restent alignés sur les attentes stratégiques et de gouvernance.'
         : 'Execution pathways stay aligned with strategic and governance expectations.',
     },
   ];
@@ -193,12 +193,12 @@ export function ContinuityFlowSignature({ locale = 'en-CA' }: { locale?: string 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <ScrollReveal duration={0.85} distance={14}>        </ScrollReveal>
         <ScrollReveal delay={0.06} duration={0.9} distance={16}>
-          <h2 className="text-3xl font-semibold text-navy mb-4 text-center">{fr ? 'Le flux de continuite comme langage organisationnel' : 'Continuity Flow as organizational language'}</h2>
+          <h2 className="text-3xl font-semibold text-navy mb-4 text-center">{fr ? 'Le flux de continuité comme langage organisationnel' : 'Continuity Flow as organizational language'}</h2>
         </ScrollReveal>
         <ScrollReveal delay={0.12} duration={0.9} distance={16}>
           <p className="text-sm text-slate-600 mb-8 max-w-3xl leading-relaxed">
             {fr
-              ? 'UnionEyes utilise le flux de continuite pour communiquer une verite simple : la connaissance de gouvernance doit circuler de facon sure dans le temps, sans rupture en transition.'
+              ? 'UnionEyes utilise le flux de continuité pour communiquer une vérité simple : la connaissance de gouvernance doit circuler de façon sûre dans le temps, sans rupture en transition.'
               : 'UnionEyes uses continuity flow to communicate a simple organizational truth: governance knowledge should move safely through time, never breaking at moments of transition.'}
           </p>
         </ScrollReveal>
@@ -238,12 +238,12 @@ export function FragmentationToCoherenceSequence({ locale = 'en-CA' }: { locale?
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <ScrollReveal duration={0.85} distance={14}>        </ScrollReveal>
         <ScrollReveal delay={0.06} duration={0.9} distance={16}>
-          <h2 className="text-3xl font-semibold text-navy mb-4 text-center">{fr ? 'De la fragmentation a la resilience, sans theatre de disruption' : 'Fragmentation to resilience, without disruption theatre'}</h2>
+          <h2 className="text-3xl font-semibold text-navy mb-4 text-center">{fr ? 'De la fragmentation à la résilience, sans théâtre de disruption' : 'Fragmentation to resilience, without disruption theatre'}</h2>
         </ScrollReveal>
         <ScrollReveal delay={0.12} duration={0.9} distance={16}>
           <p className="text-sm text-slate-600 mb-8 max-w-3xl leading-relaxed">
             {fr
-              ? 'Le rythme de modernisation UnionEyes est calme et stabilisant : creer de la visibilite, aligner la gouvernance, proteger la continuite et renforcer la confiance organisationnelle.'
+              ? 'Le rythme de modernisation UnionEyes est calme et stabilisant : créer de la visibilité, aligner la gouvernance, protéger la continuité et renforcer la confiance organisationnelle.'
               : 'The UnionEyes modernization rhythm is calm and stabilizing: create visibility, align governance, protect continuity, and reinforce organizational trust.'}
           </p>
         </ScrollReveal>
@@ -256,11 +256,11 @@ export function FragmentationToCoherenceSequence({ locale = 'en-CA' }: { locale?
                 {fr
                   ? ({
                       Fragmentation: 'Fragmentation',
-                      Visibility: 'Visibilite',
+                      Visibility: 'Visibilité',
                       Alignment: 'Alignement',
-                      Continuity: 'Continuite',
+                      Continuity: 'Continuité',
                       Trust: 'Confiance',
-                      Resilience: 'Resilience',
+                      Resilience: 'Résilience',
                     } as Record<string, string>)[step] ?? step
                   : step}
               </p>
@@ -276,21 +276,21 @@ export function ConferenceMemoryAnchors({ locale = 'en-CA' }: { locale?: string 
   const fr = isFr(locale);
 
   const anchors = [
-    fr ? 'Les architectes de la continuite' : 'The continuity people',
+    fr ? 'Les architectes de la continuité' : 'The continuity people',
     fr ? 'La plateforme de confiance de gouvernance' : 'The governance trust platform',
     fr ? 'La modernisation explicable' : 'The explainable modernization company',
-    fr ? 'Le langage visuel de la fragmentation a la coherence' : 'The fragmentation to coherence visual language',
-    fr ? 'La doctrine du flux de continuite' : 'The continuity flow doctrine',
+    fr ? 'Le langage visuel de la fragmentation à la cohérence' : 'The fragmentation to coherence visual language',
+    fr ? 'La doctrine du flux de continuité' : 'The continuity flow doctrine',
   ];
 
   return (
     <section className="py-16 bg-[#12324a] text-white border-b border-[#0e2538]">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <p className="text-xs tracking-[0.2em] uppercase text-white/70 mb-3 text-center">{fr ? 'Couche de rappel conference' : 'Conference Recall Layer'}</p>
-        <h2 className="text-3xl font-semibold mb-4 text-center">{fr ? 'Ancrages de memoire pour les environnements executifs' : 'Memory anchors for executive environments'}</h2>
+        <p className="text-xs tracking-[0.2em] uppercase text-white/70 mb-3 text-center">{fr ? 'Couche de rappel conférence' : 'Conference Recall Layer'}</p>
+        <h2 className="text-3xl font-semibold mb-4 text-center">{fr ? 'Ancrages de mémoire pour les environnements exécutifs' : 'Memory anchors for executive environments'}</h2>
         <p className="text-sm text-white/80 mb-8 max-w-3xl mx-auto text-center leading-relaxed">
           {fr
-            ? 'C est le langage que les parties prenantes doivent retenir apres chaque dialogue, breffage et interaction en conference.'
+            ? 'C’est le langage que les parties prenantes doivent retenir après chaque dialogue, breffage et interaction en conférence.'
             : 'This is the language stakeholders should carry after every dialogue, briefing, and conference interaction.'}
         </p>
         <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -313,28 +313,28 @@ export function ContinuityMappingLanguage({ locale = 'en-CA' }: { locale?: strin
       title: fr ? 'Carte de transition de leadership' : 'Leadership Transition Map',
       detail:
         fr
-          ? 'Montre la preservation de la continuite, la stabilisation de l accueil et le transfert de raisonnement entre leadership sortant et entrant.'
+          ? 'Montre la préservation de la continuité, la stabilisation de l’accueil et le transfert de raisonnement entre leadership sortant et entrant.'
           : 'Shows continuity preservation, onboarding stabilization, and rationale transfer between outgoing and incoming leadership.',
     },
     {
-      title: fr ? 'Carte de memoire organisationnelle' : 'Organizational Memory Map',
+      title: fr ? 'Carte de mémoire organisationnelle' : 'Organizational Memory Map',
       detail:
         fr
-          ? 'Montre ou vit le contexte de gouvernance, comment il est preserve et comment le contexte organisationnel reste coordonne.'
+          ? 'Montre ou vit le contexte de gouvernance, comment il est préservé et comment le contexte organisationnel reste coordonné.'
           : 'Shows where governance context lives, how it is retained, and how organizational context stays coordinated.',
     },
     {
-      title: fr ? 'Carte de coherence de gouvernance' : 'Governance Coherence Map',
+      title: fr ? 'Carte de cohérence de gouvernance' : 'Governance Coherence Map',
       detail:
         fr
-          ? 'Montre les parcours d alignement des politiques qui reduisent la fragmentation et ameliorent la visibilite de coordination entre equipes.'
+          ? 'Montre les parcours d’alignement des politiques qui réduisent la fragmentation et améliorent la visibilité de coordination entre équipes.'
           : 'Shows policy alignment pathways that reduce fragmentation and improve cross-team coordination visibility.',
     },
     {
-      title: fr ? 'Visuel du cycle de vie de continuite' : 'Continuity Lifecycle Visual',
+      title: fr ? 'Visuel du cycle de vie de continuité' : 'Continuity Lifecycle Visual',
       detail:
         fr
-          ? 'Montre la progression de maturite, de la gestion reactive de continuite vers une doctrine operationnelle resiliente.'
+          ? 'Montre la progression de maturité, de la gestion réactive de continuité vers une doctrine opérationnelle résiliente.'
           : 'Shows maturity progression from reactive continuity handling to resilient organizational operating doctrine.',
     },
   ];
@@ -344,7 +344,7 @@ export function ContinuityMappingLanguage({ locale = 'en-CA' }: { locale?: strin
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <ScrollReveal duration={0.85} distance={14}>        </ScrollReveal>
         <ScrollReveal delay={0.06} duration={0.9} distance={16}>
-          <h2 className="text-3xl font-semibold text-navy mb-4 text-center">{fr ? 'Un langage visuel reconnaissable pour la resilience organisationnelle' : 'A recognizable visual language for organizational resilience'}</h2>
+          <h2 className="text-3xl font-semibold text-navy mb-4 text-center">{fr ? 'Un langage visuel reconnaissable pour la résilience organisationnelle' : 'A recognizable visual language for organizational resilience'}</h2>
         </ScrollReveal>
         <div className="grid md:grid-cols-2 gap-4 narrative-sequence [--sequence-step:110ms]">
           {maps.map((map) => (
@@ -365,12 +365,12 @@ export function ConferenceStoryFlow({ locale = 'en-CA' }: { locale?: string }) {
 
   const stages = [
     fr ? 'Fragmentation organisationnelle' : 'Organizational Fragmentation',
-    fr ? 'Risque cache de continuite' : 'Hidden Continuity Risk',
+    fr ? 'Risque caché de continuité' : 'Hidden Continuity Risk',
     fr ? 'Complexite de gouvernance' : 'Governance Complexity',
-    fr ? 'Perte de memoire organisationnelle' : 'Organizational Memory Loss',
-    fr ? 'Visibilite explicable' : 'Explainable Visibility',
-    fr ? 'Coherence operationnelle' : 'Operational Coherence',
-    fr ? 'Resilience organisationnelle' : 'Organizational Resilience',
+    fr ? 'Perte de mémoire organisationnelle' : 'Organizational Memory Loss',
+    fr ? 'Visibilité explicable' : 'Explainable Visibility',
+    fr ? 'Cohérence opérationnelle' : 'Operational Coherence',
+    fr ? 'Résilience organisationnelle' : 'Organizational Resilience',
   ];
 
   return (
@@ -378,12 +378,12 @@ export function ConferenceStoryFlow({ locale = 'en-CA' }: { locale?: string }) {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <ScrollReveal duration={0.85} distance={12} tempo="conference">        </ScrollReveal>
         <ScrollReveal delay={0.06} duration={0.95} distance={14} tempo="conference">
-          <h2 className="text-3xl font-semibold text-navy mb-4 text-center">{fr ? 'Choregraphie narrative pour les environnements executifs' : 'Narrative choreography for executive environments'}</h2>
+          <h2 className="text-3xl font-semibold text-navy mb-4 text-center">{fr ? 'Chorégraphie narrative pour les environnements exécutifs' : 'Narrative choreography for executive environments'}</h2>
         </ScrollReveal>
         <ScrollReveal delay={0.12} duration={0.95} distance={14} tempo="conference">
           <p className="text-sm text-slate-600 mb-8 max-w-3xl leading-relaxed">
             {fr
-              ? 'La sequence de recit ci-dessous est optimisee pour une comprehension executive en moins de cinq secondes a chaque etape.'
+              ? 'La séquence de récit ci-dessous est optimisée pour une compréhension exécutive en moins de cinq secondes à chaque étape.'
               : 'The live storytelling sequence below is optimized for under-five-second executive comprehension at each stage.'}
           </p>
         </ScrollReveal>
@@ -397,7 +397,7 @@ export function ConferenceStoryFlow({ locale = 'en-CA' }: { locale?: string }) {
               tempo="conference"
             >
               <article className="institution-panel narrative-step p-4 text-center">
-                <p className="text-[11px] tracking-widest uppercase text-slate-500 mb-2">{fr ? 'Etape' : 'Stage'} {idx + 1}</p>
+                <p className="text-[11px] tracking-widest uppercase text-slate-500 mb-2">{fr ? 'Étape' : 'Stage'} {idx + 1}</p>
                 <p className="text-xs sm:text-sm font-medium text-navy leading-relaxed">{stage}</p>
               </article>
             </ScrollReveal>

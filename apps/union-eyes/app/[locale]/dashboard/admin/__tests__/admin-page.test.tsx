@@ -7,6 +7,7 @@ import enCA from '@/messages/en-CA.json';
 import frCA from '@/messages/fr-CA.json';
 import type { listPlatformUsers, recentMemberActivity } from '@/lib/platform/user-directory';
 import { ErrorCode, standardErrorResponse, standardSuccessResponse } from '@/lib/api/standardized-responses';
+import { DashboardRoleProvider } from '@/components/dashboard/dashboard-role';
 import AdminPage from '../page';
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
@@ -110,7 +111,7 @@ afterEach(() => {
 function renderPage(locale: 'en-CA' | 'fr-CA' = 'en-CA') {
   return render(
     <NextIntlClientProvider locale={locale} messages={locale === 'en-CA' ? enCA : frCA}>
-      <AdminPage />
+      <DashboardRoleProvider role="admin"><AdminPage /></DashboardRoleProvider>
     </NextIntlClientProvider>,
   );
 }

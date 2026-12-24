@@ -9,6 +9,7 @@ import { loadParticipationContext, participationAllows, type ConversationRow } f
 import { staffMembershipLive } from '@/lib/messaging/staff-liveness'
 import { lockPrivacyThread } from '@/lib/messaging/thread-lock'
 import type { RLSTx } from '@/lib/db/with-rls-context'
+import { bilingualLine, bilingualText } from '@/lib/services/bilingual-notification'
 
 /** Conversation ownership/assignment decides access; a case-role label is not an authority input. */
 export interface ConversationActor { userId: string; organizationId: string }
@@ -254,10 +255,10 @@ export async function postThreadMessage(
     await tx.insert(inAppNotifications).values({
       userId: recipient,
       organizationId: actor.organizationId,
-      title: 'New secure message',
-      message: 'You have a new message in a secure conversation.',
+      title: bilingualLine('New secure message', 'Nouveau message sécurisé'),
+      message: bilingualText('You have a new message in a secure conversation.', 'Vous avez un nouveau message dans une conversation sécurisée.'),
       type: 'info',
-      actionLabel: 'Open conversation',
+      actionLabel: bilingualLine('Open conversation', 'Ouvrir la conversation'),
       actionUrl: messageThreadUrl(thread.id, recipientIsMember ? 'member' : 'staff', thread.category === 'privacy_request' ? 'privacy_request' : 'general'),
       data: { event: 'thread_message', threadId: thread.id },
     })

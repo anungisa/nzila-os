@@ -37,12 +37,14 @@ type Journey = {
   path: string;
   requiredFixture?: 'member-list' | 'workbench-list' | 'primary-detail';
   openAssignedCase?: 'member-link' | 'workbench-expand';
+  /** The journey attaches evidence: its file control must be one of the Tab stops, not only a label for the mouse. */
+  attachesFile?: true;
 };
 
 const JOURNEYS: Journey[] = [
   { name: 'sign-in', role: null, path: '/sign-in' },
   { name: 'accessibility statement', role: null, path: '/legal/accessibility' },
-  { name: 'member case intake', role: 'member', path: '/dashboard/claims/new' },
+  { name: 'member case intake', role: 'member', path: '/dashboard/claims/new', attachesFile: true },
   { name: 'member case list', role: 'member', path: '/dashboard/claims', requiredFixture: 'member-list' },
   { name: 'member case detail', role: 'member', path: '/dashboard/claims', requiredFixture: 'member-list', openAssignedCase: 'member-link' },
   { name: 'steward case list', role: 'steward', path: '/dashboard/workbench', requiredFixture: 'workbench-list' },
@@ -201,6 +203,11 @@ test.describe('Accessibility: key journeys', () => {
             expect(await skip.count(), 'a skip link to the main content').toBe(1);
             expect(first.tag, `first Tab stop is the skip link, got <${first.tag}> "${first.name}"`).toBe('a');
             expect(findKeyboardTrap(stops)).toBeNull();
+            if (journey.attachesFile) expect(stops.some(s => s.tag === 'input' && s.inputType === 'file'), 'the control that attaches a file receives focus').toBe(true);
+            const mouseOnly = await page.locator('input[type="file"]').evaluateAll(inputs => inputs
+              .filter(el => !el.checkVisibility() && Array.from((el as HTMLInputElement).labels ?? []).some(label => label.checkVisibility()))
+              .map(el => el.outerHTML.slice(0, 140)));
+            expect(mouseOnly, 'file controls only a mouse can open, through their label').toEqual([]);
             const backwards = stops.filter((s, i) => i > 0 && s.order < 0 && !s.inDialog);
             expect(backwards.map(s => `<${s.tag}> "${s.name}"`), 'Tab moves focus forward in document order').toEqual([]);
             const invisible = stops.filter(s => !s.visibleIndicator);

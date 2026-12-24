@@ -6,7 +6,7 @@ import '@testing-library/jest-dom/vitest'
 
 const push = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }), useSearchParams: () => new URLSearchParams() }))
-vi.mock('next-intl', () => ({ useLocale: () => 'en-CA', useTranslations: () => (key: string) => key }))
+vi.mock('next-intl', async () => ({ useLocale: () => 'en-CA', useTranslations: (await import('@/tests/support/catalog-next-intl')).withCodeLabels(() => (key: string) => key) }))
 vi.mock('@/contexts/pilot-mode-context', () => ({ usePilotMode: () => ({ isPilotMode: true }) }))
 vi.mock('@/components/onboarding/action-hint', () => ({ ActionHint: () => null }))
 
@@ -161,8 +161,8 @@ describe('priorities console', () => {
     expect(screen.getByText('Due in 10 days')).toBeInTheDocument()
     expect(screen.getByText('Due tomorrow')).toBeInTheDocument()
     expect(screen.getByText('Due today')).toBeInTheDocument()
-    expect(screen.getByText('Status: arbitration')).toBeInTheDocument()
-    expect(screen.getByText('Status: filed')).toBeInTheDocument()
+    expect(screen.getByText('Status: Arbitration')).toBeInTheDocument()
+    expect(screen.getByText('Status: Filed')).toBeInTheDocument()
     expect(screen.getAllByText('critical')).toHaveLength(3)
     expect(screen.getAllByText('high')).toHaveLength(2)
     expect(screen.getAllByText('normal')).toHaveLength(4)
