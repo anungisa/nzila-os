@@ -6,6 +6,7 @@ import { getOrgAuthPolicy } from './policy/service'
 import { clearSessionCookieIfMatches, createInactiveSession, setSessionCookie, type SessionData } from './password/session'
 import type { ExternalIdentityBinding } from './authorization-context'
 import { externalProviderSessionDeviceInfo, type ExternalProviderSessionAuthorityInput } from './external-session-authority'
+import { lockSessionPrincipal } from './session-principal-lock'
 
 /**
  * Server-internal resolver, called only after provider credential verification.
@@ -165,6 +166,7 @@ export function activatePreparedExternalProviderAuth(handle: PreparedExternalPro
   return serialized(handle, async record => {
     if (record.state !== 'prepared') throw new Error('Provider session is not awaiting activation')
     await inLivePreparedIdentity(record, async () => {
+      await lockSessionPrincipal(authDb, record.session.userId)
       const [activated] = await authDb.select({ sessionId: authUserSessions.sessionId }).from(authUserSessions).where(and(
         exactSession(record), eq(authUserSessions.isActive, false), gt(authUserSessions.expiresAt, sql`statement_timestamp()`),
       )).limit(1).for('update')
@@ -179,6 +181,7 @@ export function publishPreparedExternalProviderAuth(handle: PreparedExternalProv
   return serialized(handle, async record => {
     if (record.state !== 'armed') throw new Error('Provider session is not awaiting publication')
     await inLivePreparedIdentity(record, async () => {
+      await lockSessionPrincipal(authDb, record.session.userId)
       const [active] = await authDb.update(authUserSessions).set({ isActive: true }).where(and(
         exactSession(record), eq(authUserSessions.isActive, false), gt(authUserSessions.expiresAt, sql`statement_timestamp()`),
       )).returning({ sessionId: authUserSessions.sessionId })
@@ -202,6 +205,7 @@ export function cancelPreparedExternalProviderAuth(handle: PreparedExternalProvi
     const failures: unknown[] = []
     try {
       await withAuthContext({ phase: 'identity', userId: record.session.userId }, async () => {
+        await lockSessionPrincipal(authDb, record.session.userId)
         await authDb.update(authUserSessions).set({ isActive: false }).where(exactSession(record))
       })
       record.state = 'cancelled'

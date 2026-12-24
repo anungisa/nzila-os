@@ -12,7 +12,7 @@
  * These are automated checks on a limited set of journeys. They do not establish conformance
  * with WCAG, and they do not replace testing with assistive technology.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 import { bootstrapE2EAuth, loginAsRole, registerOptionalCookieRejection } from '../helpers/auth';
 import { loginRuntimePage } from '../helpers/runtime-auth';
 import { UE_TEST_USERS } from '../../tests/fixtures/test-users';
@@ -65,7 +65,21 @@ const KNOWN_VIOLATIONS: Readonly<Record<string, string>> = {};
 
 const isTestAuth = process.env.PLAYWRIGHT_TEST_AUTH === 'true';
 
+/** Panels fetch their own data after the page or a case opens; a control that arrives behind the Tab walk is never visited. */
+function trackData(page: Page): () => boolean {
+  const pending = new Set<Request>();
+  let quietSince = Date.now();
+  page.on('request', request => {
+    if (request.resourceType() !== 'eventsource' && new URL(request.url()).pathname.startsWith('/api/')) pending.add(request);
+  });
+  const done = (request: Request) => { if (pending.delete(request)) quietSince = Date.now(); };
+  page.on('requestfinished', done);
+  page.on('requestfailed', done);
+  return () => pending.size === 0 && Date.now() - quietSince >= 500;
+}
+
 async function open(page: Page, journey: Journey, locale: string): Promise<void> {
+  const dataSettled = trackData(page);
   const response = await page.goto(`/${locale}${journey.path}`, { waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('load');
   await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
@@ -103,6 +117,7 @@ async function open(page: Page, journey: Journey, locale: string): Promise<void>
   if (journey.requiredFixture === 'primary-detail') {
     await expect(page.getByRole('heading', { level: 1, name: fixture.claimNumber })).toBeVisible();
   }
+  await expect.poll(dataSettled, { message: 'every panel has received its data', timeout: 20_000 }).toBe(true);
   // A visible heading can precede the end of the route/card entry animation.
   // Scan the actual settled page; keep every axe rule and contrast threshold intact.
   await expect.poll(() => page.evaluate(() =>

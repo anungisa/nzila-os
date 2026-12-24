@@ -112,9 +112,11 @@ async function authenticate(userId: string): Promise<State> {
   }
 }
 
-async function fixtureState(userId: string, organizationId: string, freshSignIn = false) {
-  const key = `${baseUrl()}:${userId}`
-  let pending = freshSignIn ? undefined : sessions.get(key)
+/** A person's browser signs in on its own: sharing the scripted client's session would also share its request allowance. */
+async function fixtureState(userId: string, organizationId: string, freshSignIn = false, device: 'client' | 'browser' = 'client') {
+  const key = `${baseUrl()}:${userId}:${device}`
+  if (freshSignIn) for (const each of ['client', 'browser']) sessions.delete(`${baseUrl()}:${userId}:${each}`)
+  let pending = sessions.get(key)
   if (!pending) {
     pending = authenticate(userId)
     sessions.set(key, pending)
@@ -171,5 +173,5 @@ export async function loginRuntimePage(
   userId: string,
   organizationId: string,
 ): Promise<void> {
-  await page.context().addCookies((await fixtureState(userId, organizationId)).cookies)
+  await page.context().addCookies((await fixtureState(userId, organizationId, false, 'browser')).cookies)
 }

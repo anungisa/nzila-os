@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   verify: vi.fn(),
   identity: vi.fn(),
   revoke: vi.fn(),
+  lock: vi.fn(),
   insert: vi.fn(),
 }))
 vi.mock('../password/session', () => ({
@@ -31,6 +32,7 @@ vi.mock('../auth-db', () => ({
       }
       return query
     },
+    execute: state.lock,
     insert: () => ({ values: () => ({ returning: state.insert }) }),
     update: () => ({ set: () => ({ where: state.revoke }) }),
   },
@@ -126,6 +128,7 @@ describe('canonical bearer organization binding contract (unit, not runtime qual
   it('keeps the validated session cookie out of the binding: a short-lived bridge is minted and revoked on both paths', async () => {
     const callback = vi.fn(async (binding: AuthenticatedOrgBinding) => binding)
     const binding = await withBearerOrgBinding('opaque', {}, callback)
+    expect(state.lock, 'the person is locked before the bridge row').toHaveBeenCalledBefore(state.revoke)
     expect(binding).toMatchObject({
       userId: 'canonical-user',
       organizationId,

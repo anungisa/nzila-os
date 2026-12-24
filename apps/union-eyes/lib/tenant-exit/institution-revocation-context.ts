@@ -27,7 +27,11 @@ export async function withInstitutionRevocationInvocation<T>(tx:RLSTx,actor:Tena
  const scope:Invocation={actor:Object.freeze({...actor}),programmeId,expiresAt:Date.now()+5*60_000,
   settlements:async()=>(await exec.query<{receipts:InstitutionResidualSettlement[]}>('SELECT public.ue_exit_residual_settlements($1,$2,$3,$4) receipts',[actor.organizationId,programmeId,input.operationId,nonce])).rows[0].receipts,
   members:async()=>(await exec.query<{members:{userId:string;membershipId:string|null}[]}>('SELECT public.ue_exit_closure_members($1,$2,$3,$4) members',[actor.organizationId,programmeId,input.operationId,nonce])).rows[0].members,
-  deny:async(kind,target)=>(await exec.query<{n:number}>('SELECT public.ue_exit_revoke_member_auth($1,$2,$3,$4,$5,$6) n',[actor.organizationId,programmeId,input.operationId,nonce,target,kind])).rows[0].n,
+  deny:async(kind,target)=>{
+   // The person's lock comes before their session rows, as in platform-auth's session-principal-lock.ts.
+   if(kind==='sessions')await exec.query(`SELECT pg_advisory_xact_lock(hashtextextended('ue.case-mail.principal:'||$1::text,0))`,[target])
+   return (await exec.query<{n:number}>('SELECT public.ue_exit_revoke_member_auth($1,$2,$3,$4,$5,$6) n',[actor.organizationId,programmeId,input.operationId,nonce,target,kind])).rows[0].n
+  },
   audit:async(entry,outcome='success')=>{
    if(entry.organizationId!==actor.organizationId||entry.userId!==actor.userId||!entry.resourceId)throw Error('EXIT_PREBOUND_AUDIT_SCOPE_CHANGED')
    const details=JSON.parse(JSON.stringify({...entry.details,programmeId,operationId:input.operationId,...(outcome==='failure'?{outcome}: {})})) as Record<string,unknown>

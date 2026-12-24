@@ -36,6 +36,10 @@ const representative = () => as(U.externalCounsel)
 test.describe.configure({ mode: 'serial' })
 
 test.describe('external representative: default-deny, whitelist projection, per-permission enforcement, revocation', () => {
+  test.afterAll(({}, testInfo) => {
+    if (!apiOnly(testInfo)) admin('close')
+  })
+
   test('without an authority and a grant, representative is refused', async ({}, testInfo) => {
     test.skip(apiOnly(testInfo), 'API journey: runs once, at desktop')
     admin('seed')

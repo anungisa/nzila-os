@@ -12,7 +12,9 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const { authUpdate, overrideUpdate } = vi.hoisted(() => ({
+const { authUpdate, overrideUpdate, authLock, overrideLock } = vi.hoisted(() => ({
+  authLock: vi.fn(),
+  overrideLock: vi.fn(),
   authUpdate: vi.fn(),
   overrideUpdate: vi.fn(),
 }))
@@ -23,6 +25,7 @@ vi.mock('@nzila/db/client', () => ({
 
 vi.mock('../auth-db', () => ({
   authDb: {
+    execute: authLock,
     update: () => ({ set: () => ({ where: authUpdate }) }),
   },
 }))
@@ -53,17 +56,21 @@ describe('revokeAllUserSessions — db executor override', () => {
     await revokeAllUserSessions('user-1')
 
     expect(authUpdate).toHaveBeenCalledTimes(1)
+    expect(authLock, 'the person is locked before any session row').toHaveBeenCalledBefore(authUpdate)
     expect(overrideUpdate).not.toHaveBeenCalled()
   })
 
   it('routes the mutation through an explicitly-passed db executor instead of the ordinary client', async () => {
     const systemExecutor = {
+      execute: overrideLock,
       update: () => ({ set: () => ({ where: overrideUpdate }) }),
     } as unknown as Parameters<typeof revokeAllUserSessions>[1]
 
     await revokeAllUserSessions('user-1', systemExecutor)
 
     expect(overrideUpdate).toHaveBeenCalledTimes(1)
+    expect(overrideLock).toHaveBeenCalledBefore(overrideUpdate)
+    expect(authLock).not.toHaveBeenCalled()
     expect(authUpdate).not.toHaveBeenCalled()
   })
 })

@@ -593,6 +593,54 @@ native('canonical organization selection with genuine restricted application exe
     ).toBe(1)
   })
 
+  it.each([
+    ['signing out one session', 'revoke-one'],
+    ['signing out everywhere', 'revoke-all'],
+    ['switching organization', 'switch'],
+    ['the end of a request that opened a bridge session', 'bridge'],
+  ] as const)('%s waits for the person before it holds any of their session rows', async (_name, writer) => {
+    const lockPerson = async () => {
+      await fixture.seed.query('BEGIN')
+      await fixture.seed.query(`SELECT pg_advisory_xact_lock(hashtextextended('ue.case-mail.principal:'||$1,0))`, [actor])
+    }
+    // A fresh activity stamp keeps the bounded last-used write out of this measurement.
+    await fixture.seed.query('UPDATE user_management.user_sessions SET last_used_at=now() WHERE user_id=$1', [actor])
+    const { withAuthContext } = await import('../../../../packages/platform-auth/src/auth-db')
+    const sessions = await import('../../../../packages/platform-auth/src/password/session')
+    const { withBearerOrgBinding } = await import('@nzila/platform-auth/org-binding')
+    const { rows: [current] } = await fixture.seed.query(
+      'SELECT session_id FROM user_management.user_sessions WHERE user_id=$1', [actor])
+    let work: Promise<unknown>
+    try {
+      if (writer === 'bridge') {
+        let opened!: () => void
+        const bridgeOpen = new Promise<void>((resolve) => { opened = resolve })
+        work = withBearerOrgBinding(originalToken, {}, async () => { await lockPerson(); opened() })
+        await Promise.race([bridgeOpen, work])
+      } else {
+        await lockPerson()
+        work = writer === 'switch'
+          ? switchTo(second)
+          : withAuthContext({ phase: 'identity', userId: actor }, () => writer === 'revoke-one'
+              ? sessions.revokeSession(current.session_id)
+              : sessions.revokeAllUserSessions(actor))
+      }
+      work.catch(() => undefined)
+      await vi.waitFor(async () => expect((await fixture.seed.query(
+        `SELECT count(*)::int AS waiting FROM pg_locks WHERE locktype='advisory' AND NOT granted`,
+      )).rows[0].waiting).toBeGreaterThan(0), { timeout: 10_000, interval: 25 })
+      const held = await fixture.seed.query(
+        'SELECT session_id FROM user_management.user_sessions WHERE user_id=$1 FOR UPDATE NOWAIT', [actor])
+      expect(held.rows.length).toBeGreaterThan(0)
+    } finally {
+      await fixture.seed.query('ROLLBACK')
+    }
+    await work
+    const active = (await fixture.seed.query(
+      'SELECT count(*)::int AS n FROM user_management.user_sessions WHERE user_id=$1 AND is_active', [actor])).rows[0].n
+    expect(active).toBe(writer === 'switch' || writer === 'bridge' ? 1 : 0)
+  })
+
   it('scopes a provider-adapter preference to live membership and revokes every short-lived bridge without minting a password cookie', async () => {
     state.provider = 'union-eyes-acceptance'
     state.orgId = first

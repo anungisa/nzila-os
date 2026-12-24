@@ -16,6 +16,7 @@ import { eq, and, gt, sql } from 'drizzle-orm'
 import { cookies } from 'next/headers'
 import { authDb, getAuthContext, withAuthContext } from '../auth-db'
 import { organizationSessionDenialStatement } from './organization-denial'
+import { lockSessionOwner, lockSessionPrincipal } from '../session-principal-lock'
 import { isLocalQaRuntime } from '../runtime-identity'
 import { requireExternalProviderSessionAuthority } from '../external-session-authority'
 import { forgetActorResolutions, resolveActorOnce } from '../actor-resolution'
@@ -208,6 +209,7 @@ export async function revokeSession(
   dbExecutor: typeof db = authDb,
 ): Promise<void> {
   forgetActorResolutions()
+  await lockSessionOwner(dbExecutor, sessionId)
   await dbExecutor
     .update(authUserSessions)
     .set({ isActive: false })
@@ -227,6 +229,7 @@ export async function revokeAllUserSessions(
   dbExecutor: typeof db = authDb,
 ): Promise<void> {
   forgetActorResolutions()
+  await lockSessionPrincipal(dbExecutor, userId)
   await dbExecutor
     .update(authUserSessions)
     .set({ isActive: false })
@@ -243,6 +246,7 @@ export async function revokeUserOrganizationSessions(userId: string, organizatio
       context.organizationId?.toLowerCase() !== organizationId.toLowerCase())
     throw new Error('Exact organization-bound session revocation context required')
   forgetActorResolutions()
+  await lockSessionPrincipal(dbExecutor, userId)
   await dbExecutor.execute(organizationSessionDenialStatement(userId,organizationId.toLowerCase()))
 }
 
@@ -277,6 +281,7 @@ export async function rebindSessionOrganization(options: {
     throw new Error(
       'Session organization rebinding requires the authenticated identity transaction',
     )
+  await lockSessionPrincipal(authDb, options.userId)
   const [previous] = await authDb
     .select({
       sessionId: authUserSessions.sessionId,

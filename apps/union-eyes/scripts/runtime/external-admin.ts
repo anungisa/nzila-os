@@ -12,6 +12,7 @@
  *   revoke          the union's assigned steward revokes the live qualification
  *   expire          a fresh read whose matter grant term ends within seconds; the script waits for it to end
  *   authority-lapse a fresh read whose authority term ends within seconds while the grant's runs on; the script waits
+ *   close           revoke the live qualification and retire the issuance rules this fixture adopted, and only those
  *
  * A qualified legacy authority or grant is immutable under V2, so access ends through the reader's own revocation and terms.
  *
@@ -42,6 +43,7 @@ import {
   issueMandate,
   requestIssuanceApproval,
   requestRuleAdoption,
+  retireIssuanceRule,
 } from '@/lib/authority/store/lifecycle'
 import { openApprovalRequest, recordApprovalDecision } from '@/lib/authority/store/mutations'
 import {
@@ -86,8 +88,8 @@ async function main(): Promise<void> {
   assert.ok(runtimeUrl && new URL(runtimeUrl).username === 'ue_runtime_web', 'Restricted fixture runtime credential required')
   assert.ok(process.env.AUTH_DATABASE_URL, 'The owned auth gateway is required to issue the fixture sessions')
   const command = process.argv[2]
-  if (!['seed', 'revoke', 'expire', 'authority-lapse'].includes(command))
-    throw new Error('usage: seed | revoke | expire | authority-lapse')
+  if (!['seed', 'revoke', 'expire', 'authority-lapse', 'close'].includes(command))
+    throw new Error('usage: seed | revoke | expire | authority-lapse | close')
   const org = UE_TEST_ORGS.primary.id
   const representative = UE_TEST_USERS.externalCounsel
   const operator = new pg.Client({ connectionString: url })
@@ -144,6 +146,15 @@ async function main(): Promise<void> {
     await operator.connect()
     if (command === 'revoke') {
       await revokeLive()
+    } else if (command === 'close') {
+      await revokeLive()
+      // A live office rule left behind would govern every later ceremony in this organization.
+      const adopted = await one(
+        `SELECT id::text FROM public.ue_authority_issuance_rules WHERE organization_id=$1 AND status='active' AND starts_with(source_instrument,$2)`,
+        [org, `${SOURCE}: `],
+      )
+      for (const rule of adopted)
+        await as(who.drafter, (exec) => retireIssuanceRule(exec, deps, org, rule.id, who.drafter))
     } else {
       // People and matter: business facts only, owned by the operator.
       for (const [userId, role] of roles) {

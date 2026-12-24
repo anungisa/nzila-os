@@ -228,6 +228,11 @@ def revoke_bridge(actor):
     if not actor.bridge:
         return
     with auth_scope("identity", **{"nzila.auth_user_id": actor.user_id}) as cursor:
+        # The person's lock comes before the session row, as in session-principal-lock.ts; the other order can deadlock.
+        cursor.execute(
+            "SELECT pg_advisory_xact_lock(hashtextextended('ue.case-mail.principal:'||%s,0))",
+            [actor.user_id],
+        )
         cursor.execute(
             "UPDATE user_management.user_sessions SET is_active=false "
             "WHERE user_id=%s AND session_token_hash=%s",

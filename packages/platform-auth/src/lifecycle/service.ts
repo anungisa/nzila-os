@@ -21,6 +21,7 @@ import { withoutActorResolution } from '../actor-resolution'
 import { authDb as db, withAuthContext, withAuthenticatedAuthContext, withAuthSavepoint } from '../auth-db'
 import { authUsers, authAuditLog, authUserSessions } from '@nzila/db/schema'
 import { eq, and } from 'drizzle-orm'
+import { lockSessionPrincipal } from '../session-principal-lock'
 
 export type LifecycleState = 'active' | 'suspended' | 'deprovisioned'
 export type AccountSource = 'local' | 'sso' | 'invite' | 'scim'
@@ -115,6 +116,7 @@ export async function deprovisionUser(
 }
 
 async function deprovisionWithContext(userId: string, actorUserId: string, reason?: string): Promise<{ success: boolean; sessionsRevoked: number }> {
+  await lockSessionPrincipal(db, userId)
   const changed = await db
     .update(authUsers)
     .set({

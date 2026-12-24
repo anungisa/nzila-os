@@ -5,6 +5,7 @@ import { authDb, withAuthContext } from './auth-db'
 import { withoutActorResolution } from './actor-resolution'
 import { AUTH_BRIDGE_PROVIDER_NO_PARENT, AUTH_BRIDGE_PURPOSE } from '@nzila/db/auth-storage-authority'
 import { SESSION_COOKIE_NAME, validateSession, type SessionData } from './password/session'
+import { lockSessionPrincipal } from './session-principal-lock'
 
 export class AuthOrgBindingError extends Error {
   constructor(
@@ -231,14 +232,15 @@ async function withResolvedOrgBinding<T>(
     {
       const hash = createHash('sha256').update(binding.sessionToken).digest('hex')
       try {
-        await withAuthContext({ phase: 'identity', userId }, () =>
-          authDb
+        await withAuthContext({ phase: 'identity', userId }, async () => {
+          await lockSessionPrincipal(authDb, userId)
+          await authDb
             .update(authUserSessions)
             .set({ isActive: false })
             .where(
               and(eq(authUserSessions.userId, userId), eq(authUserSessions.sessionTokenHash, hash)),
-            ),
-        )
+            )
+        })
       } catch (error) {
         if (callbackFailed)
           throw new AggregateError(

@@ -27,6 +27,9 @@ vi.mock('@/db', async () => ({ db: (await import('./native-route-harness')).ambi
 vi.mock('@/lib/db/with-rls-context', async () => (await import('./native-route-harness')).rlsContextModule)
 vi.mock('@/lib/audit/atomic-audit', async () => ({ persistAtomicAudit: (await import('./native-route-harness')).recordAudit }))
 vi.mock('@/lib/api/with-api', async () => ({ withApi: (await import('./native-route-harness')).emulatedWithApi }))
+// This harness reads rows through another driver than production, so the pack is recorded here; the served governance journeys seal it for real.
+const evidence = vi.hoisted(() => [] as Array<Record<string, unknown>>)
+vi.mock('@/lib/evidence', () => ({ buildUnionEvidencePack: async (input: Record<string, unknown>) => void evidence.push(input) }))
 
 const { harness } = await import('./native-route-harness')
 
@@ -179,6 +182,7 @@ describe.skipIf(!URL)('member rights determination under an adopted policy', () 
     } } })
     expect(created.status).toBe(200)
     const sessionId = created.data.id as string
+    expect(evidence.at(-1)).toMatchObject({ actionType: 'VOTING_SESSION_CREATED', orgId: BRANCH, artifacts: [{ type: 'voting_session', data: { sessionId } }] })
     // Before any rights policy was adopted nothing can be derived.
     const early = await thrown(call('eligibility', admin, { params: { id: sessionId }, body: { cutoffAt: '2020-01-01T00:00:00Z', right: 'strike_ratification_vote' } }))
     expect(early?.code).toMatch(/CONFLICT|NO_ADOPTED_RIGHTS_POLICY/)
