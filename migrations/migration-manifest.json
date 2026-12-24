@@ -1,6 +1,6 @@
 {
   "description": "SHA-256 lock for released root migrations. A released migration may only change with an explicit `override` entry documenting why (see 0040).",
-  "lockedThrough": "0050_sage_ccs_udp_01_institutional_contracts.sql",
+  "lockedThrough": "0051_sage_ccs_udp_01_rls_force.sql",
   "migrations": [
     {
       "file": "0023_trustcore_risk_register.sql",
@@ -94,6 +94,10 @@
     {
       "file": "0050_sage_ccs_udp_01_institutional_contracts.sql",
       "sha256": "470aa54c48e9ceeb9e2a4fcd953dfdbac1e00aca2f262fbf2cb3db2dd96e0fb5"
+    },
+    {
+      "file": "0051_sage_ccs_udp_01_rls_force.sql",
+      "sha256": "669683ef03d3f8e3eceac950b00ac2ba2f75fa715573f8844fd5e830a108775d"
     }
   ]
 }

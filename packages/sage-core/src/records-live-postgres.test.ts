@@ -19,7 +19,7 @@ const MIGRATIONS_DIR = resolve(__dirname, '../../../migrations')
 /** All SAGE root migrations in lexical (numeric) order, 0032 → latest. */
 function sageMigrationFiles(): string[] {
   return readdirSync(MIGRATIONS_DIR)
-    .filter((f) => /^00(3[2-9]|4\d)_sage_.*\.sql$/.test(f))
+    .filter((f) => /^00(3[2-9]|[4-9]\d)_sage_.*\.sql$/.test(f))
     .sort()
 }
 
@@ -95,6 +95,8 @@ describe('SAGE live PostgreSQL — migration chain', () => {
     expect(files.length).toBeGreaterThanOrEqual(12)
     expect(files).toContain('0043_sage_phase_8b_records_lifecycle.sql')
     expect(files).toContain('0044_sage_phase_8b_destruction_attempts.sql')
+    expect(files).toContain('0050_sage_ccs_udp_01_institutional_contracts.sql')
+    expect(files).toContain('0051_sage_ccs_udp_01_rls_force.sql')
   })
 
   it('has every Phase 8B enum value and trigger function present', async () => {
@@ -137,6 +139,26 @@ describe('SAGE live PostgreSQL — migration chain', () => {
         'sage_export_destruction_attempt',
       ]),
     )
+  })
+
+  it('enables and forces RLS on every sage_% table after 0051', async () => {
+    const tables = await db.query<{ relname: string; relrowsecurity: boolean; relforcerowsecurity: boolean }>(
+      `select c.relname, c.relrowsecurity, c.relforcerowsecurity
+         from pg_class c
+         join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'public'
+          and c.relkind = 'r'
+          and c.relname like 'sage\_%' escape '\'
+        order by c.relname`,
+    )
+    expect(tables.rows.length).toBe(29)
+    expect(tables.rows.every((t) => t.relrowsecurity && t.relforcerowsecurity)).toBe(true)
+
+    const policies = await db.query<{ tablename: string }>(
+      `select tablename from pg_policies
+        where schemaname = 'public' and tablename like 'sage\_%' escape '\'`,
+    )
+    expect(new Set(policies.rows.map((p) => p.tablename)).size).toBe(29)
   })
 })
 
@@ -202,6 +224,19 @@ describe('SAGE live PostgreSQL — RLS tenant isolation (non-superuser)', () => 
     // Only this org's rows are visible; the other org's row is filtered out.
     expect(sameOrg.rows.every((r) => r.org_id === ORG)).toBe(true)
     expect(sameOrg.rows.length).toBeGreaterThanOrEqual(1)
+    await db.exec(`reset role;`)
+  })
+
+  it('denies cross-org reads on a previously unprotected SAGE table under forced RLS', async () => {
+    await db.exec(`insert into sage_workspace (id, org_id, name, status, institution_type, risk_surface, boundary_profile, created_by)
+      values ('77777777-7777-4777-8777-777777777777', 'org-live-2', 'Other WS', 'active', 'crown_corporation', 'general_governance', '{}'::jsonb, 'seed');`)
+    await db.exec(`do $$ begin create role sage_app nologin; exception when duplicate_object then null; end $$;`)
+    await db.exec(`grant select on sage_workspace to sage_app;`)
+    await db.exec(`set role sage_app;`)
+    await db.exec(`select set_config('app.tenant_id', '${ORG}', false);`)
+    const sameOrg = await db.query<{ org_id: string }>(`select org_id from sage_workspace`)
+    expect(sameOrg.rows.every((r) => r.org_id === ORG)).toBe(true)
+    expect(sameOrg.rows.map((r) => r.org_id)).not.toContain('org-live-2')
     await db.exec(`reset role;`)
   })
 })

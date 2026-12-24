@@ -11,7 +11,7 @@
 | Workspace Packages (apps|packages|services|tooling) | 260 |
 | GitHub Workflows | 77 |
 | Contract Test Files | 309 |
-| TS/JS Test Files | 3890 |
+| TS/JS Test Files | 3891 |
 | Python Test Files | 54 |
 
 ## Apps
