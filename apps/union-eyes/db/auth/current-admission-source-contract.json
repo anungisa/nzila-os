@@ -630,10 +630,10 @@
       "user_management.user_sessions",
       "user_management.users"
     ],
-    "programmesSha256": "63d4a774edb263443e6fc3c91684dce2e63ecbf0e8931c2ae8a35ee80202357c",
+    "programmesSha256": "0c7d10520cdfdd6cf1585f016fd96c7db5977a171711726d15a5439c2f2ebf16",
     "sourceSha256": "a2ae2ba90ae9deb09d19a8935db0767410d2289cae56efa854a5fc64499b58f8",
     "schemaTypesSha256": "0740bb768056f786a09802a0bddcc29a5aff91cd88f8083f42b720cdc31fab4c",
-    "physicalSourceSha256": "d3145d61a0704905e945a4a23ce61bcabfc315e949ad4ff7af2770a3e317ebd4"
+    "physicalSourceSha256": "b17f641d9f4676ca5706f09302112553531a6b9531922287cb7905d9967889f2"
   },
   "scope": {
     "tables": [
@@ -236695,7 +236695,7 @@
           "search_path=pg_catalog"
         ],
         "definer": true,
-        "definition": "CREATE OR REPLACE FUNCTION public.ue_audit_guard_chain_predecessor()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE caller text:=coalesce(nullif(nullif(current_setting('role',true),'none'),''),session_user);\n prior_partition text:=current_setting('ue.audit_chain_head_partition',true); complete_head text;\nBEGIN\n IF TG_WHEN<>'BEFORE' OR TG_LEVEL<>'ROW' OR TG_OP<>'INSERT' OR TG_NARGS<>0\n  OR TG_TABLE_SCHEMA<>'public' OR TG_TABLE_NAME<>'audit_logs'\n  OR TG_RELID IS DISTINCT FROM to_regclass('public.audit_logs')\n  OR TG_NAME<>'ue_audit_chain_predecessor_guard' THEN\n  RAISE EXCEPTION 'AUDIT_CHAIN_REAL_INSERT_CONTEXT_REQUIRED' USING ERRCODE='42501';\n END IF;\n IF caller='ue_v2_owner' OR (caller=session_user AND EXISTS(SELECT FROM pg_roles WHERE rolname=caller AND rolsuper)) THEN RETURN NEW; END IF;\n -- A repeatable-read snapshot cannot see a predecessor committed while it\n -- waits on the partition lock. SERIALIZABLE retains PostgreSQL SSI/retries.\n IF current_setting('transaction_isolation') NOT IN('read committed','read uncommitted','serializable') THEN\n  RAISE EXCEPTION 'AUDIT_CHAIN_REPEATABLE_READ_REFUSED' USING ERRCODE='23514';\n END IF;\n PERFORM pg_advisory_xact_lock(hashtextextended('audit_logs:'||coalesce(NEW.organization_id::text,'platform'),0));\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(NEW.organization_id::text,'platform'),true);\n SELECT a.content_hash INTO complete_head FROM public.audit_logs a\n  WHERE a.organization_id IS NOT DISTINCT FROM NEW.organization_id ORDER BY a.created_at DESC,a.id DESC LIMIT 1;\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(prior_partition,''),true);\n IF NEW.previous_hash IS DISTINCT FROM complete_head THEN\n  RAISE EXCEPTION 'AUDIT_CHAIN_PREDECESSOR_REQUIRED' USING ERRCODE='23514';\n END IF;\n RETURN NEW;\nEXCEPTION WHEN OTHERS THEN\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(prior_partition,''),true);\n RAISE;\nEND;$function$\n"
+        "definition": "CREATE OR REPLACE FUNCTION public.ue_audit_guard_chain_predecessor()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE caller text:=coalesce(nullif(nullif(current_setting('role',true),'none'),''),session_user);\n prior_partition text:=current_setting('ue.audit_chain_head_partition',true); complete_head text;\nBEGIN\n IF TG_WHEN<>'BEFORE' OR TG_LEVEL<>'ROW' OR TG_OP<>'INSERT' OR TG_NARGS<>0\n  OR TG_TABLE_SCHEMA<>'public' OR TG_TABLE_NAME<>'audit_logs'\n  OR TG_RELID IS DISTINCT FROM to_regclass('public.audit_logs')\n  OR TG_NAME<>'ue_audit_chain_predecessor_guard' THEN\n  RAISE EXCEPTION 'AUDIT_CHAIN_REAL_INSERT_CONTEXT_REQUIRED' USING ERRCODE='42501';\n END IF;\n IF caller='ue_v2_owner' OR (caller=session_user AND EXISTS(SELECT FROM pg_roles WHERE rolname=caller AND rolsuper)) THEN RETURN NEW; END IF;\n -- A repeatable-read snapshot cannot see a predecessor committed while it\n -- waits on the partition lock. SERIALIZABLE retains PostgreSQL SSI/retries.\n IF current_setting('transaction_isolation') NOT IN('read committed','read uncommitted','serializable') THEN\n  RAISE EXCEPTION 'AUDIT_CHAIN_REPEATABLE_READ_REFUSED' USING ERRCODE='23514';\n END IF;\n PERFORM pg_advisory_xact_lock(hashtextextended('audit_logs:'||coalesce(NEW.organization_id::text,'platform'),0));\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(NEW.organization_id::text,'platform'),true);\n IF NEW.organization_id IS NULL THEN\n  SELECT a.content_hash INTO complete_head FROM public.audit_logs a\n   WHERE a.organization_id IS NULL ORDER BY a.created_at DESC,a.id DESC LIMIT 1;\n ELSE\n  SELECT a.content_hash INTO complete_head FROM public.audit_logs a\n   WHERE a.organization_id=NEW.organization_id ORDER BY a.created_at DESC,a.id DESC LIMIT 1;\n END IF;\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(prior_partition,''),true);\n IF NEW.previous_hash IS DISTINCT FROM complete_head THEN\n  RAISE EXCEPTION 'AUDIT_CHAIN_PREDECESSOR_REQUIRED' USING ERRCODE='23514';\n END IF;\n RETURN NEW;\nEXCEPTION WHEN OTHERS THEN\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(prior_partition,''),true);\n RAISE;\nEND;$function$\n"
       }
     },
     {
@@ -237072,7 +237072,7 @@
           "search_path=pg_catalog"
         ],
         "definer": true,
-        "definition": "CREATE OR REPLACE FUNCTION public.ue_canonical_audit_chain_head(row_org uuid)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE caller text:=coalesce(nullif(nullif(current_setting('role',true),'none'),''),session_user);\n prior_partition text:=current_setting('ue.audit_chain_head_partition',true); answer text; trusted_maintenance boolean;\nBEGIN\n trusted_maintenance:=caller='ue_v2_owner' OR (caller=session_user AND EXISTS(SELECT FROM pg_roles WHERE rolname=caller AND rolsuper));\n IF caller<>'union_eyes_system' AND NOT trusted_maintenance\n  AND (row_org IS NULL OR user_management.auth_business_org_authorized(row_org,NULL::text[]) IS NOT TRUE) THEN\n  RAISE EXCEPTION 'AUDIT_CHAIN_HEAD_VERIFIED_PARTITION_REQUIRED' USING ERRCODE='42501';\n END IF;\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(row_org::text,'platform'),true);\n SELECT a.content_hash INTO answer FROM public.audit_logs a\n  WHERE a.organization_id IS NOT DISTINCT FROM row_org ORDER BY a.created_at DESC,a.id DESC LIMIT 1;\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(prior_partition,''),true);\n RETURN answer;\nEXCEPTION WHEN OTHERS THEN\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(prior_partition,''),true);\n RAISE;\nEND;$function$\n"
+        "definition": "CREATE OR REPLACE FUNCTION public.ue_canonical_audit_chain_head(row_org uuid)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE caller text:=coalesce(nullif(nullif(current_setting('role',true),'none'),''),session_user);\n prior_partition text:=current_setting('ue.audit_chain_head_partition',true); answer text; trusted_maintenance boolean;\nBEGIN\n trusted_maintenance:=caller='ue_v2_owner' OR (caller=session_user AND EXISTS(SELECT FROM pg_roles WHERE rolname=caller AND rolsuper));\n IF caller<>'union_eyes_system' AND NOT trusted_maintenance\n  AND (row_org IS NULL OR user_management.auth_business_org_authorized(row_org,NULL::text[]) IS NOT TRUE) THEN\n  RAISE EXCEPTION 'AUDIT_CHAIN_HEAD_VERIFIED_PARTITION_REQUIRED' USING ERRCODE='42501';\n END IF;\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(row_org::text,'platform'),true);\n -- IS NOT DISTINCT FROM cannot use the partition index; name the two partitions instead.\n IF row_org IS NULL THEN\n  SELECT a.content_hash INTO answer FROM public.audit_logs a\n   WHERE a.organization_id IS NULL ORDER BY a.created_at DESC,a.id DESC LIMIT 1;\n ELSE\n  SELECT a.content_hash INTO answer FROM public.audit_logs a\n   WHERE a.organization_id=row_org ORDER BY a.created_at DESC,a.id DESC LIMIT 1;\n END IF;\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(prior_partition,''),true);\n RETURN answer;\nEXCEPTION WHEN OTHERS THEN\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(prior_partition,''),true);\n RAISE;\nEND;$function$\n"
       }
     },
     {
@@ -379458,6 +379458,18 @@
           ]
         },
         {
+          "table_name": "ue_authority_approval_requests",
+          "polname": "ue_inbound_expiry_plan_requests",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (subject_type = 'instrument_version'::text) AND (EXISTS ( SELECT 1\n   FROM ue_governance_instrument_versions v\n  WHERE ((v.organization_id = ue_authority_approval_requests.organization_id) AND (v.id = ue_authority_approval_requests.subject_id) AND (v.approval_request_id = ue_authority_approval_requests.id) AND (v.instrument_kind = 'policy'::text) AND (v.instrument_key = 'retention-execution-plan'::text) AND (v.approved_at IS NOT NULL)))))",
+          "with_check": null,
+          "roles": [
+            "ue_inbound_expiry_owner"
+          ]
+        },
+        {
           "table_name": "django_celery_results_taskresult",
           "polname": "ue_framework_worker",
           "polcmd": "*",
@@ -412278,18 +412290,6 @@
           ]
         },
         {
-          "table_name": "ue_authority_approval_requests",
-          "polname": "ue_inbound_expiry_plan_requests",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (subject_type = 'instrument_version'::text) AND (EXISTS ( SELECT 1\n   FROM ue_governance_instrument_versions v\n  WHERE ((v.organization_id = ue_authority_approval_requests.organization_id) AND (v.id = ue_authority_approval_requests.subject_id) AND (v.approval_request_id = ue_authority_approval_requests.id) AND (v.instrument_kind = 'policy'::text) AND (v.instrument_key = 'retention-execution-plan'::text) AND (v.approved_at IS NOT NULL)))))",
-          "with_check": null,
-          "roles": [
-            "ue_inbound_expiry_owner"
-          ]
-        },
-        {
           "table_name": "ue_authority_requests",
           "polname": "ue_packet_recipient_code_own_list",
           "polcmd": "r",
@@ -414887,7 +414887,7 @@
           "name": "ue_audit_guard_chain_predecessor",
           "signature": "public.ue_audit_guard_chain_predecessor()",
           "owner": "nzila_auth_org_authority_reader",
-          "body": "\nDECLARE caller text:=coalesce(nullif(nullif(current_setting('role',true),'none'),''),session_user);\n prior_partition text:=current_setting('ue.audit_chain_head_partition',true); complete_head text;\nBEGIN\n IF TG_WHEN<>'BEFORE' OR TG_LEVEL<>'ROW' OR TG_OP<>'INSERT' OR TG_NARGS<>0\n  OR TG_TABLE_SCHEMA<>'public' OR TG_TABLE_NAME<>'audit_logs'\n  OR TG_RELID IS DISTINCT FROM to_regclass('public.audit_logs')\n  OR TG_NAME<>'ue_audit_chain_predecessor_guard' THEN\n  RAISE EXCEPTION 'AUDIT_CHAIN_REAL_INSERT_CONTEXT_REQUIRED' USING ERRCODE='42501';\n END IF;\n IF caller='ue_v2_owner' OR (caller=session_user AND EXISTS(SELECT FROM pg_roles WHERE rolname=caller AND rolsuper)) THEN RETURN NEW; END IF;\n -- A repeatable-read snapshot cannot see a predecessor committed while it\n -- waits on the partition lock. SERIALIZABLE retains PostgreSQL SSI/retries.\n IF current_setting('transaction_isolation') NOT IN('read committed','read uncommitted','serializable') THEN\n  RAISE EXCEPTION 'AUDIT_CHAIN_REPEATABLE_READ_REFUSED' USING ERRCODE='23514';\n END IF;\n PERFORM pg_advisory_xact_lock(hashtextextended('audit_logs:'||coalesce(NEW.organization_id::text,'platform'),0));\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(NEW.organization_id::text,'platform'),true);\n SELECT a.content_hash INTO complete_head FROM public.audit_logs a\n  WHERE a.organization_id IS NOT DISTINCT FROM NEW.organization_id ORDER BY a.created_at DESC,a.id DESC LIMIT 1;\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(prior_partition,''),true);\n IF NEW.previous_hash IS DISTINCT FROM complete_head THEN\n  RAISE EXCEPTION 'AUDIT_CHAIN_PREDECESSOR_REQUIRED' USING ERRCODE='23514';\n END IF;\n RETURN NEW;\nEXCEPTION WHEN OTHERS THEN\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(prior_partition,''),true);\n RAISE;\nEND;",
+          "body": "\nDECLARE caller text:=coalesce(nullif(nullif(current_setting('role',true),'none'),''),session_user);\n prior_partition text:=current_setting('ue.audit_chain_head_partition',true); complete_head text;\nBEGIN\n IF TG_WHEN<>'BEFORE' OR TG_LEVEL<>'ROW' OR TG_OP<>'INSERT' OR TG_NARGS<>0\n  OR TG_TABLE_SCHEMA<>'public' OR TG_TABLE_NAME<>'audit_logs'\n  OR TG_RELID IS DISTINCT FROM to_regclass('public.audit_logs')\n  OR TG_NAME<>'ue_audit_chain_predecessor_guard' THEN\n  RAISE EXCEPTION 'AUDIT_CHAIN_REAL_INSERT_CONTEXT_REQUIRED' USING ERRCODE='42501';\n END IF;\n IF caller='ue_v2_owner' OR (caller=session_user AND EXISTS(SELECT FROM pg_roles WHERE rolname=caller AND rolsuper)) THEN RETURN NEW; END IF;\n -- A repeatable-read snapshot cannot see a predecessor committed while it\n -- waits on the partition lock. SERIALIZABLE retains PostgreSQL SSI/retries.\n IF current_setting('transaction_isolation') NOT IN('read committed','read uncommitted','serializable') THEN\n  RAISE EXCEPTION 'AUDIT_CHAIN_REPEATABLE_READ_REFUSED' USING ERRCODE='23514';\n END IF;\n PERFORM pg_advisory_xact_lock(hashtextextended('audit_logs:'||coalesce(NEW.organization_id::text,'platform'),0));\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(NEW.organization_id::text,'platform'),true);\n IF NEW.organization_id IS NULL THEN\n  SELECT a.content_hash INTO complete_head FROM public.audit_logs a\n   WHERE a.organization_id IS NULL ORDER BY a.created_at DESC,a.id DESC LIMIT 1;\n ELSE\n  SELECT a.content_hash INTO complete_head FROM public.audit_logs a\n   WHERE a.organization_id=NEW.organization_id ORDER BY a.created_at DESC,a.id DESC LIMIT 1;\n END IF;\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(prior_partition,''),true);\n IF NEW.previous_hash IS DISTINCT FROM complete_head THEN\n  RAISE EXCEPTION 'AUDIT_CHAIN_PREDECESSOR_REQUIRED' USING ERRCODE='23514';\n END IF;\n RETURN NEW;\nEXCEPTION WHEN OTHERS THEN\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(prior_partition,''),true);\n RAISE;\nEND;",
           "language": "plpgsql",
           "volatility": "v",
           "definer": true,
@@ -415913,7 +415913,7 @@
           "name": "ue_canonical_audit_chain_head",
           "signature": "public.ue_canonical_audit_chain_head(uuid)",
           "owner": "nzila_auth_org_authority_reader",
-          "body": "\nDECLARE caller text:=coalesce(nullif(nullif(current_setting('role',true),'none'),''),session_user);\n prior_partition text:=current_setting('ue.audit_chain_head_partition',true); answer text; trusted_maintenance boolean;\nBEGIN\n trusted_maintenance:=caller='ue_v2_owner' OR (caller=session_user AND EXISTS(SELECT FROM pg_roles WHERE rolname=caller AND rolsuper));\n IF caller<>'union_eyes_system' AND NOT trusted_maintenance\n  AND (row_org IS NULL OR user_management.auth_business_org_authorized(row_org,NULL::text[]) IS NOT TRUE) THEN\n  RAISE EXCEPTION 'AUDIT_CHAIN_HEAD_VERIFIED_PARTITION_REQUIRED' USING ERRCODE='42501';\n END IF;\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(row_org::text,'platform'),true);\n SELECT a.content_hash INTO answer FROM public.audit_logs a\n  WHERE a.organization_id IS NOT DISTINCT FROM row_org ORDER BY a.created_at DESC,a.id DESC LIMIT 1;\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(prior_partition,''),true);\n RETURN answer;\nEXCEPTION WHEN OTHERS THEN\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(prior_partition,''),true);\n RAISE;\nEND;",
+          "body": "\nDECLARE caller text:=coalesce(nullif(nullif(current_setting('role',true),'none'),''),session_user);\n prior_partition text:=current_setting('ue.audit_chain_head_partition',true); answer text; trusted_maintenance boolean;\nBEGIN\n trusted_maintenance:=caller='ue_v2_owner' OR (caller=session_user AND EXISTS(SELECT FROM pg_roles WHERE rolname=caller AND rolsuper));\n IF caller<>'union_eyes_system' AND NOT trusted_maintenance\n  AND (row_org IS NULL OR user_management.auth_business_org_authorized(row_org,NULL::text[]) IS NOT TRUE) THEN\n  RAISE EXCEPTION 'AUDIT_CHAIN_HEAD_VERIFIED_PARTITION_REQUIRED' USING ERRCODE='42501';\n END IF;\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(row_org::text,'platform'),true);\n -- IS NOT DISTINCT FROM cannot use the partition index; name the two partitions instead.\n IF row_org IS NULL THEN\n  SELECT a.content_hash INTO answer FROM public.audit_logs a\n   WHERE a.organization_id IS NULL ORDER BY a.created_at DESC,a.id DESC LIMIT 1;\n ELSE\n  SELECT a.content_hash INTO answer FROM public.audit_logs a\n   WHERE a.organization_id=row_org ORDER BY a.created_at DESC,a.id DESC LIMIT 1;\n END IF;\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(prior_partition,''),true);\n RETURN answer;\nEXCEPTION WHEN OTHERS THEN\n PERFORM set_config('ue.audit_chain_head_partition',coalesce(prior_partition,''),true);\n RAISE;\nEND;",
           "language": "plpgsql",
           "volatility": "v",
           "definer": true,
@@ -740428,6 +740428,18 @@
         },
         {
           "schema_name": "public",
+          "table_name": "ue_authority_approval_requests",
+          "polname": "ue_inbound_expiry_plan_requests",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (subject_type = 'instrument_version'::text) AND (EXISTS ( SELECT 1\n   FROM ue_governance_instrument_versions v\n  WHERE ((v.organization_id = ue_authority_approval_requests.organization_id) AND (v.id = ue_authority_approval_requests.subject_id) AND (v.approval_request_id = ue_authority_approval_requests.id) AND (v.instrument_kind = 'policy'::text) AND (v.instrument_key = 'retention-execution-plan'::text) AND (v.approved_at IS NOT NULL)))))",
+          "with_check": null,
+          "roles": [
+            "ue_inbound_expiry_owner"
+          ]
+        },
+        {
+          "schema_name": "public",
           "table_name": "django_celery_results_taskresult",
           "polname": "ue_framework_worker",
           "polcmd": "*",
@@ -773469,18 +773481,6 @@
           "polcmd": "r",
           "polpermissive": true,
           "qual": "((current_setting('ue.inbound_expiry_due'::text, true) = 'on'::text) AND (instrument_kind = 'policy'::text) AND (instrument_key = 'retention-execution-plan'::text) AND (approved_at IS NOT NULL))",
-          "with_check": null,
-          "roles": [
-            "ue_inbound_expiry_owner"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_authority_approval_requests",
-          "polname": "ue_inbound_expiry_plan_requests",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (subject_type = 'instrument_version'::text) AND (EXISTS ( SELECT 1\n   FROM ue_governance_instrument_versions v\n  WHERE ((v.organization_id = ue_authority_approval_requests.organization_id) AND (v.id = ue_authority_approval_requests.subject_id) AND (v.approval_request_id = ue_authority_approval_requests.id) AND (v.instrument_kind = 'policy'::text) AND (v.instrument_key = 'retention-execution-plan'::text) AND (v.approved_at IS NOT NULL)))))",
           "with_check": null,
           "roles": [
             "ue_inbound_expiry_owner"
