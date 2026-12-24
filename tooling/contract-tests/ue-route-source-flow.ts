@@ -29,8 +29,14 @@ function lexical(root:ts.Node){const out:ts.Node[]=[];const visit=(n:ts.Node)=>{
 function uniqueVariable(root:ts.Node,name:string){const found=lexical(root).filter(ts.isVariableDeclaration).filter(n=>ts.isIdentifier(n.name)&&n.name.text===name);return found.length===1?found[0]:undefined}
 function directVariable(body:ts.Block,name:string){const found=body.statements.filter(ts.isVariableStatement).flatMap(n=>[...n.declarationList.declarations]).filter(n=>ts.isIdentifier(n.name)&&n.name.text===name);return found.length===1?found[0]:undefined}
 function requestExecution(body:ts.Block){
- const returns=body.statements.filter(ts.isReturnStatement);if(returns.length!==1||!returns[0].expression||!ts.isArrowFunction(returns[0].expression)||!ts.isBlock(returns[0].expression.body))return undefined
- const returned=returns[0].expression.body,decl=uniqueVariable(returned,'executeRequest'),init=decl?.initializer
+ const returns=body.statements.filter(ts.isReturnStatement);if(returns.length!==1||!returns[0].expression||!ts.isArrowFunction(returns[0].expression))return undefined
+ // The per-request actor scope may only delegate: exactly this call, to the one handler declared beside it.
+ const delegated=same(returns[0].expression.body,'withActorResolution(() => handleRequest(request, nextContext))')
+ const handler=delegated?directVariable(body,'handleRequest')?.initializer:returns[0].expression
+ if(delegated&&(!imported(body.getSourceFile(),'@nzila/platform-auth/actor-resolution','withActorResolution')||shadows(body.getSourceFile(),'withActorResolution')||
+  nodes(body).filter(ts.isVariableDeclaration).filter(n=>ts.isIdentifier(n.name)&&n.name.text==='handleRequest').length!==1))return undefined
+ if(!handler||!ts.isArrowFunction(handler)||!ts.isBlock(handler.body))return undefined
+ const returned=handler.body,decl=uniqueVariable(returned,'executeRequest'),init=decl?.initializer
  if(!init||!ts.isArrowFunction(init)||!ts.isBlock(init.body))return undefined
  const dispatched=lexical(returned).filter(ts.isReturnStatement)
  if(!dispatched.some(n=>same(n,'return await executeRequest()'))||!dispatched.some(n=>same(n,'return await withCanonicalApiContext(executeRequest)')))return undefined

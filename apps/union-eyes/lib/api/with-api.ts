@@ -39,6 +39,7 @@
  * @module lib/api/with-api
  */
 
+import { withActorResolution } from '@nzila/platform-auth/actor-resolution';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { logger } from '@/lib/logger';
@@ -380,8 +381,7 @@ export function withApi<
   // registration time — zero per-request overhead (no I/O, no dynamic lookup).
   const policy: PolicyDirectives = evaluateRoutePolicy(options.registry);
 
-  // Return the actual Next.js handler
-  return async (
+  const handleRequest = async (
     request: NextRequest,
     nextContext?: { params?: Promise<Record<string, string>> | Record<string, string> },
   ): Promise<NextResponse> => {
@@ -917,4 +917,10 @@ export function withApi<
       );
     }
   };
+
+  // The actual Next.js handler. One request resolves its signed-in actor once (see actor-resolution).
+  return (
+    request: NextRequest,
+    nextContext?: { params?: Promise<Record<string, string>> | Record<string, string> },
+  ): Promise<NextResponse> => withActorResolution(() => handleRequest(request, nextContext));
 }

@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { PgDialect } from 'drizzle-orm/pg-core'
-import { authContextSettings } from '../auth-storage-authority'
+import { AUTH_EXECUTION_ROLES, authContextSettings, authExecutionRole } from '../auth-storage-authority'
 import type { SQL } from 'drizzle-orm'
 
 async function fixture() {
@@ -28,17 +28,18 @@ afterEach(() => {
   vi.doUnmock('drizzle-orm/postgres-js')
 })
 
-it('installs every bound selector, including cleared selectors, before the callback in one query', async () => {
+it('checks the login and installs the role and every selector, including cleared ones, in one query before the callback', async () => {
   const { module, tx } = await fixture()
   const context = { phase: 'identity', userId: 'owned-user' } as const
   const dialect = new PgDialect()
   await module.executeAuthContext(context, async () => {
-    // Principal inspection, SET LOCAL ROLE, then one complete settings query.
-    expect(tx.execute).toHaveBeenCalledTimes(3)
-    const statement = dialect.sqlToQuery(tx.execute.mock.calls[2][0])
+    expect(tx.execute).toHaveBeenCalledTimes(1)
+    const statement = dialect.sqlToQuery(tx.execute.mock.calls[0]![0])
     const selectors = Object.entries(authContextSettings(context)).flat()
-    const expected = [...selectors, 'lock_timeout', '5s', 'statement_timeout', '15s']
-    expect(statement.params).toEqual(expected)
+    const expected = ['role', authExecutionRole(context), ...selectors, 'lock_timeout', '5s', 'statement_timeout', '15s']
+    const [gateway, otherGateway, ...installed] = statement.params
+    expect([gateway, otherGateway]).toEqual([AUTH_EXECUTION_ROLES.gateway, AUTH_EXECUTION_ROLES.systemGateway])
+    expect(installed).toEqual(expected)
     expect(statement.sql.match(/set_config\(/g)).toHaveLength(expected.length / 2)
     expect(statement.sql).not.toContain('owned-user')
     expect(expected).toContain('')
@@ -48,14 +49,23 @@ it('installs every bound selector, including cleared selectors, before the callb
 it('propagates a settings failure without entering the authenticated callback', async () => {
   const { module, tx } = await fixture()
   const error = new Error('settings refused')
-  tx.execute.mockImplementationOnce(async () => [{ gateway: true, other_gateway: false,
-    rolsuper: false, rolbypassrls: false, rolcreatedb: false, rolcreaterole: false,
-    rolinherit: false, rolcanlogin: true, owns_auth: false }])
-    .mockImplementationOnce(async () => [])
-    .mockRejectedValueOnce(error)
+  tx.execute.mockRejectedValueOnce(error)
   const callback = vi.fn()
   await expect(module.executeAuthContext({ phase: 'identity', userId: 'owned-user' }, callback))
     .rejects.toBe(error)
+  expect(callback).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['superuser', { rolsuper: true }], ['row-security bypass', { rolbypassrls: true }], ['inherited rights', { rolinherit: true }],
+  ['no gateway membership', { gateway: false }], ['both gateways', { other_gateway: true }], ['auth table owner', { owns_auth: true }],
+])('refuses an unsafe login (%s) without entering the callback', async (_name, unsafe) => {
+  const { module, tx } = await fixture()
+  const [safe] = await tx.execute(undefined as never)
+  tx.execute.mockResolvedValueOnce([{ ...safe!, ...unsafe }])
+  const callback = vi.fn()
+  await expect(module.executeAuthContext({ phase: 'identity', userId: 'owned-user' }, callback))
+    .rejects.toThrow('Unsafe auth database principal')
   expect(callback).not.toHaveBeenCalled()
 })
 

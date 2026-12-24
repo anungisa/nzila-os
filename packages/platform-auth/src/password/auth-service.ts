@@ -34,6 +34,7 @@ import { issueMfaChallenge } from '../mfa/service'
 import { assessRisk } from '../risk/assess'
 import { isLocalQaRuntime } from '../runtime-identity'
 import { authDb, withAuthContext, withAuthSavepoint, checkAuthRequestRateLimit, insertAuthRow } from '../auth-db'
+import { resolveActorOnce } from '../actor-resolution'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -703,7 +704,7 @@ export async function getAuthUser(): Promise<AuthUser | null> {
   const session = await getSessionFromCookie()
   if (!session) return null
 
-  return withAuthContext({ phase: 'identity', userId: session.userId }, async () => {
+  const read = () => withAuthContext({ phase: 'identity', userId: session.userId }, async () => {
   const [user] = await authDb
     .select({
       id: authUsers.userId,
@@ -725,4 +726,5 @@ export async function getAuthUser(): Promise<AuthUser | null> {
     sessionId: session.sessionId,
   }
   })
+  return resolveActorOnce(`user:${session.sessionId}`, read)
 }

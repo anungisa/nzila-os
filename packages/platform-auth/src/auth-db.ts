@@ -5,6 +5,7 @@ import { AUTH_EXECUTION_ROLES, authContextSettings, type AuthExecutionContext } 
 import { authUsers } from '@nzila/db/schema'
 import { eq, getTableColumns, sql } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
+import { forgetActorResolutions, withoutActorResolution } from './actor-resolution'
 
 export { registerExternalProviderSessionAuthority, type ExternalProviderSessionReadback } from './external-session-authority'
 
@@ -21,10 +22,16 @@ export { registerExternalProviderSessionAuthority, type ExternalProviderSessionR
  */
 const execution = new AsyncLocalStorage<{ executor: Database; context: AuthExecutionContext }>()
 
-export function withAuthContext<T>(context: AuthExecutionContext, callback: () => Promise<T>): Promise<T> {
+export async function withAuthContext<T>(context: AuthExecutionContext, callback: () => Promise<T>): Promise<T> {
   if (execution.getStore())
     throw new Error('Nested auth principal scopes are forbidden; resolve credential before promotion')
-  return executeAuthContext(context, executor => execution.run({ executor, context }, callback))
+  try {
+    return await executeAuthContext(context, executor =>
+      execution.run({ executor, context }, () => withoutActorResolution(callback)))
+  } finally {
+    // Every phase except the two that read a principal can change sessions, credentials or authority.
+    if (context.phase !== 'lookup' && context.phase !== 'identity') forgetActorResolutions()
+  }
 }
 
 export function hasAuthContext(): boolean {

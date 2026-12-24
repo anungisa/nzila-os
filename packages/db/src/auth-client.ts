@@ -52,28 +52,25 @@ export async function executeAuthContext<T>(
   const gateway = system ? AUTH_EXECUTION_ROLES.systemGateway : AUTH_EXECUTION_ROLES.gateway
   const role = authExecutionRole(context)
   return client.transaction(async tx => {
+    // The login is checked and the narrower role and selectors are installed in one round trip: this runs several times
+    // per request. A refused login never reaches the callback; the throw rolls the transaction-local role and settings
+    // back. Every selector, including empty values, is installed before the callback.
     const [principal] = await tx.execute(sql`
       SELECT r.rolsuper, r.rolbypassrls, r.rolcreatedb, r.rolcreaterole, r.rolinherit, r.rolcanlogin,
         pg_has_role(session_user, ${gateway}, 'MEMBER') AS gateway,
         pg_has_role(session_user, ${system ? AUTH_EXECUTION_ROLES.gateway : AUTH_EXECUTION_ROLES.systemGateway}, 'MEMBER') AS other_gateway,
         EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-          WHERE n.nspname='user_management' AND c.relowner=r.oid) AS owns_auth
+          WHERE n.nspname='user_management' AND c.relowner=r.oid) AS owns_auth,
+        ${sql.join(
+          Object.entries({ role, ...settings, lock_timeout: '5s', statement_timeout: '15s' })
+            .map(([key, value]) => sql`set_config(${key}, ${value}, true)`),
+          sql`, `,
+        )}
       FROM pg_roles r WHERE r.rolname=session_user`)
     if (!principal?.gateway || principal.other_gateway || principal.rolsuper ||
         principal.rolbypassrls || principal.rolcreatedb || principal.rolcreaterole || principal.rolinherit ||
         !principal.rolcanlogin || principal.owns_auth)
       throw new Error('Unsafe auth database principal: dedicated non-owner gateway membership required')
-    await tx.execute(sql.raw(`SET LOCAL ROLE "${role}"`))
-    // Every selector, including empty values, must be installed before the
-    // callback. They are independent transaction-local settings, so apply
-    // them in one round trip instead of holding the gateway pool across one
-    // query per setting. Role/principal validation and the inviter lock stay
-    // on this same transaction.
-    await tx.execute(sql`SELECT ${sql.join(
-      Object.entries({ ...settings, lock_timeout: '5s', statement_timeout: '15s' })
-        .map(([key, value]) => sql`set_config(${key}, ${value}, true)`),
-      sql`, `,
-    )}`)
     const inviter = inviterAuthorityLockUserId(context)
     if (inviter) await lockInviterAuthority(tx, inviter)
     return callback(tx as unknown as Database)

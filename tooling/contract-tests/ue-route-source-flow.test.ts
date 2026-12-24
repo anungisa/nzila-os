@@ -76,6 +76,18 @@ describe('complete DB reference and executed-guard census',()=>{
   ]
   for(const [path,before,after]of changes)expect(hasWithApiTenantRls(ROOT,preview.path,preview.content,mutate(path,before,after))).toBe(false)
  })
+ it('accepts the per-request actor scope only as pure delegation to the one inspected handler',()=>{
+  const api='lib/api/with-api.ts',delegation='withActorResolution(() => handleRequest(request, nextContext))'
+  const changes:[string,string][]=[
+   [delegation,'withActorResolution(() => otherHandler(request, nextContext))'],
+   [delegation,'withActorResolution(async () => { return handleRequest(request, nextContext) })'],
+   [delegation,'otherScope(() => handleRequest(request, nextContext))'],
+   ['const handleRequest = async (','const unused = () => { const handleRequest = async () => null }; const handleRequest = async ('],
+   ["from '@nzila/platform-auth/actor-resolution'","from '@/lib/untrusted/actor-resolution'"],
+   ["import { withActorResolution } from","const withActorResolution = null; import { withActorResolution } from"],
+  ]
+  for(const [before,after]of changes)expect(hasWithApiTenantRls(ROOT,preview.path,preview.content,mutate(api,before,after)),after).toBe(false)
+ })
  it('refuses client aliases, detached methods and post-rollback write escapes',()=>{
   const anchor="await db.connect();await db.query('BEGIN READ ONLY')";expect(session.content.includes(anchor)).toBe(true)
   for(const extra of ["const alias=db;await alias.query('ROLLBACK');await alias.query('DELETE FROM public.audit_logs')","const query=db.query;await query('SELECT 1')","const {query}=db;await query('SELECT 1')","await db['query']('SELECT 1')","await db[method]('SELECT 1')","consume(db)"])expect(isOwnedRuntimeReadOnlyProbe(ROOT,session.path,session.content.replace(anchor,anchor+';'+extra)),extra).toBe(false)

@@ -18,6 +18,7 @@ import { authDb, getAuthContext, withAuthContext } from '../auth-db'
 import { organizationSessionDenialStatement } from './organization-denial'
 import { isLocalQaRuntime } from '../runtime-identity'
 import { requireExternalProviderSessionAuthority } from '../external-session-authority'
+import { forgetActorResolutions, resolveActorOnce } from '../actor-resolution'
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -25,6 +26,7 @@ import { requireExternalProviderSessionAuthority } from '../external-session-aut
 export const SESSION_COOKIE_NAME = 'nzila_session'
 const SESSION_TOKEN_BYTES = 32 // 256-bit token
 const SESSION_DURATION_MS = 24 * 60 * 60 * 1000 // 24 hours
+const SESSION_ACTIVITY_INTERVAL_MS = 60 * 1000
 
 // ─── Token Utilities ────────────────────────────────────────────────────────
 
@@ -123,9 +125,10 @@ export async function validateSession(
 ): Promise<SessionData | null> {
   const tokenHash = hashToken(token)
   if (dbExecutor === authDb) {
-    return withAuthContext({ phase: 'lookup', selector: { kind: 'session', tokenHash } }, () =>
+    const validate = () => withAuthContext({ phase: 'lookup', selector: { kind: 'session', tokenHash } }, () =>
       validateSessionWithExecutor(tokenHash, authDb),
     )
+    return resolveActorOnce(`session:${tokenHash}`, validate)
   }
   return validateSessionWithExecutor(tokenHash, dbExecutor)
 }
@@ -169,6 +172,7 @@ async function validateSessionWithExecutor(
       expiresAt: authUserSessions.expiresAt,
       isActive: authUserSessions.isActive,
       deviceInfo: authUserSessions.deviceInfo,
+      lastUsedAt: authUserSessions.lastUsedAt,
     })
     .from(authUserSessions)
     .where(
@@ -184,7 +188,9 @@ async function validateSessionWithExecutor(
 
   await requireExternalProviderSessionAuthority(session, session.deviceInfo)
 
-  await touchSessionLastUsed(dbExecutor, session.sessionId)
+  // The stamp is shown to people as "last active"; one write a minute says the same as one per request.
+  if (!session.lastUsedAt || Date.now() - new Date(session.lastUsedAt).getTime() >= SESSION_ACTIVITY_INTERVAL_MS)
+    await touchSessionLastUsed(dbExecutor, session.sessionId)
 
   return {
     sessionId: session.sessionId,
@@ -201,6 +207,7 @@ export async function revokeSession(
   sessionId: string,
   dbExecutor: typeof db = authDb,
 ): Promise<void> {
+  forgetActorResolutions()
   await dbExecutor
     .update(authUserSessions)
     .set({ isActive: false })
@@ -219,6 +226,7 @@ export async function revokeAllUserSessions(
   userId: string,
   dbExecutor: typeof db = authDb,
 ): Promise<void> {
+  forgetActorResolutions()
   await dbExecutor
     .update(authUserSessions)
     .set({ isActive: false })
@@ -234,6 +242,7 @@ export async function revokeUserOrganizationSessions(userId: string, organizatio
       context?.phase !== 'system' || context.operation !== 'revoke-sessions' || context.targetUserId !== userId ||
       context.organizationId?.toLowerCase() !== organizationId.toLowerCase())
     throw new Error('Exact organization-bound session revocation context required')
+  forgetActorResolutions()
   await dbExecutor.execute(organizationSessionDenialStatement(userId,organizationId.toLowerCase()))
 }
 
@@ -328,6 +337,7 @@ export async function rebindSessionOrganization(options: {
     )
     .returning({ sessionId: authUserSessions.sessionId })
   if (!revoked) throw new SessionRebindDenied()
+  forgetActorResolutions()
   return { token, session }
 }
 
@@ -354,6 +364,7 @@ export function sessionCookieAttributes(expiresAt: Date) {
  * Set the session cookie on the response.
  */
 export async function setSessionCookie(token: string, expiresAt: Date): Promise<void> {
+  forgetActorResolutions()
   const cookieStore = await cookies()
   cookieStore.set(SESSION_COOKIE_NAME, token, sessionCookieAttributes(expiresAt))
 }
@@ -362,6 +373,7 @@ export async function setSessionCookie(token: string, expiresAt: Date): Promise<
  * Clear the session cookie.
  */
 export async function clearSessionCookie(): Promise<void> {
+  forgetActorResolutions()
   const cookieStore = await cookies()
   cookieStore.set(SESSION_COOKIE_NAME, '', {
     httpOnly: true,
@@ -376,6 +388,7 @@ export async function clearSessionCookie(): Promise<void> {
 export async function clearSessionCookieIfMatches(token: string): Promise<void> {
   const cookieStore = await cookies()
   if (cookieStore.get(SESSION_COOKIE_NAME)?.value !== token) return
+  forgetActorResolutions()
   cookieStore.set(SESSION_COOKIE_NAME, '', {
     ...sessionCookieAttributes(new Date(0)),
   })

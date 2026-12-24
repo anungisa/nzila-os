@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { authOrganizationUsers, authUsers } from '@nzila/db/schema'
 import { authDb, withAuthContext } from '@nzila/platform-auth/auth-execution'
+import { resolveActorOnce } from '@nzila/platform-auth/actor-resolution'
 import { auth } from '@nzila/platform-auth/entra/server'
 import {
   SESSION_COOKIE_NAME,
@@ -191,9 +192,11 @@ async function choicesInIdentityScope(userId: string) {
 
 export async function getCanonicalOrganizationChoices() {
   const actor = await selectionActor()
-  const choices = await withAuthContext({ phase: 'identity', userId: actor.userId }, () =>
+  // Choices only select a candidate; the binder re-reads the chosen membership live every time.
+  const readChoices = () => withAuthContext({ phase: 'identity', userId: actor.userId }, () =>
     choicesInIdentityScope(actor.userId),
   )
+  const choices = await resolveActorOnce(`choices:${actor.userId}`, readChoices)
   const requested =
     actor.authority === 'pg-session'
       ? actor.session.organizationId
