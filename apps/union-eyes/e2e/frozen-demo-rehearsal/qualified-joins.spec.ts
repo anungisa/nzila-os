@@ -3,7 +3,7 @@
  * Private reporter/runner owns source admission, execution identity and encrypted custody. */
 import {waitForVisualReadiness} from '../helpers/visual-acceptance'
 import {requirePrivateQualifiedTest} from '../../../../tooling/scripts/lib/ue-c01-private-run.cjs'
-import {randomUUID} from 'node:crypto'
+import {createHash,randomUUID} from 'node:crypto'
 import {test,expect,type APIResponse,type Page,type TestInfo} from '@playwright/test'
 import {computeTotp} from '@nzila/platform-auth/mfa'
 import {prepareFrozenDemo,demoData,demoArray} from '../helpers/frozen-demo-runtime'
@@ -253,10 +253,14 @@ for(const locale of locales){
    const unsupported=await refused(await governance.post(`/api/elections/${electionId}/vote`,{data:{candidateId:randomUUID()}}),501,'NOT_IMPLEMENTED')
    const external=await refused(await counsel.get(`/api/external/grievances/${packet.caseId}?organizationId=${d.organizationId}`),403,'Forbidden')
    const after={finance:await financeBoundarySnapshot(),packet:await records(),elections:await elections(),authority:await authorityState()};expect(after).toEqual(before)
+   // Every row was just compared in full. The organization's histories grow with each scenario, so the bounded proof names
+   // each row and commits to all of their contents instead of carrying two complete copies.
+   const committed=(rows:Array<Record<string,unknown>>)=>({count:rows.length,ids:rows.map(row=>String(row.id??object(row.row).id)),contentSha256:createHash('sha256').update(JSON.stringify(rows)).digest('hex')})
+   const proofState=(state:typeof before)=>({...state,authority:{...state.authority,events:committed(state.authority.events),audit:committed(state.authority.audit)}})
    const accessibility=await observePage(page)
    await record(page,info,d,'Demo-09',locale,'Revoked routing coordinator, substituted organization hint, unmandated finance caller, restricted voter and unactivated external counsel',
     'Five actual authority/refusal gates preserve packet/election/finance state on this exact locale/project packet precursor',
-    {caseId:packet.caseId,packetRow,grant,before,after,gates:{revokedRouting:revoked,tenantSubstitution:tenant,absentFinance:finance,restrictedVoting:restricted,unmandatedVoting:unmandatedVote,unqualifiedVotingEngine:unsupported,unactivatedCounsel:external},externalCounselActivation:'NOT_CONFIGURED_EXTERNAL_GATE'},accessibility,
+    {caseId:packet.caseId,packetRow,grant,before:proofState(before),after:proofState(after),gates:{revokedRouting:revoked,tenantSubstitution:tenant,absentFinance:finance,restrictedVoting:restricted,unmandatedVoting:unmandatedVote,unqualifiedVotingEngine:unsupported,unactivatedCounsel:external},externalCounselActivation:'NOT_CONFIGURED_EXTERNAL_GATE'},accessibility,
     {packet17:{packetScenarioRunId:packet.packetScenarioRunId,packetId:packet.packetId,caseId:packet.caseId,packetSha256:packet.packetSha256,packetLocale:packet.packetLocale,packetProject:packet.packetProject,fingerprint:packet.fingerprint,candidateSha:packet.candidateSha,complete:true,authorityClosed:true}})
   }finally{await d.close()}
  })
