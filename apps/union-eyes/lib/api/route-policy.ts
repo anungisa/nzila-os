@@ -151,8 +151,8 @@ export interface PolicyAuditContext {
  * `registry.evidenceRequired: true`. Future policies (evidence pack generation,
  * export classification, PII telemetry hooks) will be added here.
  *
- * **Always fire-and-forget.** Any failure is logged but never propagated.
- * Policy execution must never degrade, delay, or modify the user response.
+ * **Await it inside the request.** The audit write uses the request's session scope, so a call that outlives
+ * the response is refused and its record lost. Any failure is logged but never propagated.
  */
 export async function executePostHandlerPolicies(
   directives: PolicyDirectives,

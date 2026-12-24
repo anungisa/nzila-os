@@ -30,7 +30,7 @@ export function retiredFinancialRoute(
       },
     },
     async ({ request }) => {
-      logDeprecatedAccess(routePath, request.method, 'none');
+      await logDeprecatedAccess(routePath, request.method, 'none');
       return capabilityNotImplementedResponse(capability, reason);
     },
   );

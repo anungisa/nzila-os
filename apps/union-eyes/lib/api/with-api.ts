@@ -773,11 +773,13 @@ export function withApi<
         return runHandler();
       })();
 
-      // ── 8b. Post-handler policies (fire-and-forget) ────────────────────
-      // Auto-audit emission for routes with evidenceRequired: true.
-      // Never awaited in the hot path — must not delay or alter the response.
-      if (policy.autoAudit && user) {
-        void executePostHandlerPolicies(policy, {
+      // ── 8b. Post-handler policies ──────────────────────────────────────
+      // Auto-audit emission for routes with evidenceRequired: true. Awaited: the record needs this request's
+      // session scope, which closes with the response. A failure is logged and never alters the response. The record says the
+      // action succeeded, so an answer that refuses it (4xx/5xx) leaves none, exactly like a refusal that is thrown.
+      const refused = result instanceof Response && result.status >= 400;
+      if (policy.autoAudit && user && !refused) {
+        await executePostHandlerPolicies(policy, {
           userId: user.id,
           organizationId: resolvedOrganizationId,
           routePath: request.nextUrl.pathname,
