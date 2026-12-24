@@ -1,0 +1,26 @@
+{
+  "name": "@nzila/civic-product-shell",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CIVIC C1 protected product shell. Fictional/synthetic local development only. Not a public runtime.",
+  "scripts": {
+    "dev": "next dev --port 3026",
+    "build": "next build",
+    "start": "next start --port 3026",
+    "test": "vitest run",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@nzila/sage-core": "file:../../../packages/sage-core",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^25",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "^6",
+    "vitest": "^5.0.5"
+  }
+}

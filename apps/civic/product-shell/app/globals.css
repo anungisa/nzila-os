@@ -1,0 +1,111 @@
+:root {
+  --ink: #1b2430;
+  --muted: #4a5562;
+  --paper: #f6f3ee;
+  --panel: #fffdf9;
+  --line: #d5cfc4;
+  --accent: #1f4d3a;
+  --accent-ink: #f4fff8;
+  --warn: #7a3e12;
+  --deny: #7a1f1f;
+  --focus: #0b57d0;
+  --banner: #3d2a12;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: "Segoe UI", "Noto Sans", sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  line-height: 1.5;
+}
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.skip-link {
+  position: absolute;
+  left: -999px;
+  top: 0;
+  background: var(--ink);
+  color: white;
+  padding: 0.5rem 1rem;
+  z-index: 10;
+}
+.skip-link:focus { left: 0.5rem; top: 0.5rem; }
+.banner {
+  background: var(--banner);
+  color: #fff8ee;
+  padding: 0.65rem 1rem;
+  font-size: 0.92rem;
+}
+.shell-header, .shell-main, .shell-footer {
+  width: min(1120px, calc(100% - 2rem));
+  margin: 0 auto;
+}
+.shell-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 0;
+}
+.brand { font-weight: 700; letter-spacing: 0.04em; }
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.nav a, .button, button, select {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: 4px;
+}
+.nav a[aria-current="page"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 1rem 1.1rem;
+  margin: 0 0 1rem;
+}
+.muted { color: var(--muted); }
+.deny { color: var(--deny); font-weight: 600; }
+.warn { color: var(--warn); }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0.75rem;
+}
+.help {
+  border-left: 4px solid var(--accent);
+  padding-left: 0.75rem;
+}
+.stack { display: grid; gap: 0.75rem; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+@media (max-width: 720px) {
+  .shell-header { align-items: stretch; }
+  .nav { flex-direction: column; }
+  .nav a, .button, button { width: 100%; }
+}

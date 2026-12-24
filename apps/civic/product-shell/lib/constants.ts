@@ -1,0 +1,11 @@
+export const CIVIC_SHELL_INSTITUTION_ID = 'SYN-INST-P01'
+export const CIVIC_SHELL_INSTITUTION_NAME = 'Fictional Alder Civic Services Office'
+export const CIVIC_SHELL_WORKSPACE_ID = 'SYN-WS-P01'
+export const CIVIC_SHELL_RESOURCE_ID = 'SYN-RES-P01-REDESIGN'
+export const CIVIC_SHELL_NOW = '2026-03-15T12:00:00Z'
+export const CIVIC_PRODUCT_GO_LIVE = 'NO_GO' as const
+export const CIVIC_SHELL_LOCALES = ['en-CA', 'fr-CA'] as const
+export type CivicShellLocale = (typeof CIVIC_SHELL_LOCALES)[number]
+export const CIVIC_OPERATOR_COOKIE = 'civic_shell_operator'
+export const CIVIC_LOCALE_COOKIE = 'civic_shell_locale'
+export const CIVIC_ONBOARDED_COOKIE = 'civic_shell_onboarded'

@@ -11,7 +11,7 @@
 | Workspace Packages (apps|packages|services|tooling) | 260 |
 | GitHub Workflows | 77 |
 | Contract Test Files | 309 |
-| TS/JS Test Files | 3885 |
+| TS/JS Test Files | 3890 |
 | Python Test Files | 54 |
 
 ## Apps
@@ -21,7 +21,7 @@
 | abr | Next.js + Django | 3014 | ✅ | ✅ | ✅ | ✅ | 305 | CourtLens — governed access-to-justice and legal matter-intelligence platform. |
 | agrimo | Next.js + Django | 3007 | ✅ | ✅ | ✅ | ✅ | 108 | Agricultural field operations — harvest tracking, production management, logisti |
 | cfo | Next.js | 3005 | ✅ | ✅ | ✅ | ✅ | 255 | CFO finance dashboard — ledger management, tax tools, AI advisory, document inte |
-| civic | Next.js | — | ✅ | ✅ | ❌ | ❌ | 24 |  |
+| civic | Next.js | — | ✅ | ✅ | ❌ | ❌ | 63 |  |
 | console | Next.js | 3001 | ✅ | ✅ | ✅ | ✅ | 472 | Internal operations console — platform governance, compliance, analytics, integr |
 | control-plane | Next.js | 3010 | ✅ | ✅ | ✅ | ✅ | 349 | Platform control plane — multi-tenant governance, workflow orchestration, anomal |
 | cora | Next.js | 3009 | ✅ | ✅ | ✅ | ✅ | 127 | Cora is Agricultural Institutional Infrastructure. |

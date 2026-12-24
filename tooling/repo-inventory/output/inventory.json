@@ -5,7 +5,7 @@
   "workspacePackageCount": 260,
   "workflowCount": 77,
   "contractTestCount": 309,
-  "tsTestFileCount": 3885,
+  "tsTestFileCount": 3890,
   "pythonTestFileCount": 54,
   "apps": [
     {
@@ -122,7 +122,7 @@
       "dependsOnPlatformAuth": false,
       "nzilaDeps": [],
       "purpose": "",
-      "codeFileCount": 24
+      "codeFileCount": 63
     },
     {
       "name": "console",
