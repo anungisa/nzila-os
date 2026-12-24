@@ -28,6 +28,8 @@ export interface AuthenticatedOrgBinding {
   readonly organizationId: string
   readonly role: string
   readonly isSystemAdmin?: boolean
+  /** The active account's own contact names, read with the row that proved it active. */
+  readonly profile?: { readonly email: string; readonly firstName: string | null; readonly lastName: string | null }
   /** Server-held bearer. Never serialize, log or expose through an API response. */
   readonly sessionToken: string
   readonly expiresAt: Date
@@ -152,6 +154,9 @@ async function withResolvedOrgBinding<T>(
         .select({
           userId: authUsers.userId,
           isSystemAdmin: authUsers.isSystemAdmin,
+          email: authUsers.email,
+          firstName: authUsers.firstName,
+          lastName: authUsers.lastName,
         })
         .from(authUsers)
         .where(
@@ -214,6 +219,7 @@ async function withResolvedOrgBinding<T>(
         organizationId: membership.organizationId,
         role: membership.role,
         isSystemAdmin: user.isSystemAdmin === true,
+        profile: { email: user.email, firstName: user.firstName, lastName: user.lastName },
         sessionToken: token,
         expiresAt: created.expiresAt,
         authority,

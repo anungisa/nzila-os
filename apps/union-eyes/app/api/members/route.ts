@@ -17,6 +17,7 @@ export const dynamic = 'force-dynamic';
 export const GET = withApi(
   {
     rlsOrgContext: true,
+    canonicalRequestScope: true,
     auth: { required: true, minRole: 'steward' },
     openapi: {
       tags: ['Members'],

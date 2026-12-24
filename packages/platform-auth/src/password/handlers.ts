@@ -253,8 +253,10 @@ export async function handleMe() {
         },
       )
     }
+    // The answer keeps its published shape: the membership role is for the server's own readers.
+    const { organizationRole: _organizationRole, ...person } = user
     return NextResponse.json(
-      { user },
+      { user: person },
       {
         status: 200,
         headers: { 'Cache-Control': 'no-store' },

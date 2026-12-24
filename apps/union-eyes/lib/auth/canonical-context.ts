@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm'
 import { authUsers } from '@nzila/db/schema'
 import { authDb, withAuthContext } from '@nzila/platform-auth/auth-execution'
 import { getAuthUser } from '@nzila/platform-auth/password'
-import { AuthOrgBindingError, type AuthOrgBindingOptions } from '@nzila/platform-auth/org-binding'
+import { AuthOrgBindingError, type AuthenticatedOrgBinding, type AuthOrgBindingOptions } from '@nzila/platform-auth/org-binding'
 import { canonicalMembershipRole } from './canonical-membership-role'
 import { withCanonicalOrganizationBinding } from './canonical-organization-selection'
 import { currentCanonicalRequest, withCanonicalRequestScope } from './canonical-request-scope'
@@ -30,6 +30,12 @@ async function readCanonicalProfile(userId: string) {
   })
 }
 
+/** The binder has just read this active account; a binding without its profile (an older caller) reads it again. */
+async function boundProfile(binding: AuthenticatedOrgBinding) {
+  if (!binding.profile || typeof binding.isSystemAdmin !== 'boolean') return readCanonicalProfile(binding.userId)
+  return { ...binding.profile, isSystemAdmin: binding.isSystemAdmin }
+}
+
 export async function getCanonicalPasswordActor() {
   const actor = await getAuthUser()
   if (!actor) return null
@@ -44,7 +50,7 @@ export async function getCanonicalOrganizationContext(options: AuthOrgBindingOpt
   const established = currentCanonicalRequest(options)
   if (established) return { ...established.profile }
   return withCanonicalOrganizationBinding(options, async (binding) => {
-    const profile = await readCanonicalProfile(binding.userId)
+    const profile = await boundProfile(binding)
     const role = canonicalMembershipRole(binding.role, profile.isSystemAdmin)
     return {
       ...profile,
@@ -61,7 +67,7 @@ export async function withCanonicalApiContext<T>(
 ): Promise<T> {
   if (currentCanonicalRequest(options)) return operation()
   return withCanonicalOrganizationBinding(options, async (binding) => {
-    const profile = await readCanonicalProfile(binding.userId)
+    const profile = await boundProfile(binding)
     return withCanonicalRequestScope(binding, {
       ...profile,
       userId: binding.userId,

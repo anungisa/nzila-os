@@ -16,6 +16,7 @@ import { activeMembershipSource } from '@/lib/authority/store/active-membership-
 import type { Action, Capacity } from '@/lib/authority/ontology'
 import { canonicalTenantPrincipal } from '@/lib/db/canonical-transaction-scope'
 import { canonicalMembershipRole } from '@/lib/auth/canonical-membership-role'
+import { currentCanonicalRequest } from '@/lib/auth/canonical-request-scope'
 
 /**
  * Case access for the claims model, decided by the authority kernel (UE-CONV-E-001).
@@ -48,6 +49,13 @@ export async function getCaseActor(): Promise<CaseActor> {
       const role = casePolicyRole(resolvedRole)
       if (!role) throw ApiError.forbidden()
       return { userId: principal.userId, organizationId: principal.organizationId, role }
+    }
+    // The same holds between transactions of one request: its live binding already names this actor and organization.
+    const request = currentCanonicalRequest()
+    if (request) {
+      const role = casePolicyRole(request.profile.role)
+      if (!role) throw ApiError.forbidden()
+      return { userId: request.profile.userId, organizationId: request.profile.organizationId, role }
     }
   }
   const { userId } = await auth()

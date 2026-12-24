@@ -56,10 +56,9 @@ export function withOrganizationAuth<T = any>(
     routeContext?: { params: Promise<T> | T },
   ): Promise<NextResponse> => {
     try {
-      const baseUser = await requireUser()
-
       if (currentStateContextEnabled()) {
         const run = async (): Promise<NextResponse> => {
+          const baseUser = await requireUser()
           const canonical = await getCanonicalOrganizationContext({
             expectedActorUserId: baseUser.userId,
           })
@@ -77,9 +76,11 @@ export function withOrganizationAuth<T = any>(
           )
         }
         return options.canonicalRequestScope
-          ? await withCanonicalApiContext(run, { expectedActorUserId: baseUser.userId })
+          ? await withCanonicalApiContext(run)
           : await run()
       }
+
+      const baseUser = await requireUser()
 
       const { withRLSContext } = await import('@/lib/db/with-rls-context')
 

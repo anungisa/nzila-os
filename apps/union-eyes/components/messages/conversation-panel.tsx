@@ -77,7 +77,9 @@ export function ConversationPanel({
         };
         void fetch(`${base}/read`, { method: 'POST' }).then((response) => {
           if (!response.ok) unmark();
-        }, unmark);
+          // Read to the end: an unread body keeps the browser's request open and its connection occupied.
+          return response.text();
+        }).catch(unmark);
       }
     } catch (err) {
       logger.error('Failed to load the conversation', err);

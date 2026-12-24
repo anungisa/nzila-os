@@ -91,6 +91,8 @@ export interface AuthUser {
   firstName: string | null
   lastName: string | null
   organizationId: string | null
+  /** Role held in `organizationId`, when the reader resolved it; identity context, never an authorization decision. */
+  organizationRole?: string | null
   sessionId: string
 }
 
@@ -720,9 +722,19 @@ export async function getAuthUser(): Promise<AuthUser | null> {
 
   if (!user) return null
 
+  // Read beside the user it belongs to: a second guarded transaction for this one column cost every request.
+  const [membership] = session.organizationId
+    ? await authDb
+      .select({ role: authOrganizationUsers.role })
+      .from(authOrganizationUsers)
+      .where(and(eq(authOrganizationUsers.userId, session.userId), eq(authOrganizationUsers.organizationId, session.organizationId)))
+      .limit(1)
+    : []
+
   return {
     ...user,
     organizationId: session.organizationId,
+    organizationRole: membership?.role ?? null,
     sessionId: session.sessionId,
   }
   })

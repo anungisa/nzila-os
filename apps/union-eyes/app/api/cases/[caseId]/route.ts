@@ -97,6 +97,7 @@ const publicCaseId = z.string().uuid();
 
 export const PATCH = withApi(
   {
+    canonicalRequestScope: true,
     auth: { required: true, roles: [...CASE_HANDLER_ROLES] },
     openapi: {
       tags: ['Cases'],

@@ -9,6 +9,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { and, eq, desc } from 'drizzle-orm'
+import { withRequestBinding } from '@/lib/auth/canonical-request-binding'
 import { withRLSContext } from '@/lib/db/with-rls-context'
 import { claimUpdates } from '@/db/schema/claims-schema'
 import { claimHistoryReference, publicClaimHistory } from '@/lib/cases/claim-history-reference'
@@ -33,6 +34,10 @@ const AddNoteSchema = z.object({
  * GET /api/cases/[caseId]/notes — List notes for a case
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ caseId: string }> }) {
+  return withRequestBinding(() => listNotes(params))
+}
+
+async function listNotes(params: Promise<{ caseId: string }>) {
   try {
     const { caseId } = await params
 
@@ -76,6 +81,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ cas
  * POST /api/cases/[caseId]/notes — Add a note to a case
  */
 export async function POST(request: Request, { params }: { params: Promise<{ caseId: string }> }) {
+  return withRequestBinding(() => addNote(request, params))
+}
+
+async function addNote(request: Request, params: Promise<{ caseId: string }>) {
   try {
     const { caseId } = await params
 

@@ -83,7 +83,11 @@ export function DemoModeOverlay({ messages }: { messages: { demoMode: string; se
           demoMode: true,
         },
       }),
-    });
+    })
+      // Read to the end: an unread body keeps the browser's request open and its connection occupied.
+      .then((response) => response.text())
+      // Tracking failures should never reach the person or the page.
+      .catch(() => undefined);
   }, [state.isActive, state.telemetryTag, organizationId, userId, isLoaded]);
 
   const summary = useMemo(() => {

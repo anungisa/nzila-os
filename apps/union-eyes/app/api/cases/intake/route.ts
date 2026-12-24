@@ -39,6 +39,7 @@ import { randomUUID } from 'node:crypto';
 import { currentStateContextEnabled } from '@/lib/auth/canonical-bootstrap';
 import { canonicalNarProofAdapter, createCanonicalNarProofAdapter } from '@/lib/audit/canonical-nar-proof';
 import { getCanonicalOrganizationContext } from '@/lib/auth/canonical-context';
+import { withRequestBinding } from '@/lib/auth/canonical-request-binding';
 import { ensureOwnDirectoryProfile } from '@/lib/members/own-directory-profile';
 
 export const dynamic = 'force-dynamic';
@@ -56,19 +57,7 @@ class IntakeDecisionRefused extends Error {
  * reuses it. When no binding can be established the handler runs exactly as before and returns its own refusal.
  */
 export async function POST(request: Request) {
-  if (!currentStateContextEnabled()) return handleIntake(request);
-  const { withCanonicalApiContext } = await import('@/lib/auth/canonical-context');
-  let established = false;
-  try {
-    return await withCanonicalApiContext(() => {
-      established = true;
-      return handleIntake(request);
-    });
-  } catch (error) {
-    // handleIntake never throws (it answers every failure itself), so this is the binding refusing to establish.
-    if (established) throw error;
-    return handleIntake(request);
-  }
+  return withRequestBinding(() => handleIntake(request));
 }
 
 async function handleIntake(request: Request) {

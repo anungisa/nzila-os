@@ -90,7 +90,10 @@ function emitTelemetry(
       headers: { 'Content-Type': 'application/json' },
       body: payload,
       keepalive: true,
-    });
+    })
+      // Read to the end: an unread body keeps the browser's request open and its connection occupied.
+      .then((response) => response.text())
+      .catch(() => undefined);
   } catch {
     // Telemetry must never break the flow.
   }

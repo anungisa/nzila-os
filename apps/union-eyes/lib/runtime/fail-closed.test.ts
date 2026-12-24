@@ -113,6 +113,15 @@ describe('assessRuntimeContracts', () => {
   });
 });
 
+describe('the startup banner', () => {
+  it('names every missing setting without reading as a written credential', async () => {
+    const { scanEmittedLog } = await import('../../../../tooling/scripts/ue-emitted-log-scan.mjs');
+    const { banner, contracts } = assessRuntimeContracts();
+    for (const contract of contracts) expect(banner).toContain(`missing ${contract.envVar} for ${contract.key}`);
+    expect(scanEmittedLog(banner).findings).toEqual([]);
+  });
+});
+
 describe('enforceRuntimeFailClosed', () => {
   it('throws RuntimeContractError when fail-closed enforced and required contracts missing', () => {
     process.env.RUNTIME_FAIL_CLOSED = 'true';

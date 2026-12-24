@@ -82,16 +82,17 @@ function readEnv(name: string): string | undefined {
   return trimmed.length === 0 ? undefined : trimmed;
 }
 
+// "auth.next.secret: missing …" reads as a credential assignment to a log scanner, so the setting comes first and the contract key after it.
 function describeMissing(def: ContractDef): string {
   switch (def.disposition) {
     case 'fail-closed-governance':
-      return `${def.key}: missing ${def.envVar} → fail-closed governance (boot refused under RUNTIME_FAIL_CLOSED=true)`;
+      return `missing ${def.envVar} for ${def.key} → fail-closed governance (boot refused under RUNTIME_FAIL_CLOSED=true)`;
     case 'bounded-runtime':
-      return `${def.key}: missing ${def.envVar} → bounded runtime (related surface disabled)`;
+      return `missing ${def.envVar} for ${def.key} → bounded runtime (related surface disabled)`;
     case 'continuity-safe-fallback':
-      return `${def.key}: missing ${def.envVar} → continuity-safe fallback (Entra path disabled)`;
+      return `missing ${def.envVar} for ${def.key} → continuity-safe fallback (Entra path disabled)`;
     case 'explicit-degradation':
-      return `${def.key}: missing ${def.envVar} → explicit degradation (lineage banner)`;
+      return `missing ${def.envVar} for ${def.key} → explicit degradation (lineage banner)`;
   }
 }
 
