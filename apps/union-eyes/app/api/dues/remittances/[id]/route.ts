@@ -130,7 +130,7 @@ export const PATCH = withApi(
 
     logger.info('Employer remittance updated', { remittanceId: id, organizationId })
 
-    buildUnionEvidencePack({
+    await buildUnionEvidencePack({
       actionType: 'REMITTANCE_UPDATED',
       orgId: organizationId!,
       actorId: userId!,

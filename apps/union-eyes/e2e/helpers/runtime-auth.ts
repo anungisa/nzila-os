@@ -14,6 +14,7 @@ export const PLATFORM_TITLE_WITHOUT_ELIGIBILITY: ReadonlySet<string> = new Set([
   UE_TEST_USERS.auditorReadOnly.userId,
   ...CUSTOMER_TITLE_COUNTEREXAMPLES.filter(person => person.customerSelection === 'refused').map(person => person.userId),
 ])
+import { honouringRateLimits } from './rate-limit-client'
 import { CANONICAL_ORGANIZATION_AUTHORITY } from '../../lib/auth/organization-authority'
 import { readRuntimeFixtureAuth } from '../../scripts/runtime/fixture-auth'
 
@@ -33,7 +34,8 @@ const baseUrl = () => {
   return url.origin
 }
 
-export async function loginRuntimeRequest(ctx: APIRequestContext, userId: string): Promise<State> {
+export async function loginRuntimeRequest(client: APIRequestContext, userId: string): Promise<State> {
+  const ctx = honouringRateLimits(client)
   const base = baseUrl()
   const person = Object.values(UE_TEST_USERS).find((user) => user.userId === userId)
   if (!person) throw new Error('Known runtime fixture identity required')
@@ -141,6 +143,14 @@ export async function runtimeRequestAs(
   organizationId: string,
   headers: Record<string, string> = {},
 ): Promise<APIRequestContext> {
+  return honouringRateLimits(await unpacedRuntimeRequestAs(userId, organizationId, headers))
+}
+/** For specs about the limits themselves: every answer reaches the spec. */
+export async function unpacedRuntimeRequestAs(
+  userId: string,
+  organizationId: string,
+  headers: Record<string, string> = {},
+): Promise<APIRequestContext> {
   return request.newContext({
     baseURL: baseUrl(),
     storageState: await fixtureState(userId, organizationId),
@@ -151,10 +161,10 @@ export async function runtimeRequestAfterSignIn(
   userId: string,
   organizationId: string,
 ): Promise<APIRequestContext> {
-  return request.newContext({
+  return honouringRateLimits(await request.newContext({
     baseURL: baseUrl(),
     storageState: await fixtureState(userId, organizationId, true),
-  })
+  }))
 }
 export async function loginRuntimePage(
   page: Page,

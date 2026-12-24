@@ -7,7 +7,7 @@ import {existsSync,readFileSync} from 'node:fs'
 import path from 'node:path'
 import {expect,test} from '@playwright/test'
 import {loginRuntimePage,runtimeRequestAs} from '../helpers/runtime-auth'
-import {registerOptionalCookieRejection,settleOptionalCookieNotice} from '../helpers/auth'
+import {registerOptionalCookieRejection,settleOptionalCookieNotice,submitWithKeyboard} from '../helpers/auth'
 import {ownedRuntimeOperatorUrl,readRuntimeFixtureAuth} from '../../scripts/runtime/fixture-auth'
 import {queryOwnedRuntime} from '../../scripts/runtime/db-inspect'
 import {UE_TEST_USERS as U} from '../../tests/fixtures/test-users'
@@ -44,17 +44,16 @@ for(const locale of ['en-CA','fr-CA'] as const)test(`invitation forms to first s
   await memberPage.goto(`/${locale}/invite/accept?${new URLSearchParams({token:invitationToken})}`)
   await expect(memberPage.getByRole('heading',{name:invitationCopy[locale].title,exact:true})).toBeVisible()
   expect(new URL(memberPage.url()).pathname).toBe('/invite/accept');expect(new URL(memberPage.url()).searchParams.get('locale')).toBe(locale)
-  await settleOptionalCookieNotice(memberPage)
   await memberPage.locator('#firstName').fill('Synthetic');await memberPage.locator('#lastName').fill('InvitedMember')
   const accepted=memberPage.waitForResponse(r=>new URL(r.url()).pathname==='/api/auth/invite/accept'&&r.request().method()==='POST')
-  const accept=memberPage.getByRole('button',{name:invitationCopy[locale].accept,exact:true});await expect(accept).toBeEnabled();await accept.press('Enter')
+  const accept=memberPage.getByRole('button',{name:invitationCopy[locale].accept,exact:true});await expect(accept).toBeEnabled();await submitWithKeyboard(memberPage,accept,'/api/auth/invite/accept')
   const acceptanceResponse=await accepted;expect(acceptanceResponse.status()).toBe(200);const acceptance=await acceptanceResponse.json()
   expect(acceptance.requiresMfa,'new member must not bypass a required second factor').not.toBe(true);expect(acceptance.user.organizationId).toBe(org);expect(acceptance.user.email).toBe(email)
   await expect(memberPage).toHaveURL(new RegExp(`/${locale}/dashboard`))
   // The invitation itself minted this session. No fixture login or manual org
   // switch is used for the new member's browser.
   await memberPage.goto(`/${locale}/dashboard/claims/new`)
-  const form=memberPage.getByTestId('new-claim-form');await expect(form).toHaveAttribute('data-hydrated','true')
+  const form=memberPage.getByTestId('new-claim-form');await expect(form).toHaveAttribute('data-hydrated','true');await settleOptionalCookieNotice(memberPage)
   const title=`Invited browser case ${randomUUID()}`
   await memberPage.locator('#new-case-title').fill(title);await memberPage.locator('#new-case-category').selectOption({index:1})
   await memberPage.locator('#new-case-description').fill('Owned synthetic invitation form journey; no live member or institutional filing.')

@@ -136,7 +136,7 @@ export const PATCH = withApi(
       processAssignmentConvergence(convergenceTaskId, { type: 'user', id: userId }),
     );
 
-    buildUnionEvidencePack({
+    await buildUnionEvidencePack({
       actionType: 'GRIEVANCE_ASSIGNED',
       orgId: organizationId,
       actorId: userId,

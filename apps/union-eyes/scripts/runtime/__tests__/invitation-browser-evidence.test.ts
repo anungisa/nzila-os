@@ -10,7 +10,7 @@ const api=(status:number,error='Invalid or expired invite')=>({post:vi.fn().mock
 const filing=()=>({claimId:id,filing:{state:'committed'},evidence:{state:'verified',resubmissionRequired:false},decision:{proof:{auditRecordId:auditId}}})
 const settling=(sql:string)=>sql.includes('business-org-binding')
 /** What the database holds before and after the refused request, once no page request is open. */
-const committed=(before:unknown[],after=before)=>{const answers=[before,after];fixture.query.mockReset().mockImplementation(async(sql:string)=>settling(sql)?[{count:0}]:answers.shift())}
+const committed=(before:unknown[],after=before)=>{const answers=[before,after];fixture.query.mockReset().mockImplementation(async(sql:string)=>settling(sql)?[{open:0,total:3}]:answers.shift())}
 beforeEach(()=>{vi.resetAllMocks()})
 describe('invitation browser evidence refuses false acceptance',()=>{
  it('accepts only the exact business refusal with unchanged committed invitation, identity, membership and session authority',async()=>{
@@ -34,7 +34,7 @@ describe('invitation browser evidence refuses false acceptance',()=>{
  it('refuses to compare anything while a request of the page left behind is still open',async()=>{
   vi.useFakeTimers()
   try{
-   fixture.query.mockImplementation(async(sql:string)=>settling(sql)?[{count:1}]:[state])
+   fixture.query.mockImplementation(async(sql:string)=>settling(sql)?[{open:1,total:3}]:[state])
    const client=api(400),refused=expect(refuseInvalidInvitation(client,'synthetic@example.test',{token:'fixture-only'})).rejects.toThrow('PAGE_REQUESTS_DID_NOT_SETTLE')
    await vi.runAllTimersAsync();await refused
    expect(client.post).not.toHaveBeenCalled()

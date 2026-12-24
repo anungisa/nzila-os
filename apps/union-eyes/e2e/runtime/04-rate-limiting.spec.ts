@@ -1,4 +1,4 @@
-import { runtimeRequestAs } from '../helpers/runtime-auth'
+import { unpacedRuntimeRequestAs } from '../helpers/runtime-auth'
 /**
  * Runtime acceptance 04: rate limiting contract, against the real application and (when started with --redis) a real Redis.
  *
@@ -28,7 +28,7 @@ const as = (
   userId: string,
   orgId: string,
   headers: Record<string, string> = {},
-): Promise<APIRequestContext> => runtimeRequestAs(userId, orgId, headers)
+): Promise<APIRequestContext> => unpacedRuntimeRequestAs(userId, orgId, headers)
 
 /** Cheap authenticated mutation the handler refuses (400): it creates nothing but still counts against the bucket. */
 const mutate = (ctx: APIRequestContext) => ctx.post('/api/cases/intake', { data: {} })

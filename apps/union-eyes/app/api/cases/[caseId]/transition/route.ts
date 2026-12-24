@@ -245,7 +245,7 @@ export async function PATCH(
     });
 
     // Evidence: case status transition audit trail
-    buildUnionEvidencePack({
+    await buildUnionEvidencePack({
       actionType: 'CASE_TRANSITIONED',
       orgId: orgId,
       actorId: userId,

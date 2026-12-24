@@ -339,7 +339,7 @@ async function handleIntake(request: Request) {
     });
 
     // Evidence: tamper-proof case intake trail
-    if (!canonical) buildUnionEvidencePack({
+    if (!canonical) await buildUnionEvidencePack({
       actionType: 'CASE_INTAKE_SUBMITTED',
       orgId: orgId,
       actorId: userId,

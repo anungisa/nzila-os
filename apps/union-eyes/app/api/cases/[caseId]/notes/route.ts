@@ -164,7 +164,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cas
       isInternal,
     })
 
-    buildUnionEvidencePack({
+    await buildUnionEvidencePack({
       actionType: 'CASE_NOTE_ADDED',
       orgId: orgId,
       actorId: userId,

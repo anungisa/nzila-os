@@ -188,7 +188,7 @@ export async function POST(
     const traceId = request.headers.get('x-trace-id') ?? crypto.randomUUID();
 
     // Evidence: case assignment audit trail
-    buildUnionEvidencePack({
+    await buildUnionEvidencePack({
       actionType: 'CASE_ASSIGNED',
       orgId: orgId,
       actorId: userId,

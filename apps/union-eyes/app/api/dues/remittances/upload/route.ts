@@ -194,7 +194,7 @@ export const POST = withApi(
       organizationId,
     })
 
-    buildUnionEvidencePack({
+    await buildUnionEvidencePack({
       actionType: 'REMITTANCE_FILE_UPLOADED',
       orgId: organizationId!,
       actorId: userId!,

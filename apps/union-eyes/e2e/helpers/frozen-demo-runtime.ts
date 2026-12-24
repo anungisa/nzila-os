@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto'
 import {ownedRuntimeOperatorClient} from '../../scripts/runtime/owned-fixture-client'
 import {expect,type APIRequestContext,type Page,type TestInfo} from '@playwright/test'
 import {runtimeRequestAs,loginRuntimePage} from './runtime-auth'
-import {registerOptionalCookieRejection} from './auth'
+import {registerOptionalCookieRejection,settleOptionalCookieNotice} from './auth'
 import {blockingViolations,describeViolations,runAxe,walkTabOrder,findKeyboardTrap} from './accessibility'
 import {ownedRuntimeOperatorUrl,readRuntimeFixtureAuth} from '../../scripts/runtime/fixture-auth'
 import {UE_TEST_USERS as U} from '../../tests/fixtures/test-users'
@@ -51,6 +51,8 @@ export async function openFrozenDemoPage(page:Page,info:TestInfo,locale:'en-CA'|
  const expected=`/${locale}${route}`,response=await page.goto(expected,{waitUntil:'domcontentloaded'})
  expect(response?.status()).toBeLessThan(400);expect(new URL(page.url()).pathname).toBe(expected)
  await expect(page.getByRole('main')).toHaveCount(1);expect((await page.locator('html').getAttribute('lang'))?.slice(0,2)).toBe(locale.slice(0,2))
+ // These journeys use the keyboard; the privacy notice must be answered before their first keypress.
+ await settleOptionalCookieNotice(page)
 }
 export function bindFrozenDemoBrowserContext(page:Page,info:TestInfo,locale:'en-CA'|'fr-CA'){
  browserObservationContext.set(page,{info,locale})

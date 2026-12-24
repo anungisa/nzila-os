@@ -181,11 +181,11 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
           probes: [
             {
               type: 'Liveness'
-              // Restart only an unresponsive process. A slow or failing dependency is readiness's concern.
-              httpGet: { path: '/api/health/liveness', port: 3000 }
+              // Staging restarts only an unresponsive process, not a slow dependency census.
+              httpGet: { path: deploymentEnvironment == 'staging' ? '/api/health/liveness' : '/api/health', port: 3000 }
               initialDelaySeconds: 20
               periodSeconds: 20
-              timeoutSeconds: 5
+              timeoutSeconds: deploymentEnvironment == 'staging' ? 5 : 1
             }
             {
               type: 'Readiness'

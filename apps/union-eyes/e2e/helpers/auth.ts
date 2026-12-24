@@ -1,6 +1,6 @@
 import { loginRuntimePage, PLATFORM_TITLE_WITHOUT_ELIGIBILITY } from './runtime-auth'
 import { test } from '@playwright/test'
-import type { APIRequestContext, Page } from '@playwright/test'
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 import {
   ensureServerReady,
@@ -46,6 +46,20 @@ export async function settleOptionalCookieNotice(page: Page): Promise<void> {
     expect(await page.evaluate(() => localStorage.getItem('cookie_consent')), 'the optional-cookie choice is recorded').not.toBeNull()
     expect(await page.getByRole('button', { name: /^(Reject All|Tout refuser)$/i }).count(), 'the notice has closed').toBe(0)
   }).toPass({ timeout: 30_000 })
+}
+
+/** Press Enter on a focused control and require the request it causes, so a lost keypress names what held the focus. */
+export async function submitWithKeyboard(page: Page, control: Locator, pathname: string): Promise<void> {
+  await control.focus()
+  await expect(control).toBeFocused()
+  const sent = page.waitForRequest((request) => new URL(request.url()).pathname === pathname, { timeout: 10_000 }).catch(() => null)
+  await page.keyboard.press('Enter')
+  if (await sent) return
+  const held = await page.evaluate(() => {
+    const active = document.activeElement
+    return `${active?.tagName ?? 'nothing'} ${active?.id ?? ''} dialogs=${document.querySelectorAll('[role=dialog]').length} busy=${document.querySelectorAll('button[disabled]').length}`
+  })
+  throw new Error(`The keyboard submission sent no request to ${pathname}; focus held by ${held}`)
 }
 
 export async function loginAsRole(page: Page, role: StakeholderRole): Promise<void> {

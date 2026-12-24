@@ -37,7 +37,7 @@ vi.mock('@nzila/decision-core',async importOriginal=>({
   evaluateDecision:()=>({allowed:true,decision:{id:'synthetic-native-evaluation'}}),
   enforceDecision:async()=>({allowed:true,decision:{id:'synthetic-native-proof'}}),
 }))
-vi.mock('@nzila/nar',()=>({createNarProofAdapter:()=>({}),getNarSigningSecret:()=> 'synthetic-native-proof-key'}))
+vi.mock('@nzila/nar',async load=>({...await load<typeof import('@nzila/nar')>(),createNarProofAdapter:()=>({}),getNarSigningSecret:()=> 'synthetic-native-proof-key'}))
 vi.mock('@nzila/db/platform',()=>({platformDb:{}}))
 import { createClaim } from '../../db/queries/claims-queries'
 import { updateClaimStatus } from '../../lib/workflow-engine'

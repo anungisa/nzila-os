@@ -40,6 +40,7 @@ async function pageRequestsSettled(email:string){
  for(let attempt=0;attempt<80;attempt++){
   const [bindings]=await queryOwnedRuntime<{open:number;total:number}>(`SELECT count(*) FILTER (WHERE s.is_active)::int AS open,count(*)::int AS total FROM user_management.user_sessions s
    JOIN user_management.users u ON u.user_id=s.user_id WHERE lower(u.email)=$1 AND s.device_info->>'purpose'='business-org-binding'`,[email.toLowerCase()])
+  assert.ok(Number.isInteger(bindings?.open)&&Number.isInteger(bindings?.total),'PAGE_REQUEST_COUNT_REQUIRED')
   if(bindings.open||bindings.total!==seen){seen=bindings.total;quietSince=Date.now()}
   else if(Date.now()-quietSince>=1000)return
   await new Promise(resolve=>setTimeout(resolve,250))

@@ -14,6 +14,7 @@ import { db } from '@/db/db';
 import { votingOptions, votes as votesTable } from '@/db/schema';
 import { inArray, count } from 'drizzle-orm';
 import { buildUnionEvidencePack } from '@/lib/evidence';
+import { settleUnionEvidencePack } from '@/lib/evidence-settlement';
 import { logger } from '@/lib/logger';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
@@ -153,12 +154,12 @@ export const POST = withApi(
     });
 
     // Evidence: democratic governance audit trail
-    buildUnionEvidencePack({
+    await settleUnionEvidencePack(buildUnionEvidencePack({
       actionType: 'VOTING_SESSION_CREATED',
       orgId: organizationId!,
       actorId: userId!,
       artifacts: [{ type: 'voting_session', data: { sessionId: session.id, type: body.type, meetingType: body.meetingType } }],
-    }).catch((err) => logger.warn('Evidence pack failed', { error: String(err), actionType: 'VOTING_SESSION_CREATED' }))
+    }), 'VOTING_SESSION_CREATED');
 
     return session;
   }

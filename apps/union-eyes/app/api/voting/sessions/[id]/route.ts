@@ -13,6 +13,7 @@ import {
   deleteVotingSession,
 } from '@/lib/services/voting-service';
 import { buildUnionEvidencePack } from '@/lib/evidence';
+import { settleUnionEvidencePack } from '@/lib/evidence-settlement';
 import { logger } from '@/lib/logger';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
@@ -84,12 +85,12 @@ export const PATCH = withApi(
       return row;
     });
 
-    buildUnionEvidencePack({
+    await settleUnionEvidencePack(buildUnionEvidencePack({
       actionType: 'VOTING_SESSION_UPDATED',
       orgId: organizationId!,
       actorId: userId!,
       artifacts: [{ type: 'voting_session', data: { sessionId: params.id, changes: body } }],
-    }).catch((err) => logger.warn('Evidence pack failed', { error: String(err), actionType: 'VOTING_SESSION_UPDATED' }));
+    }), 'VOTING_SESSION_UPDATED');
 
     return updated;
   }
@@ -120,12 +121,12 @@ export const DELETE = withApi(
       });
     });
 
-    buildUnionEvidencePack({
+    await settleUnionEvidencePack(buildUnionEvidencePack({
       actionType: 'VOTING_SESSION_DELETED',
       orgId: organizationId!,
       actorId: userId!,
       artifacts: [{ type: 'voting_session', data: { sessionId: params.id } }],
-    }).catch((err) => logger.warn('Evidence pack failed', { error: String(err), actionType: 'VOTING_SESSION_DELETED' }));
+    }), 'VOTING_SESSION_DELETED');
 
     return { deleted: true };
   }

@@ -10,6 +10,7 @@ import { councilElections } from '@/db/schema/governance-schema';
 import { desc } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { buildUnionEvidencePack } from '@/lib/evidence';
+import { settleUnionEvidencePack } from '@/lib/evidence-settlement';
 import { logger } from '@/lib/logger';
 import { GOVERNANCE_SYSTEM_ROLES } from '@/lib/api-auth-guard';
 import { withSystemContext, type RLSTx } from '@/lib/db/with-rls-context';
@@ -98,12 +99,12 @@ export const POST = withApi(
     });
 
     // Evidence: election record creation audit trail
-    buildUnionEvidencePack({
+    await settleUnionEvidencePack(buildUnionEvidencePack({
       actionType: 'ELECTION_CREATED',
       orgId: organizationId ?? 'global',
       actorId: userId ?? 'unknown',
       artifacts: [{ type: 'election', data: { electionId: election.id, electionYear, positionsAvailable } }],
-    }).catch((err) => logger.warn('Evidence pack failed', { error: String(err), actionType: 'ELECTION_CREATED' }))
+    }), 'ELECTION_CREATED');
 
     return NextResponse.json({ data: election }, { status: 201 });
   },
