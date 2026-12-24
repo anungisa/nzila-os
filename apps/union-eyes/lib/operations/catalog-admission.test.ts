@@ -8,8 +8,8 @@ import { canonicalAdmissionQueries, canonicalAdmissionQueriesForMajor, CANONICAL
 import {CATALOG_INSTALLED_PROFILE_QUERY,CATALOG_INSTALLED_TARGET_QUERY} from '../../db/auth/catalog-installed-profile-source'
 import { compileCatalogSnapshot } from './catalog-admission-batch'
 
-const mocks = vi.hoisted(() => ({ execute: vi.fn(), transaction: vi.fn(), role: vi.fn(), jit: vi.fn() }))
-vi.mock('@nzila/db', () => ({ db: { execute: mocks.execute, transaction: mocks.transaction } }))
+const mocks = vi.hoisted(() => ({ execute: vi.fn(), transaction: vi.fn(), role: vi.fn(), jit: vi.fn(), disposable: vi.fn() }))
+vi.mock('@nzila/db', () => ({ withDisposableDatabase: mocks.disposable }))
 
 type Row = Record<string, unknown>
 const dialect = new PgDialect()
@@ -48,7 +48,7 @@ describe('catalog admission while inspections overlap', () => {
 
   beforeEach(() => {
     vi.resetModules()
-    vi.doMock('@nzila/db', () => ({ db: { execute: mocks.execute, transaction: mocks.transaction } }))
+    vi.doMock('@nzila/db', () => ({ withDisposableDatabase: mocks.disposable }))
     vi.doMock('./catalog-authority-contract.json',()=>({default:fixtureContract}))
     vi.stubEnv('UE_CANONICAL_BOOTSTRAP_V2', '0')
     vi.stubEnv('UE_ENVIRONMENT', 'catalog-admission-unit')
@@ -56,6 +56,8 @@ describe('catalog admission while inspections overlap', () => {
     vi.stubEnv('GITHUB_SHA', 'catalog-admission-unit')
     mocks.execute.mockReset()
     mocks.transaction.mockReset(); mocks.role.mockReset(); mocks.jit.mockReset()
+    mocks.disposable.mockReset()
+    mocks.disposable.mockImplementation(async work => work({ execute: mocks.execute, transaction: mocks.transaction }))
     mocks.role.mockResolvedValue([])
     mocks.jit.mockResolvedValue([])
     mocks.transaction.mockImplementation(async work => work({ execute: async (query: SQL) =>
@@ -212,6 +214,52 @@ describe('catalog admission while inspections overlap', () => {
     expect(changed.ok).toBe(false)
     expect(changed.violations).toContain('union_eyes_runtime has a privileged attribute')
     expect(statements).toHaveLength(admissionQueries.length * 2)
+  })
+
+  it('reads the database for every inspection but judges an identical snapshot only once', async () => {
+    const core = await import('./catalog-admission-core.mjs')
+    const assessed = await import('./current-catalog-assessment.mjs')
+    const judge = vi.spyOn(assessed, 'assessCurrentCatalogAdmission')
+    const { evaluateCatalogAdmission } = await import('./catalog-admission')
+    vi.stubEnv('UE_ENVIRONMENT', 'judged-once')
+    const first = await evaluateCatalogAdmission()
+    first.violations.push('caller-local diagnostic')
+    const second = await evaluateCatalogAdmission()
+    expect(second).toEqual({ ...first, violations: [] })
+    expect(statements).toHaveLength(core.admissionQueries.length * 2)
+    expect(judge).toHaveBeenCalledTimes(1)
+    // One changed value is a different snapshot, and so is the way back.
+    snapshot.roles[0].rolcreatedb = true
+    expect((await evaluateCatalogAdmission()).ok).toBe(false)
+    snapshot.roles[0].rolcreatedb = false
+    expect((await evaluateCatalogAdmission()).ok).toBe(true)
+    expect(judge).toHaveBeenCalledTimes(3)
+  })
+
+  it.each([['GITHUB_SHA', 'next-source'], ['DATABASE_URL', 'postgresql://catalog-unit.invalid/next'], ['UE_ENVIRONMENT', 'next-environment']])(
+    'judges identical rows again when %s differs', async (name, value) => {
+      const judge = vi.spyOn(await import('./current-catalog-assessment.mjs'), 'assessCurrentCatalogAdmission')
+      const { evaluateCatalogAdmission } = await import('./catalog-admission')
+      await evaluateCatalogAdmission()
+      judge.mockClear()
+      vi.stubEnv(name, value)
+      expect((await evaluateCatalogAdmission()).ok).toBe(true)
+      expect(judge).toHaveBeenCalledTimes(1)
+    })
+
+  it('never reuses a verdict when the read itself fails', async () => {
+    const { evaluateCatalogAdmission } = await import('./catalog-admission')
+    expect((await evaluateCatalogAdmission()).ok).toBe(true)
+    mocks.execute.mockRejectedValueOnce(new Error('database unavailable'))
+    await expect(evaluateCatalogAdmission()).rejects.toThrow('database unavailable')
+  })
+
+  it('uses one throwaway connection for each default inspection', async () => {
+    const { evaluateCatalogAdmission } = await import('./catalog-admission')
+    await Promise.all([evaluateCatalogAdmission(), evaluateCatalogAdmission()])
+    expect(mocks.disposable).toHaveBeenCalledTimes(1)
+    await evaluateCatalogAdmission()
+    expect(mocks.disposable).toHaveBeenCalledTimes(2)
   })
 
   it('does not cache an unsuccessful admission after the actual rows are repaired', async () => {

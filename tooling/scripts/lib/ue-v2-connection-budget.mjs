@@ -1,12 +1,16 @@
-// Independent pools: app tenant, app alternate client, shared platform client,
-// app SYSTEM, shared SYSTEM, and the two separately credentialed auth gateways.
+// Independent pools: app tenant, shared platform client, app SYSTEM, shared SYSTEM,
+// and the two separately credentialed auth gateways. The app's alternate client
+// (multi-db-client) has no runtime caller and never connects; a test holds that true.
 export const POOL_MULTIPLICITY = Object.freeze({
-  DB_POOL_MAX: 2,
+  DB_POOL_MAX: 1,
   DATABASE_POOL_SIZE: 1,
   SYSTEM_DB_POOL_MAX: 2,
   AUTH_DB_POOL_MAX: 1,
   AUTH_SYSTEM_DB_POOL_MAX: 1,
 })
+// The catalogue inspection behind health and readiness opens one connection of its own and
+// closes it afterwards. Overlapping inspections in a process share it, so it is at most one.
+export const INSPECTION_CONNECTIONS = 1
 
 export function evaluateStagingConnectionBudget({ policy, maxConnections, reservedConnections, superuserReservedConnections, maximumReplicas }) {
   const defects = []
@@ -19,7 +23,7 @@ export function evaluateStagingConnectionBudget({ policy, maxConnections, reserv
   if (Object.keys(caps).sort().join(',') !== Object.keys(POOL_MULTIPLICITY).sort().join(',')) defects.push('INCOMPLETE_POOL_BUDGET')
   for (const name of Object.keys(POOL_MULTIPLICITY)) if (!positive(caps[name])) defects.push('INVALID_POOL_CAP:' + name)
   if (defects.length) return { ok: false, defects }
-  const connectionsPerProcess = Object.entries(POOL_MULTIPLICITY).reduce((sum, [name, count]) => sum + caps[name] * count, 0)
+  const connectionsPerProcess = Object.entries(POOL_MULTIPLICITY).reduce((sum, [name, count]) => sum + caps[name] * count, INSPECTION_CONNECTIONS)
   const maximumRolloutReplicas = maximumReplicas * policy.maximumActiveRevisionsDuringRollout
   const maximumApplicationConnections = maximumRolloutReplicas * connectionsPerProcess
   const ordinarySlots = maxConnections - reservedConnections - superuserReservedConnections

@@ -191,10 +191,11 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
               type: 'Readiness'
               // Readiness must fail closed when the database, identity or required services are unavailable.
               // Catalog, signing and service checks control traffic admission, not process restarts.
+              // The live catalogue read alone takes over a second, so one second could never admit a revision.
               httpGet: { path: '/api/ready', port: 3000 }
               initialDelaySeconds: 10
               periodSeconds: 10
-              timeoutSeconds: deploymentEnvironment == 'staging' ? 10 : 1
+              timeoutSeconds: 10
             }
           ]
           env: concat([

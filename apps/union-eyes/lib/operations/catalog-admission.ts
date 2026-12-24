@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { sql } from 'drizzle-orm'
+import type { Database } from '@nzila/db'
 import contract from './catalog-authority-contract.json'
 import { admissionQueries, catalogContractDigest } from './catalog-admission-core.mjs'
 import { assessCurrentCatalogAdmission } from './current-catalog-assessment.mjs'
@@ -22,14 +23,24 @@ export type CatalogAdmissionReport = {
 
 type AdmissionContext = { canonical: boolean; environment: string; postgresMajor?: CanonicalPostgresMajor }
 type InFlightInspections = Map<string, Promise<CatalogAdmissionReport>>
+type AssessedSnapshot = { digest: string; report: CatalogAdmissionReport }
 
 // Next can bundle health and readiness separately. Share their running inspection
 // within this process, rather than sending duplicate scans through the same pool.
 // The fingerprint also separates independently packaged or corrupted contracts.
 const inFlightKey = Symbol.for('nzila.union-eyes.catalog-admission.in-flight.v1')
-const inspectionGlobal = globalThis as typeof globalThis & { [inFlightKey]?: InFlightInspections }
+// The catalogue is read from the database for every inspection. Judging those rows
+// is a pure calculation that holds the event loop for seconds, so the verdict on the
+// last snapshot is reused only for a byte-identical one. Any difference is judged anew.
+const assessedKey = Symbol.for('nzila.union-eyes.catalog-admission.assessed.v1')
+const inspectionGlobal = globalThis as typeof globalThis & {
+  [inFlightKey]?: InFlightInspections
+  [assessedKey]?: AssessedSnapshot
+}
 const contractFingerprint = catalogContractDigest({ legacy: contract, canonical: canonicalCatalogContract() })
 export const CATALOG_POSTGRES_VERSION_QUERY = "SELECT pg_catalog.current_setting('server_version_num') AS server_version_num"
+
+const copyReport = (report: CatalogAdmissionReport): CatalogAdmissionReport => ({ ...report, violations: [...report.violations] })
 
 async function withPostgresMajor(execute: Execute, context: AdmissionContext): Promise<AdmissionContext> {
   if (!context.canonical || context.postgresMajor) return context
@@ -38,8 +49,7 @@ async function withPostgresMajor(execute: Execute, context: AdmissionContext): P
   return { ...context, postgresMajor: canonicalPostgresMajor(rows[0].server_version_num) }
 }
 
-async function appDatabaseExecutor(canonical: boolean): Promise<Execute> {
-  const { db } = await import('@nzila/db')
+function appDatabaseExecutor(db: Database, canonical: boolean): Execute {
   if (canonical) return async statement => db.transaction(async tx => {
     // Purpose logins are NOINHERIT with SET-only membership. Enter only the
     // existing runtime role for these source-owned catalogue reads. SET LOCAL
@@ -87,14 +97,26 @@ async function inspectCatalogAdmission(
   return report
 }
 
-async function inspectCatalogAdmissionSnapshot(execute: Execute, capturedContext: AdmissionContext): Promise<CatalogAdmissionReport> {
+async function inspectCatalogAdmissionSnapshot(
+  execute: Execute,
+  capturedContext: AdmissionContext,
+  assessmentIdentity?: string,
+): Promise<CatalogAdmissionReport> {
   const context = await withPostgresMajor(execute, capturedContext)
   const statements = [
     ...admissionQueries.map(query => query.sql),
     ...(context.canonical ? canonicalAdmissionQueriesForMajor(context.postgresMajor) : []),
   ]
   const envelope = await execute(compileCatalogSnapshot(statements))
-  return inspectCatalogAdmission(catalogSnapshotExecutor(statements, envelope), context)
+  const assess = () => inspectCatalogAdmission(catalogSnapshotExecutor(statements, envelope), context)
+  if (assessmentIdentity === undefined) return assess()
+  const digest = createHash('sha256')
+    .update(JSON.stringify([assessmentIdentity, context, statements])).update(JSON.stringify(envelope)).digest('hex')
+  const last = inspectionGlobal[assessedKey]
+  if (last?.digest === digest) return copyReport(last.report)
+  const report = await assess()
+  inspectionGlobal[assessedKey] = { digest, report: copyReport(report) }
+  return report
 }
 
 /** The same default snapshot pipeline, on one real caller-owned read transaction. No caller supplies a mode or witness. */
@@ -106,7 +128,7 @@ export function evaluateCatalogAdmissionSnapshot(execute: Execute): Promise<Cata
 }
 
 /** Coalesce only an overlapping default inspection. No settled success or
- * failure is cached; the next request inspects current privileges again.
+ * failure is served without a new read; the next request inspects current privileges again.
  * Explicit executors can target another connection or transaction and never
  * participate in the process-wide default-database flight.
  */
@@ -122,8 +144,9 @@ export async function evaluateCatalogAdmission(execute?: Execute): Promise<Catal
   const inspections = inspectionGlobal[inFlightKey] ??= new Map()
   let pending = inspections.get(key)
   if (!pending) {
-    pending = appDatabaseExecutor(context.canonical)
-      .then(executeDefault => inspectCatalogAdmissionSnapshot(executeDefault, context))
+    pending = import('@nzila/db')
+      .then(({ withDisposableDatabase }) => withDisposableDatabase(database =>
+        inspectCatalogAdmissionSnapshot(appDatabaseExecutor(database, context.canonical), context, key)))
       .finally(() => {
         if (inspections.get(key) === pending) inspections.delete(key)
       })
@@ -131,5 +154,5 @@ export async function evaluateCatalogAdmission(execute?: Execute): Promise<Catal
   }
   const report = await pending
   // Keep one caller's diagnostics from mutating another caller's result.
-  return { ...report, violations: [...report.violations] }
+  return copyReport(report)
 }

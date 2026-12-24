@@ -12,6 +12,12 @@ const baseline = { policy, maxConnections: 50, reservedConnections: 5, superuser
 test('both rollout revisions and maximum replicas fit the observed server with operator headroom', () => {
   assert.deepEqual(evaluateStagingConnectionBudget(baseline), { ok: true, defects: [], maxConnections: 50, reservedConnections: 5, superuserReservedConnections: 10, ordinarySlots: 35, connectionsPerProcess: 7, maximumRolloutReplicas: 4, maximumApplicationConnections: 28, ordinaryConnectionHeadroom: 7 })
 })
+test('the alternate app client the budget leaves out has no runtime caller', () => {
+  const root = new URL('../../../', import.meta.url)
+  const users = execFileSync('git', ['grep', '-lE', 'multi-db-client|\\b(getUnifiedDatabase|checkDatabaseConnection|logDatabaseConnectionStatus)\\b|\\bgetDatabase\\b[^;]*from .@/db', '--', 'apps/union-eyes/**/*.ts', 'apps/union-eyes/**/*.tsx'], { cwd: root, encoding: 'utf8' })
+    .trim().split('\n').filter(file => !/\.test\.tsx?$|__tests__\/|apps\/union-eyes\/(scripts|services)\//.test(file))
+  assert.deepEqual(users, ['apps/union-eyes/db/db.ts'])
+})
 test('the actual previous independent pool defaults fail the connection budget', () => {
   const previous = { ...policy, poolCaps: { DB_POOL_MAX: 10, DATABASE_POOL_SIZE: 20, SYSTEM_DB_POOL_MAX: 5, AUTH_DB_POOL_MAX: 5, AUTH_SYSTEM_DB_POOL_MAX: 5 } }
   assert.equal(evaluateStagingConnectionBudget({ ...baseline, policy: previous }).ok, false)
