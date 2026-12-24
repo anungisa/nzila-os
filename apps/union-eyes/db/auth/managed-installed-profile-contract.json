@@ -630,12 +630,12 @@
       "user_management.user_sessions",
       "user_management.users"
     ],
-    "programmesSha256": "0c7d10520cdfdd6cf1585f016fd96c7db5977a171711726d15a5439c2f2ebf16",
+    "programmesSha256": "686e9ef21c72630d4ed754197b344f5449f06a76ab208570c5398f5cc69275e5",
     "sourceSha256": "a2ae2ba90ae9deb09d19a8935db0767410d2289cae56efa854a5fc64499b58f8",
     "schemaTypesSha256": "0740bb768056f786a09802a0bddcc29a5aff91cd88f8083f42b720cdc31fab4c",
-    "physicalSourceSha256": "b17f641d9f4676ca5706f09302112553531a6b9531922287cb7905d9967889f2"
+    "physicalSourceSha256": "04bdda6c6e6e4389fe9560743f06eb2724915b9e5e347faf2a5cf80eaa8d81dc"
   },
-  "freshGeometryArtifactSha256": "825489ce2fa948c1b7583e67df007238c58e467bb2b0fe814eb20924699511e2",
+  "freshGeometryArtifactSha256": "bd27b9489e193979868568f2202a2d817c473b01c1d52262318ea65bd177e20f",
   "predecessorGeometryArtifactSha256": "cdfa2164a7f183adb2706a9e4ac0583aa8eaeb24953393260f034ed486c20535",
   "geometryInputs": {
     "baseline": {
@@ -107042,7 +107042,7 @@
       {
         "phase": "function",
         "object": "user_management.auth_business_org_authorized(uuid,text[])",
-        "sqlSha256": "f5cc543552e3de10653b0503bb04a837e7584d0998f4536eeb3b0f7b8c689148",
+        "sqlSha256": "9ffb12fafa0543f28a7c335a6400481926fe409d3153a2ec6c2ce67bd4e961b0",
         "role": "nzila_auth_org_authority_reader"
       },
       {
@@ -219228,7 +219228,7 @@
       }
     ]
   },
-  "managedGeometryArtifactSha256": "491d734975ba4ecc5a1c9b3624d4a01ee8a3031aa1d39f5d94806326d6d35b66",
+  "managedGeometryArtifactSha256": "04dcee3ae40de75e864d5ea7790c3fd8bbe735667f60050cfad699fc37d7038f",
   "originalMetadata": {
     "receiptDigest": "d52fb15ed7b7312cf90c093b7d6bf585b4e8e11cfab1208544d72cf9327b6903",
     "metadataDigest": "dc87163c33687fe9083721978b7edb98dccc3920e2e9e29dc6e8c2d277e0a8d3",

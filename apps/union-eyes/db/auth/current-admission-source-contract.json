@@ -630,10 +630,10 @@
       "user_management.user_sessions",
       "user_management.users"
     ],
-    "programmesSha256": "0c7d10520cdfdd6cf1585f016fd96c7db5977a171711726d15a5439c2f2ebf16",
+    "programmesSha256": "686e9ef21c72630d4ed754197b344f5449f06a76ab208570c5398f5cc69275e5",
     "sourceSha256": "a2ae2ba90ae9deb09d19a8935db0767410d2289cae56efa854a5fc64499b58f8",
     "schemaTypesSha256": "0740bb768056f786a09802a0bddcc29a5aff91cd88f8083f42b720cdc31fab4c",
-    "physicalSourceSha256": "b17f641d9f4676ca5706f09302112553531a6b9531922287cb7905d9967889f2"
+    "physicalSourceSha256": "04bdda6c6e6e4389fe9560743f06eb2724915b9e5e347faf2a5cf80eaa8d81dc"
   },
   "scope": {
     "tables": [
@@ -240907,7 +240907,7 @@
           "search_path=pg_catalog"
         ],
         "definer": true,
-        "definition": "CREATE OR REPLACE FUNCTION user_management.auth_business_org_authorized(row_org uuid, required_roles text[] DEFAULT NULL::text[])\n RETURNS boolean\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n      WITH auth_clock AS MATERIALIZED (SELECT clock_timestamp() AS checked_at)\n      SELECT (row_org::text=NULLIF(current_setting('app.current_org_id',true),'')\n        AND EXISTS (\n          SELECT FROM user_management.user_sessions s\n          JOIN user_management.users u ON u.user_id=s.user_id\n          JOIN user_management.organization_users m ON m.user_id=u.user_id AND m.organization_id=row_org\n          WHERE s.user_id=NULLIF(current_setting('app.current_user_id',true),'')\n            AND s.session_token_hash=encode(sha256(convert_to(NULLIF(current_setting('app.current_session_token',true),''),'UTF8')),'hex')\n            AND s.is_active AND isfinite(s.expires_at) AND s.expires_at>auth_clock.checked_at\n            AND (s.organization_id IS NULL OR s.organization_id=row_org)\n            AND (s.device_info->>'purpose' IS DISTINCT FROM 'business-org-binding'\n              OR (\n                NULLIF(s.device_info->>'parentSessionId','') IS NOT NULL\n                AND EXISTS (SELECT FROM user_management.user_sessions p\n                  WHERE p.session_id::text=s.device_info->>'parentSessionId' AND p.user_id=s.user_id\n                    AND p.is_active AND isfinite(p.expires_at) AND p.expires_at>auth_clock.checked_at)\n              )\n              OR (\n                NULLIF(s.device_info->>'parentSessionId','') IS NULL\n                AND s.device_info->>'bridgeClass'='provider-no-parent'\n              ))\n            AND u.is_active AND u.lifecycle_state='active' AND m.is_active\n            AND (required_roles IS NULL OR m.role=ANY(required_roles))\n        ) ) IS TRUE FROM auth_clock $function$\n"
+        "definition": "CREATE OR REPLACE FUNCTION user_management.auth_business_org_authorized(row_org uuid, required_roles text[] DEFAULT NULL::text[])\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n      BEGIN RETURN (WITH auth_clock AS MATERIALIZED (SELECT clock_timestamp() AS checked_at)\n      SELECT (row_org::text=NULLIF(current_setting('app.current_org_id',true),'')\n        AND EXISTS (\n          SELECT FROM user_management.user_sessions s\n          JOIN user_management.users u ON u.user_id=s.user_id\n          JOIN user_management.organization_users m ON m.user_id=u.user_id AND m.organization_id=row_org\n          WHERE s.user_id=NULLIF(current_setting('app.current_user_id',true),'')\n            AND s.session_token_hash=encode(sha256(convert_to(NULLIF(current_setting('app.current_session_token',true),''),'UTF8')),'hex')\n            AND s.is_active AND isfinite(s.expires_at) AND s.expires_at>auth_clock.checked_at\n            AND (s.organization_id IS NULL OR s.organization_id=row_org)\n            AND (s.device_info->>'purpose' IS DISTINCT FROM 'business-org-binding'\n              OR (\n                NULLIF(s.device_info->>'parentSessionId','') IS NOT NULL\n                AND EXISTS (SELECT FROM user_management.user_sessions p\n                  WHERE p.session_id::text=s.device_info->>'parentSessionId' AND p.user_id=s.user_id\n                    AND p.is_active AND isfinite(p.expires_at) AND p.expires_at>auth_clock.checked_at)\n              )\n              OR (\n                NULLIF(s.device_info->>'parentSessionId','') IS NULL\n                AND s.device_info->>'bridgeClass'='provider-no-parent'\n              ))\n            AND u.is_active AND u.lifecycle_state='active' AND m.is_active\n            AND (required_roles IS NULL OR m.role=ANY(required_roles))\n        ) ) IS TRUE FROM auth_clock); END $function$\n"
       }
     },
     {
@@ -379458,18 +379458,6 @@
           ]
         },
         {
-          "table_name": "ue_authority_approval_requests",
-          "polname": "ue_inbound_expiry_plan_requests",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (subject_type = 'instrument_version'::text) AND (EXISTS ( SELECT 1\n   FROM ue_governance_instrument_versions v\n  WHERE ((v.organization_id = ue_authority_approval_requests.organization_id) AND (v.id = ue_authority_approval_requests.subject_id) AND (v.approval_request_id = ue_authority_approval_requests.id) AND (v.instrument_kind = 'policy'::text) AND (v.instrument_key = 'retention-execution-plan'::text) AND (v.approved_at IS NOT NULL)))))",
-          "with_check": null,
-          "roles": [
-            "ue_inbound_expiry_owner"
-          ]
-        },
-        {
           "table_name": "django_celery_results_taskresult",
           "polname": "ue_framework_worker",
           "polcmd": "*",
@@ -411810,18 +411798,6 @@
           ]
         },
         {
-          "table_name": "ue_governance_instrument_versions",
-          "polname": "ue_inbound_expiry_policy",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (instrument_kind = 'policy'::text) AND (instrument_key = ANY (ARRAY['retention'::text, 'retention-execution-plan'::text])) AND (approved_at IS NOT NULL))",
-          "with_check": null,
-          "roles": [
-            "ue_inbound_expiry_owner"
-          ]
-        },
-        {
           "table_name": "grievance_procedure_bindings",
           "polname": "ue_packet_source_read_grievance_procedure_bindings",
           "polcmd": "r",
@@ -412278,18 +412254,6 @@
           ]
         },
         {
-          "table_name": "ue_governance_instrument_versions",
-          "polname": "ue_inbound_expiry_due",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "((current_setting('ue.inbound_expiry_due'::text, true) = 'on'::text) AND (instrument_kind = 'policy'::text) AND (instrument_key = 'retention-execution-plan'::text) AND (approved_at IS NOT NULL))",
-          "with_check": null,
-          "roles": [
-            "ue_inbound_expiry_owner"
-          ]
-        },
-        {
           "table_name": "ue_authority_requests",
           "polname": "ue_packet_recipient_code_own_list",
           "polcmd": "r",
@@ -412375,6 +412339,18 @@
           ]
         },
         {
+          "table_name": "external_matter_access_grants",
+          "polname": "ue_external_reader",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((organization_id)::text = NULLIF(current_setting('ue.external_read_org'::text, true), ''::text))",
+          "with_check": null,
+          "roles": [
+            "ue_external_read_reader"
+          ]
+        },
+        {
           "table_name": "audit_logs",
           "polname": "ue_canonical_audit_chain_head_reader",
           "polcmd": "r",
@@ -412384,6 +412360,42 @@
           "with_check": null,
           "roles": [
             "nzila_auth_org_authority_reader"
+          ]
+        },
+        {
+          "table_name": "ue_governance_instrument_versions",
+          "polname": "ue_inbound_expiry_policy",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (instrument_kind = 'policy'::text) AND (instrument_key = ANY (ARRAY['retention'::text, 'retention-execution-plan'::text])) AND (approved_at IS NOT NULL))",
+          "with_check": null,
+          "roles": [
+            "ue_inbound_expiry_owner"
+          ]
+        },
+        {
+          "table_name": "ue_governance_instrument_versions",
+          "polname": "ue_inbound_expiry_due",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((current_setting('ue.inbound_expiry_due'::text, true) = 'on'::text) AND (instrument_kind = 'policy'::text) AND (instrument_key = 'retention-execution-plan'::text) AND (approved_at IS NOT NULL))",
+          "with_check": null,
+          "roles": [
+            "ue_inbound_expiry_owner"
+          ]
+        },
+        {
+          "table_name": "ue_authority_approval_requests",
+          "polname": "ue_inbound_expiry_plan_requests",
+          "polcmd": "r",
+          "polpermissive": true,
+          "public_role": false,
+          "qual": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (subject_type = 'instrument_version'::text) AND (EXISTS ( SELECT 1\n   FROM ue_governance_instrument_versions v\n  WHERE ((v.organization_id = ue_authority_approval_requests.organization_id) AND (v.id = ue_authority_approval_requests.subject_id) AND (v.approval_request_id = ue_authority_approval_requests.id) AND (v.instrument_kind = 'policy'::text) AND (v.instrument_key = 'retention-execution-plan'::text) AND (v.approved_at IS NOT NULL)))))",
+          "with_check": null,
+          "roles": [
+            "ue_inbound_expiry_owner"
           ]
         },
         {
@@ -412544,18 +412556,6 @@
         },
         {
           "table_name": "representation_authorities",
-          "polname": "ue_external_reader",
-          "polcmd": "r",
-          "polpermissive": true,
-          "public_role": false,
-          "qual": "((organization_id)::text = NULLIF(current_setting('ue.external_read_org'::text, true), ''::text))",
-          "with_check": null,
-          "roles": [
-            "ue_external_read_reader"
-          ]
-        },
-        {
-          "table_name": "external_matter_access_grants",
           "polname": "ue_external_reader",
           "polcmd": "r",
           "polpermissive": true,
@@ -412878,13 +412878,13 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_trusteeship_approval_current",
+          "proname": "ue_decision_proof_recovery_live",
           "owner": "nzila_auth_org_authority_reader",
           "proconfig": [
             "search_path=pg_catalog"
           ],
           "runtime_execute": true,
-          "system_execute": false,
+          "system_execute": true,
           "public_execute": false
         },
         {
@@ -412977,13 +412977,13 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_decision_proof_recovery_live",
+          "proname": "ue_trusteeship_approval_current",
           "owner": "nzila_auth_org_authority_reader",
           "proconfig": [
             "search_path=pg_catalog"
           ],
           "runtime_execute": true,
-          "system_execute": true,
+          "system_execute": false,
           "public_execute": false
         },
         {
@@ -413043,17 +413043,6 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_handoff_packet_runtime_read_v1",
-          "owner": "nzila_auth_org_authority_reader",
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "runtime_execute": true,
-          "system_execute": false,
-          "public_execute": false
-        },
-        {
-          "nspname": "public",
           "proname": "ue_case_person_review_context_v1",
           "owner": "nzila_auth_org_authority_reader",
           "proconfig": [
@@ -413076,6 +413065,17 @@
         },
         {
           "nspname": "public",
+          "proname": "ue_private_governance_current",
+          "owner": "nzila_auth_org_authority_reader",
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "runtime_execute": true,
+          "system_execute": false,
+          "public_execute": false
+        },
+        {
+          "nspname": "public",
           "proname": "ue_private_author_transition_allowed",
           "owner": "nzila_auth_org_authority_reader",
           "proconfig": [
@@ -413088,17 +413088,6 @@
         {
           "nspname": "public",
           "proname": "ue_private_governance_visible",
-          "owner": "nzila_auth_org_authority_reader",
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "runtime_execute": true,
-          "system_execute": false,
-          "public_execute": false
-        },
-        {
-          "nspname": "public",
-          "proname": "ue_private_governance_current",
           "owner": "nzila_auth_org_authority_reader",
           "proconfig": [
             "search_path=pg_catalog"
@@ -413154,6 +413143,17 @@
         {
           "nspname": "public",
           "proname": "ue_support_diagnostic_snapshot",
+          "owner": "nzila_auth_org_authority_reader",
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "runtime_execute": true,
+          "system_execute": false,
+          "public_execute": false
+        },
+        {
+          "nspname": "public",
+          "proname": "ue_handoff_packet_runtime_read_v1",
           "owner": "nzila_auth_org_authority_reader",
           "proconfig": [
             "search_path=pg_catalog"
@@ -413571,6 +413571,17 @@
         },
         {
           "nspname": "public",
+          "proname": "ue_exit_readback_closure",
+          "owner": "nzila_auth_exit_closure_executor",
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "runtime_execute": true,
+          "system_execute": false,
+          "public_execute": false
+        },
+        {
+          "nspname": "public",
           "proname": "ue_exit_revoke_member_auth",
           "owner": "nzila_auth_exit_closure_executor",
           "proconfig": [
@@ -413583,17 +413594,6 @@
         {
           "nspname": "public",
           "proname": "ue_exit_closure_members",
-          "owner": "nzila_auth_exit_closure_executor",
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "runtime_execute": true,
-          "system_execute": false,
-          "public_execute": false
-        },
-        {
-          "nspname": "public",
-          "proname": "ue_exit_readback_closure",
           "owner": "nzila_auth_exit_closure_executor",
           "proconfig": [
             "search_path=pg_catalog"
@@ -413637,7 +413637,7 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_retention_primary_dispose",
+          "proname": "ue_retention_primary_document_anchor",
           "owner": "nzila_auth_retention_primary_executor",
           "proconfig": [
             "search_path=pg_catalog"
@@ -413648,7 +413648,7 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_retention_primary_document_anchor",
+          "proname": "ue_retention_primary_dispose",
           "owner": "nzila_auth_retention_primary_executor",
           "proconfig": [
             "search_path=pg_catalog"
@@ -413666,17 +413666,6 @@
           ],
           "runtime_execute": false,
           "system_execute": true,
-          "public_execute": false
-        },
-        {
-          "nspname": "public",
-          "proname": "ue_document_copy_preview",
-          "owner": "ue_document_copy_custodian",
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "runtime_execute": true,
-          "system_execute": false,
           "public_execute": false
         },
         {
@@ -413703,8 +413692,8 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_publish_branch_report",
-          "owner": "nzila_branch_reporting_custodian",
+          "proname": "ue_document_copy_preview",
+          "owner": "ue_document_copy_custodian",
           "proconfig": [
             "search_path=pg_catalog"
           ],
@@ -413715,6 +413704,17 @@
         {
           "nspname": "public",
           "proname": "ue_read_national_branch_report",
+          "owner": "nzila_branch_reporting_custodian",
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "runtime_execute": true,
+          "system_execute": false,
+          "public_execute": false
+        },
+        {
+          "nspname": "public",
+          "proname": "ue_publish_branch_report",
           "owner": "nzila_branch_reporting_custodian",
           "proconfig": [
             "search_path=pg_catalog"
@@ -413736,7 +413736,7 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_due_scheduled_inbound_expiry",
+          "proname": "ue_run_scheduled_inbound_expiry",
           "owner": "ue_inbound_expiry_owner",
           "proconfig": [
             "search_path=pg_catalog"
@@ -413747,7 +413747,7 @@
         },
         {
           "nspname": "public",
-          "proname": "ue_run_scheduled_inbound_expiry",
+          "proname": "ue_due_scheduled_inbound_expiry",
           "owner": "ue_inbound_expiry_owner",
           "proconfig": [
             "search_path=pg_catalog"
@@ -427884,8 +427884,8 @@
           "name": "auth_business_org_authorized",
           "signature": "user_management.auth_business_org_authorized(uuid,text[])",
           "owner": "nzila_auth_org_authority_reader",
-          "body": "\n      WITH auth_clock AS MATERIALIZED (SELECT clock_timestamp() AS checked_at)\n      SELECT (row_org::text=NULLIF(current_setting('app.current_org_id',true),'')\n        AND EXISTS (\n          SELECT FROM user_management.user_sessions s\n          JOIN user_management.users u ON u.user_id=s.user_id\n          JOIN user_management.organization_users m ON m.user_id=u.user_id AND m.organization_id=row_org\n          WHERE s.user_id=NULLIF(current_setting('app.current_user_id',true),'')\n            AND s.session_token_hash=encode(sha256(convert_to(NULLIF(current_setting('app.current_session_token',true),''),'UTF8')),'hex')\n            AND s.is_active AND isfinite(s.expires_at) AND s.expires_at>auth_clock.checked_at\n            AND (s.organization_id IS NULL OR s.organization_id=row_org)\n            AND (s.device_info->>'purpose' IS DISTINCT FROM 'business-org-binding'\n              OR (\n                NULLIF(s.device_info->>'parentSessionId','') IS NOT NULL\n                AND EXISTS (SELECT FROM user_management.user_sessions p\n                  WHERE p.session_id::text=s.device_info->>'parentSessionId' AND p.user_id=s.user_id\n                    AND p.is_active AND isfinite(p.expires_at) AND p.expires_at>auth_clock.checked_at)\n              )\n              OR (\n                NULLIF(s.device_info->>'parentSessionId','') IS NULL\n                AND s.device_info->>'bridgeClass'='provider-no-parent'\n              ))\n            AND u.is_active AND u.lifecycle_state='active' AND m.is_active\n            AND (required_roles IS NULL OR m.role=ANY(required_roles))\n        ) ) IS TRUE FROM auth_clock ",
-          "language": "sql",
+          "body": "\n      BEGIN RETURN (WITH auth_clock AS MATERIALIZED (SELECT clock_timestamp() AS checked_at)\n      SELECT (row_org::text=NULLIF(current_setting('app.current_org_id',true),'')\n        AND EXISTS (\n          SELECT FROM user_management.user_sessions s\n          JOIN user_management.users u ON u.user_id=s.user_id\n          JOIN user_management.organization_users m ON m.user_id=u.user_id AND m.organization_id=row_org\n          WHERE s.user_id=NULLIF(current_setting('app.current_user_id',true),'')\n            AND s.session_token_hash=encode(sha256(convert_to(NULLIF(current_setting('app.current_session_token',true),''),'UTF8')),'hex')\n            AND s.is_active AND isfinite(s.expires_at) AND s.expires_at>auth_clock.checked_at\n            AND (s.organization_id IS NULL OR s.organization_id=row_org)\n            AND (s.device_info->>'purpose' IS DISTINCT FROM 'business-org-binding'\n              OR (\n                NULLIF(s.device_info->>'parentSessionId','') IS NOT NULL\n                AND EXISTS (SELECT FROM user_management.user_sessions p\n                  WHERE p.session_id::text=s.device_info->>'parentSessionId' AND p.user_id=s.user_id\n                    AND p.is_active AND isfinite(p.expires_at) AND p.expires_at>auth_clock.checked_at)\n              )\n              OR (\n                NULLIF(s.device_info->>'parentSessionId','') IS NULL\n                AND s.device_info->>'bridgeClass'='provider-no-parent'\n              ))\n            AND u.is_active AND u.lifecycle_state='active' AND m.is_active\n            AND (required_roles IS NULL OR m.role=ANY(required_roles))\n        ) ) IS TRUE FROM auth_clock); END ",
+          "language": "plpgsql",
           "volatility": "v",
           "definer": true,
           "strict": false,
@@ -737751,6 +737751,204 @@
           "public_execute": false
         },
         {
+          "proname": "ue_oidc_session_tag_guard",
+          "prosecdef": false,
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "owner": "ue_v2_owner",
+          "role": "union_eyes_runtime",
+          "allowed": false,
+          "public_execute": false
+        },
+        {
+          "proname": "ue_oidc_session_tag_guard",
+          "prosecdef": false,
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "owner": "ue_v2_owner",
+          "role": "union_eyes_system",
+          "allowed": false,
+          "public_execute": false
+        },
+        {
+          "proname": "ue_oidc_session_tag_guard",
+          "prosecdef": false,
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "owner": "ue_v2_owner",
+          "role": "nzila_auth_gateway",
+          "allowed": false,
+          "public_execute": false
+        },
+        {
+          "proname": "ue_oidc_session_tag_guard",
+          "prosecdef": false,
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "owner": "ue_v2_owner",
+          "role": "nzila_auth_lookup",
+          "allowed": false,
+          "public_execute": false
+        },
+        {
+          "proname": "ue_oidc_session_tag_guard",
+          "prosecdef": false,
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "owner": "ue_v2_owner",
+          "role": "nzila_auth_identity",
+          "allowed": false,
+          "public_execute": false
+        },
+        {
+          "proname": "ue_oidc_session_tag_guard",
+          "prosecdef": false,
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "owner": "ue_v2_owner",
+          "role": "nzila_auth_system_gateway",
+          "allowed": false,
+          "public_execute": false
+        },
+        {
+          "proname": "ue_oidc_session_tag_guard",
+          "prosecdef": false,
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "owner": "ue_v2_owner",
+          "role": "nzila_auth_system_mutation",
+          "allowed": false,
+          "public_execute": false
+        },
+        {
+          "proname": "ue_oidc_session_tag_guard",
+          "prosecdef": false,
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "owner": "ue_v2_owner",
+          "role": "nzila_auth_risk_aggregate",
+          "allowed": false,
+          "public_execute": false
+        },
+        {
+          "proname": "ue_oidc_session_tag_guard",
+          "prosecdef": false,
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "owner": "ue_v2_owner",
+          "role": "nzila_auth_issuance",
+          "allowed": false,
+          "public_execute": false
+        },
+        {
+          "proname": "ue_oidc_session_tag_guard",
+          "prosecdef": false,
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "owner": "ue_v2_owner",
+          "role": "nzila_auth_redemption",
+          "allowed": false,
+          "public_execute": false
+        },
+        {
+          "proname": "ue_oidc_session_tag_guard",
+          "prosecdef": false,
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "owner": "ue_v2_owner",
+          "role": "nzila_auth_tenant_admin",
+          "allowed": false,
+          "public_execute": false
+        },
+        {
+          "proname": "ue_oidc_session_tag_guard",
+          "prosecdef": false,
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "owner": "ue_v2_owner",
+          "role": "nzila_auth_provider",
+          "allowed": false,
+          "public_execute": false
+        },
+        {
+          "proname": "ue_oidc_session_tag_guard",
+          "prosecdef": false,
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "owner": "ue_v2_owner",
+          "role": "nzila_auth_provider_reader",
+          "allowed": false,
+          "public_execute": false
+        },
+        {
+          "proname": "ue_oidc_session_tag_guard",
+          "prosecdef": false,
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "owner": "ue_v2_owner",
+          "role": "nzila_auth_lifecycle",
+          "allowed": false,
+          "public_execute": false
+        },
+        {
+          "proname": "ue_oidc_session_tag_guard",
+          "prosecdef": false,
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "owner": "ue_v2_owner",
+          "role": "nzila_auth_cleanup",
+          "allowed": false,
+          "public_execute": false
+        },
+        {
+          "proname": "ue_oidc_session_tag_guard",
+          "prosecdef": false,
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "owner": "ue_v2_owner",
+          "role": "nzila_auth_mfa_admin",
+          "allowed": false,
+          "public_execute": false
+        },
+        {
+          "proname": "ue_oidc_session_tag_guard",
+          "prosecdef": false,
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "owner": "ue_v2_owner",
+          "role": "nzila_auth_audit_writer",
+          "allowed": false,
+          "public_execute": false
+        },
+        {
+          "proname": "ue_oidc_session_tag_guard",
+          "prosecdef": false,
+          "proconfig": [
+            "search_path=pg_catalog"
+          ],
+          "owner": "ue_v2_owner",
+          "role": "nzila_auth_org_authority_reader",
+          "allowed": false,
+          "public_execute": false
+        },
+        {
           "proname": "ue_oidc_session_current",
           "prosecdef": true,
           "proconfig": [
@@ -738137,204 +738335,6 @@
         },
         {
           "proname": "ue_oidc_session_record_guard",
-          "prosecdef": false,
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "owner": "ue_v2_owner",
-          "role": "nzila_auth_org_authority_reader",
-          "allowed": false,
-          "public_execute": false
-        },
-        {
-          "proname": "ue_oidc_session_tag_guard",
-          "prosecdef": false,
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "owner": "ue_v2_owner",
-          "role": "union_eyes_runtime",
-          "allowed": false,
-          "public_execute": false
-        },
-        {
-          "proname": "ue_oidc_session_tag_guard",
-          "prosecdef": false,
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "owner": "ue_v2_owner",
-          "role": "union_eyes_system",
-          "allowed": false,
-          "public_execute": false
-        },
-        {
-          "proname": "ue_oidc_session_tag_guard",
-          "prosecdef": false,
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "owner": "ue_v2_owner",
-          "role": "nzila_auth_gateway",
-          "allowed": false,
-          "public_execute": false
-        },
-        {
-          "proname": "ue_oidc_session_tag_guard",
-          "prosecdef": false,
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "owner": "ue_v2_owner",
-          "role": "nzila_auth_lookup",
-          "allowed": false,
-          "public_execute": false
-        },
-        {
-          "proname": "ue_oidc_session_tag_guard",
-          "prosecdef": false,
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "owner": "ue_v2_owner",
-          "role": "nzila_auth_identity",
-          "allowed": false,
-          "public_execute": false
-        },
-        {
-          "proname": "ue_oidc_session_tag_guard",
-          "prosecdef": false,
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "owner": "ue_v2_owner",
-          "role": "nzila_auth_system_gateway",
-          "allowed": false,
-          "public_execute": false
-        },
-        {
-          "proname": "ue_oidc_session_tag_guard",
-          "prosecdef": false,
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "owner": "ue_v2_owner",
-          "role": "nzila_auth_system_mutation",
-          "allowed": false,
-          "public_execute": false
-        },
-        {
-          "proname": "ue_oidc_session_tag_guard",
-          "prosecdef": false,
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "owner": "ue_v2_owner",
-          "role": "nzila_auth_risk_aggregate",
-          "allowed": false,
-          "public_execute": false
-        },
-        {
-          "proname": "ue_oidc_session_tag_guard",
-          "prosecdef": false,
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "owner": "ue_v2_owner",
-          "role": "nzila_auth_issuance",
-          "allowed": false,
-          "public_execute": false
-        },
-        {
-          "proname": "ue_oidc_session_tag_guard",
-          "prosecdef": false,
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "owner": "ue_v2_owner",
-          "role": "nzila_auth_redemption",
-          "allowed": false,
-          "public_execute": false
-        },
-        {
-          "proname": "ue_oidc_session_tag_guard",
-          "prosecdef": false,
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "owner": "ue_v2_owner",
-          "role": "nzila_auth_tenant_admin",
-          "allowed": false,
-          "public_execute": false
-        },
-        {
-          "proname": "ue_oidc_session_tag_guard",
-          "prosecdef": false,
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "owner": "ue_v2_owner",
-          "role": "nzila_auth_provider",
-          "allowed": false,
-          "public_execute": false
-        },
-        {
-          "proname": "ue_oidc_session_tag_guard",
-          "prosecdef": false,
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "owner": "ue_v2_owner",
-          "role": "nzila_auth_provider_reader",
-          "allowed": false,
-          "public_execute": false
-        },
-        {
-          "proname": "ue_oidc_session_tag_guard",
-          "prosecdef": false,
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "owner": "ue_v2_owner",
-          "role": "nzila_auth_lifecycle",
-          "allowed": false,
-          "public_execute": false
-        },
-        {
-          "proname": "ue_oidc_session_tag_guard",
-          "prosecdef": false,
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "owner": "ue_v2_owner",
-          "role": "nzila_auth_cleanup",
-          "allowed": false,
-          "public_execute": false
-        },
-        {
-          "proname": "ue_oidc_session_tag_guard",
-          "prosecdef": false,
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "owner": "ue_v2_owner",
-          "role": "nzila_auth_mfa_admin",
-          "allowed": false,
-          "public_execute": false
-        },
-        {
-          "proname": "ue_oidc_session_tag_guard",
-          "prosecdef": false,
-          "proconfig": [
-            "search_path=pg_catalog"
-          ],
-          "owner": "ue_v2_owner",
-          "role": "nzila_auth_audit_writer",
-          "allowed": false,
-          "public_execute": false
-        },
-        {
-          "proname": "ue_oidc_session_tag_guard",
           "prosecdef": false,
           "proconfig": [
             "search_path=pg_catalog"
@@ -740424,18 +740424,6 @@
           "with_check": "user_management.ue_framework_admin_authorized()",
           "roles": [
             "ue_framework_admin"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "ue_authority_approval_requests",
-          "polname": "ue_inbound_expiry_plan_requests",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (subject_type = 'instrument_version'::text) AND (EXISTS ( SELECT 1\n   FROM ue_governance_instrument_versions v\n  WHERE ((v.organization_id = ue_authority_approval_requests.organization_id) AND (v.id = ue_authority_approval_requests.subject_id) AND (v.approval_request_id = ue_authority_approval_requests.id) AND (v.instrument_kind = 'policy'::text) AND (v.instrument_key = 'retention-execution-plan'::text) AND (v.approved_at IS NOT NULL)))))",
-          "with_check": null,
-          "roles": [
-            "ue_inbound_expiry_owner"
           ]
         },
         {
@@ -773008,18 +772996,6 @@
         },
         {
           "schema_name": "public",
-          "table_name": "ue_governance_instrument_versions",
-          "polname": "ue_inbound_expiry_policy",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (instrument_kind = 'policy'::text) AND (instrument_key = ANY (ARRAY['retention'::text, 'retention-execution-plan'::text])) AND (approved_at IS NOT NULL))",
-          "with_check": null,
-          "roles": [
-            "ue_inbound_expiry_owner"
-          ]
-        },
-        {
-          "schema_name": "public",
           "table_name": "grievance_procedure_bindings",
           "polname": "ue_packet_source_read_grievance_procedure_bindings",
           "polcmd": "r",
@@ -773476,18 +773452,6 @@
         },
         {
           "schema_name": "public",
-          "table_name": "ue_governance_instrument_versions",
-          "polname": "ue_inbound_expiry_due",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "((current_setting('ue.inbound_expiry_due'::text, true) = 'on'::text) AND (instrument_kind = 'policy'::text) AND (instrument_key = 'retention-execution-plan'::text) AND (approved_at IS NOT NULL))",
-          "with_check": null,
-          "roles": [
-            "ue_inbound_expiry_owner"
-          ]
-        },
-        {
-          "schema_name": "public",
           "table_name": "ue_authority_requests",
           "polname": "ue_packet_recipient_code_own_list",
           "polcmd": "r",
@@ -773573,6 +773537,18 @@
         },
         {
           "schema_name": "public",
+          "table_name": "external_matter_access_grants",
+          "polname": "ue_external_reader",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "((organization_id)::text = NULLIF(current_setting('ue.external_read_org'::text, true), ''::text))",
+          "with_check": null,
+          "roles": [
+            "ue_external_read_reader"
+          ]
+        },
+        {
+          "schema_name": "public",
           "table_name": "audit_logs",
           "polname": "ue_canonical_audit_chain_head_reader",
           "polcmd": "r",
@@ -773581,6 +773557,42 @@
           "with_check": null,
           "roles": [
             "nzila_auth_org_authority_reader"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_governance_instrument_versions",
+          "polname": "ue_inbound_expiry_policy",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (instrument_kind = 'policy'::text) AND (instrument_key = ANY (ARRAY['retention'::text, 'retention-execution-plan'::text])) AND (approved_at IS NOT NULL))",
+          "with_check": null,
+          "roles": [
+            "ue_inbound_expiry_owner"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_governance_instrument_versions",
+          "polname": "ue_inbound_expiry_due",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "((current_setting('ue.inbound_expiry_due'::text, true) = 'on'::text) AND (instrument_kind = 'policy'::text) AND (instrument_key = 'retention-execution-plan'::text) AND (approved_at IS NOT NULL))",
+          "with_check": null,
+          "roles": [
+            "ue_inbound_expiry_owner"
+          ]
+        },
+        {
+          "schema_name": "public",
+          "table_name": "ue_authority_approval_requests",
+          "polname": "ue_inbound_expiry_plan_requests",
+          "polcmd": "r",
+          "polpermissive": true,
+          "qual": "((organization_id = (NULLIF(current_setting('ue.inbound_expiry_org'::text, true), ''::text))::uuid) AND (subject_type = 'instrument_version'::text) AND (EXISTS ( SELECT 1\n   FROM ue_governance_instrument_versions v\n  WHERE ((v.organization_id = ue_authority_approval_requests.organization_id) AND (v.id = ue_authority_approval_requests.subject_id) AND (v.approval_request_id = ue_authority_approval_requests.id) AND (v.instrument_kind = 'policy'::text) AND (v.instrument_key = 'retention-execution-plan'::text) AND (v.approved_at IS NOT NULL)))))",
+          "with_check": null,
+          "roles": [
+            "ue_inbound_expiry_owner"
           ]
         },
         {
@@ -773742,18 +773754,6 @@
         {
           "schema_name": "public",
           "table_name": "representation_authorities",
-          "polname": "ue_external_reader",
-          "polcmd": "r",
-          "polpermissive": true,
-          "qual": "((organization_id)::text = NULLIF(current_setting('ue.external_read_org'::text, true), ''::text))",
-          "with_check": null,
-          "roles": [
-            "ue_external_read_reader"
-          ]
-        },
-        {
-          "schema_name": "public",
-          "table_name": "external_matter_access_grants",
           "polname": "ue_external_reader",
           "polcmd": "r",
           "polpermissive": true,

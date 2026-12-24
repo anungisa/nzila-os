@@ -1,8 +1,8 @@
 # Enterprise load profiles (SEC-08)
 
-Status: **one measured stage exists: `enterprise-100` on an owned workstation, 2026-12-04. It fails every latency objective, the
-error-rate limit and the throughput minimum, with zero boundary violations (section 5.1).** `enterprise-500` and `enterprise-1000`
-have no measured stage. The thresholds are proposals awaiting approval. They were written down before any run, and nothing here
+Status: **`enterprise-100` has been measured twice and fails both times, with zero boundary violations: on an owned workstation,
+2026-12-04 (section 5.1), and on a hosted runner, 2026-12-24 (section 5.3).** `enterprise-500` and `enterprise-1000` have no
+measured stage. The saturating component has since been profiled (section 5.4). The thresholds are proposals awaiting approval. They were written down before any run, and nothing here
 relaxes them.
 
 Definitions: [`apps/union-eyes/scripts/bootstrap-v2/enterprise-load-profiles.ts`](../../../apps/union-eyes/scripts/bootstrap-v2/enterprise-load-profiles.ts),
@@ -91,7 +91,7 @@ plateaued at about 12 requests/s while the database showed 1–8 active connecti
 about 13 on 8 CPUs.
 
 The stage is therefore saturation of a single application process sharing the host with the load generator and a 2-CPU database, not
-a correctness or isolation fault. Which component saturates first has not been profiled. This result is not a capacity statement for
+a correctness or isolation fault. Section 5.4 records which component saturates first. This result is not a capacity statement for
 any deployed environment.
 
 Three harness defects were found and fixed on the way. They are recorded so the result is not read as a first-attempt pass:
@@ -158,7 +158,7 @@ Recovery drill (same owned PostgreSQL 16 server, on the `enterprise-100` clone a
 Provisioning the `national` dataset into a fresh clone took 28–105 s on this workstation, depending on concurrent host load. An earlier
 measurement on 2026-11-29 took 3.3 s. A non-loopback template is refused before any connection.
 
-### 5.3 Current-source hosted programme (prepared 2026-12-22; unexecuted)
+### 5.3 Hosted programme (prepared 2026-12-22; `enterprise-100` measured 2026-12-24)
 
 The `enterprise-load-qualification` job in `.github/workflows/ue-http-runtime.yml` now invokes
 `tooling/scripts/run-ue-enterprise-load-qualification.mjs --execute` after the same-job complete engineering build and retained-byte
@@ -173,16 +173,44 @@ stdout/stderr in memory against actual fixture secrets, dynamically issued authe
 markers before any raw-log persistence. Only counts and stream digests leave that inspector; raw log chunks are never saved.
 Private contexts, MFA/password material, cookie values and vault state remain outside the artifact upload allowlist.
 
-This is source preparation. No new native, served or concurrency measurement is asserted here. The December 4 `enterprise-100`
-threshold failure and the absence of measured `enterprise-500`/`enterprise-1000` stages remain the latest recorded results until an
-actual admitted same-candidate programme is independently reconciled. A successful job means the existing proposed engineering
-targets were measured and met; it cannot approve those targets, establish production capacity or accept Step 2.
+Measured `enterprise-100` stage, candidate `143fb2db9`, 4-core hosted runner:
+
+| Measure | Result | Objective |
+|---|---:|---:|
+| Throughput | 16.12 requests/s; scheduled-throughput ratio 0.484 | ≥ 0.95 |
+| Error rate (case-note writes ending at the 15 s client timeout) | 0.64% | ≤ 0.1% |
+| Boundary violations | 0 | 0 |
+| Member intakes persisted with their creation audit | 297 of 297 | all |
+
+Only the branch roll-up met its latency objectives. `enterprise-500` and `enterprise-1000` did not reach a measured stage. A
+successful job would mean the proposed engineering targets were measured and met. It could not approve those targets, establish
+production capacity or accept Step 2.
+
+### 5.4 What saturates first (profiled 2026-12-24)
+
+PostgreSQL CPU does. The organization session check, `user_management.auth_business_org_authorized`, guards nearly every statement.
+As a SQL-language `SECURITY DEFINER` function it was planned again in each statement: about 1.3 ms a call, up to twice a statement. As
+PL/pgSQL each connection keeps the plan, at about 0.06 ms a call. The check itself is unchanged.
+
+Local single-user measurements of the same requests, in milliseconds. They show relative cost, not capacity.
+
+| Request | Database before | Database after | Request before | Request after |
+|---|---:|---:|---:|---:|
+| Own case | 55 | 23 | 109 | 69 |
+| Dashboard stats | 113 | 79 | 213 | 164 |
+| Case list | 77 | 32 | 130 | 81 |
+| Case detail | 42 | 16 | 83 | 53 |
+| Branch member roster | 30 | 20 | 91 | 73 |
+| Universal search | 494 | 225 | 712 | 444 |
+
+Universal search also decided each matching case separately. It now decides them in one batch; the table predates that change.
+Remaining known costs are the represented-person check, about 4 ms a case, and the session check repeated 7–14 times a request. No
+load stage has been measured with these changes yet, so no objective is claimed as met.
 
 ## 6. What is still needed
 
-1. **Profile the `enterprise-100` saturation** (section 5.1): measure per-request database round trips and application CPU. Rerun with
-   the generator on a separate host and the application at its deployed instance count. Thresholds and weights must not be changed to
-   get a run through.
+1. **Rerun `enterprise-100` with the section 5.4 changes**, with the generator on a separate host and the application at its deployed
+   instance count and database size. Thresholds and weights must not be changed to get a run through.
 2. **Execution of `enterprise-500` and `enterprise-1000`** only on a sized disposable environment. A workstation that cannot meet
    `enterprise-100` gives no information about them. All three profiles authenticate from a single loopback address, so the per-address API and
    organization-switch limits apply to the whole population. A run from one address is a statement about one address.
