@@ -1,4 +1,4 @@
-import { installPrivateGovernanceFixture } from '@/db/__tests__/private-governance-testkit'
+import { installOfficeStandingFixture, installPrivateGovernanceFixture } from '@/db/__tests__/private-governance-testkit'
 import { compileNarSigningCurrentAuthoritySql, NAR_SIGNING_CURRENT_CATALOG_QUERY, narSigningCurrentAuthorityViolations } from '@/db/auth/nar-signing-current-authority'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -46,6 +46,7 @@ beforeAll(async () => {
     await db.exec(`SELECT ue_create_direct_org_rls_policy('ue_governance_instrument_versions');
       GRANT SELECT,INSERT,UPDATE ON ue_governance_instrument_versions TO union_eyes_runtime`)
     await installPrivateGovernanceFixture(db)
+    await installOfficeStandingFixture(db)
     await db.exec('ALTER TABLE user_management.users OWNER TO ue_v2_owner; ALTER TABLE user_management.organization_users OWNER TO ue_v2_owner')
     await db.exec(compileNarSigningCurrentAuthoritySql())
   })

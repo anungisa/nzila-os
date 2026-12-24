@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import type { PGlite } from '@electric-sql/pglite'
 import { freshDb, kit } from '../__tests__/authority-kernel-testkit'
 import { ORG, ORG_B, U } from '../__tests__/authority-kernel-harness'
-import { installPrivateGovernanceFixture } from '../__tests__/private-governance-testkit'
+import { installOfficeStandingFixture, installPrivateGovernanceFixture } from '../__tests__/private-governance-testkit'
 import { appendInstrumentVersion, approveInstrumentVersion, readInstrumentHistory, instrumentContentHash } from '../../lib/authority/store/governance-instruments'
 import { acceptPrivateAuthorTransition, proposePrivateAuthorTransition, readPrivateAuthorTransition } from '../../lib/authority/store/private-author-transition'
 import { recordApprovalDecision, insertRecusal, liftRecusalRow } from '../../lib/authority/store/mutations'
@@ -32,7 +32,7 @@ beforeAll(async()=>{
   await db.exec(`CREATE TABLE organizations(id uuid PRIMARY KEY);INSERT INTO organizations VALUES('${ORG}'),('${ORG_B}')`)
   await db.exec(readFileSync(new URL('../migrations-platform/0093_governance_instrument_versions.sql',import.meta.url),'utf8'))
   await db.exec("SELECT ue_create_direct_org_rls_policy('ue_governance_instrument_versions');GRANT SELECT,INSERT,UPDATE ON ue_governance_instrument_versions TO union_eyes_runtime")
-  await installPrivateGovernanceFixture(db)
+  await installPrivateGovernanceFixture(db);await installOfficeStandingFixture(db)
   await db.exec(compilePrivateAuthorTransitionInstallationSql())
  })
 },60_000)

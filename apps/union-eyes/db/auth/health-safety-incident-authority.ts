@@ -13,7 +13,7 @@ import {projectFunctionExecutionAttributes} from '../../../../tooling/scripts/li
 import type {CurrentPolicyDescriptor} from '../../../../tooling/scripts/lib/union-eyes-current-security-contract'
 import {completePolicySourceViolations} from '../../../../tooling/scripts/lib/union-eyes-policy-source-contract'
 import {currentFunctionProfileSql} from './current-function-profile'
-import {currentBusinessPredicateProfile} from './business-session-predicate-profile'
+import {currentSessionHelperProfile} from './session-helper-profiles'
 const literal=(value:string)=>`'${value.replaceAll("'","''")}'`
 /** Derived from the actual canonical current compilers; constructors and full verifiers reject helper drift/overloads. */
 export const HS_HELPER_PREIMAGES:CurrentFunctionDescriptor[]=[
@@ -131,7 +131,7 @@ export const HS_HELPER_PREIMAGES:CurrentFunctionDescriptor[]=[
       }
     ]
   }
-].map(currentBusinessPredicateProfile)
+].map(currentSessionHelperProfile)
 const oldActions="requested_action NOT IN ('case:transition','case:close','case:disclose_to_member','case:comment','case:write_notes','case:assign')"
 const originBoundary='  IF NOT has_claim AND NOT has_grievance THEN EXIT decision; END IF;'
 if(CASE_DOMAIN_AUTHORIZED_BODY.split(oldActions).length!==2||CASE_DOMAIN_AUTHORIZED_BODY.split(originBoundary).length!==2)throw new Error('Exact canonical case action/origin boundary changed: H&S programme requires review')

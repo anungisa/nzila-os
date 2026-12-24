@@ -22,8 +22,6 @@ const WORKED = [
 
 /** Queue writers that no scheduled job works, each with the reason. The list can only shrink. */
 const NOT_WORKED: Readonly<Record<string, string>> = {
-  'campaign_delivery_outbox app/api/communications/campaigns/[id]/schedule/route.ts':
-    'Defect, not a decision: no job reads the table, so a scheduled campaign is never delivered. The registry says so (UE-ACTION-CAMPAIGN-SEND, DEGRADED) and no screen calls the route.',
   'ue_integration_outbox lib/integrations/inbound/durable-inbound-executor.ts':
     'An administrator publishes and retries the events of one source at a time (app/api/admin/integrations/inbound/sources/[sourceKey]/events/publish/route.ts); each source needs an approved receiver first.',
 }

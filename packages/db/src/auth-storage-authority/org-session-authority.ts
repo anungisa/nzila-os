@@ -32,6 +32,11 @@ export function authBusinessContextSettings(binding: {
   }
 }
 
+/** The parent session of a bridge session as a key, so that its row is found by the primary key instead of by reading
+ * every session of the person. Text that is not a session id names no parent. */
+export const parentSessionKey = (session: string) =>
+  `CASE WHEN ${session}.device_info->>'parentSessionId' ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN (${session}.device_info->>'parentSessionId')::uuid END`
+
 /**
  * Session IDs, actor IDs and stored token hashes are not bearer credentials.
  * The raw server-held cookie/bridge token is hashed inside the pinned predicate.
@@ -82,7 +87,7 @@ export function compileAuthOrgBindingSql(options: { ordinaryRole?: string } = {}
               OR (
                 NULLIF(s.device_info->>'parentSessionId','') IS NOT NULL
                 AND EXISTS (SELECT FROM user_management.user_sessions p
-                  WHERE p.session_id::text=s.device_info->>'parentSessionId' AND p.user_id=s.user_id
+                  WHERE p.session_id=${parentSessionKey('s')} AND p.user_id=s.user_id
                     AND p.is_active AND isfinite(p.expires_at) AND p.expires_at>auth_clock.checked_at)
               )
               OR (

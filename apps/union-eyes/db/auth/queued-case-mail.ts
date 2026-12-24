@@ -1,5 +1,5 @@
 /** Governed mail execution capabilities. No business/system role receives raw canonical identity access. */
-import { AUTH_BRIDGE_PURPOSE, AUTH_BRIDGE_PROVIDER_NO_PARENT } from '@nzila/db/auth-storage-authority'
+import { AUTH_BRIDGE_PURPOSE, AUTH_BRIDGE_PROVIDER_NO_PARENT, parentSessionKey } from '@nzila/db/auth-storage-authority'
 import { ROLE_CAPACITIES } from '../../lib/authority/capacity'
 import { ACTIVE_CASE_RESPONDENT_SQL, ACTIVE_RECUSAL_SQL } from '../../lib/authority/common'
 import { TENANT_LOCAL_ROLES, getRoleLevel, UserRole } from '../../lib/auth/roles'
@@ -172,7 +172,7 @@ BEGIN
       AND (s.organization_id IS NULL OR s.organization_id=q.organization_id)
       AND (s.device_info->>'purpose' IS DISTINCT FROM '${AUTH_BRIDGE_PURPOSE}'
         OR (NULLIF(s.device_info->>'parentSessionId','') IS NOT NULL AND EXISTS (
-          SELECT FROM user_management.user_sessions p WHERE p.session_id::text=s.device_info->>'parentSessionId'
+          SELECT FROM user_management.user_sessions p WHERE p.session_id=${parentSessionKey('s')}
             AND p.user_id=s.user_id AND p.is_active AND isfinite(p.expires_at) AND p.expires_at>(context->>'checkedAt')::timestamptz))
         OR (NULLIF(s.device_info->>'parentSessionId','') IS NULL AND s.device_info->>'bridgeClass'='${AUTH_BRIDGE_PROVIDER_NO_PARENT}'))
     ) THEN RAISE EXCEPTION 'QUEUED_MAIL_MINT_DENIED' USING ERRCODE='42501'; END IF;

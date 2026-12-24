@@ -24,7 +24,7 @@ import { createOperationalIncident,changeOperationalIncident } from '@/lib/opera
 import { authorityKernelEntries } from '../rls-storage-authority/authority-kernel'
 import { compilePrivacyNoticeAuditAuthoritySql, PRIVACY_NOTICE_AUDIT_CATALOG_QUERY, privacyNoticeAuditAuthorityViolations, PRIVACY_NOTICE_AUDIT_POLICY } from './privacy-notice-audit-authority'
 import { compilePrivacyAssessmentCurrentSql } from './privacy-assessment-current-authority'
-import { installPrivateGovernanceFixture } from '../__tests__/private-governance-testkit'
+import { installOfficeStandingFixture, installPrivateGovernanceFixture } from '../__tests__/private-governance-testkit'
 import { membershipSourceViaDefiner } from '@/lib/authority/store/platform-identity'
 import { appendInstrumentVersion,approveInstrumentVersion } from '@/lib/authority/store/governance-instruments'
 import { recordApprovalDecision } from '@/lib/authority/store/mutations'
@@ -77,7 +77,7 @@ beforeAll(async () => {
     if(entry.requiredRuntimePrivileges.length)await f.db.exec(`GRANT ${entry.requiredRuntimePrivileges.join(',')} ON public.${entry.table} TO union_eyes_runtime`)
     await f.db.exec(`CREATE POLICY component_notice_kernel_tenant ON public.${entry.table} TO union_eyes_runtime USING(organization_id::text=current_setting('app.current_org_id',true))`)
   }
-  await installPrivateGovernanceFixture(f.db)
+  await installPrivateGovernanceFixture(f.db);await installOfficeStandingFixture(f.db)
   await f.db.exec(compileAdoptedCriticalInstrumentSql())
   await f.db.exec(readFileSync(new URL('../migrations-platform/0100_support_access_grants.sql', import.meta.url), 'utf8'))
   await f.db.exec(`CREATE TABLE ingestion_batches(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid,status varchar(30),private_payload text);
