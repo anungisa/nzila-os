@@ -33,12 +33,15 @@ export async function invitationAuthoritySnapshot(email:string){
 }
 
 /** Every page request holds a 30-second organization binding and closes it when it answers. Let the ones a page the
- * journey has left behind finish, so the comparison below sees only what the refused request did. Sign-in sessions are untouched. */
+ * journey has left behind finish, so the comparison below sees only what the refused request did. Sign-in sessions are untouched.
+ * One page answers several requests in turn, so a moment without an open binding is not the end: none may open for a full second. */
 async function pageRequestsSettled(email:string){
- for(let attempt=0;attempt<60;attempt++){
-  const [open]=await queryOwnedRuntime<{count:number}>(`SELECT count(*)::int AS count FROM user_management.user_sessions s
-   JOIN user_management.users u ON u.user_id=s.user_id WHERE lower(u.email)=$1 AND s.is_active AND s.device_info->>'purpose'='business-org-binding'`,[email.toLowerCase()])
-  if(open.count===0)return
+ let quietSince=0,seen=-1
+ for(let attempt=0;attempt<80;attempt++){
+  const [bindings]=await queryOwnedRuntime<{open:number;total:number}>(`SELECT count(*) FILTER (WHERE s.is_active)::int AS open,count(*)::int AS total FROM user_management.user_sessions s
+   JOIN user_management.users u ON u.user_id=s.user_id WHERE lower(u.email)=$1 AND s.device_info->>'purpose'='business-org-binding'`,[email.toLowerCase()])
+  if(bindings.open||bindings.total!==seen){seen=bindings.total;quietSince=Date.now()}
+  else if(Date.now()-quietSince>=1000)return
   await new Promise(resolve=>setTimeout(resolve,250))
  }
  assert.fail('PAGE_REQUESTS_DID_NOT_SETTLE')

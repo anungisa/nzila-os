@@ -37,6 +37,22 @@ type Fixture = Awaited<ReturnType<typeof openNativeCanonicalClone>>
  * Reuse the native clone's unpredictable names and exact four-login contract;
  * change ownership to the canonical owner only after the actual archive restore.
  */
+/** PostgreSQL refuses to clone a database that anyone is connected to. The served application lets go of its idle
+ * connections after 30 seconds; wait for that rather than ending a connection this drill does not own. */
+async function sourceConnectionsReleased(templateUrl: string) {
+  const c = nativeCloneConfiguration(templateUrl)
+  const admin = new pg.Client({ connectionString: c.maintenanceUrl })
+  await admin.connect()
+  try {
+    for (const deadline = Date.now() + 120_000; ;) {
+      const open = (await admin.query('SELECT count(*)::int AS open FROM pg_stat_activity WHERE datname=$1', [c.templateName])).rows[0].open
+      if (open === 0) return
+      assert.ok(Date.now() < deadline, 'Source database still in use')
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+    }
+  } finally { await admin.end() }
+}
+
 async function openEmptyOwnedTarget(templateUrl: string): Promise<Fixture> {
   const c = nativeCloneConfiguration(templateUrl)
   const operator = decodeURIComponent(new URL(c.operatorUrl).username)
@@ -183,6 +199,7 @@ async function executeOwnedRestoreDrill(options: OwnedRestoreOptions) {
     assert.equal(before.docker.configImage, nativePostgres16Image())
     assert.match(before.docker.id, /^[a-f0-9]{64}$/)
     checkpoint('allocate-owned-source-and-empty-target')
+    await sourceConnectionsReleased(templateUrl)
     source = await openNativeCanonicalClone(templateUrl)
     // inspectCatalog includes cluster-wide memberships into canonical roles.
     // Allocate both exact four-login sets before either catalogue snapshot.

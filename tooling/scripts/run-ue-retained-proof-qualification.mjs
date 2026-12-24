@@ -288,7 +288,7 @@ async function main() {
     // Restore the actual physical backup into an empty owned memory allocation.
     // No historical row, timestamp, receipt, password or retry is rewritten.
     const createdId = run('docker', ['run', '-d', '--name', container(id), '--label', 'nzila.mission=' + UE_DISPOSABLE_MISSION,
-      '--label', 'nzila.qualification-owner=' + owner, '--memory', '1g', '--cpus', '1',
+      '--label', 'nzila.qualification-owner=' + owner, '--memory', '2g', '--cpus', '1',
       '--tmpfs', '/var/lib/postgresql/data:rw,size=768m', '--mount', 'type=bind,src=' + archive + ',dst=/owned-archive,readonly',
       '-p', '127.0.0.1:' + port + ':5432', '--entrypoint', 'bash', image, '-euc',
       'test -z "$(ls -A /var/lib/postgresql/data)"; tar -xf /owned-archive/base.tar -C /var/lib/postgresql/data; mkdir -p /var/lib/postgresql/data/pg_wal; tar -xf /owned-archive/pg_wal.tar -C /var/lib/postgresql/data/pg_wal; cp /owned-archive/backup_manifest /var/lib/postgresql/data/backup_manifest; pg_verifybackup /var/lib/postgresql/data; chown -R postgres:postgres /var/lib/postgresql/data; chmod 0700 /var/lib/postgresql/data; exec docker-entrypoint.sh postgres'])
@@ -400,7 +400,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === self) {
   if (process.argv[2] === '--profile-child' && process.argv.length === 4) await profileChild(process.argv[3]).catch(() => { console.error('RETAINED_PROFILE_INCOMPLETE_PRIVATE_PROGRESS_RETAINED'); process.exitCode = 1 })
   else {
     try { assert.deepEqual(process.argv.slice(2), ['--execute']); await main() }
-    catch { console.error('RETAINED_PROGRAMME_REFUSED_OR_INCOMPLETE_PRIVATE_PROGRESS_RETAINED'); process.exitCode = 1 }
+    catch (error) {
+      // Only where it stopped is public; messages can quote private state.
+      const line = /run-ue-retained-proof-qualification\.mjs(?:\?[^:)]*)?:(\d+)/.exec(String(error?.stack))?.[1] ?? 'unknown'
+      console.error('RETAINED_PROGRAMME_STOPPED_AT_SOURCE_LINE ' + line)
+      console.error('RETAINED_PROGRAMME_REFUSED_OR_INCOMPLETE_PRIVATE_PROGRESS_RETAINED'); process.exitCode = 1
+    }
     finally { try { await cleanup() } catch { console.error('RETAINED_PROGRAMME_OWNED_CLEANUP_INCOMPLETE'); process.exitCode = 1 } }
   }
 }

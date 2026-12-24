@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { describe, it } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { retainedNextCleanupDecision, retainedQualificationAdmission, validateRetainedProfileResults } from './run-ue-retained-proof-qualification.mjs'
@@ -11,6 +12,14 @@ describe('retained original programme evidence boundaries (no native execution)'
   it('refuses local/unowned execution before creating any owned resources', () => {
     for (const env of [{}, { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'foreign/nzila-os', RUNNER_ENVIRONMENT: 'github-hosted', RUNNER_OS: 'Linux' }])
       assert.throws(() => retainedQualificationAdmission(env))
+  })
+  it('keeps every folder its hosted job writes out of the source tree it must find clean', () => {
+    const workflow = readFileSync(new URL('../../.github/workflows/ue-native-postgres.yml', import.meta.url), 'utf8')
+    const job = workflow.slice(workflow.indexOf('\n  retained-proof-recovery:'))
+    const folders = [...new Set(job.match(/artifacts\/ue-[a-z0-9-]+/g))]
+    assert.ok(folders.length >= 3)
+    for (const folder of folders)
+      execFileSync('git', ['check-ignore', '--quiet', folder + '/result.json'], { cwd: new URL('../../', import.meta.url) })
   })
   it('requires every distinct profile to have four actually passed, non-retried raw results', () => {
     for (const profile of ['desktop', 'tablet', 'mobile']) validateRetainedProfileResults(report(profile), profile)

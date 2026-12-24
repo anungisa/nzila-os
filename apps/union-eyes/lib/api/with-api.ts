@@ -853,8 +853,8 @@ export function withApi<
 
     } catch (error: any) {
       if (error instanceof AuthOrgBindingError) {
-        // A signed-in person who holds no usable organization is refused, not asked to sign in again.
-        if (error.code === 'MEMBERSHIP_REQUIRED' && options.canonicalRequestScope) {
+        // A signed-in person who holds no usable organization, or no role in one, is refused, not asked to sign in again.
+        if (['MEMBERSHIP_REQUIRED', 'ROLE_REQUIRED', 'INVALID_ORGANIZATION'].includes(error.code) && options.canonicalRequestScope) {
           return standardErrorResponse(ErrorCode.INSUFFICIENT_PERMISSIONS, ORGANIZATION_REQUIRED, undefined, traceId);
         }
         return standardErrorResponse(ErrorCode.AUTH_REQUIRED, 'Authentication required', undefined, traceId);

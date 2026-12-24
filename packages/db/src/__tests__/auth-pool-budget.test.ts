@@ -13,7 +13,7 @@ async function fixture() {
     clients.push(client)
     return client
   })
-  const principal = { gateway: true, other_gateway: false, rolsuper: false, rolbypassrls: false, rolcreatedb: false, rolcreaterole: false, rolinherit: false, rolcanlogin: true, owns_auth: false }
+  const principal = { gateway: true, other_gateway: false, rolsuper: false, rolbypassrls: false, rolcreatedb: false, rolcreaterole: false, rolinherit: false, rolcanlogin: true, owns_auth: false, installed: ['nzila_auth'] as string[] | null }
   const tx = { execute: vi.fn(async (_statement: SQL) => [principal]) }
   vi.doMock('postgres', () => ({ default: postgres }))
   vi.doMock('drizzle-orm/postgres-js', () => ({ drizzle: () => ({ transaction: async (callback: (value: typeof tx) => unknown) => callback(tx) }) }))
@@ -46,6 +46,16 @@ it('checks the login and installs the role and every selector, including cleared
   })
 })
 
+it('leaves the role and selectors alone unless every login check passes', async () => {
+  const { module, tx } = await fixture()
+  await module.executeAuthContext({ phase: 'identity', userId: 'owned-user' }, async () => undefined)
+  const { sql } = new PgDialect().sqlToQuery(tx.execute.mock.calls[0]![0])
+  const guard = sql.match(/CASE WHEN ([\s\S]*?) THEN ARRAY\[([\s\S]*?)\] END/)!
+  for (const check of ['gateway', 'rolcanlogin', 'other_gateway', 'rolsuper', 'rolbypassrls', 'rolcreatedb', 'rolcreaterole', 'rolinherit', 'owns_auth'])
+    expect(guard[1]).toContain(check)
+  expect(guard[2].match(/set_config\(/g)).toHaveLength(sql.match(/set_config\(/g)!.length)
+})
+
 it('propagates a settings failure without entering the authenticated callback', async () => {
   const { module, tx } = await fixture()
   const error = new Error('settings refused')
@@ -58,7 +68,7 @@ it('propagates a settings failure without entering the authenticated callback', 
 
 it.each([
   ['superuser', { rolsuper: true }], ['row-security bypass', { rolbypassrls: true }], ['inherited rights', { rolinherit: true }],
-  ['no gateway membership', { gateway: false }], ['both gateways', { other_gateway: true }], ['auth table owner', { owns_auth: true }],
+  ['nothing installed', { installed: null }], ['no gateway membership', { gateway: false }], ['both gateways', { other_gateway: true }], ['auth table owner', { owns_auth: true }],
 ])('refuses an unsafe login (%s) without entering the callback', async (_name, unsafe) => {
   const { module, tx } = await fixture()
   const [safe] = await tx.execute(undefined as never)

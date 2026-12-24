@@ -53,21 +53,23 @@ export async function executeAuthContext<T>(
   const role = authExecutionRole(context)
   return client.transaction(async tx => {
     // The login is checked and the narrower role and selectors are installed in one round trip: this runs several times
-    // per request. A refused login never reaches the callback; the throw rolls the transaction-local role and settings
-    // back. Every selector, including empty values, is installed before the callback.
+    // per request. Nothing is installed for a login that fails the check: PostgreSQL would refuse the role itself, with an
+    // error that repeats the selectors. A refused login never reaches the callback. Every selector, including empty values,
+    // is installed before the callback.
     const [principal] = await tx.execute(sql`
-      SELECT r.rolsuper, r.rolbypassrls, r.rolcreatedb, r.rolcreaterole, r.rolinherit, r.rolcanlogin,
+      WITH login AS MATERIALIZED (SELECT r.rolsuper, r.rolbypassrls, r.rolcreatedb, r.rolcreaterole, r.rolinherit, r.rolcanlogin,
         pg_has_role(session_user, ${gateway}, 'MEMBER') AS gateway,
         pg_has_role(session_user, ${system ? AUTH_EXECUTION_ROLES.gateway : AUTH_EXECUTION_ROLES.systemGateway}, 'MEMBER') AS other_gateway,
         EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-          WHERE n.nspname='user_management' AND c.relowner=r.oid) AS owns_auth,
-        ${sql.join(
+          WHERE n.nspname='user_management' AND c.relowner=r.oid) AS owns_auth
+        FROM pg_roles r WHERE r.rolname=session_user)
+      SELECT login.*, CASE WHEN gateway AND rolcanlogin AND NOT (other_gateway OR rolsuper OR rolbypassrls OR rolcreatedb
+        OR rolcreaterole OR rolinherit OR owns_auth) THEN ARRAY[${sql.join(
           Object.entries({ role, ...settings, lock_timeout: '5s', statement_timeout: '15s' })
             .map(([key, value]) => sql`set_config(${key}, ${value}, true)`),
           sql`, `,
-        )}
-      FROM pg_roles r WHERE r.rolname=session_user`)
-    if (!principal?.gateway || principal.other_gateway || principal.rolsuper ||
+        )}] END AS installed FROM login`)
+    if (!principal?.installed || !principal.gateway || principal.other_gateway || principal.rolsuper ||
         principal.rolbypassrls || principal.rolcreatedb || principal.rolcreaterole || principal.rolinherit ||
         !principal.rolcanlogin || principal.owns_auth)
       throw new Error('Unsafe auth database principal: dedicated non-owner gateway membership required')

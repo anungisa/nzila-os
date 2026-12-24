@@ -247,9 +247,9 @@ describe('opt-in canonical API authority', () => {
     expect(mocks.rls).not.toHaveBeenCalled()
   })
 
-  it('refuses, rather than asks for sign-in, when the signed-in person holds no usable organization', async () => {
+  it.each(['MEMBERSHIP_REQUIRED', 'ROLE_REQUIRED', 'INVALID_ORGANIZATION'] as const)('refuses, rather than asks for sign-in, when the signed-in person holds no usable organization (%s)', async (code) => {
     const handler = vi.fn()
-    mocks.requestScope.mockRejectedValueOnce(new AuthOrgBindingError('MEMBERSHIP_REQUIRED'))
+    mocks.requestScope.mockRejectedValueOnce(new AuthOrgBindingError(code))
     expect((await withApi({ canonicalRequestScope: true }, handler)(request())).status).toBe(403)
     expect(handler).not.toHaveBeenCalled()
     expect(mocks.rls).not.toHaveBeenCalled()
