@@ -44,6 +44,8 @@ async function record(page:Page,info:TestInfo,d:Demo,demoId:RehearsalDemo,locale
  await info.attach(rehearsalAttachment,{body:JSON.stringify(receipt),contentType:'application/json'})
 }
 async function observePage(page:Page){
+ // Auto-waiting lets the optional cookie notice, a modal dialog, be declined before the page itself is measured.
+ await expect(page.getByRole('main')).toBeVisible()
  const axe=await runAxe(page),blocking=blockingViolations(axe.violations);expect(blocking).toEqual([])
  const stops=await walkTabOrder(page),trap=findKeyboardTrap(stops),missingVisibleFocus=stops.filter(s=>!s.visibleIndicator).map(s=>({tag:s.tag,name:s.name}))
  expect(stops.length).toBeGreaterThan(0);expect(trap).toBeNull();expect(missingVisibleFocus).toEqual([])
@@ -211,7 +213,8 @@ for(const locale of locales){
   const d=await prepareFrozenDemo(info)
   try{
    await registerOptionalCookieRejection(page);await loginRuntimePage(page,U.executivePrimary.userId,d.organizationId)
-   await surface(page,locale,'/dashboard/grievances')
+   // An office title opens no case console: this is the executive's own home.
+   await surface(page,locale,'/dashboard')
    const directory=process.env.UE_RUNTIME_STATE_DIR;if(!directory)throw Error('EXPLICIT_PRIVATE_RUNTIME_STATE_REQUIRED')
    const packet=readPacketPrerequisite(directory,{locale,project:info.project.name,candidateSha:d.candidateSha,fingerprint:d.receipt('','','',{}).fingerprint,servedBuild:d.servedBuild})
    const grant=(await d.db.query('SELECT id::text,principal_user_id,scope,powers,status,revoked_at FROM public.ue_authority_mandates WHERE id=$1 AND organization_id=$2',[packet.supervisionId,d.organizationId])).rows[0]
