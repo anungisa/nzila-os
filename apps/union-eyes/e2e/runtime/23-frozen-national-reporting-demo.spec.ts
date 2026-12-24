@@ -3,7 +3,7 @@ import {test,expect} from '@playwright/test'
 import {prepareRuntimeNationalReporting} from '../helpers/runtime-national-reporting'
 import {loginRuntimePageInOrganization} from '../helpers/runtime-organization-auth'
 import {NATIONAL_REPORTING_ACTORS as A} from '../../tests/fixtures/national-reporting'
-import {registerOptionalCookieRejection} from '../helpers/auth'
+import {registerOptionalCookieRejection,pressWhenEnabled} from '../helpers/auth'
 import {checkFrozenDemoPage,bindFrozenDemoBrowserContext} from '../helpers/frozen-demo-runtime'
 import {requirePrivateQualifiedTest,requirePrivateQualifiedHook} from '../../../../tooling/scripts/lib/ue-c01-private-run.mjs'
 import {packetObject,packetPayload} from '../helpers/runtime-packet-journey'
@@ -29,7 +29,7 @@ for(const locale of ['en-CA','fr-CA'] as const)test(`Demo05 exact22-branch appro
  await expect(region).toBeVisible()
  await region.getByLabel(locale==='fr-CA'?'Cohorte exacte des 22 sections':'Exact 22-branch publication cohort',{exact:true}).fill(d.plan.branches.join(','))
  const actual=page.waitForResponse(r=>r.url().endsWith('/api/governance/branch-reporting')&&r.request().method()==='POST'&&r.request().postDataJSON()?.action==='read_national')
- await region.getByRole('button',{name:locale==='fr-CA'?'Lire les intervalles nationaux autorisés':'Read authorized national count bands',exact:true}).press('Enter')
+ await pressWhenEnabled(region.getByRole('button',{name:locale==='fr-CA'?'Lire les intervalles nationaux autorisés':'Read authorized national count bands',exact:true}))
  const browserReport=packetObject(await packetPayload(await actual))
  expect(browserReport).toEqual(d.report)
  await expect(region.getByRole('status').filter({hasText:locale==='fr-CA'?'sections; mois de publication':'branches; publication month'})).toContainText(`22 ${locale==='fr-CA'?'sections; mois de publication':'branches; publication month'}`)

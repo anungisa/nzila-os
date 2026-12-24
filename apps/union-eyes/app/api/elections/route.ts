@@ -10,7 +10,6 @@ import { councilElections } from '@/db/schema/governance-schema';
 import { desc } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { buildUnionEvidencePack } from '@/lib/evidence';
-import { settleUnionEvidencePack } from '@/lib/evidence-settlement';
 import { logger } from '@/lib/logger';
 import { GOVERNANCE_SYSTEM_ROLES } from '@/lib/api-auth-guard';
 import { withSystemContext, type RLSTx } from '@/lib/db/with-rls-context';
@@ -99,12 +98,13 @@ export const POST = withApi(
     });
 
     // Evidence: election record creation audit trail
-    await settleUnionEvidencePack(buildUnionEvidencePack({
+    // The election is already committed on the system connection; a lost pack must not report it as failed.
+    await buildUnionEvidencePack({
       actionType: 'ELECTION_CREATED',
       orgId: organizationId ?? 'global',
       actorId: userId ?? 'unknown',
       artifacts: [{ type: 'election', data: { electionId: election.id, electionYear, positionsAvailable } }],
-    }), 'ELECTION_CREATED');
+    }).catch((err) => logger.warn('Evidence pack failed', { error: String(err), actionType: 'ELECTION_CREATED' }));
 
     return NextResponse.json({ data: election }, { status: 201 });
   },

@@ -6,7 +6,7 @@ import { expect, test, type Page, type Locator, type TestInfo } from '@playwrigh
 import {attachFrozenDemoBrowserObservation} from '../helpers/frozen-demo-runtime'
 import {requirePrivateQualifiedTest,requirePrivateQualifiedHook} from '../../../../tooling/scripts/lib/ue-c01-private-run.mjs'
 import { loginRuntimePage } from '../helpers/runtime-auth'
-import { registerOptionalCookieRejection } from '../helpers/auth'
+import { registerOptionalCookieRejection, pressWhenEnabled } from '../helpers/auth'
 import { blockingViolations, describeViolations, findKeyboardTrap, runAxe, walkTabOrder } from '../helpers/accessibility'
 import { packetPayload, prepareRuntimePacketJourney, type RuntimePacketJourney, type PreparedRuntimePacket } from '../helpers/runtime-packet-journey'
 import {completeRuntimeMemberTransfer} from '../helpers/runtime-member-transfer'
@@ -73,7 +73,7 @@ test.describe('served exact packet: executive sign-off, scoped labour-relations 
    await issuer.panel.locator('summary').filter({hasText:w.profile}).press('Enter')
    await issuer.panel.getByRole('textbox',{name:w.name,exact:true}).fill(`Synthetic executive ${journey.runId}`)
    const saved=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/correspondence/signatures'&&r.request().method()==='POST')
-   await issuer.panel.getByRole('button',{name:w.save,exact:true}).press('Enter');await packetPayload(await saved)
+   await pressWhenEnabled(issuer.panel.getByRole('button',{name:w.save,exact:true}));await packetPayload(await saved)
    const observed=await packetPayload(await(await journey.api('issuer')).get('/api/correspondence/signatures')) as Record<string,unknown>[]
    active=observed.find(p=>p.isActive===true);expect(active).toBeTruthy()
   }
@@ -83,7 +83,7 @@ test.describe('served exact packet: executive sign-off, scoped labour-relations 
   await issuer.panel.getByRole('combobox',{name:w.select,exact:true}).selectOption(signatureId)
   const confirmation=issuer.panel.getByRole('checkbox',{name:w.confirm,exact:true});await confirmation.focus();await page.keyboard.press('Space');await expect(confirmation).toBeChecked()
   const signed=page.waitForResponse(r=>new URL(r.url()).pathname===base+'/attestation'&&r.request().method()==='POST')
-  await issuer.panel.getByRole('button',{name:w.sign,exact:true}).press('Enter');await packetPayload(await signed)
+  await pressWhenEnabled(issuer.panel.getByRole('button',{name:w.sign,exact:true}));await packetPayload(await signed)
   const signedView=await journey.lifecycle('issuer',packet),attestation=signedView.records.find(r=>r.kind==='packet_executive_attestation')!
   expect(attestation).toBeTruthy();expect(attestation.value).toMatchObject({signedBy:journey.people.issuer.userId,packetSha256:packet.packetSha256})
   const early=await(await journey.api('recipient')).post(base+'/receipt',{data:{operationId:crypto.randomUUID(),attestationRecordId:attestation.recordId,packetSha256:packet.packetSha256,acknowledgeExactPacket:true}})
@@ -95,16 +95,16 @@ test.describe('served exact packet: executive sign-off, scoped labour-relations 
    const recipient=await openPacket(recipientPage,packet,locale);await accessible(recipientPage,recipient.panel,locale,info)
    const delivered=recipientPage.waitForResponse(r=>new URL(r.url()).pathname===base+'/download'&&r.request().method()==='GET')
    const download=recipientPage.waitForEvent('download')
-   await recipient.details.getByRole('button',{name:w.download,exact:true}).press('Enter')
+   await pressWhenEnabled(recipient.details.getByRole('button',{name:w.download,exact:true}))
    const response=await delivered;expect(response.status()).toBe(200)
    const bytes=await response.body(),headers=response.headers();expect(headers['x-handoff-case']).toBe(packet.caseId);expect(headers['x-handoff-packet']).toBe(packet.packetId)
    expect(decodeURIComponent(headers['x-handoff-actor'])).toBe(journey.people.recipient.userId);expect(headers['x-handoff-source-sha256']).toBe(packet.packetSha256)
    expect(createHash('sha256').update(bytes).digest('hex')).toBe(headers['x-handoff-sha256']);expect(headers['x-handoff-seal-verified']).toBe('true')
    expect((await download).suggestedFilename()).toBe(`handoff-${packet.packetId}.zip`)
-   await recipient.panel.getByRole('button',{name:w.reload,exact:true}).press('Enter')
+   await pressWhenEnabled(recipient.panel.getByRole('button',{name:w.reload,exact:true}))
    const ack=recipient.panel.getByRole('button',{name:w.ack,exact:true});await expect(ack).toBeVisible()
    const acknowledged=recipientPage.waitForResponse(r=>new URL(r.url()).pathname===base+'/receipt'&&r.request().method()==='POST')
-   await ack.press('Enter');await packetPayload(await acknowledged)
+   await pressWhenEnabled(ack);await packetPayload(await acknowledged)
    const readback=await journey.lifecycle('recipient',packet),receipt=readback.records.find(r=>r.kind==='packet_recipient_receipt')!
    expect(receipt).toBeTruthy();expect(receipt.value).toMatchObject({receivedBy:journey.people.recipient.userId,attestationRecordId:attestation.recordId,packetSha256:packet.packetSha256})
    await expect(recipient.panel.getByRole('status')).toBeVisible();await accessible(recipientPage,recipient.panel,locale,info)

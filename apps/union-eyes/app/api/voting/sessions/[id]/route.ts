@@ -52,7 +52,7 @@ export const PATCH = withApi(
     auth: { required: true, minRole: 'steward' },
     body: z.object({
       title: votingSessionTitleSchema.optional(),
-      description: z.string().optional(),
+      description: z.string().max(5000).optional(),
       status: z.enum(['draft', 'active', 'paused', 'closed', 'cancelled']).optional(),
       startTime: z.string().datetime().optional(),
       endTime: z.string().datetime().optional(),

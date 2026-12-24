@@ -5,6 +5,7 @@ import {randomUUID} from 'node:crypto'
 import {test,expect} from '@playwright/test'
 import {UE_TEST_USERS as U} from '../../tests/fixtures/test-users'
 import {prepareFrozenDemo,demoData,demoArray,openFrozenDemoPage,checkFrozenDemoPage} from '../helpers/frozen-demo-runtime'
+import {pressWhenEnabled} from '../helpers/auth'
 test.describe.configure({mode:'serial',timeout:240000})
 for(const locale of ['en-CA','fr-CA'] as const)test(`Demo08 committee appointment and uncertified draft cannot confer an office · ${locale}`,async({page},info)=>{
  const d=await prepareFrozenDemo(info)
@@ -24,7 +25,7 @@ for(const locale of ['en-CA','fr-CA'] as const)test(`Demo08 committee appointmen
   await openFrozenDemoPage(page,info,locale,'/dashboard/governance/matters',U.officerPrimary)
   await expect(page.getByRole('heading',{name:locale==='fr-CA'?'Dossiers régis':'Governed matters',exact:true})).toBeVisible()
   const item=page.getByRole('listitem').filter({hasText:title});await expect(item).toHaveCount(1)
-  await item.getByRole('button',{name:locale==='fr-CA'?'Ouvrir':'Open',exact:true}).press('Enter')
+  await pressWhenEnabled(item.getByRole('button',{name:locale==='fr-CA'?'Ouvrir':'Open',exact:true}))
   await expect(page.locator('#matter-detail')).toContainText(title);await expect(page.getByText(U.memberPrimary.userId,{exact:false}).first()).toBeVisible();await checkFrozenDemoPage(page)
   await info.attach('Demo08-draft-and-committee-http-postgresql-receipts.json',{body:JSON.stringify(d.receipt('Demo-08','current organization officer; live handler of its own confidential governed matter','Documentary committee appointment retained; draft result withheld and uncertified; request-body certification confers no office',{locale,committee,appointment,session,results,titleOnlyStatus:titleOnly.status(),forgedSuccessionStatus:forged.status(),persisted,httpOrDbReceipt:true,positiveAuthoritySuccession:'separate source-owned authority-http phase A04/A05',institutionalResultCertification:'SEPARATE_REQUIRED_EVIDENCE',externalCertification:'NOT_CREATED'}),null,2),contentType:'application/json'})
  }finally{await d.close()}

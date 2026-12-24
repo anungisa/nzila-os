@@ -28,6 +28,8 @@ export function honouringRateLimits(
           const response = (await value.apply(target, args)) as APIResponse
           const seconds = attempt < 3 ? await requestedWaitSeconds(response) : null
           if (seconds === null) return response
+          // Kept in the run's output: a journey that needed the wait must say so, including when the limiter itself is down.
+          console.warn(`[runtime journey] waited ${seconds} s for ${await response.text().catch(() => '429')}`)
           await wait(seconds * 1000 + 250)
         }
       }

@@ -141,12 +141,20 @@ export function OrganizationProvider({ children }: OrganizationProviderProps) {
   // The provider subject marks an identity epoch, never a canonical business id.
   // Remount before effects so prior memberships and descendant drafts cannot
   // remain visible while the new account's server-backed selection is loading.
+  // The first answer of a fresh page has no prior identity to clear: remounting
+  // there would rebuild every page and erase what the person already typed.
+  const identity = JSON.stringify([providerSubject ?? null, Boolean(isSignedIn), Boolean(isLoaded)]);
+  const [epoch, setEpoch] = useState({ identity, settled: Boolean(isLoaded), number: 0 });
+  if (epoch.identity !== identity) {
+    const firstAnswer = !epoch.settled && Boolean(isLoaded);
+    setEpoch({
+      identity,
+      settled: epoch.settled || Boolean(isLoaded),
+      number: firstAnswer ? epoch.number : epoch.number + 1,
+    });
+  }
   return (
-    <OrganizationEpochProvider
-      key={JSON.stringify([providerSubject ?? null, Boolean(isSignedIn), Boolean(isLoaded)])}
-      authLoaded={Boolean(isLoaded)}
-      isSignedIn={Boolean(isSignedIn)}
-    >
+    <OrganizationEpochProvider key={epoch.number} authLoaded={Boolean(isLoaded)} isSignedIn={Boolean(isSignedIn)}>
       {children}
     </OrganizationEpochProvider>
   );

@@ -10,6 +10,7 @@ import {packetObject,packetPayload} from '../helpers/runtime-packet-journey'
 import {syntheticOcrDocument} from '../../tests/fixtures/ocr-documents'
 import {ocrCopy} from '../../lib/documents/ocr-intake'
 import {requirePrivateQualifiedTest} from '../../../../tooling/scripts/lib/ue-c01-private-run.mjs'
+import {pressWhenEnabled} from '../helpers/auth'
 
 test.describe.configure({mode:'serial',timeout:900000})
 const sha=(bytes:Buffer)=>createHash('sha256').update(bytes).digest('hex')
@@ -35,7 +36,7 @@ for(const locale of ['en-CA','fr-CA'] as const)test(`Demo02 actual triage, indep
   await page.getByLabel(words.uploadFile,{exact:true}).setInputFiles({name:`synthetic-consent-${d.runId}.${raster.extension}`,mimeType:raster.mimeType,buffer:bytes})
   const staged=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/documents/intakes'&&r.request().method()==='POST')
   const accepted=page.waitForResponse(r=>new URL(r.url()).pathname===`/api/grievances/${d.caseId}/documents`&&r.request().method()==='POST')
-  await page.getByRole('button',{name:words.upload,exact:true}).press('Enter')
+  await pressWhenEnabled(page.getByRole('button',{name:words.upload,exact:true}))
   const intake=packetObject(await packetPayload(await staged,[201])),document=packetObject(await packetPayload(await accepted))
   expect(document).toMatchObject({grievanceId:d.caseId,replay:false});expect(intake.checksum).toBe(sha(bytes))
   const documentId=String(document.documentId),versionId=String(document.versionId)
@@ -71,7 +72,7 @@ for(const locale of ['en-CA','fr-CA'] as const)test(`Demo02 actual triage, indep
    await group.locator('input[name=consentedAt]').fill(new Date().toISOString().slice(0,16))
    await group.locator('input[name=consentedAtOffset]').fill('+00:00')
    const response=page.waitForResponse(r=>new URL(r.url()).pathname===`/api/grievances/${d.caseId}/group-participants`&&r.request().method()==='POST')
-   await group.getByRole('button',{name:locale==='fr-CA'?'Consigner le consentement documenté':'Record documented consent',exact:true}).press('Enter')
+   await pressWhenEnabled(group.getByRole('button',{name:locale==='fr-CA'?'Consigner le consentement documenté':'Record documented consent',exact:true}))
    const receipt=packetObject(await packetPayload(await response));expect(receipt).toMatchObject({activeParticipants:index+1,readyToFile:index===1});consentReceipts.push(receipt)
    await expect(group).toContainText(`${locale==='fr-CA'?'Consentements actifs':'Active consents'}: ${index+1}`)
   }

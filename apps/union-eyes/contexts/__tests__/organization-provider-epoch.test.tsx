@@ -38,3 +38,15 @@ it('withholds the former selection and local drafts while authentication reloads
 it('a failed next-account fetch never resurrects the old canonical membership',async()=>{
  const rendered=await loaded();m.fetch.mockResolvedValue({ok:false,status:403,text:async()=>''});m.auth={...m.auth,userId:'provider-after'};rendered.rerender(view());await act(async()=>{});expect(screen.getByTestId('members').textContent).toBe('[]');expect(screen.getByTestId('org').textContent).toBe('none')
 })
+it.each([['a guest',{userId:'',isSignedIn:false,isLoaded:true}],['a signed-in person',{userId:'provider-before',isSignedIn:true,isLoaded:true}]])('keeps what %s typed while the first sign-in check of the page was still running',async(_who,settled)=>{
+ m.auth={userId:'',isSignedIn:false,isLoaded:false};const rendered=render(view()),field=screen.getByLabelText('Local case draft') as HTMLInputElement
+ fireEvent.change(field,{target:{value:'Typed early'}});field.focus();m.auth=settled;rendered.rerender(view())
+ expect(screen.getByLabelText('Local case draft')).toBe(field);expect(field.value).toBe('Typed early');expect(document.activeElement).toBe(field)
+ if(settled.isSignedIn)await waitFor(()=>expect(screen.getByTestId('members').textContent).toContain('canonical-before'))
+})
+it('clears drafts when another account answers after a sign-out, however the checks interleave',async()=>{
+ const rendered=await loaded();fireEvent.change(screen.getByLabelText('Local case draft'),{target:{value:'Previous private draft'}})
+ m.auth={userId:'',isSignedIn:false,isLoaded:false};rendered.rerender(view());expect((screen.getByLabelText('Local case draft') as HTMLInputElement).value).toBe('')
+ fireEvent.change(screen.getByLabelText('Local case draft'),{target:{value:'Typed between accounts'}});m.auth={userId:'provider-after',isSignedIn:true,isLoaded:true};rendered.rerender(view())
+ expect((screen.getByLabelText('Local case draft') as HTMLInputElement).value).toBe('')
+})

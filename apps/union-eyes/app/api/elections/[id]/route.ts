@@ -9,7 +9,6 @@ import { db } from '@/db';
 import { councilElections } from '@/db/schema/governance-schema';
 import { eq } from 'drizzle-orm';
 import { buildUnionEvidencePack } from '@/lib/evidence';
-import { settleUnionEvidencePack } from '@/lib/evidence-settlement';
 import { logger } from '@/lib/logger';
 import { GOVERNANCE_SYSTEM_ROLES } from '@/lib/api-auth-guard';
 import { withSystemContext, type RLSTx } from '@/lib/db/with-rls-context';
@@ -89,12 +88,13 @@ export const PATCH = withApi(
       return row;
     });
 
-    await settleUnionEvidencePack(buildUnionEvidencePack({
+    // The election is already committed on the system connection; a lost pack must not report it as failed.
+    await buildUnionEvidencePack({
       actionType: 'ELECTION_UPDATED',
       orgId: organizationId!,
       actorId: userId!,
       artifacts: [{ type: 'election', data: { electionId: params.id, fields: Object.keys(updates) } }],
-    }), 'ELECTION_UPDATED');
+    }).catch((err) => logger.warn('Evidence pack failed', { error: String(err), actionType: 'ELECTION_UPDATED' }));
 
     return { data: updated };
   },

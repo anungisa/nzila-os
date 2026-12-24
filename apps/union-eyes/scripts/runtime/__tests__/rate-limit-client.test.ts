@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { honouringRateLimits } from '../../../e2e/helpers/rate-limit-client'
 
 const answer = (status: number, code?: string, retryAfter?: string) => ({
-  status: () => status, json: async () => ({ code }), headers: () => (retryAfter ? { 'retry-after': retryAfter } : {}),
+  status: () => status, json: async () => ({ code }), text: async () => `${code}`, headers: () => (retryAfter ? { 'retry-after': retryAfter } : {}),
 })
 const client = (...answers: ReturnType<typeof answer>[]) => {
   const post = vi.fn(async (_url: string, _options?: unknown) => answers.shift()!)

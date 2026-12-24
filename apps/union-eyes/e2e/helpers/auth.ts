@@ -48,6 +48,12 @@ export async function settleOptionalCookieNotice(page: Page): Promise<void> {
   }).toPass({ timeout: 30_000 })
 }
 
+/** A keypress on a disabled control does nothing and `press` does not wait for one, so wait until a person could use it. */
+export async function pressWhenEnabled(control: Locator): Promise<void> {
+  await expect(control).toBeEnabled()
+  await control.press('Enter')
+}
+
 /** Press Enter on a focused control and require the request it causes, so a lost keypress names what held the focus. */
 export async function submitWithKeyboard(page: Page, control: Locator, pathname: string): Promise<void> {
   await control.focus()

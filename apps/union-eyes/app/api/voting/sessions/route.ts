@@ -110,7 +110,7 @@ export const POST = withApi(
     auth: { required: true, minRole: 'steward' },
     body: z.object({
       title: votingSessionTitleSchema,
-      description: z.string().optional(),
+      description: z.string().max(5000).optional(),
       type: z.enum(VOTING_SESSION_TYPES),
       meetingType: z.enum(VOTING_MEETING_TYPES),
       startTime: z.string().datetime().optional(),
