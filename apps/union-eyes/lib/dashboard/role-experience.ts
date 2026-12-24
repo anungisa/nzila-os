@@ -324,6 +324,10 @@ export function canAccessDashboardPath(pathname: string, experience: DashboardEx
   // decides actual case standing and returns only the caller's bounded view.
   // This does not admit either collection, creation or management subroutes.
   if (/^\/dashboard\/(?:claims|grievances)\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(pathname)) return true;
+  // Only the local administrator manages lifecycle facts and transfers, on the member
+  // record. The directory and one exact record stay reachable; creation routes do not,
+  // and the pages and APIs still decide each read and change.
+  if (role?.toLowerCase() === UserRole.ADMIN && /^\/dashboard\/members(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})?$/i.test(pathname)) return true;
   // Representation links staff to the existing caller-scoped grievance list.
   // This exact collection path admits no creation or management subroutes.
   if (pathname === '/dashboard/grievances' && experience === 'staff') return true;

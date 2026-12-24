@@ -14,8 +14,8 @@
       "SIGNED_OR_SECRET": 1,
       "UNCLASSIFIED": 2
     },
-    "guardedWithRouteTest": 637,
-    "guardedWithoutRouteTest": 101,
+    "guardedWithRouteTest": 638,
+    "guardedWithoutRouteTest": 100,
     "unclassified": [],
     "reviewedUnclassified": [
       "POST /api/icra/telemetry",
@@ -305,7 +305,7 @@
       "route": "/api/admin/ingest/reconciliation/[id]",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 0
+      "testFiles": 1
     },
     {
       "route": "/api/admin/ingest/retry",

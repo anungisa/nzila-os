@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
  * project has finished, with a single worker. Timeouts are NOT the control: a hang here still fails.
  */
 export const heavyTests = [
+  "scripts/production/first-admin-native.test.ts",
   "**/*postgres.test.ts",
   "**/*.native.test.ts",
   "**/*.node-contract.test.ts",

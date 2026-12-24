@@ -165,6 +165,7 @@ jobs:
           apps/union-eyes/scripts/bootstrap-v2/system-mutation-native.test.ts
           apps/union-eyes/scripts/bootstrap-v2/audit-chain-native.test.ts
           apps/union-eyes/scripts/bootstrap-v2/launch-defects-native.test.ts
+          apps/union-eyes/scripts/production/first-admin-native.test.ts
           apps/union-eyes/scripts/bootstrap-v2/local-vault-fixture.test.ts
           apps/union-eyes/scripts/bootstrap-v2/production-key-authority.test.ts
           apps/union-eyes/scripts/bootstrap-v2/organization-selection-native.test.ts

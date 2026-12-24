@@ -195,6 +195,8 @@ async function seed(): Promise<void> {
           displayName: `${u.firstName} ${u.lastName}`,
           isActive: true,
           isSystemAdmin: false,
+          // Real enrolment sets this flag and the authenticator record together.
+          twoFactorEnabled: true,
           accountSource: 'local',
           lifecycleState: u.status === 'active' ? 'active' : 'suspended',
           passwordChangedAt: NOW,

@@ -89,7 +89,7 @@ for(const locale of ['en-CA','fr-CA'] as const)test(`Demo10 actual operations, a
   }
   const recorded=(await actualList(await d.admin.get('/api/admin/operations/incidents'))).filter(row=>row.id===incidentId)
   expect(recorded).toHaveLength(1);expect(recorded[0]).toMatchObject({organization_id:d.organizationId,status:'closed',version})
-  const grant=await demoData(await d.admin.post('/api/admin/support-access',{data:{purpose:'operational_diagnostics',granteeUserId:U.platformOperator.userId,reason:'SYNTHETIC bounded Demo10 support consent '+d.runId,durationMinutes:5}}))
+  const grant=await demoData(await d.admin.post('/api/admin/support-access',{data:{purpose:'operational_diagnostics',granteeUserId:U.platformOperator.userId,reason:'SYNTHETIC bounded Demo10 support consent '+d.runId,durationMinutes:5}}),201)
   const grantId=String(grant.id);expect(grant).toMatchObject({status:'requested',scope:'read',granteeUserId:U.platformOperator.userId})
   expect((await d.admin.post('/api/admin/support-access/'+grantId,{data:{action:'approve'}})).status()).toBe(403)
   const approved=await demoData(await reviewer.post('/api/admin/support-access/'+grantId,{data:{action:'approve',note:'Synthetic independent administrator consent; not platform authority'}}))

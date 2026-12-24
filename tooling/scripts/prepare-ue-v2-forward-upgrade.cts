@@ -168,7 +168,7 @@ async function main() {
     const absolute=path.resolve(root,name),relative=path.relative(root,absolute)
     if(relative.startsWith('..')||path.isAbsolute(relative)||relative.split(path.sep).includes('node_modules'))continue
     operatorSourceRelativePath(relative);assert(fs.lstatSync(absolute).isFile()&&!fs.lstatSync(absolute).isSymbolicLink())
-    const bytes=fs.readFileSync(absolute),admitted=execFileSync('git',['show',applicationSourceSha+':'+relative],{cwd:root,maxBuffer:32*1024*1024})
+    const bytes=fs.readFileSync(absolute),admitted=execFileSync('git',['show',applicationSourceSha+':'+relative],{cwd:root,maxBuffer:128*1024*1024}) // The canonical catalog overlay alone exceeds 50 MiB.
     assert.equal(hash(bytes),hash(admitted),'UE_UPGRADE_BUNDLED_MODULE_NOT_EXACT_ADMITTED_SOURCE:'+relative)
     const file=path.join(sourceFolder,relative)
     if(!fs.existsSync(file)){fs.mkdirSync(path.dirname(file),{recursive:true,mode:0o700});fs.writeFileSync(file,bytes,{flag:'wx',mode:0o600})}

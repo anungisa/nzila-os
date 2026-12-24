@@ -46,6 +46,7 @@ export default async function AdminMembersPage({params}: PageProps) {
       <>
         <OrganizationInvitations />
         <MembershipTransferConsole />
+        <Link href="/dashboard/members" className="mr-2 inline-block rounded border px-4 py-2">{(await getTranslations({locale,namespace:'members'}))('directory')}</Link>
         {canVerifyIdentity&&<Link href="/dashboard/admin/member-identity-reviews" className="inline-block rounded border px-4 py-2">{locale.startsWith('fr')?'Vérifier les liens d’identité proposés pour les dossiers':'Verify proposed case-person identity links'}</Link>}
       </>
     )

@@ -37,6 +37,21 @@ describe('lib/dashboard/role-experience', () => {
     }
   });
 
+  it('lets the local administrator open the member directory and one exact record, and nothing else there', () => {
+    const record = '/dashboard/members/33333333-3333-4333-8333-333333333333';
+    for (const pilot of [false, true]) {
+      for (const path of ['/dashboard/members', record]) {
+        expect(canAccessDashboardPath(path, 'admin', pilot, 'admin')).toBe(true);
+        for (const role of ['app_owner', 'platform_lead', 'integration_manager'])
+          expect(canAccessDashboardPath(path, 'admin', pilot, role), role).toBe(false);
+        expect(canAccessDashboardPath(path, 'member', pilot, 'member')).toBe(false);
+        expect(canAccessDashboardPath(path, 'executive', pilot, 'president')).toBe(false);
+      }
+      for (const path of ['/dashboard/members/new', record + '/edit', '/dashboard/members/not-a-record'])
+        expect(canAccessDashboardPath(path, 'admin', pilot, 'admin')).toBe(false);
+    }
+  });
+
   describe('getRoleLandingPath', () => {
     it('routes by experience', () => {
       expect(getRoleLandingPath('member')).toBe('/dashboard');
