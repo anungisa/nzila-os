@@ -165,7 +165,7 @@ test('configured invitation: independent exact inbox, current private bearer, si
   const title='Qualified invited member first case '+randomUUID()
   await member.locator('#new-case-title').fill(title);await member.locator('#new-case-category').selectOption({index:1})
   await member.locator('#new-case-description').fill('Owned synthetic exact provider/inbox invitation qualification; no institutional filing.')
-  await member.locator('#new-case-incident-date').fill(new Date().toISOString().slice(0,10));await member.locator('#new-case-location').fill('Owned synthetic workplace')
+  await member.locator('#new-case-incident-date').fill('2026-10-01');await member.locator('#new-case-location').fill('Owned synthetic workplace')
   const filing=member.waitForResponse(value=>new URL(value.url()).pathname==='/api/cases/intake'&&value.request().method()==='POST')
   await form.locator('button[type=submit]').press('Enter');const filed=await filing;assert.equal(filed.status(),201)
   const firstCase=await filed.json();assert.match(firstCase.claimId,/^[a-f0-9-]{36}$/i);assert.ok(firstCase.decision.proof)

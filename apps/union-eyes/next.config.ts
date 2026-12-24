@@ -16,7 +16,8 @@ const isDev = process.env.NODE_ENV === 'development';
 // and incomplete client hydration (e.g. Radix tabs focus but never activate).
 // Detect that HTTP build and drop the HTTPS-upgrade headers. Defaults to SECURE:
 // the headers are only skipped when an explicit test flag is present at BUILD
-// time or the canonical app URL is http://localhost, so real production builds
+// time or the canonical app URL is a plain-HTTP loopback address (WebKit, unlike
+// Chromium, upgrades loopback requests too), so real production builds
 // (https origin, no QA flags) always enforce HTTPS. A build that names a deployed
 // identity (production, staging, pilot or demo) enforces HTTPS whatever the flags
 // say: a stray QA flag in a release build must not drop HSTS from the shipped app.
@@ -27,7 +28,7 @@ const isHttpTestBuild =
   !deployedBuild &&
   (process.env.QA_TEST_ENV === 'true' ||
     process.env.PLAYWRIGHT_TEST_AUTH === 'true' ||
-    (process.env.NEXT_PUBLIC_APP_URL ?? '').startsWith('http://localhost'));
+    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(process.env.NEXT_PUBLIC_APP_URL ?? ''));
 const enforceHttpsUpgrade = !isDev && !isHttpTestBuild;
 
 // Bundle Analyzer - Enable with ANALYZE=true environment variable

@@ -57,7 +57,7 @@ for(const locale of ['en-CA','fr-CA'] as const)test(`invitation forms to first s
   const title=`Invited browser case ${randomUUID()}`
   await memberPage.locator('#new-case-title').fill(title);await memberPage.locator('#new-case-category').selectOption({index:1})
   await memberPage.locator('#new-case-description').fill('Owned synthetic invitation form journey; no live member or institutional filing.')
-  await memberPage.locator('#new-case-incident-date').fill(new Date().toISOString().slice(0,10));await memberPage.locator('#new-case-location').fill('Owned synthetic workplace')
+  await memberPage.locator('#new-case-incident-date').fill('2026-10-01');await memberPage.locator('#new-case-location').fill('Owned synthetic workplace')
   expect(await memberPage.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
   const filed=memberPage.waitForResponse(r=>new URL(r.url()).pathname==='/api/cases/intake'&&r.request().method()==='POST')
   await expect(form.locator('button[type=submit]')).toBeEnabled();await form.locator('button[type=submit]').press('Enter');const filedResponse=await filed;expect(filedResponse.status()).toBe(201)

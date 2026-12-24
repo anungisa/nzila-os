@@ -219,7 +219,8 @@ for(const locale of locales){
    const packetRow=(await d.db.query('SELECT id::text,grievance_id::text,packet_sha256,recipient_user_id,assembled_by FROM public.grievance_handoff_packets WHERE id=$1 AND organization_id=$2',[packet.packetId,d.organizationId])).rows[0]
    expect(packetRow).toMatchObject({id:packet.packetId,grievance_id:packet.caseId,packet_sha256:packet.packetSha256})
    const records=async()=>(await d.db.query('SELECT id::text,record_kind,payload,recorded_by,parent_record_id FROM public.grievance_representation_records WHERE organization_id=$1 AND grievance_id=$2 ORDER BY id',[d.organizationId,packet.caseId])).rows
-   const elections=async()=>(await d.db.query('SELECT to_jsonb(e) AS row FROM public.council_elections e WHERE organization_id=$1 ORDER BY id',[d.organizationId])).rows
+   // Council elections are one global record set, so the whole table must stay unchanged.
+   const elections=async()=>(await d.db.query('SELECT to_jsonb(e) AS row FROM public.council_elections e ORDER BY id')).rows
    const authorityState=async()=>({
     mandates:(await d.db.query('SELECT to_jsonb(m) AS row FROM public.ue_authority_mandates m WHERE organization_id=$1 ORDER BY id',[d.organizationId])).rows,
     events:(await d.db.query('SELECT to_jsonb(e) AS row FROM public.ue_authority_events e WHERE organization_id=$1 ORDER BY id',[d.organizationId])).rows,
@@ -239,13 +240,17 @@ for(const locale of locales){
    const financeActor=await d.api(U.financePreparer)
    const finance=await refused(await financeActor.post('/api/dues/remittances',{data:{employerId:randomUUID(),periodStart:'2026-09-01',periodEnd:'2026-09-30',fiscalYear:2026,fiscalMonth:9,remittanceDate:'2026-10-05',totalAmount:'125.00',memberCount:1,remittanceNumber:'SYNTHETIC-MUST-REFUSE-'+d.runId}}),501,'NOT_IMPLEMENTED')
    const electionId=randomUUID(),restricted=await refused(await member.post(`/api/elections/${electionId}/vote`,{data:{candidateId:randomUUID()}}),403,'INSUFFICIENT_PERMISSIONS')
-   const unsupported=await refused(await issuer.post(`/api/elections/${electionId}/vote`,{data:{candidateId:randomUUID()}}),501,'NOT_IMPLEMENTED')
+   // An office title is refused; even the one role class the route admits gets "not implemented", never a counted vote.
+   const unmandatedVote=await refused(await issuer.post(`/api/elections/${electionId}/vote`,{data:{candidateId:randomUUID()}}),403,'INSUFFICIENT_PERMISSIONS')
+   const governanceUser=Object.values(U).find(user=>user.userId==='ue-qa-title-only-clc_executive');if(!governanceUser)throw Error('Declared governance-system fixture required')
+   const governance=await d.api(governanceUser)
+   const unsupported=await refused(await governance.post(`/api/elections/${electionId}/vote`,{data:{candidateId:randomUUID()}}),501,'NOT_IMPLEMENTED')
    const external=await refused(await counsel.get(`/api/external/grievances/${packet.caseId}?organizationId=${d.organizationId}`),403,'Forbidden')
    const after={finance:await financeBoundarySnapshot(),packet:await records(),elections:await elections(),authority:await authorityState()};expect(after).toEqual(before)
    const accessibility=await observePage(page)
    await record(page,info,d,'Demo-09',locale,'Revoked routing coordinator, substituted organization hint, unmandated finance caller, restricted voter and unactivated external counsel',
     'Five actual authority/refusal gates preserve packet/election/finance state on this exact locale/project packet precursor',
-    {caseId:packet.caseId,packetRow,grant,before,after,gates:{revokedRouting:revoked,tenantSubstitution:tenant,absentFinance:finance,restrictedVoting:restricted,unqualifiedVotingEngine:unsupported,unactivatedCounsel:external},externalCounselActivation:'NOT_CONFIGURED_EXTERNAL_GATE'},accessibility,
+    {caseId:packet.caseId,packetRow,grant,before,after,gates:{revokedRouting:revoked,tenantSubstitution:tenant,absentFinance:finance,restrictedVoting:restricted,unmandatedVoting:unmandatedVote,unqualifiedVotingEngine:unsupported,unactivatedCounsel:external},externalCounselActivation:'NOT_CONFIGURED_EXTERNAL_GATE'},accessibility,
     {packet17:{packetScenarioRunId:packet.packetScenarioRunId,packetId:packet.packetId,caseId:packet.caseId,packetSha256:packet.packetSha256,packetLocale:packet.packetLocale,packetProject:packet.packetProject,fingerprint:packet.fingerprint,candidateSha:packet.candidateSha,complete:true,authorityClosed:true}})
   }finally{await d.close()}
  })

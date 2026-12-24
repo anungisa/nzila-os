@@ -27,12 +27,15 @@ test('Demo09 linked source recipe: revoked routing, tenant substitution, absent 
  const issuer=await runtimeRequestAs(U.executivePrimary.userId,org),coordinator=await runtimeRequestAs(U.officerPrimary.userId,org)
  const member=await runtimeRequestAs(U.memberPrimary.userId,org),swapped=await runtimeRequestAs(U.memberPrimary.userId,UE_TEST_ORGS.secondary.id)
  const counsel=await runtimeRequestAs(U.externalCounsel.userId,U.externalCounsel.orgId)
+ const governanceUser=Object.values(U).find(user=>user.userId==='ue-qa-title-only-clc_executive');if(!governanceUser)throw Error('Declared governance-system fixture required')
+ const governance=await runtimeRequestAs(governanceUser.userId,governanceUser.orgId)
  const db=ownedRuntimeOperatorClient();await db.connect()
  try{
   await db.query('BEGIN READ ONLY');expect((await db.query("SELECT current_setting('transaction_read_only') AS mode")).rows[0].mode).toBe('on')
   const grant=(await db.query('SELECT principal_user_id,scope,powers,status,revoked_at FROM ue_authority_mandates WHERE organization_id=$1 AND id=$2',[org,source.supervisionId])).rows[0]
   expect(grant).toMatchObject({principal_user_id:U.officerPrimary.userId,powers:['read','assign'],status:'revoked'});expect(grant.revoked_at).not.toBeNull();expect(grant.scope.resourceIds).toContain(caseId)
-  const elections=async()=>(await db.query("SELECT id::text,encode(sha256(convert_to(to_jsonb(e)::text,'UTF8')),'hex') AS sha256 FROM public.council_elections e WHERE organization_id=$1 ORDER BY id",[org])).rows
+  // Council elections are one global record set, so the whole table must stay unchanged.
+  const elections=async()=>(await db.query("SELECT id::text,encode(sha256(convert_to(to_jsonb(e)::text,'UTF8')),'hex') AS sha256 FROM public.council_elections e ORDER BY id")).rows
   const packetRows=async()=>(await db.query("SELECT id::text,encode(sha256(convert_to(to_jsonb(r)::text,'UTF8')),'hex') AS sha256 FROM public.grievance_representation_records r WHERE organization_id=$1 AND grievance_id=$2 ORDER BY id",[org,caseId])).rows
   const before={finance:await financeBoundarySnapshot(),elections:await elections(),packet:await packetRows()};expect(before.finance.fixtureFinancialMandates).toBe(0)
   const revoked=await coordinator.post(`/api/grievances/${caseId}/access`,{data:{userId:U.stewardPrimary.userId,accessRole:'read_only',purpose:'case_review',expiresAt:new Date(Date.now()+3_600_000).toISOString()}})
@@ -47,12 +50,14 @@ test('Demo09 linked source recipe: revoked routing, tenant substitution, absent 
   expect([403,501]).toContain(finance.status())
   const electionId=before.elections[0]?.id??randomUUID()
   const restricted=await member.post(`/api/elections/${electionId}/vote`,{data:{candidateId:randomUUID()}});expect(restricted.status()).toBe(403)
-  const unsupported=await issuer.post(`/api/elections/${electionId}/vote`,{data:{candidateId:randomUUID()}});expect(unsupported.status()).toBe(501)
+  const unmandated=await issuer.post(`/api/elections/${electionId}/vote`,{data:{candidateId:randomUUID()}});expect(unmandated.status()).toBe(403)
+  // Even the one role class the route admits gets the honest "not implemented", never a counted vote.
+  const unsupported=await governance.post(`/api/elections/${electionId}/vote`,{data:{candidateId:randomUUID()}});expect(unsupported.status()).toBe(501)
   // This is the actual union gateway default deny, not a claim of WorkAid activation or external key custody.
   const unactivated=await counsel.get(`/api/external/grievances/${caseId}?organizationId=${org}`);expect([403,404]).toContain(unactivated.status())
   const packetDenied=await counsel.get(`/api/grievances/${caseId}/handoff-packets/${packet.packetId}/lifecycle`);expect([403,404]).toContain(packetDenied.status())
   expect(await financeBoundarySnapshot()).toEqual(before.finance);expect(await elections()).toEqual(before.elections);expect(await packetRows()).toEqual(before.packet)
   await info.attach('Demo09-http-refusal-receipts.json',{body:JSON.stringify({runId:source.runId,fingerprint:source.fingerprint,caseId,statuses:{revoked:revoked.status(),tenantSwap:swap.status(),absentFinance:finance.status(),restrictedVoting:restricted.status(),unqualifiedVotingEngine:unsupported.status(),counselGateway:unactivated.status(),counselPacket:packetDenied.status()},storedStatePreserved:true,
    counselActivation:'not_configured_external_gate',missingVerifierComponent:'db/__tests__/workaid-union-side.pglite.test.ts: with no counsel verifier configured every counsel read fails closed, before any union data is touched'},null,2),contentType:'application/json'})
- }finally{await db.query('ROLLBACK').catch(()=>undefined);await db.end();for(const ctx of [issuer,coordinator,member,swapped,counsel])await ctx.dispose()}
+ }finally{await db.query('ROLLBACK').catch(()=>undefined);await db.end();for(const ctx of [issuer,coordinator,member,swapped,counsel,governance])await ctx.dispose()}
 })
