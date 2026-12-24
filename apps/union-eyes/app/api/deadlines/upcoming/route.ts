@@ -14,6 +14,7 @@ export const dynamic = 'force-dynamic';
 
 export const GET = withApi(
   {
+    canonicalRequestScope: true,
     auth: { required: true, minRole: 'member' },
     entitlement: 'grievance_case_suite',
     openapi: { tags: ['Claims'], summary: 'Pending claim deadlines falling due within the next 30 days on cases the caller may read' },

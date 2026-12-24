@@ -16,7 +16,8 @@ import { requireUser, requireUserForOrganization } from '@/lib/api-auth-guard'
 import { cookies } from 'next/headers'
 import { createLogger } from '@nzila/os-core'
 import { currentStateContextEnabled } from '@/lib/auth/canonical-bootstrap'
-import { getCanonicalOrganizationContext } from '@/lib/auth/canonical-context'
+import { withActorResolution } from '@nzila/platform-auth/actor-resolution'
+import { getCanonicalOrganizationContext, withCanonicalApiContext } from '@/lib/auth/canonical-context'
 import { AuthOrgBindingError } from '@nzila/platform-auth/org-binding'
 
 const logger = createLogger('organization-middleware')
@@ -47,8 +48,10 @@ export function withOrganizationAuth<T = any>(
     context: OrganizationContext,
     params?: T,
   ) => Promise<NextResponse> | NextResponse,
+  /** Short reads only: keep one live organization binding for the whole request instead of one per lookup. */
+  options: { canonicalRequestScope?: boolean } = {},
 ) {
-  return async (
+  const handleRequest = async (
     request: NextRequest,
     routeContext?: { params: Promise<T> | T },
   ): Promise<NextResponse> => {
@@ -56,21 +59,26 @@ export function withOrganizationAuth<T = any>(
       const baseUser = await requireUser()
 
       if (currentStateContextEnabled()) {
-        const canonical = await getCanonicalOrganizationContext({
-          expectedActorUserId: baseUser.userId,
-        })
-        const context: OrganizationContext = {
-          organizationId: canonical.organizationId,
-          userId: canonical.userId,
-          memberId: `auth-org:${canonical.organizationId}`,
+        const run = async (): Promise<NextResponse> => {
+          const canonical = await getCanonicalOrganizationContext({
+            expectedActorUserId: baseUser.userId,
+          })
+          const context: OrganizationContext = {
+            organizationId: canonical.organizationId,
+            userId: canonical.userId,
+            memberId: `auth-org:${canonical.organizationId}`,
+          }
+          const params = routeContext?.params ? await Promise.resolve(routeContext.params) : undefined
+          const { withRLSContext: withCanonicalRLSContext } =
+            await import('@/lib/db/with-rls-context')
+          // Plain `db` calls in the handler must run on the canonical actor/org transaction.
+          return await withCanonicalRLSContext({ organizationId: canonical.organizationId }, () =>
+            Promise.resolve(handler(request, context, params)),
+          )
         }
-        const params = routeContext?.params ? await Promise.resolve(routeContext.params) : undefined
-        const { withRLSContext: withCanonicalRLSContext } =
-          await import('@/lib/db/with-rls-context')
-        // Plain `db` calls in the handler must run on the canonical actor/org transaction.
-        return await withCanonicalRLSContext({ organizationId: canonical.organizationId }, () =>
-          Promise.resolve(handler(request, context, params)),
-        )
+        return options.canonicalRequestScope
+          ? await withCanonicalApiContext(run, { expectedActorUserId: baseUser.userId })
+          : await run()
       }
 
       const { withRLSContext } = await import('@/lib/db/with-rls-context')
@@ -148,6 +156,8 @@ export function withOrganizationAuth<T = any>(
       return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
     }
   }
+  return (request: NextRequest, routeContext?: { params: Promise<T> | T }): Promise<NextResponse> =>
+    withActorResolution(() => handleRequest(request, routeContext))
 }
 
 /**

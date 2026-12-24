@@ -297,4 +297,4 @@ export const GET = withOrganizationAuth(async (request, context) => {
       tasksAndNotes: tasksAndNotes.length,
     },
   });
-});
+}, { canonicalRequestScope: true });

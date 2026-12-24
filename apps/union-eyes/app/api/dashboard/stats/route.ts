@@ -17,6 +17,7 @@ export const dynamic = 'force-dynamic';
 
 export const GET = withApi(
   {
+    canonicalRequestScope: true,
     auth: { required: true, minRole: 'member' },
     openapi: {
       tags: ['Dashboard'],
