@@ -386,3 +386,38 @@ describe('catalog admission while inspections overlap', () => {
   })
 
 })
+
+describe('what makes two canonical snapshots the same', () => {
+  const statements = [CATALOG_INSTALLED_PROFILE_QUERY, CATALOG_INSTALLED_TARGET_QUERY, 'SELECT roles']
+  const target = { databaseOid: '16443', serverStarted: '2026-12-24 05:00:00.000001', serverVersion: 160012,
+    backendPid: 252, transactionStarted: '2026-12-24 05:10:00.000001' }
+  const envelope = (seen: Row = target, claimed: Row = seen, roles: Row[] = [{ rolname: 'runtime' }], receiptDigest = 'a') => [
+    { query_index: 0, query_hash: 'p', query_rows: [{ proof: { target: claimed, receiptDigest } }] },
+    { query_index: 1, query_hash: 't', query_rows: [{ target: seen }] },
+    { query_index: 2, query_hash: 'r', query_rows: roles },
+  ]
+  const compare = async (rows: Row[]) => (await import('./catalog-admission')).comparableSnapshot(statements, rows)
+
+  it('ignores only which connection and transaction did the reading', async () => {
+    const later = { ...target, backendPid: 259, transactionStarted: '2026-12-24 05:20:00.000001' }
+    expect(await compare(envelope(later))).toBe(await compare(envelope()))
+  })
+  it.each([
+    ['another database', envelope({ ...target, databaseOid: '99' })],
+    ['a restarted server', envelope({ ...target, serverStarted: '2026-12-24 06:00:00.000001' })],
+    ['another server version', envelope({ ...target, serverVersion: 160013 })],
+    ['another installation receipt', envelope(target, target, undefined, 'b')],
+    ['one changed catalogue row', envelope(target, target, [{ rolname: 'runtime', rolsuper: true }])],
+  ])('keeps %s different', async (_name, rows) => {
+    expect(await compare(rows)).toBeTypeOf('string')
+    expect(await compare(rows)).not.toBe(await compare(envelope()))
+  })
+  it.each([
+    ['the two reads name different connections', envelope(target, { ...target, backendPid: 1 })],
+    ['the two reads name different transactions', envelope(target, { ...target, transactionStarted: 'other' })],
+    ['the connection is not identified', envelope({ ...target, backendPid: 0 })],
+    ['the proof is missing', envelope().map(row => row.query_index === 0 ? { ...row, query_rows: [] } : row)],
+  ])('is never comparable when %s', async (_name, rows) => {
+    expect(await compare(rows)).toBeUndefined()
+  })
+})

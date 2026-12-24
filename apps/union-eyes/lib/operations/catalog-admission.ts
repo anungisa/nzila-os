@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import { sql } from 'drizzle-orm'
 import type { Database } from '@nzila/db'
 import contract from './catalog-authority-contract.json'
@@ -6,6 +7,7 @@ import { admissionQueries, catalogContractDigest } from './catalog-admission-cor
 import { assessCurrentCatalogAdmission } from './current-catalog-assessment.mjs'
 import { canonicalAdmissionQueriesForMajor, canonicalCatalogContract, inspectCanonicalAuthCatalog } from './canonical-catalog-admission'
 import { catalogSnapshotExecutor, compileCatalogSnapshot } from './catalog-admission-batch'
+import { CATALOG_INSTALLED_PROFILE_QUERY, CATALOG_INSTALLED_TARGET_QUERY } from '../../db/auth/catalog-installed-profile-source'
 import { canonicalPostgresMajor, type CanonicalPostgresMajor } from '../../../../packages/db/src/auth-storage-authority/membership-semantics'
 
 export const CATALOG_ADMISSION_PUBLIC_ERROR = 'catalog authority admission failed'
@@ -97,6 +99,32 @@ async function inspectCatalogAdmission(
   return report
 }
 
+const record = (value: unknown): Record<string, unknown> | undefined =>
+  value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined
+
+/** The rows a verdict depends on. The installed-source proof names its own connection and
+ * transaction twice, to show both reads came from one transaction. That agreement is checked
+ * here on every inspection; only then are those two values, which always differ between
+ * inspections, left out. Any disagreement returns nothing, so the full assessment refuses it. */
+export function comparableSnapshot(statements: readonly string[], envelope: QueryRow[]): string | undefined {
+  const rowsOf = (statement: string) => {
+    const row = envelope.find(result => result.query_index === statements.indexOf(statement))
+    return Array.isArray(row?.query_rows) ? row.query_rows as QueryRow[] : []
+  }
+  if (!statements.includes(CATALOG_INSTALLED_PROFILE_QUERY)) return JSON.stringify(envelope)
+  const proofs = rowsOf(CATALOG_INSTALLED_PROFILE_QUERY), targets = rowsOf(CATALOG_INSTALLED_TARGET_QUERY)
+  const proof = record(proofs[0]?.proof), target = record(targets[0]?.target)
+  if (proofs.length !== 1 || targets.length !== 1 || !proof || !target || !isDeepStrictEqual(proof.target, target)
+    || !Number.isSafeInteger(target.backendPid) || Number(target.backendPid) < 1
+    || typeof target.transactionStarted !== 'string' || !target.transactionStarted) return undefined
+  const { backendPid: _backendPid, transactionStarted: _transactionStarted, ...stable } = target
+  return JSON.stringify(envelope.map(result => {
+    if (result.query_rows === proofs) return { ...result, query_rows: [{ ...proofs[0], proof: { ...proof, target: stable } }] }
+    if (result.query_rows === targets) return { ...result, query_rows: [{ ...targets[0], target: stable }] }
+    return result
+  }))
+}
+
 async function inspectCatalogAdmissionSnapshot(
   execute: Execute,
   capturedContext: AdmissionContext,
@@ -109,9 +137,10 @@ async function inspectCatalogAdmissionSnapshot(
   ]
   const envelope = await execute(compileCatalogSnapshot(statements))
   const assess = () => inspectCatalogAdmission(catalogSnapshotExecutor(statements, envelope), context)
-  if (assessmentIdentity === undefined) return assess()
+  const comparable = assessmentIdentity === undefined ? undefined : comparableSnapshot(statements, envelope)
+  if (comparable === undefined) return assess()
   const digest = createHash('sha256')
-    .update(JSON.stringify([assessmentIdentity, context, statements])).update(JSON.stringify(envelope)).digest('hex')
+    .update(JSON.stringify([assessmentIdentity, context, statements])).update(comparable).digest('hex')
   const last = inspectionGlobal[assessedKey]
   if (last?.digest === digest) return copyReport(last.report)
   const report = await assess()
