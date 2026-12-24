@@ -13863,7 +13863,7 @@
    "guard": "ROLE_AUTH",
    "kernel": true,
    "subordinate": null,
-   "data": "AMBIENT_DB",
+   "data": "TENANT_TX",
    "audit": "READ_ONLY"
   },
   {
