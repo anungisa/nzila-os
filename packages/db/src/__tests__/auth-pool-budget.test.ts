@@ -51,8 +51,8 @@ it('leaves the role and selectors alone unless every login check passes', async 
   await module.executeAuthContext({ phase: 'identity', userId: 'owned-user' }, async () => undefined)
   const { sql } = new PgDialect().sqlToQuery(tx.execute.mock.calls[0]![0])
   const guard = sql.match(/CASE WHEN ([\s\S]*?) THEN ARRAY\[([\s\S]*?)\] END/)!
-  for (const check of ['gateway', 'rolcanlogin', 'other_gateway', 'rolsuper', 'rolbypassrls', 'rolcreatedb', 'rolcreaterole', 'rolinherit', 'owns_auth'])
-    expect(guard[1]).toContain(check)
+  expect(guard[1]!.replace(/\blogin\./g, '').replace(/\s+/g, ' ').trim()).toBe(
+    'gateway AND rolcanlogin AND NOT (other_gateway OR rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolinherit OR owns_auth)')
   expect(guard[2].match(/set_config\(/g)).toHaveLength(sql.match(/set_config\(/g)!.length)
 })
 

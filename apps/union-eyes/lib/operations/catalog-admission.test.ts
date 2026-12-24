@@ -8,7 +8,7 @@ import { canonicalAdmissionQueries, canonicalAdmissionQueriesForMajor, CANONICAL
 import {CATALOG_INSTALLED_PROFILE_QUERY,CATALOG_INSTALLED_TARGET_QUERY} from '../../db/auth/catalog-installed-profile-source'
 import { compileCatalogSnapshot } from './catalog-admission-batch'
 
-const mocks = vi.hoisted(() => ({ execute: vi.fn(), transaction: vi.fn(), role: vi.fn(), jit: vi.fn(), disposable: vi.fn() }))
+const mocks = vi.hoisted(() => ({ execute: vi.fn(), transaction: vi.fn(), role: vi.fn(), jit: vi.fn(), turn: vi.fn(), disposable: vi.fn() }))
 vi.mock('@nzila/db', () => ({ withDisposableDatabase: mocks.disposable }))
 
 type Row = Record<string, unknown>
@@ -60,8 +60,10 @@ describe('catalog admission while inspections overlap', () => {
     mocks.disposable.mockImplementation(async work => work({ execute: mocks.execute, transaction: mocks.transaction }))
     mocks.role.mockResolvedValue([])
     mocks.jit.mockResolvedValue([])
+    mocks.turn.mockReset(); mocks.turn.mockResolvedValue([])
     mocks.transaction.mockImplementation(async work => work({ execute: async (query: SQL) =>
       dialect.sqlToQuery(query).sql === 'SET LOCAL ROLE union_eyes_runtime' ? mocks.role()
+        : /pg_advisory_xact_lock/.test(dialect.sqlToQuery(query).sql) ? mocks.turn()
         : dialect.sqlToQuery(query).sql === 'SET LOCAL jit=off' ? mocks.jit() : mocks.execute(query) }))
     snapshot = safeSnapshot()
     statements = []
@@ -358,6 +360,8 @@ describe('catalog admission while inspections overlap', () => {
     expect(mocks.transaction).toHaveBeenCalledTimes(2)
     expect(mocks.role).toHaveBeenCalledTimes(2)
     expect(mocks.jit).toHaveBeenCalledTimes(2)
+    expect(mocks.turn, 'replicas take turns before each inspection').toHaveBeenCalledTimes(2)
+    expect(mocks.turn.mock.invocationCallOrder[0]).toBeLessThan(mocks.role.mock.invocationCallOrder[0])
     expect(mocks.transaction.mock.calls.every(call=>call[1]?.accessMode==='read only')).toBe(true)
     expect(mocks.execute).toHaveBeenCalledTimes(2)
     expect(mocks.role.mock.invocationCallOrder[0]).toBeLessThan(mocks.jit.mock.invocationCallOrder[0])

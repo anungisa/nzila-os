@@ -37,6 +37,17 @@ export async function registerOptionalCookieRejection(page: Page): Promise<void>
   )
 }
 
+/** The notice opens when the page becomes interactive and then owns the keyboard. A locator handler answers it only
+ * while an action or assertion waits, so a bare keypress can land on it. Answer it before the first keypress. */
+export async function settleOptionalCookieNotice(page: Page): Promise<void> {
+  await registerOptionalCookieRejection(page)
+  await expect(async () => {
+    await expect(page.locator('body')).toBeVisible()
+    expect(await page.evaluate(() => localStorage.getItem('cookie_consent')), 'the optional-cookie choice is recorded').not.toBeNull()
+    expect(await page.getByRole('button', { name: /^(Reject All|Tout refuser)$/i }).count(), 'the notice has closed').toBe(0)
+  }).toPass({ timeout: 30_000 })
+}
+
 export async function loginAsRole(page: Page, role: StakeholderRole): Promise<void> {
   await registerOptionalCookieRejection(page)
   const fixture = getFixture(role)

@@ -14,8 +14,15 @@ test('both rollout revisions and maximum replicas fit the observed server with o
 })
 test('the alternate app client the budget leaves out has no runtime caller', () => {
   const root = new URL('../../../', import.meta.url)
-  const users = execFileSync('git', ['grep', '-lE', 'multi-db-client|\\b(getUnifiedDatabase|checkDatabaseConnection|logDatabaseConnectionStatus)\\b|\\bgetDatabase\\b[^;]*from .@/db', '--', 'apps/union-eyes/**/*.ts', 'apps/union-eyes/**/*.tsx'], { cwd: root, encoding: 'utf8' })
+  // Word boundaries are checked here: git's own pattern dialect differs between platforms.
+  const names = ['multi-db-client', 'getUnifiedDatabase', 'checkDatabaseConnection', 'logDatabaseConnectionStatus', 'getDatabase']
+  const users = execFileSync('git', ['grep', '-lF', ...names.flatMap(name => ['-e', name]), '--', 'apps/union-eyes/**/*.ts', 'apps/union-eyes/**/*.tsx'], { cwd: root, encoding: 'utf8' })
     .trim().split('\n').filter(file => !/\.test\.tsx?$|__tests__\/|apps\/union-eyes\/(scripts|services)\//.test(file))
+    .filter(file => {
+      const source = readFileSync(new URL(file, root), 'utf8')
+      return /multi-db-client|\b(?:getUnifiedDatabase|checkDatabaseConnection|logDatabaseConnectionStatus)\b/.test(source)
+        || /import\s*(?:type\s*)?\{[^}]*\bgetDatabase\b[^}]*\}\s*from\s*['"](?:@\/db|(?:\.\.?\/)+(?:db|db\/db|index|db\/index))['"]/.test(source)
+    })
   assert.deepEqual(users, ['apps/union-eyes/db/db.ts'])
 })
 test('the actual previous independent pool defaults fail the connection budget', () => {

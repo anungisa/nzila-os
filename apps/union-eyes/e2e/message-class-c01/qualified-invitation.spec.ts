@@ -19,7 +19,7 @@ import {UE_TEST_ORGS} from '../../tests/fixtures/test-orgs'
 import {UE_TEST_USERS as U} from '../../tests/fixtures/test-users'
 import {invitationCopy} from '../../app/invite/accept/invitation-copy'
 import {inspectCanonicalCaseProof} from '../../lib/audit/canonical-case-proof-status'
-import {registerOptionalCookieRejection} from '../helpers/auth'
+import {registerOptionalCookieRejection,settleOptionalCookieNotice} from '../helpers/auth'
 import {loginRuntimePage,runtimeRequestAs} from '../helpers/runtime-auth'
 import {digest,exactPrivateInvitationBearer,openRecipientProfile,persistRecipientProfile,privateBytes,privateJsonLines,type ProfileBinding} from './private-state'
 
@@ -111,7 +111,7 @@ test('configured invitation: independent exact inbox, current private bearer, si
   assert.deepEqual(pending,[],'PRIOR_UNSUBMITTED_INVITE_REQUIRES_EXPLICIT_REISSUE_RECOVERY')
   const response=await page.goto(`/${locale}/dashboard/admin/members`);assert.ok(response&&response.status()<400)
   const panel=page.locator('section').filter({has:page.getByRole('heading',{name:fr?'Invitations de l’organisation':'Organization invitations',exact:true})}).last()
-  await expect(panel).toBeVisible();await panel.getByRole('textbox',{name:fr?'Courriel':'Email',exact:true}).fill(owned.config.recipient)
+  await expect(panel).toBeVisible();await settleOptionalCookieNotice(page);await panel.getByRole('textbox',{name:fr?'Courriel':'Email',exact:true}).fill(owned.config.recipient)
   await panel.getByRole('combobox',{name:fr?'Rôle':'Role',exact:true}).selectOption('member')
   const responsePromise=page.waitForResponse(value=>new URL(value.url()).pathname==='/api/auth/invite/create'&&value.request().method()==='POST')
   const create=panel.getByRole('button',{name:fr?'Créer une invitation':'Create invitation',exact:true});await expect(create).toBeEnabled();await create.press('Enter')
@@ -144,6 +144,7 @@ test('configured invitation: independent exact inbox, current private bearer, si
   await registerOptionalCookieRejection(member)
   await member.goto(`/${locale}/invite/accept?${new URLSearchParams({token})}`)
   await expect(member.getByRole('heading',{name:invitationCopy[locale].title,exact:true})).toBeVisible()
+  await settleOptionalCookieNotice(member)
   await member.locator('#firstName').fill('Synthetic');await member.locator('#lastName').fill('QualificationRecipient')
   const accepting=member.waitForResponse(value=>new URL(value.url()).pathname==='/api/auth/invite/accept'&&value.request().method()==='POST')
   await member.getByRole('button',{name:invitationCopy[locale].accept,exact:true}).press('Enter')

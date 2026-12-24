@@ -44,6 +44,8 @@ test.describe('served exact packet: executive sign-off, scoped labour-relations 
  const receipts:unknown[]=[]
  test.beforeAll(async({},info)=>{
   requirePrivateQualifiedHook(info)
+  // The suite's six minutes apply to its tests only; preparing two complete packets is the longest step.
+  test.setTimeout(360000)
   file=stateFile(info.project.name);expect(existsSync(file),'fresh cohort namespace; never overwrite prior evidence').toBe(false)
   journey=await prepareRuntimePacketJourney(2)
   state={schema:'ue.runtime-packet-accessibility.v1',runId:journey.runId,candidateSha:journey.candidateSha,servedBuild:journey.servedBuild,buildEnvironment:'owned_local_canonical',supervisionId:journey.supervisionId,fingerprint:journey.fingerprint,organizationId:journey.organizationId,packets:journey.packets,receipts,complete:false}

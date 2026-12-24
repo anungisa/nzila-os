@@ -51,8 +51,14 @@ async function withPostgresMajor(execute: Execute, context: AdmissionContext): P
   return { ...context, postgresMajor: canonicalPostgresMajor(rows[0].server_version_num) }
 }
 
+const INSPECTION_TURN = `SELECT pg_catalog.set_config('lock_timeout','8s',true), pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ue.catalog-admission',0))`
+
 function appDatabaseExecutor(db: Database, canonical: boolean): Execute {
   if (canonical) return async statement => db.transaction(async tx => {
+    // Each complete inspection briefly needs several hundred megabytes in PostgreSQL. Replicas are probed
+    // together, so they take turns; one that cannot get its turn in time reports not ready.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await tx.execute(sql.raw(INSPECTION_TURN) as any)
     // Purpose logins are NOINHERIT with SET-only membership. Enter only the
     // existing runtime role for these source-owned catalogue reads. SET LOCAL
     // and the read-only transaction prevent role leakage through the pool.

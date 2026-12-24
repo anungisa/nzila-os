@@ -12,8 +12,14 @@ BEGIN
   RAISE EXCEPTION 'AUDIT_CHAIN_HEAD_VERIFIED_PARTITION_REQUIRED' USING ERRCODE='42501';
  END IF;
  PERFORM set_config('ue.audit_chain_head_partition',coalesce(row_org::text,'platform'),true);
- SELECT a.content_hash INTO answer FROM public.audit_logs a
-  WHERE a.organization_id IS NOT DISTINCT FROM row_org ORDER BY a.created_at DESC,a.id DESC LIMIT 1;
+ -- IS NOT DISTINCT FROM cannot use the partition index; name the two partitions instead.
+ IF row_org IS NULL THEN
+  SELECT a.content_hash INTO answer FROM public.audit_logs a
+   WHERE a.organization_id IS NULL ORDER BY a.created_at DESC,a.id DESC LIMIT 1;
+ ELSE
+  SELECT a.content_hash INTO answer FROM public.audit_logs a
+   WHERE a.organization_id=row_org ORDER BY a.created_at DESC,a.id DESC LIMIT 1;
+ END IF;
  PERFORM set_config('ue.audit_chain_head_partition',coalesce(prior_partition,''),true);
  RETURN answer;
 EXCEPTION WHEN OTHERS THEN
@@ -103,8 +109,13 @@ BEGIN
  END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('audit_logs:'||coalesce(NEW.organization_id::text,'platform'),0));
  PERFORM set_config('ue.audit_chain_head_partition',coalesce(NEW.organization_id::text,'platform'),true);
- SELECT a.content_hash INTO complete_head FROM public.audit_logs a
-  WHERE a.organization_id IS NOT DISTINCT FROM NEW.organization_id ORDER BY a.created_at DESC,a.id DESC LIMIT 1;
+ IF NEW.organization_id IS NULL THEN
+  SELECT a.content_hash INTO complete_head FROM public.audit_logs a
+   WHERE a.organization_id IS NULL ORDER BY a.created_at DESC,a.id DESC LIMIT 1;
+ ELSE
+  SELECT a.content_hash INTO complete_head FROM public.audit_logs a
+   WHERE a.organization_id=NEW.organization_id ORDER BY a.created_at DESC,a.id DESC LIMIT 1;
+ END IF;
  PERFORM set_config('ue.audit_chain_head_partition',coalesce(prior_partition,''),true);
  IF NEW.previous_hash IS DISTINCT FROM complete_head THEN
   RAISE EXCEPTION 'AUDIT_CHAIN_PREDECESSOR_REQUIRED' USING ERRCODE='23514';

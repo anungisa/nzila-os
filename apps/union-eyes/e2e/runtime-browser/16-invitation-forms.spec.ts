@@ -7,7 +7,7 @@ import {existsSync,readFileSync} from 'node:fs'
 import path from 'node:path'
 import {expect,test} from '@playwright/test'
 import {loginRuntimePage,runtimeRequestAs} from '../helpers/runtime-auth'
-import {registerOptionalCookieRejection} from '../helpers/auth'
+import {registerOptionalCookieRejection,settleOptionalCookieNotice} from '../helpers/auth'
 import {ownedRuntimeOperatorUrl,readRuntimeFixtureAuth} from '../../scripts/runtime/fixture-auth'
 import {queryOwnedRuntime} from '../../scripts/runtime/db-inspect'
 import {UE_TEST_USERS as U} from '../../tests/fixtures/test-users'
@@ -27,7 +27,7 @@ for(const locale of ['en-CA','fr-CA'] as const)test(`invitation forms to first s
  const version=await page.context().request.get('/api/version');expect(version.status()).toBe(200);expect((await version.json()).gitSha).toBe(candidate)
  const response=await page.goto(`/${locale}/dashboard/admin/members`);expect(response?.status()).toBeLessThan(400)
  const panel=page.locator('section').filter({has:page.getByRole('heading',{name:fr?'Invitations de l’organisation':'Organization invitations',exact:true})}).last()
- await expect(panel).toBeVisible();await panel.getByRole('textbox',{name:fr?'Courriel':'Email',exact:true}).fill(email)
+ await expect(panel).toBeVisible();await settleOptionalCookieNotice(page);await panel.getByRole('textbox',{name:fr?'Courriel':'Email',exact:true}).fill(email)
  await panel.getByRole('combobox',{name:fr?'Rôle':'Role',exact:true}).selectOption('member')
  const created=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/auth/invite/create'&&r.request().method()==='POST')
  const create=panel.getByRole('button',{name:fr?'Créer une invitation':'Create invitation',exact:true});await expect(create,'the current list has loaded').toBeEnabled();await create.press('Enter')
@@ -44,6 +44,7 @@ for(const locale of ['en-CA','fr-CA'] as const)test(`invitation forms to first s
   await memberPage.goto(`/${locale}/invite/accept?${new URLSearchParams({token:invitationToken})}`)
   await expect(memberPage.getByRole('heading',{name:invitationCopy[locale].title,exact:true})).toBeVisible()
   expect(new URL(memberPage.url()).pathname).toBe('/invite/accept');expect(new URL(memberPage.url()).searchParams.get('locale')).toBe(locale)
+  await settleOptionalCookieNotice(memberPage)
   await memberPage.locator('#firstName').fill('Synthetic');await memberPage.locator('#lastName').fill('InvitedMember')
   const accepted=memberPage.waitForResponse(r=>new URL(r.url()).pathname==='/api/auth/invite/accept'&&r.request().method()==='POST')
   const accept=memberPage.getByRole('button',{name:invitationCopy[locale].accept,exact:true});await expect(accept).toBeEnabled();await accept.press('Enter')

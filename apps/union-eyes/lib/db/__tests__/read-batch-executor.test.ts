@@ -13,6 +13,30 @@ describe('request-local canonical fact read transport',()=>{
   const [a,again,b]=await Promise.all([batch.executor.query('SELECT id FROM cases WHERE id=$1::uuid',['case-a']),batch.executor.query('SELECT id FROM cases WHERE id=$1::uuid',['case-a']),batch.executor.query('SELECT id FROM cases WHERE id=$1::uuid',['case-b'])])
   expect(query).toHaveBeenCalledTimes(1);expect(a.rows).toEqual([{id:'a'}]);expect(again).toEqual(a);expect(b.rows).toEqual([{id:'b'}]);batch.assertHealthy()
  })
+ it('shares one input list for typed differing values and binds common values once',async()=>{
+  const query=vi.fn(async(_text:string,_params:unknown[])=>({rows:[{batchSlot:1,batchRow:{id:'b'}}]}))
+  const {executor}=createReadBatchExecutor({query} as unknown as SqlExecutor)
+  const text='SELECT id FROM cases WHERE org=$1 AND id=$2::uuid AND people=ANY($3::text[])'
+  const [a,b]=await Promise.all([executor.query(text,['org','case-a',['me']]),executor.query(text,['org','case-b',['me']])])
+  expect(a.rows).toEqual([]);expect(b.rows).toEqual([{id:'b'}])
+  const [sql,params]=query.mock.calls[0]!
+  expect(params).toEqual(['org',['me'],'case-a','case-b'])
+  expect(sql).toContain('(0::int,$3::uuid),(1::int,$4::uuid)')
+  expect(sql).toContain('org=$1 AND id=ue_batch_input.p1::uuid AND people=ANY($2::text[])')
+  expect(sql.match(/FROM cases/g)).toHaveLength(1)
+ })
+ it.each([
+  ['an untyped differing value','SELECT id FROM cases WHERE id=$1',['a'],['b']],
+  ['a differing array','SELECT id FROM cases WHERE id=ANY($1::text[])',[['a']],[['b']]],
+  ['two types for one value','SELECT id FROM cases WHERE id=$1::uuid OR name=$1::text',['a'],['b']],
+  ['a value that is not text','SELECT id FROM cases WHERE id=$1::uuid',[null],['b']],
+  ['an unused differing value','SELECT id FROM cases WHERE id=$1::uuid',['a','x'],['b','y']],
+ ])('keeps separate statements for %s',async(_name,text,left,right)=>{
+  const query=vi.fn(async(_text:string,_params:unknown[])=>({rows:[]}))
+  const {executor}=createReadBatchExecutor({query} as unknown as SqlExecutor)
+  await Promise.all([executor.query(text,left),executor.query(text,right)])
+  expect(query.mock.calls[0]![0]).toContain('UNION ALL');expect(query.mock.calls[0]![1]).toEqual([...left,...right])
+ })
  it('does not copy a result into another actor/request batch',async()=>{
   const query=vi.fn(async()=>({rows:[{id:'current'}]})),database={query} as SqlExecutor
   await createReadBatchExecutor(database).executor.query('SELECT id FROM cases WHERE actor=$1',['actor-a'])

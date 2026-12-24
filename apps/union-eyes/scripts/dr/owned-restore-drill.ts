@@ -53,6 +53,16 @@ async function sourceConnectionsReleased(templateUrl: string) {
   } finally { await admin.end() }
 }
 
+/** A connection can open between the quiet check and the clone; PostgreSQL then refuses with 55006. */
+async function cloneReleasedSource(templateUrl: string) {
+  for (let attempt = 1; ; attempt++) {
+    await sourceConnectionsReleased(templateUrl)
+    try { return await openNativeCanonicalClone(templateUrl) } catch (error) {
+      if ((error as { code?: string }).code !== '55006' || attempt === 5) throw error
+    }
+  }
+}
+
 async function openEmptyOwnedTarget(templateUrl: string): Promise<Fixture> {
   const c = nativeCloneConfiguration(templateUrl)
   const operator = decodeURIComponent(new URL(c.operatorUrl).username)
@@ -199,8 +209,7 @@ async function executeOwnedRestoreDrill(options: OwnedRestoreOptions) {
     assert.equal(before.docker.configImage, nativePostgres16Image())
     assert.match(before.docker.id, /^[a-f0-9]{64}$/)
     checkpoint('allocate-owned-source-and-empty-target')
-    await sourceConnectionsReleased(templateUrl)
-    source = await openNativeCanonicalClone(templateUrl)
+    source = await cloneReleasedSource(templateUrl)
     // inspectCatalog includes cluster-wide memberships into canonical roles.
     // Allocate both exact four-login sets before either catalogue snapshot.
     target = await openEmptyOwnedTarget(templateUrl)
