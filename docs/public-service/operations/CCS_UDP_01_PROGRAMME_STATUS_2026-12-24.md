@@ -11,6 +11,7 @@
 **Status-record commit:** `99545a8e567e16fcfddc43208a66f1cebffe367b`  
 **Hash-list commit:** `d199a64aaa8499767c5b8389a8bda52219b67f3c`  
 **C1 doctrine-amendment commit:** `9438c91451aa658f41827266b70da3a3c584ab61`  
+**C1 product-shell commit:** `e62410e146286f6cae1ecaa5dda07caf24a88423`  
 **Status date:** 2026-12-24  
 
 Companion records:
@@ -31,7 +32,7 @@ Do not create a second programme status, outstanding-obligation register, or acc
 | Phase count | 12 phases (0–11) |
 | Phases reported complete | Phase 0 only |
 | Phase 1 | Owner C1 development grant accepted 2026-12-24; scoped doctrine amendment implemented |
-| Phases 2–9 | Phase 2 started for the SAGE actor-classification defect only. Phase 3 K1–K3 additive modules `LOCAL_PROVEN` locally. Phase 4 K4–K5 and CLEAR method objects `LOCAL_PROVEN` locally. Phase 6 K6–K8 additive modules `LOCAL_PROVEN` locally. Remaining Phase 2 work, REALITY-R / R-gate, REALITY-T / T-gate, REALITY-D / D-gate, and Phases 5, 7–9 pending |
+| Phases 2–9 | Phase 2 started for the SAGE actor-classification defect only. Phase 3 K1–K3 additive modules `LOCAL_PROVEN` locally. Phase 4 K4–K5 and CLEAR method objects `LOCAL_PROVEN` locally. Phase 5 C1 product-shell development started under `apps/civic/product-shell`. Phase 6 K6–K8 additive modules `LOCAL_PROVEN` locally. Remaining Phase 2 work, REALITY-R / R-gate, REALITY-T / T-gate, REALITY-D / D-gate, and Phases 7–9 pending |
 | Phases 10–11 | Separate grants |
 | Programme target | C4 production-equivalent acceptance |
 | Institutional deployment | Not implied |
@@ -47,7 +48,7 @@ Do not create a second programme status, outstanding-obligation register, or acc
 | `CIVIC_PRODUCT_GO_LIVE` | `NO_GO` |
 | Real institutional data | Not authorized |
 | Requirements register freeze | `FROZEN_INITIAL_REGISTER` 2026-12-24 after independent completeness challenge. Freeze does not mean implementation is done. |
-| Implementation of Phases 2–9 | Phase 2 actor-classification defect `LOCAL_PROVEN` on this worktree. Phase 3 K1–K3 additive `packages/sage-core` modules `LOCAL_PROVEN` locally. Phase 4 K4–K5 and CLEAR method objects `LOCAL_PROVEN` locally. Phase 6 K6–K8 additive `packages/sage-core` modules `LOCAL_PROVEN` locally. SAGE operator/admin K1–K8 surfaces `LOCAL_PROVEN` locally for focused route/service tests, including the remaining operator journeys listed in §7. Browser institutional-page exercise blocked locally. Migration 0050 is source-only and unapplied. REALITY-R / R-gate, REALITY-T / T-gate, REALITY-D / D-gate, remaining Phase 2 items, Phase 5, and Phases 7–9 `NOT_STARTED`. |
+| Implementation of Phases 2–9 | Phase 2 actor-classification defect `LOCAL_PROVEN` on this worktree. Phase 3 K1–K3 additive `packages/sage-core` modules `LOCAL_PROVEN` locally. Phase 4 K4–K5 and CLEAR method objects `LOCAL_PROVEN` locally. Phase 6 K6–K8 additive `packages/sage-core` modules `LOCAL_PROVEN` locally. SAGE operator/admin K1–K8 surfaces `LOCAL_PROVEN` locally for focused route/service tests, including the remaining operator journeys listed in §7. Browser institutional-page exercise blocked locally. Migration 0050 is source-only and unapplied. Phase 5 C1 product-shell development is started under `apps/civic/product-shell` at commit `e62410e146286f6cae1ecaa5dda07caf24a88423`. This is development only. It is not private demonstration admission, product release, C3, or public launch. REALITY-R / R-gate, REALITY-T / T-gate, REALITY-D / D-gate, remaining Phase 2 items, and Phases 7–9 remain pending. |
 
 C1 grants permission to develop the protected product shell under fictional/synthetic bounds. It does not grant private fictional demonstration admission, product release, client admission, or public launch.
 
@@ -58,11 +59,11 @@ C1 grants permission to develop the protected product shell under fictional/synt
 | Phase | Name | Status | Exit / limit |
 |---|---|---|---|
 | 0 | Canonical baseline | Complete | Source-to-reality inventory, OCI design-input register, C1 packet draft. Docs only. |
-| 1 | Protected development authorization | Owner C1 development grant accepted 2026-12-24; scoped doctrine amendment implemented | Development only. `authorized` remains `false`. `c1ProductShell` names `apps/civic/product-shell` separately from the frozen kernel. Product-shell UI is not started. Public launch remains `NO_GO`. |
+| 1 | Protected development authorization | Owner C1 development grant accepted 2026-12-24; scoped doctrine amendment implemented | Development only. `authorized` remains `false`. `c1ProductShell` names `apps/civic/product-shell` separately from the frozen kernel. Public launch remains `NO_GO`. |
 | 2 | SAGE platform truth | In progress | Actor-classification defect `LOCAL_PROVEN` locally. Migration 0050 added in source and not applied. C2, G2, deployed migrations/RLS, and dedicated SAGE staging remain unproven. |
 | 3 | Institutional authority and provenance | In progress | K1–K3 additive SAGE modules and SAGE operator surfaces `LOCAL_PROVEN` locally. REALITY-R / R-gate not passed. C3 not accepted. |
 | 4 | CLEAR and executive accountability | In progress | K4–K5 and CLEAR method objects plus SAGE operator CLEAR/accountability views `LOCAL_PROVEN` locally. No CLEAR score. REALITY-T / T-gate not passed. C3 not accepted. |
-| 5 | CIVIC product experience | Pending | Product shell distinct from frozen kernel; bilingual/a11y. Not started. |
+| 5 | CIVIC product experience | In progress | C1 product shell developed under `apps/civic/product-shell` at `e62410e146286f6cae1ecaa5dda07caf24a88423`. Distinct from the frozen kernel. Local fictional bilingual surfaces exist. Not demonstration admission, not G11 manual a11y proof, not C3. |
 | 6 | Configuration, portability and integrations | In progress | K6–K8 additive SAGE modules and SAGE operator configuration/exit/method views `LOCAL_PROVEN` locally. M365 adapter, REALITY-D / D-gate not passed. C3 not accepted. |
 | 7 | Operational infrastructure | Pending | Dedicated staging ops; B-001–B-005; G11–G13. Not started. |
 | 8 | Integrated fictional product acceptance | Pending | Four journeys; A/E/T/O; C3. Not started. Private demo admission is a later gate than C1. |
@@ -136,7 +137,7 @@ Read from this worktree on 2026-12-24 at baseline HEAD `30a11767d8b8c61f191faeb8
 | `runtimeAuthorization.c1ProductShell` | Scoped C1 development permission; not unrestricted runtime |
 | Historical Slice 0 / 1 / 2 grants | Terminated; not reused |
 | Slice 3 | Unauthorized |
-| `apps/civic` | Synthetic proof archive plus named `apps/civic/product-shell` development path; no product UI in this pass |
+| `apps/civic` | Synthetic proof archive plus named `apps/civic/product-shell` C1 development shell. Unnamed `apps/civic` paths remain fail-closed. |
 | Frozen kernel | `apps/civic/src/kernel.ts` unchanged |
 | First-touch posture | Feedback-only |
 
@@ -192,7 +193,9 @@ Owner authorization on 2026-12-24 permitted scoped Git commits and a remote chec
 | Hash-list message | `docs(ccs-udp-01): record status-record commit hash` |
 | C1 doctrine-amendment commit | `9438c91451aa658f41827266b70da3a3c584ab61` |
 | C1 doctrine-amendment message | `feat(ccs-udp-01): implement scoped C1 doctrine amendment` |
-| Remote recoverability | After the checkpoint push, `git ls-remote origin refs/heads/feat/ccs-udp-01` matched `11701bf948ad3e935c072bac9c439fc41ba54edf`. After the status-record push, the same ref matched `99545a8e567e16fcfddc43208a66f1cebffe367b`. After the hash-list push, the same ref matched `d199a64aaa8499767c5b8389a8bda52219b67f3c`. After the C1 amendment commit, recover the current tip with `git ls-remote origin refs/heads/feat/ccs-udp-01`. |
+| C1 product-shell commit | `e62410e146286f6cae1ecaa5dda07caf24a88423` |
+| C1 product-shell message | `feat(ccs-udp-01): add C1 CIVIC product shell` |
+| Remote recoverability | After the checkpoint push, `git ls-remote origin refs/heads/feat/ccs-udp-01` matched `11701bf948ad3e935c072bac9c439fc41ba54edf`. After the status-record push, the same ref matched `99545a8e567e16fcfddc43208a66f1cebffe367b`. After the hash-list push, the same ref matched `d199a64aaa8499767c5b8389a8bda52219b67f3c`. After the C1 product-shell push, `git ls-remote origin refs/heads/feat/ccs-udp-01` matched `e62410e146286f6cae1ecaa5dda07caf24a88423`. Recover the current tip with `git ls-remote origin refs/heads/feat/ccs-udp-01`. |
 | `origin/main` after checkpoint push | `30a11767d8b8c61f191faeb8429724884b77faa4` |
 | Doctrine amendment | Implemented after owner authorization `AUTHORIZE_C1_DOCTRINE_AMENDMENT`; `authorized` remains `false` |
 | Merge to `main` | Not performed |
@@ -205,11 +208,11 @@ The checkpoint commit preserves Phase 0 records, the C1 grant, the frozen requir
 
 On 2026-12-24 the independent completeness challenger re-read the governing sources, found first-pass omissions, closed those source-grounded gaps in the register and matrix, and re-challenged. The re-challenge found complete source coverage with no unexplained omission. The requirements register status is `FROZEN_INITIAL_REGISTER`.
 
-This freeze records the initial requirements baseline only. It does not mean any CCS-UDP-01 capability is implemented or proven. C2–C6 remain unaccepted. The scoped C1 machine permission is implemented. Product-shell UI is not started. `runtimeAuthorization.authorized` remains `false`.
+This freeze records the initial requirements baseline only. It does not mean any CCS-UDP-01 capability is implemented or proven. C2–C6 remain unaccepted. The scoped C1 machine permission is implemented. C1 product-shell development has started under `apps/civic/product-shell`. `runtimeAuthorization.authorized` remains `false`.
 
 ## 10. Next executable programme action
 
-After the scoped C1 machine permission was implemented without unlocking the frozen kernel or public runtime, and before any product-shell UI is added:
+After the C1 product-shell development commit, without unlocking the frozen kernel or public runtime:
 
 1. Remaining Phase 2 SAGE platform truth after the locally proven actor-classification repair: migrations, RLS, G2 allow/deny, and the dedicated staging prerequisite. C2 is not accepted.
 2. Remaining Phase 3 after local K1–K3 and operator-surface proof: REALITY-R / R-gate, authenticated browser exercise of the institutional page, and two-profile deployed negative tests. Mandate mint, historical mandate evaluation, source pin verification, and interpretive supersession are now exposed on the operator surface and locally proven; they are not deployed. Remaining Phase 4 after local K4–K5/CLEAR and operator-view proof: REALITY-T / T-gate, T07–T09, and successor journeys. Decision propose/review/supersede and accountability interpretation/stale-evidence/review/executive-brief are now exposed locally. A07 can be exercised on the operator surface by registering a distinct unauthenticated fictional drafter; a second signed-in human login was not faked and remains unavailable locally. Remaining Phase 6 after local K6–K8 and operator-view proof: apply migration 0050 only under a later authorized data-plane step, M365/SharePoint adapter, REALITY-D / D-gate, recipient-grant access/end-service journeys, and UE-executed method-fixture parity if a neutral read path exists without UE runtime import. Parallel dependency-eligible Phases 5–7 under one integration owner.
