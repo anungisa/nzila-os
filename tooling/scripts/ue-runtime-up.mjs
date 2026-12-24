@@ -404,7 +404,7 @@ async function up() {
   if (FRESH&&pgExists)run('docker',['rm','-f',CONTAINER])
   if (!running||FRESH) {
     if(pgExists&&!FRESH)run('docker',['start',CONTAINER])
-    else run('docker', ['run', '-d', '--name', CONTAINER, ...labels, ...(canonicalSource?['--memory','1g','--cpus','2','--tmpfs','/var/lib/postgresql/data:rw,size=768m']:HISTORICAL_QUALIFICATION?['--memory','2g','--cpus','2','--tmpfs','/var/lib/postgresql/data:rw,size=1536m']:[]), '-e', `POSTGRES_USER=${containerOperator}`, '-e', `POSTGRES_PASSWORD=${secrets().db}`, '-p', `127.0.0.1:${PORT_DB}:5432`, postgresImage])
+    else run('docker', ['run', '-d', '--name', CONTAINER, ...labels, ...(canonicalSource?['--memory','2g','--cpus','2','--tmpfs','/var/lib/postgresql/data:rw,size=768m']:HISTORICAL_QUALIFICATION?['--memory','2g','--cpus','2','--tmpfs','/var/lib/postgresql/data:rw,size=1536m']:[]), '-e', `POSTGRES_USER=${containerOperator}`, '-e', `POSTGRES_PASSWORD=${secrets().db}`, '-p', `127.0.0.1:${PORT_DB}:5432`, postgresImage])
     for (let i = 0; i < 60; i++) {
       if (/accepting connections/.test(out('docker', ['exec', CONTAINER, 'pg_isready', '-U', containerOperator]))) break
       await new Promise((r) => setTimeout(r, 2_000))
