@@ -265,15 +265,11 @@ for (const locale of LOCALES) {
     test(`${locale}: pages the member reaches fit the viewport, carry the page language and show no untranslated keys`, async ({ page }, testInfo) => {
       await settleCookieBanner(page)
       await loginRuntimePage(page, U.memberPrimary.userId, PRIMARY)
-      const paths = ['dashboard', 'dashboard/claims', 'dashboard/claims/new', 'dashboard/inbox', 'dashboard/documents', 'dashboard/notifications', 'dashboard/messages']
+      const paths = ['dashboard', 'dashboard/claims', 'dashboard/claims/new', 'dashboard/documents', 'dashboard/messages', 'dashboard/union', 'dashboard/help']
       const seen: Array<Record<string, unknown>> = []
       for (const path of paths) {
-        const response = await page.goto(`/${locale}/${path}`).catch(async (error: Error) => {
-          if (!/interrupted by another navigation/.test(error.message)) throw error
-          await page.waitForLoadState('load')
-          return null
-        })
-        const status = response?.status() ?? 200
+        const response = await page.goto(`/${locale}/${path}`)
+        const status = response?.status()
         const landedOn = new URL(page.url()).pathname
         await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${lang}`))
         const body = (await page.locator('body').innerText()).slice(0, 20_000)
@@ -282,7 +278,15 @@ for (const locale of LOCALES) {
         if (lang === 'fr') expect(body, `${path} English fallback`).not.toMatch(/Something went wrong|Failed to load|Request failed/)
         await noHorizontalOverflow(page)
         seen.push({ path, status, landedOn, bytes: body.length })
-        expect([200, 404], `${path}`).toContain(status)
+        expect(status, path).toBe(200)
+        expect(new URL(page.url()).pathname, `${path} is the page that was measured`).toBe(`/${locale}/${path}`)
+      }
+      // Staff destinations send a member home. Each redirect is awaited: left running, it replaces the next page opened.
+      for (const path of ['dashboard/inbox', 'dashboard/notifications']) {
+        await page.goto(`/${locale}/${path}`)
+        await expect(page, `${path} is not a member page`).toHaveURL(new RegExp(`/${locale}/dashboard$`))
+        await noHorizontalOverflow(page)
+        seen.push({ path, landedOn: new URL(page.url()).pathname })
       }
       EVIDENCE.push({ journey: 'layout-and-language', locale, project: testInfo.project.name, persona: 'member', pages: seen })
     })
