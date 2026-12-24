@@ -67,6 +67,20 @@ function assertEmptyProcessGroup(launcherPid) {
     catch (error) { if (error.code !== 'ENOENT' && error.code !== 'ESRCH') throw error }
   }
 }
+/** Which check refused, and what is still running in the group: program names only, never arguments, paths or messages. */
+function processCleanupRefusal(error, launcherPid) {
+  const members = []
+  for (const name of readdirSync('/proc').filter(name => /^\d+$/.test(name))) {
+    try {
+      if (processIdentity(Number(name)).pgrp !== launcherPid) continue
+      const stat = readFileSync('/proc/' + name + '/stat', 'utf8'), end = stat.lastIndexOf(')')
+      const program = stat.slice(stat.indexOf('(') + 1, end)
+      members.push({ program: /^[A-Za-z0-9 ._()/:-]{1,32}$/.test(program) ? program : 'UNPRINTABLE', state: stat.slice(end + 2, end + 3) })
+    } catch (failure) { if (failure.code !== 'ENOENT' && failure.code !== 'ESRCH') throw failure }
+  }
+  const line = /run-ue-enterprise-load-qualification\.mjs:(\d+)/.exec(String(error?.stack))?.[1]
+  return { code: /^[A-Z_]{2,40}$/.test(String(error?.code)) ? error.code : 'UNKNOWN', sourceLine: line ? Number(line) : null, members: members.slice(0, 20) }
+}
 async function stopRecordedNext(state, candidate, launcherPid) {
   const file = path.join(state, 'enterprise-next-process.json')
   if (!existsSync(file)) return waitFor(() => assertEmptyProcessGroup(launcherPid), 5000)
@@ -134,7 +148,8 @@ export async function runEnterpriseQualification() {
     } finally {
       let processCleanup = true
       if (workload) try { workload.stop('SIGKILL'); await stopRecordedNext(state, candidate, workload.child.pid) }
-      catch { processCleanup = false; result.status = 'FAIL'; result.ownedRuntimeCleanup = 'PROCESS_IDENTITY_UNVERIFIED_DATABASE_PRESERVED' }
+      catch (error) { processCleanup = false; result.status = 'FAIL'; result.ownedRuntimeCleanup = 'PROCESS_IDENTITY_UNVERIFIED_DATABASE_PRESERVED'
+        result.processCleanupRefusal = processCleanupRefusal(error, workload.child.pid) }
       if (vault) { vault.stop('SIGTERM'); try { await vault.completion } catch { /* A requested vault stop is not a workload success. */ } }
       if (attempted && processCleanup) try { run(process.execPath, ['--import', 'tsx', ...argsFor(profile, index, 'down')], { env: baseEnv(), timeout: 120000 }); result.ownedRuntimeCleanup = 'COMPLETE' }
       catch { result.status = 'FAIL'; result.ownedRuntimeCleanup = 'INCOMPLETE' }
