@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ context: vi.fn(), suspended: vi.fn(), rls: vi.fn(), audit: vi.fn(), scope: null as unknown }))
 vi.mock('@/lib/auth/canonical-context', () => ({
-  getCanonicalPasswordActor: async () => null,
+  getCanonicalLocalActor: async () => null,
   getCanonicalOrganizationContext: mocks.context,
 }))
 vi.mock('@/lib/auth/canonical-request-scope', () => ({ currentCanonicalRequest: () => mocks.scope }))

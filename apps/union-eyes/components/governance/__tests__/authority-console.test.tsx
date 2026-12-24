@@ -157,7 +157,7 @@ describe('governance authority console', () => {
         expect(await panel.findByText(review)).toBeInTheDocument()
         expect(panel.getByText(new RegExp(accepted))).toBeInTheDocument()
         expect(panel.getByText(/Synthetic resolution · proposed-trustee/)).toBeInTheDocument()
-        expect(panel.getByText(new RegExp('^' + powers.replace(/[()]/g, '\\$&') + ':'))).toBeInTheDocument()
+        expect(panel.getByText(new RegExp('^' + powers.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&') + ':'))).toBeInTheDocument()
         expect(within(panel.getByRole('list', { name: evidence })).getByText(`${RULE} · SHA-256 ${'b'.repeat(64)}`)).toBeInTheDocument()
         expect(panel.queryByText(active, { exact: true })).not.toBeInTheDocument()
         expect(panel.queryByRole('button', { name: /^(Activate|Activer)/ })).not.toBeInTheDocument()

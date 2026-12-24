@@ -43,8 +43,8 @@ const WORDS = `
 
 const unaccented = (word: string): string => word.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/Œ/g, 'Oe')
 
-/** The word as typed -> the word as written. */
-export const ACCENTED: ReadonlyMap<string, string> = new Map(WORDS.trim().split(/\s+/).map((word) => [unaccented(word), word]))
+/** The words as they are typed without their accents. */
+const ACCENTED: ReadonlySet<string> = new Set(WORDS.trim().split(/\s+/).map(unaccented))
 
 /** The entry a typed word is missing its accents of, itself or as its plural. */
 const entryOf = (typed: string): string | null => {

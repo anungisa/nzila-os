@@ -10,7 +10,7 @@ try{
  const files=result.testModules.map(module=>{
   const errors=[...module.errors(),...Array.from(module.children.allSuites()).flatMap(suite=>suite.errors())]
   if(errors.length)throw new AggregateError(errors,'Source declaration failed')
-  return{file:module.moduleId,projectName:module.project.name,tests:Array.from(module.children.allTests()).filter(test=>!request.grep||new RegExp(request.grep).test(test.fullName)).map(test=>({name:test.fullName,declaredState:test.result().state,executed:false}))}
+  return{file:module.moduleId,projectName:module.project.name,tests:Array.from(module.children.allTests()).filter(test=>!request.grep||test.fullName.includes(request.grep)).map(test=>({name:test.fullName,declaredState:test.result().state,executed:false}))}
  })
  if(files.length!==request.files.length||files.some(file=>file.tests.length===0))throw Error('Every selected file must disclose its real test declarations')
  process.stdout.write(JSON.stringify(files,null,2)+'\n')

@@ -628,7 +628,7 @@
     "user_management.user_sessions",
     "user_management.users"
   ],
-  "sourceSha256": "04bdda6c6e6e4389fe9560743f06eb2724915b9e5e347faf2a5cf80eaa8d81dc",
+  "sourceSha256": "50379bfe3f80edf6b81a927fa633a733edb0432a0df5d2aed27b2415b1f65b92",
   "tables": [
     {
       "databaseCollation": {

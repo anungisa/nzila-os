@@ -6,13 +6,6 @@ import { describe, expect, it } from 'vitest'
 
 const ROOT = resolve(__dirname, '../..')
 
-/** Files with known dead links, each with its exact number. The numbers can only go down. */
-const KNOWN: Readonly<Record<string, number>> = {
-  'apps/union-eyes/db/README.md': 3,
-  'apps/union-eyes/db/migrations-cache/README.md': 3,
-  'apps/union-eyes/db/migrations/LINEAGE-FROZEN.md': 3,
-}
-
 const documents = execFileSync('git', ['ls-files', '--', 'apps/union-eyes/*.md', 'docs/union-eyes/*.md'], { cwd: ROOT, encoding: 'utf8' })
   .split('\n')
   .filter((file) => file && existsSync(join(ROOT, file)))
@@ -37,8 +30,7 @@ describe('Union Eyes documents', () => {
 
   it('has no dead relative link', () => {
     const found = documents.map((file) => [file, deadLinks(file, readFileSync(join(ROOT, file), 'utf8'))] as const)
-    expect(found.filter(([file, links]) => links.length > (KNOWN[file] ?? 0))).toEqual([])
-    expect(Object.fromEntries(found.filter(([file]) => file in KNOWN).map(([file, links]) => [file, links.length]))).toEqual(KNOWN)
+    expect(found.filter(([, links]) => links.length > 0)).toEqual([])
   })
 
   it('finds a dead link and ignores anchors, web links and code', () => {

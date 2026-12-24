@@ -10,7 +10,12 @@ import {
   authContextSettings,
   authBusinessContextSettings,
 } from './auth-sql'
+import { RETENTION_PRIMARY_EXECUTOR } from '../../db/auth/retention-primary-roles'
+import { EXIT_CATALOGUE_READER, EXIT_CLOSURE_EXECUTOR } from '../../db/auth/institution-exit-roles'
+import { DOCUMENT_COPY_CUSTODIAN } from '../../db/auth/document-copy-roles'
+import { BRANCH_REPORTING_CUSTODIAN } from '../../db/auth/branch-reporting-roles'
 import { compileSyntheticAuthFixtureSql } from './auth-fixture'
+import { compileAuthorityMembershipReaderSql } from '../../lib/authority/store/platform-identity'
 import { proveAuthExecutionBoundary, type AuthProofClients } from './auth-runtime'
 import { closeAuthClients, executeAuthContext } from '../../../../packages/db/src/auth-client'
 import { hashPassword } from '../../../../packages/platform-auth/src/password/password'
@@ -149,7 +154,13 @@ native('local native PostgreSQL auth execution boundary', () => {
       GRANT USAGE ON SCHEMA user_management TO union_eyes_runtime;
       GRANT SELECT, UPDATE (is_system_admin) ON user_management.users TO union_eyes_runtime;
       GRANT UPDATE (is_system_admin) ON user_management.users TO ${AUTH_EXECUTION_ROLES.identity};`)
+    // The full installer creates these fixed grant recipients before the auth bootstrap grants to them; none can log in.
+    for (const role of [RETENTION_PRIMARY_EXECUTOR, EXIT_CLOSURE_EXECUTOR, EXIT_CATALOGUE_READER, DOCUMENT_COPY_CUSTODIAN, BRANCH_REPORTING_CUSTODIAN])
+      await owner.query(`CREATE ROLE ${role} NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS`)
     await owner.query(compileAuthBootstrapSql())
+    await owner.query(compileAuthorityMembershipReaderSql())
+    // The case-mail installer (db/auth/queued-case-mail.ts) gives the reader the recipient's address; the rest of it needs the whole schema.
+    await owner.query('GRANT SELECT(user_id,email,email_verified,locale) ON user_management.users TO nzila_auth_org_authority_reader')
     await owner.query(`CREATE ROLE auth_proof_login LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS PASSWORD 'synthetic-only';
       CREATE ROLE auth_proof_system_login LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS PASSWORD 'synthetic-only';
       GRANT ${AUTH_EXECUTION_ROLES.gateway} TO auth_proof_login;

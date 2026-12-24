@@ -53,7 +53,7 @@ Treat this as a packaging and selective build-out exercise, not a redesign.
 | Pilot bootstrap fixture | [fixtures/cupe/pilot-org/cupe-pilot-setup.json](../../fixtures/cupe/pilot-org/cupe-pilot-setup.json) | CUPE-specific. Bootstrap and admin-seed endpoints both reference this single fixture; a second customer requires a new fixture and code-path. |
 | Demo data generator | [apps/union-eyes/lib/pilot/cape-demo-data.ts](../../apps/union-eyes/lib/pilot/cape-demo-data.ts) | Realistic but synthetic federal-government grievance scenarios. No documented bulk migration script from demo org to real customer org; ops procedure exists in the operations runbook but is not automated. |
 | Demo data API | [apps/union-eyes/app/api/pilot/demo-data/route.ts](../../apps/union-eyes/app/api/pilot/demo-data/route.ts) | POST/DELETE guarded by `NZILA_MODE=pilot\|demo`. Not for real customer data. |
-| Pilot e2e journey | [apps/union-eyes/e2e/pilot-journey.spec.ts](../../apps/union-eyes/e2e/pilot-journey.spec.ts) | Skipped unless `PLAYWRIGHT_TEST_AUTH=true`. |
+| Pilot e2e journey | `apps/union-eyes/e2e/pilot-journey.spec.ts` (removed 2026-12-24, see [retired-specs.json](../../apps/union-eyes/e2e/retired-specs.json)) | Skipped unless `PLAYWRIGHT_TEST_AUTH=true`. |
 | Pilot feedback widget | `apps/union-eyes/components/pilot/pilot-feedback-widget.tsx` | Not inspected in depth; likely partial UX wrapper. |
 
 ### 1.3 Missing capabilities

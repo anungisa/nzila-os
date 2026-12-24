@@ -36,7 +36,8 @@ async function boundProfile(binding: AuthenticatedOrgBinding) {
   return { ...binding.profile, isSystemAdmin: binding.isSystemAdmin }
 }
 
-export async function getCanonicalPasswordActor() {
+/** The person signed in with a Union Eyes account rather than through an identity provider, or null. */
+export async function getCanonicalLocalActor() {
   const actor = await getAuthUser()
   if (!actor) return null
   return {

@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { onlyRedirects, readTitle, type Lookup, type PageTitle } from '../lib/frontend-census/page-titles'
-import { ACCEPTED, findTitleProblems, readTitles, staleAcceptances, type TitledPage } from '../runtime/page-title-census'
+import { ACCEPTED, findTitleProblems, readTitles, staleAcceptances, type TitledPage, clientTitle, clientTitles } from '../runtime/page-title-census'
 
 const MESSAGES: Record<string, Record<string, string>> = {
   'en-CA': { 'claims.metaTitle': 'Cases', 'pageTitles.claimNew.title': 'Create a case' },
@@ -70,5 +70,20 @@ describe('the served pages', () => {
   it('accepts a title from data only with where it comes from, and only while it is there', () => {
     expect(ACCEPTED.filter((entry) => entry.reason.length < 20)).toEqual([])
     expect(staleAcceptances(pages)).toEqual([])
+  })
+})
+
+describe('a page marked "use client" that exports a title', () => {
+  it('is found in every form, behind a comment or a byte-order mark too', () => {
+    for (const title of ['export const metadata = {}', "export const generateMetadata = titled('x')", 'export async function generateMetadata() {}', "export { generateMetadata } from './y'"]) {
+      expect(clientTitle(`"use client";\n${title}`), title).toBe(true)
+      expect(clientTitle(`\ufeff/** A page */\n'use client'\nimport x from 'x'\n${title}`), title).toBe(true)
+      expect(clientTitle(title), title).toBe(false)
+    }
+    expect(clientTitle("'use client'\nconst metadata = {}\nexport default function Page() { return metadata }")).toBe(false)
+  })
+
+  it('exists nowhere in the application: the production build would refuse it', () => {
+    expect(clientTitles()).toEqual([])
   })
 })

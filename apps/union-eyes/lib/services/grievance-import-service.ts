@@ -55,16 +55,16 @@ export const GRIEVANCE_IMPORT_COLUMNS: Readonly<Record<string, readonly string[]
   desiredOutcome: ['desired_outcome'],
   createOfficialCase: ['create_official_case'],
 }
-const COLUMN_OF = new Map(
+const COLUMN_OF: Readonly<Record<string, string>> = Object.fromEntries(
   Object.entries(GRIEVANCE_IMPORT_COLUMNS).flatMap(([column, aliases]) =>
     [column, ...aliases].map((name) => [name, column] as const),
   ),
 )
-export const grievanceImportColumn = (name: string): string | null => COLUMN_OF.get(name) ?? null
+export const grievanceImportColumn = (name: string): string | null => (Object.hasOwn(COLUMN_OF, name) ? COLUMN_OF[name]! : null)
 
 /** The columns of these rows this import does not know, each named once. */
 export function unknownGrievanceImportColumns(rows: ReadonlyArray<Record<string, unknown>>): string[] {
-  return [...new Set(rows.flatMap((row) => Object.keys(row)))].filter((name) => !COLUMN_OF.has(name)).sort()
+  return [...new Set(rows.flatMap((row) => Object.keys(row)))].filter((name) => grievanceImportColumn(name) === null).sort()
 }
 
 const calendarDate = z.iso.datetime({ offset: true }).or(z.iso.date())

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthOrgBindingError } from '@nzila/platform-auth/org-binding'
 
 const mocks = vi.hoisted(() => ({
-  passwordActor: vi.fn(),
+  localActor: vi.fn(),
   organization: vi.fn(),
   auth: vi.fn(),
   provider: vi.fn(),
@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   warn: vi.fn(),
 }))
 vi.mock('@/lib/auth/canonical-context', () => ({
-  getCanonicalPasswordActor: mocks.passwordActor,
+  getCanonicalLocalActor: mocks.localActor,
   getCanonicalOrganizationContext: mocks.organization,
 }))
 vi.mock('@nzila/platform-auth/entra/server', () => ({
@@ -48,7 +48,7 @@ describe('canonical imperative API authentication', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     vi.stubEnv('UE_CANONICAL_BOOTSTRAP_V2', '1')
-    mocks.passwordActor.mockResolvedValue(actor)
+    mocks.localActor.mockResolvedValue(actor)
     mocks.organization.mockResolvedValue({ ...actor, role: 'member' })
     mocks.auth.mockResolvedValue({ userId: actor.userId })
     mocks.provider.mockResolvedValue({ publicMetadata: { role: 'app_owner' } })
@@ -152,7 +152,7 @@ describe('canonical imperative API authentication', () => {
   })
 
   it('retains authenticated private profiles without inventing organization authority', async () => {
-    mocks.passwordActor.mockResolvedValue({ ...actor, organizationId: null })
+    mocks.localActor.mockResolvedValue({ ...actor, organizationId: null })
     expect(await requireApiAuth()).toEqual({
       userId: actor.userId,
       organizationId: null,
@@ -183,7 +183,7 @@ describe('canonical imperative API authentication', () => {
   )
 
   it('permits public access only when no canonical actor exists', async () => {
-    mocks.passwordActor.mockResolvedValue(null)
+    mocks.localActor.mockResolvedValue(null)
     mocks.auth.mockResolvedValue({ userId: null })
     expect(await requireApiAuth({ allowPublic: true })).toEqual({
       userId: null,
@@ -196,7 +196,7 @@ describe('canonical imperative API authentication', () => {
 
   it('does not turn a database failure into an authentication denial', async () => {
     const failure = new Error('canonical profile storage unavailable')
-    mocks.passwordActor.mockRejectedValue(failure)
+    mocks.localActor.mockRejectedValue(failure)
     await expect(requireApiAuth()).rejects.toBe(failure)
   })
 
@@ -221,7 +221,7 @@ describe('canonical imperative API authentication', () => {
 
   it('propagates administrator storage failures', async () => {
     const failure = new Error('canonical administrator storage unavailable')
-    mocks.passwordActor.mockRejectedValue(failure)
+    mocks.localActor.mockRejectedValue(failure)
     await expect(isPlatformAdminUser(actor.userId)).rejects.toBe(failure)
   })
 
@@ -230,7 +230,7 @@ describe('canonical imperative API authentication', () => {
     vi.stubEnv('PLATFORM_ADMIN_USER_IDS', `  ${actor.userId} , other-actor `)
     expect(await isPlatformAdminUser(actor.userId)).toBe(true)
     expect(await isPlatformAdminUser('foreign-actor')).toBe(false)
-    expect(mocks.passwordActor).not.toHaveBeenCalled()
+    expect(mocks.localActor).not.toHaveBeenCalled()
   })
 
   it('denies the actual direct admin handler despite a forged environment grant', async () => {

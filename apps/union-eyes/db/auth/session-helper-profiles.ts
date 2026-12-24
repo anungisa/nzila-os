@@ -16,18 +16,18 @@ function currentForm(source: string, name: string): Form {
   if (!body) throw Error(`SESSION_HELPER_CURRENT_SOURCE_REQUIRED:${name}`)
   return { language: 'plpgsql', bodyDigest: createHash('sha256').update(body).digest('hex') }
 }
-const FORMS = new Map<string, { published: Form; current: Form }>([
-  [`${AUTH_BUSINESS_ORG_PREDICATE}(uuid,text[])`, {
+const FORMS: Readonly<Record<string, { published: Form; current: Form }>> = {
+  [`${AUTH_BUSINESS_ORG_PREDICATE}(uuid,text[])`]: {
     published: { language: 'sql', bodyDigest: PUBLISHED_BUSINESS_PREDICATE_DIGEST },
     current: currentForm(compileAuthOrgBindingSql(), 'auth_business_org_authorized'),
-  }],
-  ['user_management.ue_authority_membership_rows(uuid,text[])', {
+  },
+  'user_management.ue_authority_membership_rows(uuid,text[])': {
     published: { language: 'sql', bodyDigest: PUBLISHED_MEMBERSHIP_READER_DIGEST },
     current: currentForm(compileAuthorityMembershipReaderSql(), 'ue_authority_membership_rows'),
-  }],
-])
+  },
+}
 function translate(profile: CurrentFunctionDescriptor, from: 'published' | 'current', to: 'published' | 'current'): CurrentFunctionDescriptor {
-  const forms = FORMS.get(profile.signature)
+  const forms = FORMS[profile.signature]
   if (!forms) return profile
   const matches = (form: Form) => profile.language === form.language && profile.bodyDigest === form.bodyDigest
   if (matches(forms[to])) return profile

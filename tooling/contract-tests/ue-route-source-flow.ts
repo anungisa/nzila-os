@@ -76,6 +76,14 @@ function authFoundation(read:SourceReader){
  const role=roleBlock&&ts.isBlock(roleBlock.thenStatement)?roleBlock.thenStatement.statements.filter(ts.isIfStatement).find(n=>same(n.expression,'userLevel < minRoleLevel')):undefined,roleLevel=directVariable(body,'minRoleLevel')?.initializer
  return !!authentication&&!!organization&&!!role&&[authentication,organization,role].every(n=>n.end<dispatch.pos)&&!!roleLevel&&same(roleLevel,"options.auth?.minRole ? (ROLE_HIERARCHY[options.auth.minRole] ?? 0) : null")&&!!role&&nodes(role.thenStatement).some(ts.isReturnStatement)&&lexical(execution).some(n=>ts.isCallExpression(n)&&ts.isIdentifier(n.expression)&&n.expression.text==='getCurrentUser')&&!!authentication&&!!organization&&nodes(authentication.thenStatement).some(ts.isReturnStatement)&&nodes(organization.thenStatement).some(ts.isReturnStatement)
 }
+const STANDING_DISPATCH=`async (tx?: RLSTx) => {
+ if (titled && !titleGated) {
+  const suspended = await officesSuspended(titled, tx).catch(() => null)
+  if (suspended === null) throw new ApiError(ErrorCode.SERVICE_UNAVAILABLE, 'Office standing could not be verified')
+  if (suspended) ctx.user = { ...ctx.user!, role: 'member' }
+ }
+ return handler(ctx)
+}`
 function rlsFoundation(read:SourceReader){
  if(!authFoundation(read))return false
  const api=parse(read(UE+'lib/api/with-api.ts')),scope=parse(read(UE+'lib/db/with-rls-context.ts')),database=parse(read(UE+'db/db.ts'))
@@ -83,7 +91,8 @@ function rlsFoundation(read:SourceReader){
  const body=fn(api,'withApi')?.body;if(!body)return false
  const execution=requestExecution(body);if(!execution)return false
  const handler=directVariable(execution,'runHandler')?.initializer,result=directVariable(execution,'result')?.initializer
- if(!handler||!result||!same(handler,'async () => handler(ctx)'))return false
+ // The handler runs last, on the one context. Before it, only the office-standing question: it may lower the caller to member or refuse, never raise.
+ if(!handler||!result||!same(handler,STANDING_DISPATCH)||!imported(api,'@/lib/auth/office-standing','officesSuspended')||shadows(api,'officesSuspended'))return false
  const dispatched=nodes(result).filter(ts.isArrowFunction).filter(n=>ts.isBlock(n.body));if(dispatched.length!==1||!ts.isBlock(dispatched[0].body))return false
  const outer=dispatched[0].body.statements.filter(ts.isIfStatement).find(n=>same(n.expression,'(options.rlsOrgContext || (currentStateContextEnabled() && requireAuth && requireOrg)) && resolvedOrganizationId'))
  if(!outer)return false

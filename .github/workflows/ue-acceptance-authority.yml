@@ -1,0 +1,40 @@
+name: Union Eyes acceptance authority
+
+# One check for the Union Eyes qualification list. It runs on every pull request, so the ruleset of main can require it by name.
+# It reads the results of the other workflows at the exact head commit; it runs none of them and decides nothing about acceptance.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ue-acceptance-authority-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  acceptance:
+    name: Union Eyes Acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0 # the changed paths are read against the base commit
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Wait for the qualification list at this commit
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          export UE_CHANGED_PATHS_FILE="$RUNNER_TEMP/ue-changed-paths.txt"
+          git diff --name-only "$(git merge-base "$PR_BASE_SHA" "$PR_HEAD_SHA")" "$PR_HEAD_SHA" > "$UE_CHANGED_PATHS_FILE"
+          node tooling/ci/ue-acceptance-authority.mjs

@@ -65,7 +65,7 @@ import { ROLE_PERMISSIONS } from '@/lib/auth/roles';
 import { getOrganizationIdForUser } from '@/lib/organization-utils';
 import { withSystemContext } from '@/lib/db/with-rls-context';
 import { currentStateContextEnabled } from '@/lib/auth/canonical-bootstrap';
-import { getCanonicalOrganizationContext, getCanonicalPasswordActor } from '@/lib/auth/canonical-context';
+import { getCanonicalOrganizationContext, getCanonicalLocalActor } from '@/lib/auth/canonical-context';
 import { AuthOrgBindingError } from '@nzila/platform-auth/org-binding';
 import { currentCanonicalRequest } from '@/lib/auth/canonical-request-scope';
 import { exercisableRole, officesSuspended } from '@/lib/auth/office-standing';
@@ -515,17 +515,17 @@ async function membershipRoleInOwnContext(userId: string, organizationId: string
 export async function getCurrentUser(): Promise<AuthUser | null> {  if (currentStateContextEnabled()) {
     const established = currentCanonicalRequest();
     if (established) return canonicalAuthUser(established.profile);
-    const passwordActor = await getCanonicalPasswordActor();
-    if (passwordActor && !passwordActor.organizationId)
+    const localActor = await getCanonicalLocalActor();
+    if (localActor && !localActor.organizationId)
       return canonicalAuthUser({
-        ...passwordActor,
-        role: passwordActor.isSystemAdmin ? 'app_owner' : 'member',
+        ...localActor,
+        role: localActor.isSystemAdmin ? 'app_owner' : 'member',
       });
     const actor = await auth();
     if (!actor.userId) return null;
     return canonicalAuthUser(await getCanonicalOrganizationContext({
       expectedActorUserId: actor.userId,
-      organizationId: passwordActor?.organizationId,
+      organizationId: localActor?.organizationId,
     }));
   }
   // ── 1. Try PG session-based auth first ──────────────────────────────────

@@ -42,6 +42,8 @@ const SEARCH_PATTERNS = [
 // provider. Keep provider-specific checks active even in these domain files.
 const ADDITIONAL_UNION_ROLE_FILES = [
   'apps/union-eyes/app/[locale]/dashboard/claims/case-pages.test.tsx',
+  'apps/union-eyes/lib/auth/__tests__/office-standing.test.ts',
+  'apps/union-eyes/lib/auth/office-standing.ts',
   'apps/union-eyes/lib/authority/__tests__/clerk-capacity.test.ts',
   'apps/union-eyes/lib/authority/capacity.ts',
   'apps/union-eyes/lib/cases/case-permissions.ts',

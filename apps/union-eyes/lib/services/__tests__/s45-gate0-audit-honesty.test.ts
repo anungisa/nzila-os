@@ -36,6 +36,7 @@ describe('Gate 0 batch B102: truthful audit, settings and not-implemented answer
       'app/api/gdpr/requests/route.ts',
       'app/api/gdpr/data-erasure/route.ts',
       'app/api/gdpr/consents/route.ts',
+      'app/api/gdpr/data-export/route.ts',
     ]) {
       const route = src(path)
       expect(route, path).toContain('ApiError.notImplemented(')

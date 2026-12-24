@@ -52,7 +52,7 @@ const REFUSAL_MEMBER = /^(?:response|error|denied|failure|refusal)$/i
 /** A call that builds an HTTP response: whatever it holds is the answer itself, not the handler's data. */
 const BUILDS_RESPONSE = /Response|\.json$/i
 /** A call that runs its callback in a context of the database and hands back what the callback returns. */
-const CONTEXT_WRAPPER = /^(?:with\w*Context|inOrganization)$|(?:^|\.)transaction$/
+const CONTEXT_WRAPPER = /^(?:with\w*Context|withRequestBinding|inOrganization)$|(?:^|\.)transaction$/
 
 export const objectOf = (keys: Record<string, Shape>, open = false): ObjectShape => ({ kind: 'object', keys: new Map(Object.entries(keys)), open })
 
@@ -305,7 +305,11 @@ export class RouteResponseReader {
       if (depth < 3 && ts.isCallExpression(node) && CONTEXT_WRAPPER.test(calleeText(node))) {
         const callback = [...node.arguments].reverse().map(unwrap).find(isFunction)
         if (callback) {
-          out.push(...this.expandedReturns(callback as ts.ArrowFunction | ts.FunctionExpression, depth + 1))
+          // `withRequestBinding(() => listNotes(params))`: the handler proper is a function of the same file.
+          const [only, ...others] = returnsOf(callback as ts.ArrowFunction | ts.FunctionExpression)
+          const call = only && others.length === 0 ? unwrap(only) : null
+          const named = calleeText(node) === 'withRequestBinding' && call && ts.isCallExpression(call) && ts.isIdentifier(call.expression) ? this.topLevelFunction(fn.getSourceFile(), call.expression.text) : null
+          out.push(...this.expandedReturns(named ?? (callback as ts.ArrowFunction | ts.FunctionExpression), depth + 1))
           continue
         }
       }

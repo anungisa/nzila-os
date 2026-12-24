@@ -111,6 +111,7 @@ describe('reading the answer of a route', () => {
 
   it('reads through a context wrapper to what its callback returns', () => {
     expect(answer(`export async function GET() { return withRLSContext({ organizationId }, async () => { if (!row) return NextResponse.json({ error: 'x' }, { status: 404 }); return NextResponse.json({ id: row.id }) }) }`)).toMatchObject({ keys: { id: null } })
+    expect(answer(`export async function GET() { return withRequestBinding(() => list(1)) }\nasync function list(id) { if (!id) return NextResponse.json({ error: 'x' }, { status: 404 }); return NextResponse.json({ notes: [] }) }`)).toEqual({ keys: { notes: ['array', null] }, open: false })
     expect(answer(`export const GET = withApi({}, async () => withSystemContext(async (tx) => { return { rows: [] } }))`)?.keys.data).toEqual({ keys: { rows: ['array', null] }, open: false })
     expect(answer(`export const GET = withApi({}, async () => withSystemContext((tx) => listThings(tx)))`)?.keys.data).toBeNull()
   })

@@ -56,7 +56,7 @@ async function setup(){
   const client=ownedDisposableClient({host:config.host,port:config.port,database:config.database,user,password})
   await client.connect();connections.push(client)
   const principal=(await client.query(`SELECT session_user AS name,rolsuper,rolbypassrls,rolcreatedb,rolcreaterole,rolinherit,
-   (SELECT array_agg(parent.rolname ORDER BY parent.rolname) FROM pg_auth_members m JOIN pg_roles parent ON parent.oid=m.roleid WHERE m.member=r.oid) AS memberships
+   (SELECT array_agg(parent.rolname::text ORDER BY parent.rolname) FROM pg_auth_members m JOIN pg_roles parent ON parent.oid=m.roleid WHERE m.member=r.oid) AS memberships
    FROM pg_roles r WHERE r.rolname=session_user`)).rows[0]
   expect(principal).toEqual({name:user,rolsuper:false,rolbypassrls:false,rolcreatedb:false,rolcreaterole:false,rolinherit:false,
    memberships:[kind==='runtime'?'union_eyes_runtime':'union_eyes_system']})

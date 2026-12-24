@@ -5,15 +5,18 @@
  * names the product, which `app/layout.tsx` then adds a second time (DOUBLED_SUFFIX), or a title two pages share in one language (SHARED_TITLE). A title read from data cannot be
  * compared: it is accepted by name in ACCEPTED, with where it comes from. A page that only redirects, or that re-exports another page, has none of its own to give. Read-only.
  *
+ * CLIENT_TITLE is read over every page and layout, shown or not: Next.js refuses to build one that is marked "use client" and exports a title, and only the production build says so.
+ *
  * Usage (from apps/union-eyes): npx tsx scripts/runtime/page-title-census.ts [--strict] [--list]
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import ts from 'typescript'
 import { onlyRedirects, readTitle, TITLE_LOCALES, type Lookup, type PageTitle, type TitleLocale } from '../lib/frontend-census/page-titles'
 import { pageWithLayouts, servedPages, type ServedPage } from '../lib/frontend-census/served-files'
 import { APP_ROOT } from './frontend-api-census'
 
-export type TitleFindingKind = 'NO_TITLE' | 'ONE_LANGUAGE' | 'DOUBLED_SUFFIX' | 'SHARED_TITLE' | 'UNREAD_TITLE'
+export type TitleFindingKind = 'NO_TITLE' | 'ONE_LANGUAGE' | 'DOUBLED_SUFFIX' | 'SHARED_TITLE' | 'UNREAD_TITLE' | 'CLIENT_TITLE'
 
 export interface TitleFinding {
   kind: TitleFindingKind
@@ -102,13 +105,35 @@ export function findTitleProblems(pages: readonly TitledPage[], accepted: Readon
   return findings
 }
 
+/** True for a module marked "use client" that exports page metadata. */
+export function clientTitle(source: string): boolean {
+  const file = ts.createSourceFile('page.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const [first] = file.statements
+  if (!first || !ts.isExpressionStatement(first) || !ts.isStringLiteral(first.expression) || first.expression.text !== 'use client') return false
+  const names = new Set(['metadata', 'generateMetadata'])
+  return file.statements.some((statement) => {
+    if (ts.isExportDeclaration(statement)) return !!statement.exportClause && ts.isNamedExports(statement.exportClause) && statement.exportClause.elements.some((element) => names.has(element.name.text))
+    if (!ts.canHaveModifiers(statement) || !ts.getModifiers(statement)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) return false
+    if (ts.isFunctionDeclaration(statement)) return names.has(statement.name?.text ?? '')
+    return ts.isVariableStatement(statement) && statement.declarationList.declarations.some((declaration) => ts.isIdentifier(declaration.name) && names.has(declaration.name.text))
+  })
+}
+
+export function clientTitles(root: string = APP_ROOT): TitleFinding[] {
+  return readdirSync(path.join(root, 'app'), { recursive: true, encoding: 'utf8' })
+    .filter((file) => /(?:^|\/)(?:page|layout)\.tsx$/.test(file))
+    .map((file) => `app/${file}`)
+    .filter((file) => clientTitle(readFileSync(path.join(root, file), 'utf8')))
+    .map((file) => ({ kind: 'CLIENT_TITLE', file, text: 'move the client part to its own file' }))
+}
+
 export function staleAcceptances(pages: readonly TitledPage[]): string[] {
   return ACCEPTED.filter((entry) => !pages.some((page) => page.file === entry.file && page.titles['en-CA']?.value === null && page.titles['en-CA'].expression.startsWith(entry.expression))).map((entry) => entry.file)
 }
 
 function main(): void {
   const pages = readTitles()
-  const findings = findTitleProblems(pages)
+  const findings = [...findTitleProblems(pages), ...clientTitles()]
   const stale = staleAcceptances(pages)
   if (process.argv.includes('--list')) for (const page of pages) console.log(`${page.route}\t${page.titles['en-CA']?.value ?? '?'}\t${page.titles['fr-CA']?.value ?? '?'}`)
   console.log(`${pages.length} served pages read; ${findings.length} findings; ${ACCEPTED.length} titles read from data`)

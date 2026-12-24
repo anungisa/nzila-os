@@ -75,7 +75,9 @@ async function main() {
     process.exit(1)
   }
 
-  const sql = postgres(adminUrl, { ssl: adminUrl.includes('localhost') ? false : 'require', max: 1, prepare: false })
+  // Only a database on this machine may be reached without TLS; the host decides, not a word anywhere in the URL.
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(adminUrl).hostname)
+  const sql = postgres(adminUrl, { ssl: local ? false : 'require', max: 1, prepare: false })
 
   try {
     for (const gap of GAPS) {

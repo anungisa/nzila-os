@@ -70,7 +70,10 @@ describe('complete DB reference and executed-guard census',()=>{
  it('refuses unused guard clones and duplicate actual dispatch bindings',()=>{
   const changes:[string,string,string][]=[
    ['lib/api/with-api.ts','if (userLevel < minRoleLevel) {',"const unused=()=>{if(userLevel < minRoleLevel)return null};if (false) {"],
-   ['lib/api/with-api.ts','const runHandler = async () => handler(ctx);','const runHandler = async () => handler(ctx); const runHandler = async () => handler(ctx);'],
+   ['lib/api/with-api.ts','const runHandler = async (tx?: RLSTx) => {','const runHandler = async () => handler(ctx); const runHandler = async (tx?: RLSTx) => {'],
+   ['lib/api/with-api.ts',"if (suspended === null) throw new ApiError","if (false) throw new ApiError"],
+   ['lib/api/with-api.ts',"if (suspended) ctx.user = { ...ctx.user!, role: 'member' };","if (suspended) ctx.user = { ...ctx.user!, role: 'admin' };"],
+   ['lib/api/with-api.ts',"from '@/lib/auth/office-standing'","from '@/lib/untrusted/office-standing'"],
    ['lib/api/with-api.ts','return withRLSContext({ organizationId: resolvedOrganizationId }, runHandler)',"const unused=()=>{return withRLSContext({ organizationId: resolvedOrganizationId }, runHandler)};return runHandler()"],
    ['db/db.ts','const activeTenantDb = getActiveTenantDb();',"const unused=()=>{const activeTenantDb = getActiveTenantDb();if(activeTenantDb)return activeTenantDb[prop]};const activeTenantDb = undefined;"]
   ]

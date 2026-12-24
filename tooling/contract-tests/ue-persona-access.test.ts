@@ -105,6 +105,8 @@ const PAGE_ACCESS_MATRIX: PageRule[] = [
   { path: 'messages/staff/page.tsx',                     minRole: 'steward',              description: 'Staff conversation workspace (case-policy staff guard; every API call decides again from live membership, designation and assignment)' },
   { path: 'preferences/page.tsx',                        minRole: 'member',               description: 'Personal preferences' },
   { path: 'privacy/page.tsx',                            minRole: 'member',               description: 'Personal privacy and information rights' },
+  { path: 'privacy/equity/page.tsx',                      minRole: 'member',               description: 'A person\'s own voluntary equity answers' },
+  { path: 'privacy/equity/monitoring/page.tsx',           minRole: 'officer',              description: 'Equity totals; the route decides again on a grant and suppresses small groups' },
   { path: 'union/page.tsx',                              minRole: 'member',               description: 'Union destination (member experience; API gates by authority)' },
 
   // ── Dues & receipts (any authenticated member) ─────────────────────────
@@ -151,6 +153,9 @@ const PAGE_ACCESS_MATRIX: PageRule[] = [
   { path: 'pilot/onboarding/page.tsx',                   minRole: 'officer',              description: 'Pilot onboarding console' },
 
   // ── Admin dues (any authenticated, API gates admin-level) ──────────────
+  { path: 'admin/knowledge-sources/page.tsx',             minRole: 'admin',                description: 'Sources the assistant may use, and their withdrawal' },
+  { path: 'admin/representation-protocol/page.tsx',       minRole: 'admin',                description: 'Representation protocol: draft, approval and history' },
+  { path: 'admin/triage/page.tsx',                        minRole: 'admin',                description: 'Records waiting for an administrator, among them undelivered mandatory notices' },
   { path: 'admin/dues/page.tsx',                         minRole: 'member',               description: 'Admin dues overview' },
   { path: 'admin/dues/payments/page.tsx',                minRole: 'member',               description: 'Admin payments list' },
   { path: 'admin/dues/payments/[id]/page.tsx',           minRole: 'member',               description: 'Admin payment detail' },
@@ -192,6 +197,7 @@ const PAGE_ACCESS_MATRIX: PageRule[] = [
   { path: 'work/page.tsx',                               minRole: 'member',               description: 'Wave 3 casework alias — auth by layout, renders WorkbenchConsole or InboxConsole by role' },
 
   { path: 'claims/page.tsx',                             minRole: 'member',               description: 'Claims list (active/historical)' },
+  { path: 'matters/page.tsx',                             minRole: 'member',               description: 'Governed matters: each person\'s own, and those their office decides' },
   { path: 'claims/new/page.tsx',                         minRole: 'member',               description: 'File new claim' },
   { path: 'claims/[id]/page.tsx',                        minRole: 'member',               description: 'Claim detail view' },
   { path: 'compliance/page.tsx',                         minRole: 'member',               description: 'Compliance dashboard (client-side)' },
@@ -242,6 +248,7 @@ const PAGE_ACCESS_MATRIX: PageRule[] = [
   { path: 'strike-fund/[fundId]/page.tsx',               minRole: 'secretary_treasurer',  description: 'Strike fund detail (layout-guarded)' },
   { path: 'targets/page.tsx',                            minRole: 'member',               description: 'Targets console' },
   { path: 'voting/page.tsx',                             minRole: 'member',               description: 'Voting & elections (client-side)' },
+  { path: 'voting/administration/page.tsx',               minRole: 'officer',              description: 'Votes held outside the system: rule, voter list and certified result' },
   { path: 'organizer/impact/page.tsx',                   minRole: 'member',               description: 'Organizer impact dashboard (client-side)' },
   { path: 'ai-assistant/page.tsx',                       minRole: 'member',               description: 'AI Assistant chatbot (client-side)' },
   // deadlines/, insights/, messages/ pages do not exist on disk under app/[locale]/dashboard/
@@ -251,6 +258,7 @@ const PAGE_ACCESS_MATRIX: PageRule[] = [
   { path: 'health-safety/page.tsx',                      minRole: 'member',               description: 'H&S dashboard overview (client-side)' },
   { path: 'health-safety/hazards/page.tsx',              minRole: 'member',               description: 'Hazard reports (client-side)' },
   { path: 'health-safety/incidents/page.tsx',            minRole: 'member',               description: 'Incident management (client-side)' },
+  { path: 'health-safety/incidents/[id]/page.tsx',        minRole: 'member',               description: 'One incident, for the handlers of its case; the route decides again on the case' },
   { path: 'health-safety/incidents/new/page.tsx',        minRole: 'member',               description: 'Report new incident (client-side)' },
   { path: 'health-safety/inspections/page.tsx',          minRole: 'member',               description: 'Inspection tracking (client-side)' },
   { path: 'health-safety/training/page.tsx',             minRole: 'member',               description: 'Safety training compliance (client-side)' },

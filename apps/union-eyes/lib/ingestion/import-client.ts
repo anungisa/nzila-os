@@ -25,7 +25,7 @@ export async function readImportFile(file: Pick<File, 'size' | 'text'>, organiza
   }
   const parsed = ImportFile.safeParse(raw)
   if (!parsed.success) throw new ScreenFailure(say('The file must hold “source_system” and 1 to 5,000 “records”, and may hold “value_mapping”. Nothing was sent.', 'Le fichier doit contenir « source_system » et de 1 à 5 000 « records », et peut contenir « value_mapping ». Rien n’a été envoyé.'))
-  if (parsed.data.records.some((record) => record.organization_id !== undefined && record.organization_id !== organizationId))
+  if (parsed.data.records.some(({ organization_id: owner = organizationId }) => owner !== organizationId))
     throw new ScreenFailure(say('A record belongs to another organization. Nothing was sent.', 'Une fiche appartient à une autre organisation. Rien n’a été envoyé.'))
   return { ...parsed.data, records: parsed.data.records.map((record) => ({ ...record, organization_id: organizationId })) }
 }
