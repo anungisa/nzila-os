@@ -49,27 +49,54 @@ describe('per-request actor resolution', () => {
       await resolveActorOnce('s', resolve)
       expect(resolve).toHaveBeenCalledTimes(2)
       await withoutActorResolution(async () => forgetActorResolutions())
-      await resolveActorOnce('s', resolve)
-      expect(resolve).toHaveBeenCalledTimes(3)
+      await resolveActorOnce('s', resolve); await resolveActorOnce('s', resolve)
+      expect(resolve).toHaveBeenCalledTimes(4)
     })
   })
 
-  it('asks again after a session change, after the time limit, and in detached work', async () => {
+  it('keeps one deadline for answers built from other answers', async () => {
+    vi.useFakeTimers()
+    const session = vi.fn(async () => 'session')
+    const actor = vi.fn(async () => ({ from: await resolveActorOnce('session', session) }))
+    await withActorResolution(async () => {
+      await resolveActorOnce('session', session)
+      vi.advanceTimersByTime(ACTOR_RESOLUTION_TTL_MS - 1)
+      await resolveActorOnce('auth', actor)
+      expect(session).toHaveBeenCalledTimes(1)
+      vi.advanceTimersByTime(1)
+      await resolveActorOnce('auth', actor)
+    })
+    expect(session).toHaveBeenCalledTimes(2)
+    expect(actor).toHaveBeenCalledTimes(2)
+  })
+
+  it('remembers nothing more once the request changed a session, including a lookup already under way', async () => {
+    let release = () => {}
+    const slow = vi.fn(() => new Promise<string>((resolve) => { release = () => resolve('old') }))
+    const live = vi.fn(async () => 'new')
+    await withActorResolution(async () => {
+      const racing = resolveActorOnce('s', slow)
+      forgetActorResolutions()
+      release(); await racing
+      await resolveActorOnce('s', live)
+      await withActorResolution(() => resolveActorOnce('s', live))
+    })
+    expect(live).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks again after the time limit and in detached work', async () => {
     vi.useFakeTimers()
     const resolve = vi.fn(async () => ({ userId: 'u' }))
     let detached: () => Promise<unknown> = async () => undefined
     await withActorResolution(async () => {
       await resolveActorOnce('s', resolve)
-      forgetActorResolutions()
-      await resolveActorOnce('s', resolve)
-      expect(resolve).toHaveBeenCalledTimes(2)
       vi.advanceTimersByTime(ACTOR_RESOLUTION_TTL_MS)
       await resolveActorOnce('s', resolve)
-      expect(resolve).toHaveBeenCalledTimes(3)
+      expect(resolve).toHaveBeenCalledTimes(2)
       const { AsyncResource } = await import('node:async_hooks')
       detached = AsyncResource.bind(() => resolveActorOnce('s', resolve))
     })
     await detached(); await detached()
-    expect(resolve).toHaveBeenCalledTimes(5)
+    expect(resolve).toHaveBeenCalledTimes(4)
   })
 })

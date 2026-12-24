@@ -322,6 +322,8 @@ function mayBeJsonBody(request: NextRequest): boolean {
   return type === 'application/json' || type.endsWith('+json') || type.startsWith('text/');
 }
 
+const ORGANIZATION_REQUIRED = 'Organization context required — select an organization before accessing this resource';
+
 /**
  * Build a Next.js route handler with declarative auth, validation, rate-limit,
  * error-handling and OpenAPI registration.
@@ -552,7 +554,7 @@ export function withApi<
       if (requireOrg && user && !resolvedOrganizationId) {
         return standardErrorResponse(
           ErrorCode.INSUFFICIENT_PERMISSIONS,
-          'Organization context required — select an organization before accessing this resource',
+          ORGANIZATION_REQUIRED,
           undefined,
           traceId,
         );
@@ -851,6 +853,10 @@ export function withApi<
 
     } catch (error: any) {
       if (error instanceof AuthOrgBindingError) {
+        // A signed-in person who holds no usable organization is refused, not asked to sign in again.
+        if (error.code === 'MEMBERSHIP_REQUIRED' && options.canonicalRequestScope) {
+          return standardErrorResponse(ErrorCode.INSUFFICIENT_PERMISSIONS, ORGANIZATION_REQUIRED, undefined, traceId);
+        }
         return standardErrorResponse(ErrorCode.AUTH_REQUIRED, 'Authentication required', undefined, traceId);
       }
       // ── Known API errors ───────────────────────────────────────────────

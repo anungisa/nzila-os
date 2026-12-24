@@ -247,6 +247,14 @@ describe('opt-in canonical API authority', () => {
     expect(mocks.rls).not.toHaveBeenCalled()
   })
 
+  it('refuses, rather than asks for sign-in, when the signed-in person holds no usable organization', async () => {
+    const handler = vi.fn()
+    mocks.requestScope.mockRejectedValueOnce(new AuthOrgBindingError('MEMBERSHIP_REQUIRED'))
+    expect((await withApi({ canonicalRequestScope: true }, handler)(request())).status).toBe(403)
+    expect(handler).not.toHaveBeenCalled()
+    expect(mocks.rls).not.toHaveBeenCalled()
+  })
+
   it.each([{ auth: { required: false } }, { requireOrg: false }, { rlsOrgContext: false }])(
     'refuses request binding reuse without a bounded authenticated outer organization transaction: %j', options => {
       expect(() => withApi({ ...options, canonicalRequestScope: true }, async () => null)).toThrow('canonicalRequestScope requires')

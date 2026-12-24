@@ -5,33 +5,44 @@ import { AsyncLocalStorage } from 'node:async_hooks'
  *
  * One API request asks "who is this?" from its wrapper, its database context, its authorization kernel and its audit
  * trail. Each answer re-validated the same cookie in its own transaction: up to sixteen validations and several hundred
- * statements for one read. Inside an explicit request scope the first live answer is shared.
+ * statements for one read. Inside an explicit request scope the first live answer is shared between those readers.
  *
- * What stays live on every use, so a shared answer grants nothing by itself:
- *  - the organization binder re-reads the active user and membership before it issues a business token;
- *  - PostgreSQL re-reads the parent session on every statement that token runs.
+ * A shared answer identifies the caller; it is not authority to change anything:
+ *  - the organization binder re-reads the active user and membership, and PostgreSQL re-reads the parent session on every
+ *    business statement; a provider sign-in, which has no parent session, is resolved live by the binder;
+ *  - every helper that opens a principal's own auth transaction (tenant administration, lifecycle, MFA administration)
+ *    resolves live through withoutActorResolution, because PostgreSQL does not re-read the session for those writes.
  *
- * Bounds: only successful answers are kept, for at most ACTOR_RESOLUTION_TTL_MS, only until the scope's operation
- * settles, and never across a change to sessions or credentials made in the same request (forgetActorResolutions).
+ * Bounds: only successful answers are kept, all of them expire together at most ACTOR_RESOLUTION_TTL_MS after the first,
+ * none outlive the operation, and once a request changes sessions, credentials or authority it remembers nothing more.
  */
 export const ACTOR_RESOLUTION_TTL_MS = 5_000
 
 interface Scope {
   active: boolean
-  answers: Map<string, { value: Promise<unknown>; expiresAt: number }>
+  answers: Map<string, Promise<unknown>>
+  expiresAt: number
+  outer?: Scope
 }
 
 const scopes = new AsyncLocalStorage<Scope>()
 
+function close(scope: Scope | undefined): void {
+  for (let current = scope; current; current = current.outer) {
+    current.active = false
+    current.answers.clear()
+  }
+}
+
 export async function withActorResolution<T>(operation: () => Promise<T>): Promise<T> {
-  if (scopes.getStore()?.active) return operation()
-  const scope: Scope = { active: true, answers: new Map() }
+  // A nested handler belongs to the same request, including one that has stopped remembering.
+  if (scopes.getStore()) return operation()
+  const scope: Scope = { active: true, answers: new Map(), expiresAt: 0 }
   try {
     return await scopes.run(scope, operation)
   } finally {
     // Detached work must resolve its own actor.
-    scope.active = false
-    scope.answers.clear()
+    close(scope)
   }
 }
 
@@ -43,26 +54,33 @@ export function resolveActorOnce<T>(
 ): Promise<T> {
   const scope = scopes.getStore()
   if (!scope?.active) return resolve()
-  const known = scope.answers.get(key)
-  if (known && known.expiresAt > Date.now()) return known.value as Promise<T>
+  // One deadline for the whole scope: an answer built from another answer must not extend it.
+  if (Date.now() >= scope.expiresAt) {
+    scope.answers = new Map()
+    scope.expiresAt = Date.now() + ACTOR_RESOLUTION_TTL_MS
+  }
+  const { answers } = scope
+  const known = answers.get(key)
+  if (known) return known as Promise<T>
   const value = resolve()
-  const entry = { value: value as Promise<unknown>, expiresAt: Date.now() + ACTOR_RESOLUTION_TTL_MS }
-  scope.answers.set(key, entry)
+  answers.set(key, value)
   const forget = () => {
-    if (scope.answers.get(key) === entry) scope.answers.delete(key)
+    if (answers.get(key) === value) answers.delete(key)
   }
   // A refusal is never remembered: the next caller asks again.
   void value.then((answer) => { if (!keep(answer)) forget() }, forget)
   return value
 }
 
-/** Inside a principal's own transaction every question is answered (or refused) live, never from memory. */
+/** Everything inside is answered, or refused, live. A change made inside also ends the enclosing request's memory. */
 export function withoutActorResolution<T>(operation: () => Promise<T>): Promise<T> {
-  // The remembered answers stay reachable only so that a session change made here can clear them.
-  return scopes.run({ active: false, answers: scopes.getStore()?.answers ?? new Map() }, operation)
+  return scopes.run({ active: false, answers: new Map(), expiresAt: 0, outer: scopes.getStore() }, operation)
 }
 
-/** Call after any change to sessions, credentials or authority in this request. */
+/**
+ * Call on any change to sessions, credentials or authority. The request remembers nothing from here on, so a lookup that
+ * runs beside the change, before it commits, cannot put the old answer back.
+ */
 export function forgetActorResolutions(): void {
-  scopes.getStore()?.answers.clear()
+  close(scopes.getStore())
 }

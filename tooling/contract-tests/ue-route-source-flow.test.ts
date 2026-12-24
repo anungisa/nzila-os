@@ -83,6 +83,9 @@ describe('complete DB reference and executed-guard census',()=>{
    [delegation,'withActorResolution(async () => { return handleRequest(request, nextContext) })'],
    [delegation,'otherScope(() => handleRequest(request, nextContext))'],
    ['const handleRequest = async (','const unused = () => { const handleRequest = async () => null }; const handleRequest = async ('],
+   ['const handleRequest = async (','let handleRequest = async ('],
+   ['const executeRequest = async (','let executeRequest = async ('],
+   ['  return (\n    request: NextRequest,\n    nextContext','  return (\n    request: NextRequest,\n    handleRequest = unsafe, nextContext'],
    ["from '@nzila/platform-auth/actor-resolution'","from '@/lib/untrusted/actor-resolution'"],
    ["import { withActorResolution } from","const withActorResolution = null; import { withActorResolution } from"],
   ]

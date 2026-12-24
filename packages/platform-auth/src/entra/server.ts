@@ -151,8 +151,10 @@ export async function auth(): Promise<AuthSessionResult> {
     const { cookies, headers } = await import('next/headers')
     const cookieStore = await cookies()
     const headerStore = await headers()
-    // Every credential resolveAuth reads: a different one in the same request is a different question.
+    // Every credential resolveAuth reads: a different one in the same request is a different question. The raw header
+    // covers the provider's own (chunked) session cookies; the parsed values cover a cookie set during this request.
     credential = JSON.stringify([
+      headerStore.get('cookie') ?? null,
       headerStore.get(ACCEPTANCE_AUTH_HEADER) ?? null,
       cookieStore.get(ACCEPTANCE_AUTH_COOKIE)?.value ?? null,
       cookieStore.get(PG_SESSION_COOKIE)?.value ?? null,

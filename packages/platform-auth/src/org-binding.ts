@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { authOrganizationUsers, authUserSessions, authUsers } from '@nzila/db/schema'
 import { authDb, withAuthContext } from './auth-db'
+import { withoutActorResolution } from './actor-resolution'
 import { AUTH_BRIDGE_PROVIDER_NO_PARENT, AUTH_BRIDGE_PURPOSE } from '@nzila/db/auth-storage-authority'
 import { SESSION_COOKIE_NAME, validateSession, type SessionData } from './password/session'
 
@@ -48,7 +49,10 @@ export async function withAuthenticatedOrgBinding<T>(
   callback: (binding: AuthenticatedOrgBinding) => Promise<T>,
 ): Promise<T> {
   const { auth } = await import('./entra/server')
-  const actor = await auth()
+  let actor = await auth()
+  // A password session is re-read by PostgreSQL as the bridge's parent. A provider sign-in has no parent, so its binding
+  // is resolved live before a bridge is issued.
+  if (actor.userId && actor.identityProvider !== 'nzila-password') actor = await withoutActorResolution(auth)
   const userId = actor.userId
   if (!userId) throw new AuthOrgBindingError('UNAUTHENTICATED')
   if (options.expectedActorUserId && options.expectedActorUserId !== userId)

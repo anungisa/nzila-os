@@ -86,7 +86,7 @@ export async function withCanonicalOrganizationBinding<T>(
 ): Promise<T> {
   const established = currentCanonicalRequest(options)
   if (established) return callback(established.binding)
-  const choices = await getCanonicalOrganizationChoices()
+  const choices = await organizationChoices(true)
   const organizationId = options.organizationId?.toLowerCase() ?? choices.activeOrganizationId
   if (
     !organizationId ||
@@ -190,13 +190,20 @@ async function choicesInIdentityScope(userId: string) {
   }
 }
 
+/** Memberships and their roles, read live: callers use the role as authority. */
 export async function getCanonicalOrganizationChoices() {
+  return organizationChoices(false)
+}
+
+/** `candidateOnly`: the caller is the binder, which re-reads the chosen membership itself, so the request may share one read. */
+async function organizationChoices(candidateOnly: boolean) {
   const actor = await selectionActor()
-  // Choices only select a candidate; the binder re-reads the chosen membership live every time.
   const readChoices = () => withAuthContext({ phase: 'identity', userId: actor.userId }, () =>
     choicesInIdentityScope(actor.userId),
   )
-  const choices = await resolveActorOnce(`choices:${actor.userId}`, readChoices)
+  const choices = await (candidateOnly
+    ? resolveActorOnce(`choices:${actor.userId}`, readChoices, (read) => read.memberships.length > 0)
+    : readChoices())
   const requested =
     actor.authority === 'pg-session'
       ? actor.session.organizationId

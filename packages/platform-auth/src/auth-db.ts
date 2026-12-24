@@ -86,7 +86,8 @@ export async function withAuthenticatedAuthContext<T>(userId: string, callback: 
     return callback()
   }
   const { auth } = await import('./entra/server')
-  const actor = await auth()
+  // PostgreSQL does not re-read the session for this transaction, so the credential is resolved live here.
+  const actor = await withoutActorResolution(auth)
   if (!actor.userId || actor.userId !== userId) throw new Error('Authenticated auth identity required')
   return withAuthContext({ phase: 'identity', userId }, callback)
 }
@@ -99,7 +100,8 @@ export async function withTenantAuthContext<T>(
     return callback()
   if (current) throw new Error('Tenant auth context mismatch')
   const { auth } = await import('./entra/server')
-  const actor = await auth()
+  // PostgreSQL does not re-read the session for this transaction, so the credential is resolved live here.
+  const actor = await withoutActorResolution(auth)
   if (!actor.userId || actor.userId !== userId) throw new Error('Authenticated tenant actor required')
   // Share the lifecycle/revocation lock BEFORE reading live authority. Identity
   // already has self-only user SELECT; tenant-admin deliberately has no user
