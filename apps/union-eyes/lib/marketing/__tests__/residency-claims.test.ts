@@ -38,6 +38,20 @@ describe('customer-facing residency statements', () => {
       ABSOLUTE_CLAIMS.some((claim) => claim.test(line)) ? [`${path.relative(app, file)}:${index + 1} ${line.trim().slice(0, 120)}`] : []))
     expect(claims).toEqual([])
   })
+  it('state U.S. AI processing in every buyer, sales and investor document that describes residency', () => {
+    const repository = path.resolve(app, '../..')
+    const documents = [
+      'docs/categories/stakeholders/commercial/close-package/UNION_EYES_BUYER_DECK.md',
+      'docs/categories/stakeholders/gtm/ue-pilot-tiers.md',
+      'docs/union-eyes/pilot-evidence-pack/INVESTOR_TECHNICAL_DILIGENCE_SUMMARY.md',
+      'docs/union-eyes/pilot-evidence-pack/SECURITY_BUYER_PACK.md',
+    ]
+    for (const document of documents) {
+      const text = read(path.join(repository, document))
+      expect(text, document).toMatch(/process(es|ed)? (prompts )?in the United States/)
+      expect(text, document).not.toMatch(/(does|do|will) not leave Canada|never leaves Canada|no[- ]US[- ]processing|no US or EU residency/i)
+    }
+  })
   it('disclose U.S. AI processing in the language of each legal and trust surface', () => {
     for (const [locale, words] of Object.entries({ 'en-CA': 'in the United States', en: 'in the United States', 'fr-CA': 'aux États-Unis', fr: 'aux États-Unis', it: 'negli Stati Uniti', pt: 'nos Estados Unidos' })) {
       expect(read(path.join(app, `messages/${locale}.json`)), locale).toContain(words)

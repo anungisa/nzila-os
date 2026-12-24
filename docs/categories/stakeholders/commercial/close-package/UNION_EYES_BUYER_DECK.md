@@ -113,7 +113,7 @@
 
 **Bullets:**
 
-- Microsoft Azure Canada Central — member data does not leave Canada
+- Data hosted and stored in Microsoft Azure Canada Central. AI features, where enabled, process prompts in the United States (Azure OpenAI)
 - Encryption: TLS 1.2+ / AES-256
 - Identity: password (Argon2id) + magic-link + Microsoft Entra SSO
 - MFA: TOTP self-enrol, role-enforceable; account lockout + risk step-up

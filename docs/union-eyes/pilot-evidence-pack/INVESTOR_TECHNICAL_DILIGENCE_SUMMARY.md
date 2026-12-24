@@ -90,7 +90,7 @@ Series A scaling.
 | Org isolation | withRLSContext fail-closed; 238 RLS policies; 0 bypass violations |
 | Auth | Next-Auth + Argon2id password hashing; JWT with org-scoped claims |
 | Transit encryption | TLS 1.3 (Azure-enforced) |
-| Data residency | Azure Canada Central; contractual no-US-processing |
+| Data residency | Hosting and storage in Azure Canada Central. AI inference, where enabled, uses Azure OpenAI in `eastus` / `eastus2`, so prompts are processed in the United States |
 | AI boundary | Code-enforced; no LLM sees member PII; contractual no-training clause |
 | Audit trail | Schema committed; hash-chain design in place |
 | Secret management | Azure Key Vault (prod); separate from staging |

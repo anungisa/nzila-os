@@ -18,7 +18,7 @@ Union Eyes is a **Canadian-data-residency, privacy-by-design, org-isolated** Saa
 - DB access is **zero-tolerance** — no raw db imports in the guarded surface
 - TypeScript is **strict** — `noImplicitAny: true`, 0 typecheck errors
 - Prod/staging are **separate** — blast-radius gate hard-blocks cross-contamination
-- All data is in **Azure Canada Central** — no US or EU residency
+- All data is hosted and stored in **Azure Canada Central**. AI inference, where enabled, uses Azure OpenAI in `eastus` / `eastus2`, so prompts are processed in the United States (section 3)
 
 ---
 

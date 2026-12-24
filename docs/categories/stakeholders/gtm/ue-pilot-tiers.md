@@ -199,7 +199,7 @@ No. Union Eyes is fully managed by Nzila on Azure Canada Central. No IT infrastr
 Yes. Option A and Option B are explicitly designed to run alongside existing operations with zero disruption to your current workflow.
 
 **What is the data residency model?**
-All data is hosted in Azure Canada Central. Data does not leave Canada.
+All data is hosted and stored in Azure Canada Central. AI features, where enabled, use Azure OpenAI, which processes prompts in the United States.
 
 **What is the minimum org size?**
 Option A is available for any org size. Option B requires at least 5 active users and a minimum active grievance workload to produce meaningful KPIs.
