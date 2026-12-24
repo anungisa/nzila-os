@@ -24,6 +24,8 @@ from auth_core.member_lifecycle_models import (
 MODELS=[MemberLifecycleEvents,MemberTransferEvents,MemberIdentityReviewEvents]
 ROOT=Path(__file__).resolve().parents[5]
 SQL=(ROOT/'apps/union-eyes/db/migrations-platform/0108_member_lifecycle_facts.sql').read_text()
+# The one later forward correction of these checks: it widens the facet domain in place.
+CORRECTION=(ROOT/'apps/union-eyes/db/migrations-platform/0122_member_category_fact.sql').read_text()
 
 def checks(block):
     result={}
@@ -74,7 +76,10 @@ class MemberLifecycleModelSourceTests(unittest.TestCase):
         self.assertEqual(MemberIdentityReviewEvents._meta.get_field('candidate_member_ids').db_type(connection),'uuid[]')
 
     def test_exact23_checks_from_independent_immutable_sql(self):
-        expected=checks(SQL)
+        expected=checks(SQL);corrected=checks(CORRECTION)
+        self.assertEqual(set(corrected)-set(expected),set());self.assertTrue(corrected)
+        self.assertEqual(set(corrected),set(re.findall(r'DROP CONSTRAINT (\w+)',CORRECTION)))
+        expected.update(corrected)
         actual={c.name:c.condition.sql for model in MODELS for c in model._meta.constraints}
         normalize=lambda s:re.sub(r'\s+',' ',s).strip()
         self.assertEqual(len(actual),23)

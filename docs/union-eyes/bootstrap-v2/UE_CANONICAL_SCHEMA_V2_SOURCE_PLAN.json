@@ -284980,7 +284980,7 @@
     "apps/union-eyes/backend/auth_core/tests/test_external_packet_models.py": "bb0220fa221ae55226434796c954558071349d12103fa8bac7282bf60841a3b7",
     "apps/union-eyes/backend/auth_core/tests/test_health_contract.py": "ab4ec51f6528899359d6e3eabdc484fa25a390c9d61581b9ee3935fb1c9dab20",
     "apps/union-eyes/backend/auth_core/tests/test_member_history_integrity.py": "7465ba898ba67d64b7e7275c7398c57b29ea10eae96eddc98f4c2234c700f048",
-    "apps/union-eyes/backend/auth_core/tests/test_member_lifecycle_models.py": "9f31fd0788cf967b0d5aaf2086a90f7374545027b6556805c27945e5acd64734",
+    "apps/union-eyes/backend/auth_core/tests/test_member_lifecycle_models.py": "1ec275ade68fe59b19a6bf515ac8dcdd24257be0231ec872bea9625405a6bcc0",
     "apps/union-eyes/backend/auth_core/tests/test_models.py": "cec53b1da811e7ecfdf676032fa9c69120b7566f0faa65f22e6fc7a0be166dc4",
     "apps/union-eyes/backend/auth_core/tests_auth_webhooks.py": "489f7ef3bdd816409c7375349498570c4b1039fc81807ec16d27d68979886d59",
     "apps/union-eyes/backend/auth_core/tests_org_binding.py": "156658f021d94fd53259cad7bcec16153f7e93380fb0e76a5f4059c7596458b8",
