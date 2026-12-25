@@ -10,7 +10,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSy
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { deriveRuntimeCredentials } from './lib/ue-runtime-canonical-auth.mjs'
-import { enterpriseQualificationAdmission, ENTERPRISE_QUALIFICATION_PROFILES, verifyEnterpriseProfileReceipt } from './lib/ue-enterprise-load-contract.mjs'
+import { DEPLOYED_DATABASE, enterpriseQualificationAdmission, ENTERPRISE_QUALIFICATION_PROFILES, verifyEnterpriseProfileReceipt } from './lib/ue-enterprise-load-contract.mjs'
 
 const self = fileURLToPath(import.meta.url), root = fileURLToPath(new URL('../../', import.meta.url)), app = path.join(root, 'apps/union-eyes')
 const output = path.join(root, 'artifacts/ue-enterprise-load'), stateRoot = path.join(root, '.ue-runtime')
@@ -20,7 +20,7 @@ const run = (binary, args, options = {}) => execFileSync(binary, args, { cwd: ro
 const git = (...args) => run('git', ['--no-optional-locks', ...args])
 const baseEnv = () => ({ ...process.env, TSX_TSCONFIG_PATH: path.join(app, 'tsconfig.json') })
 const argsFor = (profile, index, command) => [path.join(root, 'tooling/scripts/ue-runtime-up.mjs'), command, '--canonical-current', '--fresh',
-  '--postgres-version', '16', '--runtime-id', profile.id, '--port-db', String(55550 + index), '--port-app', String(3020 + index), '--prod', '--redis', '--port-redis', String(56550 + index)]
+  '--postgres-version', '16', '--runtime-id', profile.id, '--port-db', String(55550 + index), '--port-app', String(3020 + index), '--prod', '--redis', '--port-redis', String(56550 + index), '--postgres-cpus', String(DEPLOYED_DATABASE.cpus), '--postgres-max-connections', String(DEPLOYED_DATABASE.maxConnections)]
 const write = (file, value) => writeFileSync(file, JSON.stringify(value, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
 async function launch(binary, args, env, timeoutMs, detached = false) {
   const child = spawn(binary, args, { cwd: root, env, detached, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -86,21 +86,22 @@ async function stopRecordedNext(state, candidate, launcherPid) {
   if (!existsSync(file)) return waitFor(() => assertEmptyProcessGroup(launcherPid), 5000)
   const stat = lstatSync(file); assert.ok(stat.isFile() && !stat.isSymbolicLink() && !(stat.mode & 0o077)); assert.equal(stat.uid, process.getuid())
   assert.equal(realpathSync(file), file)
-  const record = JSON.parse(readFileSync(file)); assert.equal(record.candidate, candidate); assert.equal(record.launcherPid, launcherPid)
-  assert.equal(record.executable, realpathSync(process.execPath)); assert.ok(Number.isInteger(record.pid) && record.pid > 1)
-  const alive = () => {
-    try { const actual = processIdentity(record.pid); assert.equal(actual.startTicks, record.startTicks); assert.equal(actual.pgrp, launcherPid)
-      assert.equal(realpathSync('/proc/' + record.pid + '/exe'), record.executable); assert.equal(realpathSync('/proc/' + record.pid + '/cwd'), realpathSync(app))
-      const command = readFileSync('/proc/' + record.pid + '/cmdline').toString().split('\0').filter(Boolean)
-      assert.ok(command.length === 1 && /^next-server \(v[0-9.]+\)$/.test(command[0]) ||
-        JSON.stringify(command) === JSON.stringify([process.execPath, require.resolve('next/dist/bin/next'), 'start', '--hostname', '127.0.0.1', '--port', String(record.port)]))
+  const record = JSON.parse(readFileSync(file)); assert.ok(Array.isArray(record.processes) && record.processes.length); assert.equal(record.candidate, candidate); assert.equal(record.launcherPid, launcherPid)
+  assert.equal(record.executable, realpathSync(process.execPath)); for (const item of record.processes) assert.ok(Number.isInteger(item.pid) && item.pid > 1)
+  const alive = item => {
+    try { const actual = processIdentity(item.pid); assert.equal(actual.startTicks, item.startTicks); assert.equal(actual.pgrp, launcherPid)
+      assert.equal(realpathSync('/proc/' + item.pid + '/exe'), record.executable); assert.equal(realpathSync('/proc/' + item.pid + '/cwd'), realpathSync(app))
+      const command = readFileSync('/proc/' + item.pid + '/cmdline').toString().split('\0').filter(Boolean)
+      if (item.kind === 'ingress') assert.deepEqual(command.slice(0, 3), [process.execPath, path.join(root, 'tooling/scripts/lib/ue-load-ingress.mjs'), String(item.port)])
+      else assert.ok(command.length === 1 && /^next-server \(v[0-9.]+\)$/.test(command[0]) ||
+        JSON.stringify(command) === JSON.stringify([process.execPath, require.resolve('next/dist/bin/next'), 'start', '--hostname', '127.0.0.1', '--port', String(item.port)]))
       return true
     } catch (error) { if (error.code === 'ENOENT' || error.code === 'ESRCH') return false; throw error }
   }
-  if (!alive()) return waitFor(() => assertEmptyProcessGroup(launcherPid), 5000)
-  process.kill(record.pid, 'SIGTERM')
-  try { await waitFor(() => { assert.equal(alive(), false) }, 10000) }
-  catch { if (alive()) process.kill(record.pid, 'SIGKILL'); await waitFor(() => { assert.equal(alive(), false) }, 5000) }
+  const living = () => record.processes.filter(alive)
+  for (const item of living()) process.kill(item.pid, 'SIGTERM')
+  try { await waitFor(() => { assert.equal(living().length, 0) }, 10000) }
+  catch { for (const item of living()) process.kill(item.pid, 'SIGKILL'); await waitFor(() => { assert.equal(living().length, 0) }, 5000) }
   await waitFor(() => assertEmptyProcessGroup(launcherPid), 5000)
 }
 async function waitFor(operation, timeoutMs) {
@@ -133,7 +134,8 @@ export async function runEnterpriseQualification() {
         '--out', path.join(output, profile.id + '.template-' + side + '.json')], { env: { ...baseEnv(), UE_NATIVE_TEMPLATE_URL: template.toString() }, timeout: 180000 })
       capture('before')
       const config = path.join(state, 'enterprise-profile-context.json')
-      write(config, { candidate, profile: profile.id, templateUrl: template.toString(), environment, output: path.join(output, profile.id) })
+      const databaseCpus = Number(run('docker', ['inspect', '--format', '{{.HostConfig.NanoCpus}}', 'ue-runtime-pg-' + profile.id])) / 1e9
+      write(config, { candidate, profile: profile.id, templateUrl: template.toString(), environment, databaseCpus, output: path.join(output, profile.id) })
       workload = await launch(process.execPath, ['--import', 'tsx', path.join(app, 'scripts/bootstrap-v2/enterprise-load-qualification.ts'), config], baseEnv(), 65 * 60000, true)
       let failed = false
       try { await workload.completion } catch { failed = true }

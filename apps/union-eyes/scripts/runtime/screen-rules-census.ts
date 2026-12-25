@@ -17,7 +17,7 @@ import { readPalette } from '../lib/frontend-census/text-contrast'
 import { servedScreens } from '../lib/frontend-census/served-files'
 import { APP_ROOT } from './frontend-api-census'
 
-export const KINDS: readonly ScreenRuleKind[] = ['UNNAMED_BUTTON', 'UNNAMED_INPUT', 'HIDDEN_FILE_INPUT', 'CLICK_ONLY', 'RAW_FAILURE_TEXT', 'RAW_CODE', 'EXACT_LOCALE', 'ENGLISH_LITERAL', 'LOW_CONTRAST', 'NESTED_CONTROL', 'SCROLL_NO_FOCUS']
+export const KINDS: readonly ScreenRuleKind[] = ['UNNAMED_BUTTON', 'UNNAMED_INPUT', 'HIDDEN_FILE_INPUT', 'CLICK_ONLY', 'RAW_FAILURE_TEXT', 'RAW_CODE', 'EXACT_LOCALE', 'ENGLISH_LITERAL', 'LOW_CONTRAST', 'NESTED_CONTROL', 'SCROLL_NO_FOCUS', 'BLOCK_IN_PARAGRAPH']
 
 /** A site that is right as written, with why. Matched by file, kind and the start of the finding's text. */
 export const ACCEPTED: ReadonlyArray<{ file: string; kind: ScreenRuleKind; text: string; reason: string }> = [

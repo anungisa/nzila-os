@@ -58,7 +58,7 @@ describe('POST /api/payments/checkout/create', () => {
 
     expect(options.auth).toEqual({ required: true });
     expect(options.rateLimit).toEqual({ limit: 5, window: 60 });
-    expect(options.rlsOrgContext).toBeUndefined();
+    expect(options.rlsOrgContext).toBe(false);
   });
 
   it('answers with the envelope the dues pay page reads, for the signed-in caller in their organization', async () => {

@@ -8,6 +8,17 @@ import {C01_ROOT,hash,qualifiedPhase,readPrivateQualifiedRun,requirePrivateC01Re
 import {frozenDemoAttachmentContract,frozenDemoBrowserObservationContract} from '../../../../tooling/scripts/lib/ue-frozen-demo-evidence.mjs'
 const statuses=new Set(['passed','failed','timedOut','skipped','interrupted']),number=value=>Number.isFinite(value)&&value>=0?value:0
 const withheld={message:'PRIVATE_QUALIFIED_DIAGNOSTICS_WITHHELD'}
+export const OWN_FRAME=/^e2e\/[A-Za-z0-9._/-]+\.(?:ts|mjs):[1-9]\d{0,5}$/
+/** A failing gate must be locatable: up to four frames of this application's own test source (file and line), and whether time ran out.
+ * Nothing of the error's text, values, addresses or other paths. */
+export function failureLocation(errors){
+ const root=path.join(C01_ROOT,'apps/union-eyes')+path.sep,at=[]
+ for(const line of String(errors?.[0]?.stack??'').split('\n')){
+  const frame=/^\s+at (?:.*\()?(\/[^()\s]+):(\d+):\d+\)?$/.exec(line);if(!frame||!frame[1].startsWith(root))continue
+  const own=frame[1].slice(root.length)+':'+frame[2];if(OWN_FRAME.test(own)&&!at.includes(own)&&at.length<4)at.push(own)
+ }
+ return{at,timedOut:(errors??[]).some(error=>/\bTimeout\b.*\bexceeded\b|\btimed out\b/i.test(String(error?.message??'')))}
+}
 /** A skip counts only where the phase allows it, off desktop, and beside the same assertion passed on desktop. */
 export function qualifiedEntriesPassed(entries,phase){
  const once=e=>e.results.length===1&&e.results[0].retry===0&&e.repeatEachIndex===0
@@ -56,7 +67,7 @@ export default class QualifiedPrivateReporter{
   // test.skip() inside a running test is known only now; at collection every such test still expects to pass.
   if(status==='skipped'&&test.expectedStatus==='skipped')entry.expectedStatus='skipped'
   entry.results.push({status,duration:number(result.duration),workerIndex:number(result.workerIndex),parallelIndex:number(result.parallelIndex),retry:number(result.retry),
-   errors:status==='passed'?[]:[withheld],attachments:[],stdout:[],stderr:[]})
+   errors:status==='passed'?[]:[{...withheld,...failureLocation(result.errors)}],attachments:[],stdout:[],stderr:[]})
   entry.outcome=['expected','unexpected','flaky','skipped'].includes(test.outcome())?test.outcome():'unexpected'
   if(this.run.phaseId==='message-class-c01')for(const attachment of result.attachments??[]){
    try{assert.equal(attachment.name,'qualified-invitation-redacted.json');assert.equal(attachment.contentType,'application/json')

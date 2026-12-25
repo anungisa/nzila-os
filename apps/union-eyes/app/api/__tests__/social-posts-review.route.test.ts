@@ -82,7 +82,8 @@ describe('social-media/posts/review — a second officer decides', () => {
     const config = declared.find((entry) => entry.openapi?.summary === 'Approve or reject a drafted social media post');
 
     expect(config?.auth).toEqual({ minRole: 'officer' });
-    expect(config?.rlsOrgContext).toBeUndefined();
+    // Undefined is not "none": the canonical wrapper then opens one transaction for the whole handler.
+    expect(config?.rlsOrgContext).toBe(false);
     expect(config?.registry).toMatchObject({ audience: 'officer', evidenceRequired: true, orgScoping: 'caller-org' });
   });
 

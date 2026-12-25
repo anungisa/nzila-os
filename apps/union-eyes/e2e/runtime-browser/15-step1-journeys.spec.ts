@@ -345,10 +345,12 @@ test('a member starts a conversation; the inbox shows it and another organizatio
 
 test('documents: the member library is named in both languages, and an unknown document is not found', async ({ page }, testInfo) => {
   await loginRuntimePage(page, U.memberPrimary.userId, PRIMARY)
+  // The desktop side navigation has a link of the same name, so the library's own navigation is read.
+  const library = page.getByTestId('document-portal-nav')
   await page.goto('/en-CA/dashboard/documents')
-  await expect(page.getByRole('link', { name: 'My documents' })).toBeVisible()
+  await expect(library.getByRole('link', { name: 'My documents' })).toBeVisible()
   await page.goto('/fr-CA/dashboard/documents')
-  await expect(page.getByRole('link', { name: 'Mes documents' })).toBeVisible()
+  await expect(library.getByRole('link', { name: 'Mes documents' })).toBeVisible()
   const missing = await page.context().request.get('/api/documents/repository/11111111-1111-4111-8111-111111111199')
   expect(missing.status()).toBe(404)
   EVIDENCE.push({ journey: 'document-library', project: testInfo.project.name, missingStatus: missing.status() })

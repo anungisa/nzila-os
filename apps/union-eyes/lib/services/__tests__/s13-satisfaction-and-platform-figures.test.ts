@@ -38,7 +38,7 @@ describe('Gate 0 batch B69: satisfaction figures, platform statistics and the in
     const index = src('lib/ai/durable-ingest-index.ts')
     expect(index).toMatch(/withRLSContext\(\{ organizationId \}[\s\S]*insert\(knowledgeBase\)[\s\S]*persistAtomicAudit\(tx,/)
     expect(index).toContain("isPublic: false")
-    expect(index).toContain("status: 'stored_without_embedding'")
+    expect(index).toContain("status: vectors ? 'indexed' : 'stored_without_embedding'")
   })
 
   it('never writes a bare parent id: the item route refuses any parent change (409) until a governed reparent workflow exists (#1116)', () => {

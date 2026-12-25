@@ -127,6 +127,7 @@ export const POST = withOrganizationAuth(async (request, context) => {
           resource: "grievances",
           action: "create_official_case",
           details: { reason: "Member attempted to create official case" },
+          outcome: "failure",
         });
         return standardErrorResponse(
           ErrorCode.FORBIDDEN,

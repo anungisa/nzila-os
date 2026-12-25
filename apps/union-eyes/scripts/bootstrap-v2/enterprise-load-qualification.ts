@@ -21,13 +21,14 @@ import { ENTERPRISE_LOAD_PROFILES } from './enterprise-load-profiles'
 import { assertCurrentSourceCommitments, type V2Plan } from './source'
 import { assertCanonicalCurrentWitness, issueCanonicalFreshCurrentWitness } from '../../../../tooling/scripts/lib/union-eyes-current-admission-source'
 import { measureNextBuild, prepareQualifiedServedBuild } from '../../../../tooling/scripts/lib/ue-served-runtime-admission.mjs'
-import { enterpriseQualificationAdmission, ENTERPRISE_QUALIFICATION_PROFILES, ENTERPRISE_QUALIFICATION_SCHEMA,
+import { DEPLOYED_DATABASE, enterpriseQualificationAdmission, ENTERPRISE_QUALIFICATION_PROFILES, ENTERPRISE_QUALIFICATION_SCHEMA,
   verifyEnterpriseProfileReceipt } from '../../../../tooling/scripts/lib/ue-enterprise-load-contract.mjs'
 
 const app = path.resolve(fileURLToPath(new URL('../../', import.meta.url))), root = path.resolve(app, '../..')
 const require = createRequire(import.meta.url), hash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex')
 const git = (...args: string[]) => execFileSync('git', ['--no-optional-locks', ...args], { cwd: root, encoding: 'utf8', timeout: 30000 }).trim()
-interface QualificationContext { candidate: string; profile: string; templateUrl: string; environment: NodeJS.ProcessEnv; output: string }
+interface QualificationContext { candidate: string; profile: string; templateUrl: string; environment: NodeJS.ProcessEnv; output: string; databaseCpus: number }
+const PRODUCTION_BUDGET = path.join(root, 'infrastructure/bicep/ue-v2/production-connection-budget.json'), INGRESS = path.join(root, 'tooling/scripts/lib/ue-load-ingress.mjs')
 async function waitFor<T>(operation: () => Promise<T>, timeout: number): Promise<T> {
   const end = Date.now() + timeout
   for (;;) { try { return await operation() } catch (error) { if (Date.now() >= end) throw error }; await new Promise(resolve => setTimeout(resolve, 250)) }
@@ -102,16 +103,23 @@ export async function qualifyEnterpriseProfile(file: string) {
   }
   for (const key of ['AUTH_SECRET', 'AUTH_MFA_ENCRYPTION_KEY', 'VOTING_SECRET', 'NAR_SIGNING_SECRET', 'EVIDENCE_SEAL_KEY', 'IDENTITY_HEADER']) if (config.environment[key]) credentials.add(config.environment[key]!)
   const confidentialMarkers = { caseDescription: 'ue-owned-case-description-' + randomUUID(), caseNote: 'ue-owned-case-note-' + randomUUID() }
-  const raw: { channel: 'stdout' | 'stderr'; bytes: Buffer }[] = []; let rawBytes = 0, overflow = false, closed = false
-  let child: ReturnType<typeof spawn> | undefined, completion: Promise<void> | undefined
+  const raw: { channel: 'stdout' | 'stderr'; bytes: Buffer }[] = []; let rawBytes = 0, overflow = false, stopping = false
+  const closed = new Set<ReturnType<typeof spawn>>(), allClosed = () => children.every(item => closed.has(item))
+  const children: ReturnType<typeof spawn>[] = [], completions: Promise<void>[] = [], instancePids: number[] = []
   let disposed = false
   const receipt: Record<string, unknown> = { schema: ENTERPRISE_QUALIFICATION_SCHEMA, candidate, profile: definition, launcherPid: process.pid,
     acceptanceClaim: false, sloApproval: 'UNVERIFIED_PROPOSED_THRESHOLDS_UNCHANGED', measurementCompleted: false, cloneDisposed: false,
     programmeSourceSha256: hash(readFileSync(fileURLToPath(import.meta.url))), profileSourceSha256: hash(readFileSync(path.join(app, 'scripts/bootstrap-v2/enterprise-load-profiles.ts'))),
     planFileSha256: hash(planBytes), sourcePlanDigest: hash(JSON.stringify(plan)), limitations: ['Known actual fixture credentials, issued response cookies and two synthetic request markers only; no exhaustive provider/residency log assertion.', 'Targets remain proposed; this programme cannot approve an SLO or accept Step 2.'] }
+  const poolCaps = (JSON.parse(readFileSync(PRODUCTION_BUDGET, 'utf8')) as { poolCaps: Record<string, number> }).poolCaps
+  receipt.poolCaps = poolCaps
   receipt.runtimeMutableBuildPaths = ['cache/**', 'diagnostics/**', 'trace']
   let failure: unknown
   try {
+    const operator = new pg.Client({ connectionString: clone.operatorUrl }); await operator.connect()
+    try { receipt.database = { cpus: config.databaseCpus, maxConnections: Number((await operator.query('SHOW max_connections')).rows[0].max_connections) } }
+    finally { await operator.end() }
+    assert.deepEqual(receipt.database, DEPLOYED_DATABASE)
     receipt.dataset = await provision(clone, 'ue-sec08-national-v1')
     const prepared = await prepareQualifiedServedBuild({ stateDirectory: state, sourceSha: candidate, engineeringDirectory: path.join(root, 'artifacts/ue-v2-next-ci'), operatorUrl: clone.operatorUrl })
     receipt.sourceSnapshotDigest = prepared.runtimeArtifact.sourceSnapshotDigest; receipt.buildArtifactDigest = prepared.runtimeArtifact.buildArtifactDigest
@@ -119,31 +127,49 @@ export async function qualifyEnterpriseProfile(file: string) {
     const environment: NodeJS.ProcessEnv = { ...config.environment, DATABASE_URL: clone.runtimeUrl, SYSTEM_DATABASE_URL: clone.systemUrl,
       AUTH_DATABASE_URL: clone.authUrl, AUTH_SYSTEM_DATABASE_URL: clone.authSystemUrl, UE_DECISION_PROOF_RECOVERY_ENABLED: 'false',
       GITHUB_SHA: candidate, VERCEL_GIT_COMMIT_SHA: candidate, ARTIFACT_ID: 'ue-next-' + prepared.runtimeArtifact.buildArtifactDigest,
-      RELEASE_ID: 'ue-owned-' + prepared.runtimeArtifact.executionId }
+      RELEASE_ID: 'ue-owned-' + prepared.runtimeArtifact.executionId,
+      // As deployed: production's own connection budget, and one trusted ingress in front of the instances.
+      ...Object.fromEntries(Object.entries(poolCaps).map(([name, value]) => [name, String(value)])), TRUSTED_PROXY_HOPS: '1' }
     for (const dotenv of ['.env', '.env.local', '.env.production', '.env.production.local']) assert.ok(!existsSync(path.join(app, dotenv)))
     const home = path.join(state, 'enterprise-child-home'); mkdirSync(home, { mode: 0o700 })
     const origin = environment.NEXT_PUBLIC_APP_URL!, url = new URL(origin), port = Number(url.port)
     assert.equal(origin, 'http://127.0.0.1:' + (3020 + ENTERPRISE_QUALIFICATION_PROFILES.indexOf(definition)))
-    child = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'start', '--hostname', '127.0.0.1', '--port', String(port)],
-      { cwd: app, env: { PATH: process.env.PATH, ...environment, HOME: home, XDG_CONFIG_HOME: home }, stdio: ['ignore', 'pipe', 'pipe'] })
-    const ownedChild = child
-    completion = new Promise<void>(resolve => { ownedChild.once('error', error => { failure ??= error }); ownedChild.once('close', () => { closed = true; resolve() }) })
-    for (const channel of ['stdout', 'stderr'] as const) ownedChild[channel]!.on('data', (bytes: Buffer) => {
-      rawBytes += bytes.length
-      if (rawBytes <= 64 * 1024 * 1024) raw.push({ channel, bytes: Buffer.from(bytes) })
-      else { overflow = true; ownedChild.kill('SIGTERM') }
-    })
-    assert.ok(ownedChild.pid)
-    const launchStat = readFileSync('/proc/' + ownedChild.pid + '/stat', 'utf8')
-    const launchFields = launchStat.slice(launchStat.lastIndexOf(')') + 2).trim().split(/\s+/)
-    assert.equal(Number(launchFields[1]), process.pid); assert.equal(Number(launchFields[2]), process.pid)
-    writeFileSync(path.join(state, 'enterprise-next-process.json'), JSON.stringify({ candidate, pid: ownedChild.pid, launcherPid: process.pid,
-      startTicks: launchFields[19], executable: realpathSync(process.execPath), port }), { flag: 'wx', mode: 0o600 })
-    await waitFor(async () => { assert.equal(ownedChild.exitCode, null); const response = await fetch(new URL('/api/ready', origin), { signal: AbortSignal.timeout(10000) });
-      const body = await response.json(); assert.ok(response.ok && body.checks?.fieldEncryption === 'ok') }, 480000)
-    const version = async () => { const response = await fetch(new URL('/api/version', origin), { signal: AbortSignal.timeout(10000) }); assert.ok(response.ok);
+    const instancePorts = Array.from({ length: definition.instances }, (_, index) => port + 100 * (index + 1))
+    const own = (item: ReturnType<typeof spawn>) => {
+      children.push(item)
+      completions.push(new Promise<void>(resolve => {
+        item.once('error', error => { failure ??= error })
+        item.once('close', () => { closed.add(item); if (!stopping) failure ??= Error('OWNED_SERVING_PROCESS_ENDED_EARLY'); resolve() })
+      }))
+      assert.ok(item.pid)
+      const stat = readFileSync('/proc/' + item.pid + '/stat', 'utf8'), fields = stat.slice(stat.lastIndexOf(')') + 2).trim().split(/\s+/)
+      assert.equal(Number(fields[1]), process.pid); assert.equal(Number(fields[2]), process.pid)
+      return { pid: item.pid, startTicks: fields[19] }
+    }
+    const recorded: { kind: 'instance' | 'ingress'; pid: number; startTicks: string; port: number }[] = []
+    for (const instancePort of instancePorts) {
+      const instance = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'start', '--hostname', '127.0.0.1', '--port', String(instancePort)],
+        { cwd: app, env: { PATH: process.env.PATH, ...environment, HOME: home, XDG_CONFIG_HOME: home }, stdio: ['ignore', 'pipe', 'pipe'] })
+      for (const channel of ['stdout', 'stderr'] as const) instance[channel].on('data', (bytes: Buffer) => {
+        rawBytes += bytes.length
+        if (rawBytes <= 64 * 1024 * 1024) raw.push({ channel, bytes: Buffer.from(bytes) })
+        else { overflow = true; for (const item of children) item.kill('SIGTERM') }
+      })
+      const identity = own(instance); instancePids.push(identity.pid); recorded.push({ kind: 'instance', port: instancePort, ...identity })
+    }
+    const ingress = spawn(process.execPath, [INGRESS, String(port), instancePorts.join(',')], { cwd: app, env: { PATH: process.env.PATH, HOME: home, NODE_ENV: 'production' }, stdio: 'ignore' })
+    recorded.push({ kind: 'ingress', port, ...own(ingress) })
+    writeFileSync(path.join(state, 'enterprise-next-process.json'), JSON.stringify({ candidate, launcherPid: process.pid,
+      executable: realpathSync(process.execPath), processes: recorded }), { flag: 'wx', mode: 0o600 })
+    const version = async (at: string) => { const response = await fetch(new URL('/api/version', at), { signal: AbortSignal.timeout(10000) }); assert.ok(response.ok);
       const body = await response.json(); assert.equal(body.gitSha, candidate); assert.equal(body.artifactId, 'ue-next-' + prepared.runtimeArtifact.buildArtifactDigest); return body }
-    await version()
+    const serving = [...instancePorts.map(instancePort => 'http://127.0.0.1:' + instancePort), origin]
+    for (const at of serving) {
+      await waitFor(async () => { assert.equal(closed.size, 0); const response = await fetch(new URL('/api/ready', at), { signal: AbortSignal.timeout(10000) });
+        const body = await response.json(); assert.ok(response.ok && body.checks?.fieldEncryption === 'ok') }, 480000)
+      await version(at)
+    }
+    const observeProcesses = () => instancePorts.map((instancePort, index) => actualProcess(instancePids[index], instancePort))
     const observeNative = async () => {
       const client = new pg.Client({ connectionString: clone.operatorUrl }); await client.connect()
       try { await client.query('BEGIN'); const witness = await issueCanonicalFreshCurrentWitness(plan, client, 'OWNED_NATIVE_QA'); assertCanonicalCurrentWitness(witness, plan)
@@ -153,8 +179,10 @@ export async function qualifyEnterpriseProfile(file: string) {
         await client.query('COMMIT'); return observation
       } catch (error) { await client.query('ROLLBACK'); throw error } finally { await client.end() }
     }
-    const before = { native: await observeNative(), process: actualProcess(ownedChild.pid!, port) }
-    const context: Context = { origin, nextPid: ownedChild.pid!, ownedCloneUrl: clone.operatorUrl, runtimeUrl: clone.runtimeUrl, authUrl: clone.authUrl,
+    const before = { native: await observeNative(), processes: observeProcesses() }
+    // Only Linux answers on all of 127.0.0.0/8; this programme is admitted on Linux only.
+    const clientAddresses = definition.clientAddresses > 1 ? Array.from({ length: definition.clientAddresses }, (_, index) => '127.0.1.' + (index + 1)) : undefined
+    const context: Context = { origin, nextPids: instancePids, clientAddresses, ownedCloneUrl: clone.operatorUrl, runtimeUrl: clone.runtimeUrl, authUrl: clone.authUrl,
       confirmDatabase: new URL(clone.operatorUrl).pathname.slice(1), seed: 'ue-sec08-national-v1', profile: selected.id,
       mfaEncryptionKey: environment.AUTH_MFA_ENCRYPTION_KEY!, confidentialMarkers,
       sourceProvenance: { candidateSha: candidate, sourceSnapshotDigest: prepared.runtimeArtifact.sourceSnapshotDigest, sourcePlanDigest: hash(JSON.stringify(plan)) } }
@@ -168,26 +196,27 @@ export async function qualifyEnterpriseProfile(file: string) {
     })
     const measurementBytes = readFileSync(reportFile), measured = JSON.parse(measurementBytes.toString())
     for (const secret of [...credentials, ...Object.values(confidentialMarkers)]) assert.ok(!measurementBytes.includes(Buffer.from(secret)), 'PRIVATE_VALUE_IN_MEASURED_EVIDENCE')
-    await version()
-    receipt.native = { before: before.native, after: await observeNative() }; receipt.process = { before: before.process, after: actualProcess(ownedChild.pid!, port) }
+    for (const at of serving) await version(at)
+    receipt.native = { before: before.native, after: await observeNative() }; receipt.processes = { before: before.processes, after: observeProcesses() }
     receipt.buildAfter = measureNextBuild(path.join(app, '.next'))
     Object.assign(receipt, { measurementCompleted: true, reportSha256: hash(measurementBytes), actualSeconds: measured.actualSeconds,
       canonicalPrincipals: measured.canonicalPrincipals, maxObservedActiveUsers: measured.maxObservedActiveUsers,
       engineeringTargetsMet: result.status === 'MEASURED_ENGINEERING_TARGETS_MET' && measured.assessment.passed === true })
   } catch (error) { failure = error }
   finally {
-    if (child && !closed) {
-      child.kill('SIGTERM'); const timer = setTimeout(() => child?.kill('SIGKILL'), 10000)
-      try { await completion } catch (error) { failure ??= error } finally { clearTimeout(timer) }
+    stopping = true
+    if (!allClosed()) {
+      for (const item of children) item.kill('SIGTERM'); const timer = setTimeout(() => { for (const item of children) item.kill('SIGKILL') }, 10000)
+      try { await Promise.all(completions) } catch (error) { failure ??= error } finally { clearTimeout(timer) }
     }
-    receipt.processExited = closed
+    receipt.processExited = allClosed()
     const inspector = nextRawOutputInspector([...credentials], Object.values(confidentialMarkers))
     for (const chunk of raw) inspector.observe(chunk.channel, chunk.bytes)
-    receipt.rawLogs = { ...inspector.evidence(), schema: 'ue.actual-pre-redaction-stream-inspection.v1', pid: child?.pid ?? null, closed, overflow,
+    receipt.rawLogs = { ...inspector.evidence(), schema: 'ue.actual-pre-redaction-stream-inspection.v1', pids: instancePids, closed: allClosed(), overflow,
       observedBeforeAnyPersistence: true, rawValuesPersisted: false, dynamicCredentialValues: dynamic.size }
-    if (inspector.hasMatches() || overflow || !closed) failure ??= Error('RAW_LOG_INSPECTION_FAILED')
+    if (inspector.hasMatches() || overflow || !allClosed()) failure ??= Error('RAW_LOG_INSPECTION_FAILED')
     for (const chunk of raw) chunk.bytes.fill(0); raw.length = 0
-    try { assert.ok(!child || closed, 'ACTUAL_NEXT_CLOSE_REQUIRED_BEFORE_CLONE_DISPOSAL'); await closeNativeCanonicalSessions(); const auth = await import('../../../../packages/db/src/auth-client'); await auth.closeAuthClients(); await clone.dispose(); disposed = true }
+    try { assert.ok(allClosed(), 'ACTUAL_NEXT_CLOSE_REQUIRED_BEFORE_CLONE_DISPOSAL'); await closeNativeCanonicalSessions(); const auth = await import('../../../../packages/db/src/auth-client'); await auth.closeAuthClients(); await clone.dispose(); disposed = true }
     catch (error) { failure ??= error } finally { restore() }
     receipt.cloneDisposed = disposed
   }

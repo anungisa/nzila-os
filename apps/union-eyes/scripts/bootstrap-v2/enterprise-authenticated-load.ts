@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import type { AuthenticationAttempt, AuthenticationBudget } from './load-authentication-budget'
 import { createHash, randomUUID } from 'node:crypto'
+import http from 'node:http'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type pg from 'pg'
 import { prepareEnterpriseAssignments } from './enterprise-load-authority'
@@ -42,6 +43,7 @@ export interface EnterpriseLoadPerson {
 }
 interface AuthenticatedPerson extends EnterpriseLoadPerson {
   cookie: string
+  agent: http.Agent
 }
 export interface EnterpriseIntakeReceipt {
   claimId: string
@@ -273,41 +275,80 @@ export function enterpriseRequest(
   return { path, body }
 }
 
-async function request(
+/**
+ * Where each person's connections really come from. Everybody shares the machine's own address unless the stage gives the branches
+ * separate ones: then the members of a branch share one, as people in one office do. These are source addresses the machine owns
+ * and connects from. No request ever claims an address in a header.
+ */
+export function branchAddresses(
+  people: readonly Pick<EnterpriseLoadPerson, 'organizationId'>[],
+  addresses: readonly string[] | undefined,
+): Map<string, string | undefined> {
+  assert.ok(
+    !addresses || (addresses.length > 0 && new Set(addresses).size === addresses.length),
+    'DISTINCT_CLIENT_ADDRESSES_REQUIRED',
+  )
+  assert.ok(
+    (addresses ?? []).every((address) => /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(address)),
+    'LOOPBACK_CLIENT_ADDRESSES_REQUIRED',
+  )
+  const branches = [...new Set(people.map((person) => person.organizationId))].sort()
+  return new Map(branches.map((branch, index) => [branch, addresses?.[index % addresses.length]]))
+}
+
+const RESPONSE_LIMIT_BYTES = 1024 * 1024
+export function request(
   base: string,
-  person: AuthenticatedPerson,
+  person: Pick<AuthenticatedPerson, 'cookie' | 'agent'>,
   path: string,
   method = 'GET',
   body?: unknown,
-) {
-  const response = await fetch(base + path, {
-    method,
-    redirect: 'manual',
-    signal: AbortSignal.timeout(15_000),
-    headers: {
-      origin: base,
-      cookie: person.cookie,
-      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-    },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+): Promise<{ status: number; body: unknown }> {
+  const payload = body === undefined ? undefined : JSON.stringify(body)
+  return new Promise((resolve, reject) => {
+    const outgoing = http.request(
+      new URL(path, base),
+      {
+        method,
+        agent: person.agent,
+        signal: AbortSignal.timeout(15_000),
+        headers: {
+          origin: base,
+          cookie: person.cookie,
+          ...(payload === undefined
+            ? {}
+            : {
+                'content-type': 'application/json',
+                'content-length': Buffer.byteLength(payload),
+              }),
+        },
+      },
+      (response) => {
+        const chunks: Buffer[] = []
+        let size = 0
+        // Bound the read while it streams; a check after reading everything would allocate an unbounded body first.
+        response.on('data', (chunk: Buffer) => {
+          size += chunk.byteLength
+          if (size > RESPONSE_LIMIT_BYTES) response.destroy(new Error('RESPONSE_TOO_LARGE'))
+          else chunks.push(chunk)
+        })
+        response.once('error', reject)
+        response.once('end', () => {
+          try {
+            const text = Buffer.concat(chunks).toString('utf8')
+            resolve({
+              status: response.statusCode ?? 0,
+              body: text ? (JSON.parse(text) as unknown) : null,
+            })
+          } catch (error) {
+            reject(error)
+          }
+        })
+      },
+    )
+    outgoing.once('error', reject)
+    outgoing.end(payload)
   })
-  // Bound reads while streaming; response.text() followed by a size check allocates an unbounded body first.
-  const chunks: Uint8Array[] = []
-  let size = 0
-  const reader = response.body?.getReader()
-  if (reader)
-    for (;;) {
-      const part = await reader.read()
-      if (part.done) break
-      size += part.value.byteLength
-      if (size > 1024 * 1024) {
-        await reader.cancel()
-        throw new Error('RESPONSE_TOO_LARGE')
-      }
-      chunks.push(part.value)
-    }
-  const text = Buffer.concat(chunks).toString('utf8')
-  return { status: response.status, body: text ? (JSON.parse(text) as unknown) : null }
 }
 
 export interface EnterpriseRunInput {
@@ -317,7 +358,9 @@ export interface EnterpriseRunInput {
   ownedCloneUrl: string
   confirmDatabase: string
   seed: pg.Client
-  nextPid: number
+  nextPids: readonly number[]
+  /** Loopback source addresses, one per branch in turn; absent when everybody shares one address. */
+  clientAddresses?: readonly string[]
   people: readonly EnterpriseLoadPerson[]
   leaders: readonly EnterpriseGovernancePerson[]
   runtimeUrl: string
@@ -348,6 +391,13 @@ async function authenticateEnterprisePeople(input: EnterpriseRunInput) {
     'ONE_CANONICAL_PRINCIPAL_PER_VIRTUAL_USER_REQUIRED',
   )
   const loggedIn: AuthenticatedPerson[] = []
+  const addresses = branchAddresses(selected, input.clientAddresses)
+  const agents = new Map(
+    [...new Set(addresses.values())].map((localAddress) => [
+      localAddress,
+      new http.Agent({ keepAlive: true, ...(localAddress ? { localAddress } : {}) }),
+    ]),
+  )
   // Preparation is deliberately bounded; authentication throttling failures remain failures, never bypassed.
   for (const person of selected) {
     const cookie = await login(
@@ -358,7 +408,9 @@ async function authenticateEnterprisePeople(input: EnterpriseRunInput) {
       person.organizationId,
       input.authentication,
     )
-    loggedIn.push({ ...person, cookie })
+    const agent = agents.get(addresses.get(person.organizationId))
+    assert.ok(agent)
+    loggedIn.push({ ...person, cookie, agent })
   }
   assert.equal(
     new Set(loggedIn.map((person) => digest(person.cookie))).size,
@@ -418,7 +470,7 @@ export async function runEnterpriseAuthenticatedLoad(input: EnterpriseRunInput) 
     plan.evidence.byOrganization,
     'PRIMARY_PARENT_DISTRIBUTION_MISMATCH',
   )
-  const admissionCapacity = await observeEnterpriseCapacity(input.seed, input.nextPid)
+  const admissionCapacity = await observeEnterpriseCapacity(input.seed, input.nextPids)
   assertProfileTarget(input.profile, base, admissionCapacity)
   const authenticationAttempts: AuthenticationAttempt[] = []
   const configured = input.authentication ?? {
@@ -484,7 +536,7 @@ export async function runEnterpriseAuthenticatedLoad(input: EnterpriseRunInput) 
   await pacer.emptyWindow()
   const observations: CapacityObservation[] = [
     admissionCapacity,
-    await observeEnterpriseCapacity(input.seed, input.nextPid),
+    await observeEnterpriseCapacity(input.seed, input.nextPids),
   ]
   assertProfileTarget(input.profile, base, observations[1])
   const samples: EnterpriseSample[] = []
@@ -510,7 +562,7 @@ export async function runEnterpriseAuthenticatedLoad(input: EnterpriseRunInput) 
     while (!observerStopped) {
       await sleep(5000)
       if (!observerStopped) {
-        const observation = await observeEnterpriseCapacity(input.seed, input.nextPid)
+        const observation = await observeEnterpriseCapacity(input.seed, input.nextPids)
         observations.push(observation)
         assertProfileTarget(input.profile, base, observation)
       }
@@ -617,9 +669,10 @@ export async function runEnterpriseAuthenticatedLoad(input: EnterpriseRunInput) 
   } finally {
     observerStopped = true
     await observe
+    for (const agent of new Set(people.map((person) => person.agent))) agent.destroy()
   }
   try {
-    observations.push(await observeEnterpriseCapacity(input.seed, input.nextPid))
+    observations.push(await observeEnterpriseCapacity(input.seed, input.nextPids))
   } catch {
     observationFailed = true
   }
@@ -676,6 +729,8 @@ export async function runEnterpriseAuthenticatedLoad(input: EnterpriseRunInput) 
     profile: input.profile.id,
     engineeringTargetsOnly: true,
     canonicalPrincipals: people.length,
+    applicationInstances: input.nextPids.length,
+    clientAddresses: new Set(people.map((person) => person.agent)).size,
     principalDigest: digest(
       people.map(({ userId, organizationId, persona }) => ({ userId, organizationId, persona })),
     ),

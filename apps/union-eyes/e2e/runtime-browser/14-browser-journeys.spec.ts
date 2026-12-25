@@ -337,7 +337,8 @@ for (const locale of LOCALES) {
       const signedIn = await runtimeRequestAfterSignIn(U.stewardPrimaryTwo.userId, U.stewardPrimaryTwo.orgId)
       await page.context().addCookies((await signedIn.storageState()).cookies)
       await page.goto(`/${locale}/dashboard`)
-      await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard`))
+      // The dashboard sends a steward on to the workbench. That is awaited: left running, it replaces the next page opened.
+      await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard/workbench$`))
       const response = await page.request.post('/api/auth/logout')
       expect([200, 204]).toContain(response.status())
       expect((await page.request.get('/api/cases')).status()).toBe(401)

@@ -16,12 +16,14 @@
  *     file puts behind it, as `text-gray-400` on white (text-contrast.ts). The next darker shade does.
  *   - NESTED_CONTROL: a link or button drawn inside another, as `<Button><Link>` without `asChild`: a screen reader announces one of them, and a keyboard stops twice.
  *   - SCROLL_NO_FOCUS: a plain box that scrolls (`overflow-auto`) and takes no focus: a keyboard cannot move what it holds. `ScrollRegion` (components/ui) can be focused while it scrolls.
+ *   - BLOCK_IN_PARAGRAPH: a block (`div`, a list, a table, `Skeleton`) inside a paragraph. The browser ends the paragraph before it, so the page is no longer what the server sent
+ *     and React throws it away and draws it again (error 418). `CardDescription` and the dialog descriptions are paragraphs. Use a `span`, or a `div` around both.
  * Primitives (components/ui) are not read. A site that is right as written is accepted by name, with the reason, in ACCEPTED of scripts/runtime/screen-rules-census.ts.
  */
 import ts from 'typescript'
 import { lowTextContrast, type Palette } from './text-contrast'
 
-export type ScreenRuleKind = 'UNNAMED_BUTTON' | 'UNNAMED_INPUT' | 'HIDDEN_FILE_INPUT' | 'CLICK_ONLY' | 'RAW_FAILURE_TEXT' | 'RAW_CODE' | 'EXACT_LOCALE' | 'ENGLISH_LITERAL' | 'LOW_CONTRAST' | 'NESTED_CONTROL' | 'SCROLL_NO_FOCUS'
+export type ScreenRuleKind = 'UNNAMED_BUTTON' | 'UNNAMED_INPUT' | 'HIDDEN_FILE_INPUT' | 'CLICK_ONLY' | 'RAW_FAILURE_TEXT' | 'RAW_CODE' | 'EXACT_LOCALE' | 'ENGLISH_LITERAL' | 'LOW_CONTRAST' | 'NESTED_CONTROL' | 'SCROLL_NO_FOCUS' | 'BLOCK_IN_PARAGRAPH'
 
 export interface ScreenProblem {
   kind: ScreenRuleKind
@@ -33,6 +35,8 @@ const FIELD = /^(?:input|Input|textarea|Textarea|select|SelectTrigger|Checkbox|S
 const PRESSED = /^(?:button|Button|a|Link|motion\.(?:button|a))$/
 /** Drawn as a button or a link unless `asChild` hands that to what is inside. */
 const HOLDS_NO_CONTROL = /^(?:button|Button|a|Link|summary|motion\.(?:button|a)|SelectTrigger|DropdownMenuItem|\w+Trigger)$/
+const PARAGRAPH = /^(?:p|CardDescription|DialogDescription|AlertDialogDescription|SheetDescription|FormDescription|FormMessage)$/
+const BLOCK = /^(?:div|p|ul|ol|dl|table|h[1-6]|section|article|form|fieldset|pre|hr|blockquote|Skeleton|Card|CardDescription|Alert|AlertDescription|Progress|Separator|Table)$/
 const LABELLING = /^(?:label|Label|FormControl|FormItem)$/
 const PLAIN = /^(?:div|span|li|ul|p|td|tr|section|article|TableRow|TableCell|Card|CardContent|CardHeader|motion\.(?:div|li|span|tr|section|article))$/
 const RAW_HELPERS = new Set(['readApiError', 'apiErrorMessage', 'apiErrorMessageFor', 'failureText'])
@@ -235,6 +239,18 @@ export function findScreenProblems(file: string, text: string, palette: Palette 
     return false
   }
 
+  /** Whether a paragraph is drawn around it, with no block of its own in between (that one is the finding). */
+  const insideParagraph = (node: Element): boolean => {
+    for (let parent = ts.isJsxOpeningElement(node) ? node.parent.parent : node.parent; parent; parent = parent.parent) {
+      if (ts.isJsxAttribute(parent)) return false
+      if (!ts.isJsxElement(parent)) continue
+      const tag = parent.openingElement.tagName.getText()
+      if (PARAGRAPH.test(tag)) return !attributesOf(parent.openingElement).values.has('asChild')
+      if (BLOCK.test(tag)) return false
+    }
+    return false
+  }
+
   const element = (node: Element): void => {
     const tag = node.tagName.getText()
     const { values, spread } = attributesOf(node)
@@ -250,6 +266,7 @@ export function findScreenProblems(file: string, text: string, palette: Palette 
     if (tag === 'Badge' && /^(?:default|destructive|)$/.test(values.get('variant') ?? '') && !/(?<![\w:-])text-[a-z]+(?:-\d|(?![\w-]))/.test(classes.replace(/text-(?:xs|sm|base|lg|xl)\b/g, '')) && lowContrastShades(classes, true).length) add(node, 'LOW_CONTRAST')
     if (/^(?:div|pre|section|ul|main)$/.test(tag) && !values.has('tabIndex') && /(?<![\w:-])overflow-(?:x-|y-)?(?:auto|scroll)\b/.test(classes)) add(node, 'SCROLL_NO_FOCUS')
     if (HOLDS_NO_CONTROL.test(tag) && !values.has('asChild') && insideControl(node)) add(node, 'NESTED_CONTROL')
+    if (BLOCK.test(tag) && insideParagraph(node)) add(node, 'BLOCK_IN_PARAGRAPH')
     const click = values.get('onClick')
     if (click && PLAIN.test(tag) && !(values.has('role') && values.has('onKeyDown')) && !/^\(?\w*\)?\s*=>\s*\w+\.stopPropagation\(\)$/.test(click) && !repeatedInside(node, click)) add(node, 'CLICK_ONLY')
   }

@@ -23,6 +23,7 @@ const bodySchema = z.object({
 export const POST = withApi(
   {
     auth: { minRole: 'admin' },
+    rlsOrgContext: false,
     body: bodySchema,
     openapi: {
       tags: ['Admin', 'Integrations'],

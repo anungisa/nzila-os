@@ -5,7 +5,7 @@ import {mkdtempSync,readFileSync,realpathSync,statSync,rmSync,existsSync,writeFi
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {createRequire} from 'node:module'
-import Reporter,{qualifiedEntriesPassed} from '../../../apps/union-eyes/e2e/helpers/qualified-private-reporter.mjs'
+import Reporter,{failureLocation,qualifiedEntriesPassed} from '../../../apps/union-eyes/e2e/helpers/qualified-private-reporter.mjs'
 import {C01_REPORTER,C01_ROOT,hash,assertPrivateQualifiedCleanup,capturePrivateC01Child,createPrivateQualifiedRun,qualifiedPhase,requirePrivateC01Environment,requirePrivateQualifiedHook,writePrivateRunFile} from './ue-c01-private-run.mjs'
 const require=createRequire(import.meta.url),candidate='a'.repeat(40),canary='opaque-live-bearer-ICM01-never-public'
 const temporary=()=>realpathSync(mkdtempSync(path.join(tmpdir(),'ue-qualified-private-contract-')))
@@ -24,6 +24,13 @@ test('actual overflow and timeout kill/reap the private child and cannot become 
   const result=await capturePrivateC01Child({command:process.execPath,args:['-e',timeout?'setInterval(()=>{},1000)':'process.stdout.write("x".repeat(10000));setInterval(()=>{},1000)'],cwd:C01_ROOT,env:environment,directory,maxBytes:100,timeoutMs:timeout?100:5000})
   assert.equal(result.reaped,true);assert.ok(result.bounded||result.timedOut);assert.notEqual(result.code,0);assert.ok(result.bytes<=100)
  }finally{rmSync(directory,{recursive:true,force:true})}}
+})
+test('a failure names only lines of our own test source, never its text, values or other paths',()=>{
+ const own=file=>path.join(C01_ROOT,'apps/union-eyes',file)
+ const located=failureLocation([{message:'Timeout 5000ms exceeded for '+canary,stack:['Error: '+canary,`    at secret (${own('e2e/helpers/a.ts')}:12:3)`,`    at ${own('e2e/runtime/b.spec.ts')}:40:9`,
+  `    at ${own('lib/private.ts')}:1:1`,`    at /home/${canary}/e2e/runtime/c.spec.ts:7:1`,`    at (${own('e2e/'+canary+' x.ts')}:7:1)`,`    at again (${own('e2e/helpers/a.ts')}:12:9)`].join('\n')}])
+ assert.deepEqual(located,{at:['e2e/helpers/a.ts:12','e2e/runtime/b.spec.ts:40'],timedOut:true})
+ assert.deepEqual(failureLocation([{message:'Expected 1, received 2'}]),{at:[],timedOut:false});assert.deepEqual(failureLocation(undefined),{at:[],timedOut:false})
 })
 test('rejects raw diagnostic/reporting/runtime hook injection before starting a child',()=>{
  for(const env of [{NODE_DEBUG:'child_process'},{NODE_DEBUG_NATIVE:'*'},{PW_TEST_REPORTER:'list'},{PLAYWRIGHT_JSON_OUTPUT_FILE:'/tmp/public.json'},{PWDEBUG:'1'},{NODE_OPTIONS:'--require /tmp/hook.js'},{PLAYWRIGHT_TEST_AUTH:'true'}])assert.throws(()=>requirePrivateC01Environment(env))

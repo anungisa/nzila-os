@@ -21,6 +21,7 @@ import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { ApiError } from '@/lib/api/errors'
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
+import { persistRefusalAudit } from '@/lib/audit/independent-audit'
 import {
   DEFAULT_DOCUMENT_CLASS_POLICY,
   type DocumentInfoClass,
@@ -133,18 +134,14 @@ export async function buildHandoffPacketIn(
       recipient = await authorizePacketRecipientIn(tx, actor, grievanceId, input.recipientUserId)
     } catch (error) {
       if (error instanceof ApiError && error.details?.refused)
-        await persistAtomicAudit(
-          tx,
-          {
-            organizationId: org,
-            userId: actor.userId,
-            action: 'grievance_handoff_packet.assemble',
-            resourceType: 'grievances',
-            resourceId: grievanceId,
-            details: { refused: error.details.refused, recipientUserId: input.recipientUserId },
-          },
-          'failure',
-        )
+        await persistRefusalAudit({
+          organizationId: org,
+          userId: actor.userId,
+          action: 'grievance_handoff_packet.assemble',
+          resourceType: 'grievances',
+          resourceId: grievanceId,
+          details: { refused: error.details.refused, recipientUserId: input.recipientUserId },
+        })
       throw error
     }
     const [grievance] = await queryRows<Record<string, unknown>>(

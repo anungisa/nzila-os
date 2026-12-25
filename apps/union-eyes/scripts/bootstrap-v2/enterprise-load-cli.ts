@@ -34,7 +34,10 @@ import { runEnterpriseAuthenticatedLoad } from './enterprise-authenticated-load'
 
 export interface Context {
   origin: string
-  nextPid: number
+  /** Every application instance behind the origin. */
+  nextPids: readonly number[]
+  /** Loopback source addresses, one per branch in turn; absent when everybody shares one address. */
+  clientAddresses?: readonly string[]
   ownedCloneUrl: string
   runtimeUrl: string
   authUrl: string

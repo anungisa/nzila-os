@@ -48,18 +48,6 @@ async function joined(guest: APIRequestContext, token: string): Promise<string> 
   return String((await accepted.json()).user.id);
 }
 
-/** A case the member files, supervised by the officer who assigns it. */
-async function filed(count: number): Promise<string[]> {
-  const cases: string[] = [];
-  for (let index = 0; index < count; index += 1) {
-    const { claimId } = await institution.must('member', '/api/cases/intake', { memberId: PEOPLE.member.userId, caseType: 'discipline', priority: 'medium',
-      title: `Synthetic assignment ${run} ${index}`, description: 'Synthetic matter; no actual dispute or deadline.', incidentDate: dayAhead(-3), location: 'Synthetic workplace' });
-    cases.push(String(claimId));
-  }
-  await institution.mandate('officer', 'supervisory', ['read', 'assign'], 'treasurer', { sourceInstrument: `Synthetic supervision ${randomUUID().slice(0, 8)}`, scope: { resourceIds: cases } });
-  return cases;
-}
-
 test('institution-people: a reissued invitation has one live link, a revoked one is not revived, and ending access closes the session', async () => {
   const email = `synthetic.guest.${run}@nzila.test`;
   const first = await invite(email);
@@ -134,7 +122,7 @@ test('institution-people: cases go to recorded expertise first, then to whoever 
   await room(generalistId, 'general');
   undo.push(() => profile(generalistId, 'general', 1000), () => profile(specialistId, 'discipline', 1000, false));
 
-  const [first, second, third] = await filed(3);
+  const [first, second, third] = await institution.fileCases(3);
   const match = (caseId: string, who: Person = 'officer') => institution.post(who, `/api/cases/${caseId}/assign`, { automatic: true });
   expect([403, 404], 'C09 a member assigns nothing').toContain((await match(first, 'member')).status);
   const specialist = await match(first);

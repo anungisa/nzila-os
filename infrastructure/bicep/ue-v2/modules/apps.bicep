@@ -41,13 +41,10 @@ param enableStripe bool = false
 param tags object = {}
 
 var stagingConnectionBudget = loadJsonContent('../staging-connection-budget.json')
-var runtimePoolLimits = deploymentEnvironment == 'prod' ? {
-  DB_POOL_MAX: 10
-  DATABASE_POOL_SIZE: 20
-  SYSTEM_DB_POOL_MAX: 5
-  AUTH_DB_POOL_MAX: 5
-  AUTH_SYSTEM_DB_POOL_MAX: 5
-} : stagingConnectionBudget.poolCaps
+var productionConnectionBudget = loadJsonContent('../production-connection-budget.json')
+// Both budgets are checked against the server's connection limit at the largest replica count, with an old and a new revision
+// running together (tooling/scripts/lib/ue-v2-connection-budget.test.mjs).
+var runtimePoolLimits = deploymentEnvironment == 'prod' ? productionConnectionBudget.poolCaps : stagingConnectionBudget.poolCaps
 
 var kvBase = endsWith(keyVaultUri, '/') ? keyVaultUri : '${keyVaultUri}/'
 // Secret names are Key Vault secret names; values are resolved at revision start by the identity.
@@ -216,6 +213,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             // At most two revisions x two replicas during rollout. Seven distinct
             // pools per process x one connection = 28, leaving seven ordinary
             // slots on staging's 50-connection server after 15 reserved slots.
+            // Production: two revisions x six replicas x fourteen = 168 of 185.
             { name: 'DB_POOL_MAX', value: string(runtimePoolLimits.DB_POOL_MAX) }
             { name: 'DATABASE_POOL_SIZE', value: string(runtimePoolLimits.DATABASE_POOL_SIZE) }
             { name: 'SYSTEM_DB_POOL_MAX', value: string(runtimePoolLimits.SYSTEM_DB_POOL_MAX) }
@@ -247,7 +245,9 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
         minReplicas: minReplicas
         maxReplicas: maxReplicas
         rules: [
-          { name: 'http', http: { metadata: { concurrentRequests: '50' } } }
+          // One replica has one CPU and a request costs 20 to 40 ms of it, so fifty waiting requests would already take a second or
+          // two before another replica starts. Ten keeps the wait inside the proposed limits; the replica bounds are unchanged.
+          { name: 'http', http: { metadata: { concurrentRequests: '10' } } }
         ]
       }
     }

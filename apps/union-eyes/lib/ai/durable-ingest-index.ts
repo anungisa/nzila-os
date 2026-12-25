@@ -1,5 +1,5 @@
 import { knowledgeBase } from '@/db/schema'
-import { withRLSContext } from '@/lib/db/with-rls-context'
+import { withRLSContext, type RLSTx } from '@/lib/db/with-rls-context'
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
 import { performAuditedOperation } from '@/lib/audit/operation-audit'
 import { getAiClient, UE_APP_KEY, UE_PROFILES, UE_SYSTEM_ORG_ID } from '@/lib/ai/ai-client'
@@ -82,10 +82,14 @@ export async function indexIngestedDocument(input: {
   const chunks = chunkIngestedText(input.content)
   if (chunks.length > INGEST_MAX_CHUNKS) throw new IngestTooLargeToIndexError(chunks.length)
   const now = new Date()
+  const admit = (tx: RLSTx) => requireIngestTargetWriteIn(tx, { organizationId, userId }, input.target)
+  // Decided before the text goes to the embedding service, and again in the transaction that writes the rows.
+  await withRLSContext({ organizationId }, admit)
+  const vectors = await embedChunks(input, chunks)
 
-  // The rows and their record commit together.
+  // The rows, their vectors and the record commit together.
   const knowledgeBaseIds = await withRLSContext({ organizationId }, async (tx) => {
-    const { sourceType, sourceId } = await requireIngestTargetWriteIn(tx, { organizationId, userId }, input.target)
+    const { sourceType, sourceId } = await admit(tx)
     const ids: string[] = []
     for (const [index, content] of chunks.entries()) {
       const [row] = await tx
@@ -109,6 +113,7 @@ export async function indexIngestedDocument(input: {
         })
         .returning({ id: knowledgeBase.id })
       ids.push(row.id)
+      if (vectors) await writeKnowledgeBaseEmbedding(tx, { id: row.id, organizationId, embedding: vectors[index] })
     }
     await persistAtomicAudit(tx, {
       organizationId,
@@ -116,32 +121,39 @@ export async function indexIngestedDocument(input: {
       action: 'ai.ingest.knowledge_base',
       resourceType: 'knowledge_base',
       resourceId: documentId,
-      details: { source: input.source, target: input.target, knowledgeBaseIds: ids, chunkCount: ids.length },
+      details: { source: input.source, target: input.target, knowledgeBaseIds: ids, chunkCount: ids.length, embedded: vectors !== null },
     })
     return ids
   })
 
-  if (knowledgeBaseIds.length === 0 || !(await vectorColumnReady(KNOWLEDGE_BASE_EMBEDDING))) {
-    return {
-      status: 'stored_without_embedding',
-      durable: true,
-      documentId,
-      knowledgeBaseIds,
-      chunkCount: knowledgeBaseIds.length,
-      embedded: false,
-    }
+  return {
+    status: vectors ? 'indexed' : 'stored_without_embedding',
+    durable: true,
+    documentId,
+    knowledgeBaseIds,
+    chunkCount: knowledgeBaseIds.length,
+    embedded: vectors !== null,
   }
+}
 
-  // The text leaves the database for the embedding service only once the intent is recorded. The rows are already stored: a failure here
-  // leaves them durable but without a vector, and the answer says so instead of failing the stored ingest or claiming an embedding.
+/**
+ * The vectors of the chunks, or null when there are none to store. The text leaves the database for the embedding service only once the
+ * intent is durable, and before any row is written: the writing transaction then holds no provider call. A provider failure costs the
+ * vectors, not the ingest: the rows are stored without them and the answer says so.
+ */
+async function embedChunks(
+  input: { organizationId: string; userId: string; documentId: string },
+  chunks: string[],
+): Promise<number[][] | null> {
+  if (chunks.length === 0 || !(await vectorColumnReady(KNOWLEDGE_BASE_EMBEDDING))) return null
   try {
-    const vectors = await performAuditedOperation(
+    return await performAuditedOperation(
       {
-        organizationId,
-        userId,
+        organizationId: input.organizationId,
+        userId: input.userId,
         action: 'ai.ingest.embed',
         resourceType: 'knowledge_base',
-        resourceId: documentId,
+        resourceId: input.documentId,
         details: { chunkCount: chunks.length },
       },
       async () => {
@@ -150,41 +162,11 @@ export async function indexIngestedDocument(input: {
         return out
       },
     )
-
-    await withRLSContext({ organizationId }, async (tx) => {
-      for (const [index, id] of knowledgeBaseIds.entries()) {
-        await writeKnowledgeBaseEmbedding(tx, { id, organizationId, embedding: vectors[index] })
-      }
-      await persistAtomicAudit(tx, {
-        organizationId,
-        userId,
-        action: 'ai.ingest.knowledge_base.embedded',
-        resourceType: 'knowledge_base',
-        resourceId: documentId,
-        details: { knowledgeBaseIds },
-      })
-    })
   } catch (error) {
     logger.error('AI ingest embedding not stored', {
-      documentId,
+      documentId: input.documentId,
       error: error instanceof Error ? error.message : String(error),
     })
-    return {
-      status: 'stored_without_embedding',
-      durable: true,
-      documentId,
-      knowledgeBaseIds,
-      chunkCount: knowledgeBaseIds.length,
-      embedded: false,
-    }
-  }
-
-  return {
-    status: 'indexed',
-    durable: true,
-    documentId,
-    knowledgeBaseIds,
-    chunkCount: knowledgeBaseIds.length,
-    embedded: true,
+    return null
   }
 }

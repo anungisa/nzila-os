@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { BUSINESS_DAYS, CALENDAR_ROLL, regimeA } from '../../lib/procedural-rules/__tests__/synthetic-regimes';
 import type { RuleSet } from '../../lib/procedural-rules/types';
+import { queryOwnedRuntime } from '../../scripts/runtime/db-inspect';
 import { PEOPLE, ServedInstitution } from '../helpers/served-institution';
 import { ServedProcedure, type AdoptedProcedure } from '../helpers/served-procedure';
 
@@ -235,6 +236,10 @@ test('procedural-rules: a policy matter goes to the final level on two offices, 
   expect((await approve('handler')).status, 'the requester').toBe(403);
   expect((await approve('treasurer')).status).toBe(200);
   expect((await approve('treasurer')).status, 'one office once').toBe(409);
+  // A refusal undoes its request, and its record does not go with it.
+  const refusals = await queryOwnedRuntime<{ refused: string; author: string }>(`SELECT details->>'refused' AS refused, user_id AS author FROM public.audit_logs
+    WHERE resource_id=$1 AND action='grievance_representation.filing_approval' AND details->>'outcome'='failure'`, [caseId]);
+  expect(refusals.map((entry) => `${entry.author} ${entry.refused}`).sort()).toEqual([`${PEOPLE.handler.userId} self_approval`, `${PEOPLE.treasurer.userId} already_approved`].sort());
   expect((await approve('vicePresident')).data.approvals[0]).toMatchObject({ required: 2, distinctOffices: 2, approved: true });
   // The employer's own matter is received with its number and the form it arrived in (REP-04).
   const received = { employerRef: 'employer-1', employerCaseRef: 'EMP-2027-14', receivedOnDay: '2027-03-01', form: 'alternate_compliant_form', employerAcknowledgementRef: null, summary: 'Synthetic employer matter' };

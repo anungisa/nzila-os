@@ -45,7 +45,9 @@ concurrency:
 jobs:
   enterprise-load-qualification:
     name: Actual national 100, 500 and 1000 user qualification
-    runs-on: ubuntu-24.04 # pinned: ubuntu-latest moved to 26.04, where Playwright Chromium and setup-python 3.11.14 are unavailable
+    # Six one-CPU instances, a four-CPU database and the generator do not fit the standard four-CPU runner. The repository variable
+    # UE_LOAD_RUNNER names a larger GitHub-hosted runner (a paid product, the owner's decision); nothing else changes with it.
+    runs-on: ${{ vars.UE_LOAD_RUNNER || 'ubuntu-24.04' }} # pinned: ubuntu-latest moved to 26.04, where Playwright Chromium and setup-python 3.11.14 are unavailable
     timeout-minutes: 360
     permissions:
       contents: read
@@ -266,7 +268,7 @@ jobs:
 
       - name: Verify unchanged enterprise profiles, authentication privacy and closed programme contracts
         run: |
-          node --test tooling/scripts/lib/ue-enterprise-load-contract.test.mjs
+          node --test tooling/scripts/lib/ue-enterprise-load-contract.test.mjs tooling/scripts/lib/ue-load-ingress.test.mjs
           pnpm exec vitest run --project union-eyes-heavy --maxWorkers=1 apps/union-eyes/scripts/bootstrap-v2/enterprise-load-profiles.test.ts apps/union-eyes/scripts/bootstrap-v2/enterprise-load-cli.test.ts apps/union-eyes/scripts/bootstrap-v2/enterprise-authenticated-load.test.ts apps/union-eyes/scripts/bootstrap-v2/load-authentication-budget.test.ts
 
       - name: Verify measured retained-build producer and runtime refusal contracts

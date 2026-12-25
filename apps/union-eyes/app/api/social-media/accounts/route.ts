@@ -258,6 +258,7 @@ export const POST = withApi(
 export const DELETE = withApi(
   {
     auth: { minRole: 'admin' },
+    rlsOrgContext: false,
     registry: { audience: 'admin', productionStatus: 'active', evidenceRequired: true, orgScoping: 'caller-org' },
     openapi: { tags: ['Social media'], summary: 'Disconnect a social media account' },
   },
@@ -378,6 +379,7 @@ export const DELETE = withApi(
 export const PUT = withApi(
   {
     auth: { minRole: 'steward' },
+    rlsOrgContext: false,
     openapi: { tags: ['Social media'], summary: 'Refresh the access token of a connected social media account' },
   },
   async ({ request, userId: actor, organizationId: organization }) => {

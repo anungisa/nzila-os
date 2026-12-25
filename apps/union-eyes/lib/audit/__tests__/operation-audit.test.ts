@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const m = vi.hoisted(() => ({
   audit: vi.fn(),
-  tx: {},
+  tx: { execute: async () => [] },
   orgs: [] as unknown[],
   systemRuns: 0,
   logger: { error: vi.fn() },
@@ -21,6 +21,8 @@ vi.mock('@/lib/db/with-rls-context', () => ({
 vi.mock('@/lib/audit/atomic-audit', () => ({ persistAtomicAudit: m.audit }));
 vi.mock('@/lib/logger', () => ({ logger: m.logger }));
 
+import { tenantContextStorage } from '@/db/tenant-context-storage';
+import { settlingTransaction } from '@/lib/db/after-transaction';
 import { performAuditedOperation, performAtomicAuditedOperation, performAtomicSystemAuditedOperation, OperationAuditError, operationAuditResponse } from '../operation-audit';
 
 const op = { organizationId: 'org_1', userId: 'admin', action: 'platform.thing', resourceType: 'thing', resourceId: 't1' };
@@ -89,6 +91,61 @@ describe('performAuditedOperation', () => {
   it('maps the refusal to a 409 for routes', () => {
     expect(operationAuditResponse(new OperationAuditError('x'))).toMatchObject({ status: 409 });
     expect(operationAuditResponse(new Error('other'))).toBeNull();
+  });
+});
+
+describe('performAuditedOperation inside a request transaction', () => {
+  let log: string[];
+  const request = <T>(handler: () => Promise<T>, execute: () => Promise<unknown>) =>
+    settlingTransaction(async () => {
+      try {
+        return await tenantContextStorage.run({ execute } as never, handler);
+      } finally {
+        log.push('request ended');
+      }
+    });
+  const holding = (answers: boolean[]) => async () => [{ held: answers.shift() }];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    log = [];
+    m.orgs = [];
+    m.systemRuns = 0;
+    m.audit.mockImplementation(async (_tx: unknown, entry: { action: string }) => {
+      log.push(entry.action);
+    });
+  });
+
+  it.each(['organization', 'system'] as const)('writes the intent and the outcome on the system connection while the request is open (%s scope)', async (scope) => {
+    await request(() => performAuditedOperation({ ...op, scope }, async () => log.push('effect')), holding([false, false, false]));
+    expect(log).toEqual(['platform.thing.requested', 'effect', 'platform.thing.completed', 'request ended']);
+    expect([m.systemRuns, m.orgs]).toEqual([2, []]);
+  });
+
+  it('does not perform the operation when its intent would have to follow an uncommitted audited change', async () => {
+    const operation = vi.fn();
+    await expect(request(() => performAuditedOperation(op, operation), holding([true]))).rejects.toBeInstanceOf(OperationAuditError);
+    expect(operation).not.toHaveBeenCalled();
+    expect(log).toEqual(['request ended']);
+  });
+
+  it('commits a success with the audited changes the operation made in the request', async () => {
+    const outcomeReport = { recorded: false };
+    await request(() => performAuditedOperation({ ...op, outcomeReport }, async () => 1), holding([false, true]));
+    expect(log).toEqual(['platform.thing.requested', 'platform.thing.completed', 'request ended']);
+    expect(m.orgs).toEqual([{ organizationId: 'org_1' }]);
+    expect(outcomeReport.recorded).toBe(true);
+  });
+
+  it.each([
+    ['held the chain', holding([false, true])],
+    ['was already failing', vi.fn().mockResolvedValueOnce([{ held: false }]).mockRejectedValueOnce(new Error('current transaction is aborted'))],
+  ])('writes a failure after a request that %s has ended, and does not call it recorded before', async (_name, execute) => {
+    const outcomeReport = { recorded: true };
+    const work = () => performAuditedOperation({ ...op, outcomeReport }, async () => { throw new Error('boom'); });
+    await expect(request(work, execute)).rejects.toThrow('boom');
+    expect(log).toEqual(['platform.thing.requested', 'request ended', 'platform.thing.failed']);
+    expect(outcomeReport.recorded).toBe(false);
   });
 });
 
@@ -170,7 +227,7 @@ describe('performAtomicAuditedOperation', () => {
   it('runs as the acting organization on the runtime role and never opens a system transaction', async () => {
     m.systemRuns = 0;
     await performAtomicAuditedOperation(op, async () => 1, async () => { throw new Error('cache refresh failed'); });
-    expect(m.orgs).toEqual([{ organizationId: 'org_1' }, { organizationId: 'org_1' }]);
+    expect(m.orgs).toEqual([{ organizationId: 'org_1' }, { organizationId: 'org_1', userId: 'admin' }]);
     expect(m.systemRuns).toBe(0);
   });
 });

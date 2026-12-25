@@ -24,12 +24,12 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@/lib/deadline-engine/reminder-scheduler', () => ({ scheduleGrievanceDeadlineReminders: vi.fn(async (input: { sourceDeadlineId: string; dueDate: Date }) => { if (state.failSchedule) throw new Error('injected scheduler failure'); state.schedules.push(input); }) }));
 vi.mock('@/lib/auth/canonical-bootstrap', () => ({ currentStateContextEnabled: () => false }));
-vi.mock('@/lib/db/with-rls-context', () => ({
-  withRLSContext: async (...a: unknown[]) => {
-    const db = state.db as { transaction: (fn: (tx: unknown) => Promise<unknown>) => Promise<unknown> };
-    return db.transaction((tx) => (a[a.length - 1] as (tx: unknown) => Promise<unknown>)(tx));
-  },
-}));
+// As the real one: one transaction, then the work queued for its end (a refusal's record), which the system scope writes in a transaction of its own.
+vi.mock('@/lib/db/with-rls-context', async () => {
+  const { settlingTransaction } = await import('@/lib/db/after-transaction');
+  const withSystemContext = (work: (tx: unknown) => Promise<unknown>) => (state.db as { transaction: (fn: typeof work) => Promise<unknown> }).transaction(work);
+  return { withSystemContext, withRLSContext: (...a: unknown[]) => settlingTransaction(() => withSystemContext(a[a.length - 1] as Parameters<typeof withSystemContext>[0])) };
+});
 vi.mock('@/lib/audit/atomic-audit', () => ({
   persistAtomicAudit: vi.fn(async (_tx: unknown, entry: { action: string }, outcome = 'success') => {
     if (state.failAuditAction === entry.action) throw new Error('injected audit failure');

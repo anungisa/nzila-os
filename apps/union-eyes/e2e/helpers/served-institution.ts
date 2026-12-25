@@ -120,6 +120,18 @@ export class ServedInstitution {
     this.boardMandateId = await this.mandate('boardMember', 'governance_review', ['issue_finding'], 'vicePresident', { scope: { resourceIds: [this.organizationId] } });
   }
 
+  /** Cases the member files, under an officer's supervision that covers exactly these and may assign them. Needs the supervisory issuance rule. */
+  async fileCases(count: number): Promise<string[]> {
+    const cases: string[] = [];
+    for (let index = 0; index < count; index += 1) {
+      const { claimId } = await this.must('member', '/api/cases/intake', { memberId: PEOPLE.member.userId, caseType: 'discipline', priority: 'medium',
+        title: `Synthetic case ${this.runId} ${index}`, description: 'Synthetic matter; no actual dispute or deadline.', incidentDate: dayAhead(-3), location: 'Synthetic workplace' });
+      cases.push(String(claimId));
+    }
+    await this.mandate('officer', 'supervisory', ['read', 'assign'], 'treasurer', { sourceInstrument: `Synthetic supervision ${randomUUID().slice(0, 8)}`, scope: { resourceIds: cases } });
+    return cases;
+  }
+
   /** Adopts the organization's own governed-matters policy as a new version of its instrument. */
   async adoptMatters(types: MatterPolicies): Promise<void> {
     const versions = '/api/governance/instruments/policy/governed-matters/versions';

@@ -187,6 +187,19 @@ Neither stage passed. On `143fb2db9` only the branch roll-up met its latency obj
 successful job would mean the proposed engineering targets were measured and met. It could not approve those targets, establish
 production capacity or accept Step 2.
 
+From 2026-12-25 a stage is served the way production deploys the application, not by a single process:
+
+- **Instances:** the deployed minimum of two for `enterprise-100`, and the deployed maximum of six for the two larger profiles, each a
+  separate production Next process with production's connection budget.
+- **Ingress:** one loopback ingress in front of them. Like the deployed one, it appends the address a connection really comes from and
+  sends each request to the least busy instance.
+- **Database:** four CPUs and 200 connections, as `Standard_D4ds_v5` without PgBouncer.
+- **Users:** the 100 share one address. The larger populations connect from one real loopback address for each of the 22 branches.
+
+A contract test compares these numbers with `infrastructure/bicep/ue-v2/main.bicep`, and the receipt records what was observed.
+Results before this date come from one process and a two-CPU database, so they are not directly comparable. Workload, weights,
+durations and thresholds did not change.
+
 ### 5.4 What saturates first (profiled 2026-12-24)
 
 PostgreSQL CPU does. The organization session check, `user_management.auth_business_org_authorized`, guards nearly every statement.
@@ -210,13 +223,12 @@ load stage has been measured with these changes yet, so no objective is claimed 
 
 ## 6. What is still needed
 
-1. **Rerun `enterprise-100` with the section 5.4 changes**, with the generator on a separate host and the application at its deployed
-   instance count and database size. Thresholds and weights must not be changed to get a run through.
-2. **Execution of `enterprise-500` and `enterprise-1000`** only on a sized disposable environment. A workstation that cannot meet
-   `enterprise-100` gives no information about them. All three profiles send everybody from a single loopback address, so the per-address API and
-   organization-switch limits apply to the whole population. A run from one address is a statement about one address. The product
-   admits 300 writes and 6,000 reads a minute from one address: `enterprise-100` needs about 250 and 1,650, while the two larger
-   profiles need more than both. They therefore also need a generator with several real addresses, as the branches have. The
-   generator does not claim addresses it does not have, and the limits are not raised for it. Its unmeasured checks before a stage
-   are spaced below the write limit, with an empty minute before and after them.
+1. **A hosted `enterprise-100` result with the section 5.4 changes and the section 5.3 topology.** Thresholds and weights must not be
+   changed to get a run through.
+2. **A larger host for `enterprise-500` and `enterprise-1000`.** Six one-CPU instances, a four-CPU database and the generator need more
+   than the four CPUs of the standard hosted runner. The repository variable `UE_LOAD_RUNNER` names a larger GitHub-hosted runner, which
+   is a paid product; the job, profiles and checks stay the same. One request costs about 22 ms of one CPU on an Apple-silicon
+   workstation, so 500 users (about 167 requests/s) need about 3.7 of the six instances, and 1,000 users about 7.3. If the hosted cost is
+   similar, `enterprise-1000` will need a higher replica maximum than production's six, and a new connection budget with it.
+   That is a sizing decision for the owner, and an estimate until it is measured.
 3. **Approval of the thresholds above.**

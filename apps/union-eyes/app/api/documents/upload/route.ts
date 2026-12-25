@@ -86,6 +86,7 @@ const _documentUploadSchema = z.object({
 export const POST = withApi(
   {
     auth: { minRole: 'member' },
+    rlsOrgContext: false,
     openapi: { tags: ['Documents'], summary: 'Upload a document file' },
   },
   async ({ request, userId: actor, organizationId: organization }) => {

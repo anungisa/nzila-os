@@ -12,11 +12,12 @@ export const POOL_MULTIPLICITY = Object.freeze({
 // closes it afterwards. Overlapping inspections in a process share it, so it is at most one.
 export const INSPECTION_CONNECTIONS = 1
 
-export function evaluateStagingConnectionBudget({ policy, maxConnections, reservedConnections, superuserReservedConnections, maximumReplicas }) {
+const BUDGET_SCHEMAS = ['ue-v2-staging-connection-budget/v1', 'ue-v2-production-connection-budget/v1']
+export function evaluateConnectionBudget({ policy, maxConnections, reservedConnections, superuserReservedConnections, maximumReplicas }) {
   const defects = []
   const positive = value => Number.isSafeInteger(value) && value > 0
   const nonnegative = value => Number.isSafeInteger(value) && value >= 0
-  if (policy?.schema !== 'ue-v2-staging-connection-budget/v1') defects.push('UNKNOWN_CONNECTION_BUDGET_SCHEMA')
+  if (!BUDGET_SCHEMAS.includes(policy?.schema)) defects.push('UNKNOWN_CONNECTION_BUDGET_SCHEMA')
   if (!positive(maxConnections) || !nonnegative(reservedConnections) || !nonnegative(superuserReservedConnections) || !positive(maximumReplicas)) defects.push('INVALID_SERVER_OR_REPLICA_LIMIT')
   if (!positive(policy?.maximumActiveRevisionsDuringRollout) || policy.maximumActiveRevisionsDuringRollout !== 2 || !positive(policy?.ordinaryConnectionHeadroom)) defects.push('INVALID_ROLLOUT_OR_HEADROOM_POLICY')
   const caps = policy?.poolCaps ?? {}
@@ -29,6 +30,13 @@ export function evaluateStagingConnectionBudget({ policy, maxConnections, reserv
   const ordinarySlots = maxConnections - reservedConnections - superuserReservedConnections
   if (maximumApplicationConnections + policy.ordinaryConnectionHeadroom > ordinarySlots) defects.push('APPLICATION_POOLS_EXCEED_ORDINARY_CONNECTION_BUDGET')
   return { ok: defects.length === 0, defects, maxConnections, reservedConnections, superuserReservedConnections, ordinarySlots, connectionsPerProcess, maximumRolloutReplicas, maximumApplicationConnections, ordinaryConnectionHeadroom: policy.ordinaryConnectionHeadroom }
+}
+
+/** The deployment gate judges an observed staging server, so it accepts only the staging policy. */
+export function evaluateStagingConnectionBudget(input) {
+  const result = evaluateConnectionBudget(input)
+  if (result.defects.length === 0 && input.policy.schema !== 'ue-v2-staging-connection-budget/v1') return { ok: false, defects: ['UNKNOWN_CONNECTION_BUDGET_SCHEMA'] }
+  return result
 }
 
 /** Only zero-traffic revisions may be retired; an inactive revision stays retained. */

@@ -17,6 +17,7 @@ import { sql } from 'drizzle-orm';
 import { ApiError } from '@/lib/api/errors';
 import { decideCase } from '@/lib/authority/store/route-adapter';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
+import { persistRefusalAudit } from '@/lib/audit/independent-audit';
 import { withRLSContext, type RLSTx } from '@/lib/db/with-rls-context';
 import { loadOrganizationTimeZone } from '@/lib/deadline-engine/organization-time-zone';
 import { scheduleGrievanceDeadlineReminders } from '@/lib/deadline-engine/reminder-scheduler';
@@ -202,7 +203,7 @@ export async function recordProceduralFactIn(tx: RLSTx, actor: GrievanceProcedur
         hearings.push({ stageKey: String(data.stageKey), employerDecisionMakerRef: String(data.employerDecisionMakerRef) });
         const conflicts = decisionMakerConflicts(selected.ruleSet, hearings);
         if (conflicts.length > 0) {
-          await persistAtomicAudit(tx, { organizationId: actor.organizationId, userId: actor.userId, action: 'grievance_procedure.fact.level_hearing', resourceType: caseKindOf(actor) === 'claim' ? 'claims' : 'grievances', resourceId: grievanceId, details: { refused: 'decision_maker_conflict', conflicts } }, 'failure');
+          await persistRefusalAudit({ organizationId: actor.organizationId, userId: actor.userId, action: 'grievance_procedure.fact.level_hearing', resourceType: caseKindOf(actor) === 'claim' ? 'claims' : 'grievances', resourceId: grievanceId, details: { refused: 'decision_maker_conflict', conflicts } });
           throw ApiError.conflict('The same employer decision-maker cannot hear this grievance at more than one level under the governing rules.', { code: 'decision_maker_conflict', conflicts });
         }
         check = 'passed';

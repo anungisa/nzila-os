@@ -22,6 +22,7 @@ import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { ApiError } from '@/lib/api/errors'
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
+import { persistRefusalAudit } from '@/lib/audit/independent-audit'
 import { decideCase } from '@/lib/authority/store/route-adapter'
 import { requireProcedureCaseIn } from '@/lib/procedural-rules/case-source'
 import { withRLSContext, type RLSTx } from '@/lib/db/with-rls-context'
@@ -148,18 +149,14 @@ export async function addGroupParticipant(
       })
     const portion = current[0]?.employer_portion_ref
     if (portion !== undefined && portion !== input.employerPortionRef) {
-      await persistAtomicAudit(
-        tx,
-        {
-          organizationId: actor.organizationId,
-          userId: actor.userId,
-          action: 'grievance_group.participant.add',
-          resourceType: 'grievances',
-          resourceId: grievanceId,
-          details: { refused: 'incompatible_cohort' },
-        },
-        'failure',
-      )
+      await persistRefusalAudit({
+        organizationId: actor.organizationId,
+        userId: actor.userId,
+        action: 'grievance_group.participant.add',
+        resourceType: 'grievances',
+        resourceId: grievanceId,
+        details: { refused: 'incompatible_cohort' },
+      })
       throw ApiError.conflict(
         'Every participant in a group grievance must work in the same portion of the employer administration.',
         { code: 'incompatible_cohort', groupPortion: portion },
@@ -301,18 +298,14 @@ export async function recordRepresentation(
       message: string,
       status: 'conflict' | 'forbidden' = 'conflict',
     ) => {
-      await persistAtomicAudit(
-        tx,
-        {
-          organizationId: actor.organizationId,
-          userId: actor.userId,
-          action: `grievance_representation.${kind}`,
-          resourceType: 'grievances',
-          resourceId: grievanceId,
-          details: { refused: code },
-        },
-        'failure',
-      )
+      await persistRefusalAudit({
+        organizationId: actor.organizationId,
+        userId: actor.userId,
+        action: `grievance_representation.${kind}`,
+        resourceType: 'grievances',
+        resourceId: grievanceId,
+        details: { refused: code },
+      })
       throw status === 'forbidden'
         ? ApiError.forbidden(message)
         : ApiError.conflict(message, { code })

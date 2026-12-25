@@ -10,6 +10,7 @@
 import { sql } from 'drizzle-orm';
 import { ApiError } from '@/lib/api/errors';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
+import { persistRefusalAudit } from '@/lib/audit/independent-audit';
 import { withRLSContext, type RLSTx } from '@/lib/db/with-rls-context';
 import { captureAgreementEditionIn, verifyAgreementEditionIn } from './agreement-edition';
 import { digestOf } from './engine';
@@ -268,7 +269,7 @@ async function transition(
     if (!row) throw ApiError.notFound(subjectType === 'rule_set' ? 'Rule set' : 'Holiday calendar');
     const decision = decideLifecycleTransition({ status: row.status, origin: row.origin, draftedBy: row.drafted_by, reviewedBy: row.reviewed_by }, target, actor);
     if (!decision.ok) {
-      await persistAtomicAudit(tx, { organizationId, userId: actor.userId, action: `procedural_${subjectType}.${target}`, resourceType: table, resourceId: id, details: { refused: decision.code } }, 'failure');
+      await persistRefusalAudit({ organizationId, userId: actor.userId, action: `procedural_${subjectType}.${target}`, resourceType: table, resourceId: id, details: { refused: decision.code } });
       throw decision.code === 'illegal_transition' ? ApiError.conflict(decision.message) : ApiError.forbidden(decision.message);
     }
     if (subjectType === 'rule_set' && (target === 'reviewed' || target === 'adopted')) {

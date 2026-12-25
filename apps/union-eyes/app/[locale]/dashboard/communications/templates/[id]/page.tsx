@@ -751,9 +751,9 @@ export default function TemplateDetailPage() {
               { }
               {t('deleteDialogDescription', { name: template.name })}
               {template.isActive && (
-                <div className="mt-2 text-amber-600">
+                <span className="mt-2 block text-amber-700">
                   ⚠️ {t('deleteActiveTemplateWarning')}
-                </div>
+                </span>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>

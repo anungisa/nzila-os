@@ -1078,6 +1078,8 @@ export async function buildPlan(wheelhouse: string): Promise<V2Plan> {
     'tooling/scripts/run-ue-enterprise-load-qualification.mjs',
     'tooling/scripts/lib/ue-enterprise-load-contract.mjs',
     'tooling/scripts/lib/ue-enterprise-load-contract.d.mts',
+    'tooling/scripts/lib/ue-load-ingress.mjs',
+    'infrastructure/bicep/ue-v2/production-connection-budget.json',
     'apps/union-eyes/scripts/bootstrap-v2/enterprise-load-qualification.ts',
     'apps/union-eyes/scripts/bootstrap-v2/enterprise-authenticated-load.ts',
     'apps/union-eyes/scripts/bootstrap-v2/enterprise-load-cli.ts',

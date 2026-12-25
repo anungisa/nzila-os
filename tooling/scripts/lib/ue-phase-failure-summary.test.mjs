@@ -19,3 +19,9 @@ it('says when there is no report and bounds a long list', () => {
   const many = phaseFailureSummary({ suites: [{ specs: [1, 2, 3].map(n => spec('t' + n, 'unexpected', 'free text')) }] }, 2)
   assert.equal(many.length, 4); assert.equal(many.at(-1), 'and 1 more'); assert.match(many[1], /not-run$/)
 })
+it('says where our own test stopped, and nothing else from the error', () => {
+  const failed = spec('bad', 'unexpected', 'failed')
+  failed.tests[0].results[0].errors = [{ message: 'PRIVATE-ERROR', at: ['e2e/helpers/b.ts:12', '/home/person/PRIVATE.ts:3', 'e2e/runtime/a.spec.ts:40', 'PRIVATE'], timedOut: true }]
+  const [, line] = phaseFailureSummary({ suites: [{ specs: [failed] }] })
+  assert.equal(line, '[desktop] e2e/runtime/a.spec.ts › bad: unexpected/failed at e2e/helpers/b.ts:12 < e2e/runtime/a.spec.ts:40 (time ran out)')
+})

@@ -158,18 +158,21 @@ test('institution-operations: emergency support needs a live serious incident, a
 
 test('institution-operations: cases taken away are only those the person may export, and the receipt is for the file they received', async () => {
   const route = '/api/tenant-exit/requests';
-  const candidates = async (who: Person) => (await institution.get(who, '/api/tenant-exit/candidates')).data.items as { id: string }[] | undefined;
+  // The case is this journey's own: what earlier work left with anyone says nothing about it.
+  const [id] = await institution.fileCases(1);
+  await institution.must('officer', `/api/cases/${id}/assign`, { assigneeId: PEOPLE.steward.userId }, 200);
+  const offered = async (who: Person) => ((await institution.get(who, '/api/tenant-exit/candidates')).data.items as { id: string }[] | undefined ?? []).some((entry) => entry.id === id);
   // Whoever handles the case may take it away; the title of whoever runs the organization may not.
-  const [mine] = (await candidates('steward'))!;
-  for (const who of ['member', 'administrator', 'president', 'foreigner'] as const) expect(await candidates(who) ?? [], `OPS-07 ${who}`).toEqual([]);
-  const ask = (who: Person, id: string, operationId = randomUUID()) => institution.post(who, route, { operationId, reason: 'Synthetic exit of the institution', cases: [{ kind: 'claim', id }] });
-  const byTitle = await ask('administrator', mine.id);
+  expect(await offered('steward'), 'OPS-07 its handler').toBe(true);
+  for (const who of ['member', 'administrator', 'president', 'foreigner'] as const) expect(await offered(who), `OPS-07 ${who}`).toBe(false);
+  const ask = (who: Person, operationId = randomUUID()) => institution.post(who, route, { operationId, reason: 'Synthetic exit of the institution', cases: [{ kind: 'claim', id }] });
+  const byTitle = await ask('administrator');
   const refused = byTitle.status === 201 ? await institution.post('administrator', `${route}/${byTitle.data.id}/prepare`) : byTitle;
   expect(JSON.stringify([refused.status, refused.data]), 'OPS-07 a title exports nothing').toMatch(/40[349]|blocked/);
   const operation = randomUUID();
-  const asked = await ask('steward', mine.id, operation);
+  const asked = await ask('steward', operation);
   expect(asked.status, asked.code).toBe(201);
-  expect((await ask('steward', mine.id, operation)).data.id, 'the same request again is the same one').toBe(asked.data.id);
+  expect((await ask('steward', operation)).data.id, 'the same request again is the same one').toBe(asked.data.id);
   const own = `${route}/${asked.data.id}`;
   const prepared = await institution.post('steward', `${own}/prepare`);
   expect(prepared.status, `${prepared.code} ${JSON.stringify(prepared.data).slice(0, 300)}`).toBe(200);
@@ -180,12 +183,12 @@ test('institution-operations: cases taken away are only those the person may exp
   const bytes = await file.body();
   const digest = createHash('sha256').update(bytes).digest('hex');
   expect(headers['x-artifact-sha256'], 'OPS-07').toBe(digest);
-  expect(bytes.toString('utf8')).toContain(mine.id);
+  expect(bytes.toString('utf8')).toContain(id);
   expect(bytes.toString('utf8'), 'who the member is stays behind').not.toContain(PEOPLE.member.email);
   const receipt = { artifactId: headers['x-exit-artifact-id'], sha256: digest, bytes: bytes.length, confirmation: 'downloaded_and_digest_verified', downloadToken: headers['x-exit-download-receipt'] };
   expect((await institution.post('steward', `${own}/receipt`, { ...receipt, sha256: 'f'.repeat(64) })).status, 'another file').toBe(409);
   expect((await institution.post('steward', `${own}/receipt`, receipt)).status).toBe(200);
-  const other = await ask('steward', mine.id);
+  const other = await ask('steward');
   expect((await institution.post('steward', `${route}/${other.data.id}/cancel`)).status).toBe(200);
   expect((await institution.post('steward', `${route}/${other.data.id}/prepare`)).status, 'OPS-07 nothing after a cancellation').toBe(409);
 });

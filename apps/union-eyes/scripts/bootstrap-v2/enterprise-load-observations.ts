@@ -13,7 +13,8 @@ export interface CapacityObservation {
     freeMemoryBytes: number
     loadAverage: number[]
   }
-  next: { pid: number; residentBytes: number; cpuPercent: number }
+  /** Every application instance that serves the stage; memory and CPU are their sums. */
+  next: { pids: readonly number[]; residentBytes: number; cpuPercent: number }
   database: {
     activeConnections: number
     waitingConnections: number
@@ -55,23 +56,28 @@ export function availableMemoryBytes(): number {
 /** Only an actual same-owner Next process is measured; caller labels such as "sized" are not capacity evidence. */
 export async function observeEnterpriseCapacity(
   seed: pg.Client,
-  nextPid: number,
+  nextPids: readonly number[],
 ): Promise<CapacityObservation> {
-  assert.ok(Number.isInteger(nextPid) && nextPid > 1, 'OWNED_NEXT_PID_REQUIRED')
-  const processRow = execFileSync('ps', ['-o', 'uid=,pid=,rss=,%cpu=', '-p', String(nextPid)], {
-    encoding: 'utf8',
-    timeout: 5000,
-  })
-    .trim()
-    .split(/\s+/)
-    .map(Number)
-  assert.equal(processRow.length, 4, 'NEXT_PROCESS_NOT_FOUND')
-  assert.equal(processRow[0], process.getuid?.(), 'NEXT_PROCESS_OWNER_MISMATCH')
-  assert.equal(processRow[1], nextPid)
   assert.ok(
-    processRow.every(Number.isFinite) && processRow[2] > 0,
-    'INVALID_NEXT_PROCESS_MEASUREMENT',
+    nextPids.length > 0 &&
+      new Set(nextPids).size === nextPids.length &&
+      nextPids.every((pid) => Number.isInteger(pid) && pid > 1),
+    'OWNED_NEXT_PID_REQUIRED',
   )
+  const processRows = nextPids.map((pid) => {
+    const row = execFileSync('ps', ['-o', 'uid=,pid=,rss=,%cpu=', '-p', String(pid)], {
+      encoding: 'utf8',
+      timeout: 5000,
+    })
+      .trim()
+      .split(/\s+/)
+      .map(Number)
+    assert.equal(row.length, 4, 'NEXT_PROCESS_NOT_FOUND')
+    assert.equal(row[0], process.getuid?.(), 'NEXT_PROCESS_OWNER_MISMATCH')
+    assert.equal(row[1], pid)
+    assert.ok(row.every(Number.isFinite) && row[2] > 0, 'INVALID_NEXT_PROCESS_MEASUREMENT')
+    return row
+  })
   const database = (
     await seed.query<CapacityObservation['database']>(`SELECT
     (SELECT count(*)::int FROM pg_stat_activity WHERE datname=current_database() AND state='active') AS "activeConnections",
@@ -100,7 +106,11 @@ export async function observeEnterpriseCapacity(
       freeMemoryBytes: availableMemoryBytes(),
       loadAverage: os.loadavg(),
     },
-    next: { pid: nextPid, residentBytes: processRow[2] * 1024, cpuPercent: processRow[3] },
+    next: {
+      pids: [...nextPids],
+      residentBytes: processRows.reduce((sum, row) => sum + row[2], 0) * 1024,
+      cpuPercent: processRows.reduce((sum, row) => sum + row[3], 0),
+    },
     database,
     reminders,
   }

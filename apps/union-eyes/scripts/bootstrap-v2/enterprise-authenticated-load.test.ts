@@ -1,3 +1,4 @@
+import http from 'node:http'
 import { describe, expect, it, vi } from 'vitest'
 import { createHash } from 'node:crypto'
 import { PGlite } from '@electric-sql/pglite'
@@ -12,7 +13,9 @@ import {
   enterpriseRequest,
   assessEnterpriseIntakePersistence,
   observeEnterpriseIntakePersistence,
+  branchAddresses,
   preflightWritePacer,
+  request,
   ADDRESS_WRITE_WINDOW_MS,
   type EnterpriseIntakeObservation,
 } from './enterprise-authenticated-load'
@@ -241,4 +244,46 @@ it('spaces the unmeasured writes so that no minute from the one address reaches 
   const last = clock
   await pacer.emptyWindow()
   expect(clock - last).toBe(API_GROUP_LIMITS.mutations.windowMs)
+})
+
+it('gives the people of one branch one real loopback address, and everybody the same one when a stage has no separate addresses', () => {
+  const people = ['c', 'a', 'b', 'a', 'd'].map((organizationId) => ({ organizationId }))
+  expect([...branchAddresses(people, ['127.0.1.1', '127.0.1.2', '127.0.1.3'])]).toEqual([
+    ['a', '127.0.1.1'], ['b', '127.0.1.2'], ['c', '127.0.1.3'], ['d', '127.0.1.1'],
+  ])
+  expect(new Set(branchAddresses(people, undefined).values())).toEqual(new Set([undefined]))
+  for (const refused of [[], ['127.0.1.1', '127.0.1.1'], ['203.0.113.7'], ['localhost']])
+    expect(() => branchAddresses(people, refused)).toThrow(/CLIENT_ADDRESSES_REQUIRED/)
+})
+
+it('sends the session and the origin, claims no address, and refuses an answer that is too large or not JSON', async () => {
+  const seen: http.IncomingHttpHeaders[] = []
+  const server = http.createServer((incoming, outgoing) => {
+    seen.push(incoming.headers)
+    let body = ''
+    incoming.on('data', (part) => { body += part })
+    incoming.on('end', () => {
+      if (incoming.url === '/large') return outgoing.end(Buffer.alloc(2 * 1024 * 1024, 32))
+      if (incoming.url === '/text') return outgoing.end('not json')
+      if (incoming.url === '/empty') return outgoing.writeHead(204).end()
+      outgoing.writeHead(201).end(JSON.stringify({ method: incoming.method, body: body ? JSON.parse(body) : null }))
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`
+  const person = { cookie: 'session=synthetic', agent: new http.Agent({ keepAlive: true }) }
+  try {
+    expect(await request(base, person, '/api/x?q=1', 'POST', { text: 'été' })).toEqual({ status: 201, body: { method: 'POST', body: { text: 'été' } } })
+    expect(await request(base, person, '/empty')).toEqual({ status: 204, body: null })
+    await expect(request(base, person, '/large')).rejects.toThrow('RESPONSE_TOO_LARGE')
+    await expect(request(base, person, '/text')).rejects.toThrow()
+    for (const headers of seen) {
+      expect(headers).toMatchObject({ cookie: 'session=synthetic', origin: base })
+      expect(Object.keys(headers).filter((name) => /forward|real-ip|connecting-ip/.test(name))).toEqual([])
+    }
+  } finally {
+    person.agent.destroy()
+    server.close()
+    server.closeAllConnections()
+  }
 })

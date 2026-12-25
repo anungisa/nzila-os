@@ -89,6 +89,14 @@ describe('the words are in the language of the reader', () => {
     expect(kinds('const a = <Button icon={<Link href="/a">{t("x")}</Link>}>{t("y")}</Button>')).toEqual([])
   })
 
+  it('finds a block inside a paragraph, which the browser moves out of it', () => {
+    expect(kinds('const a = <p>{t("x")}<div>{t("y")}</div></p>')).toEqual(['BLOCK_IN_PARAGRAPH'])
+    expect(kinds('const a = <CardDescription>{busy ? <Skeleton /> : t("x")}</CardDescription>')).toEqual(['BLOCK_IN_PARAGRAPH'])
+    expect(kinds('const a = <p>{t("x")} <Badge variant="outline">{t("y")}</Badge></p>')).toEqual([])
+    expect(kinds('const a = <CardDescription asChild><div>{t("x")}</div></CardDescription>')).toEqual([])
+    expect(kinds('const a = <div><p>{t("x")}</p><ul>{rows}</ul></div>')).toEqual([])
+  })
+
   it('finds a box that scrolls and takes no focus', () => {
     expect(kinds('const a = <div className="max-h-40 overflow-y-auto">{rows}</div>')).toEqual(['SCROLL_NO_FOCUS'])
     expect(kinds('const a = <ScrollRegion className="max-h-40 overflow-y-auto">{rows}</ScrollRegion>')).toEqual([])

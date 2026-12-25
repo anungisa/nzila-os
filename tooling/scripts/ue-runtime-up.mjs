@@ -51,6 +51,11 @@ const opt = (name, fallback) => {
 }
 const PORT_DB = Number(opt('port-db', '55430'))
 const PORT_APP = Number(opt('port-app', '3002'))
+// The load programme serves from a database of the deployed size; every other disposable runtime keeps the small one.
+const POSTGRES_CPUS = Number(opt('postgres-cpus', '2'))
+const POSTGRES_MAX_CONNECTIONS = Number(opt('postgres-max-connections', '100'))
+if (!Number.isInteger(POSTGRES_CPUS) || POSTGRES_CPUS < 1 || POSTGRES_CPUS > 16 || !Number.isInteger(POSTGRES_MAX_CONNECTIONS) || POSTGRES_MAX_CONNECTIONS < 100 || POSTGRES_MAX_CONNECTIONS > 500)
+  throw new Error('Disposable PostgreSQL takes 1-16 CPUs and 100-500 connections')
 const FRESH = args.includes('--fresh')
 // A production build (next build + next start) is the reliable runtime: the dev server stalls under repeated acceptance runs.
 const PROD = args.includes('--prod')
@@ -404,7 +409,7 @@ async function up() {
   if (FRESH&&pgExists)run('docker',['rm','-f',CONTAINER])
   if (!running||FRESH) {
     if(pgExists&&!FRESH)run('docker',['start',CONTAINER])
-    else run('docker', ['run', '-d', '--name', CONTAINER, ...labels, ...(canonicalSource?['--memory','2g','--cpus','2','--tmpfs','/var/lib/postgresql/data:rw,size=768m']:HISTORICAL_QUALIFICATION?['--memory','2g','--cpus','2','--tmpfs','/var/lib/postgresql/data:rw,size=1536m']:[]), '-e', `POSTGRES_USER=${containerOperator}`, '-e', `POSTGRES_PASSWORD=${secrets().db}`, '-p', `127.0.0.1:${PORT_DB}:5432`, postgresImage])
+    else run('docker', ['run', '-d', '--name', CONTAINER, ...labels, ...(canonicalSource?['--memory',POSTGRES_CPUS>2?'4g':'2g','--cpus',String(POSTGRES_CPUS),'--tmpfs','/var/lib/postgresql/data:rw,size=768m']:HISTORICAL_QUALIFICATION?['--memory','2g','--cpus','2','--tmpfs','/var/lib/postgresql/data:rw,size=1536m']:[]), '-e', `POSTGRES_USER=${containerOperator}`, '-e', `POSTGRES_PASSWORD=${secrets().db}`, '-p', `127.0.0.1:${PORT_DB}:5432`, postgresImage, ...(canonicalSource && POSTGRES_MAX_CONNECTIONS !== 100 ? ['postgres', '-c', `max_connections=${POSTGRES_MAX_CONNECTIONS}`] : [])])
     for (let i = 0; i < 60; i++) {
       if (/accepting connections/.test(out('docker', ['exec', CONTAINER, 'pg_isready', '-U', containerOperator]))) break
       await new Promise((r) => setTimeout(r, 2_000))

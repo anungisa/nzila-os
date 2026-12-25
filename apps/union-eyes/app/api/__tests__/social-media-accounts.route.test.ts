@@ -173,9 +173,9 @@ describe('social-media/accounts route', () => {
     expect(summary('Start connecting a social media account (OAuth)')?.rlsOrgContext).toBe(true);
     // Disconnecting and refreshing contact the platform, so no transaction spans them: each database step opens its own.
     expect(summary('Disconnect a social media account')?.auth).toEqual({ minRole: 'admin' });
-    expect(summary('Disconnect a social media account')?.rlsOrgContext).toBeUndefined();
+    expect(summary('Disconnect a social media account')?.rlsOrgContext).toBe(false);
     expect(summary('Refresh the access token of a connected social media account')?.auth).toEqual({ minRole: 'steward' });
-    expect(summary('Refresh the access token of a connected social media account')?.rlsOrgContext).toBeUndefined();
+    expect(summary('Refresh the access token of a connected social media account')?.rlsOrgContext).toBe(false);
   });
 
   it('refuses a steward the start of a connection and a disconnection, and a member a token refresh, before anything is read or written', async () => {

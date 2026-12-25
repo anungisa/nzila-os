@@ -73,6 +73,9 @@ function getClient() {
       connection: {
         application_name: "union-claims-app", // Identify app in database logs
         statement_timeout: queryTimeout,       // Query timeout in milliseconds (default: 30s)
+        // Row security makes PostgreSQL overestimate short reads, so it compiled them to machine code first: one to two
+        // seconds of processor time for a read of one millisecond. Compiling never changes a result.
+        jit: 'off',
       }
     };
     _client = reusePlans(postgres(databaseUrl, connectionOptions));

@@ -28,7 +28,7 @@ function harness(directory: string) {
     context,
     JSON.stringify({
       origin: 'http://127.0.0.1:43210',
-      nextPid: process.pid,
+      nextPids: [process.pid],
       ownedCloneUrl:
         'postgresql://owner:private-owner-password@127.0.0.1:55476/ue_native_auth_journal',
       runtimeUrl:

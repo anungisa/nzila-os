@@ -22,7 +22,7 @@ const capacity = () => ({
     freeMemoryBytes: 8 * 1024 ** 3,
     loadAverage: [0, 0, 0],
   },
-  next: { pid: 123, residentBytes: 1024 ** 3, cpuPercent: 10 },
+  next: { pids: [123], residentBytes: 1024 ** 3, cpuPercent: 10 },
   database: {
     activeConnections: 2,
     waitingConnections: 0,

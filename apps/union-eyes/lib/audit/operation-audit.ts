@@ -13,7 +13,7 @@
  * system outside the database transaction, so the effect and its audit record cannot commit together. The order that
  * keeps the guarantee is:
  *
- *   1. the INTENT is made durable first; if it cannot be recorded, the operation is not performed;
+ *   1. the INTENT is made durable first, in a transaction of its own; if it cannot be recorded, the operation is not performed;
  *   2. the operation runs;
  *   3. the OUTCOME (success or failure) is recorded; a failure to record it is logged loudly but does not reverse an
  *      effect that has already happened, because the intent record already proves the attempt.
@@ -21,8 +21,11 @@
  * The record is attributed to the organization the administrator is acting in, because the audit chain is
  * organization-keyed. An administrator with no acting organization cannot perform a platform operation.
  */
+import { getActiveTenantDb } from '@/db/tenant-context-storage'
 import { withRLSContext, withSystemContext, type RLSTx } from '@/lib/db/with-rls-context'
+import { afterTransactionSettles } from '@/lib/db/after-transaction'
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
+import { persistIndependentAudit, requestHoldsAuditChain } from '@/lib/audit/independent-audit'
 import { logger } from '@/lib/logger'
 
 export class OperationAuditError extends Error {
@@ -86,7 +89,8 @@ export async function performAuditedOperation<T>(op: AuditedOperation<T>, operat
   })
 
   try {
-    await inScope(op.scope, organizationId, (tx) => persistAtomicAudit(tx, entry('requested')))
+    if (op.scope === 'system' && !getActiveTenantDb()) await withSystemContext((tx: RLSTx) => persistAtomicAudit(tx, entry('requested')))
+    else await persistIndependentAudit(entry('requested'))
   } catch (error) {
     logger.error('platform_operation_intent_not_recorded', { action: op.action, error })
     throw new OperationAuditError('The operation was not performed because its audit record could not be written.')
@@ -194,17 +198,30 @@ async function runAfterCommit<T>(
     )
   }
 }
-const inScope = <T>(scope: 'organization' | 'system' | undefined, organizationId: string, work: (tx: RLSTx) => Promise<T>) =>
-  scope === 'system' ? withSystemContext((tx) => work(tx as unknown as RLSTx)) : withRLSContext({ organizationId }, work)
 
 async function recordOutcome(
   scope: 'organization' | 'system' | undefined,
   organizationId: string,
-  record: Parameters<typeof persistAtomicAudit>[1],
+  record: Parameters<typeof persistIndependentAudit>[0],
   outcome: 'success' | 'failure',
 ): Promise<boolean> {
+  const onSystemConnection = () => withSystemContext((tx: RLSTx) => persistAtomicAudit(tx, record, outcome))
   try {
-    await inScope(scope, organizationId, (tx) => persistAtomicAudit(tx, record, outcome))
+    if (scope === 'system' && !getActiveTenantDb()) {
+      await onSystemConnection()
+      return true
+    }
+    // A statement that failed leaves the request's transaction unable to answer; it is then ending in a rollback, as when it holds the chain.
+    const held = await requestHoldsAuditChain(organizationId).catch((error) => {
+      if (outcome === 'success') throw error
+      return true
+    })
+    if (!held) await persistIndependentAudit(record, outcome)
+    // The operation itself wrote audited changes in the request's transaction. A success belongs with those changes; a failure rolls them
+    // back, so it is written once that transaction has ended and is not claimed as recorded before then.
+    else if (outcome === 'success') await withRLSContext({ organizationId }, (tx) => persistAtomicAudit(tx, record, outcome))
+    else if (afterTransactionSettles(onSystemConnection)) return false
+    else await onSystemConnection()
     return true
   } catch (error) {
     logger.error('platform_operation_outcome_not_recorded', { action: record.action, outcome, error })
